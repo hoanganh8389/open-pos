@@ -16,17 +16,38 @@
 
 // Exit if accessed directly
 defined( 'ABSPATH' ) || exit;
+global $wpdb;
 
-define( 'TMDPOS_PLUGIN_PATH' , plugin_dir_path( __FILE__ ));
-define( 'TMDPOS_POS_TABLE' , $wpdb->prefix . "tmd_pos");
-define( 'TMDPOS_POS_ORDER' , $wpdb->prefix . "tmd_pos_order");
-define( 'TMDPOS_POS_ORDER_PRODUCTS' , $wpdb->prefix . "tmd_pos_order_products");
-define( 'TMDPOS_POS_OPTION' , $wpdb->prefix . "tmd_pos_option");
-define( 'TMDPOS_POS_CUSTOMER' , $wpdb->prefix . "tmd_pos_customers");
-#define( 'TMDPOS_POS_CUSTOMER_OLD' , $wpdb->prefix . "tmd_pos_customer");
+define( 'TMDPOS_PLUGIN_PATH', plugin_dir_path( __FILE__ ) );
 define( 'TMDPOS_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
-define( 'TMDPOS_IMAGE_PATH', TMDPOS_PLUGIN_URL. 'assets/images/' );
-define( 'TMD_POS_PLUGIN_VERSION', '1.0.1');
+define( 'TMDPOS_IMAGE_PATH', TMDPOS_PLUGIN_URL . 'assets/images/' );
+define( 'TMD_POS_PLUGIN_VERSION', '1.0.1' );
+
+define( 'TMDPOS_POS_TABLE', $wpdb->prefix . 'tmd_pos' );
+define( 'TMDPOS_POS_ORDER', $wpdb->prefix . 'tmd_pos_order' );
+define( 'TMDPOS_POS_ORDER_PRODUCTS', $wpdb->prefix . 'tmd_pos_order_products' );
+define( 'TMDPOS_POS_OPTION', $wpdb->prefix . 'tmd_pos_option' );
+define( 'TMDPOS_POS_CUSTOMER', $wpdb->prefix . 'tmd_pos_customers' );
+
+if ( ! function_exists( 'tmdpos_run_installers' ) ) {
+	/**
+	 * Install DB tables and seed required POS pages on activation.
+	 */
+	function tmdpos_run_installers() {
+		require_once TMDPOS_PLUGIN_PATH . 'pos-install.php';
+
+		// Prepare default POS pages so the screen has a target.
+		if ( class_exists( 'Tmdpos_Init' ) ) {
+			$bootstrap = new Tmdpos_Init();
+			if ( method_exists( $bootstrap, 'tmdpos_add_pos_screen' ) ) {
+				$bootstrap->tmdpos_add_pos_screen();
+			}
+		}
+	}
+}
+
+// Ensure installers run when plugin is activated.
+register_activation_hook( __FILE__, 'tmdpos_run_installers' );
 
 if ( in_array( 'woocommerce/woocommerce.php', apply_filters( 'active_plugins', get_option( 'active_plugins' ) ) ) ){
 	include_once TMDPOS_PLUGIN_PATH. 'include/class-tmdpos-init.php';

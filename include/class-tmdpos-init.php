@@ -15,7 +15,6 @@ if( ! class_exists('Tmdpos_Init' ) ){
 
             // pos load files
             $this->tmdpos_load_file();
-			 register_activation_hook(__FILE__, 'tmd_create_database');
             // pos add admin menu
             add_action( 'admin_menu', array( $this, 'admin_menu' ) );
 
@@ -64,7 +63,13 @@ if( ! class_exists('Tmdpos_Init' ) ){
             include_once TMDPOS_PLUGIN_PATH. 'include/class-tmdpos-savedata.php';
         }
 		public function tmd_create_database(){
-			include_once TMDPOS_PLUGIN_PATH. 'pos-install.php';	
+			if ( function_exists( 'tmdpos_run_installers' ) ) {
+				tmdpos_run_installers();
+				return;
+			}
+
+			// Fallback to direct include if helper is unavailable.
+			include_once TMDPOS_PLUGIN_PATH . 'pos-install.php';
 		}
 
         /**
@@ -245,6 +250,7 @@ if( ! class_exists('Tmdpos_Init' ) ){
             }
 
             // --- Styles ---
+			wp_enqueue_style( 'tmdpos-bootstrap', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', array(), '5.3.3' );
             wp_enqueue_style( 'tmdpos-admin-style', TMDPOS_PLUGIN_URL . 'assets/css/pos-admin.css', array(), '2' );
             wp_enqueue_style( 'tmdpos-data-table',  TMDPOS_PLUGIN_URL . 'assets/css/data-table.min.css', array(), null );
             wp_enqueue_style( 'tmdpos-datetime',    TMDPOS_PLUGIN_URL . 'assets/css/data-table-datetime.css', array(), null );
@@ -256,6 +262,7 @@ if( ! class_exists('Tmdpos_Init' ) ){
             wp_enqueue_script( 'tmdpos-moment-js',     TMDPOS_PLUGIN_URL . 'assets/js/datatable-moment.js', array( 'jquery' ), null, true );
             wp_enqueue_script( 'tmdpos-front-script',  TMDPOS_PLUGIN_URL . 'assets/js/front-script.js',     array( 'jquery' ), null, true );
             wp_enqueue_script( 'tmdpos-jsbarcode-js',  TMDPOS_PLUGIN_URL . 'assets/js/jsbarcode.min.js',    array( 'jquery' ), null, true );
+			wp_enqueue_script( 'tmdpos-bootstrap', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js', array( 'jquery' ), '5.3.3', true );
 
             // Gợi ý: nếu JS của bạn mới cần Media khi bấm nút,
             // hãy localize để JS tự check và gọi wp.media.frames... mà không cần enqueue_media() cho toàn trang.
@@ -269,10 +276,10 @@ if( ! class_exists('Tmdpos_Init' ) ){
             wp_enqueue_style( 'tmdpos-fontawesome', TMDPOS_PLUGIN_URL. 'assets/css/font-awesome.min.css' );
             wp_enqueue_style( 'tmdpos-datetime', TMDPOS_PLUGIN_URL. 'assets/css/data-table-datetime.css' );
             wp_enqueue_style( 'tmdpos-autocomplete', TMDPOS_PLUGIN_URL. 'assets/css/autocomplete.min.css' );
-            wp_enqueue_style( 'tmdpos-autocomplete', TMDPOS_PLUGIN_URL. 'assets/css/autocomplete.min.css' );
-            wp_enqueue_style( 'tmdpos-autocomplete', TMDPOS_PLUGIN_URL. 'assets/css/autocomplete.min.css' );
             wp_enqueue_style( 'tmdpos-owl-carousel', TMDPOS_PLUGIN_URL. 'assets/css/owl.carousel.min.css' );
             wp_enqueue_style( 'tmdpos-owl-carousel2', TMDPOS_PLUGIN_URL. 'assets/css/owl.carousel.default.min.css' );
+
+			wp_enqueue_style( 'tmdpos-bootstrap', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', array(), '5.3.3' );
 
             // script
             wp_enqueue_script( 'tmdpos-front-script', TMDPOS_PLUGIN_URL. 'assets/js/front-script.js', array('jquery') );
@@ -285,6 +292,7 @@ if( ! class_exists('Tmdpos_Init' ) ){
             wp_enqueue_script( 'tmdpos-jsbarcode-js', TMDPOS_PLUGIN_URL. 'assets/js/jsbarcode.min.js', array('jquery'));
             wp_enqueue_script( 'tmdpos-autocomplete-js', TMDPOS_PLUGIN_URL. 'assets/js/autocomplete.min.js', array('jquery'), '');
             wp_enqueue_script( 'tmdpos-owl-carousel', TMDPOS_PLUGIN_URL. 'assets/js/owl.carousel.min.js', array('jquery'), '');
+			wp_enqueue_script( 'tmdpos-bootstrap', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js', array( 'jquery' ), '5.3.3', true );
 
             // ajax
             wp_enqueue_script( 'tmdpos-ajax', TMDPOS_PLUGIN_URL. 'assets/js/ajax.js?v=1' , array('jquery') );
