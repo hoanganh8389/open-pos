@@ -8,9 +8,13 @@
  */
 defined('ABSPATH') || exit;
 $pos_order_datass = tmdpos_get_orders();
+
+tmdpos_render_admin_header(
+	isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : 'bizgpt_tmd_pos_salereport',
+	$GLOBALS['title'],
+	__( 'Theo dõi doanh số theo sản phẩm tại quầy POS.', 'tmdpos' )
+);
 ?>
-<div class="wrap">
-	<h2><?php echo esc_html( $GLOBALS['title'] ); ?></h2>
 	<div id="tmd-pos-report-container">
 		<table class="tmd-pos-data-filter" data-order='[[ 0, "desc" ]]'>
 			<thead>

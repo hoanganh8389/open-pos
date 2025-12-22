@@ -12,9 +12,12 @@ defined( 'ABSPATH' ) || exit;
 
 $pos_order_datass = tmdpos_get_orders();
 
+tmdpos_render_admin_header(
+	isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : 'bizgpt_tmd_pos_forcastreport',
+	$GLOBALS['title'],
+	__( 'Dự báo tồn kho dựa trên lịch sử bán hàng POS.', 'tmdpos' )
+);
 ?>
-<div class="wrap">
-	<h2><?php echo esc_html( $GLOBALS['title'] ); ?></h2>
 	<div id="tmd-pos-report-container">
 		<table class="tmd-pos-data-filter">
 			<thead>

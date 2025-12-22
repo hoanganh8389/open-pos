@@ -9,6 +9,211 @@
 ---------------------------------------------------------------*/
 
 /*---------------------- POS ADMIN SETTINGS CSS ------------------------*/
+.tmd-pos-setting-container {
+	background: #f5f7fb;
+	position: relative;
+	z-index: 10;
+}
+
+.tmd-pos-page-header {
+	border-radius: 12px;
+	padding: 16px 18px;
+	background: linear-gradient(135deg, #1378DD 0%, #03B3B6 40%, #ffffff 100%);
+	color: #0f172a;
+}
+
+.tmd-pos-page-header .tmd-pos-title {
+	font-size: 22px;
+	font-weight: 600;
+	color: #0f172a;
+}
+
+.tmd-pos-page-header .tmd-pos-subtitle {
+	font-size: 13px;
+}
+
+.tmd-pos-kicker {
+	font-size: 10px;
+	font-weight: 600;
+	letter-spacing: .12em;
+	color: #0f172a;
+	opacity: .7;
+}
+
+.tmd-pos-topnav {
+	background: #ffffff;
+	border-radius: 999px;
+	border: 1px solid #e2e8f0;
+	padding: 4px;
+	overflow-x: auto;
+	overflow-y: visible;
+	white-space: nowrap;
+	position: relative;
+	z-index: 40;
+}
+
+.tmd-pos-topnav-list {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tmd-pos-topnav-item {
+	flex: 0 0 auto;
+}
+
+.tmd-pos-topnav-link {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	padding: 6px 12px;
+	border-radius: 999px;
+	font-size: 12px;
+	color: #475569;
+	text-decoration: none;
+	transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.08s ease;
+}
+
+.tmd-pos-topnav-link:hover {
+	background-color: #eef2ff;
+	color: #0f172a;
+	transform: translateY(-1px);
+}
+
+.tmd-pos-topnav-link.is-active {
+	background: #0f172a;
+	color: #ffffff;
+	box-shadow: 0 8px 18px rgba(15, 23, 42, 0.35);
+}
+
+.tmd-pos-topnav-link .dashicons {
+	font-size: 12px;
+	line-height: 1;
+}
+
+.tmd-pos-subsettings-nav {
+	margin-top: 8px;
+}
+
+.tmd-pos-subsettings-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.tmd-pos-subsettings-item {
+	flex: 0 0 auto;
+}
+
+.tmd-pos-subsettings-link {
+	display: inline-flex;
+	align-items: center;
+	padding: 4px 10px;
+	border-radius: 999px;
+	font-size: 12px;
+	color: #475569;
+	text-decoration: none;
+	background: #e5edf8;
+	transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.tmd-pos-subsettings-link:hover {
+	background: #d1e3ff;
+	color: #0f172a;
+}
+
+.tmd-pos-subsettings-link.is-active {
+	background: #1378DD;
+	color: #ffffff;
+}
+
+.tmd-pos-sidecard {
+	border-radius: 12px;
+	border: 1px solid #e2e8f0;
+}
+
+.tmd-pos-maincard {
+	border-radius: 12px;
+	border: 1px solid #e2e8f0;
+}
+
+.tmd-pos-settings-nav .nav-link {
+	border-radius: 999px;
+	display: flex;
+	align-items: center;
+	font-size: 13px;
+	color: #475569;
+	padding: 6px 12px;
+	transition: background-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.08s ease;
+}
+
+.tmd-pos-settings-nav .nav-link:hover {
+	background-color: #e2f3ff;
+	color: #0f172a;
+	transform: translateX(1px);
+	box-shadow: 0 0 0 1px rgba(19, 120, 221, 0.08);
+}
+
+.tmd-pos-settings-nav .nav-link.active {
+	background: #1378DD;
+	color: #ffffff;
+	box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+
+.tmd-pos-settings-nav .dashicons {
+	font-size: 14px;
+	line-height: 1;
+}
+
+.tmd_pos_container {
+	font-size: 13px;
+	color: #111827;
+}
+
+.tmd_pos_container .form-table th {
+	font-weight: 500;
+	color: #111827;
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+
+.tmd_pos_container .form-table td {
+	padding-top: 10px;
+	padding-bottom: 10px;
+}
+
+.tmd_pos_container input[type="text"],
+.tmd_pos_container input[type="number"],
+.tmd_pos_container select,
+.tmd_pos_container textarea {
+	border-radius: 6px;
+	border: 1px solid #cbd5e1;
+	box-shadow: none;
+	padding: 6px 10px;
+	font-size: 13px;
+}
+
+.tmd_pos_container input[type="text"]:focus,
+.tmd_pos_container input[type="number"]:focus,
+.tmd_pos_container select:focus,
+.tmd_pos_container textarea:focus {
+	border-color: #1378DD;
+	box-shadow: 0 0 0 1px rgba(19, 120, 221, 0.25);
+	outline: none;
+}
+
+.tmd-pos-submit-btn {
+	border-radius: 999px !important;
+	padding-inline: 20px !important;
+	box-shadow: 0 8px 18px rgba(15, 118, 110, 0.28);
+}
+
 .tmd_pos_container .pos_page_data {
 	color: #72716f;
 }
@@ -335,6 +540,11 @@
 	width: 80px;
 }
 
+.tmd_pos_barcode_inventory_main table {
+	border-radius: 12px;
+	overflow: hidden;
+}
+
 .tmd_pos_barcode_inventory_main .tmd_pd_option_tbl {
 	width: auto;
 	text-align: left;
@@ -396,6 +606,7 @@
 
 #pos-barcode-setting-main-cont {
 	display: flex;
+	gap: 20px;
 }
 
 #pos-barcode-setting-main-cont .pos-barcode-setting {
@@ -410,7 +621,7 @@
 	border: 1px solid #a1a1a1;
 	width: 100%;
 	height: 650px;
-	background: yellow;
+	background: #ffffff;
 	overflow: auto;
 }
 
@@ -474,11 +685,35 @@
 
 .tmd-pos-flex {
 	display: flex;
-	gap: 10px;
+	gap: 24px;
+	align-items: flex-start;
 }
 
 .tmd-pos-div-right {
 	float: right;
+}
+
+/* General settings: category + layout preview columns */
+.tmd-pos-flex > .flex-grow-1 {
+	flex: 0 0 36%;
+	max-width: 420px;
+}
+
+.tmd-pos-layout-card {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+@media (max-width: 992px) {
+	.tmd-pos-flex {
+		flex-direction: column;
+	}
+
+	.tmd-pos-flex > .flex-grow-1,
+	.tmd-pos-layout-card {
+		flex: 1 1 auto;
+		max-width: 100%;
+	}
 }
 
 /*---------------------- POS ADMIN REPORT CSS ------------------------*/

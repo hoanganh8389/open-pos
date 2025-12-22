@@ -10,14 +10,17 @@
 // Exit if accessed directly
 defined( 'ABSPATH' ) || exit;
 
-$pos_order_datass = tmdpos_get_orders();
-$tmd_pos_wc_gateway       = new WC_Payment_Gateways();
+$pos_order_datass        = tmdpos_get_orders();
+$tmd_pos_wc_gateway      = new WC_Payment_Gateways();
 $tmd_pos_payment_gateways = $tmd_pos_wc_gateway->payment_gateways();
-$type = ! empty( $_GET['type'] ) ? $_GET['type'] : 'bacs';
+$type                    = ! empty( $_GET['type'] ) ? sanitize_text_field( wp_unslash( $_GET['type'] ) ) : 'bacs';
 
+tmdpos_render_admin_header(
+	isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : 'bizgpt_tmd_pos_paymentreport',
+	$GLOBALS['title'],
+	__( 'Báo cáo doanh số theo phương thức thanh toán.', 'tmdpos' )
+);
 ?>
-<div class="wrap">
-    <h2><?php echo esc_html( $GLOBALS['title'] ); ?></h2>
     <h2 class="nav-tab-wrapper">
         <?php
             if( ! empty( $tmd_pos_payment_gateways ) ){

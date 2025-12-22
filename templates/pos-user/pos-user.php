@@ -8,13 +8,21 @@
  */
 
 // Exit if accessed directly
-defined("ABSPATH") || exit;
+defined('ABSPATH') || exit;
 
-$args  = array( 'role' => 'tmd_pos_user', 'orderby' => 'ID', 'order' => 'DESC' );
+$args  = array(
+	'role'    => 'tmd_pos_user',
+	'orderby' => 'ID',
+	'order'   => 'DESC',
+);
 $users = get_users( $args );
+
+tmdpos_render_admin_header(
+	isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : 'bizgpt_tmd_pos_user',
+	$GLOBALS['title'],
+	__( 'Danh sách tài khoản được phân quyền sử dụng POS.', 'tmdpos' )
+);
 ?>
-<div class="wrap tmd-pos-setting-container">
-	<h2><?php echo esc_html( $GLOBALS['title'] ) ; ?></h2>
 	<div id="tmd-pos-user-container">
 		<table class="wp-list-table widefat fixed striped table-view-list users tmd-pos-user">
 			<thead>

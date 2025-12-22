@@ -77,29 +77,29 @@ if( ! class_exists('Tmdpos_Init' ) ){
          */
         public function admin_menu(){
 
-            add_menu_page( 'BizGPT POS', 'Trợ lý POS', 'manage_woocommerce', 'bizgpt-tmd-pos', array( $this, 'tmdpos_settings' ) ,'dashicons-store', 54 );
+            // Top-level menu: chỉ hiển thị một mục "Trợ lý POS" trỏ vào màn hình cài đặt tùy chỉnh.
+            add_menu_page(
+                'BizGPT POS',
+                'Trợ lý POS',
+                'manage_woocommerce',
+                'bizgpt-tmd-pos',
+                array( $this, 'tmdpos_settings' ),
+                'dashicons-store',
+                54
+            );
 
-            #add_submenu_page( 'bizgpt-tmd-pos', 'Bảng điều khiển', 'Bảng điều khiển', 'manage_woocommerce', 'bizgpt-tmd-pos', array( $this, 'tmdpos_admin_dashboard' ) );
-
-            add_submenu_page( 'bizgpt-tmd-pos', 'Cài đặt', 'Settings', 'manage_woocommerce', 'bizgpt-tmd-pos', array( $this, 'tmdpos_settings' ) ); 
-
-            add_submenu_page( 'bizgpt-tmd-pos', 'Màn hình POS', 'Màn hình POS', 'manage_woocommerce', home_url('pos-screen'), '' );
-			
-			#add_submenu_page( 'bizgpt-tmd-pos', 'Màn hình POS', 'Màn hình POS', 'manage_woocommerce', home_url('pos'), '' );
-
+            // Đăng ký các trang con nhưng KHÔNG hiển thị trong sidebar WordPress.
+            // WordPress tự tạo một submenu cho chính slug của menu cha, nên ta ẩn toàn bộ bằng remove_submenu_page.
+            add_submenu_page( 'bizgpt-tmd-pos', 'Cài đặt', 'Settings', 'manage_woocommerce', 'bizgpt-tmd-pos', array( $this, 'tmdpos_settings' ) );
+            add_submenu_page( 'bizgpt-tmd-pos', 'Màn hình POS', 'Màn hình POS', 'manage_woocommerce', home_url( 'pos-screen' ), '' );
             add_submenu_page( 'bizgpt-tmd-pos', 'Báo cáo bán hàng', 'Báo cáo bán hàng', 'manage_woocommerce', 'bizgpt_tmd_pos_salereport', array( $this, 'tmdpos_sale_report' ) );
-
             add_submenu_page( 'bizgpt-tmd-pos', 'Báo cáo Forecast', 'Báo cáo Forecast', 'manage_woocommerce', 'bizgpt_tmd_pos_forcastreport', array( $this, 'tmdpos_forcast_report' ) );
-
             add_submenu_page( 'bizgpt-tmd-pos', 'Sổ thu chi tổng hợp', 'Sổ thu chi tổng hợp', 'manage_woocommerce', 'bizgpt_tmd_pos_daybook', array( $this, 'tmdpos_day_book' ) );
-
             add_submenu_page( 'bizgpt-tmd-pos', 'Sổ thu tiền theo nhân viên', 'Sổ thu tiền theo KH', 'manage_woocommerce', 'bizgpt_tmd_pos_paymentreport', array( $this, 'tmdpos_payment_vise_report' ) );
-
-            add_submenu_page( 'bizgpt-tmd-pos', 'Tài khoản nhân viên',  'Tài khoản nhân viên', 'manage_woocommerce', 'bizgpt_tmd_pos_user', array( $this, 'tmdpos_user' ) ); 
-
+            add_submenu_page( 'bizgpt-tmd-pos', 'Tài khoản nhân viên', 'Tài khoản nhân viên', 'manage_woocommerce', 'bizgpt_tmd_pos_user', array( $this, 'tmdpos_user' ) );
             add_submenu_page( 'bizgpt-tmd-pos', 'Cấu hình phân loại khách hàng', 'Cấu hình phân loại khách hàng', 'manage_options', 'bizgpt-tmd-pos-setting', array( $this, 'tmdpos_admin_settings_page' ) );
-			
-			}
+
+        }
 		
 		public static function dashboard_pos() {
 			$my_blog = get_current_blog_id();
