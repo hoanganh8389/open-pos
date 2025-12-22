@@ -10,7 +10,13 @@
 // Exit if accessed directly
 defined( 'ABSPATH' ) || exit;
 
-$active_tab = isset($_GET['tab']) ? sanitize_key( $_GET['tab'] ) : 'posgeneral';
+$active_tab = 'posgeneral';
+if ( isset( $_GET['tab'] ) ) {
+	$active_tab = sanitize_key( $_GET['tab'] );
+} elseif ( isset( $_GET['tmd_tab'] ) ) {
+	// Backward compatibility with old param name used by tmdpos_admin_url()
+	$active_tab = sanitize_key( $_GET['tmd_tab'] );
+}
 
 ?>
 <div class="wrap tmd-pos-setting-container container-fluid py-3">

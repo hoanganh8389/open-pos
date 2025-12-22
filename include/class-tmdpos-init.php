@@ -213,13 +213,18 @@ if( ! class_exists('Tmdpos_Init' ) ){
             if ( function_exists( 'get_current_screen' ) ) {
                 $screen = get_current_screen();
                 if ( $screen ) {
-                    // TODO: sửa các ID dưới đây theo menu slug thực tế của bạn
+                    // Bắt các id thực tế của menu slug bizgpt-tmd-pos và các submenu.
                     $allowed_screen_ids = array(
-                        'toplevel_page_tmdpos',     // trang chính nếu dùng add_menu_page('...','tmdpos',...)
-                        'tmdpos_page_settings',     // ví dụ trang settings (nếu dùng add_submenu_page)
-                        'tmdpos_page_pos',          // ví dụ trang POS
+                        'toplevel_page_bizgpt-tmd-pos',
+                        'bizgpt-tmd-pos_page_bizgpt-tmd-pos', // fallback wp-admin?id style
+                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_salereport',
+                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_forcastreport',
+                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_daybook',
+                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_paymentreport',
+                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_user',
+                        'bizgpt-tmd-pos_page_bizgpt-tmd-pos-setting',
                     );
-                    if ( in_array( $screen->id, $allowed_screen_ids, true ) ) {
+                    if ( in_array( $screen->id, $allowed_screen_ids, true ) || strpos( $screen->id, 'bizgpt-tmd-pos' ) !== false ) {
                         $is_tmdpos_screen = true;
                     }
                 }
@@ -228,7 +233,15 @@ if( ! class_exists('Tmdpos_Init' ) ){
             // 2. Fallback kiểm tra qua tham số ?page=
             if ( isset( $_GET['page'] ) ) {
                 $page = sanitize_key( $_GET['page'] );
-                $allowed_pages = array( 'tmdpos', 'tmdpos-settings', 'tmdpos-pos' );
+                $allowed_pages = array(
+                    'bizgpt-tmd-pos',
+                    'bizgpt_tmd_pos_salereport',
+                    'bizgpt_tmd_pos_forcastreport',
+                    'bizgpt_tmd_pos_daybook',
+                    'bizgpt_tmd_pos_paymentreport',
+                    'bizgpt_tmd_pos_user',
+                    'bizgpt-tmd-pos-setting',
+                );
                 if ( in_array( $page, $allowed_pages, true ) ) {
                     $is_tmdpos_screen = true;
                 }
