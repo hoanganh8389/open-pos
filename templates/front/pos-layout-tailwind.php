@@ -843,7 +843,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                     <p>Không có lot nào khả dụng</p>
                 </div>
                 
-                <div x-show="availableLots.length > 0" class="space-y-2">
+                <!-- Danh sách lot - có scroll riêng, hiển thị gọn gàng -->
+                <div x-show="availableLots.length > 0" class="space-y-2 max-h-72 overflow-y-auto pr-1">
                     <template x-for="lot in availableLots" :key="lot.lot_id">
                         <div class="border border-gray-200 rounded-lg p-3 hover:bg-cyan-50 cursor-pointer transition-colors"
                             :class="selectedLots.includes(lot.barcode) ? 'bg-cyan-100 border-cyan-400' : ''"
@@ -851,9 +852,16 @@ $store_phone = get_option('tgs_shop_phone', '');
                             <div class="flex items-center justify-between">
                                 <div class="flex-grow">
                                     <p class="font-medium text-gray-800 font-mono" x-text="lot.barcode"></p>
-                                    <div class="flex gap-4 text-xs text-gray-500 mt-1">
-                                        <span x-show="lot.lot_code">Mã lô: <span x-text="lot.lot_code"></span></span>
-                                        <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
+                                    <div class="flex flex-wrap gap-3 text-xs text-gray-500 mt-1">
+                                        <span x-show="lot.lot_code">
+                                            Mã lô: <span x-text="lot.lot_code"></span>
+                                        </span>
+                                        <span x-show="lot.mfg_date">
+                                            NSX: <span x-text="lot.mfg_date"></span>
+                                        </span>
+                                        <span x-show="lot.exp_date">
+                                            HSD: <span x-text="lot.exp_date"></span>
+                                        </span>
                                         <span x-show="lot.days_remaining !== null" 
                                             :class="lot.days_remaining < 0 ? 'text-red-600' : (lot.days_remaining <= 7 ? 'text-orange-600' : 'text-green-600')">
                                             Còn lại: <span x-text="lot.days_remaining"></span> ngày

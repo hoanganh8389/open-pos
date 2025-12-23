@@ -477,7 +477,9 @@ function initPosApp() {
                     this.searchResults = (data.data.products || []).map(p => ({
                         ...p,
                         id: p.tgs_product_id || p.id, // Đảm bảo có id
-                        inStock: p.stock_qty > 0
+                        inStock: p.stock_qty > 0,
+                        stockQty: p.stock_qty || 0,
+                        stock_qty: p.stock_qty || 0
                     }));
                 } else {
                     this.searchResults = [];
@@ -547,6 +549,7 @@ function initPosApp() {
                 // Đảm bảo có đầy đủ thông tin
                 product.tgsProductId = tgs_product_id;
                 product.id = tgs_product_id; // Dùng TGS product ID làm ID chính
+                product.stockQty = product.stock_qty ?? product.stockQty ?? (data.success ? (data.data.lots?.length || 0) : 0);
                 
                 this.addToCartWithLot(product, lotBarcode);
                 this.keyword = '';
@@ -581,6 +584,11 @@ function initPosApp() {
                 
                 if (data.success) {
                     this.availableLots = data.data.lots || [];
+                    // Cập nhật tồn kho hiển thị cho modal theo số lot active
+                    if (this.selectedProductForLot) {
+                        this.selectedProductForLot.stock_qty = this.availableLots.length;
+                        this.selectedProductForLot.stockQty = this.availableLots.length;
+                    }
                     if (this.availableLots.length === 0) {
                         this.showToast('warning', 'Không còn lot nào khả dụng');
                     }
@@ -708,6 +716,8 @@ function initPosApp() {
                 // Cập nhật tồn kho (nếu có)
                 if (product.stockQty !== undefined) {
                     existingItem.stockQty = product.stockQty;
+                } else if (product.stock_qty !== undefined) {
+                    existingItem.stockQty = product.stock_qty;
                 }
             } else {
                 // Chưa có → thêm mới
@@ -724,7 +734,7 @@ function initPosApp() {
                     qty: lotBarcode ? 1 : 0,
                     barcodeMain: product.barcodeMain || '',
                     lotBarcodes: lotBarcode ? [lotBarcode] : [],
-                    stockQty: product.stockQty || 0,
+                    stockQty: product.stockQty ?? product.stock_qty ?? 0,
                     isTracking: product.isTracking || false
                 });
             }
