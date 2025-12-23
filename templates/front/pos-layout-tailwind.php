@@ -1015,15 +1015,20 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <p class="text-sm text-gray-500">Barcode chính: <span class="font-mono" x-text="selectedProductForLot?.barcode_main || '—'"></span></p>
                 <p class="text-sm text-gray-500">Tồn kho: <span x-text="selectedProductForLot?.stock_qty || 0"></span> lot</p>
             </div>
-            
-            <div class="flex-1 overflow-y-auto p-6">
+                
+                <div class="px-6 pt-3">
+                    <input type="text" x-model="lotSearch" placeholder="Tìm lot theo barcode / mã lô"
+                        class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                </div>
+
+                <div class="flex-1 overflow-y-auto p-6 pt-3">
                 <div x-show="availableLots.length === 0" class="text-center text-gray-400 py-8">
                     <p>Không có lot nào khả dụng</p>
                 </div>
                 
                 <!-- Danh sách lot - có scroll riêng, hiển thị gọn gàng -->
                 <div x-show="availableLots.length > 0" class="space-y-2 max-h-72 overflow-y-auto pr-1">
-                    <template x-for="lot in availableLots" :key="lot.lot_id">
+                        <template x-for="lot in filteredLots()" :key="lot.lot_id">
                         <div class="border border-gray-200 rounded-lg p-3 hover:bg-cyan-50 cursor-pointer transition-colors"
                             :class="selectedLots.includes(lot.barcode) ? 'bg-cyan-100 border-cyan-400' : ''"
                             x-on:click="toggleLotSelection(lot.barcode)">

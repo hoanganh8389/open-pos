@@ -34,6 +34,7 @@ function initPosApp() {
         showLotSelectionModal: false,
         availableLots: [], // Danh sách lot để chọn
         selectedLots: [], // Các lot đã chọn
+        lotSearch: '',
         showProductDetailModal: false,
         productDetail: null,
         // Category browsing
@@ -686,6 +687,7 @@ function initPosApp() {
                 this.selectedProductForLot = product;
                 this.selectedLots = [];
                 this.availableLots = [];
+                this.lotSearch = '';
                 await this.loadProductLots(product.id);
                 if (this.availableLots.length > 0) {
                     this.showLotSelectionModal = true;
@@ -741,6 +743,7 @@ function initPosApp() {
          */
         async loadProductLots(productId) {
             this.selectedLots = [];
+            this.lotSearch = '';
             try {
                 // productId có thể là tgs_product_id hoặc id từ search results
                 const tgs_product_id = this.selectedProductForLot?.tgs_product_id || this.selectedProductForLot?.id || productId;
@@ -776,6 +779,15 @@ function initPosApp() {
                 console.error('Error loading lots:', error);
                 this.availableLots = [];
             }
+        },
+
+        filteredLots() {
+            const term = (this.lotSearch || '').toLowerCase();
+            if (!term) return this.availableLots;
+            return this.availableLots.filter(lot =>
+                (lot.barcode || '').toLowerCase().includes(term) ||
+                (lot.lot_code || '').toLowerCase().includes(term)
+            );
         },
         
         /**
