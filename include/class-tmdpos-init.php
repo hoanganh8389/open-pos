@@ -61,6 +61,21 @@ if( ! class_exists('Tmdpos_Init' ) ){
             include_once TMDPOS_PLUGIN_PATH. 'include/function.php';
             include_once TMDPOS_PLUGIN_PATH. 'include/pos-ajax.php';
             include_once TMDPOS_PLUGIN_PATH. 'include/class-tmdpos-savedata.php';
+            
+            // Tích hợp với TGS Shop Management
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-integration.php')) {
+                include_once TMDPOS_PLUGIN_PATH. 'include/class-tgs-pos-integration.php';
+            }
+            
+            // TGS POS Lot Handler
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-lot-handler.php')) {
+                include_once TMDPOS_PLUGIN_PATH. 'include/class-tgs-pos-lot-handler.php';
+            }
+            
+            // TGS POS Expiring Products
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-expiring-products.php')) {
+                include_once TMDPOS_PLUGIN_PATH. 'include/class-tgs-pos-expiring-products.php';
+            }
         }
 		public function tmd_create_database(){
 			if ( function_exists( 'tmdpos_run_installers' ) ) {
@@ -97,6 +112,7 @@ if( ! class_exists('Tmdpos_Init' ) ){
             add_submenu_page( 'bizgpt-tmd-pos', 'Sổ thu chi tổng hợp', 'Sổ thu chi tổng hợp', 'manage_woocommerce', 'bizgpt_tmd_pos_daybook', array( $this, 'tmdpos_day_book' ) );
             add_submenu_page( 'bizgpt-tmd-pos', 'Sổ thu tiền theo nhân viên', 'Sổ thu tiền theo KH', 'manage_woocommerce', 'bizgpt_tmd_pos_paymentreport', array( $this, 'tmdpos_payment_vise_report' ) );
             add_submenu_page( 'bizgpt-tmd-pos', 'Tài khoản nhân viên', 'Tài khoản nhân viên', 'manage_woocommerce', 'bizgpt_tmd_pos_user', array( $this, 'tmdpos_user' ) );
+            add_submenu_page( 'bizgpt-tmd-pos', 'Sản phẩm sắp hết hạn', 'Sản phẩm sắp hết hạn', 'manage_woocommerce', 'bizgpt_tmd_pos_expiring', array( $this, 'tmdpos_expiring_products' ) );
             add_submenu_page( 'bizgpt-tmd-pos', 'Cấu hình phân loại khách hàng', 'Cấu hình phân loại khách hàng', 'manage_options', 'bizgpt-tmd-pos-setting', array( $this, 'tmdpos_admin_settings_page' ) );
 
         }
@@ -202,6 +218,10 @@ if( ! class_exists('Tmdpos_Init' ) ){
             include_once TMDPOS_PLUGIN_PATH . 'templates/pos-user/pos-user.php';
         }
 
+        public function tmdpos_expiring_products(){
+            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/expiring-products.php';
+        }
+
         /**
          * tmd POS style
          */
@@ -222,6 +242,7 @@ if( ! class_exists('Tmdpos_Init' ) ){
                         'bizgpt-tmd-pos_page_bizgpt_tmd_pos_daybook',
                         'bizgpt-tmd-pos_page_bizgpt_tmd_pos_paymentreport',
                         'bizgpt-tmd-pos_page_bizgpt_tmd_pos_user',
+                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_expiring',
                         'bizgpt-tmd-pos_page_bizgpt-tmd-pos-setting',
                     );
                     if ( in_array( $screen->id, $allowed_screen_ids, true ) || strpos( $screen->id, 'bizgpt-tmd-pos' ) !== false ) {
@@ -310,6 +331,15 @@ if( ! class_exists('Tmdpos_Init' ) ){
             // ajax
             wp_enqueue_script( 'tmdpos-ajax', TMDPOS_PLUGIN_URL. 'assets/js/ajax.js?v=1' , array('jquery') );
             wp_localize_script('tmdpos-ajax', 'tmd_ajax_url', array( 'ajax_url' => admin_url('admin-ajax.php')));
+            
+            // TGS POS Lot Handler
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'assets/js/tgs-pos-lot-handler.js')) {
+                wp_enqueue_script( 'tgs-pos-lot-handler', TMDPOS_PLUGIN_URL. 'assets/js/tgs-pos-lot-handler.js', array('jquery', 'tmdpos-ajax'), '1.0.0', true );
+                wp_localize_script('tgs-pos-lot-handler', 'tgsPosAjax', array(
+                    'ajax_url' => admin_url('admin-ajax.php'),
+                    'nonce' => wp_create_nonce('tgs_pos_nonce')
+                ));
+            }
         }
         
         /*tmd pos sesssion*/
@@ -396,6 +426,19 @@ if( ! class_exists('Tmdpos_Init' ) ){
                 wp_insert_post( $pos_page );
             }
 
+            $query  = new WP_Query( array('post_type' => 'page', 'title' => 'Pos Expiring') );
+            $page   = !empty( $query->post ) ? $query->post->post_title : '';
+            if( $page !== 'Pos Expiring' ){
+                $pos_page = array(
+                    'post_type'    => 'page',
+                    'post_title'   => 'Pos Expiring',
+                    'post_content' => '',
+                    'post_status'  => 'publish',
+                    'post_author'  => 1,
+                );
+                wp_insert_post( $pos_page );
+            }
+
             $query  = new WP_Query( array('post_type' => 'page', 'title' => 'Pos Reports') );
             $page   = !empty( $query->post ) ? $query->post->post_title : '';
             if( $page !== 'Pos Reports' ){
@@ -470,6 +513,14 @@ if( ! class_exists('Tmdpos_Init' ) ){
                 
             if ( $pageid == get_the_ID() ){
                 $page_template =  TMDPOS_PLUGIN_PATH. 'templates/front/pos-product.php';
+            }
+
+            $query  = new WP_Query( array('post_type' => 'page', 'title' => 'Pos Expiring' ) );
+            $page   = !empty( $query->post ) ? $query->post->post_title : '';
+            $pageid = !empty( $page ) && $page == 'Pos Expiring' ? $query->post->ID : '';
+                
+            if ( $pageid == get_the_ID() ){
+                $page_template =  TMDPOS_PLUGIN_PATH. 'templates/front/pos-expiring.php';
             }
 
             $query  = new WP_Query( array('post_type' => 'page', 'title' => 'Pos Reports' ) );

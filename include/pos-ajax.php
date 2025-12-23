@@ -19,6 +19,7 @@ function tmd_pos_varaiation_filter() {
     $table_name  = $wpdb->prefix.'wc_product_meta_lookup';
     $product_id  = isset( $_POST['product_id'] ) ? sanitize_text_field( absint($_POST['product_id'] ) ) : 0; 
     $currency    = isset( $_POST['currency'] ) ? sanitize_text_field( $_POST['currency'] ) : ''; 
+    $lot_barcodes = isset( $_POST['lot_barcodes'] ) ? $_POST['lot_barcodes'] : []; // Lot barcodes từ frontend
     
     $product_detailss = $wpdb->get_results("SELECT * FROM $table_name WHERE product_id = $product_id ");
     $product_qty      = absint( '1' );
@@ -31,6 +32,46 @@ function tmd_pos_varaiation_filter() {
             $price_incl_tax = wc_get_price_including_tax( $_product );  // price with Tax
             $tax_amount     = $price_incl_tax - $price_excl_tax; // Tax amount
 
+            // Kiểm tra sản phẩm có tracking không (TGS)
+            $is_tracking = false;
+            $tgs_stock_qty = 0;
+            if (class_exists('TGS_POS_Lot_Handler')) {
+                $is_tracking = TGS_POS_Lot_Handler::is_product_tracking($product_id);
+                
+                // Lấy tồn kho thực tế từ TGS
+                $tgs_product_id = TGS_POS_Lot_Handler::get_tgs_product_id($product_id);
+                if ($tgs_product_id) {
+                    global $wpdb;
+                    $lot_table = $wpdb->prefix . 'local_product_lot';
+                    if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") === $lot_table) {
+                        $tgs_stock_qty = $wpdb->get_var($wpdb->prepare(
+                            "SELECT COUNT(*) 
+                             FROM $lot_table
+                             WHERE local_product_name_id = %d
+                             AND is_deleted = 0
+                             AND local_product_lot_is_active = 1",
+                            $tgs_product_id
+                        ));
+                        $tgs_stock_qty = intval($tgs_stock_qty ?: 0);
+                    }
+                }
+            }
+            
+            // Kiểm tra tồn kho: Nếu hết lot (tồn kho = 0), không cho thêm vào cart
+            if ($tgs_stock_qty <= 0) {
+                header("Content-type: application/json; charset=utf-8");
+                echo wp_json_encode([
+                    'error' => true,
+                    'message' => 'Sản phẩm đã hết hàng (không còn lot nào).'
+                ]);
+                die();
+            }
+            
+            // Kiểm tra số lượng yêu cầu không vượt quá tồn kho
+            if ($product_qty > $tgs_stock_qty) {
+                $product_qty = $tgs_stock_qty; // Điều chỉnh về số lượng tối đa
+            }
+
             $json=array(
                 'product_id'        =>  $product_details->product_id,
                 'product_name'      =>  get_the_title( $product_details->product_id ),
@@ -39,24 +80,41 @@ function tmd_pos_varaiation_filter() {
                 'product_cost'      =>  $product_price,
                 'product_tax'       =>  $tax_amount,
                 'currency'          =>  $currency,
+                'is_tracking'       =>  $is_tracking, // Flag để frontend biết cần chọn lot
+                'lot_barcodes'      =>  is_array($lot_barcodes) ? $lot_barcodes : [], // Lưu lot barcodes vào session
+                'tgs_stock_qty'     =>  $tgs_stock_qty, // Tồn kho thực tế từ TGS
             );
             if(!empty($_SESSION['pos_items'][$product_id])){
-                $_SESSION['pos_items'][$product_id]['product_qty']  +=$product_qty;
-                $stock_quantity = $product_details->stock_quantity;
-                // Kiểm tra nếu tồn kho không phải là null
-                if ($stock_quantity !== null) {
-                    // Nếu số lượng trong giỏ hàng vượt quá tồn kho, điều chỉnh lại số lượng
-                    if ($_SESSION['pos_items'][$product_id]['product_qty'] > $stock_quantity) {
-                        $_SESSION['pos_items'][$product_id]['product_qty'] = $stock_quantity;
+                // Kiểm tra tồn kho TGS trước khi cộng thêm
+                $new_qty = $_SESSION['pos_items'][$product_id]['product_qty'] + $product_qty;
+                
+                // Nếu vượt quá tồn kho TGS, điều chỉnh lại
+                if ($new_qty > $tgs_stock_qty) {
+                    $new_qty = $tgs_stock_qty;
+                    $product_qty = $new_qty - $_SESSION['pos_items'][$product_id]['product_qty'];
+                    
+                    // Nếu đã đạt giới hạn, không cho thêm
+                    if ($product_qty <= 0) {
+                        header("Content-type: application/json; charset=utf-8");
+                        echo wp_json_encode([
+                            'error' => true,
+                            'message' => 'Đã đạt giới hạn tồn kho. Tồn kho còn lại: ' . ($tgs_stock_qty - $_SESSION['pos_items'][$product_id]['product_qty']) . ' lot.'
+                        ]);
+                        die();
                     }
-                    $_SESSION['pos_items'][$product_id]['product_tax'] = $stock_quantity * $tax_amount;
-                        $_SESSION['pos_items'][$product_id]['product_cost'] = $stock_quantity * $product_price;
-                } else{
-                    $_SESSION['pos_items'][$product_id]['product_tax']  +=$tax_amount;
-                    $_SESSION['pos_items'][$product_id]['product_cost'] +=$product_price;
                 }
-                // $_SESSION['pos_items'][$product_id]['product_tax']  +=$tax_amount;
-                // $_SESSION['pos_items'][$product_id]['product_cost'] +=$product_price;
+                
+                $_SESSION['pos_items'][$product_id]['product_qty'] = $new_qty;
+                $_SESSION['pos_items'][$product_id]['product_tax'] = $new_qty * $tax_amount;
+                $_SESSION['pos_items'][$product_id]['product_cost'] = $new_qty * $product_price;
+                
+                // Merge lot barcodes nếu có
+                if (!empty($lot_barcodes) && is_array($lot_barcodes)) {
+                    $existing_lots = isset($_SESSION['pos_items'][$product_id]['lot_barcodes']) 
+                        ? $_SESSION['pos_items'][$product_id]['lot_barcodes'] 
+                        : [];
+                    $_SESSION['pos_items'][$product_id]['lot_barcodes'] = array_merge($existing_lots, $lot_barcodes);
+                }
             }
             else{
                 $_SESSION['pos_items'][$product_id] = $json;
@@ -119,18 +177,46 @@ function update_cart(){
                 $tax_amount     = $price_incl_tax - $price_excl_tax; // Tax amount
 
                 if(!empty($_SESSION['pos_items'][$cart_key])){   
-                    if( $product_details->stock_quantity != null ){
-
-                        if( $inputval <= $product_details->stock_quantity ):
+                    // Lấy tồn kho thực tế từ TGS
+                    $tgs_stock_qty = 0;
+                    if (class_exists('TGS_POS_Lot_Handler')) {
+                        $tgs_product_id = TGS_POS_Lot_Handler::get_tgs_product_id($cart_key);
+                        if ($tgs_product_id) {
+                            global $wpdb;
+                            $lot_table = $wpdb->prefix . 'local_product_lot';
+                            if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") === $lot_table) {
+                                $tgs_stock_qty = $wpdb->get_var($wpdb->prepare(
+                                    "SELECT COUNT(*) 
+                                     FROM $lot_table
+                                     WHERE local_product_name_id = %d
+                                     AND is_deleted = 0
+                                     AND local_product_lot_is_active = 1",
+                                    $tgs_product_id
+                                ));
+                                $tgs_stock_qty = intval($tgs_stock_qty ?: 0);
+                            }
+                        }
+                    }
+                    
+                    // Sử dụng TGS stock nếu có, nếu không thì dùng WooCommerce stock
+                    $max_stock = $tgs_stock_qty > 0 ? $tgs_stock_qty : ($product_details->stock_quantity ?: 999999);
+                    
+                    if( $max_stock != null && $max_stock > 0 ){
+                        // Kiểm tra không vượt quá tồn kho
+                        if( $inputval <= $max_stock ):
                             $_SESSION['pos_items'][$cart_key]['product_qty']  = $inputval;
                             $_SESSION['pos_items'][$cart_key]['product_cost'] = $product_price * $inputval;
                             $_SESSION['pos_items'][$cart_key]['product_tax']  = $tax_amount * $inputval;
+                        else:
+                            // Nếu vượt quá, điều chỉnh về tồn kho tối đa
+                            $_SESSION['pos_items'][$cart_key]['product_qty']  = $max_stock;
+                            $_SESSION['pos_items'][$cart_key]['product_cost'] = $product_price * $max_stock;
+                            $_SESSION['pos_items'][$cart_key]['product_tax']  = $tax_amount * $max_stock;
                         endif;
                     }
                     else{
-                        $_SESSION['pos_items'][$cart_key]['product_qty']  = $inputval;
-                        $_SESSION['pos_items'][$cart_key]['product_cost'] = $product_price * $inputval;
-                        $_SESSION['pos_items'][$cart_key]['product_tax']  = $tax_amount * $inputval;
+                        // Nếu hết hàng, không cho cập nhật
+                        // Giữ nguyên số lượng cũ
                     }
                 }
                 else{
@@ -266,7 +352,14 @@ function tmd_pos_order_now(){
         $prod_order_details = $wpdb->insert( $tmd_pos_order_products, $prod_order_value ); 
 
         if ($product) {
-            $order->add_product( $product, $cart_items_value['product_qty'] );
+            $order_item = $order->add_product( $product, $cart_items_value['product_qty'] );
+            
+            // Lưu lot barcodes vào order item meta (nếu có)
+            if ($order_item && !empty($cart_items_value['lot_barcodes']) && is_array($cart_items_value['lot_barcodes'])) {
+                $order_item->update_meta_data('_tgs_lot_barcodes', $cart_items_value['lot_barcodes']);
+                $order_item->save();
+            }
+            
             // Trừ tồn kho của sản phẩm
             $current_stock = $product->get_stock_quantity();
             $new_stock = $current_stock - $cart_items_value['product_qty'];
@@ -478,12 +571,58 @@ function tmd_filter_product_by_cat() {
                     $variations_id              = $_tmdpos_product->get_children();// variation details
                     $product_description        = $_tmdpos_product->post->post_excerpt;
                     $image = wp_get_attachment_image_src( get_post_thumbnail_id( $productid ), 'single-post-thumbnail' );
+                    
+                    // Lấy tồn kho thực tế từ TGS (số lot còn active)
+                    $tgs_stock_qty = 0;
+                    $is_tracking = false;
+                    if (class_exists('TGS_POS_Lot_Handler')) {
+                        $tgs_product_id = TGS_POS_Lot_Handler::get_tgs_product_id($productid);
+                        if ($tgs_product_id) {
+                            global $wpdb;
+                            $lot_table = $wpdb->prefix . 'local_product_lot';
+                            if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") === $lot_table) {
+                                // Đếm số lot còn active
+                                $tgs_stock_qty = $wpdb->get_var($wpdb->prepare(
+                                    "SELECT COUNT(*) 
+                                     FROM $lot_table
+                                     WHERE local_product_name_id = %d
+                                     AND is_deleted = 0
+                                     AND local_product_lot_is_active = 1",
+                                    $tgs_product_id
+                                ));
+                                $tgs_stock_qty = intval($tgs_stock_qty ?: 0);
+                                
+                                // Kiểm tra có tracking không
+                                $product_table = $wpdb->prefix . 'local_product_name';
+                                if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") === $product_table) {
+                                    $is_tracking = $wpdb->get_var($wpdb->prepare(
+                                        "SELECT local_product_is_tracking 
+                                         FROM $product_table
+                                         WHERE local_product_name_id = %d
+                                         AND is_deleted = 0",
+                                        $tgs_product_id
+                                    ));
+                                    $is_tracking = intval($is_tracking) === 1;
+                                }
+                            }
+                        }
+                    }
+                    
+                    // Nếu có TGS stock, dùng TGS stock làm tồn kho thực tế
+                    // Nếu không có TGS, dùng WooCommerce stock
+                    $actual_stock_qty = $tgs_stock_qty > 0 ? $tgs_stock_qty : ($stock_pd_qty ?: 0);
+                    
+                    // Nếu hết lot (tồn kho = 0), disable thêm vào cart
+                    if ($actual_stock_qty <= 0) {
+                        $stock_status = 'outofstock';
+                    }
                     ?>
                     <li>
                         <a>
                             <?php 
                                 $class=$currency=$attr=$rel= '';
-                                if( $stock_status == 'outofstock' ){
+                                // Nếu hết lot (tồn kho = 0), disable thêm vào cart
+                                if( $stock_status == 'outofstock' || $actual_stock_qty <= 0 ){
                                     $class = 'tmd_post_outof_icon';
                                 }
                                 else{ 
@@ -524,7 +663,22 @@ function tmd_filter_product_by_cat() {
                                 ?>
                                 <img src="<?php if( has_post_thumbnail( $productid ) ) { echo esc_url( $image[0]); } else { echo esc_url($tmd_empty_img ); } ?>" alt="Image" title="<?php echo esc_attr( $_tmdpos_product->get_title() ); ?>" height="120" width="120" />
                             </div>
-                            <span class="top product_stock_qty"><?php echo esc_html( $stock_pd_qty ); ?></span> 
+                            <span class="top product_stock_qty" title="Tồn kho: <?php echo esc_attr($actual_stock_qty); ?> lot">
+                                <?php 
+                                // Hiển thị tồn kho thực tế từ TGS
+                                if ($tgs_stock_qty > 0) {
+                                    echo '<strong style="color: #00a32a;">' . esc_html($tgs_stock_qty) . '</strong>';
+                                    if ($is_tracking) {
+                                        echo ' <small style="color: #666;">(lot)</small>';
+                                    } else {
+                                        echo ' <small style="color: #666;">(lot - tự chọn)</small>';
+                                    }
+                                } else {
+                                    // Nếu không có TGS, hiển thị WooCommerce stock
+                                    echo esc_html($stock_pd_qty ?: 0);
+                                }
+                                ?>
+                            </span> 
                         </a>
 
                         <div>
