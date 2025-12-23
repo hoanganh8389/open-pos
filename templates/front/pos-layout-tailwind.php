@@ -819,8 +819,8 @@ $store_phone = get_option('tgs_shop_phone', '');
 
                 <!-- Customer -->
                 <div class="mb-4 text-xs">
-                    <p>Khách hàng: <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span></p>
-                    <p x-show="selectedCustomer?.phone">SĐT: <span x-text="selectedCustomer?.phone"></span></p>
+                    <p>Khách hàng: <span x-text="getReceiptCustomer()?.name || 'Khách lẻ'"></span></p>
+                    <p x-show="getReceiptCustomer()?.phone">SĐT: <span x-text="getReceiptCustomer()?.phone"></span></p>
                 </div>
 
                 <hr class="border-dashed mb-3">
@@ -835,7 +835,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                         </tr>
                     </thead>
                     <tbody>
-                        <template x-for="item in getCurrentTab().cart" :key="item.productId">
+                        <template x-for="item in getReceiptItems()" :key="item.productId">
                             <tr class="border-b border-dashed">
                                 <td class="pb-2">
                                     <div class="font-medium" x-text="item.name"></div>
@@ -854,21 +854,21 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <div class="space-y-1 text-sm">
                     <div class="flex justify-between">
                         <span>Tổng tiền hàng:</span>
-                        <span x-text="formatNumber(getTotalPrice())"></span>
+                        <span x-text="formatNumber(getReceiptTotalPrice())"></span>
                     </div>
                     <div class="flex justify-between font-bold text-base">
                         <span>Tổng thanh toán:</span>
-                        <span x-text="formatNumber(getTotalPrice())"></span>
+                        <span x-text="formatNumber(getReceiptTotalPrice())"></span>
                     </div>
                     <div x-show="paymentMethod === 'cash' && cash > 0"
                         class="flex justify-between text-xs text-gray-500">
                         <span>Tiền khách đưa:</span>
-                        <span x-text="formatNumber(cash)"></span>
+                        <span x-text="formatNumber(getReceiptCash())"></span>
                     </div>
                     <div x-show="paymentMethod === 'cash' && change > 0"
                         class="flex justify-between text-xs text-gray-500">
                         <span>Tiền thừa:</span>
-                        <span x-text="formatNumber(change)"></span>
+                        <span x-text="formatNumber(getReceiptChange())"></span>
                     </div>
                 </div>
 

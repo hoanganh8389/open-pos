@@ -31,6 +31,10 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
         add_action('wp_ajax_nopriv_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
 
+        // Đánh dấu đã in hóa đơn
+        add_action('wp_ajax_tgs_pos_mark_order_printed', [__CLASS__, 'mark_order_printed']);
+        add_action('wp_ajax_nopriv_tgs_pos_mark_order_printed', [__CLASS__, 'mark_order_printed']);
+
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
         add_action('wp_ajax_nopriv_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
@@ -351,11 +355,13 @@ class TGS_POS_Ajax_Order
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
         $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT local_ledger_id, local_ledger_code, local_ledger_status, local_ledger_total_amount, created_at, updated_at
-             FROM $ledger_table
-             WHERE local_ledger_type = %d
-               AND local_ledger_source = %d
-             ORDER BY local_ledger_id DESC
+            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
+                    m.local_ledger_meta_value
+             FROM $ledger_table l
+             LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
+             WHERE l.local_ledger_type = %d
+               AND l.local_ledger_source = %d
+             ORDER BY l.local_ledger_id DESC
              LIMIT 20",
             $type_sale_order,
             $source_pos
@@ -372,6 +378,13 @@ class TGS_POS_Ajax_Order
         $data = [];
         foreach ($rows as $row) {
             $status = intval($row['local_ledger_status']);
+            $printed = false;
+            if (!empty($row['local_ledger_meta_value'])) {
+                $meta = json_decode($row['local_ledger_meta_value'], true);
+                if (is_array($meta) && !empty($meta['pos_printed'])) {
+                    $printed = true;
+                }
+            }
             $data[] = [
                 'id' => intval($row['local_ledger_id']),
                 'code' => $row['local_ledger_code'],
@@ -379,10 +392,82 @@ class TGS_POS_Ajax_Order
                 'total' => floatval($row['local_ledger_total_amount']),
                 'created_at' => $row['created_at'],
                 'updated_at' => $row['updated_at'],
+                'printed' => $printed ? 1 : 0,
             ];
         }
 
         wp_send_json_success($data);
+    }
+
+    /**
+     * Đánh dấu đơn đã in (lưu flag vào local_ledger_meta_value)
+     */
+    public static function mark_order_printed()
+    {
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tmd_pos_nonce')) {
+            wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
+        }
+
+        global $wpdb;
+        $ledger_id = intval($_POST['ledger_id'] ?? 0);
+        if ($ledger_id <= 0) {
+            wp_send_json_error(['message' => 'Thiếu ledger_id']);
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $ledger = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM $ledger_table WHERE local_ledger_id = %d AND is_deleted = 0",
+            $ledger_id
+        ));
+        if (!$ledger) {
+            wp_send_json_error(['message' => 'Không tìm thấy phiếu bán']);
+        }
+
+        $meta_id = intval($ledger->local_ledger_meta_id);
+        $meta_value = [];
+
+        if ($meta_id > 0) {
+            $raw = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_meta_value FROM $meta_table WHERE local_ledger_meta_id = %d",
+                $meta_id
+            ));
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $meta_value = $decoded;
+            }
+        }
+
+        $meta_value['pos_printed'] = 1;
+        $now = current_time('mysql');
+
+        if ($meta_id > 0) {
+            $wpdb->update(
+                $meta_table,
+                ['local_ledger_meta_value' => wp_json_encode($meta_value), 'updated_at' => $now],
+                ['local_ledger_meta_id' => $meta_id]
+            );
+        } else {
+            $wpdb->insert($meta_table, [
+                'local_ledger_meta_value' => wp_json_encode($meta_value),
+                'user_id' => get_current_user_id(),
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now
+            ]);
+            $meta_id = $wpdb->insert_id;
+            if ($meta_id) {
+                $wpdb->update(
+                    $ledger_table,
+                    ['local_ledger_meta_id' => $meta_id],
+                    ['local_ledger_id' => $ledger_id]
+                );
+            }
+        }
+
+        wp_send_json_success(['printed' => 1]);
     }
 }
 

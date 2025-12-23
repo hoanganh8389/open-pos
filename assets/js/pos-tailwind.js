@@ -146,6 +146,9 @@ function initPosApp() {
         showReceiptModal: false,
         receiptNo: null,
         receiptDate: null,
+        lastOrderCart: [],
+        lastOrderCustomer: null,
+        lastOrderPayment: { cash: 0, change: 0, paymentMethod: 'cash' },
         showThemeModal: false,
         showOrderHistoryModal: false,
         orderHistory: [],
@@ -1236,6 +1239,17 @@ function initPosApp() {
                         this.showToast('error', result?.message || 'Lưu đơn thất bại');
                         return;
                     }
+                
+                // Snapshot đơn để hiển thị hóa đơn, rồi làm mới tab cho khách tiếp theo
+                this.lastOrderCart = JSON.parse(JSON.stringify(this.getCurrentTab().cart));
+                this.lastOrderCustomer = this.selectedCustomer ? { ...this.selectedCustomer } : null;
+                this.lastOrderPayment = {
+                    cash: this.cash,
+                    change: this.change,
+                    paymentMethod: this.paymentMethod
+                };
+                this.clearCart();
+                this.clearCustomer();
                     
                     // Đồng bộ mã hóa đơn thực tế trả về từ API
                     if (result.data?.sale_code) {
@@ -1290,6 +1304,18 @@ function initPosApp() {
                     this.receiptNo = saveResult.data.sale_code;
                 }
                 this.lastOrderInfo = saveResult.data || {};
+                // Snapshot nếu chưa có
+                if (!this.lastOrderCart.length) {
+                    this.lastOrderCart = JSON.parse(JSON.stringify(this.getCurrentTab().cart));
+                    this.lastOrderCustomer = this.selectedCustomer ? { ...this.selectedCustomer } : null;
+                    this.lastOrderPayment = {
+                        cash: this.cash,
+                        change: this.change,
+                        paymentMethod: this.paymentMethod
+                    };
+                    this.clearCart();
+                    this.clearCustomer();
+                }
             }
 
             const receiptContent = document.getElementById('receipt-content');
@@ -1302,6 +1328,18 @@ function initPosApp() {
                 window.print();
                 printArea.innerHTML = '';
                 document.title = titleBefore;
+            }
+
+            // Đánh dấu đã in (nếu có order_id)
+            if (this.lastOrderInfo?.order_id) {
+                const formData = new FormData();
+                formData.append('action', 'tgs_pos_mark_order_printed');
+                formData.append('nonce', window.posTailwindConfig?.nonce || '');
+                formData.append('ledger_id', this.lastOrderInfo.order_id);
+                fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                    method: 'POST',
+                    body: formData
+                }).catch(() => {});
             }
             
             this.showReceiptModal = false;
@@ -1372,6 +1410,31 @@ function initPosApp() {
             .catch(() => {
                 return { success: false, message: 'Không thể kết nối máy chủ' };
             });
+        },
+
+        getReceiptItems() {
+            if (this.lastOrderCart && this.lastOrderCart.length > 0) return this.lastOrderCart;
+            return this.getCurrentTab().cart;
+        },
+
+        getReceiptCustomer() {
+            if (this.lastOrderCustomer) return this.lastOrderCustomer;
+            return this.selectedCustomer;
+        },
+
+        getReceiptTotalPrice() {
+            const list = this.getReceiptItems();
+            return list.reduce((total, item) => total + (item.qty * item.price), 0);
+        },
+
+        getReceiptCash() {
+            if (this.lastOrderPayment && typeof this.lastOrderPayment.cash === 'number') return this.lastOrderPayment.cash;
+            return this.cash;
+        },
+
+        getReceiptChange() {
+            if (this.lastOrderPayment && typeof this.lastOrderPayment.change === 'number') return this.lastOrderPayment.change;
+            return this.change;
         },
 
         // === QUICK ACTIONS / SETTINGS ===

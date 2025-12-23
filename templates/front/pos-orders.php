@@ -18,6 +18,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
             <div class="bg-white rounded-xl shadow p-4 mb-4 flex items-center gap-3">
                 <button id="order-refresh" class="pos-accent-bg text-white rounded-lg px-4 py-2">Tải danh sách</button>
+                <div class="flex items-center gap-2 text-sm">
+                    <span>Lọc:</span>
+                    <select id="order-filter" class="border rounded px-2 py-1 text-sm">
+                        <option value="all">Tất cả</option>
+                        <option value="printed">Đã in</option>
+                        <option value="unprinted">Chưa in</option>
+                    </select>
+                </div>
                 <div id="order-loading" class="text-gray-500 hidden">Đang tải...</div>
             </div>
 
@@ -42,18 +50,24 @@ tgs_pos_layout_header('POS Orders', 'orders');
         const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
         const nonce = '<?php echo esc_js($nonce); ?>';
         let orders = [];
+        let filter = 'all';
 
         function renderOrders() {
             const tbody = document.getElementById('order-table');
             const empty = document.getElementById('order-empty');
             tbody.innerHTML = '';
-            if (!orders.length) { empty.classList.remove('hidden'); return; }
+            const filtered = orders.filter(o => {
+                if (filter === 'printed') return o.printed === 1;
+                if (filter === 'unprinted') return o.printed !== 1;
+                return true;
+            });
+            if (!filtered.length) { empty.classList.remove('hidden'); return; }
             empty.classList.add('hidden');
-            orders.forEach(o => {
+            filtered.forEach(o => {
                 const tr = document.createElement('tr');
                 tr.className = 'border-b';
                 tr.innerHTML = `<td class="px-3 py-2 font-medium">${o.code || ''}</td>
-                                <td class="px-3 py-2 text-center">${o.status || ''}</td>
+                                <td class="px-3 py-2 text-center">${o.status || ''}${o.printed === 1 ? ' · Đã in' : ''}</td>
                                 <td class="px-3 py-2 text-right">${Number(o.total||0).toLocaleString('vi-VN')}</td>
                                 <td class="px-3 py-2">${o.created_at || ''}</td>`;
                 tbody.appendChild(tr);
@@ -76,6 +90,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         }
 
         document.getElementById('order-refresh').onclick = loadOrders;
+        document.getElementById('order-filter').onchange = (e) => { filter = e.target.value; renderOrders(); };
         loadOrders();
     </script>
 <?php tgs_pos_layout_footer(); ?>
