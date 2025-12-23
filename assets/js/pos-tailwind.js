@@ -767,10 +767,10 @@ function initPosApp() {
                     if (this.selectedProductForLot) {
                         this.selectedProductForLot.stock_qty = this.availableLots.length;
                         this.selectedProductForLot.stockQty = this.availableLots.length;
-                    }
+                }
                     if (this.availableLots.length === 0) {
                         this.showToast('warning', 'Không còn lot nào khả dụng');
-                    }
+                }
                 } else {
                     this.availableLots = [];
                     this.showToast('error', 'Không thể tải danh sách lot');

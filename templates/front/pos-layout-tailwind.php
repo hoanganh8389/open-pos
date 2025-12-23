@@ -262,8 +262,12 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <div class="h-full overflow-y-auto">
 
                     <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
-                    <div x-show="searchResults.length > 0 && keyword.length > 0"
-                        class="space-y-2 p-4">
+                    <div x-show="keyword.length > 0" class="space-y-2 p-4">
+                        <div class="flex items-center justify-between text-sm text-gray-600 pb-1 border-b border-gray-100"
+                            x-show="keyword.length > 0">
+                            <span>Đang tìm: "<span class="font-semibold" x-text="keyword"></span>"</span>
+                            <span x-text="isSearching ? 'Đang tìm...' : (searchResults.length + ' kết quả')"></span>
+                        </div>
                         <template x-for="product in searchResults" :key="product.id">
                             <div class="bg-white rounded-lg p-3 shadow hover:shadow-md cursor-pointer border border-gray-200"
                                 x-on:click="selectProductFromSearch(product)">
