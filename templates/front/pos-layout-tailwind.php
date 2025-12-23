@@ -544,27 +544,6 @@ $store_phone = get_option('tgs_shop_phone', '');
                     </div>
                 </div>
 
-                <!-- Cash Input (show only for cash payment) -->
-                <div x-show="paymentMethod === 'cash'" class="mb-3">
-                    <div class="flex items-center gap-2 mb-2">
-                        <span class="text-sm text-gray-500">Tiền khách đưa</span>
-                        <input type="text" :value="formatNumber(cash)" x-on:input="updateCash($event.target.value)"
-                            class="flex-grow text-right bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400" />
-                        <span class="text-sm text-gray-500">đ</span>
-                    </div>
-                    <div class="grid grid-cols-3 gap-2">
-                        <template x-for="money in moneys" :key="money">
-                            <button x-on:click="addCash(money)"
-                                class="bg-white border border-gray-200 rounded-lg py-1.5 text-xs font-medium hover:bg-cyan-50 hover:border-cyan-300 transition-colors">+<span
-                                    x-text="formatNumber(money)"></span></button>
-                        </template>
-                    </div>
-                    <div x-show="cash > 0 && change >= 0" class="mt-2 p-2 bg-green-50 rounded-lg flex justify-between">
-                        <span class="text-sm text-green-700">Tiền thừa</span>
-                        <span class="font-bold text-green-700" x-text="formatPrice(change)"></span>
-                    </div>
-                </div>
-
                 <!-- Action Buttons -->
                 <div class="flex gap-2">
                     <button x-on:click="clearCart()"
@@ -935,7 +914,7 @@ $store_phone = get_option('tgs_shop_phone', '');
     </div>
 
     <!-- Toast Container (Bootstrap) -->
-    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100;">
+    <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
         <!-- Success Toast -->
         <div id="successToast" class="toast align-items-center text-bg-success border-0" role="alert"
             aria-live="assertive" aria-atomic="true">

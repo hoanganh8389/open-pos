@@ -1212,6 +1212,11 @@ function initPosApp() {
         
         submitOrder() {
             if (!this.canSubmit()) return;
+
+            // Xác nhận thanh toán
+            if (!window.confirm('Bạn có chắc chắn muốn thanh toán đơn này không?')) {
+                return;
+            }
             
             const time = new Date();
             this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
@@ -1223,13 +1228,10 @@ function initPosApp() {
                 return;
             }
 
-            // Validate tiền mặt (nếu dùng cash phải đúng bằng tổng)
             const total = this.getTotalPrice();
+            // Với POS: mặc định thu đủ tiền, tự gán tiền mặt = tổng, không cho nhập thiếu/thừa
             if (this.paymentMethod === 'cash') {
-                if (this.cash !== total) {
-                    this.showToast('warning', 'Tiền khách đưa phải bằng tổng thanh toán');
-                    return;
-                }
+                this.cash = total;
                 this.change = 0;
             }
             
