@@ -162,6 +162,7 @@ class TGS_POS_Ajax_Product
         }
 
         // Tìm trong bảng local_product_name
+        $like = '%' . $query . '%';
         $products = $wpdb->get_results($wpdb->prepare(
             "SELECT 
                 local_product_name_id,
@@ -173,12 +174,14 @@ class TGS_POS_Ajax_Product
                 local_product_status
              FROM $product_table
              WHERE (local_product_barcode_main LIKE %s 
-                    OR local_product_name LIKE %s)
+                    OR local_product_name LIKE %s
+                    OR COALESCE(local_product_meta, '') LIKE %s)
              AND is_deleted = 0
              AND local_product_status != 'inactive'
              LIMIT 20",
-            '%' . $query . '%',
-            '%' . $query . '%'
+            $like,
+            $like,
+            $like
         ));
 
         $results = [];
@@ -400,20 +403,23 @@ class TGS_POS_Ajax_Product
             wp_send_json_success([]);
         }
 
-        $where = "WHERE (is_deleted = 0 OR is_deleted IS NULL)";
-        $params = [];
         if ($cat_id > 0) {
-            $where .= " AND local_product_cat_id = %d";
-            $params[] = $cat_id;
+            $sql = $wpdb->prepare(
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
+                 FROM $product_table
+                 WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
+                 ORDER BY local_product_name ASC
+                 LIMIT 200",
+                $cat_id
+            );
+        } else {
+            // Không filter danh mục, không dùng prepare để tránh thiếu placeholder
+            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
+                    FROM $product_table
+                    WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                    ORDER BY local_product_name ASC
+                    LIMIT 200";
         }
-        $sql = $wpdb->prepare(
-            "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
-             FROM $product_table
-             $where
-             ORDER BY local_product_name ASC
-             LIMIT 200",
-            $params
-        );
 
         $products = $wpdb->get_results($sql, ARRAY_A);
 

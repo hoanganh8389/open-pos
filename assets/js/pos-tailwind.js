@@ -48,7 +48,7 @@ function initPosApp() {
         productQuickResults: [],
         isSearchingQuickProducts: false,
         productPage: 1,
-        productPageSize: 12,
+        productPageSize: 18,
         allProductsLoaded: false,
         
         // Multi-tab orders

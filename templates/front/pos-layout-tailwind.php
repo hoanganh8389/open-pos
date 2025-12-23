@@ -296,15 +296,15 @@ $store_phone = get_option('tgs_shop_phone', '');
                     </div>
 
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
-                    <div x-show="keyword.length === 0" class="mt-2 flex gap-4 h-[calc(100vh-250px)]">
+                    <div x-show="keyword.length === 0" class="mt-2 flex gap-4 h-full min-h-[420px]">
                         <!-- Category list -->
-                        <div class="w-72 bg-white rounded-lg shadow p-3 border border-gray-200 flex-shrink-0 overflow-y-auto">
+                        <div class="w-72 bg-white rounded-lg shadow p-3 border border-gray-200 flex-shrink-0 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-2 gap-2">
                                 <h3 class="text-sm font-semibold text-gray-700">Danh mục</h3>
                                 <div x-show="isLoadingCategories" class="spinner"></div>
                             </div>
                             <input type="text" class="w-full border rounded px-2 py-1 text-sm mb-2" placeholder="Tìm danh mục..." x-model="categorySearch">
-                            <div class="space-y-1 max-h-72 overflow-y-auto">
+                            <div class="space-y-1 h-full overflow-y-auto">
                                 <div class="px-2 py-1 rounded cursor-pointer hover:bg-cyan-50"
                                     :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
                                     x-on:click="loadCategoryProducts(0)">
@@ -321,7 +321,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                             </div>
                         </div>
                         <!-- Products by category -->
-                        <div class="flex-1 bg-white rounded-lg shadow p-4 border border-gray-200 overflow-y-auto">
+                        <div class="flex-1 bg-white rounded-lg shadow p-4 border border-gray-200 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-3 gap-2">
                                 <div class="flex items-center gap-2">
                                     <h3 class="text-sm font-semibold text-gray-700">Sản phẩm</h3>
