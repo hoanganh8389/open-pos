@@ -25,8 +25,8 @@ function tmd_pos_search_customer()
 
     $results = [];
 
-    // Search in tmd_pos_customer table
-    $customer_table = $wpdb->prefix . 'tmd_pos_customer';
+    // Search in tmd_pos_customers table (uses TMDPOS_POS_CUSTOMER constant)
+    $customer_table = $wpdb->prefix . 'tmd_pos_customers';
     $customers = $wpdb->get_results($wpdb->prepare(
         "SELECT * FROM $customer_table WHERE customer_phone LIKE %s OR customer_name LIKE %s LIMIT 10",
         '%' . $query . '%',
@@ -35,7 +35,7 @@ function tmd_pos_search_customer()
 
     foreach ($customers as $customer) {
         $results[] = [
-            'id' => $customer->id,
+            'id' => $customer->customer_id,
             'name' => $customer->customer_name ?: 'Khách hàng',
             'phone' => $customer->customer_phone,
             'address' => $customer->customer_address_1 ?? '',
@@ -123,11 +123,11 @@ function tmd_pos_save_customer()
         wp_send_json_error(['message' => 'Số điện thoại là bắt buộc']);
     }
 
-    $customer_table = $wpdb->prefix . 'tmd_pos_customer';
+    $customer_table = $wpdb->prefix . 'tmd_pos_customers';
 
     // Check if phone already exists
     $existing = $wpdb->get_var($wpdb->prepare(
-        "SELECT id FROM $customer_table WHERE customer_phone = %s",
+        "SELECT customer_id FROM $customer_table WHERE customer_phone = %s",
         $phone
     ));
 
@@ -141,7 +141,7 @@ function tmd_pos_save_customer()
                 'customer_email' => $email,
                 'order_note' => $note
             ],
-            ['id' => $existing]
+            ['customer_id' => $existing]
         );
         $customer_id = $existing;
     } else {
@@ -224,7 +224,7 @@ function tmd_pos_save_order_new()
     }
 
     // Set customer info
-    $customer_table = $wpdb->prefix . 'tmd_pos_customer';
+    $customer_table = $wpdb->prefix . 'tmd_pos_customers';
 
     // Handle both POS customers and WP users
     if (strpos($customer_id, 'wp_') === 0) {
@@ -232,7 +232,7 @@ function tmd_pos_save_order_new()
         $order->set_customer_id($wp_user_id);
     } elseif ($customer_id) {
         $customer = $wpdb->get_row($wpdb->prepare(
-            "SELECT * FROM $customer_table WHERE id = %d",
+            "SELECT * FROM $customer_table WHERE customer_id = %d",
             intval($customer_id)
         ));
 

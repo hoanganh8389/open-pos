@@ -1,5 +1,5 @@
 /**
- * POS Tailwind App - Enhanced Modern POS Interface v2
+ * POS Tailwind App - Modern POS Interface
  * 
  * Features:
  * - Multi-tab orders with confirmation dialog
@@ -7,6 +7,9 @@
  * - Bank transfer QR code
  * - Payment methods
  * - KiotViet-style receipt
+ * - Barcode scanning support (camera + scanner)
+ * - Bootstrap toasts for notifications
+ * - Responsive design for tablet/mobile
  */
 
 function initPosApp() {
@@ -61,12 +64,25 @@ function initPosApp() {
         receiptNo: null,
         receiptDate: null,
         
+        // Barcode scanning
+        lastInputTime: 0,
+        barcodeBuffer: '',
+        isBarcodeScan: false,
+        html5QrCode: null,
+        lastScannedBarcode: '',
+        
+        // Mobile/Responsive
+        isMobile: window.innerWidth < 1024,
+        isMobileMenuOpen: false,
+        
         /**
          * Initialize
          */
         init() {
             this.loadProducts();
             this.addNewTab();
+            this.checkMobile();
+            this.initBarcodeScannerModal();
             
             // Click outside to close dropdown
             document.addEventListener('click', (e) => {
@@ -74,6 +90,35 @@ function initPosApp() {
                     this.showCustomerDropdown = false;
                 }
             });
+            
+            // Handle window resize for responsive
+            window.addEventListener('resize', () => {
+                this.checkMobile();
+            });
+        },
+        
+        /**
+         * Check if mobile/tablet view
+         */
+        checkMobile() {
+            this.isMobile = window.innerWidth < 1024;
+            if (!this.isMobile) {
+                this.isMobileMenuOpen = false;
+            }
+        },
+        
+        /**
+         * Toggle mobile menu
+         */
+        toggleMobileMenu() {
+            this.isMobileMenuOpen = !this.isMobileMenuOpen;
+        },
+        
+        /**
+         * Close mobile menu
+         */
+        closeMobileMenu() {
+            this.isMobileMenuOpen = false;
         },
         
         /**
@@ -101,6 +146,158 @@ function initPosApp() {
             );
         },
         
+        // === TOAST NOTIFICATIONS ===
+        
+        /**
+         * Show toast notification
+         */
+        showToast(type, message) {
+            const toastMap = {
+                'success': 'successToast',
+                'error': 'errorToast',
+                'info': 'infoToast',
+                'warning': 'warningToast'
+            };
+            
+            const toastId = toastMap[type] || 'infoToast';
+            const messageId = toastId + 'Message';
+            
+            const toastEl = document.getElementById(toastId);
+            const messageEl = document.getElementById(messageId);
+            
+            if (toastEl && messageEl) {
+                messageEl.textContent = message;
+                const toast = new bootstrap.Toast(toastEl, { delay: 3000 });
+                toast.show();
+            }
+        },
+        
+        // === BARCODE CAMERA SCANNING ===
+        
+        /**
+         * Initialize barcode scanner modal listeners
+         */
+        initBarcodeScannerModal() {
+            const modal = document.getElementById('barcodeScannerModal');
+            if (!modal) return;
+            
+            // When modal is shown, start camera
+            modal.addEventListener('shown.bs.modal', () => {
+                this.startBarcodeScanner();
+            });
+            
+            // When modal is hidden, stop camera
+            modal.addEventListener('hidden.bs.modal', () => {
+                this.stopBarcodeScanner();
+            });
+            
+            // Use scanned barcode button
+            const useBtn = document.getElementById('use-scanned-barcode');
+            if (useBtn) {
+                useBtn.addEventListener('click', () => {
+                    if (this.lastScannedBarcode) {
+                        this.keyword = this.lastScannedBarcode;
+                        bootstrap.Modal.getInstance(modal).hide();
+                        this.showToast('success', 'Đã quét: ' + this.lastScannedBarcode);
+                    }
+                });
+            }
+        },
+        
+        /**
+         * Open barcode scanner modal
+         */
+        openBarcodeScanner() {
+            const modal = new bootstrap.Modal(document.getElementById('barcodeScannerModal'));
+            modal.show();
+        },
+        
+        /**
+         * Start barcode scanner camera
+         */
+        startBarcodeScanner() {
+            const readerElement = document.getElementById('barcode-reader');
+            if (!readerElement || typeof Html5Qrcode === 'undefined') {
+                this.showToast('error', 'Không thể khởi động camera');
+                return;
+            }
+            
+            // Hide result area
+            document.getElementById('barcode-result').style.display = 'none';
+            
+            this.html5QrCode = new Html5Qrcode('barcode-reader');
+            
+            const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+            
+            this.html5QrCode.start(
+                { facingMode: 'environment' },
+                config,
+                (decodedText) => {
+                    // On successful scan
+                    this.lastScannedBarcode = decodedText;
+                    document.getElementById('scanned-barcode-text').textContent = decodedText;
+                    document.getElementById('barcode-result').style.display = 'block';
+                    this.beep();
+                },
+                (errorMessage) => {
+                    // Ignore errors during scanning
+                }
+            ).catch(err => {
+                console.error('Camera error:', err);
+                this.showToast('error', 'Không thể truy cập camera. Vui lòng cấp quyền camera.');
+            });
+        },
+        
+        /**
+         * Stop barcode scanner camera
+         */
+        stopBarcodeScanner() {
+            if (this.html5QrCode && this.html5QrCode.isScanning) {
+                this.html5QrCode.stop().then(() => {
+                    this.html5QrCode.clear();
+                }).catch(err => {
+                    console.error('Error stopping camera:', err);
+                });
+            }
+            this.lastScannedBarcode = '';
+        },
+        
+        // === BARCODE INPUT SCANNING ===
+        
+        /**
+         * Handle barcode keydown for detecting scan patterns
+         */
+        handleBarcodeKeydown(e) {
+            const now = Date.now();
+            const timeDiff = now - this.lastInputTime;
+            
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                // Just filter by keyword - no special barcode logic needed
+                this.barcodeBuffer = '';
+                this.isBarcodeScan = false;
+                return;
+            }
+            
+            if (timeDiff < 50) {
+                this.isBarcodeScan = true;
+            }
+            
+            this.lastInputTime = now;
+        },
+        
+        /**
+         * Handle search input changes
+         */
+        handleSearchInput(e) {
+            if (e.inputType === 'insertText' && e.data) {
+                this.barcodeBuffer += e.data;
+            } else {
+                this.barcodeBuffer = '';
+                this.isBarcodeScan = false;
+            }
+        },
+        
         // === TAB MANAGEMENT ===
         
         addNewTab() {
@@ -121,13 +318,11 @@ function initPosApp() {
             this.customerSearch = tab.customer ? `${tab.customer.name} - ${tab.customer.phone}` : '';
         },
         
-        // Request close tab - shows confirmation modal
         requestCloseTab(tabId) {
             this.tabToClose = tabId;
             this.showCloseTabModal = true;
         },
         
-        // Confirm close tab
         confirmCloseTab() {
             if (this.tabToClose) {
                 const index = this.orderTabs.findIndex(t => t.id === this.tabToClose);
@@ -145,7 +340,6 @@ function initPosApp() {
             this.tabToClose = null;
         },
         
-        // Cancel close tab
         cancelCloseTab() {
             this.showCloseTabModal = false;
             this.tabToClose = null;
@@ -169,7 +363,7 @@ function initPosApp() {
                     image: product.image,
                     name: product.name,
                     price: product.price,
-                    regularPrice: product.regularPrice,
+                    regularPrice: product.regularPrice || product.price,
                     salePrice: product.salePrice,
                     qty: 1
                 });
@@ -248,7 +442,6 @@ function initPosApp() {
             this.isSearchingCustomer = true;
             this.showCustomerDropdown = true;
             
-            // AJAX search
             const formData = new FormData();
             formData.append('action', 'tmd_pos_search_customer');
             formData.append('query', this.customerSearch);
@@ -302,7 +495,7 @@ function initPosApp() {
         
         saveCustomer() {
             if (!this.newCustomer.phone) {
-                alert('Vui lòng nhập số điện thoại');
+                this.showToast('warning', 'Vui lòng nhập số điện thoại');
                 return;
             }
             
@@ -324,13 +517,13 @@ function initPosApp() {
                 if (data.success) {
                     this.selectCustomer(data.data);
                     this.showCustomerModal = false;
-                    this.beep();
+                    this.showToast('success', 'Đã lưu khách hàng');
                 } else {
-                    alert(data.data?.message || 'Có lỗi xảy ra');
+                    this.showToast('error', data.data?.message || 'Có lỗi xảy ra');
                 }
             })
             .catch(() => {
-                alert('Có lỗi xảy ra');
+                this.showToast('error', 'Có lỗi xảy ra');
             });
         },
         
@@ -343,17 +536,14 @@ function initPosApp() {
             this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
             this.receiptDate = this.formatDate(time);
             
-            // For bank transfer, show QR first
             if (this.paymentMethod === 'transfer' && this.bankInfo) {
                 this.generateQRCode();
                 this.showQRModal = true;
             } else {
-                // Show receipt
                 this.showReceiptModal = true;
             }
         },
         
-        // QR Code for bank transfer
         generateQRCode() {
             if (!this.bankInfo) return;
             
@@ -364,7 +554,6 @@ function initPosApp() {
             const template = 'compact2';
             const memo = this.receiptNo;
             
-            // VietQR API
             this.qrImageUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png?amount=${amount}&addInfo=${encodeURIComponent(memo)}&accountName=${encodeURIComponent(accountName)}`;
         },
         
@@ -386,13 +575,12 @@ function initPosApp() {
                 document.title = titleBefore;
             }
             
-            // Submit to server
             this.saveOrderToServer();
             
-            // Reset
             this.showReceiptModal = false;
             this.clearCart();
             this.clearCustomer();
+            this.showToast('success', 'Đơn hàng đã được lưu thành công');
         },
         
         saveOrderToServer() {
@@ -432,6 +620,16 @@ function initPosApp() {
             const h = date.getHours().toString().padStart(2, '0');
             const min = date.getMinutes().toString().padStart(2, '0');
             return `Ngày ${d} tháng ${m} năm ${y} ${h}:${min}`;
+        },
+        
+        formatDateShort(dateStr) {
+            if (!dateStr) return '---';
+            const date = new Date(dateStr);
+            if (isNaN(date.getTime())) return dateStr;
+            const d = date.getDate().toString().padStart(2, '0');
+            const m = (date.getMonth() + 1).toString().padStart(2, '0');
+            const y = date.getFullYear();
+            return `${d}/${m}/${y}`;
         },
         
         // === SOUNDS ===

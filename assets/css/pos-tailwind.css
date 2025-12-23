@@ -337,3 +337,200 @@ table td {
     grid-template-columns: repeat(1, 1fr) !important;
   }
 }
+
+/* ============================================================
+   Tablet Responsive Styles (< 1024px)
+   ============================================================ */
+@media (max-width: 1024px) {
+  /* Cart panel adjustments */
+  .cart-panel {
+    width: 320px;
+  }
+
+  /* Search bar adjustments */
+  .search-container {
+    width: 100% !important;
+    max-width: 300px;
+  }
+
+  /* Smaller product cards */
+  .product-card {
+    font-size: 0.875rem;
+  }
+
+  /* Lot select button */
+  .lot-select-btn {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* ============================================================
+   Mobile Responsive Styles (< 768px)
+   ============================================================ */
+@media (max-width: 768px) {
+  /* Full screen layout adjustment */
+  #pos-tailwind-app {
+    flex-direction: column;
+  }
+
+  /* Hide sidebar by default on mobile */
+  .sidebar-panel {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+  }
+
+  .sidebar-panel.open {
+    transform: translateX(0);
+  }
+
+  /* Cart panel fixed at bottom */
+  .cart-panel {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-height: 55vh !important;
+    border-top-left-radius: 1rem;
+    border-top-right-radius: 1rem;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
+    z-index: 40;
+  }
+
+  /* Products area needs padding for fixed cart */
+  .products-area {
+    padding-bottom: 200px;
+  }
+
+  /* Larger touch targets */
+  button,
+  .btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Search input larger */
+  .search-container input {
+    height: 44px !important;
+    font-size: 16px !important; /* Prevents iOS zoom */
+  }
+
+  /* Product grid 2 columns on mobile */
+  .grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.5rem !important;
+  }
+
+  /* Smaller product card text */
+  .product-card p {
+    font-size: 0.75rem;
+  }
+
+  /* Order tabs scrollable */
+  .order-tabs-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Modal adjustments */
+  .modal-content {
+    max-height: 90vh;
+    margin: 1rem;
+  }
+
+  /* Lot item touch friendly */
+  .lot-item {
+    padding: 1rem;
+    min-height: 60px;
+  }
+}
+
+/* ============================================================
+   Small Mobile Styles (< 480px)
+   ============================================================ */
+@media (max-width: 480px) {
+  /* Single column on very small screens */
+  .grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Compact cart items */
+  .cart-item img {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Smaller quantity controls */
+  .qty-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Payment method buttons stack */
+  .payment-methods {
+    flex-wrap: wrap;
+  }
+
+  .payment-methods button {
+    flex: 1 1 45%;
+    margin-bottom: 0.25rem;
+  }
+}
+
+/* ============================================================
+   Touch-friendly enhancements
+   ============================================================ */
+@media (pointer: coarse) {
+  /* Larger tap targets for touch devices */
+  .product-card {
+    cursor: pointer;
+  }
+
+  .lot-select-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Disable hover effects on touch */
+  .product-card:hover {
+    transform: none;
+  }
+
+  /* Larger close buttons */
+  .modal-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ============================================================
+   Landscape mobile adjustments
+   ============================================================ */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Reduce cart panel height in landscape */
+  .cart-panel {
+    max-height: 45vh !important;
+  }
+
+  /* Compact modals */
+  .modal-content {
+    max-height: 85vh;
+  }
+}
+
+/* ============================================================
+   Print styles - hide mobile elements
+   ============================================================ */
+@media print {
+  .sidebar-panel,
+  .cart-panel,
+  .modal-content,
+  button {
+    display: none !important;
+  }
+
+  .print-area {
+    display: block !important;
+  }
+}

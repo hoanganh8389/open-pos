@@ -46,11 +46,17 @@ $store_phone = get_option('woocommerce_store_phone', '');
 
     <!-- Tailwind CSS (local) -->
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css'); ?>">
+    <!-- Bootstrap CSS -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <!-- Custom POS Tailwind Styles -->
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
 
     <!-- Alpine.js (local) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
+    <!-- html5-qrcode library for barcode scanning -->
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- Bootstrap JS Bundle (includes Popper) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
     <!-- POS App Config -->
     <script>
@@ -82,8 +88,24 @@ $store_phone = get_option('woocommerce_store_phone', '');
     <!-- Main Container -->
     <div id="pos-tailwind-app" class="hide-print flex h-screen antialiased text-blue-gray-800">
 
+        <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
+        <button x-show="isMobile" x-on:click="toggleMobileMenu()"
+            class="fixed top-4 left-4 z-50 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center shadow-lg lg:hidden">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+            </svg>
+        </button>
+
+        <!-- Mobile Overlay -->
+        <div x-show="isMobileMenuOpen && isMobile" x-on:click="closeMobileMenu()"
+            class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
+            x-transition:enter="transition-opacity ease-out duration-200"
+            x-transition:leave="transition-opacity ease-in duration-150"></div>
+
         <!-- Left Sidebar -->
-        <div class="flex flex-col w-16 bg-cyan-600 py-4 flex-shrink-0">
+        <div class="flex flex-col w-16 bg-cyan-600 py-4 flex-shrink-0 sidebar-panel"
+            :class="isMobile ? (isMobileMenuOpen ? 'fixed inset-y-0 left-0 z-50' : 'hidden') : ''">
             <!-- Logo -->
             <div class="flex items-center justify-center h-12 w-12 mx-auto bg-white text-cyan-600 rounded-xl mb-6">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
@@ -136,7 +158,7 @@ $store_phone = get_option('woocommerce_store_phone', '');
             <!-- Top Bar: Search + Order Tabs -->
             <div class="flex items-center bg-white shadow-sm px-4 py-2 gap-3">
                 <!-- Search -->
-                <div class="relative flex-shrink-0 w-64">
+                <div class="relative flex-shrink-0 w-64 md:w-80 search-container">
                     <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
@@ -144,9 +166,20 @@ $store_phone = get_option('woocommerce_store_phone', '');
                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
                     </div>
-                    <input type="text"
-                        class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                        placeholder="Tìm sản phẩm..." x-model="keyword" />
+                    <input type="text" id="barcode-search-input"
+                        class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                        placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
+                        x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
+                    <!-- Barcode camera scanner button -->
+                    <button type="button"
+                        class="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
+                        x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                        </svg>
+                    </button>
                 </div>
 
                 <!-- Order Tabs -->
@@ -229,22 +262,23 @@ $store_phone = get_option('woocommerce_store_phone', '');
                                 'inStock' => $in_stock
                             );
                             ?>
-                            <div role="button"
-                                class="product-card select-none cursor-pointer overflow-hidden rounded-xl bg-white shadow hover:shadow-lg transition-shadow <?php echo !$in_stock ? 'opacity-50' : ''; ?>"
-                                data-product='<?php echo esc_attr(json_encode($product_data)); ?>'
-                                x-on:click="addToCart(<?php echo esc_attr(json_encode($product_data)); ?>)">
-                                <div class="aspect-square overflow-hidden bg-gray-100">
-                                    <img src="<?php echo esc_url($image_url); ?>"
-                                        alt="<?php echo esc_attr(get_the_title()); ?>" class="w-full h-full object-cover"
-                                        loading="lazy" />
-                                </div>
-                                <div class="p-2">
-                                    <p class="text-xs font-medium truncate text-gray-800">
-                                        <?php echo esc_html(get_the_title()); ?>
-                                    </p>
-                                    <p class="text-sm font-bold text-cyan-600">
-                                        <?php echo number_format($price, 0, ',', '.'); ?>đ
-                                    </p>
+                            <div class="product-card relative select-none overflow-hidden rounded-xl bg-white shadow hover:shadow-lg transition-shadow <?php echo !$in_stock ? 'opacity-50' : ''; ?>"
+                                data-product='<?php echo esc_attr(json_encode($product_data)); ?>'>
+                                <div role="button" class="cursor-pointer"
+                                    x-on:click="addToCart(<?php echo esc_attr(json_encode($product_data)); ?>)">
+                                    <div class="aspect-square overflow-hidden bg-gray-100">
+                                        <img src="<?php echo esc_url($image_url); ?>"
+                                            alt="<?php echo esc_attr(get_the_title()); ?>"
+                                            class="w-full h-full object-cover" loading="lazy" />
+                                    </div>
+                                    <div class="p-2">
+                                        <p class="text-sm font-medium truncate text-gray-800">
+                                            <?php echo esc_html(get_the_title()); ?>
+                                        </p>
+                                        <p class="text-sm font-bold text-cyan-600">
+                                            <?php echo number_format($price, 0, ',', '.'); ?>đ
+                                        </p>
+                                    </div>
                                 </div>
                             </div>
                         <?php endwhile;
@@ -256,7 +290,8 @@ $store_phone = get_option('woocommerce_store_phone', '');
         </div>
 
         <!-- Right Side - Cart Panel -->
-        <div class="w-96 flex flex-col bg-white h-full shadow-xl flex-shrink-0">
+        <div class="cart-panel w-96 flex flex-col bg-white h-full shadow-xl flex-shrink-0"
+            :class="isMobile ? 'fixed inset-x-0 bottom-0 h-auto max-h-[60vh] z-40 rounded-t-2xl' : ''">
 
             <!-- Customer Section -->
             <div class="p-3 border-b border-gray-100">
@@ -646,6 +681,120 @@ $store_phone = get_option('woocommerce_store_phone', '');
                 <button x-on:click="printReceipt()"
                     class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">🖨️ In
                     hóa đơn</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Barcode Scanner Modal (Bootstrap) -->
+    <div class="modal fade" id="barcodeScannerModal" tabindex="-1" aria-labelledby="barcodeScannerModalLabel"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header bg-cyan-500 text-white">
+                    <h5 class="modal-title" id="barcodeScannerModalLabel">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="d-inline-block me-2"
+                            style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                        </svg>
+                        Quét Barcode
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
+                        aria-label="Close"></button>
+                </div>
+                <div class="modal-body p-0">
+                    <!-- Camera preview area -->
+                    <div id="barcode-reader" style="width: 100%; min-height: 300px;"></div>
+                    <!-- Scanned result display -->
+                    <div id="barcode-result" class="p-3 bg-light border-top" style="display: none;">
+                        <div class="d-flex align-items-center justify-content-between">
+                            <div>
+                                <small class="text-muted">Mã đã quét:</small>
+                                <p class="mb-0 fw-bold" id="scanned-barcode-text"></p>
+                            </div>
+                            <button type="button" class="btn btn-success btn-sm" id="use-scanned-barcode">
+                                <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1"
+                                    fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M5 13l4 4L19 7" />
+                                </svg>
+                                Sử dụng
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Container (Bootstrap) -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" style="z-index: 1100;">
+        <!-- Success Toast -->
+        <div id="successToast" class="toast align-items-center text-bg-success border-0" role="alert"
+            aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 20px; height: 20px;"
+                        class="d-inline-block me-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                    </svg>
+                    <span id="successToastMessage">Thành công!</span>
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"
+                    aria-label="Close"></button>
+            </div>
+        </div>
+
+        <!-- Error Toast -->
+        <div id="errorToast" class="toast align-items-center text-bg-danger border-0" role="alert" aria-live="assertive"
+            aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 20px; height: 20px;"
+                        class="d-inline-block me-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                    <span id="errorToastMessage">Có lỗi xảy ra!</span>
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"
+                    aria-label="Close"></button>
+            </div>
+        </div>
+
+        <!-- Info Toast -->
+        <div id="infoToast" class="toast align-items-center text-bg-info border-0" role="alert" aria-live="assertive"
+            aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 20px; height: 20px;"
+                        class="d-inline-block me-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span id="infoToastMessage">Thông báo</span>
+                </div>
+                <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"
+                    aria-label="Close"></button>
+            </div>
+        </div>
+
+        <!-- Warning Toast -->
+        <div id="warningToast" class="toast align-items-center text-bg-warning border-0" role="alert"
+            aria-live="assertive" aria-atomic="true">
+            <div class="d-flex">
+                <div class="toast-body">
+                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 20px; height: 20px;"
+                        class="d-inline-block me-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                    <span id="warningToastMessage">Cảnh báo!</span>
+                </div>
+                <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
         </div>
     </div>
