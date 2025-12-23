@@ -340,6 +340,15 @@ $store_phone = get_option('tgs_shop_phone', '');
 
             <!-- Cart Items -->
             <div class="flex-1 overflow-auto p-3">
+                <!-- Cart summary -->
+                <div x-show="getCurrentTab().cart.length > 0" class="mb-2 flex items-center justify-between text-sm text-gray-700">
+                    <div>
+                        <span class="font-semibold">Nhóm:</span> <span x-text="getCartGroupCount()"></span>
+                    </div>
+                    <div>
+                        <span class="font-semibold">Barcode/Lot:</span> <span x-text="getTotalLotCount()"></span>
+                    </div>
+                </div>
                 <!-- Empty Cart -->
                 <div x-show="getCurrentTab().cart.length === 0"
                     class="flex flex-col items-center justify-center h-full text-gray-400">
@@ -368,6 +377,9 @@ $store_phone = get_option('tgs_shop_phone', '');
                                             <p class="text-xs" :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                 Tồn kho: <span x-text="item.stockQty"></span> lot
                                             </p>
+                                            <p class="text-xs text-gray-700 mt-1">
+                                                SL trong giỏ: <span class="font-semibold" x-text="item.lotBarcodes.length"></span>
+                                            </p>
                                         </div>
                                         <button class="text-xs text-cyan-600 hover:text-cyan-800"
                                             x-on:click="openProductDetail(item)">Chi tiết</button>
@@ -377,7 +389,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
                             <div class="mt-2">
                                 <p class="text-xs font-semibold text-gray-700 mb-1">Lot/Barcode:</p>
-                                <div class="space-y-1">
+                                <div class="space-y-1 max-h-40 overflow-y-auto pr-1">
                                     <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                         <div class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
                                             <span class="text-xs font-mono text-gray-700" x-text="code"></span>
@@ -481,7 +493,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                     </svg>
                 </button>
             </div>
-            <div x-show="productDetail" class="space-y-2 text-sm text-gray-700">
+            <div x-show="productDetail" class="space-y-2 text-sm text-gray-700 max-h-80 overflow-y-auto">
                 <p><span class="font-semibold">Tên:</span> <span x-text="productDetail?.name"></span></p>
                 <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Barcode chính:</span> <span class="font-mono" x-text="productDetail?.barcodeMain"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600" x-text="formatPrice(productDetail?.price)"></span></p>

@@ -459,6 +459,8 @@ function initPosApp() {
             } else {
                 // Nếu tracking → hiển thị modal chọn lot
                 this.selectedProductForLot = product;
+                this.selectedLots = [];
+                this.availableLots = [];
                 await this.loadProductLots(product.id);
                 if (this.availableLots.length > 0) {
                     this.showLotSelectionModal = true;
@@ -616,6 +618,18 @@ function initPosApp() {
         },
         
         /**
+         * Kiểm tra lot barcode đã được dùng ở tab khác chưa
+         */
+        isLotUsedInOtherTabs(lotBarcode, excludeTabId) {
+            if (!lotBarcode) return false;
+            return this.orderTabs.some(tab =>
+                tab.id !== excludeTabId &&
+                Array.isArray(tab.cart) &&
+                tab.cart.some(item => Array.isArray(item.lotBarcodes) && item.lotBarcodes.includes(lotBarcode))
+            );
+        },
+
+        /**
          * Thêm sản phẩm vào cart với lot barcode
          * Logic: Nhóm sản phẩm cùng WooCommerce product ID lại với nhau
          */
@@ -625,9 +639,19 @@ function initPosApp() {
             // Tìm xem đã có sản phẩm này trong cart chưa (cùng productId - cùng sản phẩm WooCommerce)
             const existingIndex = tab.cart.findIndex(item => item.productId === product.id);
             
+            // Chặn trùng lot giữa các tab
+            if (lotBarcode && this.isLotUsedInOtherTabs(lotBarcode, tab.id)) {
+                this.showToast('warning', 'Lot này đang ở hóa đơn khác, không thể thêm.');
+                return;
+            }
+
             if (existingIndex !== -1) {
                 // Đã có → tăng số lượng và thêm lot barcode (nếu có)
                 const existingItem = tab.cart[existingIndex];
+                if (lotBarcode && existingItem.lotBarcodes.includes(lotBarcode)) {
+                    this.showToast('warning', 'Lot này đã có trong giỏ');
+                    return;
+                }
                 if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {
                     existingItem.lotBarcodes.push(lotBarcode);
                 }
@@ -661,6 +685,16 @@ function initPosApp() {
             this.updateChange();
         },
         
+        getTotalLotCount() {
+            const tab = this.getCurrentTab();
+            return tab.cart.reduce((total, item) => total + (item.lotBarcodes ? item.lotBarcodes.length : item.qty || 0), 0);
+        },
+
+        getCartGroupCount() {
+            const tab = this.getCurrentTab();
+            return tab.cart.length;
+        },
+
         removeLot(item, lotBarcode) {
             const tab = this.getCurrentTab();
             const index = tab.cart.findIndex(i => i.cartKey === item.cartKey);
