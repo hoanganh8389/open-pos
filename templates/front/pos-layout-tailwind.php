@@ -1,0 +1,680 @@
+<?php
+/**
+ * POS Layout Tailwind - Enhanced Modern POS Interface v2
+ * 
+ * Features:
+ * - Left sidebar navigation
+ * - Multi-tab orders with confirmation
+ * - Customer search dropdown
+ * - Payment method selection with QR
+ * - KiotViet-style receipt
+ * 
+ * @package WooCommerce Point Of Sale
+ * @since 1.0.2
+ * @author BizGPT Team
+ */
+
+// Exit if accessed directly
+defined('ABSPATH') || exit;
+
+global $wpdb, $wp_session;
+
+// Get settings
+$pos_table = $wpdb->prefix . "tmd_pos";
+$general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
+$generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
+
+// Get bank settings
+$bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
+$bank_settings = !empty($bank_data->tmd_option_value) ? json_decode($bank_data->tmd_option_value) : null;
+
+// Get current user
+$current_user = wp_get_current_user();
+
+// Store info
+$store_name = get_bloginfo('name');
+$store_address = get_option('woocommerce_store_address', '');
+$store_phone = get_option('woocommerce_store_phone', '');
+?>
+<!DOCTYPE html>
+<html <?php language_attributes(); ?>>
+
+<head>
+    <meta charset="<?php bloginfo('charset'); ?>">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?php esc_html_e('POS - Point of Sale', 'tmdpos'); ?></title>
+
+    <!-- Tailwind CSS (local) -->
+    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css'); ?>">
+    <!-- Custom POS Tailwind Styles -->
+    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
+
+    <!-- Alpine.js (local) -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
+
+    <!-- POS App Config -->
+    <script>
+        window.posTailwindConfig = {
+            ajaxUrl: '<?php echo admin_url('admin-ajax.php'); ?>',
+            soundPath: '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/sound/'); ?>',
+            moneys: [10000, 20000, 50000, 100000, 200000, 500000],
+            nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
+            storeName: '<?php echo esc_js($store_name); ?>',
+            storeAddress: '<?php echo esc_js($store_address); ?>',
+            storePhone: '<?php echo esc_js($store_phone); ?>',
+            cashierName: '<?php echo esc_js($current_user->display_name); ?>',
+            bankInfo: <?php echo $bank_settings ? json_encode([
+                'bankId' => $bank_settings->bank_id ?? '',
+                'accountNo' => $bank_settings->account_no ?? '',
+                'accountName' => $bank_settings->account_name ?? ''
+            ]) : 'null'; ?>
+        };
+    </script>
+
+    <!-- POS App Script -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>"></script>
+
+    <?php wp_head(); ?>
+</head>
+
+<body class="bg-blue-gray-50" x-data="initPosApp()" x-init="init()">
+
+    <!-- Main Container -->
+    <div id="pos-tailwind-app" class="hide-print flex h-screen antialiased text-blue-gray-800">
+
+        <!-- Left Sidebar -->
+        <div class="flex flex-col w-16 bg-cyan-600 py-4 flex-shrink-0">
+            <!-- Logo -->
+            <div class="flex items-center justify-center h-12 w-12 mx-auto bg-white text-cyan-600 rounded-xl mb-6">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
+                </svg>
+            </div>
+
+            <!-- Menu Items -->
+            <nav class="flex-1 flex flex-col items-center space-y-2">
+                <button class="w-12 h-12 flex items-center justify-center text-white bg-cyan-500 rounded-xl"
+                    title="Bán hàng">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                </button>
+                <a href="<?php echo admin_url('admin.php?page=bizgpt-tmd-pos'); ?>"
+                    class="w-12 h-12 flex items-center justify-center text-cyan-200 hover:bg-cyan-500 rounded-xl transition-colors"
+                    title="Cài đặt">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                    </svg>
+                </a>
+            </nav>
+
+            <!-- User -->
+            <div class="flex flex-col items-center">
+                <a href="<?php echo wp_logout_url(home_url()); ?>"
+                    class="w-12 h-12 flex items-center justify-center text-cyan-200 hover:bg-cyan-500 rounded-xl transition-colors"
+                    title="Đăng xuất">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+                    </svg>
+                </a>
+            </div>
+        </div>
+
+        <!-- Main Content Area -->
+        <div class="flex-grow flex flex-col bg-blue-gray-50 h-full">
+
+            <!-- Top Bar: Search + Order Tabs -->
+            <div class="flex items-center bg-white shadow-sm px-4 py-2 gap-3">
+                <!-- Search -->
+                <div class="relative flex-shrink-0 w-64">
+                    <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                    </div>
+                    <input type="text"
+                        class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                        placeholder="Tìm sản phẩm..." x-model="keyword" />
+                </div>
+
+                <!-- Order Tabs -->
+                <div class="flex items-center gap-2 flex-grow overflow-x-auto">
+                    <template x-for="(tab, index) in orderTabs" :key="tab.id">
+                        <div class="relative flex items-center px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
+                            :class="activeTabId === tab.id ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                            x-on:click="switchTab(tab.id)">
+                            <span x-text="'HĐ' + (index + 1)"></span>
+                            <span x-show="tab.cart.length > 0"
+                                class="ml-2 bg-white bg-opacity-30 text-xs px-1.5 py-0.5 rounded-full"
+                                x-text="tab.cart.length"></span>
+                            <button x-show="orderTabs.length > 1" x-on:click.stop="requestCloseTab(tab.id)"
+                                class="ml-2 w-5 h-5 flex items-center justify-center rounded-full hover:bg-black hover:bg-opacity-20 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24"
+                                    stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </template>
+
+                    <!-- Add Tab Button -->
+                    <button
+                        class="flex items-center justify-center w-10 h-10 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors"
+                        x-on:click="addNewTab()" title="Thêm hóa đơn mới">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Products Area -->
+            <div class="flex-grow overflow-hidden p-4">
+                <div class="h-full overflow-y-auto">
+
+                    <!-- Empty Search State -->
+                    <div x-show="filteredProducts().length === 0 && keyword.length > 0"
+                        class="flex flex-col items-center justify-center h-64 text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <p class="text-lg">Không tìm thấy "<span x-text="keyword" class="font-semibold"></span>"</p>
+                    </div>
+
+                    <!-- Product Grid -->
+                    <div x-show="filteredProducts().length > 0"
+                        class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
+                        <?php
+                        while ($tmdposloop->have_posts()):
+                            $tmdposloop->the_post();
+                            $_product = wc_get_product(get_the_ID());
+                            if (!$_product)
+                                continue;
+
+                            $product_id = $_product->get_id();
+                            $stock_status = $_product->get_stock_status();
+                            $price = $_product->get_price();
+                            $regular_price = $_product->get_regular_price();
+                            $sale_price = $_product->get_sale_price();
+                            $image_url = wp_get_attachment_url(get_post_thumbnail_id($product_id));
+                            if (!$image_url)
+                                $image_url = wc_placeholder_img_src();
+                            $in_stock = ($stock_status !== 'outofstock');
+
+                            $product_data = array(
+                                'id' => $product_id,
+                                'name' => get_the_title(),
+                                'price' => floatval($price),
+                                'regularPrice' => floatval($regular_price),
+                                'salePrice' => $sale_price ? floatval($sale_price) : null,
+                                'image' => $image_url,
+                                'sku' => $_product->get_sku(),
+                                'inStock' => $in_stock
+                            );
+                            ?>
+                            <div role="button"
+                                class="product-card select-none cursor-pointer overflow-hidden rounded-xl bg-white shadow hover:shadow-lg transition-shadow <?php echo !$in_stock ? 'opacity-50' : ''; ?>"
+                                data-product='<?php echo esc_attr(json_encode($product_data)); ?>'
+                                x-on:click="addToCart(<?php echo esc_attr(json_encode($product_data)); ?>)">
+                                <div class="aspect-square overflow-hidden bg-gray-100">
+                                    <img src="<?php echo esc_url($image_url); ?>"
+                                        alt="<?php echo esc_attr(get_the_title()); ?>" class="w-full h-full object-cover"
+                                        loading="lazy" />
+                                </div>
+                                <div class="p-2">
+                                    <p class="text-xs font-medium truncate text-gray-800">
+                                        <?php echo esc_html(get_the_title()); ?>
+                                    </p>
+                                    <p class="text-sm font-bold text-cyan-600">
+                                        <?php echo number_format($price, 0, ',', '.'); ?>đ
+                                    </p>
+                                </div>
+                            </div>
+                        <?php endwhile;
+                        wp_reset_postdata(); ?>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Side - Cart Panel -->
+        <div class="w-96 flex flex-col bg-white h-full shadow-xl flex-shrink-0">
+
+            <!-- Customer Section -->
+            <div class="p-3 border-b border-gray-100">
+                <div class="flex items-center gap-2 customer-search-container">
+                    <div class="relative flex-grow">
+                        <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                        </div>
+                        <input type="text"
+                            class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                            placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
+                            x-on:input.debounce.300ms="searchCustomer()"
+                            x-on:focus="showCustomerDropdown = customerResults.length > 0" />
+                        <div x-show="isSearchingCustomer" class="absolute right-3 top-1/2 transform -translate-y-1/2">
+                            <div class="spinner"></div>
+                        </div>
+                        <button x-show="selectedCustomer" x-on:click="clearCustomer()"
+                            class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+
+                        <!-- Customer Dropdown Results -->
+                        <div x-show="showCustomerDropdown && customerResults.length > 0"
+                            class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 max-h-60 overflow-y-auto">
+                            <template x-for="customer in customerResults" :key="customer.id">
+                                <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                    x-on:click="selectCustomer(customer)">
+                                    <p class="text-sm font-medium text-gray-800" x-text="customer.name || 'Khách hàng'">
+                                    </p>
+                                    <p class="text-xs text-gray-500" x-text="customer.phone"></p>
+                                </div>
+                            </template>
+                        </div>
+
+                        <!-- No results message -->
+                        <div x-show="showCustomerDropdown && customerResults.length === 0 && !isSearchingCustomer && customerSearch.length >= 2"
+                            class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg shadow-lg z-50 p-3">
+                            <p class="text-sm text-gray-500 text-center">Không tìm thấy khách hàng</p>
+                        </div>
+                    </div>
+                    <button
+                        class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
+                        x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                        </svg>
+                    </button>
+                </div>
+                <!-- Selected Customer Display -->
+                <div x-show="selectedCustomer" class="mt-2 p-2 bg-cyan-50 rounded-lg flex items-center justify-between">
+                    <div>
+                        <p class="text-sm font-medium text-cyan-800" x-text="selectedCustomer?.name || 'Khách lẻ'"></p>
+                        <p class="text-xs text-cyan-600" x-text="selectedCustomer?.phone"></p>
+                    </div>
+                    <button x-on:click="clearCustomer()" class="text-cyan-600 hover:text-cyan-800">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Cart Items -->
+            <div class="flex-1 overflow-auto p-3">
+                <!-- Empty Cart -->
+                <div x-show="getCurrentTab().cart.length === 0"
+                    class="flex flex-col items-center justify-center h-full text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                    <p class="text-sm">Giỏ hàng trống</p>
+                </div>
+
+                <!-- Cart Items List -->
+                <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
+                    <template x-for="item in getCurrentTab().cart" :key="item.productId">
+                        <div class="bg-gray-50 rounded-lg p-2 flex items-center gap-2">
+                            <img :src="item.image" class="w-12 h-12 rounded-lg object-cover bg-white" />
+                            <div class="flex-grow min-w-0">
+                                <p class="text-sm font-medium truncate" x-text="item.name"></p>
+                                <p class="text-xs text-cyan-600" x-text="formatPrice(item.price)"></p>
+                            </div>
+                            <div class="flex items-center gap-1">
+                                <button x-on:click="addQty(item, -1)"
+                                    class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                        viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M20 12H4" />
+                                    </svg>
+                                </button>
+                                <input type="text" x-model.number="item.qty"
+                                    class="w-10 h-7 text-center text-sm rounded border border-gray-200 focus:outline-none focus:border-cyan-400" />
+                                <button x-on:click="addQty(item, 1)"
+                                    class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                        viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Payment Section -->
+            <div class="p-3 border-t border-gray-100 bg-gray-50">
+
+                <!-- Payment Method -->
+                <div class="mb-3">
+                    <p class="text-xs text-gray-500 mb-2">Hình thức thanh toán</p>
+                    <div class="flex gap-2">
+                        <button x-on:click="paymentMethod = 'cash'"
+                            :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                            class="flex-1 py-2 rounded-lg text-sm font-medium transition-colors">💵 Tiền mặt</button>
+                        <button x-on:click="paymentMethod = 'transfer'"
+                            :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                            class="flex-1 py-2 rounded-lg text-sm font-medium transition-colors">🏦 CK</button>
+                        <button x-on:click="paymentMethod = 'card'"
+                            :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                            class="flex-1 py-2 rounded-lg text-sm font-medium transition-colors">💳 Thẻ</button>
+                    </div>
+                </div>
+
+                <!-- Totals -->
+                <div class="space-y-1 mb-3">
+                    <div class="flex justify-between text-sm">
+                        <span class="text-gray-500">Tổng tiền hàng</span>
+                        <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
+                    </div>
+                    <div class="flex justify-between text-lg font-bold">
+                        <span>Tổng thanh toán</span>
+                        <span class="text-cyan-600" x-text="formatPrice(getTotalPrice())"></span>
+                    </div>
+                </div>
+
+                <!-- Cash Input (show only for cash payment) -->
+                <div x-show="paymentMethod === 'cash'" class="mb-3">
+                    <div class="flex items-center gap-2 mb-2">
+                        <span class="text-sm text-gray-500">Tiền khách đưa</span>
+                        <input type="text" :value="formatNumber(cash)" x-on:input="updateCash($event.target.value)"
+                            class="flex-grow text-right bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-400" />
+                        <span class="text-sm text-gray-500">đ</span>
+                    </div>
+                    <div class="grid grid-cols-3 gap-2">
+                        <template x-for="money in moneys" :key="money">
+                            <button x-on:click="addCash(money)"
+                                class="bg-white border border-gray-200 rounded-lg py-1.5 text-xs font-medium hover:bg-cyan-50 hover:border-cyan-300 transition-colors">+<span
+                                    x-text="formatNumber(money)"></span></button>
+                        </template>
+                    </div>
+                    <div x-show="cash > 0 && change >= 0" class="mt-2 p-2 bg-green-50 rounded-lg flex justify-between">
+                        <span class="text-sm text-green-700">Tiền thừa</span>
+                        <span class="font-bold text-green-700" x-text="formatPrice(change)"></span>
+                    </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="flex gap-2">
+                    <button x-on:click="clearCart()"
+                        class="w-12 h-12 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
+                        title="Xóa giỏ hàng">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                    </button>
+                    <button x-on:click="submitOrder()" :disabled="!canSubmit()"
+                        :class="canSubmit() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
+                        class="flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
+                        THANH TOÁN
+                    </button>
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+    <!-- Close Tab Confirmation Modal -->
+    <div x-show="showCloseTabModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelCloseTab()"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6 text-center">
+            <div class="w-16 h-16 mx-auto mb-4 bg-yellow-100 rounded-full flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-yellow-500" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+            </div>
+            <h3 class="text-lg font-bold text-gray-800 mb-2">Đóng hóa đơn?</h3>
+            <p class="text-sm text-gray-500 mb-6">Bạn có chắc muốn đóng hóa đơn này không? Dữ liệu chưa thanh toán sẽ bị
+                mất.</p>
+            <div class="flex gap-3">
+                <button x-on:click="cancelCloseTab()"
+                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                <button x-on:click="confirmCloseTab()"
+                    class="flex-1 py-3 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600">Đóng</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Customer Modal -->
+    <div x-show="showCustomerModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showCustomerModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-auto">
+            <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
+                <h2 class="text-lg font-bold text-gray-800">Thêm khách hàng</h2>
+                <button x-on:click="showCustomerModal = false" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tên khách hàng</label>
+                        <input type="text" x-model="newCustomer.name"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Điện thoại <span
+                                class="text-red-500">*</span></label>
+                        <input type="text" x-model="newCustomer.phone"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500"
+                            required />
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
+                        <input type="text" x-model="newCustomer.address"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                        <input type="email" x-model="newCustomer.email"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
+                        <input type="text" x-model="newCustomer.note"
+                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                    </div>
+                </div>
+            </div>
+            <div class="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
+                <button x-on:click="showCustomerModal = false"
+                    class="px-6 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">Bỏ
+                    qua</button>
+                <button x-on:click="saveCustomer()"
+                    class="px-6 py-2 bg-cyan-500 rounded-lg text-sm font-medium text-white hover:bg-cyan-600">Lưu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- QR Code Modal (Bank Transfer) -->
+    <div x-show="showQRModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showQRModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div class="p-6 text-center">
+                <h3 class="text-lg font-bold text-gray-800 mb-2">Quét mã QR để thanh toán</h3>
+                <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
+                        x-text="formatPrice(getTotalPrice())"></span></p>
+                <div class="bg-gray-100 rounded-xl p-4 mb-4">
+                    <img :src="qrImageUrl" alt="QR Code" class="mx-auto max-w-full" />
+                </div>
+                <div class="text-left bg-cyan-50 rounded-lg p-3 text-sm">
+                    <p><strong>Ngân hàng:</strong> <span x-text="bankInfo?.bankId || 'Chưa cấu hình'"></span></p>
+                    <p><strong>Số TK:</strong> <span x-text="bankInfo?.accountNo || 'Chưa cấu hình'"></span></p>
+                    <p><strong>Chủ TK:</strong> <span x-text="bankInfo?.accountName || 'Chưa cấu hình'"></span></p>
+                    <p><strong>Nội dung:</strong> <span x-text="receiptNo"></span></p>
+                </div>
+            </div>
+            <div class="p-4 bg-gray-50 border-t flex gap-3">
+                <button x-on:click="showQRModal = false"
+                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                <button x-on:click="confirmBankTransfer()"
+                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Đã thanh
+                    toán</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Receipt Modal -->
+    <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showReceiptModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
+            <div id="receipt-content" class="p-6 text-sm">
+                <!-- Store Header -->
+                <div class="text-center mb-4">
+                    <h2 class="text-xl font-bold" x-text="storeName"></h2>
+                    <p class="text-gray-500 text-xs" x-text="storeAddress"></p>
+                    <p class="text-gray-500 text-xs">ĐT: <span x-text="storePhone"></span></p>
+                </div>
+
+                <div class="text-center mb-4">
+                    <h3 class="text-lg font-bold">HÓA ĐƠN BÁN HÀNG</h3>
+                    <p class="text-xs text-gray-500">Số HĐ: <span x-text="receiptNo"></span></p>
+                    <p class="text-xs text-gray-500" x-text="receiptDate"></p>
+                </div>
+
+                <!-- Customer -->
+                <div class="mb-4 text-xs">
+                    <p>Khách hàng: <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span></p>
+                    <p x-show="selectedCustomer?.phone">SĐT: <span x-text="selectedCustomer?.phone"></span></p>
+                </div>
+
+                <hr class="border-dashed mb-3">
+
+                <!-- Items -->
+                <table class="w-full text-xs mb-3">
+                    <thead>
+                        <tr class="border-b">
+                            <th class="text-left py-1">Đơn giá</th>
+                            <th class="text-center py-1">SL</th>
+                            <th class="text-right py-1">Thành tiền</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="item in getCurrentTab().cart" :key="item.productId">
+                            <tr>
+                                <td colspan="3" class="pt-2 font-medium" x-text="item.name"></td>
+                            </tr>
+                            <tr class="border-b border-dashed">
+                                <td class="pb-2">
+                                    <span x-text="formatNumber(item.price)"></span>
+                                </td>
+                                <td class="text-center pb-2" x-text="item.qty"></td>
+                                <td class="text-right pb-2 font-medium" x-text="formatNumber(item.qty * item.price)">
+                                </td>
+                            </tr>
+                        </template>
+                    </tbody>
+                </table>
+
+                <hr class="border-dashed mb-3">
+
+                <!-- Totals -->
+                <div class="space-y-1 text-sm">
+                    <div class="flex justify-between">
+                        <span>Tổng tiền hàng:</span>
+                        <span x-text="formatNumber(getTotalPrice())"></span>
+                    </div>
+                    <div class="flex justify-between font-bold text-base">
+                        <span>Tổng thanh toán:</span>
+                        <span x-text="formatNumber(getTotalPrice())"></span>
+                    </div>
+                    <div x-show="paymentMethod === 'cash' && cash > 0"
+                        class="flex justify-between text-xs text-gray-500">
+                        <span>Tiền khách đưa:</span>
+                        <span x-text="formatNumber(cash)"></span>
+                    </div>
+                    <div x-show="paymentMethod === 'cash' && change > 0"
+                        class="flex justify-between text-xs text-gray-500">
+                        <span>Tiền thừa:</span>
+                        <span x-text="formatNumber(change)"></span>
+                    </div>
+                </div>
+
+                <div class="text-center mt-6 text-xs text-gray-500">
+                    <p class="italic">Cảm ơn và hẹn gặp lại!</p>
+                </div>
+            </div>
+
+            <div class="p-4 bg-gray-50 border-t flex gap-3">
+                <button x-on:click="showReceiptModal = false"
+                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Đóng</button>
+                <button x-on:click="printReceipt()"
+                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">🖨️ In
+                    hóa đơn</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Print Area -->
+    <div id="print-area" class="print-area hidden"></div>
+
+    <style>
+        [x-cloak] {
+            display: none !important;
+        }
+
+        .spinner {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #e5e7eb;
+            border-top-color: #06b6d4;
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to {
+                transform: rotate(360deg);
+            }
+        }
+    </style>
+
+    <?php wp_footer(); ?>
+</body>
+
+</html>
