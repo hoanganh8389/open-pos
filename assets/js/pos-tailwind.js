@@ -128,6 +128,53 @@ function initPosApp() {
         closeMobileMenu() {
             this.isMobileMenuOpen = false;
         },
+
+        // === TAB MANAGEMENT ===
+        
+        addNewTab() {
+            this.tabCounter++;
+            const newTab = {
+                id: this.tabCounter,
+                cart: [],
+                customer: null
+            };
+            this.orderTabs.push(newTab);
+            this.activeTabId = newTab.id;
+        },
+        
+        switchTab(tabId) {
+            this.activeTabId = tabId;
+            const tab = this.getCurrentTab();
+            this.selectedCustomer = tab.customer;
+            this.customerSearch = tab.customer ? `${tab.customer.name} - ${tab.customer.phone}` : '';
+        },
+        
+        requestCloseTab(tabId) {
+            this.tabToClose = tabId;
+            this.showCloseTabModal = true;
+        },
+        
+        confirmCloseTab() {
+            if (this.tabToClose) {
+                const index = this.orderTabs.findIndex(t => t.id === this.tabToClose);
+                if (index > -1) {
+                    this.orderTabs.splice(index, 1);
+                    if (this.activeTabId === this.tabToClose) {
+                        this.activeTabId = this.orderTabs[0]?.id;
+                    }
+                }
+                if (this.orderTabs.length === 0) {
+                    this.addNewTab();
+                }
+            }
+            this.showCloseTabModal = false;
+            this.tabToClose = null;
+        },
+        
+        cancelCloseTab() {
+            this.showCloseTabModal = false;
+            this.tabToClose = null;
+        },
         
         /**
          * Load products from DOM
@@ -465,6 +512,7 @@ function initPosApp() {
                 if (this.availableLots.length > 0) {
                     this.showLotSelectionModal = true;
                 } else {
+                    this.showLotSelectionModal = false;
                     this.showToast('warning', 'Không còn lot nào khả dụng');
                 }
             }

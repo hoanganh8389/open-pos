@@ -654,16 +654,13 @@ $store_phone = get_option('tgs_shop_phone', '');
                     </thead>
                     <tbody>
                         <template x-for="item in getCurrentTab().cart" :key="item.productId">
-                            <tr>
-                                <td colspan="3" class="pt-2 font-medium" x-text="item.name"></td>
-                            </tr>
                             <tr class="border-b border-dashed">
                                 <td class="pb-2">
-                                    <span x-text="formatNumber(item.price)"></span>
+                                    <div class="font-medium" x-text="item.name"></div>
+                                    <div class="text-xs text-gray-500" x-text="formatNumber(item.price)"></div>
                                 </td>
                                 <td class="text-center pb-2" x-text="item.qty"></td>
-                                <td class="text-right pb-2 font-medium" x-text="formatNumber(item.qty * item.price)">
-                                </td>
+                                <td class="text-right pb-2 font-medium" x-text="formatNumber(item.qty * item.price)"></td>
                             </tr>
                         </template>
                     </tbody>
