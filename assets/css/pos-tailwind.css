@@ -453,17 +453,8 @@ table td {
     min-height: 0;
     flex: 1 1 auto;
   }
-}
 
-  #pos-tailwind-app .top-bar {
-    padding-left: 52px !important;
-  }
-  #pos-tailwind-app .top-bar {
-    position: absolute!important;
-    width: 100%;
-    top: 0
-  }
-  /* Hide sidebar by default on mobile */
+    /* Hide sidebar by default on mobile */
   #pos-tailwind-app .sidebar-panel {
     transform: translateX(-100%);
     transition: transform 0.3s ease;
@@ -472,13 +463,26 @@ table td {
     overflow-y: auto;
     position: absolute;
   }
-    button.tab-close-btn {
-    width: fit-content !important;
-    height: fit-content !important;
-  }
+
   #pos-tailwind-app .sidebar-panel.open {
     transform: translateX(0);
   }
+    #pos-tailwind-app .top-bar {
+    padding-left: 52px !important;
+  }
+  #pos-tailwind-app .top-bar {
+    position: absolute!important;
+    width: 100%;
+    top: 0
+  }
+
+  button.tab-close-btn {
+    width: fit-content !important;
+    height: fit-content !important;
+  }
+}
+
+
 
 /* ============================================================
    Mobile Responsive Styles (< 768px)
