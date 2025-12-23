@@ -1261,14 +1261,14 @@ function initPosApp() {
                         this.receiptNo = result.data.sale_code;
                     }
                     this.lastOrderInfo = result.data || {};
-                    
-                    if (this.paymentMethod === 'transfer' && this.bankInfo) {
-                        this.generateQRCode();
-                        this.showQRModal = true;
-                    } else {
+            
+            if (this.paymentMethod === 'transfer' && this.bankInfo) {
+                this.generateQRCode();
+                this.showQRModal = true;
+            } else {
                         this.isPrintPending = true;
-                        this.showReceiptModal = true;
-                    }
+                this.showReceiptModal = true;
+            }
                 })
                 .catch(() => {
                     this.isSavingOrder = false;
@@ -1361,7 +1361,7 @@ function initPosApp() {
                 if (data.success) {
                     this.showToast('success', 'Đã đánh dấu hóa đơn đã in');
                     this.isPrintPending = false;
-                    this.showReceiptModal = false;
+            this.showReceiptModal = false;
                 } else {
                     this.showToast('error', data?.data?.message || 'Không thể đánh dấu đã in');
                 }
