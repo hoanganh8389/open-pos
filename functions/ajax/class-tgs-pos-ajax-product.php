@@ -285,6 +285,7 @@ class TGS_POS_Ajax_Product
             wp_send_json_error(['message' => 'Bảng lot không tồn tại']);
         }
 
+        // Lấy toàn bộ lot ACTIVE (không giới hạn) để đồng bộ đúng tồn kho
         $lots = $wpdb->get_results($wpdb->prepare(
             "SELECT 
                 local_product_lot_id,
@@ -297,10 +298,8 @@ class TGS_POS_Ajax_Product
              WHERE local_product_name_id = %d
              AND is_deleted = 0
              AND local_product_lot_is_active = 1
-             ORDER BY exp_date ASC, mfg_date DESC
-             LIMIT %d",
-            $tgs_product_id,
-            $quantity * 10
+             ORDER BY exp_date ASC, mfg_date DESC",
+            $tgs_product_id
         ));
 
         $lot_list = [];
