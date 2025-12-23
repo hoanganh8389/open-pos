@@ -170,6 +170,12 @@ function initPosApp() {
     showOrderHistoryModal: false,
     orderHistory: [],
     isLoadingOrders: false,
+    
+    // Confirm Modal
+    showConfirmModal: false,
+    confirmModalTitle: "",
+    confirmModalMessage: "",
+    confirmModalCallback: null,
 
     // Barcode scanning
     lastInputTime: 0,
@@ -1359,11 +1365,18 @@ function initPosApp() {
     submitOrder() {
       if (!this.canSubmit()) return;
 
-      // Xác nhận thanh toán
-      if (!window.confirm("Bạn có chắc chắn muốn thanh toán đơn này không?")) {
-        return;
-      }
+      // Xác nhận thanh toán bằng custom modal
+      this.showConfirm(
+        "Xác nhận thanh toán",
+        "Bạn có chắc chắn muốn thanh toán đơn này không?",
+        () => this.processSubmitOrder()
+      );
+    },
 
+    /**
+     * Thực hiện thanh toán sau khi xác nhận
+     */
+    processSubmitOrder() {
       const time = new Date();
       this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
       this.receiptDate = this.formatDate(time);
@@ -1740,6 +1753,37 @@ function initPosApp() {
       const m = (date.getMonth() + 1).toString().padStart(2, "0");
       const y = date.getFullYear();
       return `${d}/${m}/${y}`;
+    },
+
+    // === CONFIRM MODAL ===
+
+    /**
+     * Show confirm modal with callback
+     */
+    showConfirm(title, message, callback) {
+      this.confirmModalTitle = title;
+      this.confirmModalMessage = message;
+      this.confirmModalCallback = callback;
+      this.showConfirmModal = true;
+    },
+
+    /**
+     * Handle confirm action
+     */
+    confirmAction() {
+      this.showConfirmModal = false;
+      if (typeof this.confirmModalCallback === 'function') {
+        this.confirmModalCallback();
+      }
+      this.confirmModalCallback = null;
+    },
+
+    /**
+     * Handle cancel action
+     */
+    cancelConfirm() {
+      this.showConfirmModal = false;
+      this.confirmModalCallback = null;
     },
 
     // === SOUNDS ===

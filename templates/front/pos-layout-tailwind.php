@@ -1051,6 +1051,42 @@ $store_phone = get_option('tgs_shop_phone', '');
         </div>
     </div>
 
+    <!-- Confirm Modal -->
+    <div x-show="showConfirmModal" class="fixed inset-0 z-[999] flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm" x-on:click="cancelConfirm()"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden"
+            x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95"
+            x-transition:enter-end="opacity-100 scale-100">
+            <!-- Header -->
+            <div class="bg-gradient-to-r from-cyan-500 to-cyan-600 px-6 py-4">
+                <h3 class="text-lg font-bold text-white flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    <span x-text="confirmModalTitle">Xác nhận</span>
+                </h3>
+            </div>
+            <!-- Body -->
+            <div class="px-6 py-5">
+                <p class="text-gray-700 text-base" x-text="confirmModalMessage">Bạn có chắc chắn muốn thực hiện hành
+                    động này?</p>
+            </div>
+            <!-- Footer -->
+            <div class="px-6 py-4 bg-gray-50 flex justify-end gap-3">
+                <button type="button" x-on:click="cancelConfirm()"
+                    class="px-5 py-2.5 text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors font-medium">
+                    Hủy
+                </button>
+                <button type="button" x-on:click="confirmAction()"
+                    class="px-5 py-2.5 text-white bg-cyan-600 rounded-lg hover:bg-cyan-700 transition-colors font-medium">
+                    Xác nhận
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Lot Selection Modal -->
     <div x-show="showLotSelectionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showLotSelectionModal = false"></div>
