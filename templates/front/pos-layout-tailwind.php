@@ -113,7 +113,7 @@ $store_phone = get_option('tgs_shop_phone', '');
     <div id="pos-tailwind-app" class="hide-print flex h-screen antialiased text-blue-gray-800">
 
         <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
-        <button x-show="isMobile" x-on:click="toggleMobileMenu()"
+        <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
             class="fixed top-1.5 left-1.5 z-50 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center shadow-lg lg:hidden">
             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                 stroke="currentColor">

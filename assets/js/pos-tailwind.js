@@ -179,7 +179,7 @@ function initPosApp() {
     lastScannedBarcode: "",
 
     // Mobile/Responsive
-    isMobile: window.innerWidth < 1024,
+    isMobile: window.innerWidth < 1025,
     isMobileMenuOpen: false,
     cartPanelHeight: 50,
     isDraggingCart: false,
@@ -217,7 +217,7 @@ function initPosApp() {
      * Check if mobile/tablet view
      */
     checkMobile() {
-      this.isMobile = window.innerWidth < 1024;
+      this.isMobile = window.innerWidth < 1025;
       if (!this.isMobile) {
         this.isMobileMenuOpen = false;
       }
