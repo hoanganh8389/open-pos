@@ -5,6 +5,25 @@
 (function ($) {
     'use strict';
 
+    // Simple toast notification function
+    function showPosToast(type, message) {
+        // Try to use Alpine's showToast if available
+        var alpineApp = document.querySelector('#pos-tailwind-app');
+        if (alpineApp && alpineApp.__x) {
+            alpineApp.__x.$data.showToast(type, message);
+            return;
+        }
+        
+        // Fallback: Create simple toast
+        var toastId = 'pos-toast-' + Date.now();
+        var bgColor = type === 'error' ? '#dc2626' : type === 'warning' ? '#f59e0b' : type === 'success' ? '#16a34a' : '#0891b2';
+        var toastHtml = '<div id="' + toastId + '" style="position: fixed; bottom: 20px; right: 20px; padding: 12px 24px; background: ' + bgColor + '; color: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 99999; font-size: 14px; max-width: 300px;">' + message + '</div>';
+        $('body').append(toastHtml);
+        setTimeout(function() {
+            $('#' + toastId).fadeOut(300, function() { $(this).remove(); });
+        }, 3000);
+    }
+
     // Tạo nonce cho AJAX
     var tgsPosNonce = typeof tgsPosAjax !== 'undefined' ? tgsPosAjax.nonce : '';
 
@@ -29,14 +48,14 @@
                 $("#tmd-pos-progress-bar").hide();
                 
                 if (!response.success || !response.data || !response.data.lots) {
-                    alert('Không thể lấy danh sách lot. Vui lòng thử lại.');
+                    showPosToast('error', 'Không thể lấy danh sách lot. Vui lòng thử lại.');
                     return;
                 }
 
                 var lots = response.data.lots;
                 
                 if (lots.length === 0) {
-                    alert('Sản phẩm này không có lot nào còn hàng.');
+                    showPosToast('warning', 'Sản phẩm này không có lot nào còn hàng.');
                     return;
                 }
 
@@ -116,7 +135,7 @@
                             selectedBarcodes.push(barcode);
                         } else {
                             $(this).prop('checked', false);
-                            alert('Chỉ được chọn tối đa ' + quantity + ' lot.');
+                            showPosToast('warning', 'Chỉ được chọn tối đa ' + quantity + ' lot.');
                             return;
                         }
                     } else {
@@ -140,7 +159,7 @@
                 function addBarcodeFromInput() {
                     var barcode = $('#tgs-lot-barcode-input').val().trim();
                     if (!barcode) {
-                        alert('Vui lòng nhập barcode.');
+                        showPosToast('warning', 'Vui lòng nhập barcode.');
                         return;
                     }
                     
@@ -153,10 +172,10 @@
                                 checkbox.prop('checked', true).trigger('change');
                                 $('#tgs-lot-barcode-input').val('').focus();
                             } else {
-                                alert('Đã chọn đủ ' + quantity + ' lot.');
+                                showPosToast('info', 'Đã chọn đủ ' + quantity + ' lot.');
                             }
                         } else {
-                            alert('Lot này đã được chọn.');
+                            showPosToast('warning', 'Lot này đã được chọn.');
                         }
                     } else {
                         // Nếu không tìm thấy trong danh sách, vẫn thêm vào (có thể là lot mới)
@@ -166,10 +185,10 @@
                                 updateSelectedDisplay();
                                 $('#tgs-lot-barcode-input').val('').focus();
                             } else {
-                                alert('Đã chọn đủ ' + quantity + ' lot.');
+                                showPosToast('info', 'Đã chọn đủ ' + quantity + ' lot.');
                             }
                         } else {
-                            alert('Lot này đã được chọn.');
+                            showPosToast('warning', 'Lot này đã được chọn.');
                         }
                     }
                 }
@@ -196,7 +215,7 @@
                 // Confirm button
                 $('#tgs-lot-confirm-btn').on('click', function() {
                     if (selectedBarcodes.length !== quantity) {
-                        alert('Vui lòng chọn đúng ' + quantity + ' lot.');
+                        showPosToast('warning', 'Vui lòng chọn đúng ' + quantity + ' lot.');
                         return;
                     }
                     
@@ -220,7 +239,7 @@
             },
             error: function() {
                 $("#tmd-pos-progress-bar").hide();
-                alert('Lỗi khi lấy danh sách lot. Vui lòng thử lại.');
+                showPosToast('error', 'Lỗi khi lấy danh sách lot. Vui lòng thử lại.');
             }
         });
     }
@@ -302,7 +321,7 @@
                 
                 // Kiểm tra lỗi từ server
                 if (json.error) {
-                    alert(json.message || 'Không thể thêm sản phẩm vào giỏ hàng.');
+                    showPosToast('error', json.message || 'Không thể thêm sản phẩm vào giỏ hàng.');
                     return;
                 }
                 
@@ -322,7 +341,7 @@
                         errorMsg = response.message;
                     }
                 } catch(e) {}
-                alert(errorMsg);
+                showPosToast('error', errorMsg);
             }
         });
     }
