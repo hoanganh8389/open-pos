@@ -20,16 +20,13 @@ if (!is_user_logged_in()) {
 	exit;
 }
 
-global $product, $wpdb;
+global $wpdb;
 
-// Product query
-$tmdposloop = new WP_Query(array('post_type' => 'product', 'posts_per_page' => -1));
+// Lấy settings từ POS table (nếu cần)
 $pos_table = $wpdb->prefix . "tmd_pos";
-$stock_datas = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_stock_option'");
-$stockdatas = !empty($stock_datas->tmd_option_value) ? json_decode($stock_datas->tmd_option_value) : '';
 $general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
 $generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
 
-// Always use Tailwind layout (standalone template with its own HTML structure)
+// Load Tailwind layout (không cần query WooCommerce products nữa)
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/pos-layout-tailwind.php';
 exit;

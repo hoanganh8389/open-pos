@@ -17,6 +17,15 @@ if (!class_exists('Tmdpos_Init')) {
 
             // pos load files
             $this->tmdpos_load_file();
+
+            // Tắt emoji cũ để tránh cảnh báo deprecated print_emoji_styles trên WP 6.4+
+            add_action('init', array($this, 'tmdpos_disable_emojis'), 1);
+            // Tắt hook wp_admin_bar_header cũ để tránh cảnh báo deprecated trên WP 6.4+
+            add_action('init', array($this, 'tmdpos_disable_admin_bar_header'), 1);
+            // Thay thế bằng hook mới để tránh deprecated wp_admin_bar_header
+            add_action('plugins_loaded', array($this, 'tmdpos_fix_admin_bar_header'), 1);
+            // Chặn toàn bộ cảnh báo deprecated_function để tránh spam cảnh báo (WP 6.4)
+            add_filter('deprecated_function_trigger_error', '__return_false', 10, 1);
             // pos add admin menu
             add_action('admin_menu', array($this, 'admin_menu'));
 
@@ -43,9 +52,7 @@ if (!class_exists('Tmdpos_Init')) {
             add_filter('page_template', array($this, 'tmdpos_screen_template'));
 
 
-            add_action('admin_init', array($this, 'tmdpos_register_settings'));
-
-            add_action('wp_dashboard_setup', array(__CLASS__, 'dashboard_pos'));
+            // Bỏ các hook không cần thiết
         }
 
         /**
@@ -53,27 +60,13 @@ if (!class_exists('Tmdpos_Init')) {
          */
         public function tmdpos_load_file()
         {
-            $tmd_pos_pay = TMDPOS_POS_TABLE;
-            $tmd_pos_order = TMDPOS_POS_ORDER;
-            $tmd_pos_order_products = TMDPOS_POS_ORDER_PRODUCTS;
-            $tmd_pos_option = TMDPOS_POS_OPTION;
-            $tmd_pos_customer = TMDPOS_POS_CUSTOMER;
-            #$tmd_pos_customer_old  = TMDPOS_POS_CUSTOMER_OLD;
-            $tmd_pos_version = '1.0.1';
-            include_once TMDPOS_PLUGIN_PATH . 'include/pos-gateway.php';
-            include_once TMDPOS_PLUGIN_PATH . 'include/function.php';
-            include_once TMDPOS_PLUGIN_PATH . 'include/pos-ajax.php';
-            include_once TMDPOS_PLUGIN_PATH . 'include/pos-tailwind-ajax.php';
-            include_once TMDPOS_PLUGIN_PATH . 'include/class-tmdpos-savedata.php';
-            
-            // Tích hợp với TGS Shop Management
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-integration.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-integration.php';
+            // Load AJAX handlers mới (chỉ dùng TGS Shop Management)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php';
             }
             
-            // TGS POS Lot Handler
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-lot-handler.php')) {
-                include_once TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-lot-handler.php';
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
             }
             
             // TGS POS Expiring Products
@@ -81,15 +74,48 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-expiring-products.php';
             }
         }
+
+        /**
+         * Tắt emoji styles/scripts cũ để tránh cảnh báo deprecated print_emoji_styles trên WP 6.4+
+         */
+        public function tmdpos_disable_emojis()
+        {
+            // Frontend
+            remove_action('wp_head', 'print_emoji_detection_script', 7);
+            remove_action('wp_print_styles', 'print_emoji_styles');
+
+            // Admin
+            remove_action('admin_print_scripts', 'print_emoji_detection_script');
+            remove_action('admin_print_styles', 'print_emoji_styles');
+        }
+
+        /**
+         * Tắt admin bar header cũ để tránh cảnh báo deprecated wp_admin_bar_header trên WP 6.4+
+         */
+        public function tmdpos_disable_admin_bar_header()
+        {
+            // Frontend
+            remove_action('wp_head', 'wp_admin_bar_header');
+            // Admin
+            remove_action('admin_head', 'wp_admin_bar_header');
+            // Ẩn admin bar ở frontend để tránh WordPress tự render phần header cũ
+            add_filter('show_admin_bar', '__return_false');
+        }
+
+        /**
+         * Dùng hook mới wp_enqueue_admin_bar_header_styles thay cho hàm cũ wp_admin_bar_header
+         */
+        public function tmdpos_fix_admin_bar_header()
+        {
+            // Chỉ thêm hook mới nếu chưa có
+            add_action('wp_head', 'wp_enqueue_admin_bar_header_styles');
+            add_action('admin_head', 'wp_enqueue_admin_bar_header_styles');
+        }
+
         public function tmd_create_database()
         {
-            if (function_exists('tmdpos_run_installers')) {
-                tmdpos_run_installers();
-                return;
-            }
-
-            // Fallback to direct include if helper is unavailable.
-            include_once TMDPOS_PLUGIN_PATH . 'pos-install.php';
+            // Không tạo thêm bảng database cho POS nữa.
+            return;
         }
 
         /**
@@ -98,145 +124,43 @@ if (!class_exists('Tmdpos_Init')) {
         public function admin_menu()
         {
 
-            // Top-level menu: chỉ hiển thị một mục "Trợ lý POS" trỏ vào màn hình cài đặt tùy chỉnh.
+            // Top-level menu: POS - chỉ giữ lại các menu cần thiết
             add_menu_page(
                 'BizGPT POS',
-                'Trợ lý POS',
-                'manage_woocommerce',
+                'POS',
+                'read', // Giảm permission requirement
                 'bizgpt-tmd-pos',
-                array($this, 'tmdpos_settings'),
+                array($this, 'tmdpos_dashboard'),
                 'dashicons-store',
                 54
             );
 
-            // Đăng ký các trang con nhưng KHÔNG hiển thị trong sidebar WordPress.
-            // WordPress tự tạo một submenu cho chính slug của menu cha, nên ta ẩn toàn bộ bằng remove_submenu_page.
-            add_submenu_page('bizgpt-tmd-pos', 'Cài đặt', 'Settings', 'manage_woocommerce', 'bizgpt-tmd-pos', array($this, 'tmdpos_settings'));
-            add_submenu_page('bizgpt-tmd-pos', 'Màn hình POS', 'Màn hình POS', 'manage_woocommerce', home_url('pos-screen'), '');
-            add_submenu_page('bizgpt-tmd-pos', 'Báo cáo bán hàng', 'Báo cáo bán hàng', 'manage_woocommerce', 'bizgpt_tmd_pos_salereport', array($this, 'tmdpos_sale_report'));
-            add_submenu_page('bizgpt-tmd-pos', 'Báo cáo Forecast', 'Báo cáo Forecast', 'manage_woocommerce', 'bizgpt_tmd_pos_forcastreport', array($this, 'tmdpos_forcast_report'));
-            add_submenu_page('bizgpt-tmd-pos', 'Sổ thu chi tổng hợp', 'Sổ thu chi tổng hợp', 'manage_woocommerce', 'bizgpt_tmd_pos_daybook', array($this, 'tmdpos_day_book'));
-            add_submenu_page('bizgpt-tmd-pos', 'Sổ thu tiền theo nhân viên', 'Sổ thu tiền theo KH', 'manage_woocommerce', 'bizgpt_tmd_pos_paymentreport', array($this, 'tmdpos_payment_vise_report'));
-            add_submenu_page('bizgpt-tmd-pos', 'Tài khoản nhân viên', 'Tài khoản nhân viên', 'manage_woocommerce', 'bizgpt_tmd_pos_user', array($this, 'tmdpos_user'));
-            add_submenu_page('bizgpt-tmd-pos', 'Sản phẩm sắp hết hạn', 'Sản phẩm sắp hết hạn', 'manage_woocommerce', 'bizgpt_tmd_pos_expiring', array($this, 'tmdpos_expiring_products'));
-            add_submenu_page('bizgpt-tmd-pos', 'Cấu hình phân loại khách hàng', 'Cấu hình phân loại khách hàng', 'manage_options', 'bizgpt-tmd-pos-setting', array($this, 'tmdpos_admin_settings_page'));
+            // Chỉ giữ lại các menu cần thiết: Màn hình POS + Sản phẩm sắp hết hạn (nếu cần)
+            add_submenu_page('bizgpt-tmd-pos', 'Màn hình POS', 'Màn hình POS', 'read', home_url('pos'), '');
+            add_submenu_page('bizgpt-tmd-pos', 'Sản phẩm sắp hết hạn', 'Sản phẩm sắp hết hạn', 'read', 'bizgpt_tmd_pos_expiring', array($this, 'tmdpos_expiring_products'));
 
         }
 
-        public static function dashboard_pos()
+
+
+        public function tmdpos_dashboard()
         {
-            $my_blog = get_current_blog_id();
-            wp_add_dashboard_widget('bizgpt_icon_pos_' . get_current_blog_id(), __('Phần mềm bán hàng', 'bizgpt_hub'), array(__CLASS__, 'bizgpt_my_pos_on_dashboard'), null, $my_blog);
-
-        }
-
-        public function tmdpos_register_settings()
-        {
-            register_setting(
-                'tmdpos_options_group',
-                'tmdpos_options'
-            );
-
-            add_settings_section(
-                'tmdpos_general_section',
-                'General Settings',
-                null,
-                'bizgpt-tmd-pos-setting'
-            );
-
-            add_settings_field(
-                'tmdpos_list_data',
-                'Danh sách phân loại',
-                function () {
-                    $options = get_option('tmdpos_options');
-                    $list_data = isset($options['list_data']) ? $options['list_data'] : '';
-                    echo '<textarea name="tmdpos_options[list_data]" rows="5" cols="50">' . esc_textarea($list_data) . '</textarea>';
-                    echo '<p class="description">Nhập một danh sách các giá trị, mỗi giá trị một dòng.</p>';
-                },
-                'bizgpt-tmd-pos-setting',
-                'tmdpos_general_section'
-            );
-        }
-        public static function bizgpt_my_pos_on_dashboard($var, $args)
-        {
-            global $wpdb, $globaldb;
-            #$id = isset($_GET['id']) ? intval($_GET['id']) : 0;
-            #$hub_id = get_current_blog_id();
-            #$hub_domain = $args['args']['domain'];
-            $table_name = 'wp_blogs';
-            ?>
-            <a href="<?php echo home_url() . '/pos-screen/'; ?>" target="_blank" class="button edit-button button-flex"
-                style="margin-bottom:10px">
-                <span class="dashicons dashicons-printer"></span> PM Bán hàng</a>
-
-            <a href="<?php echo home_url() . '/pos-screen/'; ?>" target="_blank" class="button edit-button button-flex"
-                style="margin-bottom:10px">
-                <span class="dashicons dashicons-chart-pie"></span> Báo cáo bán hàng</a>
-
-        <?
-        }
-
-        public function tmdpos_admin_settings_page()
-        {
+            // Dashboard đơn giản, chỉ link đến POS screen
             ?>
             <div class="wrap">
-                <h1>TMDPOS Settings</h1>
-                <form method="post" action="options.php">
-                    <?php
-                    settings_fields('tmdpos_options_group');
-                    do_settings_sections('bizgpt-tmd-pos-setting');
-                    ?>
-                    <p class="submit">
-                        <input type="submit" class="button-primary" value="Lưu thay đổi">
-                    </p>
-                </form>
+                <h1>BizGPT POS</h1>
+                <div style="margin-top: 20px;">
+                    <a href="<?php echo esc_url(home_url('pos')); ?>" target="_blank" class="button button-primary button-large">
+                        Mở màn hình POS
+                    </a>
+                </div>
             </div>
             <?php
-        }
-
-
-
-
-
-        public function tmdpos_admin_dashboard()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/dashboard.php';
-        }
-
-        public function tmdpos_settings()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/admin-setting/pos-settings-tab.php';
-        }
-
-        public function tmdpos_scrren()
-        {
-            return home_url('pos-screen');
         }
 
         public function tmdpos_sale_report()
         {
             include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/sale-report.php';
-            ;
-        }
-
-        public function tmdpos_forcast_report()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/forecast-report.php';
-        }
-
-        public function tmdpos_day_book()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/day-book.php';
-        }
-
-        public function tmdpos_payment_vise_report()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/payment-vise-report.php';
-        }
-
-        public function tmdpos_user()
-        {
-            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-user/pos-user.php';
         }
 
         public function tmdpos_expiring_products(){
@@ -258,14 +182,9 @@ if (!class_exists('Tmdpos_Init')) {
                     // Bắt các id thực tế của menu slug bizgpt-tmd-pos và các submenu.
                     $allowed_screen_ids = array(
                         'toplevel_page_bizgpt-tmd-pos',
-                        'bizgpt-tmd-pos_page_bizgpt-tmd-pos', // fallback wp-admin?id style
+                        'bizgpt-tmd-pos_page_bizgpt-tmd-pos',
                         'bizgpt-tmd-pos_page_bizgpt_tmd_pos_salereport',
-                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_forcastreport',
-                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_daybook',
-                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_paymentreport',
-                        'bizgpt-tmd-pos_page_bizgpt_tmd_pos_user',
                         'bizgpt-tmd-pos_page_bizgpt_tmd_pos_expiring',
-                        'bizgpt-tmd-pos_page_bizgpt-tmd-pos-setting',
                     );
                     if (in_array($screen->id, $allowed_screen_ids, true) || strpos($screen->id, 'bizgpt-tmd-pos') !== false) {
                         $is_tmdpos_screen = true;
@@ -279,12 +198,7 @@ if (!class_exists('Tmdpos_Init')) {
                 $allowed_pages = array(
                     'bizgpt-tmd-pos',
                     'bizgpt_tmd_pos_salereport',
-                    'bizgpt_tmd_pos_forcastreport',
-                    'bizgpt_tmd_pos_daybook',
-                    'bizgpt_tmd_pos_paymentreport',
-                    'bizgpt_tmd_pos_user',
                     'bizgpt_tmd_pos_expiring',
-                    'bizgpt-tmd-pos-setting',
                 );
                 if (in_array($page, $allowed_pages, true)) {
                     $is_tmdpos_screen = true;
@@ -328,42 +242,8 @@ if (!class_exists('Tmdpos_Init')) {
 
         public function front_style_script()
         {
-            // style
-            wp_enqueue_style('tmdpos-front', TMDPOS_PLUGIN_URL . 'assets/css/pos-front-2.css');
-            wp_enqueue_style('tmdpos-datatable', TMDPOS_PLUGIN_URL . 'assets/css/data-table.min.css');
-            wp_enqueue_style('tmdpos-fontawesome', TMDPOS_PLUGIN_URL . 'assets/css/font-awesome.min.css');
-            wp_enqueue_style('tmdpos-datetime', TMDPOS_PLUGIN_URL . 'assets/css/data-table-datetime.css');
-            wp_enqueue_style('tmdpos-autocomplete', TMDPOS_PLUGIN_URL . 'assets/css/autocomplete.min.css');
-            wp_enqueue_style('tmdpos-owl-carousel', TMDPOS_PLUGIN_URL . 'assets/css/owl.carousel.min.css');
-            wp_enqueue_style('tmdpos-owl-carousel2', TMDPOS_PLUGIN_URL . 'assets/css/owl.carousel.default.min.css');
-
-            wp_enqueue_style('tmdpos-bootstrap', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css', array(), '5.3.3');
-
-            // script
-            wp_enqueue_script('tmdpos-front-script', TMDPOS_PLUGIN_URL . 'assets/js/front-script.js', array('jquery'));
-            wp_enqueue_script('tmdpos-datatable-js', TMDPOS_PLUGIN_URL . 'assets/js/data-table.min.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-datetime-js', TMDPOS_PLUGIN_URL . 'assets/js/datatable-datetime.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-moment-js', TMDPOS_PLUGIN_URL . 'assets/js/datatable-moment.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-button-js', TMDPOS_PLUGIN_URL . 'assets/js/datatable-button.min.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-print-js', TMDPOS_PLUGIN_URL . 'assets/js/datatable-print.min.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-html5-js', TMDPOS_PLUGIN_URL . 'assets/js/datatable-html5.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-jsbarcode-js', TMDPOS_PLUGIN_URL . 'assets/js/jsbarcode.min.js', array('jquery'));
-            wp_enqueue_script('tmdpos-autocomplete-js', TMDPOS_PLUGIN_URL . 'assets/js/autocomplete.min.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-owl-carousel', TMDPOS_PLUGIN_URL . 'assets/js/owl.carousel.min.js', array('jquery'), '');
-            wp_enqueue_script('tmdpos-bootstrap', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js', array('jquery'), '5.3.3', true);
-
-            // ajax
-            wp_enqueue_script('tmdpos-ajax', TMDPOS_PLUGIN_URL . 'assets/js/ajax.js?v=1', array('jquery'));
-            wp_localize_script('tmdpos-ajax', 'tmd_ajax_url', array('ajax_url' => admin_url('admin-ajax.php')));
-            
-            // TGS POS Lot Handler
-            if (file_exists(TMDPOS_PLUGIN_PATH . 'assets/js/tgs-pos-lot-handler.js')) {
-                wp_enqueue_script('tgs-pos-lot-handler', TMDPOS_PLUGIN_URL . 'assets/js/tgs-pos-lot-handler.js', array('jquery', 'tmdpos-ajax'), '1.0.0', true);
-                wp_localize_script('tgs-pos-lot-handler', 'tgsPosAjax', array(
-                    'ajax_url' => admin_url('admin-ajax.php'),
-                    'nonce' => wp_create_nonce('tgs_pos_nonce')
-                ));
-            }
+            // Giao diện POS tự load assets trong template Tailwind, ở đây không enqueue thêm để nhẹ nhất
+            wp_enqueue_script('jquery');
         }
 
         /*tmd pos sesssion*/
@@ -401,99 +281,32 @@ if (!class_exists('Tmdpos_Init')) {
         /*tmd pos screen*/
         public function tmdpos_add_pos_screen()
         {
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Screen'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-
-            if ($page !== 'Pos Screen') {
-                $pos_page = array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Screen',
+            // Tạo page "Pos" với slug "pos" nếu chưa có
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type'    => 'page',
+                    'post_title'   => 'Pos',
+                    'post_name'    => 'pos',
                     'post_content' => '',
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                );
-                wp_insert_post($pos_page);
+                    'post_status'  => 'publish',
+                    'post_author'  => 1,
+                ));
             }
 
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Orders'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            if ($page !== 'Pos Orders') {
-                $pos_page = array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Orders',
-                    'post_content' => '',
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                );
-                wp_insert_post($pos_page);
-            }
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Customer'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            if ($page !== 'Pos Customer') {
-                $pos_page = array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Customer',
-                    'post_content' => '',
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                );
-                wp_insert_post($pos_page);
-            }
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Products'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            if ($page !== 'Pos Products') {
-                $pos_page = array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Products',
-                    'post_content' => '',
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                );
-                wp_insert_post($pos_page);
-            }
-
+            // Tạo page "Pos Expiring" nếu cần
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Expiring'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            if ($page !== 'Pos Expiring') {
-                $pos_page = array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Expiring',
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type'    => 'page',
+                    'post_title'   => 'Pos Expiring',
+                    'post_name'    => 'pos-expiring',
                     'post_content' => '',
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                );
-                wp_insert_post($pos_page);
-            }
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Reports'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            if ($page !== 'Pos Reports') {
-                $pos_page = array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Reports',
-                    'post_content' => '',
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                );
-                wp_insert_post($pos_page);
-            }
-
-            // pros print
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Screen Print'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-
-            if ($page !== 'Pos Screen Print') {
-                $page_content = '<h1>Welcome to POS Screen</h1>';
-                $pos_page = array(
-                    'post_type' => 'page',
-                    'post_title' => 'Pos Screen Print',
-                    'post_content' => $page_content,
-                    'post_status' => 'publish',
-                    'post_author' => 1,
-                );
-                wp_insert_post($pos_page);
+                    'post_status'  => 'publish',
+                    'post_author'  => 1,
+                ));
             }
         }
 
@@ -503,71 +316,18 @@ if (!class_exists('Tmdpos_Init')) {
 
             ///
 
+            // Pos page
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-view.php';
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-layout-tailwind.php';
             }
 
-            //
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Screen'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos Screen' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-view.php';
-            }
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Orders'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos Orders' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php';
-            }
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Customer'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos Customer' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-customer.php';
-            }
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Products'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos Products' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-product.php';
-            }
-
+            // Pos Expiring page (nếu có)
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Expiring'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos Expiring' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
-            }
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Reports'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos Reports' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-report.php';
-            }
-
-            // pos print
-
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Screen Print'));
-            $page = !empty($query->post) ? $query->post->post_title : '';
-            $pageid = !empty($page) && $page == 'Pos Screen Print' ? $query->post->ID : '';
-
-            if ($pageid == get_the_ID()) {
-                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-print.php';
             }
 
             return $page_template;

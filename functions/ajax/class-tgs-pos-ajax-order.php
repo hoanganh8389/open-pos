@@ -1,0 +1,278 @@
+<?php
+/**
+ * TGS POS AJAX Order Handler
+ * 
+ * Xử lý AJAX liên quan đến đơn hàng POS (không dùng WooCommerce)
+ * 
+ * @package tgs_pos
+ * @subpackage Functions\AJAX
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class TGS_POS_Ajax_Order
+{
+    /**
+     * Initialize hooks
+     */
+    public static function init()
+    {
+        // Lưu đơn hàng từ POS
+        add_action('wp_ajax_tgs_pos_save_order', [__CLASS__, 'save_order']);
+        add_action('wp_ajax_nopriv_tgs_pos_save_order', [__CLASS__, 'save_order']);
+        
+        // Tìm kiếm khách hàng
+        add_action('wp_ajax_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
+        add_action('wp_ajax_nopriv_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
+        
+        // Lưu khách hàng mới
+        add_action('wp_ajax_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
+        add_action('wp_ajax_nopriv_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
+    }
+
+    /**
+     * Lưu đơn hàng từ POS
+     * Tạo trực tiếp TGS sale, không tạo WooCommerce order
+     */
+    public static function save_order()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $items = json_decode(stripslashes($_POST['items'] ?? '[]'), true);
+        $products_data = json_decode(stripslashes($_POST['products'] ?? '[]'), true);
+        $total = floatval($_POST['total'] ?? 0);
+        $payment_method = sanitize_text_field($_POST['payment_method'] ?? 'cash');
+        $cash = floatval($_POST['cash'] ?? 0);
+        $change = floatval($_POST['change'] ?? 0);
+        $receipt_no = sanitize_text_field($_POST['receipt_no'] ?? '');
+        $customer_id = sanitize_text_field($_POST['customer_id'] ?? '');
+        $customer_phone = sanitize_text_field($_POST['customer_phone'] ?? '');
+
+        if (empty($products_data)) {
+            wp_send_json_error(['message' => 'Không có sản phẩm']);
+        }
+
+        // Kiểm tra TGS Shop Management plugin có active không
+        if (!class_exists('TGS_API_Sales')) {
+            wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa được kích hoạt']);
+        }
+
+        // Chuẩn bị payload cho TGS hook
+        $sale_code = !empty($receipt_no) ? $receipt_no : 'POS-' . date('YmdHis') . '-' . rand(1000, 9999);
+        
+        // Lấy thông tin khách hàng từ POS customer table
+        $customer_name = 'Khách lẻ';
+        $customer_email = '';
+        $customer_address = '';
+        
+        if ($customer_id) {
+            $customer_table = $wpdb->prefix . 'tmd_pos_customers';
+            $customer = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM $customer_table WHERE customer_id = %d",
+                intval($customer_id)
+            ));
+            
+            if ($customer) {
+                $customer_name = $customer->customer_name ?: 'Khách lẻ';
+                $customer_phone = $customer->customer_phone ?: $customer_phone;
+                $customer_email = $customer->customer_email ?? '';
+                $customer_address = $customer->customer_address_1 ?? '';
+            }
+        }
+
+        // Chuẩn bị payload
+        $payload = [
+            'sale_code' => $sale_code,
+            'customer_id' => 0, // Sẽ được tìm/tạo trong API
+            'person_name' => $customer_name,
+            'person_phone' => $customer_phone,
+            'person_email' => $customer_email,
+            'person_address' => $customer_address,
+            'source_type' => 1, // TGS_LEDGER_SOURCE_POS
+            'source_id' => $receipt_no,
+            'products' => $products_data,
+            'total_amount' => $total,
+            'discount' => 0,
+            'discount_type' => 'amount',
+            'collect_payment_now' => true,
+            'payment_receipts' => [
+                [
+                    'amount' => $total,
+                    'method' => self::map_payment_method($payment_method),
+                    'note' => 'Thanh toán từ POS - ' . $receipt_no,
+                ]
+            ],
+            'sale_note' => 'Đơn hàng từ POS',
+            'employee_id' => get_current_user_id(),
+        ];
+
+        // Gọi hook TGS để tạo phiếu bán hàng
+        $result = null;
+        do_action_ref_array('tgs_shop_create_sale_from_pos', [&$payload, &$result]);
+
+        if (is_wp_error($result)) {
+            wp_send_json_error([
+                'message' => 'Lỗi khi tạo đơn hàng: ' . $result->get_error_message()
+            ]);
+        }
+
+        // Không log đơn riêng trong bảng POS nữa, chỉ dùng hệ thống ledger của TGS
+        $response_data = [
+            'order_id' => isset($result->data['sale_ledger_id']) ? $result->data['sale_ledger_id'] : 0,
+            'sale_code' => isset($result->data['sale_code']) ? $result->data['sale_code'] : $sale_code,
+            'message' => 'Đã tạo đơn hàng thành công'
+        ];
+
+        wp_send_json_success($response_data);
+    }
+
+    /**
+     * Map payment method từ POS sang TGS
+     */
+    private static function map_payment_method($pos_method)
+    {
+        $mapping = [
+            'cash' => 'cash',
+            'transfer' => 'bank_transfer',
+            'card' => 'card'
+        ];
+        
+        return $mapping[$pos_method] ?? 'cash';
+    }
+
+    /**
+     * Tìm kiếm khách hàng
+     */
+    public static function search_customer()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+        $query = sanitize_text_field($_POST['query'] ?? '');
+
+        if (empty($query) || strlen($query) < 2) {
+            wp_send_json_success([]);
+        }
+
+        $results = [];
+
+        // Tìm trong TGS ledger_person (khách hàng chính thức của hệ thống kho)
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
+            $persons = $wpdb->get_results($wpdb->prepare(
+                "SELECT * FROM $person_table 
+                 WHERE (local_ledger_person_phone LIKE %s OR local_ledger_person_name LIKE %s)
+                 AND local_ledger_person_type = 2
+                 AND is_deleted = 0
+                 LIMIT 10",
+                '%' . $query . '%',
+                '%' . $query . '%'
+            ));
+
+            foreach ($persons as $person) {
+                // Kiểm tra đã có trong results chưa
+                $exists = false;
+                foreach ($results as $r) {
+                    if ($r['phone'] === $person->local_ledger_person_phone) {
+                        $exists = true;
+                        break;
+                    }
+                }
+                
+                if (!$exists) {
+                    $results[] = [
+                        'id' => 'tgs_' . $person->local_ledger_person_id,
+                        'name' => $person->local_ledger_person_name ?: 'Khách hàng',
+                        'phone' => $person->local_ledger_person_phone ?? '',
+                        'address' => $person->local_ledger_person_address ?? '',
+                        'email' => $person->local_ledger_person_email ?? '',
+                        'is_tgs_customer' => true,
+                        'tgs_person_id' => $person->local_ledger_person_id
+                    ];
+                }
+            }
+        }
+
+        wp_send_json_success(array_slice($results, 0, 10));
+    }
+
+    /**
+     * Lưu khách hàng mới
+     */
+    public static function save_customer()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $phone = sanitize_text_field($_POST['phone'] ?? '');
+        $name = sanitize_text_field($_POST['name'] ?? '');
+        $address = sanitize_text_field($_POST['address'] ?? '');
+        $email = sanitize_email($_POST['email'] ?? '');
+        $note = sanitize_textarea_field($_POST['note'] ?? '');
+
+        if (empty($phone)) {
+            wp_send_json_error(['message' => 'Số điện thoại là bắt buộc']);
+        }
+
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") !== $person_table) {
+            wp_send_json_error(['message' => 'Bảng khách hàng TGS không tồn tại']);
+        }
+
+        $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
+
+        // Check if phone already exists trong local_ledger_person
+        $existing = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_person_id 
+             FROM $person_table 
+             WHERE local_ledger_person_phone = %s 
+               AND local_ledger_person_type = %d
+               AND is_deleted = 0",
+            $phone,
+            $customer_type
+        ));
+
+        $data = [
+            'local_ledger_person_name' => $name ?: 'Khách hàng',
+            'local_ledger_person_phone' => $phone,
+            'local_ledger_person_address' => $address,
+            'local_ledger_person_email' => $email,
+            'local_ledger_person_type' => $customer_type,
+            'local_ledger_person_status' => 1,
+        ];
+
+        if ($existing) {
+            // Update existing customer
+            $wpdb->update(
+                $person_table,
+                $data,
+                ['local_ledger_person_id' => $existing]
+            );
+            $customer_id = $existing;
+        } else {
+            // Insert new customer
+            $data['created_at'] = current_time('mysql');
+            $data['updated_at'] = current_time('mysql');
+            $wpdb->insert($person_table, $data);
+            $customer_id = $wpdb->insert_id;
+        }
+
+        wp_send_json_success([
+            'id' => $customer_id,
+            'name' => $name ?: 'Khách hàng',
+            'phone' => $phone,
+            'address' => $address,
+            'email' => $email
+        ]);
+    }
+}
+
+// Initialize
+TGS_POS_Ajax_Order::init();
+

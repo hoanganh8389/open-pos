@@ -31,10 +31,10 @@ $bank_settings = !empty($bank_data->tmd_option_value) ? json_decode($bank_data->
 // Get current user
 $current_user = wp_get_current_user();
 
-// Store info
+// Store info (lấy từ WordPress hoặc TGS settings)
 $store_name = get_bloginfo('name');
-$store_address = get_option('woocommerce_store_address', '');
-$store_phone = get_option('woocommerce_store_phone', '');
+$store_address = get_option('tgs_shop_address', get_bloginfo('description'));
+$store_phone = get_option('tgs_shop_phone', '');
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -65,6 +65,7 @@ $store_phone = get_option('woocommerce_store_phone', '');
             soundPath: '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/sound/'); ?>',
             moneys: [10000, 20000, 50000, 100000, 200000, 500000],
             nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
+            tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
             storeName: '<?php echo esc_js($store_name); ?>',
             storeAddress: '<?php echo esc_js($store_address); ?>',
             storePhone: '<?php echo esc_js($store_phone); ?>',
@@ -220,8 +221,31 @@ $store_phone = get_option('woocommerce_store_phone', '');
             <div class="flex-grow overflow-hidden p-4">
                 <div class="h-full overflow-y-auto">
 
+                    <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
+                    <div x-show="searchResults.length > 0 && keyword.length > 0"
+                        class="space-y-2 p-4">
+                        <template x-for="product in searchResults" :key="product.id">
+                            <div class="bg-white rounded-lg p-3 shadow hover:shadow-md cursor-pointer border border-gray-200"
+                                x-on:click="selectProductFromSearch(product)">
+                                <div class="flex items-center gap-3">
+                                    <img :src="product.image" class="w-16 h-16 rounded-lg object-cover" />
+                                    <div class="flex-grow">
+                                        <p class="font-medium text-gray-800" x-text="product.name"></p>
+                                        <p class="text-sm text-cyan-600 font-bold" x-text="formatPrice(product.price)"></p>
+                                        <p class="text-xs text-gray-500" x-show="product.barcode_main">
+                                            Barcode: <span x-text="product.barcode_main"></span>
+                                        </p>
+                                        <p class="text-xs" :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
+                                            Tồn kho: <span x-text="product.stock_qty"></span> lot
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+
                     <!-- Empty Search State -->
-                    <div x-show="filteredProducts().length === 0 && keyword.length > 0"
+                    <div x-show="searchResults.length === 0 && keyword.length > 0 && !isSearching"
                         class="flex flex-col items-center justify-center h-64 text-gray-400">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
@@ -231,59 +255,7 @@ $store_phone = get_option('woocommerce_store_phone', '');
                         <p class="text-lg">Không tìm thấy "<span x-text="keyword" class="font-semibold"></span>"</p>
                     </div>
 
-                    <!-- Product Grid -->
-                    <div x-show="filteredProducts().length > 0"
-                        class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-3">
-                        <?php
-                        while ($tmdposloop->have_posts()):
-                            $tmdposloop->the_post();
-                            $_product = wc_get_product(get_the_ID());
-                            if (!$_product)
-                                continue;
-
-                            $product_id = $_product->get_id();
-                            $stock_status = $_product->get_stock_status();
-                            $price = $_product->get_price();
-                            $regular_price = $_product->get_regular_price();
-                            $sale_price = $_product->get_sale_price();
-                            $image_url = wp_get_attachment_url(get_post_thumbnail_id($product_id));
-                            if (!$image_url)
-                                $image_url = wc_placeholder_img_src();
-                            $in_stock = ($stock_status !== 'outofstock');
-
-                            $product_data = array(
-                                'id' => $product_id,
-                                'name' => get_the_title(),
-                                'price' => floatval($price),
-                                'regularPrice' => floatval($regular_price),
-                                'salePrice' => $sale_price ? floatval($sale_price) : null,
-                                'image' => $image_url,
-                                'sku' => $_product->get_sku(),
-                                'inStock' => $in_stock
-                            );
-                            ?>
-                            <div class="product-card relative select-none overflow-hidden rounded-xl bg-white shadow hover:shadow-lg transition-shadow <?php echo !$in_stock ? 'opacity-50' : ''; ?>"
-                                data-product='<?php echo esc_attr(json_encode($product_data)); ?>'>
-                                <div role="button" class="cursor-pointer"
-                                    x-on:click="addToCart(<?php echo esc_attr(json_encode($product_data)); ?>)">
-                                    <div class="aspect-square overflow-hidden bg-gray-100">
-                                        <img src="<?php echo esc_url($image_url); ?>"
-                                            alt="<?php echo esc_attr(get_the_title()); ?>"
-                                            class="w-full h-full object-cover" loading="lazy" />
-                                    </div>
-                                    <div class="p-2">
-                                        <p class="text-sm font-medium truncate text-gray-800">
-                                            <?php echo esc_html(get_the_title()); ?>
-                                        </p>
-                                        <p class="text-sm font-bold text-cyan-600">
-                                            <?php echo number_format($price, 0, ',', '.'); ?>đ
-                                        </p>
-                                    </div>
-                                </div>
-                            </div>
-                        <?php endwhile;
-                        wp_reset_postdata(); ?>
-                    </div>
+                    <!-- Product Grid - Đã bỏ, chỉ dùng search results -->
 
                 </div>
             </div>
@@ -381,31 +353,48 @@ $store_phone = get_option('woocommerce_store_phone', '');
 
                 <!-- Cart Items List -->
                 <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
-                    <template x-for="item in getCurrentTab().cart" :key="item.productId">
-                        <div class="bg-gray-50 rounded-lg p-2 flex items-center gap-2">
-                            <img :src="item.image" class="w-12 h-12 rounded-lg object-cover bg-white" />
-                            <div class="flex-grow min-w-0">
-                                <p class="text-sm font-medium truncate" x-text="item.name"></p>
-                                <p class="text-xs text-cyan-600" x-text="formatPrice(item.price)"></p>
+                    <template x-for="item in getCurrentTab().cart" :key="item.cartKey">
+                        <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                            <div class="flex items-start gap-2 mb-2">
+                                <img :src="item.image" class="w-12 h-12 rounded-lg object-cover bg-white flex-shrink-0" />
+                                <div class="flex-grow min-w-0">
+                                    <p class="text-sm font-medium text-gray-800" x-text="item.name"></p>
+                                    <p class="text-xs text-cyan-600 font-bold" x-text="formatPrice(item.price)"></p>
+                                    <p class="text-xs text-gray-500" x-show="item.barcodeMain">
+                                        Barcode chính: <span class="font-mono" x-text="item.barcodeMain"></span>
+                                    </p>
+                                    <p class="text-xs text-gray-500" x-show="item.lotBarcodes && item.lotBarcodes.length > 0">
+                                        Lot barcodes: <span class="font-mono" x-text="item.lotBarcodes.join(', ')"></span>
+                                    </p>
+                                    <p class="text-xs" :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
+                                        Tồn kho: <span x-text="item.stockQty"></span> lot
+                                    </p>
+                                </div>
                             </div>
-                            <div class="flex items-center gap-1">
-                                <button x-on:click="addQty(item, -1)"
-                                    class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                        viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M20 12H4" />
-                                    </svg>
-                                </button>
-                                <input type="text" x-model.number="item.qty"
-                                    class="w-10 h-7 text-center text-sm rounded border border-gray-200 focus:outline-none focus:border-cyan-400" />
-                                <button x-on:click="addQty(item, 1)"
-                                    class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                        viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                    </svg>
+                            <div class="flex items-center justify-between mt-2 pt-2 border-t border-gray-200">
+                                <div class="flex items-center gap-1">
+                                    <button x-on:click="addQty(item, -1)"
+                                        class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M20 12H4" />
+                                        </svg>
+                                    </button>
+                                    <input type="text" x-model.number="item.qty"
+                                        class="w-12 h-7 text-center text-sm rounded border border-gray-200 focus:outline-none focus:border-cyan-400" />
+                                    <button x-on:click="addQty(item, 1)"
+                                        class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <button x-on:click="removeFromCart(item)"
+                                    class="text-red-500 hover:text-red-700 text-xs">
+                                    Xóa
                                 </button>
                             </div>
                         </div>
@@ -795,6 +784,79 @@ $store_phone = get_option('woocommerce_store_phone', '');
                     <span id="warningToastMessage">Cảnh báo!</span>
                 </div>
                 <button type="button" class="btn-close me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lot Selection Modal -->
+    <div x-show="showLotSelectionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showLotSelectionModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+            <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
+                <h2 class="text-lg font-bold text-gray-800">Chọn Lot để bán</h2>
+                <button x-on:click="showLotSelectionModal = false" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            
+            <div x-show="selectedProductForLot" class="px-6 py-4 bg-gray-50 border-b">
+                <p class="font-medium text-gray-800" x-text="selectedProductForLot?.name"></p>
+                <p class="text-sm text-gray-500">Barcode chính: <span class="font-mono" x-text="selectedProductForLot?.barcode_main || '—'"></span></p>
+                <p class="text-sm text-gray-500">Tồn kho: <span x-text="selectedProductForLot?.stock_qty || 0"></span> lot</p>
+            </div>
+            
+            <div class="flex-1 overflow-y-auto p-6">
+                <div x-show="availableLots.length === 0" class="text-center text-gray-400 py-8">
+                    <p>Không có lot nào khả dụng</p>
+                </div>
+                
+                <div x-show="availableLots.length > 0" class="space-y-2">
+                    <template x-for="lot in availableLots" :key="lot.lot_id">
+                        <div class="border border-gray-200 rounded-lg p-3 hover:bg-cyan-50 cursor-pointer transition-colors"
+                            :class="selectedLots.includes(lot.barcode) ? 'bg-cyan-100 border-cyan-400' : ''"
+                            x-on:click="toggleLotSelection(lot.barcode)">
+                            <div class="flex items-center justify-between">
+                                <div class="flex-grow">
+                                    <p class="font-medium text-gray-800 font-mono" x-text="lot.barcode"></p>
+                                    <div class="flex gap-4 text-xs text-gray-500 mt-1">
+                                        <span x-show="lot.lot_code">Mã lô: <span x-text="lot.lot_code"></span></span>
+                                        <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
+                                        <span x-show="lot.days_remaining !== null" 
+                                            :class="lot.days_remaining < 0 ? 'text-red-600' : (lot.days_remaining <= 7 ? 'text-orange-600' : 'text-green-600')">
+                                            Còn lại: <span x-text="lot.days_remaining"></span> ngày
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center">
+                                    <input type="checkbox" 
+                                        :checked="selectedLots.includes(lot.barcode)"
+                                        class="w-5 h-5 text-cyan-600 rounded focus:ring-cyan-500" />
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+            
+            <div class="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex items-center justify-between">
+                <div>
+                    <p class="text-sm text-gray-600">Đã chọn: <span class="font-bold" x-text="selectedLots.length"></span> lot</p>
+                    <p class="text-xs text-gray-500" x-show="selectedLots.length === 0">Vui lòng chọn ít nhất 1 lot</p>
+                </div>
+                <div class="flex gap-3">
+                    <button x-on:click="showLotSelectionModal = false"
+                        class="px-6 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">
+                        Hủy
+                    </button>
+                    <button x-on:click="confirmLotSelection()" 
+                        :disabled="selectedLots.length === 0"
+                        :class="selectedLots.length === 0 ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                        class="px-6 py-2 rounded-lg text-sm font-medium text-white transition-colors">
+                        Xác nhận
+                    </button>
+                </div>
             </div>
         </div>
     </div>
