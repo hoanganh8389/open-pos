@@ -34,6 +34,12 @@ class TGS_POS_Ajax_Product
         // Lấy danh sách lot của sản phẩm
         add_action('wp_ajax_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
         add_action('wp_ajax_nopriv_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
+
+        // Danh mục & sản phẩm theo danh mục
+        add_action('wp_ajax_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
+        add_action('wp_ajax_nopriv_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
+        add_action('wp_ajax_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
+        add_action('wp_ajax_nopriv_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
     }
 
     /**
@@ -355,6 +361,78 @@ class TGS_POS_Ajax_Product
         ));
 
         return intval($stock ?: 0);
+    }
+
+    /**
+     * Lấy danh sách danh mục (cha - con)
+     */
+    public static function get_categories()
+    {
+        // Chấp nhận cả tmd_pos_nonce và tgs_pos_nonce để tránh lỗi 403
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tmd_pos_nonce') && !wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
+            wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ'], 403);
+        }
+        global $wpdb;
+        $cat_table = $wpdb->prefix . 'local_product_cat';
+        if ($wpdb->get_var("SHOW TABLES LIKE '$cat_table'") !== $cat_table) {
+            wp_send_json_success([]);
+        }
+        // Bảng định nghĩa: cột cha là local_cat_parent_id
+        $rows = $wpdb->get_results("SELECT local_product_cat_id AS id, local_product_cat_name AS name, local_cat_parent_id AS parent_id FROM $cat_table ORDER BY local_cat_parent_id ASC, local_product_cat_name ASC", ARRAY_A);
+        wp_send_json_success($rows);
+    }
+
+    /**
+     * Lấy sản phẩm theo danh mục
+     */
+    public static function get_products_by_category()
+    {
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tmd_pos_nonce') && !wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
+            wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ'], 403);
+        }
+        global $wpdb;
+        $cat_id = intval($_POST['cat_id'] ?? 0); // 0 = tất cả danh mục
+
+        $product_table = $wpdb->prefix . 'local_product_name';
+        if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
+            wp_send_json_success([]);
+        }
+
+        $where = "WHERE (is_deleted = 0 OR is_deleted IS NULL)";
+        $params = [];
+        if ($cat_id > 0) {
+            $where .= " AND local_product_cat_id = %d";
+            $params[] = $cat_id;
+        }
+        $sql = $wpdb->prepare(
+            "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
+             FROM $product_table
+             $where
+             ORDER BY local_product_name ASC
+             LIMIT 200",
+            $params
+        );
+
+        $products = $wpdb->get_results($sql, ARRAY_A);
+
+        $result = [];
+        foreach ($products as $p) {
+            $stock_qty = self::get_current_stock(intval($p['local_product_name_id']));
+            $result[] = [
+                'id' => intval($p['local_product_name_id']),
+                'tgs_product_id' => intval($p['local_product_name_id']),
+                'name' => $p['local_product_name'],
+                'price' => floatval($p['local_product_price']),
+                'barcode_main' => $p['local_product_barcode_main'],
+                'is_tracking' => intval($p['local_product_is_tracking']) === 1,
+                'stock_qty' => $stock_qty,
+                'image' => $p['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/barcode.png'),
+            ];
+        }
+
+        wp_send_json_success($result);
     }
 }
 

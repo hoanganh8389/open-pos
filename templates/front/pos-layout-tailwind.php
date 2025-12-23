@@ -295,7 +295,72 @@ $store_phone = get_option('tgs_shop_phone', '');
                         <p class="text-lg">Không tìm thấy "<span x-text="keyword" class="font-semibold"></span>"</p>
                     </div>
 
-                    <!-- Product Grid - Đã bỏ, chỉ dùng search results -->
+                    <!-- Danh mục & sản phẩm khi không nhập keyword -->
+                    <div x-show="keyword.length === 0" class="mt-2 flex gap-4 h-[calc(100vh-250px)]">
+                        <!-- Category list -->
+                        <div class="w-72 bg-white rounded-lg shadow p-3 border border-gray-200 flex-shrink-0 overflow-y-auto">
+                            <div class="flex items-center justify-between mb-2 gap-2">
+                                <h3 class="text-sm font-semibold text-gray-700">Danh mục</h3>
+                                <div x-show="isLoadingCategories" class="spinner"></div>
+                            </div>
+                            <input type="text" class="w-full border rounded px-2 py-1 text-sm mb-2" placeholder="Tìm danh mục..." x-model="categorySearch">
+                            <div class="space-y-1 max-h-72 overflow-y-auto">
+                                <div class="px-2 py-1 rounded cursor-pointer hover:bg-cyan-50"
+                                    :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
+                                    x-on:click="loadCategoryProducts(0)">
+                                    Tất cả danh mục
+                                </div>
+                                <template x-for="cat in filteredCategoryTree()" :key="cat.id">
+                                    <div class="px-2 py-1 rounded cursor-pointer hover:bg-cyan-50"
+                                        :class="selectedCategoryId === cat.id ? 'bg-cyan-100 border border-cyan-300' : ''"
+                                        :style="{ paddingLeft: (8 + cat.depth * 12) + 'px' }"
+                                        x-on:click="loadCategoryProducts(cat.id)">
+                                        <span x-text="'— '.repeat(cat.depth) + cat.name"></span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                        <!-- Products by category -->
+                        <div class="flex-1 bg-white rounded-lg shadow p-4 border border-gray-200 overflow-y-auto">
+                            <div class="flex items-center justify-between mb-3 gap-2">
+                                <div class="flex items-center gap-2">
+                                    <h3 class="text-sm font-semibold text-gray-700">Sản phẩm</h3>
+                                    <div x-show="isLoadingCategoryProducts || isSearchingQuickProducts" class="spinner"></div>
+                                </div>
+                                <input type="text" class="border rounded px-3 py-1 text-sm w-60"
+                                    placeholder="Tìm nhanh sản phẩm..." x-model="productQuickSearch" x-on:input.debounce.400ms="quickSearchProducts">
+                            </div>
+                            <div x-show="!isLoadingCategoryProducts && !isSearchingQuickProducts && getVisibleProducts().length === 0"
+                                class="text-gray-400 text-sm">
+                                Không có sản phẩm hiển thị. Hãy chọn danh mục hoặc tìm kiếm để lọc.
+                            </div>
+                            <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3" x-show="getVisibleProducts().length > 0">
+                                <template x-for="product in getVisibleProducts()" :key="product.id">
+                                    <div class="border border-gray-200 rounded-lg p-3 hover:shadow cursor-pointer"
+                                        x-on:click="selectProductFromSearch(product)">
+                                        <div class="flex items-center gap-3">
+                                            <img :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/barcode.png'); ?>'" class="w-12 h-12 rounded object-cover bg-gray-100" />
+                                            <div class="flex-1">
+                                                <div class="font-medium text-gray-800" x-text="product.name"></div>
+                                                <div class="text-sm text-cyan-600 font-bold" x-text="formatPrice(product.price)"></div>
+                                                <div class="text-xs text-gray-500" x-show="product.barcode_main">
+                                                    Barcode: <span x-text="product.barcode_main"></span>
+                                                </div>
+                                                <div class="text-xs" :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                    Tồn kho: <span x-text="product.stock_qty"></span> lot
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                            <div class="flex items-center justify-center gap-2 mt-4" x-show="totalProductPages() > 1">
+                                <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage - 1)" :disabled="productPage === 1">«</button>
+                                <span class="text-sm">Trang <span x-text="productPage"></span> / <span x-text="totalProductPages()"></span></span>
+                                <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage + 1)" :disabled="productPage === totalProductPages()">»</button>
+                            </div>
+                        </div>
+                    </div>
 
                 </div>
             </div>

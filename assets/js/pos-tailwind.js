@@ -36,6 +36,20 @@ function initPosApp() {
         selectedLots: [], // Các lot đã chọn
         showProductDetailModal: false,
         productDetail: null,
+        // Category browsing
+        categories: [],
+        categoryTree: [],
+        categoryProducts: [],
+        selectedCategoryId: null,
+        isLoadingCategories: false,
+        isLoadingCategoryProducts: false,
+        categorySearch: '',
+        productQuickSearch: '',
+        productQuickResults: [],
+        isSearchingQuickProducts: false,
+        productPage: 1,
+        productPageSize: 12,
+        allProductsLoaded: false,
         
         // Multi-tab orders
         orderTabs: [],
@@ -59,6 +73,63 @@ function initPosApp() {
             address: '',
             email: '',
             note: ''
+        },
+
+        async quickSearchProducts() {
+            const term = this.productQuickSearch.trim();
+            if (term.length < 2) {
+                this.productQuickResults = [];
+                this.productPage = 1;
+                return;
+            }
+            this.isSearchingQuickProducts = true;
+            try {
+                const formData = new FormData();
+                formData.append('action', 'tgs_pos_search_products');
+                formData.append('query', term);
+                formData.append('nonce', window.posTailwindConfig?.tgsNonce || window.posTailwindConfig?.nonce || '');
+
+                const response = await fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                if (data.success) {
+                    this.productQuickResults = (data.data.products || []).map(p => ({
+                        ...p,
+                        id: p.tgs_product_id || p.id,
+                        stock_qty: p.stock_qty || 0,
+                    }));
+                } else {
+                    this.productQuickResults = [];
+                }
+            } catch (err) {
+                this.productQuickResults = [];
+            } finally {
+                this.isSearchingQuickProducts = false;
+                this.productPage = 1;
+            }
+        },
+
+        getVisibleProducts() {
+            const list = (this.productQuickSearch.trim().length >= 2)
+                ? this.productQuickResults
+                : this.categoryProducts;
+            const start = (this.productPage - 1) * this.productPageSize;
+            return list.slice(start, start + this.productPageSize);
+        },
+
+        totalProductPages() {
+            const list = (this.productQuickSearch.trim().length >= 2)
+                ? this.productQuickResults
+                : this.categoryProducts;
+            return Math.max(1, Math.ceil(list.length / this.productPageSize));
+        },
+
+        goProductPage(page) {
+            const total = this.totalProductPages();
+            if (page < 1 || page > total) return;
+            this.productPage = page;
         },
         
         // Payment
@@ -100,6 +171,9 @@ function initPosApp() {
             this.initBarcodeScannerModal();
             this.applyThemeColor();
             this.applySoundSetting();
+            this.loadCategories();
+            // Load tất cả sản phẩm ban đầu (cat = 0)
+            this.loadCategoryProducts(0);
             
             // Click outside to close dropdown
             document.addEventListener('click', (e) => {
@@ -416,14 +490,16 @@ function initPosApp() {
             }
             
             // Debounce search khi gõ tên sản phẩm
-            if (this.keyword.length >= 2 && !this.isBarcodeScan) {
-                clearTimeout(this.searchTimeout);
-                this.searchTimeout = setTimeout(() => {
+            clearTimeout(this.searchTimeout);
+            this.searchTimeout = setTimeout(() => {
+                this.keyword = e.target.value.trim();
+                if (this.keyword.length >= 2 && !this.isBarcodeScan) {
                     this.searchProducts();
-                }, 500);
-            } else if (this.keyword.length === 0) {
-                this.searchResults = [];
-            }
+                } else {
+                    // Khi bỏ trống: ẩn kết quả tìm, hiện danh mục
+                    this.searchResults = [];
+                }
+            }, 500);
         },
         
         /**
@@ -503,6 +579,93 @@ function initPosApp() {
             } finally {
                 this.isSearching = false;
             }
+        },
+
+        // === CATEGORY BROWSE ===
+        loadCategories() {
+            this.isLoadingCategories = true;
+            const formData = new FormData();
+            formData.append('action', 'tgs_pos_get_categories');
+            formData.append('nonce', window.posTailwindConfig?.nonce || window.posTailwindConfig?.tgsNonce || '');
+            fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                this.isLoadingCategories = false;
+                if (data.success && Array.isArray(data.data)) {
+                    this.categories = data.data;
+                    this.categoryTree = this.buildCategoryTree(data.data);
+                    // Mặc định chọn "Tất cả danh mục"
+                    this.selectedCategoryId = 0;
+                    this.loadCategoryProducts(0);
+                }
+            })
+            .catch(() => {
+                this.isLoadingCategories = false;
+            });
+        },
+
+        buildCategoryTree(categories) {
+            const byParent = {};
+            categories.forEach(c => {
+                const p = c.parent_id || 0;
+                if (!byParent[p]) byParent[p] = [];
+                byParent[p].push({ ...c });
+            });
+            const result = [];
+            const dfs = (pid, depth) => {
+                (byParent[pid] || []).forEach(cat => {
+                    result.push({ ...cat, depth });
+                    dfs(cat.id, depth + 1);
+                });
+            };
+            dfs(0, 0);
+            return result;
+        },
+
+        filteredCategoryTree() {
+            const term = (this.categorySearch || '').toLowerCase();
+            if (!term) return this.categoryTree;
+            return this.categoryTree.filter(cat => (cat.name || '').toLowerCase().includes(term));
+        },
+
+        loadCategoryProducts(catId) {
+            if (catId === null || catId === undefined) return;
+            this.selectedCategoryId = catId;
+            this.productPage = 1;
+            this.productQuickSearch = '';
+            this.productQuickResults = [];
+            this.isLoadingCategoryProducts = true;
+            const formData = new FormData();
+            formData.append('action', 'tgs_pos_get_products_by_category');
+            formData.append('nonce', window.posTailwindConfig?.nonce || window.posTailwindConfig?.tgsNonce || '');
+            formData.append('cat_id', catId);
+            fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                this.isLoadingCategoryProducts = false;
+                if (data.success && Array.isArray(data.data)) {
+                    this.categoryProducts = data.data.map(p => ({
+                        ...p,
+                        id: p.tgs_product_id || p.id,
+                        stock_qty: p.stock_qty || 0,
+                        image: p.image || (window.posTailwindConfig?.placeholderImage || '')
+                    }));
+                    // flag đã load tất cả khi catId = 0
+                    if (catId === 0) this.allProductsLoaded = true;
+                } else {
+                    this.categoryProducts = [];
+                }
+            })
+            .catch(() => {
+                this.isLoadingCategoryProducts = false;
+                this.categoryProducts = [];
+            });
         },
         
         /**
@@ -1032,13 +1195,13 @@ function initPosApp() {
                         this.receiptNo = result.data.sale_code;
                     }
                     this.lastOrderInfo = result.data || {};
-                    
-                    if (this.paymentMethod === 'transfer' && this.bankInfo) {
-                        this.generateQRCode();
-                        this.showQRModal = true;
-                    } else {
-                        this.showReceiptModal = true;
-                    }
+            
+            if (this.paymentMethod === 'transfer' && this.bankInfo) {
+                this.generateQRCode();
+                this.showQRModal = true;
+            } else {
+                this.showReceiptModal = true;
+            }
                 })
                 .catch(() => {
                     this.isSavingOrder = false;
@@ -1196,7 +1359,7 @@ function initPosApp() {
             const formData = new FormData();
             formData.append('action', 'tgs_pos_list_orders');
             formData.append('nonce', window.posTailwindConfig?.nonce || '');
-
+            
             fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
                 method: 'POST',
                 body: formData
