@@ -51,6 +51,10 @@ class TGS_POS_Ajax_Order
         $receipt_no = sanitize_text_field($_POST['receipt_no'] ?? '');
         $customer_id = sanitize_text_field($_POST['customer_id'] ?? '');
         $customer_phone = sanitize_text_field($_POST['customer_phone'] ?? '');
+        $customer_name = sanitize_text_field($_POST['customer_name'] ?? '');
+        $customer_email = sanitize_email($_POST['customer_email'] ?? '');
+        $customer_address = sanitize_text_field($_POST['customer_address'] ?? '');
+        $tgs_person_id = intval($_POST['tgs_person_id'] ?? 0);
 
         if (empty($products_data)) {
             wp_send_json_error(['message' => 'Không có sản phẩm']);
@@ -64,23 +68,35 @@ class TGS_POS_Ajax_Order
         // Chuẩn bị payload cho TGS hook
         $sale_code = !empty($receipt_no) ? $receipt_no : 'POS-' . date('YmdHis') . '-' . rand(1000, 9999);
         
-        // Lấy thông tin khách hàng từ POS customer table
-        $customer_name = 'Khách lẻ';
-        $customer_email = '';
-        $customer_address = '';
-        
-        if ($customer_id) {
-            $customer_table = $wpdb->prefix . 'tmd_pos_customers';
-            $customer = $wpdb->get_row($wpdb->prepare(
-                "SELECT * FROM $customer_table WHERE customer_id = %d",
-                intval($customer_id)
+        // Lấy thông tin khách hàng từ TGS (ưu tiên) hoặc từ form gửi lên
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
+
+        $customer_name = $customer_name ?: 'Khách lẻ';
+        $customer_email = $customer_email ?: '';
+        $customer_address = $customer_address ?: '';
+
+        // Nếu có tgs_person_id hoặc customer_id dạng tgs_{id} thì lấy dữ liệu trực tiếp từ local_ledger_person
+        if ($tgs_person_id <= 0 && strpos($customer_id, 'tgs_') === 0) {
+            $tgs_person_id = intval(str_replace('tgs_', '', $customer_id));
+        }
+
+        if ($tgs_person_id > 0 && $wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
+            $person = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM $person_table 
+                 WHERE local_ledger_person_id = %d 
+                   AND local_ledger_person_type = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)",
+                $tgs_person_id,
+                $customer_type
             ));
-            
-            if ($customer) {
-                $customer_name = $customer->customer_name ?: 'Khách lẻ';
-                $customer_phone = $customer->customer_phone ?: $customer_phone;
-                $customer_email = $customer->customer_email ?? '';
-                $customer_address = $customer->customer_address_1 ?? '';
+
+            if ($person) {
+                $customer_id = $tgs_person_id; // dùng ID TGS
+                $customer_name = $person->local_ledger_person_name ?: $customer_name;
+                $customer_phone = $person->local_ledger_person_phone ?: $customer_phone;
+                $customer_email = $person->local_ledger_person_email ?: $customer_email;
+                $customer_address = $person->local_ledger_person_address ?: $customer_address;
             }
         }
 

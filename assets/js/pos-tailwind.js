@@ -865,11 +865,8 @@ function initPosApp() {
         
         canSubmit() {
             const tab = this.getCurrentTab();
-            if (tab.cart.length === 0) return false;
-            
-            if (this.paymentMethod === 'cash') {
-                return this.cash >= this.getTotalPrice();
-            }
+            const total = this.getTotalPrice();
+            if (tab.cart.length === 0 || total <= 0) return false;
             return true;
         },
         
@@ -978,13 +975,50 @@ function initPosApp() {
             const time = new Date();
             this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
             this.receiptDate = this.formatDate(time);
-            
-            if (this.paymentMethod === 'transfer' && this.bankInfo) {
-                this.generateQRCode();
-                this.showQRModal = true;
-            } else {
-                this.showReceiptModal = true;
+
+            // Validate khách hàng
+            if (!this.selectedCustomer) {
+                this.showToast('warning', 'Vui lòng chọn khách hàng trước khi thanh toán');
+                return;
             }
+
+            // Validate tiền mặt (nếu dùng cash phải đúng bằng tổng)
+            const total = this.getTotalPrice();
+            if (this.paymentMethod === 'cash') {
+                if (this.cash !== total) {
+                    this.showToast('warning', 'Tiền khách đưa phải bằng tổng thanh toán');
+                    return;
+                }
+                this.change = 0;
+            }
+            
+            // Lưu đơn trước khi mở modal in
+            this.isSavingOrder = true;
+            this.saveOrderToServer()
+                .then(result => {
+                    this.isSavingOrder = false;
+                    if (!result?.success) {
+                        this.showToast('error', result?.message || 'Lưu đơn thất bại');
+                        return;
+                    }
+                    
+                    // Đồng bộ mã hóa đơn thực tế trả về từ API
+                    if (result.data?.sale_code) {
+                        this.receiptNo = result.data.sale_code;
+                    }
+                    this.lastOrderInfo = result.data || {};
+                    
+                    if (this.paymentMethod === 'transfer' && this.bankInfo) {
+                        this.generateQRCode();
+                        this.showQRModal = true;
+                    } else {
+                        this.showReceiptModal = true;
+                    }
+                })
+                .catch(() => {
+                    this.isSavingOrder = false;
+                    this.showToast('error', 'Không thể lưu đơn hàng');
+                });
         },
         
         generateQRCode() {
@@ -1005,7 +1039,24 @@ function initPosApp() {
             this.showReceiptModal = true;
         },
         
-        printReceipt() {
+        async printReceipt() {
+            // Nếu chưa có dữ liệu đơn đã lưu, lưu trước
+            if (!this.lastOrderInfo?.sale_code) {
+                this.isSavingOrder = true;
+                const saveResult = await this.saveOrderToServer();
+                this.isSavingOrder = false;
+
+                if (!saveResult?.success) {
+                    this.showToast('error', saveResult?.message || 'Lưu đơn thất bại');
+                    return;
+                }
+
+                if (saveResult.data?.sale_code) {
+                    this.receiptNo = saveResult.data.sale_code;
+                }
+                this.lastOrderInfo = saveResult.data || {};
+            }
+
             const receiptContent = document.getElementById('receipt-content');
             const printArea = document.getElementById('print-area');
             const titleBefore = document.title;
@@ -1018,12 +1069,10 @@ function initPosApp() {
                 document.title = titleBefore;
             }
             
-            this.saveOrderToServer();
-            
             this.showReceiptModal = false;
             this.clearCart();
             this.clearCustomer();
-            this.showToast('success', 'Đơn hàng đã được lưu thành công');
+            this.showToast('success', 'Đơn hàng đã được lưu và in thành công');
         },
         
         saveOrderToServer() {
@@ -1067,12 +1116,27 @@ function initPosApp() {
             formData.append('change', this.change);
             formData.append('receipt_no', this.receiptNo);
             formData.append('customer_id', this.selectedCustomer?.id || '');
+            formData.append('tgs_person_id', this.selectedCustomer?.tgs_person_id || '');
             formData.append('customer_phone', this.selectedCustomer?.phone || '');
+            formData.append('customer_name', this.selectedCustomer?.name || '');
+            formData.append('customer_email', this.selectedCustomer?.email || '');
+            formData.append('customer_address', this.selectedCustomer?.address || '');
             
-            fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+            return fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
                 method: 'POST',
                 body: formData
-            }).catch(() => {});
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data && data.success) {
+                    this.lastOrderInfo = data.data || {};
+                    return { success: true, data: data.data };
+                }
+                return { success: false, message: data?.data?.message || 'Không thể lưu đơn hàng' };
+            })
+            .catch(() => {
+                return { success: false, message: 'Không thể kết nối máy chủ' };
+            });
         },
         
         // === FORMATTING ===
