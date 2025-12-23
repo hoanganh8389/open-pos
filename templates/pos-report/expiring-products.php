@@ -1,0 +1,353 @@
+<?php
+/**
+ * Template: Sản phẩm sắp hết hạn
+ * 
+ * @package WooCommerce Point Of Sale
+ * @since 1.0.2
+ */
+
+// Exit if accessed directly
+defined('ABSPATH') || exit;
+
+wp_head();
+?>
+<style>
+    .tgs-expiring-container {
+        padding: 20px;
+        max-width: 1400px;
+        margin: 0 auto;
+    }
+    .tgs-expiring-header {
+        background: #fff;
+        padding: 20px;
+        border-radius: 8px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .tgs-expiring-filters {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+    .tgs-expiring-filters select,
+    .tgs-expiring-filters input {
+        padding: 8px 12px;
+        border: 1px solid #ddd;
+        border-radius: 4px;
+    }
+    .tgs-expiring-table {
+        background: #fff;
+        border-radius: 8px;
+        overflow: hidden;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    .tgs-expiring-table table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+    .tgs-expiring-table th {
+        background: #f5f5f5;
+        padding: 12px;
+        text-align: left;
+        font-weight: 600;
+        border-bottom: 2px solid #ddd;
+    }
+    .tgs-expiring-table td {
+        padding: 12px;
+        border-bottom: 1px solid #eee;
+    }
+    .tgs-expiring-table tr:hover {
+        background: #f9f9f9;
+    }
+    .tgs-days-badge {
+        display: inline-block;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 12px;
+        font-weight: bold;
+    }
+    .tgs-days-critical {
+        background: #dc3545;
+        color: white;
+    }
+    .tgs-days-warning {
+        background: #ffc107;
+        color: #000;
+    }
+    .tgs-days-normal {
+        background: #28a745;
+        color: white;
+    }
+    .tgs-barcode {
+        font-family: 'Courier New', monospace;
+        font-weight: bold;
+        color: #2271b1;
+    }
+    .tgs-loading {
+        text-align: center;
+        padding: 40px;
+        color: #666;
+    }
+    .tgs-empty {
+        text-align: center;
+        padding: 60px;
+        color: #999;
+    }
+    .tgs-product-name {
+        font-weight: 600;
+        color: #1d2327;
+    }
+</style>
+
+<div class="wrap tgs-expiring-container">
+    <h1>📅 Sản phẩm sắp hết hạn</h1>
+    
+    <div class="tgs-expiring-header">
+        <div class="tgs-expiring-filters">
+            <label>
+                <strong>Hiển thị sản phẩm hết hạn trong:</strong>
+                <select id="tgs-days-filter" style="margin-left: 10px;">
+                    <option value="7">7 ngày</option>
+                    <option value="15">15 ngày</option>
+                    <option value="30" selected>30 ngày</option>
+                    <option value="60">60 ngày</option>
+                    <option value="90">90 ngày</option>
+                </select>
+            </label>
+            <button type="button" class="button button-primary" id="tgs-refresh-btn">🔄 Làm mới</button>
+            <span id="tgs-total-count" style="margin-left: auto; font-weight: bold; color: #2271b1;"></span>
+        </div>
+    </div>
+
+    <div class="tgs-expiring-table">
+        <div id="tgs-loading" class="tgs-loading" style="display: none;">
+            <p>⏳ Đang tải dữ liệu...</p>
+        </div>
+        <div id="tgs-empty" class="tgs-empty" style="display: none;">
+            <p>✅ Không có sản phẩm nào sắp hết hạn trong khoảng thời gian đã chọn.</p>
+        </div>
+        <div id="tgs-table-container" style="display: none;">
+            <table id="tgs-expiring-table">
+                <thead>
+                    <tr>
+                        <th>STT</th>
+                        <th>Tên sản phẩm</th>
+                        <th>Barcode chính</th>
+                        <th>Số lot</th>
+                        <th>Hết hạn sớm nhất</th>
+                        <th>Số ngày còn lại</th>
+                        <th>Chi tiết lot</th>
+                    </tr>
+                </thead>
+                <tbody id="tgs-expiring-tbody">
+                    <!-- Dữ liệu sẽ được load bằng AJAX -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+jQuery(document).ready(function($) {
+    var nonce = '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>';
+    var ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
+
+    function loadExpiringProducts() {
+        var days = $('#tgs-days-filter').val();
+        
+        $('#tgs-loading').show();
+        $('#tgs-empty').hide();
+        $('#tgs-table-container').hide();
+        $('#tgs-expiring-tbody').empty();
+
+        $.ajax({
+            url: ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'tgs_pos_get_expiring_products',
+                days: days,
+                nonce: nonce
+            },
+            success: function(response) {
+                $('#tgs-loading').hide();
+
+                if (!response.success || !response.data || !response.data.products) {
+                    $('#tgs-empty').show();
+                    $('#tgs-total-count').text('0 sản phẩm');
+                    return;
+                }
+
+                var products = response.data.products;
+                $('#tgs-total-count').text(products.length + ' sản phẩm');
+
+                if (products.length === 0) {
+                    $('#tgs-empty').show();
+                    return;
+                }
+
+                $('#tgs-table-container').show();
+                
+                products.forEach(function(product, index) {
+                    var daysClass = 'tgs-days-normal';
+                    var daysText = product.min_days_remaining + ' ngày';
+                    
+                    if (product.min_days_remaining < 0) {
+                        daysClass = 'tgs-days-critical';
+                        daysText = 'Đã hết hạn (' + Math.abs(product.min_days_remaining) + ' ngày)';
+                    } else if (product.min_days_remaining <= 7) {
+                        daysClass = 'tgs-days-critical';
+                    } else if (product.min_days_remaining <= 15) {
+                        daysClass = 'tgs-days-warning';
+                    }
+
+                    // Tìm ngày hết hạn sớm nhất
+                    var earliestExp = product.lots[0].exp_date_formatted;
+                    var earliestDays = product.lots[0].days_remaining;
+                    product.lots.forEach(function(lot) {
+                        if (lot.days_remaining < earliestDays) {
+                            earliestExp = lot.exp_date_formatted;
+                            earliestDays = lot.days_remaining;
+                        }
+                    });
+
+                    var row = '<tr>';
+                    row += '<td>' + (index + 1) + '</td>';
+                    row += '<td><span class="tgs-product-name">' + escapeHtml(product.product_name) + '</span>';
+                    if (product.is_tracking) {
+                        row += ' <small style="color: #666;">(Theo dõi lô)</small>';
+                    }
+                    row += '</td>';
+                    row += '<td><span class="tgs-barcode">' + (product.barcode_main || '—') + '</span></td>';
+                    row += '<td><strong>' + product.total_lots + '</strong> lot</td>';
+                    row += '<td>' + earliestExp + '</td>';
+                    row += '<td><span class="tgs-days-badge ' + daysClass + '">' + daysText + '</span></td>';
+                    row += '<td><button type="button" class="button button-small tgs-view-lots" data-product-id="' + product.product_id + '" data-woo-id="' + (product.woo_product_id || '') + '">Xem chi tiết</button></td>';
+                    row += '</tr>';
+
+                    $('#tgs-expiring-tbody').append(row);
+                });
+            },
+            error: function() {
+                $('#tgs-loading').hide();
+                $('#tgs-empty').show();
+                $('#tgs-empty').html('<p style="color: #dc3545;">❌ Lỗi khi tải dữ liệu. Vui lòng thử lại.</p>');
+            }
+        });
+    }
+
+    function escapeHtml(text) {
+        var map = {
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#039;'
+        };
+        return text ? text.replace(/[&<>"']/g, function(m) { return map[m]; }) : '';
+    }
+
+    // Load dữ liệu khi trang load
+    loadExpiringProducts();
+
+    // Filter khi thay đổi
+    $('#tgs-days-filter').on('change', function() {
+        loadExpiringProducts();
+    });
+
+    // Refresh button
+    $('#tgs-refresh-btn').on('click', function() {
+        loadExpiringProducts();
+    });
+
+    // View lots detail
+    $(document).on('click', '.tgs-view-lots', function() {
+        var $btn = $(this);
+        var productId = $btn.data('product-id');
+        var wooId = $btn.data('woo-id');
+        
+        // Tìm product trong data
+        var days = $('#tgs-days-filter').val();
+        
+        $.ajax({
+            url: ajaxUrl,
+            type: 'POST',
+            data: {
+                action: 'tgs_pos_get_expiring_products',
+                days: days,
+                nonce: nonce
+            },
+            success: function(response) {
+                if (!response.success || !response.data) return;
+                
+                var product = response.data.products.find(function(p) {
+                    return p.product_id == productId;
+                });
+                
+                if (!product) return;
+
+                // Tạo modal hiển thị chi tiết lot
+                var modalHtml = '<div id="tgs-lots-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 99999;">';
+                modalHtml += '<div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 8px; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto;">';
+                modalHtml += '<h2 style="margin-top: 0;">📦 Chi tiết Lô hàng: ' + escapeHtml(product.product_name) + '</h2>';
+                modalHtml += '<p><strong>Tổng số lot:</strong> ' + product.total_lots + '</p>';
+                modalHtml += '<table style="width: 100%; border-collapse: collapse; margin-top: 15px;">';
+                modalHtml += '<thead><tr style="background: #f5f5f5;"><th style="padding: 8px; text-align: left;">Barcode</th><th style="padding: 8px; text-align: left;">Mã Lô</th><th style="padding: 8px; text-align: left;">HSD</th><th style="padding: 8px; text-align: left;">Còn lại</th></tr></thead>';
+                modalHtml += '<tbody>';
+                
+                product.lots.forEach(function(lot) {
+                    var daysClass = '';
+                    var daysText = '';
+                    if (lot.days_remaining < 0) {
+                        daysClass = 'tgs-days-critical';
+                        daysText = 'Đã hết hạn (' + Math.abs(lot.days_remaining) + ' ngày)';
+                    } else if (lot.days_remaining <= 7) {
+                        daysClass = 'tgs-days-critical';
+                        daysText = lot.days_remaining + ' ngày';
+                    } else if (lot.days_remaining <= 15) {
+                        daysClass = 'tgs-days-warning';
+                        daysText = lot.days_remaining + ' ngày';
+                    } else {
+                        daysClass = 'tgs-days-normal';
+                        daysText = lot.days_remaining + ' ngày';
+                    }
+                    
+                    modalHtml += '<tr>';
+                    modalHtml += '<td style="padding: 8px; font-family: monospace; font-weight: bold; color: #2271b1;">' + (lot.barcode || '—') + '</td>';
+                    modalHtml += '<td style="padding: 8px;">' + (lot.lot_code || '—') + '</td>';
+                    modalHtml += '<td style="padding: 8px;">' + lot.exp_date_formatted + '</td>';
+                    modalHtml += '<td style="padding: 8px;"><span class="tgs-days-badge ' + daysClass + '">' + daysText + '</span></td>';
+                    modalHtml += '</tr>';
+                });
+                
+                modalHtml += '</tbody></table>';
+                modalHtml += '<div style="margin-top: 20px; text-align: right;">';
+                modalHtml += '<button type="button" class="button" id="tgs-close-modal">Đóng</button>';
+                if (wooId) {
+                    modalHtml += '<a href="' + '<?php echo admin_url('post.php?post='); ?>' + wooId + '&action=edit" target="_blank" class="button button-primary" style="margin-left: 10px;">Sửa sản phẩm WooCommerce</a>';
+                }
+                modalHtml += '</div>';
+                modalHtml += '</div></div>';
+
+                $('body').append(modalHtml);
+                $('#tgs-lots-modal').fadeIn(200);
+
+                $('#tgs-close-modal').on('click', function() {
+                    $('#tgs-lots-modal').fadeOut(200, function() {
+                        $(this).remove();
+                    });
+                });
+
+                $(document).on('keydown', function(e) {
+                    if (e.keyCode === 27) {
+                        $('#tgs-close-modal').click();
+                    }
+                });
+            }
+        });
+    });
+});
+</script>
+
+<?php wp_footer(); ?>
+

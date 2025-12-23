@@ -1,0 +1,1133 @@
+# Copyright (C) 2023 TMD Software Pvt. Ltd.
+# This file is distributed under the same license as the POSON - WooCommerce Point Of Sale (POS Plugin).
+msgid ""
+msgstr ""
+"Project-Id-Version: POSON - WooCommerce Point Of Sale (POS Plugin) 1.0.1\n"
+"POT-Creation-Date: 2023-12-4 17:33+0200\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Domain: tmdpos\n"
+
+#. Plugin Name of the plugin
+msgid "POSON - WooCommerce Point Of Sale (POS Plugin)"
+msgstr ""
+
+#. Plugin URI of the plugin
+msgid ""
+msgstr ""
+
+#. Description of the plugin
+msgid "WooCommerce enabled a simple frontEnd for taking woocommerce order at the Tmd Pos"
+msgstr ""
+
+#. Author URI of the plugin
+msgid "http://themultimediadesigner.com/"
+msgstr ""
+
+#: include/pos-ajax.php:514
+#: include/pos-ajax.php:2442
+#: include/pos-ajax.php:2662
+#: include/pos-ajax.php:2924
+#: include/pos-ajax.php:3143
+#: include/pos-ajax.php:3346
+msgid "Out Of Stock"
+msgstr ""
+
+
+
+
+#: include/pos-ajax.php:497
+#: include/pos-ajax.php:2425
+#: include/pos-ajax.php:2645
+#: include/pos-ajax.php:2907
+#: include/pos-ajax.php:3126
+#: include/pos-ajax.php:3329
+msgid "Choose an option"
+msgstr ""
+
+#: include/pos-ajax.php:514
+#: include/pos-ajax.php:2442
+#: include/pos-ajax.php:2662
+#: include/pos-ajax.php:2924
+#: include/pos-ajax.php:3143
+#: include/pos-ajax.php:3346
+msgid "In Stock"
+msgstr ""
+
+#: include/pos-ajax.php:619
+#: include/pos-ajax.php:1454
+msgid "Receipt"
+msgstr ""
+
+#: templates/front/header.php:60
+msgid "PosOn"
+msgstr ""
+
+#: include/pos-ajax.php:675
+#: include/pos-ajax.php:1044
+#: include/pos-ajax.php:1497
+#: include/pos-ajax.php:1807
+msgid "Address 1"
+msgstr ""
+
+#: include/pos-ajax.php:676
+#: include/pos-ajax.php:1048
+#: include/pos-ajax.php:1501
+#: include/pos-ajax.php:1808
+msgid "Address 2"
+msgstr ""
+
+#: include/pos-ajax.php:677
+#: include/pos-ajax.php:1052
+#: include/pos-ajax.php:1505
+#: include/pos-ajax.php:1809
+msgid "Store Location"
+msgstr ""
+
+#: include/pos-ajax.php:684
+#: include/pos-ajax.php:1060
+#: include/pos-ajax.php:1512
+#: include/pos-ajax.php:1815
+msgid "GST"
+msgstr ""
+
+#: include/pos-ajax.php:699
+#: include/pos-ajax.php:1074
+#: include/pos-ajax.php:1525
+#: include/pos-ajax.php:1828
+msgid "Date Added"
+msgstr ""
+
+#: include/pos-ajax.php:703
+#: include/pos-ajax.php:1080
+#: include/pos-ajax.php:1529
+#: include/pos-ajax.php:1832
+#: templates/pos-report/payment-wise-report.php:37
+#: templates/pos-report/product-sale-report.php:19
+msgid "Invoice No"
+msgstr ""
+
+#: include/pos-ajax.php:706
+#: include/pos-ajax.php:1084
+#: include/pos-ajax.php:1361
+#: include/pos-ajax.php:1532
+#: include/pos-ajax.php:1835
+msgid "Order Status"
+msgstr ""
+
+#: include/pos-ajax.php:709
+#: include/pos-ajax.php:1088
+#: include/pos-ajax.php:1535
+#: include/pos-ajax.php:1838
+msgid "Payment Method"
+msgstr ""
+
+#: include/pos-ajax.php:713
+#: include/pos-ajax.php:1093
+#: include/pos-ajax.php:1439
+#: include/pos-ajax.php:1842
+msgid "Cashier"
+msgstr ""
+
+#: include/pos-ajax.php:718
+#: include/pos-ajax.php:722
+#: include/pos-ajax.php:1100
+#: include/pos-ajax.php:1105
+#: include/pos-ajax.php:1303
+#: include/pos-ajax.php:1544
+#: include/pos-ajax.php:1547
+#: include/pos-ajax.php:1848
+#: include/pos-ajax.php:1851
+msgid "Customer"
+msgstr ""
+
+#: include/pos-ajax.php:739
+#: include/pos-ajax.php:1119
+#: include/pos-ajax.php:1560
+#: include/pos-ajax.php:1862
+msgid "Shipping address"
+msgstr ""
+
+#: include/pos-ajax.php:745
+#: include/pos-ajax.php:1127
+#: include/pos-ajax.php:1566
+#: include/pos-ajax.php:1869
+msgid "Phone"
+msgstr ""
+
+#: include/pos-ajax.php:770
+#: include/pos-ajax.php:1588
+msgid "Product"
+msgstr ""
+
+#: include/pos-ajax.php:771
+#: include/pos-ajax.php:1589
+msgid "Category"
+msgstr ""
+
+#: include/pos-ajax.php:772
+#: include/pos-ajax.php:1590
+#: include/pos-ajax.php:2010
+msgid "Quantity"
+msgstr ""
+
+#: include/pos-ajax.php:773
+#: include/pos-ajax.php:1591
+msgid "Price"
+msgstr ""
+
+#: include/pos-ajax.php:826
+#: include/pos-ajax.php:1175
+#: include/pos-ajax.php:1623
+#: include/pos-ajax.php:1914
+#: include/pos-ajax.php:3518
+msgid "Subtotal"
+msgstr ""
+
+#: include/pos-ajax.php:832
+#: include/pos-ajax.php:1182
+#: include/pos-ajax.php:1629
+#: include/pos-ajax.php:1921
+#: include/pos-ajax.php:3523
+msgid "Shipping"
+msgstr ""
+
+#: include/pos-ajax.php:831
+#: include/pos-ajax.php:1190
+#: include/pos-ajax.php:1636
+#: include/pos-ajax.php:1929
+#: include/pos-ajax.php:3528
+msgid "Discount"
+msgstr ""
+
+#: include/pos-ajax.php:848
+#: include/pos-ajax.php:1204
+#: include/pos-ajax.php:1643
+#: include/pos-ajax.php:1943
+msgid "Coupon"
+msgstr ""
+
+#: include/pos-ajax.php:854
+#: include/pos-ajax.php:1197
+#: include/pos-ajax.php:1649
+#: include/pos-ajax.php:1936
+#: include/pos-ajax.php:3538
+msgid "Tax"
+msgstr ""
+
+#: include/pos-ajax.php:859
+#: include/pos-ajax.php:1211
+#: include/pos-ajax.php:1654
+#: include/pos-ajax.php:1950
+#: include/pos-ajax.php:2236
+#: include/pos-ajax.php:3543
+#: templates/front/pos-layout-one.php:254
+#: templates/front/pos-layout-three.php:254
+#: templates/front/pos-layout-three.php:293
+#: templates/front/pos-layout-two.php:39
+#: templates/front/pos-layout-two.php:78
+#: templates/front/pos-menu.php:26
+#: templates/front/pos-menu.php:193
+msgid "Total"
+msgstr ""
+
+#: include/pos-ajax.php:866
+#: include/pos-ajax.php:1218
+#: include/pos-ajax.php:1661
+#: include/pos-ajax.php:1961
+#: include/pos-ajax.php:3548
+msgid "Change"
+msgstr ""
+
+#: include/pos-ajax.php:1039
+#: include/pos-ajax.php:1802
+msgid "Contact Info"
+msgstr ""
+
+#: include/pos-ajax.php:1069
+#: include/pos-ajax.php:1824
+msgid "Order details"
+msgstr ""
+
+#: include/pos-ajax.php:1150
+#: include/pos-ajax.php:1889
+msgid "Items"
+msgstr ""
+
+#: include/pos-ajax.php:1151
+#: include/pos-ajax.php:1890
+msgid "Qty"
+msgstr ""
+
+#: include/pos-ajax.php:1152
+#: include/pos-ajax.php:1891
+msgid "Sub Total"
+msgstr ""
+
+#: include/pos-ajax.php:1239
+#: include/pos-ajax.php:1976
+msgid "Order Is Not Completed Please Complete Order First To Print Order Receipt"
+msgstr ""
+
+#: include/pos-ajax.php:1364
+msgid "Select Order Status"
+msgstr ""
+
+#: include/pos-ajax.php:1373
+msgid "Payment Status"
+msgstr ""
+
+#: include/pos-ajax.php:1376
+msgid "Select Payment Status"
+msgstr ""
+
+#: include/pos-ajax.php:1385
+msgid "Comment"
+msgstr ""
+
+#: include/pos-ajax.php:1390
+#: include/pos-ajax.php:3556
+msgid "Update Order"
+msgstr ""
+
+#: include/pos-ajax.php:1415
+msgid "Order update successfully"
+msgstr ""
+
+#: include/pos-ajax.php:614
+#: include/pos-ajax.php:1452
+msgid "Receipt"
+msgstr ""
+
+
+#: templates/admin-setting/barcode.php:96
+#: templates/pos-report/forecast-stock-report.php:22
+#: templates/pos-report/product-sale-report.php:19
+msgid "Product Name"
+msgstr ""
+
+#: include/pos-ajax.php:2017
+msgid "Update"
+msgstr ""
+
+#: include/pos-ajax.php:2021
+msgid "No Product Found"
+msgstr ""
+
+#: include/pos-ajax.php:2040
+msgid "Stock In Successfully"
+msgstr ""
+
+#: include/pos-ajax.php:2117
+msgid "Unable to use this coupon code, Please try another coupon code"
+msgstr ""
+
+#: include/pos-ajax.php:2121
+#: include/pos-ajax.php:2125
+#: include/pos-ajax.php:2137
+msgid "Please use Valid Coupon Code"
+msgstr ""
+
+#: include/pos-ajax.php:2129
+msgid "Please Spend Min"
+msgstr ""
+
+#: include/pos-ajax.php:2133
+msgid "Please Spend Max"
+msgstr ""
+
+#: include/pos-ajax.php:2176
+msgid "Order hold successfully"
+msgstr ""
+
+#: include/pos-ajax.php:2180
+msgid "There is an error to hold order"
+msgstr ""
+
+#: include/pos-ajax.php:2267
+msgid "Grand Total"
+msgstr ""
+
+
+#: include/pos-ajax.php:2740
+msgid "Load More"
+msgstr ""
+
+
+#: include/pos-ajax.php:2771
+msgid "Login successful, redirecting..."
+msgstr ""
+
+
+#: include/pos-gateway.php:24
+msgid "Card"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:22
+msgid "Image"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:23
+msgid "Name"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:24
+msgid "Category"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:25
+msgid "ID"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:26
+msgid "SKU"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:27
+#: templates/front/pos-hold-orderlist.php:27
+#: templates/pos-user/pos-user.php:26
+#: templates/pos-user/pos-user.php:52
+msgid "Action"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:55
+msgid "Product Id"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:59
+msgid "Product sku"
+msgstr ""
+
+#: templates/admin-setting/barcode-inventory.php:63
+msgid "Generate Barcode"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:33
+msgid "Format"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:54
+msgid "Number Of Labels"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:61
+msgid "Text Margin"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:67
+msgid "Font Size"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:73
+msgid "Barcode Size (H X W)"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:80
+msgid "Barcode Text"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:83
+msgid "Product SKU"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:87
+msgid "Custome Text"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:94
+msgid "Text Position"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:97
+msgid "Top"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:98
+msgid "Bottom"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:117
+msgid "Font Options"
+msgstr ""
+
+
+#: templates/admin-setting/barcode.php:106
+#: templates/admin-setting/barcode.php:107
+msgid "Select Options"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:107
+msgid "Bold"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:108
+msgid "Italic"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:109
+msgid "Both"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:114
+msgid "Text Align"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:118
+msgid "Center"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:119
+msgid "Left"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:120
+msgid "Right"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:135
+msgid "Print Barcode"
+msgstr ""
+
+#: templates/admin-setting/barcode.php:138
+msgid "Warning! Product "ID" or Product "SKU" is Empty."
+msgstr ""
+
+
+#: templates/admin-setting/general.php:35
+msgid "Select Category"
+msgstr ""
+
+#: templates/admin-setting/general.php:36
+msgid "Select multiple categories to display categories on Pos screen"
+msgstr ""
+
+#: templates/admin-setting/general.php:54
+msgid "Pos Layout"
+msgstr ""
+
+#: templates/admin-setting/general.php:55
+msgid "Select Pos screen Layout"
+msgstr ""
+
+#: templates/admin-setting/general.php:58
+msgid "Layout One"
+msgstr ""
+
+#: templates/admin-setting/general.php:67
+msgid "Layout Two"
+msgstr ""
+
+#: templates/admin-setting/general.php:70
+msgid "Layout Three"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:27
+msgid "Logo"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:35
+msgid "Logo size"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:46
+msgid "Reciept Formats"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:53
+msgid "Reciept Size"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:56
+msgid "Reciept Size ex:50"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:61
+msgid "Show Store Logo"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:63
+#: templates/admin-setting/invoice.php:70
+#: templates/admin-setting/invoice.php:76
+#: templates/admin-setting/invoice.php:81
+#: templates/admin-setting/invoice.php:86
+#: templates/admin-setting/invoice.php:91
+#: templates/admin-setting/invoice.php:96
+#: templates/admin-setting/invoice.php:101
+#: templates/admin-setting/invoice.php:105
+#: templates/admin-setting/invoice.php:110
+msgid "Disable"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:68
+msgid "Show Store Name"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:75
+msgid "Show Store Address"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:80
+msgid "Show Order Date & Time"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:85
+msgid "Show Invoice Number"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:90
+msgid "Show Cashier Name"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:95
+msgid "Show Customer Name"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:100
+msgid "Show Shipping Address"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:104
+msgid "Show Payment Mode"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:109
+msgid "Show Change"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:114
+#: templates/admin-setting/invoice.php:115
+msgid "Show Extra Information (like TIN No. ST No.)"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:119
+msgid "Invoice Text"
+msgstr ""
+
+#: templates/admin-setting/invoice.php:120
+msgid "Eg. 'Thankyou For Shopping With Us'"
+msgstr ""
+
+#: templates/admin-setting/payment.php:25
+msgid "Payment Gateways"
+msgstr ""
+
+#: templates/admin-setting/payment.php:33
+msgid "Gateway"
+msgstr ""
+
+#: templates/admin-setting/payment.php:34
+msgid "Default"
+msgstr ""
+
+#: templates/admin-setting/payment.php:35
+msgid "POS Pay ID"
+msgstr ""
+
+#: templates/admin-setting/pos-settings-tab.php:19
+msgid "General"
+msgstr ""
+
+#: templates/admin-setting/pos-settings-tab.php:21
+msgid "Checkout"
+msgstr ""
+
+#: templates/admin-setting/pos-settings-tab.php:23
+msgid "Inventory Barcode"
+msgstr ""
+
+#: templates/admin-setting/pos-settings-tab.php:25
+msgid "Stock"
+msgstr ""
+
+#: templates/admin-setting/pos-settings-tab.php:27
+msgid "Invoice"
+msgstr ""
+
+#: templates/admin-setting/pos-settings-tab.php:29
+msgid "Payment"
+msgstr ""
+
+#: templates/admin-setting/stock.php:26
+msgid "Show Out Of Stock Warning"
+msgstr ""
+
+#: templates/admin-setting/stock.php:28
+msgid "Enable"
+msgstr ""
+
+#: templates/admin-setting/stock.php:29
+msgid "Disable"
+msgstr ""
+
+#: templates/front/access-404.php:20
+msgid "Unauthorized access"
+msgstr ""
+
+#: templates/front/access-404.php:21
+msgid "You dont have permission to access this page"
+msgstr ""
+
+#: templates/front/access-404.php:23
+msgid "Back To Home"
+msgstr ""
+
+
+#: templates/front/header.php:86
+msgid "Reload"
+msgstr ""
+
+#: templates/front/header.php:55
+msgid "Home"
+msgstr ""
+
+#: templates/front/header.php:61
+msgid "Orders"
+msgstr ""
+
+#: templates/front/header.php:68
+msgid "Customer"
+msgstr ""
+
+#: templates/front/header.php:74
+msgid "Add Stock"
+msgstr ""
+
+#: templates/front/header.php:80
+msgid "Report"
+msgstr ""
+
+#: templates/front/header.php:92
+msgid "Logout"
+msgstr ""
+
+
+#: templates/front/pos-checkout.php:50
+msgid "OR"
+msgstr ""
+
+#: templates/front/pos-checkout.php:51
+#: templates/front/pos-checkout.php:59
+msgid "Select Customer"
+msgstr ""
+
+
+#: templates/front/pos-checkout.php:86
+msgid "'+Add New"
+msgstr ""
+
+#: templates/front/pos-checkout.php:98
+msgid "Payment Method"
+msgstr ""
+
+#: templates/front/pos-checkout.php:110
+msgid "Order Status"
+msgstr ""
+
+#: templates/front/pos-checkout.php:134
+msgid "Discount"
+msgstr ""
+
+#: templates/front/pos-checkout.php:140
+msgid "Paid Amount"
+msgstr ""
+
+#: templates/front/pos-checkout.php:146
+msgid "Change"
+msgstr ""
+
+
+
+#: templates/front/pos-checkout.php:158
+msgid "Order Now"
+msgstr ""
+
+
+#: templates/front/pos-hold-orderlist.php:25
+msgid "Hold On Id"
+msgstr ""
+
+#: templates/front/pos-hold-orderlist.php:26
+msgid "Hold Reason"
+msgstr ""
+
+#: templates/front/pos-hold-orderlist.php:27
+msgid "Action"
+msgstr ""
+
+#: templates/front/pos-hold-orderlist.php:52
+msgid "Ther is no hold order found in the list"
+msgstr ""
+
+
+
+#: templates/front/pos-layout-one.php:27
+msgid "Search by product name and SKU"
+msgstr ""
+
+
+#: templates/front/pos-layout-one.php:11
+msgid "All"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:182
+msgid "In Stock"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:254
+msgid "Load More"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:278
+msgid "Product"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:279
+msgid "Price"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:280
+msgid "Qty"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:281
+msgid "Total"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:299
+msgid "Hold"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:300
+msgid "Apply Coupon"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:301
+msgid "Clear Cart"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:307
+msgid "Subtotal"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:321
+msgid "Previous"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:324
+msgid "Pay"
+msgstr ""
+
+#: templates/front/pos-layout-one.php:311
+#: templates/front/pos-menu.php:192
+msgid "VAT"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:164
+msgid "Choose an option"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:182
+msgid "In Stock"
+msgstr ""
+
+
+#: templates/front/pos-layout-three.php:222
+msgid "Load More"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:229
+msgid "Non Catalog"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:234
+msgid "Enter customer name/email to search"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:235
+msgid "Add"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:252
+msgid "Product"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:253
+msgid "Price"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:254
+msgid "Qty"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:255
+msgid "total"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:271
+msgid "sub total"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:279
+msgid "Tax"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:313
+msgid "Coupon"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:314
+msgid "Draft"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:315
+msgid "Pay"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:316
+msgid "Hold"
+msgstr ""
+
+#: templates/front/pos-layout-three.php:317
+msgid "Clear"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:17
+msgid "Non Catalog"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:20
+msgid "Enter customer name/email to search"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:21
+msgid "Add"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:36
+msgid "Product"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:37
+msgid "Price"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:38
+msgid "Qty"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:54
+msgid "Subtotal"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:62
+msgid "Tax"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:93
+msgid "Coupon"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:94
+msgid "Draft"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:95
+msgid "Pay"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:96
+msgid "Hold"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:98
+msgid "Clear"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:107
+msgid "Search by product name and SKU only"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:108
+msgid "Select Category"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:226
+msgid "In Stock"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:226
+msgid "Out Of Stock"
+msgstr ""
+
+#: templates/front/pos-layout-two.php:303
+msgid "Load More"
+msgstr ""
+
+#: templates/front/pos-login.php:55
+msgid "Login"
+msgstr ""
+
+#: templates/front/pos-login.php:28
+msgid "POSON"
+msgstr ""
+
+#: templates/front/pos-login.php:32
+msgid "Manage sales, inventory and other transactions"
+msgstr ""
+
+#: templates/front/pos-login.php:39
+#: templates/pos-user/pos-user.php:23
+#: templates/pos-user/pos-user.php:49
+msgid "Username"
+msgstr ""
+
+#: templates/front/pos-login.php:45
+msgid "Password"
+msgstr ""
+
+#: templates/front/pos-login.php:51
+msgid "Remember Me"
+msgstr ""
+
+#: templates/pos-report/day-book.php:21
+msgid "Order ID"
+msgstr ""
+
+#: templates/pos-report/day-book.php:22
+msgid "Details"
+msgstr ""
+
+#: templates/pos-report/day-book.php:23
+msgid "Credit"
+msgstr ""
+
+#: templates/pos-report/day-book.php:24
+msgid "Debit"
+msgstr ""
+
+#: templates/pos-report/day-book.php:25
+msgid "Date"
+msgstr ""
+
+#: templates/pos-report/day-book.php:52
+msgid "Grand Total"
+msgstr ""
+
+
+#: templates/pos-report/forecast-stock-report.php:22
+msgid "Image"
+msgstr ""
+
+#: templates/pos-report/forecast-stock-report.php:23
+msgid "Product Name"
+msgstr ""
+
+#: templates/pos-report/forecast-stock-report.php:24
+msgid "Current Stock"
+msgstr ""
+
+#: templates/pos-report/forecast-stock-report.php:25
+msgid "Sale Stock"
+msgstr ""
+
+#: templates/pos-report/forecast-stock-report.php:26
+msgid "Stock Status"
+msgstr ""
+
+#: templates/pos-report/forecast-stock-report.php:27
+msgid "date"
+msgstr ""
+
+
+#: templates/pos-report/payment-wise-report.php:37
+msgid "Invoice No"
+msgstr ""
+
+#: templates/pos-report/payment-wise-report.php:38
+msgid "Customer Name"
+msgstr ""
+
+#: templates/pos-report/payment-wise-report.php:39
+msgid "Quantity"
+msgstr ""
+
+#: templates/pos-report/payment-wise-report.php:40
+msgid "Tax"
+msgstr ""
+
+#: templates/pos-report/payment-wise-report.php:41
+#: templates/pos-report/payment-wise-report.php:81
+msgid "Total"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:59
+msgid "Payment Method Report"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:62
+msgid "Pos Users Report"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:70
+msgid "Recent Sales"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:75
+msgid "Invoice No"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:76
+msgid "Customer Name"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:77
+msgid "Cashiers Name"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:78
+msgid "Quantity"
+msgstr ""
+
+#: templates/pos-report/dashboard.php:79
+msgid "Total"
+msgstr ""
+
+#: templates/pos-user/pos-user.php:22
+#: templates/pos-user/pos-user.php:48
+msgid "User ID"
+msgstr ""
+
+#: templates/pos-user/pos-user.php:25
+#: templates/pos-user/pos-user.php:51
+msgid "Full Name"
+msgstr ""
+
+#: templates/pos-user/pos-user.php:39
+msgid "View"
+msgstr ""
+
+
+#: templates/pos-report/sale-report.php:19
+msgid "Invoice No"
+msgstr ""
+
+#: templates/pos-report/sale-report.php:20
+msgid "Product Image"
+msgstr ""
+
+#: templates/pos-report/sale-report.php:21
+msgid "Product Name"
+msgstr ""
+
+
+#: templates/pos-report/sale-report.php:22
+msgid "Product Qty"
+msgstr ""
+
+#: templates/pos-report/sale-report.php:23
+msgid "Date"
+msgstr ""
+
+
