@@ -308,6 +308,48 @@ if (!class_exists('Tmdpos_Init')) {
                     'post_author'  => 1,
                 ));
             }
+
+            // Page "Pos Customers"
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Customers'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type'    => 'page',
+                    'post_title'   => 'Pos Customers',
+                    'post_name'    => 'pos-customers',
+                    'post_content' => '',
+                    'post_status'  => 'publish',
+                    'post_author'  => 1,
+                ));
+            }
+
+            // Page "Pos Orders"
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Orders'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type'    => 'page',
+                    'post_title'   => 'Pos Orders',
+                    'post_name'    => 'pos-orders',
+                    'post_content' => '',
+                    'post_status'  => 'publish',
+                    'post_author'  => 1,
+                ));
+            }
+
+            // Page "Pos Settings"
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Settings'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type'    => 'page',
+                    'post_title'   => 'Pos Settings',
+                    'post_name'    => 'pos-settings',
+                    'post_content' => '',
+                    'post_status'  => 'publish',
+                    'post_author'  => 1,
+                ));
+            }
         }
 
         /*assign pos template to pos screen*/
@@ -328,6 +370,27 @@ if (!class_exists('Tmdpos_Init')) {
             $page = !empty($query->post) ? $query->post : null;
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
+            }
+
+            // Pos Customers
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Customers'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-customers.php';
+            }
+
+            // Pos Orders
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Orders'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php';
+            }
+
+            // Pos Settings
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Settings'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-settings.php';
             }
 
             return $page_template;

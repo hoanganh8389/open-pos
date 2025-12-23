@@ -30,6 +30,10 @@ class TGS_POS_Ajax_Order
         // Lưu khách hàng mới
         add_action('wp_ajax_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
         add_action('wp_ajax_nopriv_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
+
+        // Danh sách đơn POS gần đây
+        add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
+        add_action('wp_ajax_nopriv_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
     }
 
     /**
@@ -327,6 +331,58 @@ class TGS_POS_Ajax_Order
             'address' => $address,
             'email' => $email
         ]);
+    }
+
+    /**
+     * Lấy danh sách đơn POS gần đây (sale_order) từ TGS
+     */
+    public static function list_orders()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
+        }
+
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_status, local_ledger_total_amount, created_at, updated_at
+             FROM $ledger_table
+             WHERE local_ledger_type = %d
+               AND local_ledger_source = %d
+             ORDER BY local_ledger_id DESC
+             LIMIT 20",
+            $type_sale_order,
+            $source_pos
+        ), ARRAY_A);
+
+        $status_map = [
+            (defined('TGS_LEDGER_STATUS_DRAFT') ? TGS_LEDGER_STATUS_DRAFT : 0) => 'Nháp',
+            (defined('TGS_LEDGER_STATUS_PENDING') ? TGS_LEDGER_STATUS_PENDING : 1) => 'Chờ duyệt',
+            (defined('TGS_LEDGER_STATUS_APPROVED') ? TGS_LEDGER_STATUS_APPROVED : 2) => 'Đã duyệt',
+            (defined('TGS_LEDGER_STATUS_REJECTED') ? TGS_LEDGER_STATUS_REJECTED : 3) => 'Từ chối',
+            (defined('TGS_LEDGER_STATUS_COMPLETED') ? TGS_LEDGER_STATUS_COMPLETED : 4) => 'Hoàn tất',
+        ];
+
+        $data = [];
+        foreach ($rows as $row) {
+            $status = intval($row['local_ledger_status']);
+            $data[] = [
+                'id' => intval($row['local_ledger_id']),
+                'code' => $row['local_ledger_code'],
+                'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
+                'total' => floatval($row['local_ledger_total_amount']),
+                'created_at' => $row['created_at'],
+                'updated_at' => $row['updated_at'],
+            ];
+        }
+
+        wp_send_json_success($data);
     }
 }
 

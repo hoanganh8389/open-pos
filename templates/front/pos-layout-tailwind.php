@@ -80,6 +80,13 @@ $store_phone = get_option('tgs_shop_phone', '');
 
     <!-- POS App Script -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>"></script>
+    <style>
+        :root { --pos-accent: #0891b2; }
+        .bg-cyan-500, .bg-cyan-600 { background-color: var(--pos-accent) !important; }
+        .text-cyan-600 { color: var(--pos-accent) !important; }
+        .hover\:bg-cyan-600:hover, .hover\:bg-cyan-500:hover { background-color: var(--pos-accent) !important; }
+        .focus\:ring-cyan-400:focus { box-shadow: 0 0 0 2px var(--pos-accent) !important; }
+    </style>
 
     <?php wp_head(); ?>
 </head>
@@ -106,6 +113,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
         <!-- Left Sidebar -->
         <div class="flex flex-col w-16 bg-cyan-600 py-4 flex-shrink-0 sidebar-panel"
+            :style="{ backgroundColor: themeColor }"
             :class="isMobile ? (isMobileMenuOpen ? 'fixed inset-y-0 left-0 z-50' : 'hidden') : ''">
             <!-- Logo -->
             <div class="flex items-center justify-center h-12 w-12 mx-auto bg-white text-cyan-600 rounded-xl mb-6">
@@ -118,14 +126,46 @@ $store_phone = get_option('tgs_shop_phone', '');
 
             <!-- Menu Items -->
             <nav class="flex-1 flex flex-col items-center space-y-2">
-                <button class="w-12 h-12 flex items-center justify-center text-white bg-cyan-500 rounded-xl"
+                <a href="<?php echo esc_url(home_url('pos')); ?>" class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
                     title="Bán hàng">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                     </svg>
-                </button>
+                </a>
+                <a href="<?php echo esc_url(home_url('pos-customers')); ?>" class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
+                    title="Khách hàng">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2a3 3 0 00-.879-2.121M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2a3 3 0 01.879-2.121M9 7a4 4 0 11-8 0 4 4 0 018 0zm10 4a4 4 0 11-8 0 4 4 0 018 0z" />
+                    </svg>
+                </a>
+                <a href="<?php echo esc_url(home_url('pos-expiring')); ?>" class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
+                    title="Hàng sắp hết hạn">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                </a>
+                <a href="<?php echo esc_url(home_url('pos-orders')); ?>" class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
+                    title="Đơn hàng POS">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M9 17v-2m3 2v-4m3 4v-6m2 9H7a2 2 0 01-2-2V5a2 2 0 012-2h6l5 5v10a2 2 0 01-2 2z" />
+                    </svg>
+                </a>
+                <a href="<?php echo esc_url(home_url('pos-settings')); ?>" class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
+                    title="Cấu hình POS">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364 6.364l-1.414-1.414M7.05 7.05L5.636 5.636m12.728 0l-1.414 1.414M7.05 16.95l-1.414 1.414M12 8a4 4 0 100 8 4 4 0 000-8z" />
+                    </svg>
+                </a>
                 <a href="<?php echo admin_url('admin.php?page=bizgpt-tmd-pos'); ?>"
                     class="w-12 h-12 flex items-center justify-center text-cyan-200 hover:bg-cyan-500 rounded-xl transition-colors"
                     title="Cài đặt">
@@ -585,6 +625,79 @@ $store_phone = get_option('tgs_shop_phone', '');
                     qua</button>
                 <button x-on:click="saveCustomer()"
                     class="px-6 py-2 bg-cyan-500 rounded-lg text-sm font-medium text-white hover:bg-cyan-600">Lưu</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Theme Config Modal -->
+    <div x-show="showThemeModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showThemeModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm p-6">
+            <div class="flex items-center justify-between mb-4">
+                <h3 class="text-lg font-bold text-gray-800">Đổi màu giao diện POS</h3>
+                <button x-on:click="showThemeModal = false" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-2">Chọn màu chủ đạo</label>
+                    <input type="color" x-model="themeColor" class="w-16 h-10 p-0 border border-gray-300 rounded"
+                        x-on:input="applyThemeColor()" />
+                </div>
+                <div class="flex justify-end gap-3">
+                    <button x-on:click="showThemeModal = false"
+                        class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">Đóng</button>
+                    <button x-on:click="saveThemeColor()"
+                        class="px-4 py-2 bg-cyan-500 text-white rounded-lg text-sm font-medium hover:bg-cyan-600">Lưu</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Order History Modal -->
+    <div x-show="showOrderHistoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showOrderHistoryModal = false"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl max-h-[85vh] overflow-auto">
+            <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
+                <h3 class="text-lg font-bold text-gray-800">Đơn hàng POS gần đây</h3>
+                <button x-on:click="showOrderHistoryModal = false" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="p-6">
+                <div x-show="isLoadingOrders" class="text-center text-gray-500 py-6">Đang tải...</div>
+                <div x-show="!isLoadingOrders && orderHistory.length === 0" class="text-center text-gray-400 py-6">Chưa có đơn nào</div>
+                <div x-show="!isLoadingOrders && orderHistory.length > 0" class="overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead class="bg-gray-50">
+                            <tr>
+                                <th class="text-left px-3 py-2">Mã HĐ</th>
+                                <th class="text-center px-3 py-2">Trạng thái</th>
+                                <th class="text-right px-3 py-2">Tổng tiền</th>
+                                <th class="text-left px-3 py-2">Tạo lúc</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <template x-for="order in orderHistory" :key="order.id">
+                                <tr class="border-b">
+                                    <td class="px-3 py-2 font-medium" x-text="order.code"></td>
+                                    <td class="px-3 py-2 text-center" x-text="order.status"></td>
+                                    <td class="px-3 py-2 text-right" x-text="formatNumber(order.total)"></td>
+                                    <td class="px-3 py-2" x-text="order.created_at"></td>
+                                </tr>
+                            </template>
+                        </tbody>
+                    </table>
+                </div>
             </div>
         </div>
     </div>

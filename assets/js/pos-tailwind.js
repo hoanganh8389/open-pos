@@ -21,6 +21,9 @@ function initPosApp() {
         storeAddress: window.posTailwindConfig?.storeAddress || '',
         storePhone: window.posTailwindConfig?.storePhone || '',
         bankInfo: window.posTailwindConfig?.bankInfo || null,
+        themeColor: localStorage.getItem('tgs_pos_theme_color') || '#0891b2',
+        soundEnabled: (localStorage.getItem('tgs_pos_sound_enabled') ?? 'true') === 'true',
+        cameraEnabled: (localStorage.getItem('tgs_pos_camera_enabled') ?? 'true') === 'true',
         
         // Products
         products: [],
@@ -71,6 +74,10 @@ function initPosApp() {
         showReceiptModal: false,
         receiptNo: null,
         receiptDate: null,
+        showThemeModal: false,
+        showOrderHistoryModal: false,
+        orderHistory: [],
+        isLoadingOrders: false,
         
         // Barcode scanning
         lastInputTime: 0,
@@ -91,6 +98,8 @@ function initPosApp() {
             this.addNewTab();
             this.checkMobile();
             this.initBarcodeScannerModal();
+            this.applyThemeColor();
+            this.applySoundSetting();
             
             // Click outside to close dropdown
             document.addEventListener('click', (e) => {
@@ -310,6 +319,10 @@ function initPosApp() {
          * Open barcode scanner modal
          */
         openBarcodeScanner() {
+            if (!this.cameraEnabled) {
+                this.showToast('warning', 'Quét camera đang tắt trong Cấu hình POS');
+                return;
+            }
             const modal = new bootstrap.Modal(document.getElementById('barcodeScannerModal'));
             modal.show();
         },
@@ -932,6 +945,18 @@ function initPosApp() {
             };
             this.showCustomerModal = true;
         },
+
+        openCustomerManager() {
+            // Prefill từ khách đã chọn nếu có
+            this.newCustomer = {
+                name: this.selectedCustomer?.name || '',
+                phone: this.selectedCustomer?.phone || this.customerSearch.replace(/[^0-9]/g, ''),
+                address: this.selectedCustomer?.address || '',
+                email: this.selectedCustomer?.email || '',
+                note: ''
+            };
+            this.showCustomerModal = true;
+        },
         
         saveCustomer() {
             if (!this.newCustomer.phone) {
@@ -1138,6 +1163,59 @@ function initPosApp() {
                 return { success: false, message: 'Không thể kết nối máy chủ' };
             });
         },
+
+        // === QUICK ACTIONS / SETTINGS ===
+
+        openExpiringReport() {
+            window.open('/pos-expiring', '_blank');
+        },
+
+        openThemeConfig() {
+            this.showThemeModal = true;
+        },
+
+        applyThemeColor() {
+            document.documentElement.style.setProperty('--pos-accent', this.themeColor);
+        },
+
+        applySoundSetting() {
+            // Sync from localStorage on init
+            this.soundEnabled = (localStorage.getItem('tgs_pos_sound_enabled') ?? 'true') === 'true';
+            this.cameraEnabled = (localStorage.getItem('tgs_pos_camera_enabled') ?? 'true') === 'true';
+        },
+
+        saveThemeColor() {
+            localStorage.setItem('tgs_pos_theme_color', this.themeColor);
+            this.applyThemeColor();
+            this.showThemeModal = false;
+            this.showToast('success', 'Đã lưu màu giao diện');
+        },
+
+        openOrderHistory() {
+            this.isLoadingOrders = true;
+            const formData = new FormData();
+            formData.append('action', 'tgs_pos_list_orders');
+            formData.append('nonce', window.posTailwindConfig?.nonce || '');
+
+            fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                this.isLoadingOrders = false;
+                if (data.success && Array.isArray(data.data)) {
+                    this.orderHistory = data.data;
+                    this.showOrderHistoryModal = true;
+                } else {
+                    this.showToast('error', data?.data?.message || 'Không lấy được danh sách đơn');
+                }
+            })
+            .catch(() => {
+                this.isLoadingOrders = false;
+                this.showToast('error', 'Không lấy được danh sách đơn');
+            });
+        },
         
         // === FORMATTING ===
         
@@ -1179,6 +1257,7 @@ function initPosApp() {
         },
         
         playSound(filename) {
+            if (!this.soundEnabled) return;
             if (!this.soundPath) return;
             try {
                 const sound = new Audio(this.soundPath + filename);
