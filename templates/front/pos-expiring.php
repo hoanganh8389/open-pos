@@ -17,9 +17,11 @@ if (!is_user_logged_in()) {
     exit;
 }
 
-// Include header
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/header.php';
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 ?>
+
+<?php tgs_pos_layout_header('POS Expiring', 'expiring'); ?>
 
 <style>
     .tgs-expiring-pos-container {
@@ -374,10 +376,5 @@ jQuery(document).ready(function($) {
 });
 </script>
 
-<?php
-// Include footer nếu có
-if (file_exists(TMDPOS_PLUGIN_PATH . 'templates/front/footer.php')) {
-    include_once TMDPOS_PLUGIN_PATH . 'templates/front/footer.php';
-}
-?>
+<?php tgs_pos_layout_footer(); ?>
 
