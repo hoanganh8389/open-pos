@@ -60,10 +60,7 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Không có sản phẩm']);
         }
 
-        // Kiểm tra TGS Shop Management plugin có active không
-        if (!class_exists('TGS_API_Sales')) {
-            wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa được kích hoạt']);
-        }
+        // Bỏ chặn cứng; do_action_ref_array() an toàn ngay cả khi chưa có hook
 
         // Chuẩn bị payload cho TGS hook
         $sale_code = !empty($receipt_no) ? $receipt_no : 'POS-' . date('YmdHis') . '-' . rand(1000, 9999);
@@ -100,6 +97,21 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        // Đảm bảo hook TGS đã sẵn sàng (trường hợp load thứ tự plugin khác)
+        if (!has_action('tgs_shop_create_sale_from_pos')) {
+            $tgs_api_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-sales.php';
+            if (file_exists($tgs_api_file)) {
+                require_once $tgs_api_file;
+                if (class_exists('TGS_API_Sales')) {
+                    TGS_API_Sales::register_routes();
+                }
+            }
+        }
+
+        if (!has_action('tgs_shop_create_sale_from_pos')) {
+            wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)']);
+        }
+
         // Chuẩn bị payload
         $payload = [
             'sale_code' => $sale_code,
@@ -130,16 +142,35 @@ class TGS_POS_Ajax_Order
         $result = null;
         do_action_ref_array('tgs_shop_create_sale_from_pos', [&$payload, &$result]);
 
+        // Kiểm tra lỗi trả về
+        if (!$result) {
+            wp_send_json_error(['message' => 'Không nhận được phản hồi từ hệ thống TGS']);
+        }
+
         if (is_wp_error($result)) {
             wp_send_json_error([
                 'message' => 'Lỗi khi tạo đơn hàng: ' . $result->get_error_message()
             ]);
         }
 
+        // Nếu là WP_REST_Response thì lấy data từ đó
+        if ($result instanceof WP_REST_Response) {
+            $result_data = $result->get_data();
+        } else {
+            $result_data = is_array($result) ? $result : [];
+        }
+
+        $sale_ledger_id = intval($result_data['data']['sale_ledger_id'] ?? $result_data['sale_ledger_id'] ?? 0);
+        $sale_code_res = $result_data['data']['sale_code'] ?? $result_data['sale_code'] ?? $sale_code;
+
+        if ($sale_ledger_id <= 0) {
+            wp_send_json_error(['message' => 'TGS không trả về mã phiếu bán hàng. Vui lòng kiểm tra log API.']);
+        }
+
         // Không log đơn riêng trong bảng POS nữa, chỉ dùng hệ thống ledger của TGS
         $response_data = [
-            'order_id' => isset($result->data['sale_ledger_id']) ? $result->data['sale_ledger_id'] : 0,
-            'sale_code' => isset($result->data['sale_code']) ? $result->data['sale_code'] : $sale_code,
+            'order_id' => $sale_ledger_id,
+            'sale_code' => $sale_code_res,
             'message' => 'Đã tạo đơn hàng thành công'
         ];
 
