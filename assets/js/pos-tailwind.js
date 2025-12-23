@@ -490,17 +490,25 @@ function initPosApp() {
                 this.isBarcodeScan = false;
             }
             
-            // Debounce search khi gõ tên sản phẩm
+            // Debounce: nếu nghi ngờ barcode hoặc đủ dài, ưu tiên gọi lot-lookup
             clearTimeout(this.searchTimeout);
+            const delay = this.isBarcodeScan ? 80 : 300;
             this.searchTimeout = setTimeout(() => {
                 this.keyword = e.target.value.trim();
-                if (this.keyword.length >= 2 && !this.isBarcodeScan) {
+                // Ưu tiên thử lot barcode trước nếu đủ dài (>=4), không cần Enter
+                if (this.keyword.length >= 4) {
+                    this.processBarcodeInput(this.keyword);
+                    this.barcodeBuffer = '';
+                    this.isBarcodeScan = false;
+                    return;
+                }
+                if (this.keyword.length >= 2) {
                     this.searchProducts();
                 } else {
                     // Khi bỏ trống: ẩn kết quả tìm, hiện danh mục
                     this.searchResults = [];
                 }
-            }, 500);
+            }, delay);
         },
         
         /**
