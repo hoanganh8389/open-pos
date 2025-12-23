@@ -524,10 +524,37 @@ function initPosApp() {
                 const data = await response.json();
                 
                 if (data.success) {
-                    // Tìm thấy lot barcode → tự động thêm vào cart
-                    this.addProductFromLotBarcode(data.data);
-                    this.keyword = '';
-                    this.showToast('success', 'Đã thêm sản phẩm từ lot barcode');
+                    // Tìm thấy lot barcode → hiển thị duy nhất 1 kết quả, yêu cầu nhân viên chọn
+                    const p = data.data;
+                    const productObj = {
+                        id: p.tgs_product_id,
+                        tgs_product_id: p.tgs_product_id,
+                        name: p.product_name,
+                        price: p.price,
+                        image: p.image,
+                        barcode_main: p.barcode_main,
+                        is_tracking: p.is_tracking,
+                        stock_qty: p.stock_qty || 1,
+                        lot_barcode: p.lot_barcode,
+                    };
+                    this.searchResults = [productObj];
+                    this.keyword = p.lot_barcode || barcode;
+                    // Chuẩn bị modal lot với đúng lot đã quét
+                    this.selectedProductForLot = productObj;
+                    this.selectedLots = [];
+                    this.availableLots = [{
+                        lot_id: p.lot_id || 0,
+                        barcode: p.lot_barcode,
+                        lot_code: p.lot_barcode,
+                        mfg_date: p.mfg_date || '',
+                        exp_date: p.exp_date || '',
+                        days_remaining: p.days_remaining || null,
+                        is_active: true,
+                    }];
+                    this.lotSearch = p.lot_barcode || '';
+                    this.showLotSelectionModal = true;
+                    this.barcodeBuffer = '';
+                    this.isBarcodeScan = false;
                     return;
                 }
             } catch (error) {
