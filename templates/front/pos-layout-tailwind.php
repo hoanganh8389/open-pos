@@ -262,7 +262,7 @@ $store_phone = get_option('tgs_shop_phone', '');
         </div>
 
         <!-- Right Side - Cart Panel -->
-        <div class="cart-panel w-96 flex flex-col bg-white h-full shadow-xl flex-shrink-0"
+        <div class="cart-panel w-[420px] flex flex-col bg-white h-full shadow-xl flex-shrink-0"
             :class="isMobile ? 'fixed inset-x-0 bottom-0 h-auto max-h-[60vh] z-40 rounded-t-2xl' : ''">
 
             <!-- Customer Section -->
@@ -352,50 +352,40 @@ $store_phone = get_option('tgs_shop_phone', '');
                 </div>
 
                 <!-- Cart Items List -->
-                <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
+                <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
                     <template x-for="item in getCurrentTab().cart" :key="item.cartKey">
                         <div class="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                            <div class="flex items-start gap-2 mb-2">
-                                <img :src="item.image" class="w-12 h-12 rounded-lg object-cover bg-white flex-shrink-0" />
+                            <div class="flex items-start gap-3 mb-2">
+                                <img :src="item.image" class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
                                 <div class="flex-grow min-w-0">
-                                    <p class="text-sm font-medium text-gray-800" x-text="item.name"></p>
-                                    <p class="text-xs text-cyan-600 font-bold" x-text="formatPrice(item.price)"></p>
-                                    <p class="text-xs text-gray-500" x-show="item.barcodeMain">
-                                        Barcode chính: <span class="font-mono" x-text="item.barcodeMain"></span>
-                                    </p>
-                                    <p class="text-xs text-gray-500" x-show="item.lotBarcodes && item.lotBarcodes.length > 0">
-                                        Lot barcodes: <span class="font-mono" x-text="item.lotBarcodes.join(', ')"></span>
-                                    </p>
-                                    <p class="text-xs" :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                        Tồn kho: <span x-text="item.stockQty"></span> lot
-                                    </p>
+                                    <div class="flex items-start justify-between">
+                                        <div>
+                                            <p class="text-sm font-semibold text-gray-800" x-text="item.name"></p>
+                                            <p class="text-xs text-cyan-600 font-bold" x-text="formatPrice(item.price)"></p>
+                                            <p class="text-xs text-gray-500" x-show="item.barcodeMain">
+                                                Barcode chính: <span class="font-mono" x-text="item.barcodeMain"></span>
+                                            </p>
+                                            <p class="text-xs" :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                Tồn kho: <span x-text="item.stockQty"></span> lot
+                                            </p>
+                                        </div>
+                                        <button class="text-xs text-cyan-600 hover:text-cyan-800"
+                                            x-on:click="openProductDetail(item)">Chi tiết</button>
+                                    </div>
                                 </div>
                             </div>
-                            <div class="flex items-center justify-between mt-2 pt-2 border-t border-gray-200">
-                                <div class="flex items-center gap-1">
-                                    <button x-on:click="addQty(item, -1)"
-                                        class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M20 12H4" />
-                                        </svg>
-                                    </button>
-                                    <input type="text" x-model.number="item.qty"
-                                        class="w-12 h-7 text-center text-sm rounded border border-gray-200 focus:outline-none focus:border-cyan-400" />
-                                    <button x-on:click="addQty(item, 1)"
-                                        class="w-7 h-7 flex items-center justify-center bg-gray-200 text-gray-600 rounded hover:bg-gray-300">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                        </svg>
-                                    </button>
+
+                            <div class="mt-2">
+                                <p class="text-xs font-semibold text-gray-700 mb-1">Lot/Barcode:</p>
+                                <div class="space-y-1">
+                                    <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
+                                        <div class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
+                                            <span class="text-xs font-mono text-gray-700" x-text="code"></span>
+                                            <button class="text-red-500 hover:text-red-700 text-xs"
+                                                x-on:click="removeLot(item, code)">Xóa</button>
+                                        </div>
+                                    </template>
                                 </div>
-                                <button x-on:click="removeFromCart(item)"
-                                    class="text-red-500 hover:text-red-700 text-xs">
-                                    Xóa
-                                </button>
                             </div>
                         </div>
                     </template>
@@ -475,6 +465,38 @@ $store_phone = get_option('tgs_shop_phone', '');
 
         </div>
 
+    </div>
+
+    <!-- Product Detail Modal -->
+    <div x-show="showProductDetailModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeProductDetail()"></div>
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-md p-6">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-bold text-gray-800">Thông tin sản phẩm</h3>
+                <button x-on:click="closeProductDetail()" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div x-show="productDetail" class="space-y-2 text-sm text-gray-700">
+                <p><span class="font-semibold">Tên:</span> <span x-text="productDetail?.name"></span></p>
+                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Barcode chính:</span> <span class="font-mono" x-text="productDetail?.barcodeMain"></span></p>
+                <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600" x-text="formatPrice(productDetail?.price)"></span></p>
+                <p><span class="font-semibold">Tồn kho:</span> <span x-text="productDetail?.stockQty"></span> lot</p>
+                <div>
+                    <p class="font-semibold">Lot/Barcodes:</p>
+                    <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
+                        <template x-for="(code, idx) in productDetail?.lotBarcodes || []" :key="code + '_' + idx">
+                            <li class="font-mono" x-text="code"></li>
+                        </template>
+                        <li x-show="!productDetail || (productDetail.lotBarcodes || []).length === 0" class="text-gray-400">Không có lot</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
     </div>
 
     <!-- Close Tab Confirmation Modal -->

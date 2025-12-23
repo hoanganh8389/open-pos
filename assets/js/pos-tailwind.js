@@ -31,6 +31,8 @@ function initPosApp() {
         showLotSelectionModal: false,
         availableLots: [], // Danh sách lot để chọn
         selectedLots: [], // Các lot đã chọn
+        showProductDetailModal: false,
+        productDetail: null,
         
         // Multi-tab orders
         orderTabs: [],
@@ -176,6 +178,53 @@ function initPosApp() {
                 const toast = new bootstrap.Toast(toastEl, { delay: 3000 });
                 toast.show();
             }
+        },
+
+        // === TAB MANAGEMENT ===
+        
+        addNewTab() {
+            this.tabCounter++;
+            const newTab = {
+                id: this.tabCounter,
+                cart: [],
+                customer: null
+            };
+            this.orderTabs.push(newTab);
+            this.activeTabId = newTab.id;
+        },
+        
+        switchTab(tabId) {
+            this.activeTabId = tabId;
+            const tab = this.getCurrentTab();
+            this.selectedCustomer = tab.customer;
+            this.customerSearch = tab.customer ? `${tab.customer.name} - ${tab.customer.phone}` : '';
+        },
+        
+        requestCloseTab(tabId) {
+            this.tabToClose = tabId;
+            this.showCloseTabModal = true;
+        },
+        
+        confirmCloseTab() {
+            if (this.tabToClose) {
+                const index = this.orderTabs.findIndex(t => t.id === this.tabToClose);
+                if (index > -1) {
+                    this.orderTabs.splice(index, 1);
+                    if (this.activeTabId === this.tabToClose) {
+                        this.activeTabId = this.orderTabs[0]?.id;
+                    }
+                }
+                if (this.orderTabs.length === 0) {
+                    this.addNewTab();
+                }
+            }
+            this.showCloseTabModal = false;
+            this.tabToClose = null;
+        },
+        
+        cancelCloseTab() {
+            this.showCloseTabModal = false;
+            this.tabToClose = null;
         },
         
         // === BARCODE CAMERA SCANNING ===
@@ -579,11 +628,10 @@ function initPosApp() {
             if (existingIndex !== -1) {
                 // Đã có → tăng số lượng và thêm lot barcode (nếu có)
                 const existingItem = tab.cart[existingIndex];
-                existingItem.qty += 1;
-                
                 if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {
                     existingItem.lotBarcodes.push(lotBarcode);
                 }
+                existingItem.qty = existingItem.lotBarcodes.length;
                 
                 // Cập nhật tồn kho (nếu có)
                 if (product.stockQty !== undefined) {
@@ -601,7 +649,7 @@ function initPosApp() {
                     price: product.price,
                     regularPrice: product.regularPrice || product.price,
                     salePrice: product.salePrice,
-                    qty: 1,
+                    qty: lotBarcode ? 1 : 0,
                     barcodeMain: product.barcodeMain || '',
                     lotBarcodes: lotBarcode ? [lotBarcode] : [],
                     stockQty: product.stockQty || 0,
@@ -613,51 +661,39 @@ function initPosApp() {
             this.updateChange();
         },
         
-        // === TAB MANAGEMENT ===
-        
-        addNewTab() {
-            this.tabCounter++;
-            const newTab = {
-                id: this.tabCounter,
-                cart: [],
-                customer: null
-            };
-            this.orderTabs.push(newTab);
-            this.activeTabId = newTab.id;
-        },
-        
-        switchTab(tabId) {
-            this.activeTabId = tabId;
+        removeLot(item, lotBarcode) {
             const tab = this.getCurrentTab();
-            this.selectedCustomer = tab.customer;
-            this.customerSearch = tab.customer ? `${tab.customer.name} - ${tab.customer.phone}` : '';
-        },
-        
-        requestCloseTab(tabId) {
-            this.tabToClose = tabId;
-            this.showCloseTabModal = true;
-        },
-        
-        confirmCloseTab() {
-            if (this.tabToClose) {
-                const index = this.orderTabs.findIndex(t => t.id === this.tabToClose);
-                if (index > -1) {
-                    this.orderTabs.splice(index, 1);
-                    if (this.activeTabId === this.tabToClose) {
-                        this.activeTabId = this.orderTabs[0]?.id;
-                    }
-                }
-                if (this.orderTabs.length === 0) {
-                    this.addNewTab();
-                }
+            const index = tab.cart.findIndex(i => i.cartKey === item.cartKey);
+            if (index === -1) return;
+
+            const lotIndex = item.lotBarcodes.findIndex(code => code === lotBarcode);
+            if (lotIndex > -1) {
+                item.lotBarcodes.splice(lotIndex, 1);
+                item.qty = item.lotBarcodes.length;
             }
-            this.showCloseTabModal = false;
-            this.tabToClose = null;
+
+            if (item.lotBarcodes.length === 0) {
+                tab.cart.splice(index, 1);
+                this.clearSound();
+            }
+
+            this.updateChange();
         },
-        
-        cancelCloseTab() {
-            this.showCloseTabModal = false;
-            this.tabToClose = null;
+
+        openProductDetail(item) {
+            this.productDetail = {
+                name: item.name,
+                barcodeMain: item.barcodeMain || '',
+                price: item.price,
+                stockQty: item.stockQty,
+                lotBarcodes: item.lotBarcodes || [],
+            };
+            this.showProductDetailModal = true;
+        },
+
+        closeProductDetail() {
+            this.showProductDetailModal = false;
+            this.productDetail = null;
         },
         
         getCurrentTab() {
