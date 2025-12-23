@@ -337,3 +337,478 @@ table td {
     grid-template-columns: repeat(1, 1fr) !important;
   }
 }
+
+
+  #pos-tailwind-app .tabs-container::-webkit-scrollbar {
+    height: 3px;
+  }
+  #pos-tailwind-app .tabs-container::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  #pos-tailwind-app .tabs-container::-webkit-scrollbar-thumb {
+    background: #888;
+    border-radius: 5px;
+  }
+/* ============================================================
+   Tablet Responsive Styles (< 1024px)
+   ============================================================ */
+@media (max-width: 1024px) {
+  /* Cart panel adjustments */
+  .cart-panel {
+    width: 320px;
+  }
+
+  /* Search bar adjustments */
+  .search-container {
+    width: 100% !important;
+    max-width: 300px;
+  }
+
+  /* Smaller product cards */
+  .product-card {
+    font-size: 0.875rem;
+  }
+
+  /* Lot select button */
+  .lot-select-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Smaller text and padding for cart items */
+  .cart-panel .p-3 {
+    padding: 0.5rem !important;
+  }
+
+  .cart-panel .text-sm {
+    font-size: 0.75rem !important;
+  }
+
+  .cart-panel .text-xs {
+    font-size: 0.65rem !important;
+  }
+
+  .cart-panel .text-lg {
+    font-size: 0.875rem !important;
+  }
+
+  /* Product image in cart smaller */
+  .cart-panel img.w-14 {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+  }
+
+  /* Payment section smaller */
+  .cart-panel .py-2 {
+    padding-top: 0.375rem !important;
+    padding-bottom: 0.375rem !important;
+  }
+
+  /* Smaller gaps */
+  .cart-panel .gap-3 {
+    gap: 0.5rem !important;
+  }
+
+  .cart-panel .gap-2 {
+    gap: 0.375rem !important;
+  }
+
+  /* Order tabs smaller */
+  .order-tabs-container button,
+  .order-tabs-container > div {
+    font-size: 0.75rem !important;
+    padding: 0.375rem 0.75rem !important;
+  }
+
+  /* Cart panel for tablet - matches isMobile logic */
+  .cart-panel {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    min-height: 50vh;
+    border-top-left-radius: 1rem;
+    border-top-right-radius: 1rem;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
+    z-index: 10;
+    transition: height 0.05s ease-out;
+  }
+
+  /* Cart drag handle for tablet */
+  .cart-drag-handle {
+    background: linear-gradient(to bottom, #f9fafb, #f3f4f6);
+    border-bottom: 1px solid #e5e7eb;
+    border-top-left-radius: 1rem;
+    border-top-right-radius: 1rem;
+    flex-shrink: 0;
+  }
+
+  .cart-drag-handle:active {
+    background: linear-gradient(to bottom, #f3f4f6, #e5e7eb);
+  }
+
+  /* Cart items area should flex and scroll */
+  .cart-panel .flex-1.overflow-auto {
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+
+    /* Hide sidebar by default on mobile */
+  #pos-tailwind-app .sidebar-panel {
+    transform: translateX(-100%);
+    transition: transform 0.3s ease;
+    z-index: 50;
+    height: 100vh;
+    overflow-y: auto;
+    position: absolute;
+  }
+
+  #pos-tailwind-app .sidebar-panel.open {
+    transform: translateX(0);
+  }
+    #pos-tailwind-app .top-bar {
+    padding-left: 52px !important;
+  }
+  #pos-tailwind-app .top-bar {
+    position: absolute!important;
+    width: 100%;
+    top: 0
+  }
+
+  button.tab-close-btn {
+    width: fit-content !important;
+    height: fit-content !important;
+  }
+}
+
+
+
+/* ============================================================
+   Mobile Responsive Styles (< 768px)
+   ============================================================ */
+@media (max-width: 768px) {
+  /* Full screen layout adjustment */
+  #pos-tailwind-app {
+    flex-direction: column;
+  }
+  .search-container {
+    max-width: 180px;
+  }
+
+  .tab-cart-btn {
+    padding-inline: 0.75rem !important;
+  }
+  .tab-cart-btn span {
+    font-size: 12px !important;
+  }
+
+
+
+
+
+  /* Cart panel fixed at bottom */
+  #pos-tailwind-app .cart-panel {
+    position: fixed !important;
+    bottom: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    min-height: 50vh;
+    border-top-left-radius: 1rem;
+    border-top-right-radius: 1rem;
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.15);
+    z-index: 10;
+    transition: height 0.05s ease-out;
+  }
+
+  /* Cart drag handle */
+  .cart-drag-handle {
+    background: linear-gradient(to bottom, #f9fafb, #f3f4f6);
+    border-bottom: 1px solid #e5e7eb;
+    border-top-left-radius: 1rem;
+    border-top-right-radius: 1rem;
+    flex-shrink: 0;
+  }
+
+  .cart-drag-handle:active {
+    background: linear-gradient(to bottom, #f3f4f6, #e5e7eb);
+  }
+
+  /* Cart items area should flex and scroll */
+  .cart-panel .flex-1.overflow-auto {
+    min-height: 0;
+    flex: 1 1 auto;
+  }
+
+  /* Products area needs padding for fixed cart */
+  .products-area {
+    padding-bottom: 200px;
+  }
+
+  /* Touch targets - but not too large */
+  button:not(.w-6):not(.w-5),
+  .btn {
+    min-height: 40px;
+  }
+
+  /* Small icon buttons should stay small */
+  .cart-panel button.w-6 {
+    min-height: 24px !important;
+    min-width: 24px !important;
+    width: 24px !important;
+    height: 24px !important;
+  }
+
+  /* Search input */
+  .search-container input {
+    height: 40px !important;
+    font-size: 14px !important;
+  }
+
+  /* Product grid 2 columns on mobile */
+  .grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 0.5rem !important;
+  }
+
+  /* Smaller product card text */
+  .product-card p {
+    font-size: 0.75rem;
+  }
+
+  /* Order tabs scrollable */
+  .order-tabs-container {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Modal adjustments */
+  .modal-content {
+    max-height: 90vh;
+    margin: 1rem;
+  }
+
+  /* Lot item touch friendly */
+  .lot-item {
+    padding: 0.75rem;
+    min-height: 50px;
+  }
+
+  /* Cart panel mobile optimizations */
+  .cart-panel .p-3 {
+    padding: 0.5rem !important;
+  }
+
+  .cart-panel .mb-2 {
+    margin-bottom: 0.375rem !important;
+  }
+
+  .cart-panel .space-y-3 > * + * {
+    margin-top: 0.5rem !important;
+  }
+
+  /* Even smaller text on mobile */
+  .cart-panel .text-sm {
+    font-size: 0.7rem !important;
+    line-height: 1.3 !important;
+  }
+
+  .cart-panel .text-xs {
+    font-size: 0.6rem !important;
+    line-height: 1.25 !important;
+  }
+
+  .cart-panel .text-lg {
+    font-size: 0.8rem !important;
+  }
+
+  .cart-panel .text-base {
+    font-size: 0.75rem !important;
+  }
+
+  /* Product image in cart even smaller on mobile */
+  .cart-panel img.w-14 {
+    width: 2rem !important;
+    height: 2rem !important;
+  }
+
+  /* Gap adjustments for mobile */
+  .cart-panel .gap-3 {
+    gap: 0.375rem !important;
+  }
+
+  .cart-panel .gap-2 {
+    gap: 0.25rem !important;
+  }
+
+  /* Payment buttons smaller */
+  .cart-panel .py-2 {
+    padding-top: 0.25rem !important;
+    padding-bottom: 0.25rem !important;
+  }
+
+  /* Lot barcode items compact */
+  .cart-panel .px-2.py-1 {
+    padding: 0.125rem 0.375rem !important;
+  }
+
+  /* Order tab compact */
+  .order-tabs-container .px-4.py-2,
+  .order-tabs-container > div {
+    padding: 0.25rem 0.5rem !important;
+    font-size: 0.65rem !important;
+  }
+
+  /* Top bar compact */
+  .px-4.py-2.gap-3 {
+    padding: 0.375rem 0.5rem !important;
+    gap: 0.375rem !important;
+  }
+}
+
+/* ============================================================
+   Small Mobile Styles (< 480px)
+   ============================================================ */
+@media (max-width: 480px) {
+  /* Single column on very small screens */
+  .grid {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+
+  /* Compact cart items */
+  .cart-item img {
+    width: 40px;
+    height: 40px;
+  }
+
+  /* Smaller quantity controls */
+  .qty-btn {
+    width: 28px;
+    height: 28px;
+  }
+
+  /* Payment method buttons stack */
+  .payment-methods {
+    flex-wrap: wrap;
+  }
+
+  .payment-methods button {
+    flex: 1 1 45%;
+    margin-bottom: 0.25rem;
+  }
+
+  /* Even more compact cart panel on small mobile */
+  .cart-panel {
+    /* max-height: 50vh !important; */
+  }
+
+  .cart-panel .p-3 {
+    padding: 0.75rem !important;
+    padding-bottom: 1rem !important;
+  }
+
+  /* Very small text on small mobile */
+  .cart-panel .text-sm {
+    font-size: 0.75rem !important;
+  }
+
+  .cart-panel .text-xs {
+    font-size: 0.75rem !important;
+  }
+
+  .cart-panel .text-lg {
+    font-size: 0.75rem !important;
+  }
+
+  /* Cart item image even smaller */
+  .cart-panel img.w-14 {
+    width: 1.75rem !important;
+    height: 1.75rem !important;
+  }
+
+  /* Lot barcode list max height reduced */
+  .cart-panel .max-h-40 {
+    max-height: 5rem !important;
+  }
+
+  /* Payment buttons even smaller */
+  .cart-panel .h-12 {
+    height: 2.5rem !important;
+  }
+
+  .cart-panel .w-12 {
+    width: 2.5rem !important;
+    height: 2.5rem !important;
+  }
+
+  /* Customer section compact */
+  .customer-search-container input {
+    font-size: 12px !important;
+    height: 36px !important;
+  }
+
+  .customer-search-container button {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+  }
+}
+
+/* ============================================================
+   Touch-friendly enhancements
+   ============================================================ */
+@media (pointer: coarse) {
+  /* Larger tap targets for touch devices */
+  .product-card {
+    cursor: pointer;
+  }
+
+  .lot-select-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* Disable hover effects on touch */
+  .product-card:hover {
+    transform: none;
+  }
+
+  /* Larger close buttons */
+  .modal-close-btn {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+/* ============================================================
+   Landscape mobile adjustments
+   ============================================================ */
+@media (max-height: 500px) and (orientation: landscape) {
+  /* Reduce cart panel height in landscape */
+  .cart-panel {
+    max-height: 45vh !important;
+  }
+
+  /* Compact modals */
+  .modal-content {
+    max-height: 85vh;
+  }
+}
+
+/* ============================================================
+   Print styles - hide mobile elements
+   ============================================================ */
+@media print {
+  .sidebar-panel,
+  .cart-panel,
+  .modal-content,
+  button {
+    display: none !important;
+  }
+
+  .print-area {
+    display: block !important;
+  }
+}
