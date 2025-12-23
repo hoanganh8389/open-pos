@@ -149,6 +149,9 @@ function initPosApp() {
         lastOrderCart: [],
         lastOrderCustomer: null,
         lastOrderPayment: { cash: 0, change: 0, paymentMethod: 'cash' },
+        isMarkingPrinted: false,
+        lastOrderInfo: {},
+        isPrintPending: false,
         showThemeModal: false,
         showOrderHistoryModal: false,
         orderHistory: [],
@@ -1240,29 +1243,30 @@ function initPosApp() {
                         return;
                     }
                 
-                // Snapshot đơn để hiển thị hóa đơn, rồi làm mới tab cho khách tiếp theo
-                this.lastOrderCart = JSON.parse(JSON.stringify(this.getCurrentTab().cart));
-                this.lastOrderCustomer = this.selectedCustomer ? { ...this.selectedCustomer } : null;
-                this.lastOrderPayment = {
-                    cash: this.cash,
-                    change: this.change,
-                    paymentMethod: this.paymentMethod
-                };
-                this.clearCart();
-                this.clearCustomer();
+                    // Snapshot đơn để hiển thị hóa đơn, rồi làm mới tab cho khách tiếp theo
+                    this.lastOrderCart = JSON.parse(JSON.stringify(this.getCurrentTab().cart));
+                    this.lastOrderCustomer = this.selectedCustomer ? { ...this.selectedCustomer } : null;
+                    this.lastOrderPayment = {
+                        cash: this.cash,
+                        change: this.change,
+                        paymentMethod: this.paymentMethod
+                    };
+                    this.clearCart();
+                    this.clearCustomer();
                     
                     // Đồng bộ mã hóa đơn thực tế trả về từ API
                     if (result.data?.sale_code) {
                         this.receiptNo = result.data.sale_code;
                     }
                     this.lastOrderInfo = result.data || {};
-            
-            if (this.paymentMethod === 'transfer' && this.bankInfo) {
-                this.generateQRCode();
-                this.showQRModal = true;
-            } else {
-                this.showReceiptModal = true;
-            }
+                    
+                    if (this.paymentMethod === 'transfer' && this.bankInfo) {
+                        this.generateQRCode();
+                        this.showQRModal = true;
+                    } else {
+                        this.isPrintPending = true;
+                        this.showReceiptModal = true;
+                    }
                 })
                 .catch(() => {
                     this.isSavingOrder = false;
@@ -1285,6 +1289,7 @@ function initPosApp() {
         
         confirmBankTransfer() {
             this.showQRModal = false;
+            this.isPrintPending = true;
             this.showReceiptModal = true;
         },
         
@@ -1329,23 +1334,46 @@ function initPosApp() {
                 printArea.innerHTML = '';
                 document.title = titleBefore;
             }
-
-            // Đánh dấu đã in (nếu có order_id)
-            if (this.lastOrderInfo?.order_id) {
-                const formData = new FormData();
-                formData.append('action', 'tgs_pos_mark_order_printed');
-                formData.append('nonce', window.posTailwindConfig?.nonce || '');
-                formData.append('ledger_id', this.lastOrderInfo.order_id);
-                fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
-                    method: 'POST',
-                    body: formData
-                }).catch(() => {});
-            }
             
+            // Không tự đóng modal, yêu cầu người dùng xác nhận trạng thái in
+            this.showToast('info', 'Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được.');
+        },
+
+        markPrinted() {
+            if (!this.lastOrderInfo?.order_id) {
+                this.showToast('warning', 'Không tìm thấy mã phiếu để đánh dấu in');
+                return;
+            }
+            this.isMarkingPrinted = true;
+            const formData = new FormData();
+            formData.append('action', 'tgs_pos_mark_order_printed');
+            formData.append('nonce', window.posTailwindConfig?.nonce || '');
+            formData.append('ledger_id', this.lastOrderInfo.order_id);
+            fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                this.isMarkingPrinted = false;
+                if (data.success) {
+                    this.showToast('success', 'Đã đánh dấu hóa đơn đã in');
+                    this.isPrintPending = false;
+                    this.showReceiptModal = false;
+                } else {
+                    this.showToast('error', data?.data?.message || 'Không thể đánh dấu đã in');
+                }
+            })
+            .catch(() => {
+                this.isMarkingPrinted = false;
+                this.showToast('error', 'Không thể đánh dấu đã in');
+            });
+        },
+        
+        markNotPrinted() {
+            this.isPrintPending = false;
             this.showReceiptModal = false;
-            this.clearCart();
-            this.clearCustomer();
-            this.showToast('success', 'Đơn hàng đã được lưu và in thành công');
+            this.showToast('warning', 'Đã ghi nhận: chưa in được hóa đơn');
         },
         
         saveOrderToServer() {

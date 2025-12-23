@@ -801,7 +801,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
     <!-- Receipt Modal -->
     <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showReceiptModal = false"></div>
+        <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-sm overflow-hidden">
             <div id="receipt-content" class="p-6 text-sm">
                 <!-- Store Header -->
@@ -878,11 +878,13 @@ $store_phone = get_option('tgs_shop_phone', '');
             </div>
 
             <div class="p-4 bg-gray-50 border-t flex gap-3">
-                <button x-on:click="showReceiptModal = false"
-                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Đóng</button>
                 <button x-on:click="printReceipt()"
                     class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">🖨️ In
                     hóa đơn</button>
+                <button x-on:click="markPrinted()" :disabled="isMarkingPrinted || !(lastOrderInfo && lastOrderInfo.order_id)"
+                    class="flex-1 py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã in xong</button>
+                <button x-on:click="markNotPrinted()"
+                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không in được</button>
             </div>
         </div>
     </div>
