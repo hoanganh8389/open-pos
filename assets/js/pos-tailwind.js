@@ -734,7 +734,7 @@ function initPosApp() {
                     this.showLotSelectionModal = true;
                 } else {
                     this.showLotSelectionModal = false;
-                    this.showToast('warning', 'Không còn lot nào khả dụng');
+                    this.showToast('warning', 'Không còn mã nào khả dụng');
                 }
             }
         },
@@ -775,7 +775,7 @@ function initPosApp() {
                 this.searchResults = [];
             } catch (error) {
                 console.error('Error getting nearest lot:', error);
-                this.showToast('error', 'Không thể lấy lot gần nhất');
+                this.showToast('error', 'Không thể lấy mã gần nhất');
             }
         },
         
@@ -810,11 +810,11 @@ function initPosApp() {
                         this.selectedProductForLot.stockQty = this.availableLots.length;
                 }
                     if (this.availableLots.length === 0) {
-                        this.showToast('warning', 'Không còn lot nào khả dụng');
+                        this.showToast('warning', 'Không còn mã nào khả dụng');
                 }
                 } else {
                     this.availableLots = [];
-                    this.showToast('error', 'Không thể tải danh sách lot');
+                    this.showToast('error', 'Không thể tải danh sách mã');
                 }
             } catch (error) {
                 console.error('Error loading lots:', error);
@@ -848,7 +848,7 @@ function initPosApp() {
          */
         confirmLotSelection() {
             if (this.selectedLots.length === 0) {
-                this.showToast('warning', 'Vui lòng chọn ít nhất 1 lot');
+                this.showToast('warning', 'Vui lòng chọn ít nhất 1 mã');
                 return;
             }
             
@@ -879,7 +879,7 @@ function initPosApp() {
             this.keyword = '';
             this.searchResults = [];
             
-            this.showToast('success', 'Đã thêm ' + lotCount + ' lot vào giỏ hàng');
+            this.showToast('success', 'Đã thêm ' + lotCount + ' mã vào giỏ hàng');
         },
         
         /**
@@ -926,7 +926,7 @@ function initPosApp() {
             
             // Chặn trùng lot giữa các tab
             if (lotBarcode && this.isLotUsedInOtherTabs(lotBarcode, tab.id)) {
-                this.showToast('warning', 'Lot này đang ở hóa đơn khác, không thể thêm.');
+                this.showToast('warning', 'Mã này đang ở hóa đơn khác, không thể thêm.');
                 return;
             }
 
@@ -934,7 +934,7 @@ function initPosApp() {
                 // Đã có → tăng số lượng và thêm lot barcode (nếu có)
                 const existingItem = tab.cart[existingIndex];
                 if (lotBarcode && existingItem.lotBarcodes.includes(lotBarcode)) {
-                    this.showToast('warning', 'Lot này đã có trong giỏ');
+                    this.showToast('warning', 'Mã này đã có trong giỏ');
                     return;
                 }
                 if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {

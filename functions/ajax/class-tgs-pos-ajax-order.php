@@ -346,9 +346,13 @@ class TGS_POS_Ajax_Order
 
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table   = $wpdb->prefix . 'local_ledger_meta';
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
             wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
+        }
+        if ($wpdb->get_var("SHOW TABLES LIKE '$meta_table'") !== $meta_table) {
+            wp_send_json_error(['message' => 'Bảng local_ledger_meta không tồn tại']);
         }
 
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
