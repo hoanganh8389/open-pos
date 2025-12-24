@@ -558,7 +558,7 @@ jQuery(function ($) {
     })
 
     $(document).on('click', '.tmd_post_outof_icon', function () {
-        alert('out of stock');
+        showPosToast('warning', 'Hết hàng');
     });
 
     /*close add new customer modal*/
