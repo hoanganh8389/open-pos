@@ -1201,7 +1201,7 @@ function initPosApp() {
         if (afterAdd > item.stockQty) {
           this.showToast(
             "warning",
-            "Số lượng vượt quá tồn kho. Tồn kho: " + item.stockQty
+            "Số lượng vượt quá hiện có. Hiện có: " + item.stockQty
           );
           return;
         }
