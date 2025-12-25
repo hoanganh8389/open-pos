@@ -852,9 +852,9 @@ function initPosApp() {
 
     /**
      * Thêm sản phẩm với lot gần nhất (cho sản phẩm không tracking)
+     * Logic: Lấy mã chưa được sử dụng ở bất kỳ tab nào
      */
     async addProductWithNearestLot(product) {
-      // Lấy lot gần nhất từ TGS
       try {
         const tgs_product_id = product.tgs_product_id || product.id;
 
@@ -874,9 +874,27 @@ function initPosApp() {
 
         const data = await response.json();
 
+        if (!data.success || !data.data.lots || data.data.lots.length === 0) {
+          this.showToast("warning", "Không còn mã nào khả dụng");
+          return;
+        }
+
+        // Lấy tất cả các mã đã được sử dụng cho sản phẩm này (tất cả các tab)
+        const usedBarcodes = this.getUsedLotBarcodesForProduct(tgs_product_id);
+        
+        // Tìm mã đầu tiên chưa được sử dụng
         let lotBarcode = null;
-        if (data.success && data.data.lots && data.data.lots.length > 0) {
-          lotBarcode = data.data.lots[0].barcode;
+        for (const lot of data.data.lots) {
+          if (lot.barcode && !usedBarcodes.includes(lot.barcode)) {
+            lotBarcode = lot.barcode;
+            break;
+          }
+        }
+
+        // Nếu không tìm thấy mã nào chưa được sử dụng
+        if (!lotBarcode) {
+          this.showToast("warning", "Bạn đã thêm hết mã sản phẩm rồi");
+          return;
         }
 
         // Đảm bảo có đầy đủ thông tin
@@ -1048,6 +1066,32 @@ function initPosApp() {
     },
 
     /**
+     * Lấy tất cả các mã đã được sử dụng cho một sản phẩm (check tất cả các tab)
+     * Dùng cho sản phẩm không theo dõi lot date
+     */
+    getUsedLotBarcodesForProduct(productId) {
+      const usedBarcodes = new Set();
+      
+      // Duyệt qua tất cả các tab
+      this.orderTabs.forEach((tab) => {
+        if (Array.isArray(tab.cart)) {
+          tab.cart.forEach((item) => {
+            // Chỉ lấy các mã của sản phẩm cùng productId
+            if (item.productId === productId && Array.isArray(item.lotBarcodes)) {
+              item.lotBarcodes.forEach((barcode) => {
+                if (barcode) {
+                  usedBarcodes.add(barcode);
+                }
+              });
+            }
+          });
+        }
+      });
+      
+      return Array.from(usedBarcodes);
+    },
+
+    /**
      * Thêm sản phẩm vào cart với lot barcode
      * Logic: Nhóm sản phẩm cùng WooCommerce product ID lại với nhau
      */
@@ -1201,7 +1245,7 @@ function initPosApp() {
         if (afterAdd > item.stockQty) {
           this.showToast(
             "warning",
-            "Số lượng vượt quá tồn kho. Tồn kho: " + item.stockQty
+            "Số lượng vượt quá hiện có. Hiện có: " + item.stockQty
           );
           return;
         }

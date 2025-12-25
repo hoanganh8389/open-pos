@@ -382,7 +382,8 @@ class TGS_POS_Ajax_Product
             wp_send_json_success([]);
         }
         // Bảng định nghĩa: cột cha là local_cat_parent_id
-        $rows = $wpdb->get_results("SELECT local_product_cat_id AS id, local_product_cat_name AS name, local_cat_parent_id AS parent_id FROM $cat_table ORDER BY local_cat_parent_id ASC, local_product_cat_name ASC", ARRAY_A);
+        // Chỉ lấy danh mục đang hoạt động (local_product_cat_status != 0)
+        $rows = $wpdb->get_results("SELECT local_product_cat_id AS id, local_product_cat_name AS name, local_cat_parent_id AS parent_id FROM $cat_table WHERE (local_product_cat_status != 0 OR local_product_cat_status IS NULL) ORDER BY local_cat_parent_id ASC, local_product_cat_name ASC", ARRAY_A);
         wp_send_json_success($rows);
     }
 

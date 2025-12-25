@@ -302,7 +302,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                         </p>
                                         <p class="text-xs"
                                             :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                            Tồn kho: <span x-text="product.stock_qty"></span> mã
+                                            Hiện có: <span x-text="product.stock_qty"></span> mã
                                         </p>
                                     </div>
                                 </div>
@@ -382,7 +382,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                                 </div>
                                                 <div class="text-xs"
                                                     :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                    Tồn kho: <span x-text="product.stock_qty"></span> mã
+                                                    Hiện có: <span x-text="product.stock_qty"></span> mã
                                                 </div>
                                             </div>
                                         </div>
@@ -531,7 +531,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                             </p>
                                             <p class="text-xs"
                                                 :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                Tồn kho: <span x-text="item.stockQty"></span> mã
+                                                Hiện có: <span x-text="item.stockQty"></span> mã
                                             </p>
                                             <p class="text-xs text-gray-700 mt-1">
                                                 SL trong giỏ: <span class="font-semibold"
@@ -648,7 +648,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                         class="font-mono" x-text="productDetail?.barcodeMain"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
-                <p><span class="font-semibold">Tồn kho:</span> <span x-text="productDetail?.stockQty"></span> mã</p>
+                <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> mã</p>
                 <div>
                     <p class="font-semibold">Lot/Barcodes:</p>
                     <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
@@ -1107,7 +1107,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <p class="font-medium text-gray-800" x-text="selectedProductForLot?.name"></p>
                 <p class="text-sm text-gray-500">Barcode chính: <span class="font-mono"
                         x-text="selectedProductForLot?.barcode_main || '—'"></span></p>
-                <p class="text-sm text-gray-500">Tồn kho: <span x-text="selectedProductForLot?.stock_qty || 0"></span>
+                <p class="text-sm text-gray-500">Hiện có: <span x-text="selectedProductForLot?.stock_qty || 0"></span>
                     mã</p>
             </div>
 
