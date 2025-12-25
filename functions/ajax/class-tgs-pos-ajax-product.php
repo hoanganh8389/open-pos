@@ -22,15 +22,15 @@ class TGS_POS_Ajax_Product
         // Tìm sản phẩm từ barcode lot
         add_action('wp_ajax_tgs_pos_search_by_lot_barcode', [__CLASS__, 'search_by_lot_barcode']);
         add_action('wp_ajax_nopriv_tgs_pos_search_by_lot_barcode', [__CLASS__, 'search_by_lot_barcode']);
-        
+
         // Tìm sản phẩm từ barcode chính, tên, hoặc SKU
         add_action('wp_ajax_tgs_pos_search_products', [__CLASS__, 'search_products']);
         add_action('wp_ajax_nopriv_tgs_pos_search_products', [__CLASS__, 'search_products']);
-        
+
         // Lấy thông tin sản phẩm
         add_action('wp_ajax_tgs_pos_get_product_info', [__CLASS__, 'get_product_info']);
         add_action('wp_ajax_nopriv_tgs_pos_get_product_info', [__CLASS__, 'get_product_info']);
-        
+
         // Lấy danh sách lot của sản phẩm
         add_action('wp_ajax_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
         add_action('wp_ajax_nopriv_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
@@ -50,19 +50,21 @@ class TGS_POS_Ajax_Product
         check_ajax_referer('tgs_pos_nonce', 'nonce');
 
         $barcode = sanitize_text_field($_POST['barcode'] ?? '');
-        
+
         if (empty($barcode)) {
             wp_send_json_error(['message' => 'Barcode không được để trống']);
         }
 
         global $wpdb;
-        
+
         // Kiểm tra bảng tồn tại
         $lot_table = $wpdb->prefix . 'local_product_lot';
         $product_table = $wpdb->prefix . 'local_product_name';
-        
-        if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table ||
-            $wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
+
+        if (
+            $wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table ||
+            $wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table
+        ) {
             wp_send_json_error(['message' => 'Bảng TGS không tồn tại']);
         }
 
@@ -121,7 +123,7 @@ class TGS_POS_Ajax_Product
             $image_url = $lot->local_product_thumbnail;
         } else {
             // Placeholder image URL
-            $image_url = TMDPOS_PLUGIN_URL . 'assets/images/barcode.png';
+            $image_url = TMDPOS_PLUGIN_URL . 'assets/images/default.png';
         }
 
         wp_send_json_success([
@@ -147,16 +149,16 @@ class TGS_POS_Ajax_Product
         check_ajax_referer('tgs_pos_nonce', 'nonce');
 
         $query = sanitize_text_field($_POST['query'] ?? '');
-        
+
         if (empty($query) || strlen($query) < 2) {
             wp_send_json_success(['products' => []]);
         }
 
         global $wpdb;
-        
+
         $product_table = $wpdb->prefix . 'local_product_name';
         $lot_table = $wpdb->prefix . 'local_product_lot';
-        
+
         if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
             wp_send_json_success(['products' => []]);
         }
@@ -185,7 +187,7 @@ class TGS_POS_Ajax_Product
         ));
 
         $results = [];
-        
+
         foreach ($products as $product) {
             // Đếm tồn kho (số lot active)
             $stock_qty = 0;
@@ -205,7 +207,7 @@ class TGS_POS_Ajax_Product
             if (!empty($product->local_product_thumbnail)) {
                 $image_url = $product->local_product_thumbnail;
             } else {
-                $image_url = TMDPOS_PLUGIN_URL . 'assets/images/barcode.png';
+                $image_url = TMDPOS_PLUGIN_URL . 'assets/images/default.png';
             }
 
             $results[] = [
@@ -231,15 +233,15 @@ class TGS_POS_Ajax_Product
         check_ajax_referer('tgs_pos_nonce', 'nonce');
 
         $tgs_product_id = intval($_POST['product_id'] ?? 0);
-        
+
         if (!$tgs_product_id) {
             wp_send_json_error(['message' => 'Product ID không hợp lệ']);
         }
 
         global $wpdb;
-        
+
         $product_table = $wpdb->prefix . 'local_product_name';
-        
+
         if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
             wp_send_json_error(['message' => 'Bảng TGS không tồn tại']);
         }
@@ -268,7 +270,7 @@ class TGS_POS_Ajax_Product
             'barcode_main' => $product->local_product_barcode_main ?? '',
             'is_tracking' => intval($product->local_product_is_tracking) === 1,
             'price' => floatval($product->local_product_price ?? 0),
-            'image' => !empty($product->local_product_thumbnail) ? $product->local_product_thumbnail : (TMDPOS_PLUGIN_URL . 'assets/images/barcode.png'),
+            'image' => !empty($product->local_product_thumbnail) ? $product->local_product_thumbnail : (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
         ]);
     }
 
@@ -281,15 +283,15 @@ class TGS_POS_Ajax_Product
 
         $tgs_product_id = intval($_POST['product_id'] ?? 0);
         $quantity = intval($_POST['quantity'] ?? 1);
-        
+
         if (!$tgs_product_id) {
             wp_send_json_error(['message' => 'Product ID không hợp lệ']);
         }
 
         global $wpdb;
-        
+
         $lot_table = $wpdb->prefix . 'local_product_lot';
-        
+
         if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table) {
             wp_send_json_error(['message' => 'Bảng lot không tồn tại']);
         }
@@ -315,7 +317,7 @@ class TGS_POS_Ajax_Product
         foreach ($lots as $lot) {
             $exp_date = $lot->exp_date ? date('d/m/Y', strtotime($lot->exp_date)) : '—';
             $mfg_date = $lot->mfg_date ? date('d/m/Y', strtotime($lot->mfg_date)) : '—';
-            
+
             // Tính số ngày còn lại
             $days_remaining = null;
             if ($lot->exp_date) {
@@ -347,9 +349,9 @@ class TGS_POS_Ajax_Product
     public static function get_current_stock($tgs_product_id)
     {
         global $wpdb;
-        
+
         $lot_table = $wpdb->prefix . 'local_product_lot';
-        
+
         if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table) {
             return 0;
         }
@@ -435,7 +437,7 @@ class TGS_POS_Ajax_Product
                 'barcode_main' => $p['local_product_barcode_main'],
                 'is_tracking' => intval($p['local_product_is_tracking']) === 1,
                 'stock_qty' => $stock_qty,
-                'image' => $p['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/barcode.png'),
+                'image' => $p['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
             ];
         }
 

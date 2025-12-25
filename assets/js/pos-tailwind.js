@@ -72,6 +72,7 @@ function initPosApp() {
     isSearchingCustomer: false,
     showCustomerDropdown: false,
     showCustomerModal: false,
+    isEditingCustomer: false, // true = đang sửa, false = thêm mới
     newCustomer: {
       name: "",
       phone: "",
@@ -1387,9 +1388,11 @@ function initPosApp() {
     },
 
     openCustomerModal() {
+      // Thêm mới - form trống hoàn toàn
+      this.isEditingCustomer = false;
       this.newCustomer = {
         name: "",
-        phone: this.customerSearch.replace(/[^0-9]/g, ""),
+        phone: "",
         address: "",
         email: "",
         note: "",
@@ -1397,18 +1400,44 @@ function initPosApp() {
       this.showCustomerModal = true;
     },
 
-    openCustomerManager() {
-      // Prefill từ khách đã chọn nếu có
+    closeCustomerModal() {
+      this.showCustomerModal = false;
+      this.isEditingCustomer = false;
+      // Reset form
       this.newCustomer = {
-        name: this.selectedCustomer?.name || "",
-        phone:
-          this.selectedCustomer?.phone ||
-          this.customerSearch.replace(/[^0-9]/g, ""),
-        address: this.selectedCustomer?.address || "",
-        email: this.selectedCustomer?.email || "",
+        name: "",
+        phone: "",
+        address: "",
+        email: "",
         note: "",
       };
+    },
+
+    editCustomer() {
+      // Sửa khách hàng đã chọn - prefill thông tin
+      if (!this.selectedCustomer) {
+        this.showToast("warning", "Chưa chọn khách hàng");
+        return;
+      }
+      this.isEditingCustomer = true;
+      this.newCustomer = {
+        id: this.selectedCustomer.id,
+        name: this.selectedCustomer.name || "",
+        phone: this.selectedCustomer.phone || "",
+        address: this.selectedCustomer.address || "",
+        email: this.selectedCustomer.email || "",
+        note: this.selectedCustomer.note || "",
+      };
       this.showCustomerModal = true;
+    },
+
+    openCustomerManager() {
+      // Giữ lại để tương thích - redirect sang editCustomer nếu có khách đã chọn
+      if (this.selectedCustomer) {
+        this.editCustomer();
+      } else {
+        this.openCustomerModal();
+      }
     },
 
     saveCustomer() {
