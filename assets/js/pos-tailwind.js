@@ -72,6 +72,7 @@ function initPosApp() {
     isSearchingCustomer: false,
     showCustomerDropdown: false,
     showCustomerModal: false,
+    isEditingCustomer: false, // true = đang sửa, false = thêm mới
     newCustomer: {
       name: "",
       phone: "",
@@ -274,7 +275,7 @@ function initPosApp() {
       
       // Calculate new height with min/max constraints
       let newHeight = this.dragStartHeight + deltaVh;
-      newHeight = Math.max(50, Math.min(90, newHeight)); // Min 50vh, Max 90vh
+      newHeight = Math.max(37, Math.min(90, newHeight)); // Min 50vh, Max 90vh
       
       this.cartPanelHeight = newHeight;
     },
@@ -986,6 +987,47 @@ function initPosApp() {
     },
 
     /**
+     * Kiểm tra lot đã có trong cart chưa (tab hiện tại)
+     */
+    isLotInCart(lotBarcode) {
+      if (!lotBarcode) return false;
+      const tab = this.getCurrentTab();
+      if (!tab || !Array.isArray(tab.cart)) return false;
+      
+      return tab.cart.some(
+        (item) =>
+          Array.isArray(item.lotBarcodes) && item.lotBarcodes.includes(lotBarcode)
+      );
+    },
+
+    /**
+     * Toggle lot selection với sync cart
+     * - Nếu lot đã trong cart → bỏ tick sẽ xóa khỏi cart
+     * - Nếu lot chưa trong cart → tick sẽ thêm vào selectedLots (đợi confirm)
+     */
+    toggleLotWithCart(lotBarcode) {
+      // Kiểm tra lot đã trong cart chưa
+      if (this.isLotInCart(lotBarcode)) {
+        // Lot đã trong cart → bỏ tick = xóa khỏi cart
+        const tab = this.getCurrentTab();
+        const productId = this.selectedProductForLot?.id || this.selectedProductForLot?.tgs_product_id;
+        
+        // Tìm item chứa lot này
+        for (const item of tab.cart) {
+          if (Array.isArray(item.lotBarcodes) && item.lotBarcodes.includes(lotBarcode)) {
+            // Gọi removeLot để xóa
+            this.removeLot(item, lotBarcode);
+            this.showToast("info", "Đã xóa mã khỏi giỏ hàng");
+            break;
+          }
+        }
+      } else {
+        // Lot chưa trong cart → toggle trong selectedLots
+        this.toggleLotSelection(lotBarcode);
+      }
+    },
+
+    /**
      * Xác nhận chọn lot và thêm vào cart
      */
     confirmLotSelection() {
@@ -1346,9 +1388,11 @@ function initPosApp() {
     },
 
     openCustomerModal() {
+      // Thêm mới - form trống hoàn toàn
+      this.isEditingCustomer = false;
       this.newCustomer = {
         name: "",
-        phone: this.customerSearch.replace(/[^0-9]/g, ""),
+        phone: "",
         address: "",
         email: "",
         note: "",
@@ -1356,18 +1400,44 @@ function initPosApp() {
       this.showCustomerModal = true;
     },
 
-    openCustomerManager() {
-      // Prefill từ khách đã chọn nếu có
+    closeCustomerModal() {
+      this.showCustomerModal = false;
+      this.isEditingCustomer = false;
+      // Reset form
       this.newCustomer = {
-        name: this.selectedCustomer?.name || "",
-        phone:
-          this.selectedCustomer?.phone ||
-          this.customerSearch.replace(/[^0-9]/g, ""),
-        address: this.selectedCustomer?.address || "",
-        email: this.selectedCustomer?.email || "",
+        name: "",
+        phone: "",
+        address: "",
+        email: "",
         note: "",
       };
+    },
+
+    editCustomer() {
+      // Sửa khách hàng đã chọn - prefill thông tin
+      if (!this.selectedCustomer) {
+        this.showToast("warning", "Chưa chọn khách hàng");
+        return;
+      }
+      this.isEditingCustomer = true;
+      this.newCustomer = {
+        id: this.selectedCustomer.id,
+        name: this.selectedCustomer.name || "",
+        phone: this.selectedCustomer.phone || "",
+        address: this.selectedCustomer.address || "",
+        email: this.selectedCustomer.email || "",
+        note: this.selectedCustomer.note || "",
+      };
       this.showCustomerModal = true;
+    },
+
+    openCustomerManager() {
+      // Giữ lại để tương thích - redirect sang editCustomer nếu có khách đã chọn
+      if (this.selectedCustomer) {
+        this.editCustomer();
+      } else {
+        this.openCustomerModal();
+      }
     },
 
     saveCustomer() {
