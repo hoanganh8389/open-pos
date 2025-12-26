@@ -81,6 +81,21 @@ function initPosApp() {
       note: "",
     },
 
+    // Mobile cart panel state
+    mobileCartExpanded: false,
+    
+    toggleMobileCart() {
+      this.mobileCartExpanded = !this.mobileCartExpanded;
+    },
+    
+    expandMobileCart() {
+      this.mobileCartExpanded = true;
+    },
+    
+    collapseMobileCart() {
+      this.mobileCartExpanded = false;
+    },
+
     async quickSearchProducts() {
       const term = this.productQuickSearch.trim();
       if (term.length < 2) {
