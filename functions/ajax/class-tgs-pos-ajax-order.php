@@ -22,11 +22,11 @@ class TGS_POS_Ajax_Order
         // Lưu đơn hàng từ POS
         add_action('wp_ajax_tgs_pos_save_order', [__CLASS__, 'save_order']);
         add_action('wp_ajax_nopriv_tgs_pos_save_order', [__CLASS__, 'save_order']);
-        
+
         // Tìm kiếm khách hàng
         add_action('wp_ajax_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
         add_action('wp_ajax_nopriv_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
-        
+
         // Lưu khách hàng mới
         add_action('wp_ajax_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
         add_action('wp_ajax_nopriv_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
@@ -72,7 +72,7 @@ class TGS_POS_Ajax_Order
 
         // Chuẩn bị payload cho TGS hook
         $sale_code = !empty($receipt_no) ? $receipt_no : 'POS-' . date('YmdHis') . '-' . rand(1000, 9999);
-        
+
         // Lấy thông tin khách hàng từ TGS (ưu tiên) hoặc từ form gửi lên
         $person_table = $wpdb->prefix . 'local_ledger_person';
         $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
@@ -195,7 +195,7 @@ class TGS_POS_Ajax_Order
             'transfer' => 'bank_transfer',
             'card' => 'card'
         ];
-        
+
         return $mapping[$pos_method] ?? 'cash';
     }
 
@@ -247,7 +247,7 @@ class TGS_POS_Ajax_Order
                         break;
                     }
                 }
-                
+
                 if (!$exists) {
                     $results[] = [
                         'id' => 'tgs_' . $person->local_ledger_person_id,
@@ -310,6 +310,8 @@ class TGS_POS_Ajax_Order
             'local_ledger_person_email' => $email,
             'local_ledger_person_type' => $customer_type,
             'local_ledger_person_status' => 1,
+            'user_id' => get_current_user_id(),
+            'is_deleted' => 0,
         ];
 
         if ($existing) {
@@ -346,7 +348,7 @@ class TGS_POS_Ajax_Order
 
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
-        $meta_table   = $wpdb->prefix . 'local_ledger_meta';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
             wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
