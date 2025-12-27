@@ -41,7 +41,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
 <head>
     <meta charset="<?php bloginfo('charset'); ?>">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?php esc_html_e('POS - Point of Sale', 'tmdpos'); ?></title>
 
     <!-- Tailwind CSS (local) -->
@@ -293,7 +293,7 @@ $store_phone = get_option('tgs_shop_phone', '');
             </div>
 
             <!-- Products Area -->
-            <div class="flex-grow overflow-hidden p-4">
+            <div class="products-area flex-grow overflow-hidden p-4">
                 <div class="h-full overflow-y-auto">
 
                     <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
@@ -379,16 +379,25 @@ $store_phone = get_option('tgs_shop_phone', '');
                                 <div class="flex items-center gap-1">
                                     <!-- Reset to all categories button -->
                                     <button x-show="selectedCategoryId !== 0 && selectedCategoryId !== null"
-                                        class="category-mobile-btn hidden items-center justify-center w-6 h-6 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
+                                        class="category-mobile-btn reset items-center justify-center w-6 h-6 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
                                         x-on:click="selectCategoryFromModal(0)" title="Quay về tất cả danh mục">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M6 18L18 6M6 6l12 12" />
+                                        <svg fill="#6b7280" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg"
+                                            xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229"
+                                            xml:space="preserve">
+                                            <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
+                                            <g id="SVGRepo_tracerCarrier" stroke-linecap="round"
+                                                stroke-linejoin="round"></g>
+                                            <g id="SVGRepo_iconCarrier">
+                                                <g>
+                                                    <path
+                                                        d="M405.958,81.303c-15.021-17.78-32.731-33.265-52.6-45.852C316.754,12.259,274.402,0,230.884,0 C169.685,0,112.149,23.832,68.875,67.106C25.601,110.38,1.769,167.916,1.769,229.114S25.601,347.85,68.875,391.123 c43.274,43.273,100.81,67.105,162.009,67.105c47.021,0,92.212-14.145,130.688-40.906c37.567-26.131,66.195-62.395,82.788-104.87 l-52.094-20.351c-26.149,66.943-89.498,110.199-161.384,110.199c-95.496,0-173.188-77.691-173.188-173.188 S135.387,55.925,230.883,55.925c48.337,0,93.034,19.639,125.137,53.303l-60.872,34.043l79.391,47.296l79.392,47.299l1.263-92.403 l1.267-92.403L405.958,81.303z">
+                                                    </path>
+                                                </g>
+                                            </g>
                                         </svg>
                                     </button>
                                     <button
-                                        class="category-mobile-btn hidden items-center gap-2 px-1 py-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
+                                        class="category-mobile-btn items-center gap-2 px-1 py-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
                                         x-on:click="showCategoryModal = true">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                             viewBox="0 0 24 24" stroke="currentColor">
@@ -415,9 +424,9 @@ $store_phone = get_option('tgs_shop_phone', '');
                                             <div class="flex-1">
                                                 <div class="font-medium text-gray-800 text-xl" x-text="product.name">
                                                 </div>
+                                                <div class="text-sm text-cyan-600 font-bold"
+                                                    x-text="formatPrice(product.price)"></div>
                                                 <div class="flex items-center gap-2">
-                                                    <div class="text-sm text-cyan-600 font-bold"
-                                                        x-text="formatPrice(product.price)"></div>
                                                     <div class="text-xs text-gray-500" x-show="product.barcode_main">
                                                         Barcode: <span x-text="product.barcode_main"></span>
                                                     </div>
@@ -427,316 +436,701 @@ $store_phone = get_option('tgs_shop_phone', '');
                                                     </div>
                                                 </div>
                                             </div>
+
+                                        </div>
+                                    </div>
+                            </div>
+                            </template>
+                        </div>
+                        <div class="flex items-center justify-center gap-2 mt-4" x-show="totalProductPages() > 1">
+                            <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage - 1)"
+                                :disabled="productPage === 1">«</button>
+                            <span class="text-sm">Trang <span x-text="productPage"></span> / <span
+                                    x-text="totalProductPages()"></span></span>
+                            <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage + 1)"
+                                :disabled="productPage === totalProductPages()">»</button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+    <!-- Right Side - Cart Panel -->
+
+
+    <?php if (wp_is_mobile()) { ?>
+        <div class="cart-panel w-[420px] flex flex-col flex-shrink-0" :class="[
+                isMobile ? 'fixed inset-x-0 bottom-0 z-40 rounded-t-2xl' : '',
+                mobileCartExpanded ? 'mobile-cart-expanded' : 'mobile-cart-collapsed'
+            ]" :style="isMobile ? 'height: ' + cartPanelHeight + 'vh' : ''" x-ref="cartPanel"
+            x-on:click="!mobileCartExpanded && expandMobileCart()">
+
+            <!-- Mobile Collapse/Expand Button -->
+            <button type="button"
+                class="mobile-collapse-btn hidden absolute left-3 z-20 w-10 h-10 flex items-center justify-center bg-gray-200 text-gray-600 rounded-full hover:bg-gray-300 transition-colors"
+                x-on:click.stop="toggleMobileCart()" :title="mobileCartExpanded ? 'Thu gọn giỏ hàng' : 'Mở rộng giỏ hàng'">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
+            <div class="scanner-mobile-only hidden absolute z-10">
+                <button type="button"
+                    class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
+                    x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Mobile Drag Handle -->
+            <div x-show="isMobile"
+                class="cart-drag-handle flex items-center justify-center py-2 cursor-ns-resize touch-none"
+                x-on:mousedown="startCartDrag($event)" x-on:touchstart.passive="startCartDrag($event)">
+                <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
+            </div>
+
+            <!-- Two-Step Checkout - STEP 1 -->
+            <div class="checkout-step-1-wrapper" x-show="checkoutStep === 1"
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 transform translate-x-full"
+                x-transition:enter-end="opacity-100 transform translate-x-0"
+                x-transition:leave="transition ease-in duration-200"
+                x-transition:leave-start="opacity-100 transform translate-x-0"
+                x-transition:leave-end="opacity-0 transform -translate-x-full">
+
+                <!-- STEP 1: Cart Items -->
+                <div class="checkout-step">
+                    <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto">
+                        <!-- Cart Items -->
+                        <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
+                            <!-- Cart summary -->
+                            <div x-show="getCurrentTab().cart.length > 0"
+                                class="mb-2 flex items-center justify-between text-sm text-gray-700">
+                                <div>
+                                    <span class="font-semibold">Loại sản phẩm:</span> <span
+                                        x-text="getCartGroupCount()"></span>
+                                </div>
+                                <div>
+                                    <span class="font-semibold">Số lượng:</span> <span x-text="getTotalLotCount()"></span>
+                                </div>
+                            </div>
+                            <!-- Empty Cart -->
+                            <div x-show="getCurrentTab().cart.length === 0"
+                                class="flex flex-col items-center justify-center h-full text-gray-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                                </svg>
+                                <p class="text-sm">Giỏ hàng trống</p>
+                            </div>
+
+                            <!-- Cart Items List -->
+                            <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
+                                <template x-for="item in getCurrentTab().cart" :key="item.cartKey">
+                                    <div class="bg-gray-50 rounded-lg p-2.5 border border-gray-200">
+                                        <div class="flex items-start gap-2">
+                                            <img :src="item.image"
+                                                class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
+                                            <div class="flex-grow min-w-0">
+                                                <div class="relative">
+                                                    <div>
+                                                        <p class="text-sm font-semibold text-gray-800 mb-2"
+                                                            style="width: calc(100% - 80px);" x-text="item.name">
+                                                        </p>
+                                                        <p class="text-xs text-cyan-600 font-bold mb-2"
+                                                            x-text="formatPrice(item.price)">
+                                                        </p>
+                                                        <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
+                                                            Barcode chính: <span class="font-mono"
+                                                                x-text="item.barcodeMain"></span>
+                                                        </p>
+                                                        <div class="flex align-center items-center gap-2 mb-2">
+                                                            <p class="text-xs mb-0"
+                                                                :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                                Hiện có: <span x-text="item.stockQty"
+                                                                    class="font-semibold"></span>
+                                                                mã
+                                                            </p>
+                                                            <span class="text-sm text-gray-400 mb-1">||</span>
+                                                            <p class="text-xs text-gray-700 mb-0">
+                                                                SL trong giỏ: <span class="font-semibold"
+                                                                    x-text="item.lotBarcodes.length"></span>
+                                                            </p>
+                                                        </div>
+                                                    </div>
+                                                    <div class="flex items-center gap-2 absolute top-0 right-0">
+                                                        <button x-show="item.isTracking"
+                                                            class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1 py-2 text-xs font-medium transition-colors"
+                                                            x-on:click="openLotModalFromCart(item)"
+                                                            :disabled="item.lotBarcodes.length >= item.stockQty"
+                                                            :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4"
+                                                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                                    stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                                            </svg>
+                                                            <span>Thêm</span>
+                                                        </button>
+                                                        <button
+                                                            class="remove-item-btn w-6 h-6 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
+                                                            x-on:click="removeFromCart(item)" title="Xóa sản phẩm">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4"
+                                                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                                    stroke-width="2"
+                                                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                            </svg>
+                                                        </button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!-- Controls for Non-Tracking Products (quantity +/-) -->
+                                        <div x-show="!item.isTracking"
+                                            class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-1">
+                                            <span class="text-xs text-gray-600">Số lượng:</span>
+                                            <div class="flex items-center gap-2">
+                                                <button
+                                                    class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-xl"
+                                                    x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
+                                                    −
+                                                </button>
+                                                <input type="number"
+                                                    class="w-12 text-center font-semibold text-gray-800 text-lg border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                    :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
+                                                    x-on:change="setQtyNonTracking(item, $event.target.value)"
+                                                    x-on:keydown.enter="$event.target.blur()" />
+                                                <button
+                                                    class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-xl"
+                                                    x-on:click="addQtyNonTracking(item)"
+                                                    :disabled="item.lotBarcodes.length >= item.stockQty"
+                                                    :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
+                                                    title="Tăng số lượng">
+                                                    +
+                                                </button>
+                                            </div>
+                                        </div>
+
+                                        <!-- Controls for Tracking Products (lot selection button + lot list) -->
+                                        <div class="mt-2">
+                                            <!-- Lot barcodes list -->
+                                            <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
+                                            <div class="space-y-1 max-h-40 overflow-y-auto">
+                                                <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
+                                                    <div
+                                                        class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
+                                                        <span class="text-xs font-mono text-gray-700" x-text="code"></span>
+                                                        <button class="text-red-500 hover:text-red-700 text-xs"
+                                                            x-on:click="removeLot(item, code)">Xóa</button>
+                                                    </div>
+                                                </template>
+                                            </div>
                                         </div>
                                     </div>
                                 </template>
                             </div>
-                            <div class="flex items-center justify-center gap-2 mt-4" x-show="totalProductPages() > 1">
-                                <button class="px-3 py-1 text-sm border rounded"
-                                    x-on:click="goProductPage(productPage - 1)" :disabled="productPage === 1">«</button>
-                                <span class="text-sm">Trang <span x-text="productPage"></span> / <span
-                                        x-text="totalProductPages()"></span></span>
-                                <button class="px-3 py-1 text-sm border rounded"
-                                    x-on:click="goProductPage(productPage + 1)"
-                                    :disabled="productPage === totalProductPages()">»</button>
-                            </div>
                         </div>
                     </div>
 
-                </div>
-            </div>
-        </div>
-
-        <!-- Right Side - Cart Panel -->
-
-
-        <?php if (wp_is_mobile()) { ?>
-            <div class="cart-panel w-[420px] flex flex-col flex-shrink-0" :class="[
-                isMobile ? 'fixed inset-x-0 bottom-0 z-40 rounded-t-2xl' : '',
-                mobileCartExpanded ? 'mobile-cart-expanded' : 'mobile-cart-collapsed'
-            ]" :style="isMobile ? 'height: ' + cartPanelHeight + 'vh' : ''" x-ref="cartPanel"
-                x-on:click="!mobileCartExpanded && expandMobileCart()">
-
-                <!-- Mobile Collapse/Expand Button -->
-                <button type="button"
-                    class="mobile-collapse-btn hidden absolute left-3 z-20 w-10 h-10 flex items-center justify-center bg-gray-200 text-gray-600 rounded-full hover:bg-gray-300 transition-colors"
-                    x-on:click.stop="toggleMobileCart()"
-                    :title="mobileCartExpanded ? 'Thu gọn giỏ hàng' : 'Mở rộng giỏ hàng'">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
-
-                <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
-                <div class="scanner-mobile-only hidden absolute z-10">
-                    <button type="button"
-                        class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
-                        x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-                        </svg>
-                    </button>
-                </div>
-
-                <!-- Mobile Drag Handle -->
-                <div x-show="isMobile"
-                    class="cart-drag-handle flex items-center justify-center py-2 cursor-ns-resize touch-none"
-                    x-on:mousedown="startCartDrag($event)" x-on:touchstart.passive="startCartDrag($event)">
-                    <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
-                </div>
-
-                <div class="p-3 border-b border-gray-100 cart-content-section m-2">
-                    <!-- Customer Section -->
-                    <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
-                        <div class="flex items-center gap-2 customer-search-container">
-                            <div class="relative flex-grow">
-                                <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                    </svg>
-                                </div>
-                                <input type="text"
-                                    class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                    placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
-                                    x-on:input.debounce.300ms="searchCustomer()"
-                                    x-on:focus="showCustomerDropdown = customerResults.length > 0" />
-                                <div x-show="isSearchingCustomer"
-                                    class="absolute right-3 top-1/2 transform -translate-y-1/2">
-                                    <div class="spinner"></div>
-                                </div>
-                                <button x-show="selectedCustomer" x-on:click="clearCustomer()"
-                                    class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                    </svg>
-                                </button>
-
-                                <!-- Customer Dropdown Results -->
-                                <div x-show="showCustomerDropdown && customerResults.length > 0"
-                                    class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-60 overflow-y-auto">
-                                    <template x-for="customer in customerResults" :key="customer.id">
-                                        <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                                            :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
-                                            x-on:click="selectCustomer(customer)">
-                                            <p class="text-sm font-medium text-gray-800 mb-2"
-                                                x-text="customer.name || 'Khách hàng'">
-                                            </p>
-                                            <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
-                                        </div>
-                                    </template>
-                                </div>
-
-                                <!-- No results message -->
-                                <div x-show="showCustomerDropdown && customerResults.length === 0 && !isSearchingCustomer && customerSearch.length >= 2"
-                                    class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 p-3">
-                                    <p class="text-sm text-gray-500 text-center">Không tìm thấy khách hàng</p>
-                                </div>
-                            </div>
-                            <button
-                                class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
-                                x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
+                    <!-- Step 1 Action Buttons -->
+                    <div class="p-3 border-gray-100 bg-blue-gray-50 checkout-section">
+                        <div class="flex gap-2 cart-payment-section">
+                            <button x-on:click="clearCart()"
+                                class="cart-clear-btn w-12 h-12 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
+                                title="Xóa giỏ hàng">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                                     stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+                            <button x-on:click="goToCheckoutStep2()" :disabled="getCurrentTab().cart.length === 0"
+                                :class="getCurrentTab().cart.length > 0 ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
+                                class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
+                                TIẾP TỤC
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- Two-Step Checkout - STEP 2 -->
+            <div class="checkout-step-2-wrapper" x-show="checkoutStep === 2"
+                x-transition:enter="transition ease-out duration-300"
+                x-transition:enter-start="opacity-0 transform -translate-x-full"
+                x-transition:enter-end="opacity-100 transform translate-x-0"
+                x-transition:leave="transition ease-in duration-200"
+                x-transition:leave-start="opacity-100 transform translate-x-0"
+                x-transition:leave-end="opacity-0 transform translate-x-full">
+                <div class="checkout-step">
+                    <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto">
+                        <!-- Customer Section -->
+                        <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
+                            <div class="flex items-center gap-2 customer-search-container">
+                                <div class="relative flex-grow">
+                                    <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                        </svg>
+                                    </div>
+                                    <input type="text"
+                                        class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                        placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
+                                        x-on:input.debounce.300ms="searchCustomer()"
+                                        x-on:focus="showCustomerDropdown = customerResults.length > 0" />
+                                    <div x-show="isSearchingCustomer"
+                                        class="absolute right-3 top-1/2 transform -translate-y-1/2">
+                                        <div class="spinner"></div>
+                                    </div>
+                                    <button x-show="selectedCustomer" x-on:click="clearCustomer()"
+                                        class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                        </svg>
+                                    </button>
+
+                                    <!-- Customer Dropdown Results -->
+                                    <div x-show="showCustomerDropdown && customerResults.length > 0"
+                                        class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-60 overflow-y-auto">
+                                        <template x-for="customer in customerResults" :key="customer.id">
+                                            <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                                :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
+                                                x-on:click="selectCustomer(customer)">
+                                                <p class="text-sm font-medium text-gray-800 mb-2"
+                                                    x-text="customer.name || 'Khách hàng'">
+                                                </p>
+                                                <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <!-- No results message -->
+                                    <div x-show="showCustomerDropdown && customerResults.length === 0 && !isSearchingCustomer && customerSearch.length >= 2"
+                                        class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 p-3">
+                                        <p class="text-sm text-gray-500 text-center">Không tìm thấy khách hàng</p>
+                                    </div>
+                                </div>
+                                <button
+                                    class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
+                                    x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                        stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                    </svg>
+                                </button>
+                            </div>
+                            <!-- Selected Customer Display -->
+                            <div x-show="selectedCustomer"
+                                class="relative mt-2 p-2 flex items-center justify-between border-t">
+                                <div class="pr-16">
+                                    <p class="text-sm font-medium mb-0">
+                                        <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
+                                        <span x-show="selectedCustomer?.phone" class=""> - <span
+                                                x-text="selectedCustomer?.phone"></span></span>
+                                    </p>
+                                    <p class="text-xs mb-0" x-show="selectedCustomer?.email || selectedCustomer?.address">
+                                        <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
+                                        <span x-show="selectedCustomer?.email && selectedCustomer?.address"> |
+                                        </span>
+                                        <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
+                                    </p>
+                                </div>
+                                <div class="absolute right-2 top-2 flex items-center gap-1">
+                                    <button x-on:click="editCustomer()" class="text-cyan-600 hover:text-cyan-800"
+                                        title="Sửa thông tin">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                        </svg>
+                                    </button>
+                                    <button x-on:click="clearCustomer()" class="text-red-500 hover:text-red-700"
+                                        title="Xóa khách hàng">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Cart Preview (simplified) -->
+                        <div class="cart-content-section-inner mx-2 mb-2 p-2">
+                            <p class="text-xs font-semibold text-gray-700 mb-2">Sản phẩm trong giỏ:</p>
+                            <div class="space-y-2 max-h-32 overflow-y-auto">
+                                <template x-for="item in getCurrentTab().cart" :key="item.cartKey + '_preview'">
+                                    <div class="flex items-center gap-2 bg-gray-50 rounded-lg p-2 border border-gray-200">
+                                        <img :src="item.image"
+                                            class="w-10 h-10 rounded object-cover bg-white flex-shrink-0" />
+                                        <div class="flex-grow min-w-0">
+                                            <p class="text-xs font-medium text-gray-800 truncate mb-0" x-text="item.name">
+                                            </p>
+                                            <p class="text-xs text-gray-500 mb-0">
+                                                SL: <span x-text="item.lotBarcodes.length"></span> x
+                                                <span class="text-cyan-600 font-semibold"
+                                                    x-text="formatPrice(item.price)"></span>
+                                            </p>
+                                        </div>
+                                        <p class="text-sm font-bold text-gray-800 mb-0"
+                                            x-text="formatPrice(item.lotBarcodes.length * item.price)"></p>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <!-- Payment Method -->
+                        <div class="cart-content-section-inner cart-payment-block p-2">
+                            <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
+                            <div class="flex gap-2">
+                                <button x-on:click="paymentMethod = 'cash'"
+                                    :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
+                                    mặt</button>
+                                <button x-on:click="paymentMethod = 'transfer'"
+                                    :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR</button>
+                                <button x-on:click="paymentMethod = 'card'"
+                                    :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                            </div>
+                        </div>
+
+                        <!-- Totals -->
+                        <div class="space-y-1 mb-2 cart-content-section-inner p-2">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-500">Tổng tiền hàng</span>
+                                <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
+                            </div>
+                            <div class="flex justify-between text-lg font-bold">
+                                <span>Tổng thanh toán</span>
+                                <span class="text-cyan-600" x-text="formatPrice(getTotalPrice())"></span>
+                            </div>
+                        </div>
+                    </div>
+
+
+                </div>
+                <!-- Step 2 Action Buttons -->
+                <div class="p-3 border-gray-100 bg-blue-gray-50 checkout-section">
+                    <div class="flex gap-2 cart-payment-section">
+                        <button style="width: 30px; height: 30px;" x-on:click="goToCheckoutStep1()"
+                            class="flex items-center justify-center bg-gray-200 text-gray-600 rounded-xl hover:bg-gray-300 transition-colors"
+                            title="Quay lại">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                            </svg>
+                        </button>
+                        <button x-on:click="submitOrder()" :disabled="!canSubmit()"
+                            :class="canSubmit() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
+                            class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
+                            THANH TOÁN
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+    <?php } else { ?>
+        <div class="cart-panel w-[420px] flex flex-col flex-shrink-0" :class="[
+                isMobile ? 'fixed inset-x-0 bottom-0 z-40 rounded-t-2xl' : '',
+                mobileCartExpanded ? 'mobile-cart-expanded' : 'mobile-cart-collapsed'
+            ]" :style="isMobile ? 'height: ' + cartPanelHeight + 'vh' : ''" x-ref="cartPanel"
+            x-on:click="!mobileCartExpanded && expandMobileCart()">
+
+            <!-- Mobile Collapse/Expand Button -->
+            <button type="button"
+                class="mobile-collapse-btn hidden absolute left-3 z-20 w-10 h-10 flex items-center justify-center bg-gray-200 text-gray-600 rounded-full hover:bg-gray-300 transition-colors"
+                x-on:click.stop="toggleMobileCart()" :title="mobileCartExpanded ? 'Thu gọn giỏ hàng' : 'Mở rộng giỏ hàng'">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                </svg>
+            </button>
+
+            <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
+            <div class="scanner-mobile-only hidden absolute z-10">
+                <button type="button"
+                    class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
+                    x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Mobile Drag Handle -->
+            <div x-show="isMobile"
+                class="cart-drag-handle flex items-center justify-center py-2 cursor-ns-resize touch-none"
+                x-on:mousedown="startCartDrag($event)" x-on:touchstart.passive="startCartDrag($event)">
+                <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
+            </div>
+
+            <div class="p-3 border-b border-gray-100 cart-content-section m-2">
+                <!-- Customer Section -->
+                <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
+                    <div class="flex items-center gap-2 customer-search-container">
+                        <div class="relative flex-grow">
+                            <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                    stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                </svg>
+                            </div>
+                            <input type="text"
+                                class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
+                                x-on:input.debounce.300ms="searchCustomer()"
+                                x-on:focus="showCustomerDropdown = customerResults.length > 0" />
+                            <div x-show="isSearchingCustomer" class="absolute right-3 top-1/2 transform -translate-y-1/2">
+                                <div class="spinner"></div>
+                            </div>
+                            <button x-show="selectedCustomer" x-on:click="clearCustomer()"
+                                class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                    stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                </svg>
+                            </button>
+
+                            <!-- Customer Dropdown Results -->
+                            <div x-show="showCustomerDropdown && customerResults.length > 0"
+                                class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-60 overflow-y-auto">
+                                <template x-for="customer in customerResults" :key="customer.id">
+                                    <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                        :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
+                                        x-on:click="selectCustomer(customer)">
+                                        <p class="text-sm font-medium text-gray-800 mb-2"
+                                            x-text="customer.name || 'Khách hàng'">
+                                        </p>
+                                        <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
+                                    </div>
+                                </template>
+                            </div>
+
+                            <!-- No results message -->
+                            <div x-show="showCustomerDropdown && customerResults.length === 0 && !isSearchingCustomer && customerSearch.length >= 2"
+                                class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 p-3">
+                                <p class="text-sm text-gray-500 text-center">Không tìm thấy khách hàng</p>
+                            </div>
+                        </div>
+                        <button
+                            class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
+                            x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                            </svg>
+                        </button>
+                    </div>
+                    <!-- Selected Customer Display -->
+                    <div x-show="selectedCustomer" class="relative mt-2 p-2 flex items-center justify-between border-t">
+                        <div class="pr-16">
+                            <p class="text-sm font-medium mb-0">
+                                <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
+                                <span x-show="selectedCustomer?.phone" class=""> - <span
+                                        x-text="selectedCustomer?.phone"></span></span>
+                            </p>
+                            <p class="text-xs mb-0" x-show="selectedCustomer?.email || selectedCustomer?.address">
+                                <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
+                                <span x-show="selectedCustomer?.email && selectedCustomer?.address"> | </span>
+                                <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
+                            </p>
+                        </div>
+                        <div class="absolute right-2 top-2 flex items-center gap-1">
+                            <button x-on:click="editCustomer()" class="text-cyan-600 hover:text-cyan-800"
+                                title="Sửa thông tin">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                    stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </button>
+                            <button x-on:click="clearCustomer()" class="text-red-500 hover:text-red-700"
+                                title="Xóa khách hàng">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                    stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
                                 </svg>
                             </button>
                         </div>
-                        <!-- Selected Customer Display -->
-                        <div x-show="selectedCustomer" class="relative mt-2 p-2 flex items-center justify-between border-t">
-                            <div class="pr-16">
-                                <p class="text-sm font-medium mb-0">
-                                    <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
-                                    <span x-show="selectedCustomer?.phone" class=""> - <span
-                                            x-text="selectedCustomer?.phone"></span></span>
-                                </p>
-                                <p class="text-xs mb-0" x-show="selectedCustomer?.email || selectedCustomer?.address">
-                                    <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
-                                    <span x-show="selectedCustomer?.email && selectedCustomer?.address"> | </span>
-                                    <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
-                                </p>
-                            </div>
-                            <div class="absolute right-2 top-2 flex items-center gap-1">
-                                <button x-on:click="editCustomer()" class="text-cyan-600 hover:text-cyan-800"
-                                    title="Sửa thông tin">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                    </svg>
-                                </button>
-                                <button x-on:click="clearCustomer()" class="text-red-500 hover:text-red-700"
-                                    title="Xóa khách hàng">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
-                            </div>
+                    </div>
+                </div>
+
+                <!-- Cart Items -->
+                <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
+                    <!-- Cart summary -->
+                    <div x-show="getCurrentTab().cart.length > 0"
+                        class="mb-2 flex items-center justify-between text-sm text-gray-700">
+                        <div>
+                            <span class="font-semibold">Loại sản phẩm:</span> <span x-text="getCartGroupCount()"></span>
+                        </div>
+                        <div>
+                            <span class="font-semibold">Số lượng:</span> <span x-text="getTotalLotCount()"></span>
                         </div>
                     </div>
+                    <!-- Empty Cart -->
+                    <div x-show="getCurrentTab().cart.length === 0"
+                        class="flex flex-col items-center justify-center h-full text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                        </svg>
+                        <p class="text-sm">Giỏ hàng trống</p>
+                    </div>
 
-                    <!-- Cart Items -->
-                    <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
-                        <!-- Cart summary -->
-                        <div x-show="getCurrentTab().cart.length > 0"
-                            class="mb-2 flex items-center justify-between text-sm text-gray-700">
-                            <div>
-                                <span class="font-semibold">Loại sản phẩm:</span> <span x-text="getCartGroupCount()"></span>
-                            </div>
-                            <div>
-                                <span class="font-semibold">Số lượng:</span> <span x-text="getTotalLotCount()"></span>
-                            </div>
-                        </div>
-                        <!-- Empty Cart -->
-                        <div x-show="getCurrentTab().cart.length === 0"
-                            class="flex flex-col items-center justify-center h-full text-gray-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                            <p class="text-sm">Giỏ hàng trống</p>
-                        </div>
-
-                        <!-- Cart Items List -->
-                        <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
-                            <template x-for="item in getCurrentTab().cart" :key="item.cartKey">
-                                <div class="bg-gray-50 rounded-lg p-2.5 border border-gray-200">
-                                    <div class="flex items-start gap-2">
-                                        <img :src="item.image"
-                                            class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
-                                        <div class="flex-grow min-w-0">
-                                            <div class="relative">
-                                                <div>
-                                                    <p class="text-sm font-semibold text-gray-800 mb-2"
-                                                        style="width: calc(100% - 80px);" x-text="item.name"></p>
-                                                    <p class="text-xs text-cyan-600 font-bold mb-2"
-                                                        x-text="formatPrice(item.price)">
+                    <!-- Cart Items List -->
+                    <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
+                        <template x-for="item in getCurrentTab().cart" :key="item.cartKey">
+                            <div class="bg-gray-50 rounded-lg p-2.5 border border-gray-200">
+                                <div class="flex items-start gap-2">
+                                    <img :src="item.image"
+                                        class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
+                                    <div class="flex-grow min-w-0">
+                                        <div class="relative">
+                                            <div>
+                                                <p class="text-sm font-semibold text-gray-800 mb-2"
+                                                    style="width: calc(100% - 80px);" x-text="item.name"></p>
+                                                <p class="text-xs text-cyan-600 font-bold mb-2"
+                                                    x-text="formatPrice(item.price)">
+                                                </p>
+                                                <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
+                                                    Barcode chính: <span class="font-mono" x-text="item.barcodeMain"></span>
+                                                </p>
+                                                <div class="flex align-center items-center gap-2 mb-2">
+                                                    <p class="text-xs mb-0"
+                                                        :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                        Hiện có: <span x-text="item.stockQty" class="font-semibold"></span>
+                                                        mã
                                                     </p>
-                                                    <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                        Barcode chính: <span class="font-mono"
-                                                            x-text="item.barcodeMain"></span>
+                                                    <span class="text-sm text-gray-400 mb-1">||</span>
+                                                    <p class="text-xs text-gray-700 mb-0">
+                                                        SL trong giỏ: <span class="font-semibold"
+                                                            x-text="item.lotBarcodes.length"></span>
                                                     </p>
-                                                    <div class="flex align-center items-center gap-2 mb-2">
-                                                        <p class="text-xs mb-0"
-                                                            :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                            Hiện có: <span x-text="item.stockQty"
-                                                                class="font-semibold"></span>
-                                                            mã
-                                                        </p>
-                                                        <span class="text-sm text-gray-400 mb-1">||</span>
-                                                        <p class="text-xs text-gray-700 mb-0">
-                                                            SL trong giỏ: <span class="font-semibold"
-                                                                x-text="item.lotBarcodes.length"></span>
-                                                        </p>
-                                                    </div>
                                                 </div>
-                                                <div class="flex items-center gap-2 absolute top-0 right-0">
-                                                    <button x-show="item.isTracking"
-                                                        class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1 py-2 text-xs font-medium transition-colors"
-                                                        x-on:click="openLotModalFromCart(item)"
-                                                        :disabled="item.lotBarcodes.length >= item.stockQty"
-                                                        :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                                            viewBox="0 0 24 24" stroke="currentColor">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                                        </svg>
-                                                        <span>Thêm</span>
-                                                    </button>
-                                                    <button
-                                                        class="remove-item-btn w-6 h-6 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
-                                                        x-on:click="removeFromCart(item)" title="Xóa sản phẩm">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                                            viewBox="0 0 24 24" stroke="currentColor">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2"
-                                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                        </svg>
-                                                    </button>
-                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-2 absolute top-0 right-0">
+                                                <button x-show="item.isTracking"
+                                                    class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1 py-2 text-xs font-medium transition-colors"
+                                                    x-on:click="openLotModalFromCart(item)"
+                                                    :disabled="item.lotBarcodes.length >= item.stockQty"
+                                                    :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                        viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                                            stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                                    </svg>
+                                                    <span>Thêm</span>
+                                                </button>
+                                                <button
+                                                    class="remove-item-btn w-6 h-6 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
+                                                    x-on:click="removeFromCart(item)" title="Xóa sản phẩm">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                        viewBox="0 0 24 24" stroke="currentColor">
+                                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                                            stroke-width="2"
+                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                    </svg>
+                                                </button>
                                             </div>
                                         </div>
                                     </div>
+                                </div>
 
-                                    <!-- Controls for Non-Tracking Products (quantity +/-) -->
-                                    <div x-show="!item.isTracking"
-                                        class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 p-2">
-                                        <span class="text-xs text-gray-600">Số lượng:</span>
-                                        <div class="flex items-center gap-2">
-                                            <button
-                                                class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-xl"
-                                                x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
-                                                −
-                                            </button>
-                                            <span class="w-8 text-center font-semibold text-gray-800 text-lg"
-                                                x-text="item.lotBarcodes.length"></span>
-                                            <button
-                                                class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-xl"
-                                                x-on:click="addQtyNonTracking(item)"
-                                                :disabled="item.lotBarcodes.length >= item.stockQty"
-                                                :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
-                                                title="Tăng số lượng">
-                                                +
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <!-- Controls for Tracking Products (lot selection button + lot list) -->
-                                    <div x-show="item.isTracking" class="mt-2">
-                                        <!-- Lot barcodes list -->
-                                        <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
-                                        <div class="space-y-1 max-h-40 overflow-y-auto">
-                                            <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
-                                                <div
-                                                    class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
-                                                    <span class="text-xs font-mono text-gray-700" x-text="code"></span>
-                                                    <button class="text-red-500 hover:text-red-700 text-xs"
-                                                        x-on:click="removeLot(item, code)">Xóa</button>
-                                                </div>
-                                            </template>
-                                        </div>
+                                <!-- Controls for Non-Tracking Products (quantity +/-) -->
+                                <div x-show="!item.isTracking"
+                                    class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-1">
+                                    <span class="text-xs text-gray-600">Số lượng:</span>
+                                    <div class="flex items-center gap-2">
+                                        <button
+                                            class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-xl"
+                                            x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
+                                            −
+                                        </button>
+                                        <input type="number"
+                                            class="w-12 text-center font-semibold text-gray-800 text-lg border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                            :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
+                                            x-on:change="setQtyNonTracking(item, $event.target.value)"
+                                            x-on:keydown.enter="$event.target.blur()" />
+                                        <button
+                                            class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-xl"
+                                            x-on:click="addQtyNonTracking(item)"
+                                            :disabled="item.lotBarcodes.length >= item.stockQty"
+                                            :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
+                                            title="Tăng số lượng">
+                                            +
+                                        </button>
                                     </div>
                                 </div>
-                            </template>
-                        </div>
-                    </div>
 
-                    <!-- Payment Method -->
-                    <div class="cart-content-section-inner cart-payment-block p-2">
-                        <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
-                        <div class="flex gap-2">
-                            <button x-on:click="paymentMethod = 'cash'"
-                                :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
-                                mặt</button>
-                            <button x-on:click="paymentMethod = 'transfer'"
-                                :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR</button>
-                            <button x-on:click="paymentMethod = 'card'"
-                                :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
-                        </div>
+                                <!-- Controls for Tracking Products (lot selection button + lot list) -->
+                                <div class="mt-2">
+                                    <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
+                                    <div class="space-y-1 max-h-40 overflow-y-auto">
+                                        <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
+                                            <div
+                                                class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
+                                                <span class="text-xs font-mono text-gray-700" x-text="code"></span>
+                                                <button class="text-red-500 hover:text-red-700 text-xs"
+                                                    x-on:click="removeLot(item, code)">Xóa</button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
                     </div>
-
                 </div>
 
-
-
-                <!-- Payment Section -->
-
+                <!-- Payment Method -->
+                <div class="cart-content-section-inner cart-payment-block p-2">
+                    <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
+                    <div class="flex gap-2">
+                        <button x-on:click="paymentMethod = 'cash'"
+                            :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
+                            mặt</button>
+                        <button x-on:click="paymentMethod = 'transfer'"
+                            :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR</button>
+                        <button x-on:click="paymentMethod = 'card'"
+                            :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                    </div>
+                </div>
 
             </div>
-            <div class="p-3 border-gray-100 z-40 bg-blue-gray-50">
+
+
+
+            <!-- Payment Section -->
+            <div class="p-3 border-gray-100 z-10 bg-blue-gray-50">
 
 
                 <!-- Totals -->
@@ -769,328 +1163,9 @@ $store_phone = get_option('tgs_shop_phone', '');
                     </button>
                 </div>
             </div>
-        <?php } else { ?>
-            <div class="cart-panel w-[420px] flex flex-col flex-shrink-0" :class="[
-                isMobile ? 'fixed inset-x-0 bottom-0 z-40 rounded-t-2xl' : '',
-                mobileCartExpanded ? 'mobile-cart-expanded' : 'mobile-cart-collapsed'
-            ]" :style="isMobile ? 'height: ' + cartPanelHeight + 'vh' : ''" x-ref="cartPanel"
-                x-on:click="!mobileCartExpanded && expandMobileCart()">
 
-                <!-- Mobile Collapse/Expand Button -->
-                <button type="button"
-                    class="mobile-collapse-btn hidden absolute left-3 z-20 w-10 h-10 flex items-center justify-center bg-gray-200 text-gray-600 rounded-full hover:bg-gray-300 transition-colors"
-                    x-on:click.stop="toggleMobileCart()"
-                    :title="mobileCartExpanded ? 'Thu gọn giỏ hàng' : 'Mở rộng giỏ hàng'">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-                    </svg>
-                </button>
-
-                <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
-                <div class="scanner-mobile-only hidden absolute z-10">
-                    <button type="button"
-                        class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
-                        x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-                        </svg>
-                    </button>
-                </div>
-
-                <!-- Mobile Drag Handle -->
-                <div x-show="isMobile"
-                    class="cart-drag-handle flex items-center justify-center py-2 cursor-ns-resize touch-none"
-                    x-on:mousedown="startCartDrag($event)" x-on:touchstart.passive="startCartDrag($event)">
-                    <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
-                </div>
-
-                <div class="p-3 border-b border-gray-100 cart-content-section m-2">
-                    <!-- Customer Section -->
-                    <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
-                        <div class="flex items-center gap-2 customer-search-container">
-                            <div class="relative flex-grow">
-                                <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
-                                    </svg>
-                                </div>
-                                <input type="text"
-                                    class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                    placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
-                                    x-on:input.debounce.300ms="searchCustomer()"
-                                    x-on:focus="showCustomerDropdown = customerResults.length > 0" />
-                                <div x-show="isSearchingCustomer"
-                                    class="absolute right-3 top-1/2 transform -translate-y-1/2">
-                                    <div class="spinner"></div>
-                                </div>
-                                <button x-show="selectedCustomer" x-on:click="clearCustomer()"
-                                    class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                    </svg>
-                                </button>
-
-                                <!-- Customer Dropdown Results -->
-                                <div x-show="showCustomerDropdown && customerResults.length > 0"
-                                    class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-60 overflow-y-auto">
-                                    <template x-for="customer in customerResults" :key="customer.id">
-                                        <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                                            :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
-                                            x-on:click="selectCustomer(customer)">
-                                            <p class="text-sm font-medium text-gray-800 mb-2"
-                                                x-text="customer.name || 'Khách hàng'">
-                                            </p>
-                                            <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
-                                        </div>
-                                    </template>
-                                </div>
-
-                                <!-- No results message -->
-                                <div x-show="showCustomerDropdown && customerResults.length === 0 && !isSearchingCustomer && customerSearch.length >= 2"
-                                    class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 p-3">
-                                    <p class="text-sm text-gray-500 text-center">Không tìm thấy khách hàng</p>
-                                </div>
-                            </div>
-                            <button
-                                class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
-                                x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                                    stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                                </svg>
-                            </button>
-                        </div>
-                        <!-- Selected Customer Display -->
-                        <div x-show="selectedCustomer" class="relative mt-2 p-2 flex items-center justify-between border-t">
-                            <div class="pr-16">
-                                <p class="text-sm font-medium mb-0">
-                                    <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
-                                    <span x-show="selectedCustomer?.phone" class=""> - <span
-                                            x-text="selectedCustomer?.phone"></span></span>
-                                </p>
-                                <p class="text-xs mb-0" x-show="selectedCustomer?.email || selectedCustomer?.address">
-                                    <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
-                                    <span x-show="selectedCustomer?.email && selectedCustomer?.address"> | </span>
-                                    <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
-                                </p>
-                            </div>
-                            <div class="absolute right-2 top-2 flex items-center gap-1">
-                                <button x-on:click="editCustomer()" class="text-cyan-600 hover:text-cyan-800"
-                                    title="Sửa thông tin">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                    </svg>
-                                </button>
-                                <button x-on:click="clearCustomer()" class="text-red-500 hover:text-red-700"
-                                    title="Xóa khách hàng">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <!-- Cart Items -->
-                    <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
-                        <!-- Cart summary -->
-                        <div x-show="getCurrentTab().cart.length > 0"
-                            class="mb-2 flex items-center justify-between text-sm text-gray-700">
-                            <div>
-                                <span class="font-semibold">Loại sản phẩm:</span> <span x-text="getCartGroupCount()"></span>
-                            </div>
-                            <div>
-                                <span class="font-semibold">Số lượng:</span> <span x-text="getTotalLotCount()"></span>
-                            </div>
-                        </div>
-                        <!-- Empty Cart -->
-                        <div x-show="getCurrentTab().cart.length === 0"
-                            class="flex flex-col items-center justify-center h-full text-gray-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                            </svg>
-                            <p class="text-sm">Giỏ hàng trống</p>
-                        </div>
-
-                        <!-- Cart Items List -->
-                        <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
-                            <template x-for="item in getCurrentTab().cart" :key="item.cartKey">
-                                <div class="bg-gray-50 rounded-lg p-2.5 border border-gray-200">
-                                    <div class="flex items-start gap-2">
-                                        <img :src="item.image"
-                                            class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
-                                        <div class="flex-grow min-w-0">
-                                            <div class="relative">
-                                                <div>
-                                                    <p class="text-sm font-semibold text-gray-800 mb-2"
-                                                        style="width: calc(100% - 80px);" x-text="item.name"></p>
-                                                    <p class="text-xs text-cyan-600 font-bold mb-2"
-                                                        x-text="formatPrice(item.price)">
-                                                    </p>
-                                                    <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                        Barcode chính: <span class="font-mono"
-                                                            x-text="item.barcodeMain"></span>
-                                                    </p>
-                                                    <div class="flex align-center items-center gap-2 mb-2">
-                                                        <p class="text-xs mb-0"
-                                                            :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                            Hiện có: <span x-text="item.stockQty"
-                                                                class="font-semibold"></span>
-                                                            mã
-                                                        </p>
-                                                        <span class="text-sm text-gray-400 mb-1">||</span>
-                                                        <p class="text-xs text-gray-700 mb-0">
-                                                            SL trong giỏ: <span class="font-semibold"
-                                                                x-text="item.lotBarcodes.length"></span>
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                <div class="flex items-center gap-2 absolute top-0 right-0">
-                                                    <button x-show="item.isTracking"
-                                                        class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1 py-2 text-xs font-medium transition-colors"
-                                                        x-on:click="openLotModalFromCart(item)"
-                                                        :disabled="item.lotBarcodes.length >= item.stockQty"
-                                                        :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                                            viewBox="0 0 24 24" stroke="currentColor">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                                        </svg>
-                                                        <span>Thêm</span>
-                                                    </button>
-                                                    <button
-                                                        class="remove-item-btn w-6 h-6 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
-                                                        x-on:click="removeFromCart(item)" title="Xóa sản phẩm">
-                                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                                            viewBox="0 0 24 24" stroke="currentColor">
-                                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                                stroke-width="2"
-                                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                        </svg>
-                                                    </button>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <!-- Controls for Non-Tracking Products (quantity +/-) -->
-                                    <div x-show="!item.isTracking"
-                                        class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 p-2">
-                                        <span class="text-xs text-gray-600">Số lượng:</span>
-                                        <div class="flex items-center gap-2">
-                                            <button
-                                                class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-xl"
-                                                x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
-                                                −
-                                            </button>
-                                            <span class="w-8 text-center font-semibold text-gray-800 text-lg"
-                                                x-text="item.lotBarcodes.length"></span>
-                                            <button
-                                                class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-xl"
-                                                x-on:click="addQtyNonTracking(item)"
-                                                :disabled="item.lotBarcodes.length >= item.stockQty"
-                                                :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
-                                                title="Tăng số lượng">
-                                                +
-                                            </button>
-                                        </div>
-                                    </div>
-
-                                    <!-- Controls for Tracking Products (lot selection button + lot list) -->
-                                    <div x-show="item.isTracking" class="mt-2">
-                                        <!-- Button to open lot modal -->
-
-
-                                        <!-- Lot barcodes list -->
-                                        <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
-                                        <div class="space-y-1 max-h-40 overflow-y-auto">
-                                            <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
-                                                <div
-                                                    class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
-                                                    <span class="text-xs font-mono text-gray-700" x-text="code"></span>
-                                                    <button class="text-red-500 hover:text-red-700 text-xs"
-                                                        x-on:click="removeLot(item, code)">Xóa</button>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </div>
-                                </div>
-                            </template>
-                        </div>
-                    </div>
-
-                    <!-- Payment Method -->
-                    <div class="cart-content-section-inner cart-payment-block p-2">
-                        <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
-                        <div class="flex gap-2">
-                            <button x-on:click="paymentMethod = 'cash'"
-                                :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
-                                mặt</button>
-                            <button x-on:click="paymentMethod = 'transfer'"
-                                :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR</button>
-                            <button x-on:click="paymentMethod = 'card'"
-                                :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
-                        </div>
-                    </div>
-
-                </div>
-
-
-
-                <!-- Payment Section -->
-                <div class="p-3 border-gray-100">
-
-
-                    <!-- Totals -->
-                    <div class="space-y-1 mb-2 cart-content-section-inner p-2">
-                        <div class="flex justify-between text-sm">
-                            <span class="text-gray-500">Tổng tiền hàng</span>
-                            <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
-                        </div>
-                        <div class="flex justify-between text-lg font-bold">
-                            <span>Tổng thanh toán</span>
-                            <span class="text-cyan-600" x-text="formatPrice(getTotalPrice())"></span>
-                        </div>
-                    </div>
-
-                    <!-- Action Buttons -->
-                    <div class="flex gap-2 cart-payment-section">
-                        <button x-on:click="clearCart()"
-                            class="cart-clear-btn w-12 h-12 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
-                            title="Xóa giỏ hàng">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                            </svg>
-                        </button>
-                        <button x-on:click="submitOrder()" :disabled="!canSubmit()"
-                            :class="canSubmit() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
-                            class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
-                            THANH TOÁN
-                        </button>
-                    </div>
-                </div>
-
-            </div>
-        <?php } ?>
+        </div>
+    <?php } ?>
 
 
     </div>
@@ -1142,7 +1217,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                 </svg>
             </div>
             <h3 class="text-lg font-bold text-gray-800 mb-2">Đóng hóa đơn?</h3>
-            <p class="text-sm text-gray-500 mb-6">Bạn có chắc muốn đóng hóa đơn này không? Dữ liệu chưa thanh toán sẽ bị
+            <p class="text-sm text-gray-500 mb-6">Bạn có chắc muốn đóng hóa đơn này không? Dữ liệu chưa thanh toán
+                sẽ bị
                 mất.</p>
             <div class="flex gap-3">
                 <button x-on:click="cancelCloseTab()"
@@ -1256,7 +1332,8 @@ $store_phone = get_option('tgs_shop_phone', '');
             </div>
             <div class="p-6">
                 <div x-show="isLoadingOrders" class="text-center text-gray-500 py-6">Đang tải...</div>
-                <div x-show="!isLoadingOrders && orderHistory.length === 0" class="text-center text-gray-400 py-6">Chưa
+                <div x-show="!isLoadingOrders && orderHistory.length === 0" class="text-center text-gray-400 py-6">
+                    Chưa
                     có đơn nào</div>
                 <div x-show="!isLoadingOrders && orderHistory.length > 0" class="overflow-x-auto">
                     <table class="w-full text-sm">
@@ -1306,7 +1383,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <button x-on:click="showQRModal = false"
                     class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmBankTransfer()"
-                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Đã thanh
+                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Đã
+                    thanh
                     toán</button>
             </div>
         </div>
@@ -1333,7 +1411,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <!-- Customer -->
                 <div class="mb-4 text-xs">
                     <p>Khách hàng: <span x-text="getReceiptCustomer()?.name || 'Khách lẻ'"></span></p>
-                    <p x-show="getReceiptCustomer()?.phone">SĐT: <span x-text="getReceiptCustomer()?.phone"></span></p>
+                    <p x-show="getReceiptCustomer()?.phone">SĐT: <span x-text="getReceiptCustomer()?.phone"></span>
+                    </p>
                 </div>
 
                 <hr class="border-dashed m-0">
@@ -1522,36 +1601,25 @@ $store_phone = get_option('tgs_shop_phone', '');
 
     <!-- Confirm Modal -->
     <div x-show="showConfirmModal" class="fixed inset-0 z-[999] flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50 backdrop-blur-sm" x-on:click="cancelConfirm()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-md overflow-hidden"
-            x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 scale-95"
-            x-transition:enter-end="opacity-100 scale-100">
-            <!-- Header -->
-            <div class="bg-gradient-to-r from-cyan-500 to-cyan-600 px-6 py-4">
-                <h3 class="text-lg font-bold flex items-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span x-text="confirmModalTitle">Xác nhận</span>
-                </h3>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelConfirm()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-sm p-6 text-center">
+            <div class="w-16 h-16 mx-auto mb-4 bg-cyan-100 rounded-full flex items-center justify-center">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-cyan-500" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                        d="M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 2 0 002-2v-6a2 2 0 00-2-2H9a2 2 0 00-2 2v6a2 2 0 002 2zm7-5a2 2 0 11-4 0 2 2 0 014 0z" />
+                </svg>
             </div>
-            <!-- Body -->
-            <div class="px-6 py-5">
-                <p class="text-gray-700 text-base" x-text="confirmModalMessage">Bạn có chắc chắn muốn thực hiện hành
-                    động này?</p>
-            </div>
-            <!-- Footer -->
-            <div class="px-6 py-4 bg-gray-50 flex justify-center gap-3">
-                <button style="width: 100%;" type="button" x-on:click="cancelConfirm()"
-                    class="text-base px-5 py-2.5 text-gray-600 bg-white border border-gray-300 rounded-lg hover:bg-gray-100 transition-colors font-medium">
-                    Hủy
-                </button>
-                <button style="width: 100%;" type="button" x-on:click="confirmAction()"
-                    class="text-base px-5 py-2.5 text-white bg-cyan-600 rounded-lg hover:bg-cyan-700 transition-colors font-medium">
-                    Xác nhận
-                </button>
+            <h3 class="text-lg font-bold text-gray-800 mb-2" x-text="confirmModalTitle">Xác nhận</h3>
+            <p class="text-sm text-gray-500 mb-6" x-text="confirmModalMessage">Bạn có chắc chắn muốn thực hiện hành
+                động
+                này?</p>
+            <div class="flex gap-3">
+                <button x-on:click="cancelConfirm()"
+                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                <button x-on:click="confirmAction()"
+                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Xác
+                    nhận</button>
             </div>
         </div>
     </div>
@@ -1581,8 +1649,10 @@ $store_phone = get_option('tgs_shop_phone', '');
                         <p class="font-medium text-gray-800 mb-1 lot-modal-product-name"
                             x-text="selectedProductForLot?.name"></p>
                         <div class="flex items-center flex-wrap gap-x-2 gap-y-1">
-                            <p class="text-sm text-gray-500 mb-0" x-show="selectedProductForLot?.barcode_main">Barcode
-                                chính: <span class="font-bold" x-text="selectedProductForLot?.barcode_main"></span></p>
+                            <p class="text-sm text-gray-500 mb-0" x-show="selectedProductForLot?.barcode_main">
+                                Barcode
+                                chính: <span class="font-bold" x-text="selectedProductForLot?.barcode_main"></span>
+                            </p>
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForLot?.barcode_main">||</span>
                             <p class="text-sm text-gray-500 mb-0">Hiện có: <span
@@ -1646,7 +1716,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <div>
                     <p class="text-sm text-gray-600 mb-1">Đã chọn: <span class="font-bold"
                             x-text="selectedLots.length"></span> mã</p>
-                    <p class="text-xs text-gray-500 mb-0" x-show="selectedLots.length === 0">Vui lòng chọn ít nhất 1 mã
+                    <p class="text-xs text-gray-500 mb-0" x-show="selectedLots.length === 0">Vui lòng chọn ít nhất 1
+                        mã
                     </p>
                 </div>
                 <div class="flex gap-3">
@@ -1689,8 +1760,10 @@ $store_phone = get_option('tgs_shop_phone', '');
                         <p class="font-medium text-gray-800 mb-1 lot-modal-product-name"
                             x-text="selectedProductForQty?.name"></p>
                         <div class="flex items-center flex-wrap gap-x-2 gap-y-1">
-                            <p class="text-sm text-gray-500 mb-0" x-show="selectedProductForQty?.barcode_main">Barcode
-                                chính: <span class="font-bold" x-text="selectedProductForQty?.barcode_main"></span></p>
+                            <p class="text-sm text-gray-500 mb-0" x-show="selectedProductForQty?.barcode_main">
+                                Barcode
+                                chính: <span class="font-bold" x-text="selectedProductForQty?.barcode_main"></span>
+                            </p>
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForQty?.barcode_main">||</span>
                             <p class="text-sm text-gray-500 mb-0">Hiện có: <span
@@ -1709,7 +1782,10 @@ $store_phone = get_option('tgs_shop_phone', '');
                         :class="quantityToAdd <= 1 ? 'opacity-50 cursor-not-allowed' : ''">
                         −
                     </button>
-                    <span class="w-20 text-center font-bold text-xl text-gray-800" x-text="quantityToAdd"></span>
+                    <input type="number"
+                        class="w-20 h-10 text-center font-bold text-xl text-gray-800 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-cyan-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                        x-model.number="quantityToAdd" min="1" :max="getMaxQuantityToAdd()"
+                        x-on:keydown.enter="confirmQuantitySelection()" />
                     <button
                         class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl transition-colors font-bold text-xl"
                         x-on:click="quantityToAdd < getMaxQuantityToAdd() && quantityToAdd++"
