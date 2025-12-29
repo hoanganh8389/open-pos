@@ -18,7 +18,6 @@ function initPosApp() {
     moneys: window.posTailwindConfig?.moneys || [
       10000, 20000, 50000, 100000, 200000, 500000,
     ],
-    soundPath: window.posTailwindConfig?.soundPath || "",
     storeName: window.posTailwindConfig?.storeName || "POS",
     storeAddress: window.posTailwindConfig?.storeAddress || "",
     storePhone: window.posTailwindConfig?.storePhone || "",
@@ -574,7 +573,7 @@ function initPosApp() {
 
       this.html5QrCode = new Html5Qrcode("barcode-reader");
 
-      const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+      const config = { fps: 10, qrbox: { width: 250, height: 79 }, aspectRatio: 16/9 };
 
       this.html5QrCode
         .start(
@@ -735,6 +734,11 @@ function initPosApp() {
           this.showLotSelectionModal = true;
           this.barcodeBuffer = "";
           this.isBarcodeScan = false;
+          
+          // Collapse cart panel trên mobile khi mở lot modal để dễ thao tác
+          if (this.isMobile && this.mobileCartExpanded) {
+            this.collapseMobileCart();
+          }
           return;
         }
       } catch (error) {
@@ -1246,9 +1250,17 @@ function initPosApp() {
         isTracking: !!this.selectedProductForLot.is_tracking || !!this.selectedProductForLot.isTracking,
       };
 
-      // Thêm từng lot đã chọn vào cart
+      // Thêm từng lot đã chọn vào cart với chi tiết lot (bao gồm HSD)
       this.selectedLots.forEach((lotBarcode) => {
-        this.addToCartWithLot(product, lotBarcode);
+        // Tìm chi tiết lot từ availableLots
+        const lotInfo = this.availableLots.find(l => l.barcode === lotBarcode);
+        const lotDetail = {
+          barcode: lotBarcode,
+          exp_date: lotInfo?.exp_date || null,
+          lot_code: lotInfo?.lot_code || null,
+          mfg_date: lotInfo?.mfg_date || null,
+        };
+        this.addToCartWithLot(product, lotBarcode, lotDetail);
       });
 
       // Đóng modal và reset
@@ -1300,6 +1312,32 @@ function initPosApp() {
     },
 
     /**
+     * Lấy index (1-based) của tab chứa lot barcode này
+     * Trả về 0 nếu không tìm thấy (ở tab hiện tại hoặc không có)
+     */
+    getTabIndexForLot(lotBarcode) {
+      if (!lotBarcode) return 0;
+      const currentTabId = this.activeTabId;
+      
+      for (let i = 0; i < this.orderTabs.length; i++) {
+        const tab = this.orderTabs[i];
+        // Skip tab hiện tại
+        if (tab.id === currentTabId) continue;
+        
+        if (Array.isArray(tab.cart)) {
+          const hasLot = tab.cart.some(
+            (item) => Array.isArray(item.lotBarcodes) && item.lotBarcodes.includes(lotBarcode)
+          );
+          if (hasLot) {
+            return i + 1; // 1-based index
+          }
+        }
+      }
+      return 0; // Không ở tab khác
+    },
+
+
+    /**
      * Lấy tất cả các mã đã được sử dụng cho một sản phẩm (check tất cả các tab)
      * Dùng cho sản phẩm không theo dõi lot date
      */
@@ -1329,7 +1367,7 @@ function initPosApp() {
      * Thêm sản phẩm vào cart với lot barcode
      * Logic: Nhóm sản phẩm cùng WooCommerce product ID lại với nhau
      */
-    addToCartWithLot(product, lotBarcode) {
+    addToCartWithLot(product, lotBarcode, lotDetail = null) {
       const tab = this.getCurrentTab();
 
       // Tìm xem đã có sản phẩm này trong cart chưa (cùng productId - cùng sản phẩm WooCommerce)
@@ -1355,6 +1393,13 @@ function initPosApp() {
         }
         if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {
           existingItem.lotBarcodes.push(lotBarcode);
+          // Thêm lot detail nếu có
+          if (lotDetail) {
+            if (!existingItem.lotDetails) {
+              existingItem.lotDetails = [];
+            }
+            existingItem.lotDetails.push(lotDetail);
+          }
         }
         existingItem.qty = existingItem.lotBarcodes.length;
 
@@ -1379,6 +1424,7 @@ function initPosApp() {
           qty: lotBarcode ? 1 : 0,
           barcodeMain: product.barcodeMain || "",
           lotBarcodes: lotBarcode ? [lotBarcode] : [],
+          lotDetails: lotDetail ? [lotDetail] : [], // Thêm array lotDetails với chi tiết lot
           stockQty: product.stockQty ?? product.stock_qty ?? 0,
           isTracking: product.isTracking || false,
         });

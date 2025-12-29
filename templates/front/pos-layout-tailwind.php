@@ -62,7 +62,6 @@ $store_phone = get_option('tgs_shop_phone', '');
     <script>
         window.posTailwindConfig = {
             ajaxUrl: '<?php echo admin_url('admin-ajax.php'); ?>',
-            soundPath: '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/sound/'); ?>',
             moneys: [10000, 20000, 50000, 100000, 200000, 500000],
             nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
             tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
@@ -1404,6 +1403,12 @@ $store_phone = get_option('tgs_shop_phone', '');
                     <h3 class="text-lg font-bold">HÓA ĐƠN BÁN HÀNG</h3>
                     <p class="text-xs text-gray-500">Số HĐ: <span x-text="receiptNo"></span></p>
                     <p class="text-xs text-gray-500" x-text="receiptDate"></p>
+                    <!-- QR Code for order lookup -->
+                    <div class="mt-3" x-show="receiptNo">
+                        <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent(receiptNo)"
+                            alt="QR Code" class="mx-auto w-24 h-24" />
+                        <p class="text-xs text-gray-400 mt-1">Quét mã để tra cứu</p>
+                    </div>
                 </div>
 
                 <!-- Customer -->
@@ -1429,7 +1434,28 @@ $store_phone = get_option('tgs_shop_phone', '');
                             <tr class="border-b border-dashed">
                                 <td class="p-2">
                                     <div class="font-medium" x-text="item.name"></div>
-                                    <!-- <div class="text-xs text-gray-500" x-text="formatNumber(item.price)"></div> -->
+                                    <!-- Lot Details: barcode - HSD -->
+                                    <template x-if="item.lotDetails && item.lotDetails.length > 0">
+                                        <div class="mt-1 space-y-0.5">
+                                            <template x-for="(lot, idx) in item.lotDetails"
+                                                :key="lot.barcode + '_' + idx">
+                                                <div class="text-xs text-gray-500 font-mono">
+                                                    <span x-text="lot.barcode"></span>
+                                                    <span x-show="lot.exp_date"> - HSD: <span
+                                                            x-text="lot.exp_date"></span></span>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+                                    <!-- Fallback: show lotBarcodes if lotDetails not available -->
+                                    <template
+                                        x-if="(!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
+                                        <div class="mt-1 space-y-0.5">
+                                            <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
+                                                <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
+                                            </template>
+                                        </div>
+                                    </template>
                                 </td>
                                 <td class="text-center p-2" x-text="item.qty"></td>
                                 <td class="text-right p-2 font-medium" x-text="formatNumber(item.qty * item.price)">
@@ -1438,6 +1464,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                         </template>
                     </tbody>
                 </table>
+
 
                 <!-- <hr class="border-dashed mb-3"> -->
 
@@ -1515,7 +1542,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                 </div>
                 <div class="modal-body p-0">
                     <!-- Camera preview area -->
-                    <div id="barcode-reader" style="width: 100%; min-height: 300px;"></div>
+                    <div id="barcode-reader" style="width: 100%; aspect-ratio: 16/9;"></div>
                     <!-- Scanned result display -->
                     <div id="barcode-result" class="p-3 bg-light border-top" style="display: none;">
                         <div class="d-flex align-items-center justify-content-between">
@@ -1674,7 +1701,7 @@ $store_phone = get_option('tgs_shop_phone', '');
             </div>
 
             <div class="px-6 pt-3">
-                <input type="text" x-model="lotSearch" placeholder="Tìm mã (barcode / mã lô)"
+                <input type="text" x-model="lotSearch" placeholder="Tìm mã định danh"
                     class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500">
             </div>
 
@@ -1686,9 +1713,10 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <!-- Danh sách mã - có scroll riêng, hiển thị gọn gàng -->
                 <div x-show="availableLots.length > 0" class="space-y-2 max-h-72 overflow-y-auto">
                     <template x-for="lot in filteredLots()" :key="lot.lot_id">
-                        <div class="border border-gray-200 rounded-lg p-3 hover:bg-cyan-50 cursor-pointer transition-colors"
-                            :class="(selectedLots.includes(lot.barcode) || isLotInCart(lot.barcode)) ? 'bg-cyan-100 border-cyan-400' : ''"
-                            x-on:click="toggleLotWithCart(lot.barcode)">
+                        <div class="border border-gray-200 rounded-lg p-3 hover:bg-cyan-50 transition-colors" :class="[
+                                (selectedLots.includes(lot.barcode) || isLotInCart(lot.barcode)) ? 'bg-cyan-100 border-cyan-400' : '',
+                                getTabIndexForLot(lot.barcode) > 0 ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'
+                            ]" x-on:click="getTabIndexForLot(lot.barcode) > 0 ? null : toggleLotWithCart(lot.barcode)">
                             <div class="flex items-center justify-between">
                                 <div class="flex-grow">
                                     <p class="lot-modal-barcode font-medium text-gray-800" x-text="lot.barcode"></p>
@@ -1711,15 +1739,23 @@ $store_phone = get_option('tgs_shop_phone', '');
                                             Hết hạn: <span x-text="Math.abs(lot.days_remaining)"></span> ngày
                                         </span>
                                     </div>
+                                    <!-- Note: đang ở Hóa đơn X -->
+                                    <p x-show="getTabIndexForLot(lot.barcode) > 0"
+                                        class="text-xs text-orange-600 mt-1 mb-0 font-medium currently-in-tab-note">
+                                        đang ở Hóa đơn <span x-text="getTabIndexForLot(lot.barcode)"></span>
+                                    </p>
                                 </div>
                                 <div class="flex items-center">
                                     <input type="checkbox"
                                         :checked="selectedLots.includes(lot.barcode) || isLotInCart(lot.barcode)"
-                                        class="w-5 h-5 text-cyan-600 rounded focus:ring-cyan-500" />
+                                        :disabled="getTabIndexForLot(lot.barcode) > 0"
+                                        class="w-5 h-5 text-cyan-600 rounded focus:ring-cyan-500"
+                                        :class="getTabIndexForLot(lot.barcode) > 0 ? 'cursor-not-allowed opacity-50' : ''" />
                                 </div>
                             </div>
                         </div>
                     </template>
+
                 </div>
             </div>
 

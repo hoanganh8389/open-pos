@@ -38,6 +38,10 @@ class TGS_POS_Ajax_Order
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
         add_action('wp_ajax_nopriv_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
+
+        // Chi tiết đơn hàng
+        add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
+        add_action('wp_ajax_nopriv_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
     }
 
     /**
@@ -403,6 +407,95 @@ class TGS_POS_Ajax_Order
         }
 
         wp_send_json_success($data);
+    }
+
+    /**
+     * Lấy chi tiết đơn hàng (cho modal xem chi tiết)
+     */
+    public static function get_order_detail()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+        $order_id = intval($_POST['order_id'] ?? 0);
+
+        if ($order_id <= 0) {
+            wp_send_json_error(['message' => 'Thiếu order_id']);
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $product_table = $wpdb->prefix . 'local_product_name';
+        $lot_table = $wpdb->prefix . 'local_product_lot';
+
+        // Lấy thông tin đơn hàng
+        $order = $wpdb->get_row($wpdb->prepare(
+            "SELECT l.*, p.local_ledger_person_name, p.local_ledger_person_phone
+             FROM $ledger_table l
+             LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
+             WHERE l.local_ledger_id = %d AND l.is_deleted = 0",
+            $order_id
+        ));
+
+        if (!$order) {
+            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng']);
+        }
+
+        // Lấy các item của đơn hàng
+        $items = $wpdb->get_results($wpdb->prepare(
+            "SELECT li.*, pn.local_product_name AS product_name
+             FROM $item_table li
+             LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
+             WHERE li.local_ledger_id = %d AND li.is_deleted = 0",
+            $order_id
+        ), ARRAY_A);
+
+        $result_items = [];
+        foreach ($items as $item) {
+            $lot_barcodes = [];
+            $lot_details = [];
+
+            // Lấy thông tin lot từ local_ledger_item_lot_id nếu có
+            if (!empty($item['local_ledger_item_lot_id'])) {
+                $lot_ids = array_filter(array_map('intval', explode(',', $item['local_ledger_item_lot_id'])));
+                if (!empty($lot_ids)) {
+                    $placeholders = implode(',', array_fill(0, count($lot_ids), '%d'));
+                    $lots = $wpdb->get_results($wpdb->prepare(
+                        "SELECT local_product_lot_barcode, exp_date FROM $lot_table WHERE local_product_lot_id IN ($placeholders)",
+                        ...$lot_ids
+                    ), ARRAY_A);
+
+                    foreach ($lots as $lot) {
+                        $barcode = $lot['local_product_lot_barcode'] ?? '';
+                        $exp_date = $lot['exp_date'] ? date('d/m/Y', strtotime($lot['exp_date'])) : null;
+                        $lot_barcodes[] = $barcode;
+                        $lot_details[] = [
+                            'barcode' => $barcode,
+                            'exp_date' => $exp_date,
+                        ];
+                    }
+                }
+            }
+
+            $result_items[] = [
+                'name' => $item['product_name'] ?? $item['local_product_name'] ?? 'Sản phẩm',
+                'qty' => intval($item['local_ledger_item_quantity'] ?? 1),
+                'price' => floatval($item['local_ledger_item_price'] ?? 0),
+                'lot_barcodes' => $lot_barcodes,
+                'lot_details' => $lot_details,
+            ];
+        }
+
+        wp_send_json_success([
+            'id' => $order_id,
+            'code' => $order->local_ledger_code ?? '',
+            'customer_name' => $order->local_ledger_person_name ?? 'Khách lẻ',
+            'customer_phone' => $order->local_ledger_person_phone ?? '',
+            'total' => floatval($order->local_ledger_total_amount ?? 0),
+            'created_at' => $order->created_at ?? '',
+            'items' => $result_items,
+        ]);
     }
 
     /**
