@@ -372,6 +372,11 @@ function initPosApp() {
       };
       this.orderTabs.push(newTab);
       this.activeTabId = newTab.id;
+      
+      // Collapse cart trên mobile khi tạo tab mới
+      if (this.isMobile && this.mobileCartExpanded) {
+        this.collapseMobileCart();
+      }
     },
 
     switchTab(tabId) {
@@ -682,6 +687,11 @@ function initPosApp() {
     async processBarcodeInput(barcode) {
       if (!barcode) return;
 
+      // Collapse cart panel trên mobile khi có barcode input
+      if (this.isMobile && this.mobileCartExpanded) {
+        this.collapseMobileCart();
+      }
+
       // Ưu tiên tìm theo lot barcode trước
       try {
         const formData = new FormData();
@@ -734,11 +744,6 @@ function initPosApp() {
           this.showLotSelectionModal = true;
           this.barcodeBuffer = "";
           this.isBarcodeScan = false;
-          
-          // Collapse cart panel trên mobile khi mở lot modal để dễ thao tác
-          if (this.isMobile && this.mobileCartExpanded) {
-            this.collapseMobileCart();
-          }
           return;
         }
       } catch (error) {
@@ -1926,6 +1931,11 @@ function initPosApp() {
           } else {
             this.isPrintPending = true;
             this.showReceiptModal = true;
+          }
+          
+          // Collapse cart trên mobile sau khi tạo đơn mới
+          if (this.isMobile && this.mobileCartExpanded) {
+            this.collapseMobileCart();
           }
         })
         .catch(() => {

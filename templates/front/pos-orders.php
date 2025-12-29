@@ -277,18 +277,46 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <head>
                     <title>${currentOrderDetail.code || 'Hóa đơn'}</title>
                     <style>
-                        body { font-family: Arial, sans-serif; padding: 10px; font-size: 12px; }
-                        table { width: 100%; border-collapse: collapse; }
-                        th, td { padding: 4px; }
-                        .border-dashed { border-style: dashed; }
+                        * { margin: 0; padding: 0; box-sizing: border-box; }
+                        body { 
+                            font-family: 'Segoe UI', Arial, sans-serif; 
+                            padding: 15px; 
+                            font-size: 12px;
+                            max-width: 80mm;
+                            margin: 0 auto;
+                        }
+                        table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+                        th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #333; }
+                        td { padding: 6px 4px; vertical-align: top; }
                         .text-center { text-align: center; }
                         .text-right { text-align: right; }
+                        .text-left { text-align: left; }
                         .font-bold { font-weight: bold; }
+                        .font-medium { font-weight: 500; }
+                        .text-lg { font-size: 16px; }
+                        .text-xs { font-size: 10px; }
+                        .text-sm { font-size: 11px; }
+                        .text-gray-500 { color: #666; }
+                        .text-gray-400 { color: #999; }
                         .mb-4 { margin-bottom: 16px; }
+                        .mb-3 { margin-bottom: 12px; }
+                        .mt-6 { margin-top: 24px; }
                         .mt-3 { margin-top: 12px; }
                         .mt-1 { margin-top: 4px; }
-                        hr { border-top: 1px dashed #ccc; margin: 8px 0; }
-                        img { max-width: 100px; }
+                        .p-2 { padding: 8px; }
+                        hr { border: none; border-top: 1px dashed #ccc; margin: 8px 0; }
+                        .border-b { border-bottom: 1px solid #eee; }
+                        .border-dashed { border-style: dashed !important; }
+                        img { max-width: 100px; height: auto; display: block; margin: 0 auto; }
+                        .space-y-1 > * + * { margin-top: 4px; }
+                        .space-y-0\\.5 > * + * { margin-top: 2px; }
+                        .flex { display: flex; }
+                        .justify-between { justify-content: space-between; }
+                        .italic { font-style: italic; }
+                        .font-mono { font-family: 'Courier New', monospace; font-size: 9px; }
+                        @media print {
+                            body { padding: 0; }
+                        }
                     </style>
                 </head>
                 <body>

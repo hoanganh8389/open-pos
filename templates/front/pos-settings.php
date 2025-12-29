@@ -24,18 +24,6 @@ tgs_pos_layout_header('POS Settings', 'settings');
         </div>
         <div class="flex items-center justify-between">
             <div>
-                <h3 class="font-semibold text-gray-800">Âm thanh</h3>
-                <p class="text-sm text-gray-500">Bật/tắt tiếng beep trên POS</p>
-            </div>
-            <label class="inline-flex items-center cursor-pointer">
-                <input type="checkbox" id="pos-sound" class="sr-only">
-                <span class="w-11 h-6 bg-gray-200 rounded-full relative">
-                    <span class="dot absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition"></span>
-                </span>
-            </label>
-        </div>
-        <div class="flex items-center justify-between">
-            <div>
                 <h3 class="font-semibold text-gray-800">Quét camera</h3>
                 <p class="text-sm text-gray-500">Cho phép mở camera quét barcode</p>
             </div>
@@ -74,16 +62,13 @@ tgs_pos_layout_header('POS Settings', 'settings');
 
 <script>
     const colorInput = document.getElementById('pos-color');
-    const soundInput = document.getElementById('pos-sound');
     const cameraInput = document.getElementById('pos-camera');
     const saveBtn = document.getElementById('pos-save');
 
     // Get toggle track elements
-    const soundTrack = soundInput.nextElementSibling;
     const cameraTrack = cameraInput.nextElementSibling;
 
     // Add toggle-track class for styling
-    soundTrack.classList.add('toggle-track');
     cameraTrack.classList.add('toggle-track');
 
     function updateToggleVisual(checkbox, track) {
@@ -96,15 +81,12 @@ tgs_pos_layout_header('POS Settings', 'settings');
 
     function loadSettings() {
         const color = localStorage.getItem('tgs_pos_theme_color') || '#0891b2';
-        const sound = localStorage.getItem('tgs_pos_sound_enabled');
         const camera = localStorage.getItem('tgs_pos_camera_enabled');
         colorInput.value = color;
         // Default to true if not set
-        soundInput.checked = sound === null ? true : sound === 'true';
         cameraInput.checked = camera === null ? true : camera === 'true';
         applyColor(color);
         // Apply visual state
-        updateToggleVisual(soundInput, soundTrack);
         updateToggleVisual(cameraInput, cameraTrack);
     }
 
@@ -113,12 +95,10 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     // Listen for checkbox changes to update visual
-    soundInput.addEventListener('change', () => updateToggleVisual(soundInput, soundTrack));
     cameraInput.addEventListener('change', () => updateToggleVisual(cameraInput, cameraTrack));
 
     saveBtn.onclick = () => {
         localStorage.setItem('tgs_pos_theme_color', colorInput.value);
-        localStorage.setItem('tgs_pos_sound_enabled', soundInput.checked ? 'true' : 'false');
         localStorage.setItem('tgs_pos_camera_enabled', cameraInput.checked ? 'true' : 'false');
         applyColor(colorInput.value);
         alert('Đã lưu cấu hình');
