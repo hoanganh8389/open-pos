@@ -508,7 +508,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
                 <!-- STEP 1: Cart Items -->
                 <div class="checkout-step">
-                    <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto">
+                    <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto h-100">
                         <!-- Cart Items -->
                         <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
                             <!-- Cart summary -->
@@ -674,7 +674,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                 x-transition:leave-start="opacity-100 transform translate-x-0"
                 x-transition:leave-end="opacity-0 transform translate-x-full">
                 <div class="checkout-step">
-                    <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto">
+                    <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto h-100">
                         <!-- Customer Section -->
                         <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
                             <div class="flex items-center gap-2 customer-search-container">
@@ -775,7 +775,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                         <!-- Cart Preview (simplified) -->
                         <div class="cart-content-section-inner mx-2 mb-2 p-2">
                             <p class="text-xs font-semibold text-gray-700 mb-2">Sản phẩm trong giỏ:</p>
-                            <div class="space-y-2 max-h-32 overflow-y-auto">
+                            <div class="space-y-2 overflow-y-auto">
                                 <template x-for="item in getCurrentTab().cart" :key="item.cartKey + '_preview'">
                                     <div class="flex items-center gap-2 bg-gray-50 rounded-lg p-2 border border-gray-200">
                                         <img :src="item.image"
@@ -886,7 +886,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
             </div>
 
-            <div class="p-3 border-b border-gray-100 cart-content-section m-2">
+            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100">
                 <!-- Customer Section -->
                 <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
                     <div class="flex items-center gap-2 customer-search-container">
@@ -947,7 +947,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                         </button>
                     </div>
                     <!-- Selected Customer Display -->
-                    <div x-show="selectedCustomer" class="relative mt-2 p-2 flex items-center justify-between border-t">
+                    <div x-show="selectedCustomer"
+                        class="relative mt-2 p-2 pb-1 flex items-center justify-between border-t">
                         <div class="pr-16">
                             <p class="text-sm font-medium mb-0">
                                 <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
