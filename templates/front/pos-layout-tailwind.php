@@ -278,7 +278,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                     <!-- Add Tab Button -->
                     <button style="min-width: 28px;"
                         class="flex items-center justify-center w-10 h-10 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors"
-                        x-on:click="addNewTab()" title="Thêm hóa đơn mới">
+                        x-on:click="addNewTab(); if(isMobile && mobileCartExpanded) collapseMobileCart();"
+                        title="Thêm hóa đơn mới">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -305,7 +306,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                 <div class="flex items-center gap-3 product-box">
                                     <img :src="product.image" class="w-16 h-16 rounded-lg object-cover" />
                                     <div class="flex-grow">
-                                        <p class="font-medium text-gray-800 text-xl" x-text="product.name"></p>
+                                        <p class="font-normal text-gray-800 text-xl" x-text="product.name"></p>
                                         <p class="text-sm text-cyan-600 font-bold" x-text="formatPrice(product.price)">
                                         </p>
                                         <p class="text-xs text-gray-500" x-show="product.barcode_main">
@@ -418,7 +419,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                             <img :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
                                                 class="w-12 h-12 rounded object-cover bg-gray-100" />
                                             <div class="flex-1">
-                                                <div class="font-medium text-gray-800 text-xl" x-text="product.name">
+                                                <div class="font-normal text-gray-800 text-xl" x-text="product.name">
                                                 </div>
                                                 <div class="text-sm text-cyan-600 font-bold"
                                                     x-text="formatPrice(product.price)"></div>
@@ -683,7 +684,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                         </svg>
                                     </div>
                                     <input type="text"
-                                        class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                        class="w-full bg-gray-100 rounded-lg text-sm h-10 md:pl-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                                         placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
                                         x-on:input.debounce.300ms="searchCustomer()"
                                         x-on:focus="showCustomerDropdown = customerResults.length > 0" />
@@ -895,7 +896,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                 </svg>
                             </div>
                             <input type="text"
-                                class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                class="w-full bg-gray-100 rounded-lg text-sm h-10 md:pl-11 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                                 placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
                                 x-on:input.debounce.300ms="searchCustomer()"
                                 x-on:focus="showCustomerDropdown = customerResults.length > 0" />
@@ -1665,7 +1666,7 @@ $store_phone = get_option('tgs_shop_phone', '');
     <!-- Lot Selection Modal -->
     <div x-show="showLotSelectionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showLotSelectionModal = false"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <div class="relative bg-white rounded-2xl w-full max-h-[80vh] overflow-hidden flex flex-col">
             <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
                 <h2 class="text-lg font-bold text-gray-800 mb-0">Chọn sản phẩm</h2>
                 <button x-on:click="showLotSelectionModal = false"
@@ -1711,7 +1712,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                 </div>
 
                 <!-- Danh sách mã - có scroll riêng, hiển thị gọn gàng -->
-                <div x-show="availableLots.length > 0" class="space-y-2 max-h-72 overflow-y-auto">
+                <div x-show="availableLots.length > 0"
+                    class="md:grid md:grid-cols-2 gap-2 md:space-y-0 space-y-2 max-h-72 overflow-y-auto">
                     <template x-for="lot in filteredLots()" :key="lot.lot_id">
                         <div class="border border-gray-200 rounded-lg p-3 hover:bg-cyan-50 transition-colors" :class="[
                                 (selectedLots.includes(lot.barcode) || isLotInCart(lot.barcode)) ? 'bg-cyan-100 border-cyan-400' : '',

@@ -429,12 +429,12 @@ class TGS_POS_Ajax_Order
         $product_table = $wpdb->prefix . 'local_product_name';
         $lot_table = $wpdb->prefix . 'local_product_lot';
 
-        // Lấy thông tin đơn hàng
+        // Lấy thông tin đơn hàng (SALE_ORDER)
         $order = $wpdb->get_row($wpdb->prepare(
             "SELECT l.*, p.local_ledger_person_name, p.local_ledger_person_phone
              FROM $ledger_table l
              LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
-             WHERE l.local_ledger_id = %d AND l.is_deleted = 0",
+             WHERE l.local_ledger_id = %d AND (l.is_deleted = 0 OR l.is_deleted IS NULL)",
             $order_id
         ));
 
@@ -442,13 +442,34 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Không tìm thấy đơn hàng']);
         }
 
-        // Lấy các item của đơn hàng
+        // Xác định ledger chứa items
+        // Đối với SALE_ORDER (type 10), items nằm ở phiếu xuất hàng ngầm (child ledger type = SALE = 12)
+        $items_ledger_id = $order_id;
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+
+        if (intval($order->local_ledger_type) === $type_sale_order) {
+            // Tìm phiếu xuất hàng ngầm (child có parent_id = order_id và type = SALE)
+            $child_ledger = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_id FROM $ledger_table 
+                 WHERE local_ledger_parent_id = %d 
+                 AND local_ledger_type = %d 
+                 AND (is_deleted = 0 OR is_deleted IS NULL)",
+                $order_id,
+                $type_sale
+            ));
+            if ($child_ledger) {
+                $items_ledger_id = intval($child_ledger->local_ledger_id);
+            }
+        }
+
+        // Lấy các item của ledger (từ phiếu xuất hàng ngầm)
         $items = $wpdb->get_results($wpdb->prepare(
             "SELECT li.*, pn.local_product_name AS product_name
              FROM $item_table li
              LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
-             WHERE li.local_ledger_id = %d AND li.is_deleted = 0",
-            $order_id
+             WHERE li.local_ledger_id = %d AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
+            $items_ledger_id
         ), ARRAY_A);
 
         $result_items = [];
@@ -456,34 +477,49 @@ class TGS_POS_Ajax_Order
             $lot_barcodes = [];
             $lot_details = [];
 
-            // Lấy thông tin lot từ local_ledger_item_lot_id nếu có
-            if (!empty($item['local_ledger_item_lot_id'])) {
-                $lot_ids = array_filter(array_map('intval', explode(',', $item['local_ledger_item_lot_id'])));
-                if (!empty($lot_ids)) {
-                    $placeholders = implode(',', array_fill(0, count($lot_ids), '%d'));
-                    $lots = $wpdb->get_results($wpdb->prepare(
-                        "SELECT local_product_lot_barcode, exp_date FROM $lot_table WHERE local_product_lot_id IN ($placeholders)",
-                        ...$lot_ids
-                    ), ARRAY_A);
+            // Parse local_ledger_item_meta để lấy thông tin bổ sung
+            $item_meta = [];
+            if (!empty($item['local_ledger_item_meta'])) {
+                $item_meta = json_decode($item['local_ledger_item_meta'], true) ?: [];
+            }
 
-                    foreach ($lots as $lot) {
-                        $barcode = $lot['local_product_lot_barcode'] ?? '';
-                        $exp_date = $lot['exp_date'] ? date('d/m/Y', strtotime($lot['exp_date'])) : null;
-                        $lot_barcodes[] = $barcode;
-                        $lot_details[] = [
-                            'barcode' => $barcode,
-                            'exp_date' => $exp_date,
-                        ];
+            // Lấy thông tin lot từ list_product_lots (chứa JSON array các lot_id)
+            if (!empty($item['list_product_lots'])) {
+                $lot_ids = json_decode($item['list_product_lots'], true);
+                if (is_array($lot_ids) && !empty($lot_ids)) {
+                    $lot_ids = array_filter(array_map('intval', $lot_ids));
+                    if (!empty($lot_ids)) {
+                        $lot_ids_str = implode(',', $lot_ids);
+                        $lots = $wpdb->get_results(
+                            "SELECT local_product_lot_barcode, lot_code, exp_date, mfg_date FROM $lot_table WHERE local_product_lot_id IN ($lot_ids_str)",
+                            ARRAY_A
+                        );
+
+                        foreach ($lots as $lot) {
+                            $barcode = $lot['local_product_lot_barcode'] ?? '';
+                            $lot_code = $lot['lot_code'] ?? '';
+                            $exp_date = !empty($lot['exp_date']) ? date('d/m/Y', strtotime($lot['exp_date'])) : null;
+                            $mfg_date = !empty($lot['mfg_date']) ? date('d/m/Y', strtotime($lot['mfg_date'])) : null;
+                            $lot_barcodes[] = $barcode;
+                            $lot_details[] = [
+                                'barcode' => $barcode,
+                                'lot_code' => $lot_code,
+                                'exp_date' => $exp_date,
+                                'mfg_date' => $mfg_date,
+                            ];
+                        }
                     }
                 }
             }
 
             $result_items[] = [
                 'name' => $item['product_name'] ?? $item['local_product_name'] ?? 'Sản phẩm',
-                'qty' => intval($item['local_ledger_item_quantity'] ?? 1),
-                'price' => floatval($item['local_ledger_item_price'] ?? 0),
+                'qty' => intval($item['quantity'] ?? 1),
+                'price' => floatval($item['price'] ?? 0),
                 'lot_barcodes' => $lot_barcodes,
                 'lot_details' => $lot_details,
+                'sku' => $item_meta['sku'] ?? '',
+                'unit' => $item_meta['unit'] ?? '',
             ];
         }
 
@@ -495,6 +531,7 @@ class TGS_POS_Ajax_Order
             'total' => floatval($order->local_ledger_total_amount ?? 0),
             'created_at' => $order->created_at ?? '',
             'items' => $result_items,
+            'sale_ledger_id' => $items_ledger_id, // Debug: ID của ledger chứa items
         ]);
     }
 

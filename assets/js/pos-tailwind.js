@@ -12,6 +12,8 @@
  * - Responsive design for tablet/mobile
  */
 
+
+
 function initPosApp() {
   return {
     // Config
@@ -585,12 +587,22 @@ function initPosApp() {
           { facingMode: "environment" },
           config,
           (decodedText) => {
-            // On successful scan
+            // On successful scan - put directly into search input and process
             this.lastScannedBarcode = decodedText;
-            document.getElementById("scanned-barcode-text").textContent =
-              decodedText;
-            document.getElementById("barcode-result").style.display = "block";
             
+            // Put code into barcode search input
+            const barcodeInput = document.getElementById("barcode-search-input");
+            if (barcodeInput) {
+              barcodeInput.value = decodedText;
+              this.keyword = decodedText;
+            }
+            
+            // Process the barcode immediately
+            this.processBarcodeInput(decodedText);
+            
+            // Stop scanner after successful scan
+            this.stopBarcodeScanner();
+            this.showBarcodeScanner = false;
           },
           (errorMessage) => {
             // Ignore errors during scanning
