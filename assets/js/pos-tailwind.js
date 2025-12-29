@@ -711,6 +711,7 @@ function initPosApp() {
             image: p.image,
             barcode_main: p.barcode_main,
             is_tracking: p.is_tracking,
+            isTracking: !!p.is_tracking,  // camelCase for cart rendering
             stock_qty: p.stock_qty || 1,
             lot_barcode: p.lot_barcode,
           };
@@ -1242,6 +1243,7 @@ function initPosApp() {
         tgsProductId:
           this.selectedProductForLot.tgs_product_id ||
           this.selectedProductForLot.id,
+        isTracking: !!this.selectedProductForLot.is_tracking || !!this.selectedProductForLot.isTracking,
       };
 
       // Thêm từng lot đã chọn vào cart
