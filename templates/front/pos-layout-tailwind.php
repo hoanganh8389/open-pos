@@ -597,7 +597,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
                                         <!-- Controls for Non-Tracking Products (quantity +/-) -->
                                         <div x-show="!item.isTracking"
-                                            class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-1">
+                                            class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-2">
                                             <span class="text-xs text-gray-600">Số lượng:</span>
                                             <div class="flex items-center gap-2">
                                                 <button
@@ -737,7 +737,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                             </div>
                             <!-- Selected Customer Display -->
                             <div x-show="selectedCustomer"
-                                class="relative mt-2 p-2 flex items-center justify-between border-t">
+                                class="relative mt-2 p-2 pb-1 flex items-center justify-between border-t">
                                 <div class="pr-16">
                                     <p class="text-sm font-medium mb-0">
                                         <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
@@ -781,7 +781,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                         <img :src="item.image"
                                             class="w-10 h-10 rounded object-cover bg-white flex-shrink-0" />
                                         <div class="flex-grow min-w-0">
-                                            <p class="text-xs font-medium text-gray-800 truncate mb-0" x-text="item.name">
+                                            <p class="text-xs font-medium text-gray-800 truncate mb-1" x-text="item.name">
                                             </p>
                                             <p class="text-xs text-gray-500 mb-0">
                                                 SL: <span x-text="item.lotBarcodes.length"></span> x
@@ -1369,7 +1369,7 @@ $store_phone = get_option('tgs_shop_phone', '');
             <div class="p-6 text-center">
                 <h3 class="text-lg font-bold text-gray-800 mb-2">Quét mã QR để thanh toán</h3>
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
-                        x-text="formatPrice(getTotalPrice())"></span></p>
+                        x-text="formatPrice(getReceiptTotalPrice())"></span></p>
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
                     <img :src="qrImageUrl" alt="QR Code" class="mx-auto max-w-full" />
                 </div>
@@ -1471,17 +1471,30 @@ $store_phone = get_option('tgs_shop_phone', '');
                 </div>
             </div>
 
-            <div class="p-4 bg-gray-50 border-t flex gap-3">
-                <button x-on:click="printReceipt()"
-                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">In
-                    hóa đơn</button>
-                <button x-on:click="markPrinted()"
-                    :disabled="isMarkingPrinted || !(lastOrderInfo && lastOrderInfo.order_id)"
-                    class="flex-1 py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã
-                    in xong</button>
-                <button x-on:click="markNotPrinted()"
-                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
-                    in được</button>
+            <div class="p-4 bg-gray-50 border-t relative">
+                <!-- Loading Overlay -->
+                <div x-show="isReceiptLoading"
+                    class="absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-10">
+                    <div class="flex items-center gap-2">
+                        <div class="spinner"></div>
+                        <span class="text-sm text-gray-600">Đang xử lý...</span>
+                    </div>
+                </div>
+
+                <div class="flex gap-3">
+                    <button x-on:click="printReceipt()" :disabled="isReceiptLoading"
+                        :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
+                        class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">In
+                        hóa đơn</button>
+                    <button x-on:click="markPrinted()"
+                        :disabled="isReceiptLoading || isMarkingPrinted || !(lastOrderInfo && lastOrderInfo.order_id)"
+                        class="flex-1 py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã
+                        in xong</button>
+                    <button x-on:click="markNotPrinted()" :disabled="isReceiptLoading"
+                        :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
+                        class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
+                        in được</button>
+                </div>
             </div>
         </div>
     </div>

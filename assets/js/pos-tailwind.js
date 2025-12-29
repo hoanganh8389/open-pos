@@ -235,6 +235,7 @@ function initPosApp() {
     isMarkingPrinted: false,
     lastOrderInfo: {},
     isPrintPending: false,
+    isReceiptLoading: false,
     showThemeModal: false,
     showOrderHistoryModal: false,
     orderHistory: [],
@@ -1381,6 +1382,10 @@ function initPosApp() {
         });
       }
 
+      // Auto-expand mobile cart when adding products
+      if (this.isMobile && !this.mobileCartExpanded) {
+        this.expandMobileCart();
+      }
       
       this.updateChange();
     },
@@ -1884,7 +1889,8 @@ function initPosApp() {
     generateQRCode() {
       if (!this.bankInfo) return;
 
-      const amount = this.getTotalPrice();
+      // Use getReceiptTotalPrice() because cart is already cleared at this point
+      const amount = this.getReceiptTotalPrice();
       const bankId = this.bankInfo.bankId || "";
       const accountNo = this.bankInfo.accountNo || "";
       const accountName = this.bankInfo.accountName || "";
@@ -1903,56 +1909,63 @@ function initPosApp() {
     },
 
     async printReceipt() {
-      // Nếu chưa có dữ liệu đơn đã lưu, lưu trước
-      if (!this.lastOrderInfo?.sale_code) {
-        this.isSavingOrder = true;
-        const saveResult = await this.saveOrderToServer();
-        this.isSavingOrder = false;
+      this.isReceiptLoading = true;
+      
+      try {
+        // Nếu chưa có dữ liệu đơn đã lưu, lưu trước
+        if (!this.lastOrderInfo?.sale_code) {
+          this.isSavingOrder = true;
+          const saveResult = await this.saveOrderToServer();
+          this.isSavingOrder = false;
 
-        if (!saveResult?.success) {
-          this.showToast("error", saveResult?.message || "Lưu đơn thất bại");
-          return;
+          if (!saveResult?.success) {
+            this.isReceiptLoading = false;
+            this.showToast("error", saveResult?.message || "Lưu đơn thất bại");
+            return;
+          }
+
+          if (saveResult.data?.sale_code) {
+            this.receiptNo = saveResult.data.sale_code;
+          }
+          this.lastOrderInfo = saveResult.data || {};
+          // Snapshot nếu chưa có
+          if (!this.lastOrderCart.length) {
+            this.lastOrderCart = JSON.parse(
+              JSON.stringify(this.getCurrentTab().cart)
+            );
+            this.lastOrderCustomer = this.selectedCustomer
+              ? { ...this.selectedCustomer }
+              : null;
+            this.lastOrderPayment = {
+              cash: this.cash,
+              change: this.change,
+              paymentMethod: this.paymentMethod,
+            };
+            this.clearCart();
+            this.clearCustomer();
+          }
         }
 
-        if (saveResult.data?.sale_code) {
-          this.receiptNo = saveResult.data.sale_code;
+        const receiptContent = document.getElementById("receipt-content");
+        const printArea = document.getElementById("print-area");
+        const titleBefore = document.title;
+
+        if (receiptContent && printArea) {
+          printArea.innerHTML = receiptContent.innerHTML;
+          document.title = this.receiptNo;
+          window.print();
+          printArea.innerHTML = "";
+          document.title = titleBefore;
         }
-        this.lastOrderInfo = saveResult.data || {};
-        // Snapshot nếu chưa có
-        if (!this.lastOrderCart.length) {
-          this.lastOrderCart = JSON.parse(
-            JSON.stringify(this.getCurrentTab().cart)
-          );
-          this.lastOrderCustomer = this.selectedCustomer
-            ? { ...this.selectedCustomer }
-            : null;
-          this.lastOrderPayment = {
-            cash: this.cash,
-            change: this.change,
-            paymentMethod: this.paymentMethod,
-          };
-          this.clearCart();
-          this.clearCustomer();
-        }
+
+        // Không tự đóng modal, yêu cầu người dùng xác nhận trạng thái in
+        this.showToast(
+          "info",
+          "Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được."
+        );
+      } finally {
+        this.isReceiptLoading = false;
       }
-
-      const receiptContent = document.getElementById("receipt-content");
-      const printArea = document.getElementById("print-area");
-      const titleBefore = document.title;
-
-      if (receiptContent && printArea) {
-        printArea.innerHTML = receiptContent.innerHTML;
-        document.title = this.receiptNo;
-        window.print();
-        printArea.innerHTML = "";
-        document.title = titleBefore;
-      }
-
-      // Không tự đóng modal, yêu cầu người dùng xác nhận trạng thái in
-      this.showToast(
-        "info",
-        "Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được."
-      );
     },
 
     markPrinted() {
@@ -1960,6 +1973,7 @@ function initPosApp() {
         this.showToast("warning", "Không tìm thấy mã phiếu để đánh dấu in");
         return;
       }
+      this.isReceiptLoading = true;
       this.isMarkingPrinted = true;
       const formData = new FormData();
       formData.append("action", "tgs_pos_mark_order_printed");
@@ -1972,10 +1986,14 @@ function initPosApp() {
         .then((res) => res.json())
         .then((data) => {
           this.isMarkingPrinted = false;
+          this.isReceiptLoading = false;
           if (data.success) {
-            this.showToast("success", "Đã đánh dấu hóa đơn đã in");
             this.isPrintPending = false;
             this.showReceiptModal = false;
+            // Show toast after modal closes
+            this.$nextTick(() => {
+              this.showToast("success", "Đã đánh dấu hóa đơn đã in");
+            });
           } else {
             this.showToast(
               "error",
@@ -1985,14 +2003,20 @@ function initPosApp() {
         })
         .catch(() => {
           this.isMarkingPrinted = false;
+          this.isReceiptLoading = false;
           this.showToast("error", "Không thể đánh dấu đã in");
         });
     },
 
     markNotPrinted() {
+      this.isReceiptLoading = true;
       this.isPrintPending = false;
       this.showReceiptModal = false;
-      this.showToast("warning", "Đã ghi nhận: chưa in được hóa đơn");
+      this.isReceiptLoading = false;
+      // Show toast after modal closes
+      this.$nextTick(() => {
+        this.showToast("warning", "Đã ghi nhận: chưa in được hóa đơn");
+      });
     },
 
     saveOrderToServer() {
