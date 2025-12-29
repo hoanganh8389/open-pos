@@ -18,7 +18,6 @@ function initPosApp() {
     moneys: window.posTailwindConfig?.moneys || [
       10000, 20000, 50000, 100000, 200000, 500000,
     ],
-    soundPath: window.posTailwindConfig?.soundPath || "",
     storeName: window.posTailwindConfig?.storeName || "POS",
     storeAddress: window.posTailwindConfig?.storeAddress || "",
     storePhone: window.posTailwindConfig?.storePhone || "",
@@ -235,6 +234,7 @@ function initPosApp() {
     isMarkingPrinted: false,
     lastOrderInfo: {},
     isPrintPending: false,
+    isReceiptLoading: false,
     showThemeModal: false,
     showOrderHistoryModal: false,
     orderHistory: [],
@@ -372,6 +372,11 @@ function initPosApp() {
       };
       this.orderTabs.push(newTab);
       this.activeTabId = newTab.id;
+      
+      // Collapse cart trên mobile khi tạo tab mới
+      if (this.isMobile && this.mobileCartExpanded) {
+        this.collapseMobileCart();
+      }
     },
 
     switchTab(tabId) {
@@ -573,7 +578,7 @@ function initPosApp() {
 
       this.html5QrCode = new Html5Qrcode("barcode-reader");
 
-      const config = { fps: 10, qrbox: { width: 250, height: 250 } };
+      const config = { fps: 10, qrbox: { width: 250, height: 79 }, aspectRatio: 16/9 };
 
       this.html5QrCode
         .start(
@@ -682,6 +687,11 @@ function initPosApp() {
     async processBarcodeInput(barcode) {
       if (!barcode) return;
 
+      // Collapse cart panel trên mobile khi có barcode input
+      if (this.isMobile && this.mobileCartExpanded) {
+        this.collapseMobileCart();
+      }
+
       // Ưu tiên tìm theo lot barcode trước
       try {
         const formData = new FormData();
@@ -710,6 +720,7 @@ function initPosApp() {
             image: p.image,
             barcode_main: p.barcode_main,
             is_tracking: p.is_tracking,
+            isTracking: !!p.is_tracking,  // camelCase for cart rendering
             stock_qty: p.stock_qty || 1,
             lot_barcode: p.lot_barcode,
           };
@@ -1241,11 +1252,20 @@ function initPosApp() {
         tgsProductId:
           this.selectedProductForLot.tgs_product_id ||
           this.selectedProductForLot.id,
+        isTracking: !!this.selectedProductForLot.is_tracking || !!this.selectedProductForLot.isTracking,
       };
 
-      // Thêm từng lot đã chọn vào cart
+      // Thêm từng lot đã chọn vào cart với chi tiết lot (bao gồm HSD)
       this.selectedLots.forEach((lotBarcode) => {
-        this.addToCartWithLot(product, lotBarcode);
+        // Tìm chi tiết lot từ availableLots
+        const lotInfo = this.availableLots.find(l => l.barcode === lotBarcode);
+        const lotDetail = {
+          barcode: lotBarcode,
+          exp_date: lotInfo?.exp_date || null,
+          lot_code: lotInfo?.lot_code || null,
+          mfg_date: lotInfo?.mfg_date || null,
+        };
+        this.addToCartWithLot(product, lotBarcode, lotDetail);
       });
 
       // Đóng modal và reset
@@ -1297,6 +1317,32 @@ function initPosApp() {
     },
 
     /**
+     * Lấy index (1-based) của tab chứa lot barcode này
+     * Trả về 0 nếu không tìm thấy (ở tab hiện tại hoặc không có)
+     */
+    getTabIndexForLot(lotBarcode) {
+      if (!lotBarcode) return 0;
+      const currentTabId = this.activeTabId;
+      
+      for (let i = 0; i < this.orderTabs.length; i++) {
+        const tab = this.orderTabs[i];
+        // Skip tab hiện tại
+        if (tab.id === currentTabId) continue;
+        
+        if (Array.isArray(tab.cart)) {
+          const hasLot = tab.cart.some(
+            (item) => Array.isArray(item.lotBarcodes) && item.lotBarcodes.includes(lotBarcode)
+          );
+          if (hasLot) {
+            return i + 1; // 1-based index
+          }
+        }
+      }
+      return 0; // Không ở tab khác
+    },
+
+
+    /**
      * Lấy tất cả các mã đã được sử dụng cho một sản phẩm (check tất cả các tab)
      * Dùng cho sản phẩm không theo dõi lot date
      */
@@ -1326,7 +1372,7 @@ function initPosApp() {
      * Thêm sản phẩm vào cart với lot barcode
      * Logic: Nhóm sản phẩm cùng WooCommerce product ID lại với nhau
      */
-    addToCartWithLot(product, lotBarcode) {
+    addToCartWithLot(product, lotBarcode, lotDetail = null) {
       const tab = this.getCurrentTab();
 
       // Tìm xem đã có sản phẩm này trong cart chưa (cùng productId - cùng sản phẩm WooCommerce)
@@ -1352,6 +1398,13 @@ function initPosApp() {
         }
         if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {
           existingItem.lotBarcodes.push(lotBarcode);
+          // Thêm lot detail nếu có
+          if (lotDetail) {
+            if (!existingItem.lotDetails) {
+              existingItem.lotDetails = [];
+            }
+            existingItem.lotDetails.push(lotDetail);
+          }
         }
         existingItem.qty = existingItem.lotBarcodes.length;
 
@@ -1376,11 +1429,16 @@ function initPosApp() {
           qty: lotBarcode ? 1 : 0,
           barcodeMain: product.barcodeMain || "",
           lotBarcodes: lotBarcode ? [lotBarcode] : [],
+          lotDetails: lotDetail ? [lotDetail] : [], // Thêm array lotDetails với chi tiết lot
           stockQty: product.stockQty ?? product.stock_qty ?? 0,
           isTracking: product.isTracking || false,
         });
       }
 
+      // Auto-expand mobile cart when adding products
+      if (this.isMobile && !this.mobileCartExpanded) {
+        this.expandMobileCart();
+      }
       
       this.updateChange();
     },
@@ -1874,6 +1932,11 @@ function initPosApp() {
             this.isPrintPending = true;
             this.showReceiptModal = true;
           }
+          
+          // Collapse cart trên mobile sau khi tạo đơn mới
+          if (this.isMobile && this.mobileCartExpanded) {
+            this.collapseMobileCart();
+          }
         })
         .catch(() => {
           this.isSavingOrder = false;
@@ -1884,7 +1947,8 @@ function initPosApp() {
     generateQRCode() {
       if (!this.bankInfo) return;
 
-      const amount = this.getTotalPrice();
+      // Use getReceiptTotalPrice() because cart is already cleared at this point
+      const amount = this.getReceiptTotalPrice();
       const bankId = this.bankInfo.bankId || "";
       const accountNo = this.bankInfo.accountNo || "";
       const accountName = this.bankInfo.accountName || "";
@@ -1903,56 +1967,63 @@ function initPosApp() {
     },
 
     async printReceipt() {
-      // Nếu chưa có dữ liệu đơn đã lưu, lưu trước
-      if (!this.lastOrderInfo?.sale_code) {
-        this.isSavingOrder = true;
-        const saveResult = await this.saveOrderToServer();
-        this.isSavingOrder = false;
+      this.isReceiptLoading = true;
+      
+      try {
+        // Nếu chưa có dữ liệu đơn đã lưu, lưu trước
+        if (!this.lastOrderInfo?.sale_code) {
+          this.isSavingOrder = true;
+          const saveResult = await this.saveOrderToServer();
+          this.isSavingOrder = false;
 
-        if (!saveResult?.success) {
-          this.showToast("error", saveResult?.message || "Lưu đơn thất bại");
-          return;
+          if (!saveResult?.success) {
+            this.isReceiptLoading = false;
+            this.showToast("error", saveResult?.message || "Lưu đơn thất bại");
+            return;
+          }
+
+          if (saveResult.data?.sale_code) {
+            this.receiptNo = saveResult.data.sale_code;
+          }
+          this.lastOrderInfo = saveResult.data || {};
+          // Snapshot nếu chưa có
+          if (!this.lastOrderCart.length) {
+            this.lastOrderCart = JSON.parse(
+              JSON.stringify(this.getCurrentTab().cart)
+            );
+            this.lastOrderCustomer = this.selectedCustomer
+              ? { ...this.selectedCustomer }
+              : null;
+            this.lastOrderPayment = {
+              cash: this.cash,
+              change: this.change,
+              paymentMethod: this.paymentMethod,
+            };
+            this.clearCart();
+            this.clearCustomer();
+          }
         }
 
-        if (saveResult.data?.sale_code) {
-          this.receiptNo = saveResult.data.sale_code;
+        const receiptContent = document.getElementById("receipt-content");
+        const printArea = document.getElementById("print-area");
+        const titleBefore = document.title;
+
+        if (receiptContent && printArea) {
+          printArea.innerHTML = receiptContent.innerHTML;
+          document.title = this.receiptNo;
+          window.print();
+          printArea.innerHTML = "";
+          document.title = titleBefore;
         }
-        this.lastOrderInfo = saveResult.data || {};
-        // Snapshot nếu chưa có
-        if (!this.lastOrderCart.length) {
-          this.lastOrderCart = JSON.parse(
-            JSON.stringify(this.getCurrentTab().cart)
-          );
-          this.lastOrderCustomer = this.selectedCustomer
-            ? { ...this.selectedCustomer }
-            : null;
-          this.lastOrderPayment = {
-            cash: this.cash,
-            change: this.change,
-            paymentMethod: this.paymentMethod,
-          };
-          this.clearCart();
-          this.clearCustomer();
-        }
+
+        // Không tự đóng modal, yêu cầu người dùng xác nhận trạng thái in
+        this.showToast(
+          "info",
+          "Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được."
+        );
+      } finally {
+        this.isReceiptLoading = false;
       }
-
-      const receiptContent = document.getElementById("receipt-content");
-      const printArea = document.getElementById("print-area");
-      const titleBefore = document.title;
-
-      if (receiptContent && printArea) {
-        printArea.innerHTML = receiptContent.innerHTML;
-        document.title = this.receiptNo;
-        window.print();
-        printArea.innerHTML = "";
-        document.title = titleBefore;
-      }
-
-      // Không tự đóng modal, yêu cầu người dùng xác nhận trạng thái in
-      this.showToast(
-        "info",
-        "Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được."
-      );
     },
 
     markPrinted() {
@@ -1960,6 +2031,7 @@ function initPosApp() {
         this.showToast("warning", "Không tìm thấy mã phiếu để đánh dấu in");
         return;
       }
+      this.isReceiptLoading = true;
       this.isMarkingPrinted = true;
       const formData = new FormData();
       formData.append("action", "tgs_pos_mark_order_printed");
@@ -1972,10 +2044,14 @@ function initPosApp() {
         .then((res) => res.json())
         .then((data) => {
           this.isMarkingPrinted = false;
+          this.isReceiptLoading = false;
           if (data.success) {
-            this.showToast("success", "Đã đánh dấu hóa đơn đã in");
             this.isPrintPending = false;
             this.showReceiptModal = false;
+            // Show toast after modal closes
+            this.$nextTick(() => {
+              this.showToast("success", "Đã đánh dấu hóa đơn đã in");
+            });
           } else {
             this.showToast(
               "error",
@@ -1985,14 +2061,20 @@ function initPosApp() {
         })
         .catch(() => {
           this.isMarkingPrinted = false;
+          this.isReceiptLoading = false;
           this.showToast("error", "Không thể đánh dấu đã in");
         });
     },
 
     markNotPrinted() {
+      this.isReceiptLoading = true;
       this.isPrintPending = false;
       this.showReceiptModal = false;
-      this.showToast("warning", "Đã ghi nhận: chưa in được hóa đơn");
+      this.isReceiptLoading = false;
+      // Show toast after modal closes
+      this.$nextTick(() => {
+        this.showToast("warning", "Đã ghi nhận: chưa in được hóa đơn");
+      });
     },
 
     saveOrderToServer() {
