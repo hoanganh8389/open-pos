@@ -212,35 +212,52 @@ class TGS_POS_Ajax_Order
 
         global $wpdb;
         $query = sanitize_text_field($_POST['query'] ?? '');
-
-        if (empty($query) || strlen($query) < 2) {
-            wp_send_json_success([]);
-        }
+        $get_all = sanitize_text_field($_POST['get_all'] ?? '');
 
         $results = [];
 
         // Tìm trong TGS ledger_person (khách hàng chính thức của hệ thống kho)
         $person_table = $wpdb->prefix . 'local_ledger_person';
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
-            // Tìm theo phone hoặc name; type = CUSTOMER; is_deleted = 0 hoặc NULL
             $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
-            $like = '%' . $query . '%';
-            $persons = $wpdb->get_results($wpdb->prepare(
-                "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
-                        local_ledger_person_email, local_ledger_person_address, local_ledger_person_code
-                 FROM $person_table 
-                 WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                 AND local_ledger_person_type = %d
-                 AND (
-                        local_ledger_person_phone LIKE %s
-                        OR local_ledger_person_name LIKE %s
-                     )
-                 ORDER BY local_ledger_person_id DESC
-                 LIMIT 10",
-                $customer_type,
-                $like,
-                $like
-            ));
+
+            // Nếu get_all=1 hoặc query rỗng -> lấy tất cả khách hàng (limit 50)
+            if ($get_all === '1' || empty($query)) {
+                $persons = $wpdb->prepare(
+                    "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
+                            local_ledger_person_email, local_ledger_person_address, local_ledger_person_code
+                     FROM $person_table 
+                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                     AND local_ledger_person_type = %d
+                     ORDER BY local_ledger_person_id DESC
+                     LIMIT 50",
+                    $customer_type
+                );
+                $persons = $wpdb->get_results($persons);
+            } elseif (strlen($query) >= 2) {
+                // Tìm theo phone hoặc name
+                $like = '%' . $query . '%';
+                $persons = $wpdb->get_results($wpdb->prepare(
+                    "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
+                            local_ledger_person_email, local_ledger_person_address, local_ledger_person_code
+                     FROM $person_table 
+                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                     AND local_ledger_person_type = %d
+                     AND (
+                            local_ledger_person_phone LIKE %s
+                            OR local_ledger_person_name LIKE %s
+                         )
+                     ORDER BY local_ledger_person_id DESC
+                     LIMIT 10",
+                    $customer_type,
+                    $like,
+                    $like
+                ));
+            } else {
+                // Query quá ngắn
+                wp_send_json_success([]);
+                return;
+            }
 
             foreach ($persons as $person) {
                 // Kiểm tra đã có trong results chưa
@@ -266,7 +283,7 @@ class TGS_POS_Ajax_Order
             }
         }
 
-        wp_send_json_success(array_slice($results, 0, 10));
+        wp_send_json_success($results);
     }
 
     /**
