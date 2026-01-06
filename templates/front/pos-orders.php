@@ -13,13 +13,26 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
 <div class="flex-1 overflow-y-auto p-6">
     <div class="flex items-center justify-between mb-4">
-        <h1 class="text-2xl font-bold pos-accent">Đơn POS gần đây</h1>
+        <h1 class="text-xl font-bold pos-accent">Đơn POS gần đây</h1>
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về
             POS</a>
     </div>
 
-    <div class="bg-white rounded-xl shadow p-4 mb-4 flex items-center gap-3">
-        <button id="order-refresh" class="pos-accent-bg text-white rounded-lg px-4 py-2">Tải danh sách</button>
+    <div class="bg-white rounded-xl shadow p-4 mb-4 flex items-center gap-3 justify-between">
+        <button id="order-refresh"
+            class="flex items-center gap-1 justify-between pos-accent-bg text-white rounded-lg px-3 py-2 text-sm"> <svg
+                fill="#fff" version="1.1" id="Capa_1" class="w-2 h-2" xmlns="http://www.w3.org/2000/svg"
+                xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229" xml:space="preserve">
+                <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
+                <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
+                <g id="SVGRepo_iconCarrier">
+                    <g>
+                        <path
+                            d="M405.958,81.303c-15.021-17.78-32.731-33.265-52.6-45.852C316.754,12.259,274.402,0,230.884,0 C169.685,0,112.149,23.832,68.875,67.106C25.601,110.38,1.769,167.916,1.769,229.114S25.601,347.85,68.875,391.123 c43.274,43.273,100.81,67.105,162.009,67.105c47.021,0,92.212-14.145,130.688-40.906c37.567-26.131,66.195-62.395,82.788-104.87 l-52.094-20.351c-26.149,66.943-89.498,110.199-161.384,110.199c-95.496,0-173.188-77.691-173.188-173.188 S135.387,55.925,230.883,55.925c48.337,0,93.034,19.639,125.137,53.303l-60.872,34.043l79.391,47.296l79.392,47.299l1.263-92.403 l1.267-92.403L405.958,81.303z">
+                        </path>
+                    </g>
+                </g>
+            </svg>Tải danh sách</button>
         <div class="flex items-center gap-2 text-sm">
             <span>Lọc:</span>
             <select id="order-filter" class="border rounded px-2 py-1 text-sm">

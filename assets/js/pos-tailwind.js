@@ -603,6 +603,15 @@ function initPosApp() {
             // Stop scanner after successful scan
             this.stopBarcodeScanner();
             this.showBarcodeScanner = false;
+            
+            // Close the modal after successful scan
+            const modal = document.getElementById("barcodeScannerModal");
+            if (modal) {
+              const bsModal = bootstrap.Modal.getInstance(modal);
+              if (bsModal) {
+                bsModal.hide();
+              }
+            }
           },
           (errorMessage) => {
             // Ignore errors during scanning

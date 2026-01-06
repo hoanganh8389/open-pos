@@ -673,7 +673,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                 <div class="checkout-step">
                     <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto h-100">
                         <!-- Customer Section -->
-                        <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
+                        <div class="py-6 border-b border-gray-100 cart-content-section-inner m-2">
                             <div class="flex items-center gap-2 customer-search-container">
                                 <div class="relative flex-grow">
                                     <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
@@ -885,7 +885,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
             <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100">
                 <!-- Customer Section -->
-                <div class="p-3 border-b border-gray-100 cart-content-section-inner m-2">
+                <div class="py-6 border-b border-gray-100 cart-content-section-inner m-2">
                     <div class="flex items-center gap-2 customer-search-container">
                         <div class="relative flex-grow">
                             <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
@@ -1128,7 +1128,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
 
             <!-- Payment Section -->
-            <div class="p-3 border-gray-100 z-10 bg-blue-gray-50">
+            <div class=" payment-section p-3 border-gray-100 z-10 bg-blue-gray-50">
 
 
                 <!-- Totals -->
