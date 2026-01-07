@@ -444,7 +444,7 @@ class TGS_POS_Ajax_Order
         $item_table = $wpdb->prefix . 'local_ledger_item';
         $person_table = $wpdb->prefix . 'local_ledger_person';
         $product_table = $wpdb->prefix . 'local_product_name';
-        $lot_table = $wpdb->prefix . 'local_product_lot';
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
 
         // Lấy thông tin đơn hàng (SALE_ORDER)
         $order = $wpdb->get_row($wpdb->prepare(
@@ -501,6 +501,7 @@ class TGS_POS_Ajax_Order
             }
 
             // Lấy thông tin lot từ list_product_lots (chứa JSON array các lot_id)
+            // LƯU Ý: lot_id có thể là global_product_lot_id
             if (!empty($item['list_product_lots'])) {
                 $lot_ids = json_decode($item['list_product_lots'], true);
                 if (is_array($lot_ids) && !empty($lot_ids)) {
@@ -508,12 +509,12 @@ class TGS_POS_Ajax_Order
                     if (!empty($lot_ids)) {
                         $lot_ids_str = implode(',', $lot_ids);
                         $lots = $wpdb->get_results(
-                            "SELECT local_product_lot_barcode, lot_code, exp_date, mfg_date FROM $lot_table WHERE local_product_lot_id IN ($lot_ids_str)",
+                            "SELECT global_product_lot_barcode AS lot_barcode, lot_code, exp_date, mfg_date FROM $lot_table WHERE global_product_lot_id IN ($lot_ids_str)",
                             ARRAY_A
                         );
 
                         foreach ($lots as $lot) {
-                            $barcode = $lot['local_product_lot_barcode'] ?? '';
+                            $barcode = $lot['lot_barcode'] ?? '';
                             $lot_code = $lot['lot_code'] ?? '';
                             $exp_date = !empty($lot['exp_date']) ? date('d/m/Y', strtotime($lot['exp_date'])) : null;
                             $mfg_date = !empty($lot['mfg_date']) ? date('d/m/Y', strtotime($lot['mfg_date'])) : null;
