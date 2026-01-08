@@ -619,7 +619,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                         </div>
 
                                         <!-- Controls for Tracking Products (lot selection button + lot list) -->
-                                        <div class="mt-2">
+                                        <div x-show="item.isTracking" class="mt-2">
                                             <!-- Lot barcodes list -->
                                             <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
                                             <div class="space-y-1 max-h-40 overflow-y-auto">
@@ -1437,7 +1437,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                     <div class="font-medium" x-text="item.name"></div>
                                     <!-- Lot Details: barcode - HSD -->
                                     <template x-if="item.lotDetails && item.lotDetails.length > 0">
-                                        <div class="mt-1 space-y-0.5">
+                                        <div x-show="item.isTracking" class="mt-1 space-y-0.5">
                                             <template x-for="(lot, idx) in item.lotDetails"
                                                 :key="lot.barcode + '_' + idx">
                                                 <div class="text-xs text-gray-500 font-mono">
@@ -1451,7 +1451,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                                     <!-- Fallback: show lotBarcodes if lotDetails not available -->
                                     <template
                                         x-if="(!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
-                                        <div class="mt-1 space-y-0.5">
+                                        <div x-show="item.isTracking" class="mt-1 space-y-0.5">
                                             <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                                 <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
                                             </template>

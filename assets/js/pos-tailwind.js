@@ -973,70 +973,33 @@ function initPosApp() {
       }
     },
 
+
     /**
      * Thêm sản phẩm với lot gần nhất (cho sản phẩm không tracking)
-     * Logic: Lấy mã chưa được sử dụng ở bất kỳ tab nào
+     * Sản phẩm không tracking KHÔNG cần gọi get_product_lots
      */
     async addProductWithNearestLot(product) {
-      try {
-        const tgs_product_id = product.tgs_product_id || product.id;
+      const tgs_product_id = product.tgs_product_id || product.id;
 
-        const formData = new FormData();
-        formData.append("action", "tgs_pos_get_product_lots");
-        formData.append("product_id", tgs_product_id);
-        formData.append("quantity", 1);
-        formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
+      // Đảm bảo có đầy đủ thông tin
+      product.tgsProductId = tgs_product_id;
+      product.id = tgs_product_id;
+      product.isTracking = false;
+      product.stockQty = product.stock_qty ?? product.stockQty ?? 0;
 
-        const response = await fetch(
-          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-          {
-            method: "POST",
-            body: formData,
-          }
-        );
-
-        const data = await response.json();
-
-        if (!data.success || !data.data.lots || data.data.lots.length === 0) {
-          this.showToast("warning", "Không còn mã nào khả dụng");
-          return;
-        }
-
-        // Lấy tất cả các mã đã được sử dụng cho sản phẩm này (tất cả các tab)
-        const usedBarcodes = this.getUsedLotBarcodesForProduct(tgs_product_id);
-        
-        // Tìm mã đầu tiên chưa được sử dụng
-        let lotBarcode = null;
-        for (const lot of data.data.lots) {
-          if (lot.barcode && !usedBarcodes.includes(lot.barcode)) {
-            lotBarcode = lot.barcode;
-            break;
-          }
-        }
-
-        // Nếu không tìm thấy mã nào chưa được sử dụng
-        if (!lotBarcode) {
-          this.showToast("warning", "Bạn đã thêm hết mã sản phẩm rồi");
-          return;
-        }
-
-        // Đảm bảo có đầy đủ thông tin
-        product.tgsProductId = tgs_product_id;
-        product.id = tgs_product_id; // Dùng TGS product ID làm ID chính
-        product.isTracking = false; // Sản phẩm không tracking
-        product.stockQty =
-          product.stock_qty ??
-          product.stockQty ??
-          (data.success ? data.data.lots?.length || 0 : 0);
-
-        this.addToCartWithLot(product, lotBarcode);
-        this.showToast("success", "Đã thêm sp vào giỏ hàng");
-        this.keyword = "";
-        this.searchResults = [];
-      } catch (error) {
-        console.error("Error getting nearest lot:", error);
-        this.showToast("error", "Không thể lấy mã gần nhất");
+      // Kiểm tra còn hàng không
+      if (product.stockQty <= 0) {
+        this.showToast("warning", "Sản phẩm đã hết hàng");
+        return;
       }
+
+      // Tạo dummy barcode cho sản phẩm không tracking
+      const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      this.addToCartWithLot(product, dummyBarcode);
+      this.showToast("success", "Đã thêm sp vào giỏ hàng");
+      this.keyword = "";
+      this.searchResults = [];
     },
 
     /**
@@ -1057,7 +1020,7 @@ function initPosApp() {
 
     /**
      * Xác nhận số lượng và thêm vào giỏ (cho sản phẩm không tracking)
-     * Tối ưu: Chỉ gọi 1 AJAX request để lấy tất cả lots cần thiết
+     * Sản phẩm không tracking KHÔNG cần gọi get_product_lots
      */
     async confirmQuantitySelection() {
       if (!this.selectedProductForQty || this.quantityToAdd <= 0) {
@@ -1074,62 +1037,29 @@ function initPosApp() {
       this.keyword = "";
       this.searchResults = [];
 
-      try {
-        // Chỉ gọi AJAX 1 lần để lấy tất cả lots cần thiết
-        const formData = new FormData();
-        formData.append("action", "tgs_pos_get_product_lots");
-        formData.append("product_id", tgs_product_id);
-        formData.append("quantity", quantity);
-        formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
+      // Đảm bảo có đầy đủ thông tin sản phẩm
+      product.tgsProductId = tgs_product_id;
+      product.id = tgs_product_id;
+      product.isTracking = false;
+      product.is_tracking = false;
+      product.stockQty = product.stock_qty ?? product.stockQty ?? 0;
 
-        const response = await fetch(
-          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-          { method: "POST", body: formData }
-        );
-
-        const data = await response.json();
-
-        if (!data.success || !data.data.lots || data.data.lots.length === 0) {
-          this.showToast("warning", "Không còn mã nào khả dụng");
-          this.selectedProductForQty = null;
-          this.quantityToAdd = 1;
-          return;
-        }
-
-        // Lấy tất cả các mã đã được sử dụng cho sản phẩm này (tất cả các tab)
-        const usedBarcodes = this.getUsedLotBarcodesForProduct(tgs_product_id);
-        
-        // Đảm bảo có đầy đủ thông tin sản phẩm
-        product.tgsProductId = tgs_product_id;
-        product.id = tgs_product_id;
-        product.isTracking = false;
-        product.is_tracking = false;
-        product.stockQty = product.stock_qty ?? product.stockQty ?? data.data.lots.length;
-
-        // Thêm tất cả lots vào giỏ (không gọi AJAX nữa)
-        let addedCount = 0;
-        for (const lot of data.data.lots) {
-          if (addedCount >= quantity) break;
-          if (lot.barcode && !usedBarcodes.includes(lot.barcode)) {
-            this.addToCartWithLot(product, lot.barcode);
-            usedBarcodes.push(lot.barcode); // Tránh trùng trong cùng batch
-            addedCount++;
-          }
-        }
-
-        if (addedCount > 0) {
-          this.showToast("success", "Đã thêm " + addedCount + " sp vào giỏ hàng");
-        } else {
-          this.showToast("warning", "Không thể thêm sản phẩm vào giỏ");
-        }
-
-        if (addedCount < quantity && addedCount > 0) {
-          this.showToast("warning", `Chỉ thêm được ${addedCount}/${quantity} sản phẩm`);
-        }
-      } catch (error) {
-        console.error("Error adding products:", error);
-        this.showToast("error", "Không thể thêm sản phẩm");
+      // Kiểm tra số lượng tối đa
+      if (quantity > product.stockQty) {
+        this.showToast("warning", `Chỉ còn ${product.stockQty} sản phẩm`);
+        this.selectedProductForQty = null;
+        this.quantityToAdd = 1;
+        return;
       }
+
+      // Thêm sản phẩm vào giỏ với dummy barcodes
+      // Sản phẩm không tracking không cần barcode thật
+      for (let i = 0; i < quantity; i++) {
+        const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        this.addToCartWithLot(product, dummyBarcode);
+      }
+
+      this.showToast("success", `Đã thêm ${quantity} sp vào giỏ hàng`);
 
       // Reset state
       this.selectedProductForQty = null;
@@ -1580,7 +1510,8 @@ function initPosApp() {
 
     /**
      * Set số lượng cụ thể cho sản phẩm không tracking
-     * Tối ưu: chỉ query 1 lần để lấy tất cả lots cần thiết
+     * Sản phẩm không tracking KHÔNG cần gọi get_product_lots
+     * Chỉ cần quản lý mảng lotBarcodes với dummy barcodes
      */
     async setQtyNonTracking(item, newQty) {
       const currentQty = item.lotBarcodes ? item.lotBarcodes.length : 0;
@@ -1601,54 +1532,19 @@ function initPosApp() {
         return;
       }
       
-      // Tăng số lượng - cần thêm lots mới
+      // Tăng số lượng - thêm dummy barcodes
+      // Sản phẩm không tracking không cần barcode thật, chỉ cần đếm số lượng
       const qtyToAdd = newQty - currentQty;
       const tgs_product_id = item.tgsProductId || item.productId;
       
-      try {
-        const formData = new FormData();
-        formData.append("action", "tgs_pos_get_product_lots");
-        formData.append("product_id", tgs_product_id);
-        formData.append("quantity", qtyToAdd);
-        formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
-
-        const response = await fetch(
-          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-          { method: "POST", body: formData }
-        );
-
-        const data = await response.json();
-
-        if (!data.success || !data.data.lots || data.data.lots.length === 0) {
-          this.showToast("warning", "Không còn mã nào khả dụng");
-          return;
-        }
-
-        // Lấy các mã đã được sử dụng (tất cả tab)
-        const usedBarcodes = this.getUsedLotBarcodesForProduct(tgs_product_id);
-        
-        // Lọc các mã chưa được sử dụng và thêm vào cart
-        let addedCount = 0;
-        for (const lot of data.data.lots) {
-          if (addedCount >= qtyToAdd) break;
-          if (lot.barcode && !usedBarcodes.includes(lot.barcode)) {
-            item.lotBarcodes.push(lot.barcode);
-            usedBarcodes.push(lot.barcode); // Để tránh trùng trong cùng batch
-            addedCount++;
-          }
-        }
-        
-        item.qty = item.lotBarcodes.length;
-        
-        if (addedCount < qtyToAdd) {
-          this.showToast("warning", `Chỉ thêm được ${addedCount}/${qtyToAdd} sản phẩm`);
-        }
-        
-        this.updateChange();
-      } catch (error) {
-        console.error("Error adding lots:", error);
-        this.showToast("error", "Không thể thêm sản phẩm");
+      for (let i = 0; i < qtyToAdd; i++) {
+        // Tạo dummy barcode để đếm số lượng
+        const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        item.lotBarcodes.push(dummyBarcode);
       }
+      
+      item.qty = item.lotBarcodes.length;
+      this.updateChange();
     },
 
     getCurrentTab() {
