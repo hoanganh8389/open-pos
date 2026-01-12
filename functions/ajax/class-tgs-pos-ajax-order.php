@@ -42,6 +42,9 @@ class TGS_POS_Ajax_Order
         // Chi tiết đơn hàng
         add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
         add_action('wp_ajax_nopriv_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
+
+        // Lưu cài đặt hóa đơn
+        add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
     }
 
     /**
@@ -622,6 +625,41 @@ class TGS_POS_Ajax_Order
         }
 
         wp_send_json_success(['printed' => 1]);
+    }
+
+    /**
+     * Lưu cài đặt hóa đơn (phone, website, hours, logo)
+     */
+    public static function save_receipt_settings()
+    {
+        $nonce = $_POST['tgs_nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
+            wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
+        }
+
+        // Chỉ cho phép người có quyền quản lý (có thể điều chỉnh)
+        if (!current_user_can('manage_options') && !current_user_can('edit_posts')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền thực hiện thao tác này'], 403);
+        }
+
+        $store_phone = sanitize_text_field($_POST['store_phone'] ?? '');
+        $store_website = sanitize_text_field($_POST['store_website'] ?? '');
+        $store_hours = sanitize_text_field($_POST['store_hours'] ?? '');
+        $store_logo = esc_url_raw($_POST['store_logo'] ?? '');
+
+        // Lưu vào WordPress options
+        update_option('tgs_shop_phone', $store_phone);
+        update_option('tgs_shop_website', $store_website);
+        update_option('tgs_shop_hours', $store_hours);
+        update_option('tgs_shop_logo', $store_logo);
+
+        wp_send_json_success([
+            'message' => 'Đã lưu cấu hình thành công',
+            'store_phone' => $store_phone,
+            'store_website' => $store_website,
+            'store_hours' => $store_hours,
+            'store_logo' => $store_logo
+        ]);
     }
 }
 

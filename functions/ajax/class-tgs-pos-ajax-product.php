@@ -81,7 +81,8 @@ class TGS_POS_Ajax_Product
                 p.local_product_barcode_main,
                 p.local_product_is_tracking,
                 p.local_product_price,
-                p.local_product_thumbnail
+                p.local_product_thumbnail,
+                p.local_product_tax
              FROM $lot_table l
              INNER JOIN $product_table p ON l.local_product_name_id = p.local_product_name_id
              WHERE l.global_product_lot_barcode = %s
@@ -141,6 +142,7 @@ class TGS_POS_Ajax_Product
             'lot_barcode' => $lot->lot_barcode,
             'is_tracking' => intval($lot->local_product_is_tracking) === 1,
             'price' => floatval($lot->local_product_price ?? 0),
+            'tax' => floatval($lot->local_product_tax ?? 0),
             'image' => $image_url,
             'stock_qty' => intval($stock_qty),
             'exp_date' => $lot->exp_date ? date('d/m/Y', strtotime($lot->exp_date)) : null,
@@ -183,7 +185,8 @@ class TGS_POS_Ajax_Product
                 local_product_price,
                 local_product_thumbnail,
                 local_product_status,
-                local_product_quantity_no_tracking
+                local_product_quantity_no_tracking,
+                local_product_tax
              FROM $product_table
              WHERE (local_product_barcode_main LIKE %s 
                     OR local_product_name LIKE %s
@@ -232,6 +235,7 @@ class TGS_POS_Ajax_Product
                 'id' => intval($product->local_product_name_id),
                 'name' => $product->local_product_name,
                 'price' => floatval($product->local_product_price ?? 0),
+                'tax' => floatval($product->local_product_tax ?? 0),
                 'image' => $image_url,
                 'barcode_main' => $product->local_product_barcode_main ?? '',
                 'is_tracking' => $is_tracking,
@@ -271,7 +275,8 @@ class TGS_POS_Ajax_Product
                 local_product_barcode_main,
                 local_product_is_tracking,
                 local_product_price,
-                local_product_thumbnail
+                local_product_thumbnail,
+                local_product_tax
              FROM $product_table
              WHERE local_product_name_id = %d
              AND is_deleted = 0",
@@ -288,6 +293,7 @@ class TGS_POS_Ajax_Product
             'barcode_main' => $product->local_product_barcode_main ?? '',
             'is_tracking' => intval($product->local_product_is_tracking) === 1,
             'price' => floatval($product->local_product_price ?? 0),
+            'tax' => floatval($product->local_product_tax ?? 0),
             'image' => !empty($product->local_product_thumbnail) ? $product->local_product_thumbnail : (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
         ]);
     }
@@ -483,7 +489,7 @@ class TGS_POS_Ajax_Product
 
         if ($cat_id > 0) {
             $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
                  ORDER BY local_product_name ASC
@@ -492,7 +498,7 @@ class TGS_POS_Ajax_Product
             );
         } else {
             // Không filter danh mục, không dùng prepare để tránh thiếu placeholder
-            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
+            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
                     FROM $product_table
                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
                     ORDER BY local_product_name ASC
@@ -509,6 +515,7 @@ class TGS_POS_Ajax_Product
                 'tgs_product_id' => intval($p['local_product_name_id']),
                 'name' => $p['local_product_name'],
                 'price' => floatval($p['local_product_price']),
+                'tax' => floatval($p['local_product_tax'] ?? 0),
                 'barcode_main' => $p['local_product_barcode_main'],
                 'is_tracking' => intval($p['local_product_is_tracking']) === 1,
                 'stock_qty' => $stock_qty,

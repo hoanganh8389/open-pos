@@ -187,7 +187,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                         </th>
                         <th
                             class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap hidden sm:table-cell">
-                            Barcode chính</th>
+                            Barcode nhà sản xuất</th>
                         <th
                             class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap hidden md:table-cell">
                             Số lot</th>
@@ -348,7 +348,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     modalHtml += '<h2 style="margin-top: 0;">📦 Chi tiết Lô hàng: ' + escapeHtml(product.product_name) + '</h2>';
                     modalHtml += '<p><strong>Tổng số lot:</strong> ' + product.total_lots + '</p>';
                     modalHtml += '<table style="width: 100%; border-collapse: collapse; margin-top: 15px;">';
-                    modalHtml += '<thead><tr style="background: #f5f5f5;"><th style="padding: 8px; text-align: left;">Barcode</th><th style="padding: 8px; text-align: left;">Mã Lô</th><th style="padding: 8px; text-align: left;">HSD</th><th style="padding: 8px; text-align: left;">Còn lại</th></tr></thead>';
+                    modalHtml += '<thead><tr style="background: #f5f5f5;"><th style="padding: 8px; text-align: left;">Mã định danh</th><th style="padding: 8px; text-align: left;">Mã Lô</th><th style="padding: 8px; text-align: left;">HSD</th><th style="padding: 8px; text-align: left;">Còn lại</th></tr></thead>';
                     modalHtml += '<tbody>';
 
                     product.lots.forEach(function (lot) {

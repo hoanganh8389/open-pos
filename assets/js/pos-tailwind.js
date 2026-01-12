@@ -23,6 +23,10 @@ function initPosApp() {
     storeName: window.posTailwindConfig?.storeName || "POS",
     storeAddress: window.posTailwindConfig?.storeAddress || "",
     storePhone: window.posTailwindConfig?.storePhone || "",
+    storeWebsite: window.posTailwindConfig?.storeWebsite || "",
+    storeHours: window.posTailwindConfig?.storeHours || "",
+    storeLogo: window.posTailwindConfig?.storeLogo || "",
+    cashierName: window.posTailwindConfig?.cashierName || "",
     bankInfo: window.posTailwindConfig?.bankInfo || null,
     themeColor: localStorage.getItem("tgs_pos_theme_color") || "#0891b2",
     soundEnabled:
@@ -740,6 +744,8 @@ function initPosApp() {
             price: p.price,
             image: p.image,
             barcode_main: p.barcode_main,
+            barcodeMain: p.barcode_main || "", // camelCase for cart rendering
+            tax: p.tax || 0, // VAT percentage
             is_tracking: p.is_tracking,
             isTracking: !!p.is_tracking,  // camelCase for cart rendering
             stock_qty: p.stock_qty || 1,
@@ -810,6 +816,8 @@ function initPosApp() {
             inStock: p.stock_qty > 0,
             stockQty: p.stock_qty || 0,
             stock_qty: p.stock_qty || 0,
+            barcodeMain: p.barcode_main || p.barcodeMain || "", // Map barcode_main to camelCase
+            tax: p.tax || 0, // VAT percentage
           }));
         } else {
           this.searchResults = [];
@@ -925,6 +933,8 @@ function initPosApp() {
               ...p,
               id: p.tgs_product_id || p.id,
               stock_qty: p.stock_qty || 0,
+              barcodeMain: p.barcode_main || p.barcodeMain || "", // Map barcode_main to camelCase
+              tax: p.tax || 0, // VAT percentage
               image:
                 p.image || window.posTailwindConfig?.placeholderImage || "",
             }));
@@ -1004,6 +1014,7 @@ function initPosApp() {
 
     /**
      * Tính số lượng tối đa có thể thêm vào giỏ (cho quantity modal)
+     * Tính theo tất cả các tabs
      */
     getMaxQuantityToAdd() {
       if (!this.selectedProductForQty) return 0;
@@ -1011,11 +1022,10 @@ function initPosApp() {
       const productId = this.selectedProductForQty.tgs_product_id || this.selectedProductForQty.id;
       const stockQty = this.selectedProductForQty.stock_qty || 0;
       
-      // Lấy số lượng đã có trong giỏ cho sản phẩm này
-      const usedBarcodes = this.getUsedLotBarcodesForProduct(productId);
-      const alreadyInCart = usedBarcodes.length;
+      // Lấy tổng số lượng đã dùng ở tất cả các tabs
+      const usedQty = this.getUsedQuantityForProduct(productId);
       
-      return Math.max(0, stockQty - alreadyInCart);
+      return Math.max(0, stockQty - usedQty);
     },
 
     /**
@@ -1044,9 +1054,12 @@ function initPosApp() {
       product.is_tracking = false;
       product.stockQty = product.stock_qty ?? product.stockQty ?? 0;
 
-      // Kiểm tra số lượng tối đa
-      if (quantity > product.stockQty) {
-        this.showToast("warning", `Chỉ còn ${product.stockQty} sản phẩm`);
+      // MULTI-TAB VALIDATION: Kiểm tra số lượng đã dùng ở tất cả các tab
+      const usedQty = this.getUsedQuantityForProduct(tgs_product_id);
+      const maxAvailable = product.stockQty - usedQty;
+
+      if (quantity > maxAvailable) {
+        this.showToast("warning", `Chỉ còn ${maxAvailable} sản phẩm khả dụng (${usedQty} đang ở các tab khác)`);
         this.selectedProductForQty = null;
         this.quantityToAdd = 1;
         return;
@@ -1320,6 +1333,28 @@ function initPosApp() {
     },
 
     /**
+     * Lấy tổng số lượng đã sử dụng cho một sản phẩm (tất cả tabs)
+     * Dùng cho multi-tab validation
+     * - Tracking products: đếm số lot barcodes
+     * - Non-tracking products: tổng số lượng (sum of lotBarcodes.length)
+     */
+    getUsedQuantityForProduct(productId) {
+      let totalQty = 0;
+      
+      this.orderTabs.forEach((tab) => {
+        if (Array.isArray(tab.cart)) {
+          tab.cart.forEach((item) => {
+            if (item.productId === productId && Array.isArray(item.lotBarcodes)) {
+              totalQty += item.lotBarcodes.length;
+            }
+          });
+        }
+      });
+      
+      return totalQty;
+    },
+
+    /**
      * Thêm sản phẩm vào cart với lot barcode
      * Logic: Nhóm sản phẩm cùng WooCommerce product ID lại với nhau
      */
@@ -1375,6 +1410,7 @@ function initPosApp() {
           image: product.image,
           name: product.name,
           price: product.price,
+          tax: product.tax ?? 0, // VAT percentage
           regularPrice: product.regularPrice || product.price,
           salePrice: product.salePrice,
           qty: lotBarcode ? 1 : 0,
@@ -1516,12 +1552,18 @@ function initPosApp() {
     async setQtyNonTracking(item, newQty) {
       const currentQty = item.lotBarcodes ? item.lotBarcodes.length : 0;
       newQty = parseInt(newQty) || 0;
+      const tgs_product_id = item.tgsProductId || item.productId;
       
       // Giới hạn trong khoảng [0, stockQty]
       if (newQty < 0) newQty = 0;
-      if (newQty > item.stockQty) {
-        this.showToast("warning", `Tối đa ${item.stockQty} sản phẩm`);
-        newQty = item.stockQty;
+      
+      // MULTI-TAB VALIDATION: Kiểm tra số lượng đã dùng ở các tab khác
+      const usedInOtherTabs = this.getUsedQuantityForProduct(tgs_product_id) - currentQty;
+      const maxAvailable = item.stockQty - usedInOtherTabs;
+      
+      if (newQty > maxAvailable) {
+        this.showToast("warning", `Tối đa ${maxAvailable} sản phẩm (${usedInOtherTabs} đang ở tab khác)`);
+        newQty = maxAvailable;
       }
       
       if (newQty === currentQty) return;
@@ -1535,7 +1577,6 @@ function initPosApp() {
       // Tăng số lượng - thêm dummy barcodes
       // Sản phẩm không tracking không cần barcode thật, chỉ cần đếm số lượng
       const qtyToAdd = newQty - currentQty;
-      const tgs_product_id = item.tgsProductId || item.productId;
       
       for (let i = 0; i < qtyToAdd; i++) {
         // Tạo dummy barcode để đếm số lượng
@@ -1609,6 +1650,49 @@ function initPosApp() {
     getTotalPrice() {
       const tab = this.getCurrentTab();
       return tab.cart.reduce((total, item) => total + item.qty * item.price, 0);
+    },
+
+    /**
+     * Calculate total tax amount for all items in cart
+     * Each item may have different tax rate (item.tax is percentage)
+     */
+    getTotalTax() {
+      const tab = this.getCurrentTab();
+      return tab.cart.reduce((total, item) => {
+        const itemSubtotal = item.qty * item.price;
+        const taxRate = parseFloat(item.tax || 0) / 100;
+        return total + (itemSubtotal * taxRate);
+      }, 0);
+    },
+
+    /**
+     * Get subtotal before tax (same as getTotalPrice since prices don't include tax)
+     */
+    getSubtotalBeforeTax() {
+      return this.getTotalPrice();
+    },
+
+    /**
+     * Get total including tax
+     */
+    getTotalWithTax() {
+      return this.getTotalPrice() + this.getTotalTax();
+    },
+
+    /**
+     * Calculate tax amount for a single cart item
+     */
+    getItemTax(item) {
+      const itemSubtotal = item.qty * item.price;
+      const taxRate = parseFloat(item.tax || 0) / 100;
+      return itemSubtotal * taxRate;
+    },
+
+    /**
+     * Get item total including tax
+     */
+    getItemTotalWithTax(item) {
+      return (item.qty * item.price) + this.getItemTax(item);
     },
 
     // === PAYMENT ===
@@ -2103,6 +2187,50 @@ function initPosApp() {
       return this.change;
     },
 
+    /**
+     * Get total number of distinct items in receipt
+     */
+    getReceiptTotalItemCount() {
+      const list = this.getReceiptItems();
+      return list.reduce((total, item) => total + item.qty, 0);
+    },
+
+    /**
+     * Get total tax amount for receipt items
+     */
+    getReceiptTax() {
+      const list = this.getReceiptItems();
+      return list.reduce((total, item) => {
+        const itemSubtotal = item.qty * item.price;
+        const taxRate = parseFloat(item.tax || 0) / 100;
+        return total + (itemSubtotal * taxRate);
+      }, 0);
+    },
+
+    /**
+     * Get receipt total including tax
+     */
+    getReceiptTotalWithTax() {
+      return this.getReceiptTotalPrice() + this.getReceiptTax();
+    },
+
+    /**
+     * Get payment method display text
+     */
+    getPaymentMethodText() {
+      const method = this.lastOrderPayment?.method || this.paymentMethod;
+      switch (method) {
+        case 'cash':
+          return 'TIỀN MẶT';
+        case 'transfer':
+          return 'CHUYỂN KHOẢN';
+        case 'card':
+          return 'THẺ';
+        default:
+          return 'TIỀN MẶT';
+      }
+    },
+
     // === QUICK ACTIONS / SETTINGS ===
 
     openExpiringReport() {
@@ -2180,7 +2308,7 @@ function initPosApp() {
       const y = date.getFullYear();
       const h = date.getHours().toString().padStart(2, "0");
       const min = date.getMinutes().toString().padStart(2, "0");
-      return `Ngày ${d} tháng ${m} năm ${y} ${h}:${min}`;
+      return `${d}/${m}/${y} ${h}:${min}`;
     },
 
     formatDateShort(dateStr) {

@@ -35,6 +35,9 @@ $current_user = wp_get_current_user();
 $store_name = get_bloginfo('name');
 $store_address = get_option('tgs_shop_address', get_bloginfo('description'));
 $store_phone = get_option('tgs_shop_phone', '');
+$store_website = get_option('tgs_shop_website', '');
+$store_hours = get_option('tgs_shop_hours', '');
+$store_logo = get_option('tgs_shop_logo', '');
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -68,6 +71,9 @@ $store_phone = get_option('tgs_shop_phone', '');
             storeName: '<?php echo esc_js($store_name); ?>',
             storeAddress: '<?php echo esc_js($store_address); ?>',
             storePhone: '<?php echo esc_js($store_phone); ?>',
+            storeWebsite: '<?php echo esc_js($store_website); ?>',
+            storeHours: '<?php echo esc_js($store_hours); ?>',
+            storeLogo: '<?php echo esc_js($store_logo); ?>',
             cashierName: '<?php echo esc_js($current_user->display_name); ?>',
             bankInfo: <?php echo $bank_settings ? json_encode([
                 'bankId' => $bank_settings->bank_id ?? '',
@@ -111,14 +117,7 @@ $store_phone = get_option('tgs_shop_phone', '');
     <!-- Main Container -->
     <div id="pos-tailwind-app" class="hide-print flex h-screen antialiased text-blue-gray-800">
 
-        <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
-        <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
-            class="fixed top-1.5 left-1.5 z-50 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-        </button>
+
 
         <!-- Mobile Overlay -->
         <div x-show="isMobileMenuOpen && isMobile" x-on:click="closeMobileMenu()"
@@ -217,41 +216,52 @@ $store_phone = get_option('tgs_shop_phone', '');
 
             <!-- Top Bar: Search + Order Tabs -->
             <div class="top-bar flex items-center bg-white px-4 py-2 gap-3 ">
-                <!-- Search -->
-                <div class="relative flex-shrink-0 w-64 md:w-80 search-container">
-                    <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+
+                <div class="flex flex-row gap-3 w-full">
+                    <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
+                    <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
+                        class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                d="M4 6h16M4 12h16M4 18h16" />
                         </svg>
+                    </button>
+                    <!-- Search -->
+                    <div class="relative flex-shrink-0 w-64 md:w-80 search-container flex-1">
+                        <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                            </svg>
+                        </div>
+                        <input type="text" id="barcode-search-input"
+                            class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                            placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
+                            x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
+                        <!-- Barcode camera scanner button (desktop only) -->
+                        <button type="button"
+                            class="scanner-desktop-only absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
+                            x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                            </svg>
+                        </button>
                     </div>
-                    <input type="text" id="barcode-search-input"
-                        class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                        placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
-                        x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
-                    <!-- Barcode camera scanner button (desktop only) -->
+                    <!-- Mobile Cart Icon (only < 768px) -->
                     <button type="button"
-                        class="scanner-desktop-only absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
-                        x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                        class="mobile-cart-icon hidden w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg relative"
+                        x-on:click="expandMobileCart()" title="Mở giỏ hàng">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                     </button>
                 </div>
-
-                <!-- Mobile Cart Icon (only < 768px) -->
-                <button type="button"
-                    class="mobile-cart-icon hidden w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg relative"
-                    x-on:click="expandMobileCart()" title="Mở giỏ hàng">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                </button>
 
                 <!-- Order Tabs -->
                 <div class="tabs-container flex items-center gap-2 flex-grow overflow-x-auto">
@@ -769,25 +779,36 @@ $store_phone = get_option('tgs_shop_phone', '');
                             </div>
                         </div>
 
-                        <!-- Cart Preview (simplified) -->
+                        <!-- Cart Preview -->
                         <div class="cart-content-section-inner mx-2 mb-2 p-2">
                             <p class="text-xs font-semibold text-gray-700 mb-2">Sản phẩm trong giỏ:</p>
                             <div class="space-y-2 overflow-y-auto">
                                 <template x-for="item in getCurrentTab().cart" :key="item.cartKey + '_preview'">
-                                    <div class="flex items-center gap-2 bg-gray-50 rounded-lg p-2 border border-gray-200">
-                                        <img :src="item.image"
-                                            class="w-10 h-10 rounded object-cover bg-white flex-shrink-0" />
-                                        <div class="flex-grow min-w-0">
-                                            <p class="text-xs font-medium text-gray-800 truncate mb-1" x-text="item.name">
-                                            </p>
-                                            <p class="text-xs text-gray-500 mb-0">
-                                                SL: <span x-text="item.lotBarcodes.length"></span> x
-                                                <span class="text-cyan-600 font-semibold"
-                                                    x-text="formatPrice(item.price)"></span>
-                                            </p>
+                                    <div class="bg-gray-50 rounded-lg p-2 border border-gray-200">
+                                        <div class="flex items-center gap-3">
+                                            <img :src="item.image"
+                                                class="w-12 h-12 rounded object-cover bg-white flex-shrink-0" />
+                                            <div class="flex-grow min-w-0">
+                                                <p class="text-xs font-medium text-gray-800 truncate mb-1"
+                                                    x-text="item.name">
+                                                </p>
+                                                <p class="text-xs text-gray-500 mb-1">
+                                                    SL: <span x-text="item.lotBarcodes.length" class="font-semibold"></span>
+                                                    x
+                                                    <span class="text-cyan-600 font-semibold"
+                                                        x-text="formatPrice(item.price)"></span>
+                                                    <span x-show="item.tax > 0" class="ml-1 float-right">(VAT <span
+                                                            x-text="item.tax"></span>%)</span>
+                                                <p class="text-xs text-gray-500 mb-0">
+                                                    <span class="text-sm font-bold text-gray-800"
+                                                        x-text="formatPrice(item.lotBarcodes.length * item.price)"></span>
+                                                    <span x-show="item.tax > 0" class="text-sm float-right">
+                                                        + <span x-text="formatPrice(getItemTax(item))"></span>
+                                                    </span>
+                                                </p>
+                                            </div>
+
                                         </div>
-                                        <p class="text-sm font-bold text-gray-800 mb-0"
-                                            x-text="formatPrice(item.lotBarcodes.length * item.price)"></p>
                                     </div>
                                 </template>
                             </div>
@@ -816,9 +837,13 @@ $store_phone = get_option('tgs_shop_phone', '');
                                 <span class="text-gray-500">Tổng tiền hàng</span>
                                 <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
                             </div>
-                            <div class="flex justify-between text-lg font-bold">
+                            <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
+                                <span class="text-orange-500">VAT</span>
+                                <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
+                            </div>
+                            <div class="flex justify-between text-lg font-bold pt-1 border-t border-gray-200">
                                 <span>Tổng thanh toán</span>
-                                <span class="text-cyan-600" x-text="formatPrice(getTotalPrice())"></span>
+                                <span class="text-cyan-600" x-text="formatPrice(getTotalWithTax())"></span>
                             </div>
                         </div>
                     </div>
@@ -866,9 +891,9 @@ $store_phone = get_option('tgs_shop_phone', '');
             <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
             <div class="scanner-mobile-only hidden absolute z-10">
                 <button type="button"
-                    class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
+                    class="w-12 h-12 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
                     x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
@@ -1018,7 +1043,8 @@ $store_phone = get_option('tgs_shop_phone', '');
                                                     x-text="formatPrice(item.price)">
                                                 </p>
                                                 <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                    Barcode chính: <span class="font-mono" x-text="item.barcodeMain"></span>
+                                                    Barcode nhà sản xuất: <span class="font-mono"
+                                                        x-text="item.barcodeMain"></span>
                                                 </p>
                                                 <div class="flex align-center items-center gap-2 mb-2">
                                                     <p class="text-xs mb-0"
@@ -1089,7 +1115,7 @@ $store_phone = get_option('tgs_shop_phone', '');
 
                                 <!-- Controls for Tracking Products (lot selection button + lot list) -->
                                 <div class="mt-2">
-                                    <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
+                                    <p class="text-xs font-semibold text-gray-700 mb-1">Mã định danh:</p>
                                     <div class="space-y-1 max-h-40 overflow-y-auto">
                                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                             <div
@@ -1137,11 +1163,16 @@ $store_phone = get_option('tgs_shop_phone', '');
                         <span class="text-gray-500">Tổng tiền hàng</span>
                         <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
                     </div>
-                    <div class="flex justify-between text-lg font-bold">
+                    <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
+                        <span class="text-orange-500">Tổng tiền thuế (VAT)</span>
+                        <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
+                    </div>
+                    <div class="flex justify-between text-lg font-bold pt-1 border-t border-gray-200">
                         <span>Tổng thanh toán</span>
-                        <span class="text-cyan-600" x-text="formatPrice(getTotalPrice())"></span>
+                        <span class="text-cyan-600" x-text="formatPrice(getTotalWithTax())"></span>
                     </div>
                 </div>
+
 
                 <!-- Action Buttons -->
                 <div class="flex gap-2 cart-payment-section">
@@ -1190,7 +1221,7 @@ $store_phone = get_option('tgs_shop_phone', '');
                         x-text="formatPrice(productDetail?.price)"></span></p>
                 <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> mã</p>
                 <div>
-                    <p class="font-semibold">Lot/Barcodes:</p>
+                    <p class="font-semibold">Mã định danh:</p>
                     <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
                         <template x-for="(code, idx) in productDetail?.lotBarcodes || []" :key="code + '_' + idx">
                             <li class="font-mono" x-text="code"></li>
@@ -1391,108 +1422,150 @@ $store_phone = get_option('tgs_shop_phone', '');
     <!-- Receipt Modal -->
     <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-sm overflow-hidden">
-            <div id="receipt-content" class="p-6 text-sm">
-                <!-- Store Header -->
-                <!-- <div class="text-center mb-4">
-                    <h2 class="text-xl font-bold" x-text="storeName"></h2>
-                    <p class="text-gray-500 text-xs" x-text="storeAddress"></p>
-                    <p class="text-gray-500 text-xs">ĐT: <span x-text="storePhone"></span></p>
-                </div> -->
+        <div class="relative bg-white rounded-2xl w-full max-w-sm overflow-hiddenmax-h-[90vh] overflow-y-auto">
+            <div id="receipt-content" class="p-4 text-sm font-mono" style="font-family: 'Courier New', monospace;">
 
-                <div class="text-center mb-4">
-                    <h3 class="text-lg font-bold">HÓA ĐƠN BÁN HÀNG</h3>
-                    <p class="text-xs text-gray-500">Số HĐ: <span x-text="receiptNo"></span></p>
-                    <p class="text-xs text-gray-500" x-text="receiptDate"></p>
-                    <!-- QR Code for order lookup -->
-                    <div class="mt-3" x-show="receiptNo">
-                        <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent(receiptNo)"
-                            alt="QR Code" class="mx-auto w-24 h-24" />
-                        <p class="text-xs text-gray-400 mt-1">Quét mã để tra cứu</p>
-                    </div>
+                <!-- 1. Logo -->
+                <div class="text-center mb-2">
+                    <img :src="storeLogo || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.png'); ?>'"
+                        alt="Logo" class="mx-auto h-12 mb-2" onerror="this.style.display='none'" />
                 </div>
 
-                <!-- Customer -->
-                <div class="mb-4 text-xs">
-                    <p>Khách hàng: <span x-text="getReceiptCustomer()?.name || 'Khách lẻ'"></span></p>
-                    <p x-show="getReceiptCustomer()?.phone">SĐT: <span x-text="getReceiptCustomer()?.phone"></span>
+                <!-- 2. Store Name -->
+                <div class="text-center">
+                    <h2 class="text-base font-bold uppercase mb-0" x-text="storeName"></h2>
+                </div>
+
+                <!-- 3. Phone & Website -->
+                <div class="text-center text-xs mb-1" x-show="storePhone || storeWebsite">
+                    <p class="mb-1">
+                        <span x-text="storePhone"></span>
+                        <span x-show="storePhone && storeWebsite"> - </span>
+                        <span x-text="storeWebsite"></span>
                     </p>
                 </div>
 
-                <hr class="border-dashed m-0">
+                <!-- 4. Opening Hours -->
+                <div class="text-center text-xs mb-3" x-show="storeHours">
+                    <p>Giờ mở cửa: <span x-text="storeHours"></span></p>
+                </div>
 
-                <!-- Items -->
-                <table class="w-full text-xs mb-3">
-                    <thead>
-                        <tr class="border-b">
-                            <th class="text-left py-2">Đơn giá</th>
-                            <th class="text-center py-2">SL</th>
-                            <th class="text-right py-2">Thành tiền</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <template x-for="item in getReceiptItems()" :key="item.productId">
-                            <tr class="border-b border-dashed">
-                                <td class="p-2">
-                                    <div class="font-medium" x-text="item.name"></div>
-                                    <!-- Lot Details: barcode - HSD -->
-                                    <template x-if="item.lotDetails && item.lotDetails.length > 0">
-                                        <div x-show="item.isTracking" class="mt-1 space-y-0.5">
-                                            <template x-for="(lot, idx) in item.lotDetails"
-                                                :key="lot.barcode + '_' + idx">
-                                                <div class="text-xs text-gray-500 font-mono">
-                                                    <span x-text="lot.barcode"></span>
-                                                    <span x-show="lot.exp_date"> - HSD: <span
-                                                            x-text="lot.exp_date"></span></span>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </template>
-                                    <!-- Fallback: show lotBarcodes if lotDetails not available -->
-                                    <template
-                                        x-if="(!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
-                                        <div x-show="item.isTracking" class="mt-1 space-y-0.5">
-                                            <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
-                                                <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
-                                            </template>
-                                        </div>
-                                    </template>
-                                </td>
-                                <td class="text-center p-2" x-text="item.qty"></td>
-                                <td class="text-right p-2 font-medium" x-text="formatNumber(item.qty * item.price)">
-                                </td>
-                            </tr>
-                        </template>
-                    </tbody>
-                </table>
+                <hr class="border-dashed border-gray-400 my-2">
 
-
-                <!-- <hr class="border-dashed mb-3"> -->
-
-                <!-- Totals -->
-                <div class="space-y-1 text-sm">
+                <!-- 5. Product List Header -->
+                <div class="text-xs mb-1">
+                    <div class="flex ">
+                        <span class="w-1/3">SẢN PHẨM</span>
+                    </div>
                     <div class="flex justify-between">
-                        <span>Tổng tiền hàng:</span>
-                        <span x-text="formatNumber(getReceiptTotalPrice())"></span>
+                        <span class="w-1/3">MÃ HÀNG</span>
+                        <span class="w-1/3 text-right">VAT</span>
                     </div>
-                    <div class="flex justify-between font-bold text-base">
-                        <span>Tổng thanh toán:</span>
-                        <span x-text="formatNumber(getReceiptTotalPrice())"></span>
-                    </div>
-                    <div x-show="paymentMethod === 'cash' && cash > 0"
-                        class="flex justify-between text-xs text-gray-500">
-                        <span>Tiền khách đưa:</span>
-                        <span x-text="formatNumber(getReceiptCash())"></span>
-                    </div>
-                    <div x-show="paymentMethod === 'cash' && change > 0"
-                        class="flex justify-between text-xs text-gray-500">
-                        <span>Tiền thừa:</span>
-                        <span x-text="formatNumber(getReceiptChange())"></span>
+                    <div class="flex ">
+                        <span class="w-1/3">SỐ LƯỢNG</span>
+                        <span class="w-1/3 text-center">ĐƠN GIÁ</span>
+                        <span class="w-1/3 text-right">THÀNH TIỀN</span>
                     </div>
                 </div>
 
-                <div class="text-center mt-6 text-xs text-gray-500">
-                    <p class="italic">Cảm ơn và hẹn gặp lại!</p>
+                <hr class="border-double border-gray-600 my-1">
+
+                <!-- Products -->
+                <div class="space-y-2 mb-2">
+                    <template x-for="item in getReceiptItems()" :key="item.productId">
+                        <div class="text-xs">
+                            <!-- Row 1: Product Name -->
+                            <div class="font-medium uppercase" x-text="item.name"></div>
+
+                            <!-- Row 2: Barcode + VAT -->
+                            <div class="flex justify-between text-gray-600">
+                                <span x-text="item.barcodeMain || '—'"></span>
+                                <span x-show="item.tax > 0">VAT <span x-text="item.tax"></span>%</span>
+                                <span x-show="!item.tax || item.tax == 0"></span>
+                            </div>
+
+                            <!-- Row 3: Qty, Unit Price, Total -->
+                            <div class="flex">
+                                <span class="w-1/3" x-text="item.qty"></span>
+                                <span class="w-1/3 text-center" x-text="formatNumber(item.price)"></span>
+                                <span class="w-1/3 text-right font-medium"
+                                    x-text="formatNumber(item.qty * item.price)"></span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+
+                <!-- 6. Total Items Count -->
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="font-bold">SỐ LƯỢNG MẶT HÀNG:</span>
+                    <span class="font-bold" x-text="getReceiptTotalItemCount()"></span>
+                </div>
+
+                <!-- 7. Payment Method -->
+                <div class="text-xs mb-1">
+                    <div class="font-bold">PHƯƠNG THỨC THANH TOÁN:</div>
+                    <div class="flex justify-between">
+                        <span x-text="getPaymentMethodText()"></span>
+                        <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+                    </div>
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+
+                <!-- 8. Total -->
+                <div class="flex justify-between text-sm font-bold mb-1">
+                    <span>TỔNG THANH TOÁN:</span>
+                    <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+                </div>
+
+                <!-- Change (if cash payment) -->
+                <div x-show="paymentMethod === 'cash'" class="flex justify-between text-xs mb-1">
+                    <span>TIỀN THỐI LẠI:</span>
+                    <span x-text="formatNumber(getReceiptChange() > 0 ? getReceiptChange() : 0)"></span>
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+
+                <!-- 9. VAT Note -->
+                <div class="text-xs text-center font-bold mb-2">
+                    GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+
+                <!-- 10. Cashier Name -->
+                <div class="text-xs mb-1">
+                    <span class="font-bold">THU NGÂN:</span> <span x-text="cashierName"></span>
+                </div>
+
+                <!-- 11. Receipt No + DateTime -->
+                <div class="text-xs mb-2">
+                    <span class="font-bold">SỐ HĐ:</span> <span x-text="receiptNo"></span>
+                    <span class="ml-4" style="float: right;" x-text="receiptDate"></span>
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+
+                <!-- 12. Return Policy -->
+                <div class="text-xs text-center mb-3 leading-tight">
+                    VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH
+                    VỤ KHÁCH HÀNG
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+
+                <!-- 13. QR Code -->
+                <div class="text-center mb-3" x-show="receiptNo">
+                    <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent(receiptNo)"
+                        alt="QR Code" class="mx-auto w-20 h-20" />
+                    <p class="text-xs text-gray-500 mt-1">Quét mã để tra cứu</p>
+                </div>
+
+                <!-- 14. Thank You -->
+                <div class="text-center text-sm font-bold">
+                    Cảm ơn Quý Khách!
                 </div>
             </div>
 
