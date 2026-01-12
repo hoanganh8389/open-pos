@@ -17,9 +17,6 @@
 function initPosApp() {
   return {
     // Config
-    moneys: window.posTailwindConfig?.moneys || [
-      10000, 20000, 50000, 100000, 200000, 500000,
-    ],
     storeName: window.posTailwindConfig?.storeName || "POS",
     storeAddress: window.posTailwindConfig?.storeAddress || "",
     storePhone: window.posTailwindConfig?.storePhone || "",

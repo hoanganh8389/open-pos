@@ -1491,6 +1491,25 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <span class="w-1/3 text-right font-medium"
                                     x-text="formatNumber(item.qty * item.price)"></span>
                             </div>
+                        <!-- Lot Details for Tracking Products -->
+                            <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">
+                                <div class="mt-1 pl-2 border-l border-gray-300">
+                                    <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
+                                        <div class="text-xs text-gray-500 font-mono">
+                                            <span x-text="lot.barcode"></span>
+                                            <span x-show="lot.exp_date" class="ml-1">- HSD: <span x-text="lot.exp_date"></span></span>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                            <!-- Fallback: show lotBarcodes if lotDetails not available -->
+                            <template x-if="item.isTracking && (!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
+                                <div class="mt-1 pl-2 border-l border-gray-300">
+                                    <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
+                                        <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
+                                    </template>
+                                </div>
+                            </template>
                         </div>
                     </template>
                 </div>
