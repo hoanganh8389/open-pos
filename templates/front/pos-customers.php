@@ -13,7 +13,18 @@ tgs_pos_layout_header('POS Customers', 'customers');
 
 <div class="flex-1 overflow-y-auto p-6">
     <div class="flex items-center justify-between mb-4">
-        <h1 class="text-xl font-bold pos-accent">Quản lý khách hàng</h1>
+        <div class="flex items-center gap-3">
+            <!-- Mobile Menu Toggle Button -->
+            <button id="mobile-menu-toggle"
+                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
+                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+            <h1 class="text-xl font-bold pos-accent mb-0">Quản lý khách hàng</h1>
+        </div>
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về
             POS</a>
     </div>
@@ -33,20 +44,22 @@ tgs_pos_layout_header('POS Customers', 'customers');
             <input id="cus-address" class="border rounded-lg px-3 py-2" placeholder="Địa chỉ">
             <input id="cus-note" class="border rounded-lg px-3 py-2 md:col-span-2" placeholder="Ghi chú">
             <div class="md:col-span-2 flex gap-2">
-                <button id="cus-save-btn" class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm">Lưu</button>
-                <button id="cus-cancel-btn" class="border rounded-lg px-4 py-2 text-gray-700 text-sm">Hủy</button>
+                <button id="cus-save-btn"
+                    class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm w-full">Lưu</button>
+                <button id="cus-cancel-btn"
+                    class="border rounded-lg px-4 py-2 text-gray-700 text-sm w-full">Hủy</button>
             </div>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow overflow-hidden">
-        <table class="min-w-full text-sm">
+    <div class="bg-white rounded-xl shadow overflow-auto">
+        <table class="min-w-full text-sm overflow-x-scroll">
             <thead class="bg-gray-100">
                 <tr>
-                    <th class="px-3 py-2 text-left">Tên</th>
-                    <th class="px-3 py-2 text-left">SĐT</th>
-                    <th class="px-3 py-2 text-left">Email</th>
-                    <th class="px-3 py-2 text-left">Địa chỉ</th>
+                    <th class="px-3 py-2 text-left whitespace-nowrap">Tên</th>
+                    <th class="px-3 py-2 text-left whitespace-nowrap">SĐT</th>
+                    <th class="px-3 py-2 text-left whitespace-nowrap">Email</th>
+                    <th class="px-3 py-2 text-left whitespace-nowrap">Địa chỉ</th>
                 </tr>
             </thead>
             <tbody id="cus-table"></tbody>
@@ -54,6 +67,51 @@ tgs_pos_layout_header('POS Customers', 'customers');
         <div id="cus-empty" class="text-center text-gray-400 py-4 hidden">Không có dữ liệu</div>
     </div>
 </div>
+
+<style>
+    /* Mobile Menu Overlay */
+    .mobile-menu-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+    }
+
+    .mobile-menu-overlay.active {
+        display: block;
+    }
+
+    /* Mobile sidebar styles */
+    @media (max-width: 1024px) {
+        .sidebar-panel {
+            position: fixed !important;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 50;
+        }
+
+        .sidebar-panel.open {
+            transform: translateX(0);
+        }
+
+        #mobile-menu-toggle {
+            display: flex !important;
+        }
+    }
+
+    @media (min-width: 1025px) {
+        #mobile-menu-toggle {
+            display: none !important;
+        }
+    }
+</style>
+
+<!-- Mobile Menu Overlay -->
+<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 </div>
 
 <script>
@@ -70,10 +128,10 @@ tgs_pos_layout_header('POS Customers', 'customers');
         results.forEach(r => {
             const tr = document.createElement('tr');
             tr.className = 'border-b hover:bg-gray-50';
-            tr.innerHTML = `<td class="px-3 py-2 font-medium">${r.name || ''}</td>
-                                <td class="px-3 py-2">${r.phone || ''}</td>
-                                <td class="px-3 py-2">${r.email || ''}</td>
-                                <td class="px-3 py-2">${r.address || ''}</td>`;
+            tr.innerHTML = `<td class="px-3 py-2 font-medium whitespace-nowrap">${r.name || ''}</td>
+                                <td class="px-3 py-2 whitespace-nowrap">${r.phone || ''}</td>
+                                <td class="px-3 py-2 whitespace-nowrap">${r.email || ''}</td>
+                                <td class="px-3 py-2 whitespace-nowrap">${r.address || ''}</td>`;
             tbody.appendChild(tr);
         });
     }
@@ -133,8 +191,26 @@ tgs_pos_layout_header('POS Customers', 'customers');
 
     document.getElementById('cus-search-btn').onclick = searchCustomers;
     document.getElementById('cus-search').onkeydown = (e) => { if (e.key === 'Enter') searchCustomers(); };
-    document.getElementById('cus-new-btn').onclick = () => { toggleForm(true); };
+    document.getElementById('cus-new-btn').onclick = () => {
+        const form = document.getElementById('cus-form');
+        form.classList.toggle('hidden');
+    };
     document.getElementById('cus-cancel-btn').onclick = () => { toggleForm(false); };
     document.getElementById('cus-save-btn').onclick = saveCustomer;
+
+    // Mobile menu functions
+    function toggleMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('active');
+    }
+
+    function closeMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
 </script>
 <?php tgs_pos_layout_footer(); ?>

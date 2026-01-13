@@ -1,0 +1,181 @@
+<?php
+/**
+ * POS Receipt Template - Reusable receipt layout
+ * Used by: pos-layout-tailwind.php (Receipt Modal) and pos-orders.php (Order Detail)
+ * 
+ * This template uses Alpine.js bindings for dynamic data
+ */
+if (!defined('ABSPATH'))
+    exit;
+?>
+
+<div id="receipt-content" class="p-6 text-sm font-mono" style="font-family: 'Courier New', monospace;">
+
+    <!-- 1. Logo -->
+    <div class="text-center mb-2">
+        <img :src="storeLogo || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.png'); ?>'" alt="Logo"
+            class="mx-auto h-12 mb-2" onerror="this.style.display='none'" style="object-fit" />
+    </div>
+
+    <!-- 2. Store Name -->
+    <div class="text-center">
+        <h2 class="text-base font-bold uppercase mb-0" x-text="storeName"></h2>
+    </div>
+
+    <!-- 3. Phone & Website -->
+    <div class="text-center text-xs mb-1" x-show="storePhone || storeWebsite">
+        <p class="mb-1">
+            <span x-text="storePhone"></span>
+            <span x-show="storePhone && storeWebsite"> - </span>
+            <span x-text="storeWebsite"></span>
+        </p>
+    </div>
+
+    <!-- 4. Opening Hours -->
+    <div class="text-center text-xs mb-3" x-show="storeHours">
+        <p>Giờ mở cửa: <span x-text="storeHours"></span></p>
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+
+
+
+
+    <!-- 5. Product List Header -->
+    <div class="text-xs mb-1">
+        <div class="flex ">
+            <span class="w-1/3">SẢN PHẨM</span>
+        </div>
+        <div class="flex justify-between">
+            <span class="w-1/3">MÃ HÀNG</span>
+            <span class="w-1/3 text-right">VAT</span>
+        </div>
+        <div class="flex ">
+            <span class="w-1/3">SỐ LƯỢNG</span>
+            <span class="w-1/3 text-center">ĐƠN GIÁ</span>
+            <span class="w-1/3 text-right">THÀNH TIỀN</span>
+        </div>
+    </div>
+
+    <hr class="border-double border-gray-600 my-1">
+
+    <!-- Products -->
+    <div class="space-y-2 mb-2">
+        <template x-for="item in getReceiptItems()" :key="item.productId">
+            <div class="text-xs">
+                <!-- Row 1: Product Name -->
+                <div class="font-medium uppercase" x-text="item.name"></div>
+
+                <!-- Row 2: Barcode + VAT -->
+                <div class="flex justify-between text-gray-600">
+                    <span x-text="item.barcodeMain || '—'"></span>
+                    <span x-show="item.tax > 0">VAT <span x-text="item.tax"></span>%</span>
+                    <span x-show="!item.tax || item.tax == 0"></span>
+                </div>
+
+                <!-- Row 3: Qty, Unit Price, Total -->
+                <div class="flex">
+                    <span class="w-1/3" x-text="item.qty"></span>
+                    <span class="w-1/3 text-center" x-text="formatNumber(item.qty * item.price)"></span>
+                    <span class="w-1/3 text-right font-medium"
+                        x-text="formatNumber(Math.round(item.qty * item.price * (1 + (item.tax || 0) / 100)))"></span>
+                </div>
+                <!-- Lot Details for Tracking Products -->
+                <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">
+                    <div class="mt-1 pl-2 border-l border-gray-300">
+                        <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
+                            <div class="text-xs text-gray-500 font-mono">
+                                <span x-text="lot.barcode"></span>
+                                <span x-show="lot.exp_date" class="ml-1">- HSD: <span
+                                        x-text="lot.exp_date"></span></span>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+                <!-- Fallback: show lotBarcodes if lotDetails not available -->
+                <template
+                    x-if="item.isTracking && (!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
+                    <div class="mt-1 pl-2 border-l border-gray-300">
+                        <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
+                            <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+        </template>
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+    <!-- 6. Total Items Count -->
+    <div class="flex justify-between text-xs mb-1">
+        <span class="font-bold">SỐ LƯỢNG MẶT HÀNG:</span>
+        <span class="font-bold" x-text="getReceiptTotalItemCount()"></span>
+    </div>
+
+    <!-- 7. Payment Method -->
+    <div class="text-xs mb-1">
+        <div class="font-bold">PHƯƠNG THỨC THANH TOÁN:</div>
+        <div class="flex justify-between">
+            <span x-text="getPaymentMethodText()"></span>
+            <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+        </div>
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+    <!-- 8. Total -->
+    <div class="flex justify-between text-sm font-bold mb-1">
+        <span>TỔNG THANH TOÁN:</span>
+        <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+    </div>
+
+    <!-- Change (if cash payment) -->
+    <div x-show="paymentMethod === 'cash'" class="flex justify-between text-xs mb-1">
+        <span>TIỀN THỐI LẠI:</span>
+        <span x-text="formatNumber(getReceiptChange() > 0 ? getReceiptChange() : 0)"></span>
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+    <!-- 9. VAT Note -->
+    <div class="text-xs text-center font-bold mb-2">
+        GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+    <!-- 10. Cashier Name -->
+    <div class="text-xs mb-1">
+        <span class="font-bold">THU NGÂN:</span> <span x-text="cashierName"></span>
+    </div>
+
+    <!-- 11. Receipt No + DateTime -->
+    <div class="text-xs mb-2">
+        <span class="font-bold">SỐ HĐ:</span> <span x-text="receiptNo"></span>
+        <span class="ml-4" style="float: right;" x-text="receiptDate"></span>
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+    <!-- 12. Return Policy -->
+    <div class="text-xs text-center mb-3 leading-tight">
+        VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH
+        VỤ KHÁCH HÀNG
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+    <!-- 13. Thank You -->
+    <div class="text-center text-sm font-bold">
+        Cảm ơn Quý Khách!
+    </div>
+
+    <!-- 14. QR Code -->
+    <!-- <div class="text-center mb-3" x-show="receiptNo">
+        <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent(receiptNo)"
+            alt="QR Code" class="mx-auto w-20 h-20" />
+        <p class="text-xs text-gray-500 mt-1">Quét mã để tra cứu</p>
+    </div> -->
+</div>

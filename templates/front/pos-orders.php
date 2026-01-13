@@ -13,7 +13,18 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
 <div class="flex-1 overflow-y-auto p-6">
     <div class="flex items-center justify-between mb-4">
-        <h1 class="text-xl font-bold pos-accent">Đơn POS gần đây</h1>
+        <div class="flex items-center gap-3">
+            <!-- Mobile Menu Toggle Button -->
+            <button id="mobile-menu-toggle"
+                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
+                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+            <h1 class="text-xl font-bold pos-accent mb-0">Đơn POS gần đây</h1>
+        </div>
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về
             POS</a>
     </div>
@@ -65,18 +76,85 @@ tgs_pos_layout_header('POS Orders', 'orders');
 </div>
 </div>
 
-<!-- Order Detail Modal -->
-<div id="order-detail-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+<!-- Order Detail Modal with Alpine.js -->
+<div id="order-detail-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden" x-data="{
+        // Store info
+        storeName: '<?php echo esc_js(get_bloginfo('name')); ?>',
+        storeLogo: '<?php echo esc_js(get_option('tgs_shop_logo', '')); ?>',
+        storePhone: '<?php echo esc_js(get_option('tgs_shop_phone', '')); ?>',
+        storeWebsite: '<?php echo esc_js(get_option('tgs_shop_website', '')); ?>',
+        storeHours: '<?php echo esc_js(get_option('tgs_shop_hours', '')); ?>',
+        
+        // Order data
+        receiptNo: '',
+        receiptDate: '',
+        cashierName: '',
+        paymentMethod: 'cash',
+        cashAmount: 0,
+        orderItems: [],
+        
+        // Helper methods required by pos-receipt-template.php
+        formatNumber(num) {
+            return Number(num || 0).toLocaleString('vi-VN');
+        },
+        
+        getReceiptItems() {
+            return this.orderItems.map(item => ({
+                productId: item.id || item.local_product_name_id,
+                name: item.name,
+                qty: item.qty,
+                price: item.price,
+                tax: item.tax || 0,
+                barcodeMain: item.barcode_main || '',
+                isTracking: item.lot_details && item.lot_details.length > 0,
+                lotDetails: item.lot_details || [],
+                lotBarcodes: item.lot_barcodes || []
+            }));
+        },
+        
+        getReceiptTotalItemCount() {
+            return this.orderItems.reduce((sum, item) => sum + (item.qty || 0), 0);
+        },
+        
+        getReceiptTotalWithTax() {
+            return this.orderItems.reduce((sum, item) => {
+                const qty = item.qty || 0;
+                const price = item.price || 0;
+                const tax = item.tax || 0;
+                return sum + Math.round(qty * price * (1 + tax / 100));
+            }, 0);
+        },
+        
+        getPaymentMethodText() {
+            const methods = { 'cash': 'Tiền mặt', 'transfer': 'Chuyển khoản', 'qr': 'QR Code' };
+            return methods[this.paymentMethod] || 'Tiền mặt';
+        },
+        
+        getReceiptChange() {
+            return this.cashAmount - this.getReceiptTotalWithTax();
+        },
+        
+        // Load order data
+        loadOrder(order) {
+            this.receiptNo = order.code || '';
+            this.receiptDate = order.created_at || '';
+            this.cashierName = order.cashier_name || '';
+            this.paymentMethod = order.payment_method || 'cash';
+            this.orderItems = order.items || [];
+        }
+    }">
     <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeOrderDetail()"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-sm max-h-[85vh] overflow-hidden flex flex-col">
+    <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
         <div id="order-detail-content" class="p-6 text-sm overflow-y-auto flex-1">
             <!-- Loading -->
             <div id="order-detail-loading" class="text-center text-gray-500 py-8">
                 <div class="spinner mx-auto mb-2"></div>
                 <span>Đang tải chi tiết...</span>
             </div>
-            <!-- Content will be injected here -->
-            <div id="order-detail-body" class="hidden"></div>
+            <!-- Receipt Content - using shared template -->
+            <div id="order-detail-body" class="hidden">
+                <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
+            </div>
         </div>
 
         <div class="p-4 bg-gray-50 border-t flex gap-3">
@@ -118,7 +196,50 @@ tgs_pos_layout_header('POS Orders', 'orders');
             transform: rotate(360deg);
         }
     }
+
+    /* Mobile Menu Overlay */
+    .mobile-menu-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+    }
+
+    .mobile-menu-overlay.active {
+        display: block;
+    }
+
+    /* Mobile sidebar styles */
+    @media (max-width: 1024px) {
+        .sidebar-panel {
+            position: fixed !important;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 50;
+        }
+
+        .sidebar-panel.open {
+            transform: translateX(0);
+        }
+
+        #mobile-menu-toggle {
+            display: flex !important;
+        }
+    }
+
+    @media (min-width: 1025px) {
+        #mobile-menu-toggle {
+            display: none !important;
+        }
+    }
 </style>
+
+<!-- Mobile Menu Overlay -->
+<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <script>
     const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
@@ -172,7 +293,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 
     function viewOrderDetail(orderId) {
-        document.getElementById('order-detail-modal').classList.remove('hidden');
+        const modal = document.getElementById('order-detail-modal');
+        modal.classList.remove('hidden');
         document.getElementById('order-detail-loading').classList.remove('hidden');
         document.getElementById('order-detail-body').classList.add('hidden');
 
@@ -186,92 +308,21 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
             if (data.success && data.data) {
                 currentOrderDetail = data.data;
-                renderOrderDetail(data.data);
+
+                // Get Alpine.js component and load order data
+                const alpineComponent = Alpine.$data(modal);
+                if (alpineComponent && alpineComponent.loadOrder) {
+                    alpineComponent.loadOrder(data.data);
+                }
+
                 document.getElementById('order-detail-body').classList.remove('hidden');
             } else {
-                document.getElementById('order-detail-body').innerHTML = '<p class="text-center text-red-500 py-4">Không tải được chi tiết đơn hàng</p>';
-                document.getElementById('order-detail-body').classList.remove('hidden');
+                alert('Không tải được chi tiết đơn hàng');
             }
         }).catch(() => {
             document.getElementById('order-detail-loading').classList.add('hidden');
-            document.getElementById('order-detail-body').innerHTML = '<p class="text-center text-red-500 py-4">Lỗi kết nối</p>';
-            document.getElementById('order-detail-body').classList.remove('hidden');
+            alert('Lỗi kết nối');
         });
-    }
-
-    function renderOrderDetail(order) {
-        const receiptNo = order.code || '';
-        const receiptDate = order.created_at || '';
-        const customerName = order.customer_name || 'Khách lẻ';
-        const customerPhone = order.customer_phone || '';
-        const items = order.items || [];
-        const total = order.total || 0;
-
-        let itemsHtml = '';
-        items.forEach(item => {
-            let lotDetailsHtml = '';
-            if (item.lot_details && item.lot_details.length > 0) {
-                item.lot_details.forEach(lot => {
-                    lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ''}${lot.exp_date ? ' - HSD: ' + lot.exp_date : ''}</div>`;
-                });
-            } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
-                item.lot_barcodes.forEach(code => {
-                    lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${code}</div>`;
-                });
-            }
-
-            itemsHtml += `<tr class="border-b border-dashed">
-                    <td class="p-2">
-                        <div class="font-medium">${item.name || ''}</div>
-                        ${lotDetailsHtml ? '<div class="mt-1 space-y-0.5">' + lotDetailsHtml + '</div>' : ''}
-                    </td>
-                    <td class="text-center p-2">${item.qty || 0}</td>
-                    <td class="text-right p-2 font-medium">${formatNumber((item.qty || 0) * (item.price || 0))}</td>
-                </tr>`;
-        });
-
-        const qrUrl = `https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=${encodeURIComponent(receiptNo)}`;
-
-        document.getElementById('order-detail-body').innerHTML = `
-                <div class="text-center mb-4">
-                    <h3 class="text-lg font-bold">HÓA ĐƠN BÁN HÀNG</h3>
-                    <p class="text-xs text-gray-500">Số HĐ: ${receiptNo}</p>
-                    <p class="text-xs text-gray-500">${receiptDate}</p>
-                    <div class="mt-3">
-                        <img src="${qrUrl}" alt="QR Code" class="mx-auto w-24 h-24" />
-                        <p class="text-xs text-gray-400 mt-1">Quét mã để tra cứu</p>
-                    </div>
-                </div>
-
-                <div class="mb-4 text-xs">
-                    <p>Khách hàng: ${customerName}</p>
-                    ${customerPhone ? '<p>SĐT: ' + customerPhone + '</p>' : ''}
-                </div>
-
-                <hr class="border-dashed m-0">
-
-                <table class="w-full text-xs mb-3">
-                    <thead>
-                        <tr class="border-b">
-                            <th class="text-left py-2">Đơn giá</th>
-                            <th class="text-center py-2">SL</th>
-                            <th class="text-right py-2">Thành tiền</th>
-                        </tr>
-                    </thead>
-                    <tbody>${itemsHtml}</tbody>
-                </table>
-
-                <div class="space-y-1 text-sm">
-                    <div class="flex justify-between font-bold text-base">
-                        <span>Tổng thanh toán:</span>
-                        <span>${formatNumber(total)}</span>
-                    </div>
-                </div>
-
-                <div class="text-center mt-6 text-xs text-gray-500">
-                    <p class="italic">Cảm ơn và hẹn gặp lại!</p>
-                </div>
-            `;
     }
 
     function closeOrderDetail() {
@@ -289,47 +340,16 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <html>
                 <head>
                     <title>${currentOrderDetail.code || 'Hóa đơn'}</title>
+                    <link href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>" rel="stylesheet">
                     <style>
-                        * { margin: 0; padding: 0; box-sizing: border-box; }
                         body { 
-                            font-family: 'Segoe UI', Arial, sans-serif; 
+                            font-family: 'Courier New', monospace; 
                             padding: 15px; 
                             font-size: 12px;
                             max-width: 80mm;
                             margin: 0 auto;
                         }
-                        table { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
-                        th { text-align: left; padding: 6px 4px; border-bottom: 1px solid #333; }
-                        td { padding: 6px 4px; vertical-align: top; }
-                        .text-center { text-align: center; }
-                        .text-right { text-align: right; }
-                        .text-left { text-align: left; }
-                        .font-bold { font-weight: bold; }
-                        .font-medium { font-weight: 500; }
-                        .text-lg { font-size: 16px; }
-                        .text-xs { font-size: 10px; }
-                        .text-sm { font-size: 11px; }
-                        .text-gray-500 { color: #666; }
-                        .text-gray-400 { color: #999; }
-                        .mb-4 { margin-bottom: 16px; }
-                        .mb-3 { margin-bottom: 12px; }
-                        .mt-6 { margin-top: 24px; }
-                        .mt-3 { margin-top: 12px; }
-                        .mt-1 { margin-top: 4px; }
-                        .p-2 { padding: 8px; }
-                        hr { border: none; border-top: 1px dashed #ccc; margin: 8px 0; }
-                        .border-b { border-bottom: 1px solid #eee; }
-                        .border-dashed { border-style: dashed !important; }
-                        img { max-width: 100px; height: auto; display: block; margin: 0 auto; }
-                        .space-y-1 > * + * { margin-top: 4px; }
-                        .space-y-0\\.5 > * + * { margin-top: 2px; }
-                        .flex { display: flex; }
-                        .justify-between { justify-content: space-between; }
-                        .italic { font-style: italic; }
-                        .font-mono { font-family: 'Courier New', monospace; font-size: 9px; }
-                        @media print {
-                            body { padding: 0; }
-                        }
+                        @media print { body { padding: 0; } }
                     </style>
                 </head>
                 <body>
@@ -344,5 +364,20 @@ tgs_pos_layout_header('POS Orders', 'orders');
     document.getElementById('order-refresh').onclick = loadOrders;
     document.getElementById('order-filter').onchange = (e) => { filter = e.target.value; renderOrders(); };
     loadOrders();
+
+    // Mobile menu functions
+    function toggleMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('active');
+    }
+
+    function closeMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
 </script>
 <?php tgs_pos_layout_footer(); ?>

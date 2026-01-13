@@ -485,7 +485,7 @@ class TGS_POS_Ajax_Order
 
         // Lấy các item của ledger (từ phiếu xuất hàng ngầm)
         $items = $wpdb->get_results($wpdb->prepare(
-            "SELECT li.*, pn.local_product_name AS product_name
+            "SELECT li.*, pn.local_product_name AS product_name, pn.local_product_barcode_main AS barcode_main, pn.local_product_tax AS tax
              FROM $item_table li
              LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
              WHERE li.local_ledger_id = %d AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
@@ -537,11 +537,22 @@ class TGS_POS_Ajax_Order
                 'name' => $item['product_name'] ?? $item['local_product_name'] ?? 'Sản phẩm',
                 'qty' => intval($item['quantity'] ?? 1),
                 'price' => floatval($item['price'] ?? 0),
+                'tax' => floatval($item['tax'] ?? 0),
+                'barcode_main' => $item['barcode_main'] ?? '',
                 'lot_barcodes' => $lot_barcodes,
                 'lot_details' => $lot_details,
                 'sku' => $item_meta['sku'] ?? '',
                 'unit' => $item_meta['unit'] ?? '',
             ];
+        }
+
+        // Lấy tên thu ngân từ user_id của order
+        $cashier_name = '';
+        if (!empty($order->user_id)) {
+            $user = get_userdata(intval($order->user_id));
+            if ($user) {
+                $cashier_name = $user->display_name ?: $user->user_login;
+            }
         }
 
         wp_send_json_success([
@@ -552,7 +563,9 @@ class TGS_POS_Ajax_Order
             'total' => floatval($order->local_ledger_total_amount ?? 0),
             'created_at' => $order->created_at ?? '',
             'items' => $result_items,
-            'sale_ledger_id' => $items_ledger_id, // Debug: ID của ledger chứa items
+            'cashier_name' => $cashier_name,
+            'payment_method' => 'cash', // Default, có thể lấy từ meta nếu cần
+            'sale_ledger_id' => $items_ledger_id,
         ]);
     }
 
@@ -628,7 +641,7 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * Lưu cài đặt hóa đơn (phone, website, hours, logo)
+     * Lưu cài đặt hóa đơn (phone, website, hours, logo) và ngân hàng
      */
     public static function save_receipt_settings()
     {
@@ -646,19 +659,27 @@ class TGS_POS_Ajax_Order
         $store_website = sanitize_text_field($_POST['store_website'] ?? '');
         $store_hours = sanitize_text_field($_POST['store_hours'] ?? '');
         $store_logo = esc_url_raw($_POST['store_logo'] ?? '');
+        $bank_id = sanitize_text_field($_POST['bank_id'] ?? '');
+        $bank_account_no = sanitize_text_field($_POST['bank_account_no'] ?? '');
+        $bank_account_name = sanitize_text_field($_POST['bank_account_name'] ?? '');
 
-        // Lưu vào WordPress options
         update_option('tgs_shop_phone', $store_phone);
         update_option('tgs_shop_website', $store_website);
         update_option('tgs_shop_hours', $store_hours);
         update_option('tgs_shop_logo', $store_logo);
+        update_option('tgs_bank_id', $bank_id);
+        update_option('tgs_bank_account_no', $bank_account_no);
+        update_option('tgs_bank_account_name', $bank_account_name);
 
         wp_send_json_success([
             'message' => 'Đã lưu cấu hình thành công',
             'store_phone' => $store_phone,
             'store_website' => $store_website,
             'store_hours' => $store_hours,
-            'store_logo' => $store_logo
+            'store_logo' => $store_logo,
+            'bank_id' => $bank_id,
+            'bank_account_no' => $bank_account_no,
+            'bank_account_name' => $bank_account_name
         ]);
     }
 }

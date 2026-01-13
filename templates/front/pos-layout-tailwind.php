@@ -24,9 +24,15 @@ $pos_table = $wpdb->prefix . "tmd_pos";
 $general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
 $generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
 
-// Get bank settings
-$bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
-$bank_settings = !empty($bank_data->tmd_option_value) ? json_decode($bank_data->tmd_option_value) : null;
+// Get bank settings from WordPress options
+$bank_id = get_option('tgs_bank_id', '');
+$bank_account_no = get_option('tgs_bank_account_no', '');
+$bank_account_name = get_option('tgs_bank_account_name', '');
+$bank_settings = ($bank_id && $bank_account_no) ? (object) [
+    'bank_id' => $bank_id,
+    'account_no' => $bank_account_no,
+    'account_name' => $bank_account_name
+] : null;
 
 // Get current user
 $current_user = wp_get_current_user();
@@ -65,7 +71,6 @@ $store_logo = get_option('tgs_shop_logo', '');
     <script>
         window.posTailwindConfig = {
             ajaxUrl: '<?php echo admin_url('admin-ajax.php'); ?>',
-            moneys: [10000, 20000, 50000, 100000, 200000, 500000],
             nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
             tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
             storeName: '<?php echo esc_js($store_name); ?>',
@@ -184,17 +189,6 @@ $store_logo = get_option('tgs_shop_logo', '');
                             d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364 6.364l-1.414-1.414M7.05 7.05L5.636 5.636m12.728 0l-1.414 1.414M7.05 16.95l-1.414 1.414M12 8a4 4 0 100 8 4 4 0 000-8z" />
                     </svg>
                 </a>
-                <a href="<?php echo admin_url('admin.php?page=bizgpt-tmd-pos'); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-cyan-200 hover:bg-cyan-500 rounded-xl transition-colors"
-                    title="Cài đặt">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                    </svg>
-                </a>
             </nav>
 
             <!-- User -->
@@ -215,9 +209,9 @@ $store_logo = get_option('tgs_shop_logo', '');
         <div class="flex-grow flex flex-col h-full">
 
             <!-- Top Bar: Search + Order Tabs -->
-            <div class="top-bar flex items-center bg-white px-4 py-2 gap-3 ">
+            <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5">
 
-                <div class="flex flex-row gap-3 w-full">
+                <div class="flex flex-row gap-1.5 w-full">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -386,7 +380,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div class="flex items-center gap-1">
                                     <!-- Reset to all categories button -->
                                     <button x-show="selectedCategoryId !== 0 && selectedCategoryId !== null"
-                                        class="category-mobile-btn reset items-center justify-center w-6 h-6 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
+                                        class="category-mobile-btn reset items-center justify-center w-10 h-10 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
                                         x-on:click="selectCategoryFromModal(0)" title="Quay về tất cả danh mục">
                                         <svg fill="#6b7280" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg"
                                             xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229"
@@ -404,7 +398,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         </svg>
                                     </button>
                                     <button
-                                        class="category-mobile-btn items-center gap-2 px-1 py-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
+                                        class="category-mobile-btn items-center gap-1.5 px-2 py-1 h-10 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
                                         x-on:click="showCategoryModal = true">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                             viewBox="0 0 24 24" stroke="currentColor">
@@ -487,9 +481,9 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
             <div class="scanner-mobile-only hidden absolute z-10">
                 <button type="button"
-                    class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
+                    class="w-16 h-16 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
                     x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
@@ -632,10 +626,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         <div x-show="item.isTracking" class="mt-2">
                                             <!-- Lot barcodes list -->
                                             <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
-                                            <div class="space-y-1 max-h-40 overflow-y-auto">
+                                            <div class="space-y-1 max-h-60 overflow-y-auto">
                                                 <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                                     <div
-                                                        class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
+                                                        class="flex items-center justify-between bg-white rounded border border-gray-200 p-2">
                                                         <span class="text-xs font-mono text-gray-700" x-text="code"></span>
                                                         <button class="text-red-500 hover:text-red-700 text-xs"
                                                             x-on:click="removeLot(item, code)">Xóa</button>
@@ -797,8 +791,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     x
                                                     <span class="text-cyan-600 font-semibold"
                                                         x-text="formatPrice(item.price)"></span>
-                                                    <span x-show="item.tax > 0" class="ml-1 float-right">(VAT <span
-                                                            x-text="item.tax"></span>%)</span>
+                                                    <span x-show="item.tax > 0" class="ml-1 float-right">VAT <span
+                                                            x-text="item.tax"></span>%</span>
                                                 <p class="text-xs text-gray-500 mb-0">
                                                     <span class="text-sm font-bold text-gray-800"
                                                         x-text="formatPrice(item.lotBarcodes.length * item.price)"></span>
@@ -828,6 +822,28 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <button x-on:click="paymentMethod = 'card'"
                                     :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                     class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                            </div>
+                            <!-- QR Preview when transfer selected -->
+                            <div x-show="paymentMethod === 'transfer' && bankInfo" x-cloak
+                                class="mt-3 bg-white rounded-lg border border-cyan-200 p-3 shadow-sm">
+                                <div class="text-center">
+                                    <p class="text-xs text-gray-500 mb-2">Quét mã để thanh toán</p>
+                                    <img :src="'https://img.vietqr.io/image/' + bankInfo?.bankId + '-' + bankInfo?.accountNo + '-compact2.png?amount=' + Math.round(getTotalWithTax()) + '&addInfo=' + encodeURIComponent('Thanh toan') + '&accountName=' + encodeURIComponent(bankInfo?.accountName || '')"
+                                        alt="QR Code" class="mx-auto w-36 h-36 object-contain rounded-lg" />
+                                    <div class="text-xs text-gray-600 mt-2 space-y-0.5">
+                                        <p class="mb-1"><span class="font-medium p-1"
+                                                x-text="bankInfo?.bankId?.toUpperCase()"></span> -
+                                            <span class="font-medium mb-1" x-text="bankInfo?.accountNo"></span>
+                                        </p>
+                                        <p class="text-gray-500 mb-1" x-text="bankInfo?.accountName"></p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div x-show="paymentMethod === 'transfer' && !bankInfo" x-cloak
+                                class="mt-3 bg-yellow-50 rounded-lg border border-yellow-200 p-3 text-center">
+                                <p class="text-xs text-yellow-700">⚠️ Chưa cấu hình tài khoản ngân hàng</p>
+                                <a href="<?php echo esc_url(home_url('pos-settings')); ?>"
+                                    class="text-xs text-cyan-600 hover:underline">Vào cài đặt để thêm</a>
                             </div>
                         </div>
 
@@ -1119,7 +1135,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <div class="space-y-1 max-h-40 overflow-y-auto">
                                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                             <div
-                                                class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-1">
+                                                class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-2">
                                                 <span class="text-xs font-mono text-gray-700" x-text="code"></span>
                                                 <button class="text-red-500 hover:text-red-700 text-xs"
                                                     x-on:click="removeLot(item, code)">Xóa</button>
@@ -1237,7 +1253,7 @@ $store_logo = get_option('tgs_shop_logo', '');
     <!-- Close Tab Confirmation Modal -->
     <div x-show="showCloseTabModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelCloseTab()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-sm p-6 text-center">
+        <div class="relative bg-white rounded-2xl w-full max-w-lg p-6 text-center">
             <div class="w-16 h-16 mx-auto mb-4 bg-yellow-100 rounded-full flex items-center justify-center">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-yellow-500" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
@@ -1251,9 +1267,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                 mất.</p>
             <div class="flex gap-3">
                 <button x-on:click="cancelCloseTab()"
-                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                    class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmCloseTab()"
-                    class="flex-1 py-3 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600">Đóng</button>
+                    class="flex-1 py-3 h-12 bg-red-500 rounded-xl text-sm font-medium text-white hover:bg-red-600">Đóng</button>
             </div>
         </div>
     </div>
@@ -1422,175 +1438,10 @@ $store_logo = get_option('tgs_shop_logo', '');
     <!-- Receipt Modal -->
     <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-sm overflow-hiddenmax-h-[90vh] overflow-y-auto">
-            <div id="receipt-content" class="p-4 text-sm font-mono" style="font-family: 'Courier New', monospace;">
+        <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hiddenmax-h-[90vh] overflow-y-auto">
+            <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
 
-                <!-- 1. Logo -->
-                <div class="text-center mb-2">
-                    <img :src="storeLogo || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.png'); ?>'"
-                        alt="Logo" class="mx-auto h-12 mb-2" onerror="this.style.display='none'" />
-                </div>
-
-                <!-- 2. Store Name -->
-                <div class="text-center">
-                    <h2 class="text-base font-bold uppercase mb-0" x-text="storeName"></h2>
-                </div>
-
-                <!-- 3. Phone & Website -->
-                <div class="text-center text-xs mb-1" x-show="storePhone || storeWebsite">
-                    <p class="mb-1">
-                        <span x-text="storePhone"></span>
-                        <span x-show="storePhone && storeWebsite"> - </span>
-                        <span x-text="storeWebsite"></span>
-                    </p>
-                </div>
-
-                <!-- 4. Opening Hours -->
-                <div class="text-center text-xs mb-3" x-show="storeHours">
-                    <p>Giờ mở cửa: <span x-text="storeHours"></span></p>
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 5. Product List Header -->
-                <div class="text-xs mb-1">
-                    <div class="flex ">
-                        <span class="w-1/3">SẢN PHẨM</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="w-1/3">MÃ HÀNG</span>
-                        <span class="w-1/3 text-right">VAT</span>
-                    </div>
-                    <div class="flex ">
-                        <span class="w-1/3">SỐ LƯỢNG</span>
-                        <span class="w-1/3 text-center">ĐƠN GIÁ</span>
-                        <span class="w-1/3 text-right">THÀNH TIỀN</span>
-                    </div>
-                </div>
-
-                <hr class="border-double border-gray-600 my-1">
-
-                <!-- Products -->
-                <div class="space-y-2 mb-2">
-                    <template x-for="item in getReceiptItems()" :key="item.productId">
-                        <div class="text-xs">
-                            <!-- Row 1: Product Name -->
-                            <div class="font-medium uppercase" x-text="item.name"></div>
-
-                            <!-- Row 2: Barcode + VAT -->
-                            <div class="flex justify-between text-gray-600">
-                                <span x-text="item.barcodeMain || '—'"></span>
-                                <span x-show="item.tax > 0">VAT <span x-text="item.tax"></span>%</span>
-                                <span x-show="!item.tax || item.tax == 0"></span>
-                            </div>
-
-                            <!-- Row 3: Qty, Unit Price, Total -->
-                            <div class="flex">
-                                <span class="w-1/3" x-text="item.qty"></span>
-                                <span class="w-1/3 text-center" x-text="formatNumber(item.qty * item.price)"></span>
-                                <span class="w-1/3 text-right font-medium"
-                                    x-text="formatNumber(Math.round(item.qty * item.price * (1 + (item.tax || 0) / 100)))"></span>
-                            </div>
-                            <!-- Lot Details for Tracking Products -->
-                            <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">
-                                <div class="mt-1 pl-2 border-l border-gray-300">
-                                    <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
-                                        <div class="text-xs text-gray-500 font-mono">
-                                            <span x-text="lot.barcode"></span>
-                                            <span x-show="lot.exp_date" class="ml-1">- HSD: <span
-                                                    x-text="lot.exp_date"></span></span>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-                            <!-- Fallback: show lotBarcodes if lotDetails not available -->
-                            <template
-                                x-if="item.isTracking && (!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
-                                <div class="mt-1 pl-2 border-l border-gray-300">
-                                    <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
-                                        <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
-                                    </template>
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 6. Total Items Count -->
-                <div class="flex justify-between text-xs mb-1">
-                    <span class="font-bold">SỐ LƯỢNG MẶT HÀNG:</span>
-                    <span class="font-bold" x-text="getReceiptTotalItemCount()"></span>
-                </div>
-
-                <!-- 7. Payment Method -->
-                <div class="text-xs mb-1">
-                    <div class="font-bold">PHƯƠNG THỨC THANH TOÁN:</div>
-                    <div class="flex justify-between">
-                        <span x-text="getPaymentMethodText()"></span>
-                        <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
-                    </div>
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 8. Total -->
-                <div class="flex justify-between text-sm font-bold mb-1">
-                    <span>TỔNG THANH TOÁN:</span>
-                    <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
-                </div>
-
-                <!-- Change (if cash payment) -->
-                <div x-show="paymentMethod === 'cash'" class="flex justify-between text-xs mb-1">
-                    <span>TIỀN THỐI LẠI:</span>
-                    <span x-text="formatNumber(getReceiptChange() > 0 ? getReceiptChange() : 0)"></span>
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 9. VAT Note -->
-                <div class="text-xs text-center font-bold mb-2">
-                    GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 10. Cashier Name -->
-                <div class="text-xs mb-1">
-                    <span class="font-bold">THU NGÂN:</span> <span x-text="cashierName"></span>
-                </div>
-
-                <!-- 11. Receipt No + DateTime -->
-                <div class="text-xs mb-2">
-                    <span class="font-bold">SỐ HĐ:</span> <span x-text="receiptNo"></span>
-                    <span class="ml-4" style="float: right;" x-text="receiptDate"></span>
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 12. Return Policy -->
-                <div class="text-xs text-center mb-3 leading-tight">
-                    VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH
-                    VỤ KHÁCH HÀNG
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 13. QR Code -->
-                <div class="text-center mb-3" x-show="receiptNo">
-                    <img :src="'https://api.qrserver.com/v1/create-qr-code/?size=100x100&data=' + encodeURIComponent(receiptNo)"
-                        alt="QR Code" class="mx-auto w-20 h-20" />
-                    <p class="text-xs text-gray-500 mt-1">Quét mã để tra cứu</p>
-                </div>
-
-                <!-- 14. Thank You -->
-                <div class="text-center text-sm font-bold">
-                    Cảm ơn Quý Khách!
-                </div>
-            </div>
-
-            <div class="p-4 bg-gray-50 border-t relative">
+            <div class="p-6 bg-gray-50 border-t relative">
                 <!-- Loading Overlay -->
                 <div x-show="isReceiptLoading"
                     class="absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-10">
@@ -1735,7 +1586,7 @@ $store_logo = get_option('tgs_shop_logo', '');
     <!-- Confirm Modal -->
     <div x-show="showConfirmModal" class="fixed inset-0 z-[999] flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelConfirm()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-sm p-6 text-center">
+        <div class="relative bg-white rounded-2xl w-full max-w-lg p-6 text-center">
             <div class="w-16 h-16 mx-auto mb-4 bg-cyan-100 rounded-full flex items-center justify-center">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-cyan-500" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
@@ -1749,9 +1600,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                 này?</p>
             <div class="flex gap-3">
                 <button x-on:click="cancelConfirm()"
-                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                    class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmAction()"
-                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Xác
+                    class="flex-1 py-3 h-12 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Xác
                     nhận</button>
             </div>
         </div>
@@ -1797,7 +1648,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
             <div class="px-6 pt-3">
                 <input type="text" x-model="lotSearch" placeholder="Tìm mã định danh"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500">
+                    class="w-full border border-gray-300 rounded-lg px-3 py-4 text-sm focus:outline-none focus:border-cyan-500">
             </div>
 
             <div class="flex-1 overflow-y-auto p-6">
@@ -1865,12 +1716,12 @@ $store_logo = get_option('tgs_shop_logo', '');
                 </div>
                 <div class="flex gap-3">
                     <button x-on:click="showLotSelectionModal = false"
-                        class="px-6 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">
+                        class="px-6 py-4 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">
                         Hủy
                     </button>
                     <button x-on:click="confirmLotSelection()" :disabled="selectedLots.length === 0"
                         :class="selectedLots.length === 0 ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
-                        class="px-6 py-2 rounded-lg text-sm font-medium text-white transition-colors">
+                        class="px-6 py-4 rounded-lg text-sm font-medium text-white transition-colors">
                         Xác nhận
                     </button>
                 </div>

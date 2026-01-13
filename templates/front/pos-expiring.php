@@ -142,12 +142,67 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     .tgs-view-lots-btn:hover {
         background: #135e96;
     }
+
+    /* Mobile Menu Overlay */
+    .mobile-menu-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+    }
+
+    .mobile-menu-overlay.active {
+        display: block;
+    }
+
+    /* Mobile sidebar styles */
+    @media (max-width: 1024px) {
+        .sidebar-panel {
+            position: fixed !important;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 50;
+        }
+
+        .sidebar-panel.open {
+            transform: translateX(0);
+        }
+
+        #mobile-menu-toggle {
+            display: flex !important;
+        }
+    }
+
+    @media (min-width: 1025px) {
+        #mobile-menu-toggle {
+            display: none !important;
+        }
+    }
 </style>
+
+<!-- Mobile Menu Overlay -->
+<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <div class="tgs-expiring-pos-container p-3 sm:p-4 md:p-5 lg:p-6 min-h-screen">
     <div class="tgs-expiring-pos-header">
         <div class="flex items-center justify-between mb-4">
-            <h1 class="text-xl font-bold pos-accent">Sản phẩm sắp hết hạn</h1>
+            <div class="flex items-center gap-3">
+                <!-- Mobile Menu Toggle Button -->
+                <button id="mobile-menu-toggle"
+                    class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
+                    style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <h1 class="text-xl font-bold pos-accent mb-0">Sản phẩm sắp hết hạn</h1>
+            </div>
             <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay
                 về
                 POS</a>
@@ -165,18 +220,18 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                 </select>
             </label>
             <button type="button"
-                class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm font-medium hover:opacity-90 transition w-full sm:w-auto"
+                class="pos-accent-bg text-white rounded-lg px-4 py-5 text-sm font-medium hover:opacity-90 transition w-full sm:w-auto"
                 id="tgs-refresh-btn">Làm mới</button>
-            <span id="tgs-total-count" class="font-bold text-cyan-600 text-sm md:text-base sm:ml-auto"></span>
         </div>
     </div>
+    <span id="tgs-total-count" class="font-bold text-cyan-600 text-sm md:text-base sm:ml-auto"></span>
 
     <div class="tgs-expiring-pos-table bg-white rounded-lg shadow overflow-hidden">
         <div id="tgs-loading" class="tgs-loading p-8 md:p-10 text-center text-gray-500" style="display: none;">
-            <p class="text-sm md:text-base">⏳ Đang tải dữ liệu...</p>
+            <p class="text-sm md:text-base">Đang tải dữ liệu...</p>
         </div>
         <div id="tgs-empty" class="tgs-empty p-8 md:p-12 text-center text-gray-400" style="display: none;">
-            <p class="text-sm md:text-base">✅ Không có sản phẩm nào sắp hết hạn trong khoảng thời gian đã chọn.</p>
+            <p class="text-sm md:text-base">Không có sản phẩm phù hợp.</p>
         </div>
         <div id="tgs-table-container" class="overflow-x-auto" style="display: none;">
             <table id="tgs-expiring-table" class="min-w-full text-xs sm:text-sm">
@@ -345,7 +400,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     // Tạo modal hiển thị chi tiết lot
                     var modalHtml = '<div id="tgs-lots-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 99999;">';
                     modalHtml += '<div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 8px; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto;">';
-                    modalHtml += '<h2 style="margin-top: 0;">📦 Chi tiết Lô hàng: ' + escapeHtml(product.product_name) + '</h2>';
+                    modalHtml += '<h2 class="text-lg" style="margin-top: 0;">Chi tiết Lô hàng: ' + escapeHtml(product.product_name) + '</h2>';
                     modalHtml += '<p><strong>Tổng số lot:</strong> ' + product.total_lots + '</p>';
                     modalHtml += '<table style="width: 100%; border-collapse: collapse; margin-top: 15px;">';
                     modalHtml += '<thead><tr style="background: #f5f5f5;"><th style="padding: 8px; text-align: left;">Mã định danh</th><th style="padding: 8px; text-align: left;">Mã Lô</th><th style="padding: 8px; text-align: left;">HSD</th><th style="padding: 8px; text-align: left;">Còn lại</th></tr></thead>';
@@ -403,6 +458,21 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             });
         });
     });
+
+    // Mobile menu functions
+    function toggleMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('active');
+    }
+
+    function closeMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
 </script>
 
 <?php tgs_pos_layout_footer(); ?>
