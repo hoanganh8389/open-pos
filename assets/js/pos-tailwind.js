@@ -1945,8 +1945,8 @@ function initPosApp() {
     generateQRCode() {
       if (!this.bankInfo) return;
 
-      // Use getReceiptTotalPrice() because cart is already cleared at this point
-      const amount = this.getReceiptTotalPrice();
+      // Use getReceiptTotalWithTax() to include VAT in QR code amount
+      const amount = this.getReceiptTotalWithTax();
       const bankId = this.bankInfo.bankId || "";
       const accountNo = this.bankInfo.accountNo || "";
       const accountName = this.bankInfo.accountName || "";

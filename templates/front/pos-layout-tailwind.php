@@ -1413,7 +1413,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="p-6 text-center">
                 <h3 class="text-lg font-bold text-gray-800 mb-2">Quét mã QR để thanh toán</h3>
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
-                        x-text="formatPrice(getReceiptTotalPrice())"></span></p>
+                        x-text="formatPrice(getReceiptTotalWithTax())"></span></p>
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
                     <img :src="qrImageUrl" alt="QR Code" class="mx-auto max-w-full" />
                 </div>
