@@ -1945,7 +1945,6 @@ function initPosApp() {
     generateQRCode() {
       if (!this.bankInfo) return;
 
-      // Use getReceiptTotalWithTax() to include VAT in QR code amount
       const amount = this.getReceiptTotalWithTax();
       const bankId = this.bankInfo.bankId || "";
       const accountNo = this.bankInfo.accountNo || "";
@@ -2046,6 +2045,8 @@ function initPosApp() {
           if (data.success) {
             this.isPrintPending = false;
             this.showReceiptModal = false;
+            // Refresh product stock after order completion
+            this.refreshProductStock();
             // Show toast after modal closes
             this.$nextTick(() => {
               this.showToast("success", "Đã đánh dấu hóa đơn đã in");
@@ -2069,10 +2070,61 @@ function initPosApp() {
       this.isPrintPending = false;
       this.showReceiptModal = false;
       this.isReceiptLoading = false;
+      // Refresh product stock after order completion
+      this.refreshProductStock();
       // Show toast after modal closes
       this.$nextTick(() => {
         this.showToast("warning", "Đã ghi nhận: chưa in được hóa đơn");
       });
+    },
+
+    /**
+     * Refresh product stock quantities after order completion
+     * Updates categoryProducts and productQuickResults with fresh stock data
+     */
+    async refreshProductStock() {
+      try {
+        // Reload current category products
+        if (this.selectedCategoryId !== null && this.selectedCategoryId !== undefined) {
+          const formData = new FormData();
+          formData.append("action", "tgs_pos_get_products_by_category");
+          formData.append(
+            "nonce",
+            window.posTailwindConfig?.nonce ||
+              window.posTailwindConfig?.tgsNonce ||
+              ""
+          );
+          formData.append("cat_id", this.selectedCategoryId);
+          
+          const response = await fetch(
+            window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+            {
+              method: "POST",
+              body: formData,
+            }
+          );
+          
+          const data = await response.json();
+          
+          if (data.success && Array.isArray(data.data)) {
+            this.categoryProducts = data.data.map((p) => ({
+              ...p,
+              id: p.tgs_product_id || p.id,
+              stock_qty: p.stock_qty || 0,
+              barcodeMain: p.barcode_main || p.barcodeMain || "",
+              tax: p.tax || 0,
+              image: p.image || window.posTailwindConfig?.placeholderImage || "",
+            }));
+          }
+        }
+        
+        // Also refresh quick search results if any
+        if (this.productQuickSearch.trim().length >= 2) {
+          await this.quickSearchProducts();
+        }
+      } catch (error) {
+        console.error("Error refreshing product stock:", error);
+      }
     },
 
     saveOrderToServer() {
