@@ -352,6 +352,15 @@ class TGS_POS_Ajax_Order
             $data['updated_at'] = current_time('mysql');
             $wpdb->insert($person_table, $data);
             $customer_id = $wpdb->insert_id;
+
+            // Tạo WordPress user liên kết với person vừa tạo
+            if (!empty($email) && class_exists('TGS_WP_User_Helper')) {
+                $wp_user_result = TGS_WP_User_Helper::handle_person_wp_user($customer_id, $data, true);
+                // Log nếu có lỗi (không block việc tạo customer)
+                if (is_wp_error($wp_user_result)) {
+                    error_log('[TGS POS] WP User creation failed for customer #' . $customer_id . ': ' . $wp_user_result->get_error_message());
+                }
+            }
         }
 
         wp_send_json_success([
