@@ -1779,7 +1779,9 @@ function initPosApp() {
     canSubmit() {
       const tab = this.getCurrentTab();
       const total = this.getTotalPrice();
+      // Yêu cầu: có sản phẩm, tổng tiền > 0, và đã chọn khách hàng
       if (tab.cart.length === 0 || total <= 0) return false;
+      if (!this.selectedCustomer) return false;
       return true;
     },
 
