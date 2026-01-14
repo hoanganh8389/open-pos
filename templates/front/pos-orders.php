@@ -310,18 +310,25 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 currentOrderDetail = data.data;
 
                 // Get Alpine.js component and load order data
-                const alpineComponent = Alpine.$data(modal);
-                if (alpineComponent && alpineComponent.loadOrder) {
-                    alpineComponent.loadOrder(data.data);
+                try {
+                    const alpineComponent = Alpine.$data(modal);
+                    if (alpineComponent && alpineComponent.loadOrder) {
+                        alpineComponent.loadOrder(data.data);
+                    } else {
+                        console.error('Alpine component or loadOrder method not found');
+                    }
+                } catch (alpineError) {
+                    console.error('Error loading Alpine data:', alpineError);
                 }
 
                 document.getElementById('order-detail-body').classList.remove('hidden');
             } else {
                 alert('Không tải được chi tiết đơn hàng');
             }
-        }).catch(() => {
+        }).catch((err) => {
             document.getElementById('order-detail-loading').classList.add('hidden');
-            alert('Lỗi kết nối');
+            console.error('Fetch error:', err);
+            alert('Lỗi kết nối: ' + (err.message || err));
         });
     }
 
