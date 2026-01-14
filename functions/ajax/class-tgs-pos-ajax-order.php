@@ -575,7 +575,7 @@ class TGS_POS_Ajax_Order
 
         // Lấy thông tin đơn hàng (SALE_ORDER)
         $order = $wpdb->get_row($wpdb->prepare(
-            "SELECT l.*, p.local_ledger_person_name, p.local_ledger_person_phone
+            "SELECT l.*, p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id
              FROM $ledger_table l
              LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
              WHERE l.local_ledger_id = %d AND (l.is_deleted = 0 OR l.is_deleted IS NULL)",
@@ -679,11 +679,21 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        // Lấy user_login của khách hàng từ user_wp_id
+        $customer_user_login = '';
+        if (!empty($order->user_wp_id)) {
+            $customer_user = get_userdata(intval($order->user_wp_id));
+            if ($customer_user) {
+                $customer_user_login = $customer_user->user_login;
+            }
+        }
+
         wp_send_json_success([
             'id' => $order_id,
             'code' => $order->local_ledger_code ?? '',
             'customer_name' => $order->local_ledger_person_name ?? 'Khách lẻ',
             'customer_phone' => $order->local_ledger_person_phone ?? '',
+            'user_login' => $customer_user_login,
             'total' => floatval($order->local_ledger_total_amount ?? 0),
             'created_at' => $order->created_at ?? '',
             'items' => $result_items,

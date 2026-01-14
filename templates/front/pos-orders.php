@@ -268,6 +268,15 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <!-- Opening Hours -->
                 ${storeConfig.hours ? `<div class="text-center text-xs mb-3"><p>Giờ mở cửa: ${storeConfig.hours}</p></div>` : ''}
                 
+                <!-- Customer Info -->
+                ${(order.customer_name || order.customer_phone || order.user_login) ? `
+                <div class="text-left text-xs mb-2">
+                    ${order.customer_name ? `<div><span class="font-bold">Khách hàng:</span> ${order.customer_name}</div>` : ''}
+                    ${order.customer_phone ? `<div><span class="font-bold">SĐT:</span> ${order.customer_phone}</div>` : ''}
+                    ${order.user_login ? `<div><span class="font-bold">Mã KH:</span> ${order.user_login}</div>` : ''}
+                </div>
+                ` : ''}
+                
                 <hr class="border-dashed border-gray-400 my-2">
                 
                 <!-- Product List Header -->
