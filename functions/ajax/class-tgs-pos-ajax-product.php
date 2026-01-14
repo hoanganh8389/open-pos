@@ -44,6 +44,7 @@ class TGS_POS_Ajax_Product
 
     /**
      * Tìm sản phẩm từ barcode lot (ưu tiên)
+     * Sử dụng bảng wp_global_product_lots thay vì local_product_lot
      */
     public static function search_by_lot_barcode()
     {
@@ -57,56 +58,64 @@ class TGS_POS_Ajax_Product
 
         global $wpdb;
 
-        // Kiểm tra bảng tồn tại
-        $lot_table = $wpdb->prefix . 'local_product_lot';
+        // Sử dụng bảng GLOBAL lots
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
         $product_table = $wpdb->prefix . 'local_product_name';
+        $blog_id = get_current_blog_id();
 
-        if (
-            $wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table ||
-            $wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table
-        ) {
-            wp_send_json_error(['message' => 'Bảng TGS không tồn tại']);
+        if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
+            wp_send_json_error(['message' => 'Bảng sản phẩm không tồn tại']);
         }
 
-        // Tìm lot theo barcode
+        // Tìm lot theo barcode trong bảng global, filter theo to_blog_id
+        // CHỈ tìm sản phẩm CÓ tracking (local_product_is_tracking = 1)
         $lot = $wpdb->get_row($wpdb->prepare(
             "SELECT 
-                l.local_product_lot_id,
-                l.local_product_lot_barcode,
+                l.global_product_lot_id AS lot_id,
+                l.global_product_lot_barcode AS lot_barcode,
                 l.local_product_name_id,
                 l.local_product_lot_is_active,
                 l.exp_date,
+                l.lot_code,
                 p.local_product_name,
                 p.local_product_barcode_main,
                 p.local_product_is_tracking,
                 p.local_product_price,
-                p.local_product_thumbnail
+                p.local_product_thumbnail,
+                p.local_product_tax
              FROM $lot_table l
              INNER JOIN $product_table p ON l.local_product_name_id = p.local_product_name_id
-             WHERE l.local_product_lot_barcode = %s
+             WHERE l.global_product_lot_barcode = %s
+             AND l.to_blog_id = %d
              AND l.is_deleted = 0
              AND p.is_deleted = 0
+             AND p.local_product_is_tracking = 1
              LIMIT 1",
-            $barcode
+            $barcode,
+            $blog_id
         ));
 
         if (!$lot) {
             wp_send_json_error(['message' => 'Không tìm thấy lot với barcode: ' . $barcode]);
         }
 
-        // Kiểm tra lot có active không
-        if (intval($lot->local_product_lot_is_active) !== 1) {
+        // Kiểm tra lot có active không (sử dụng constant từ TGS_Shop_Constants)
+        $active_status = defined('TGS_PRODUCT_LOT_ACTIVE') ? TGS_PRODUCT_LOT_ACTIVE : 1;
+        if (intval($lot->local_product_lot_is_active) !== $active_status) {
             wp_send_json_error(['message' => 'Lot này đã được bán hoặc không còn hoạt động']);
         }
 
-        // Lấy tồn kho thực tế (số lot active)
+        // Lấy tồn kho thực tế (số lot active trong shop này)
         $stock_qty = $wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*) 
              FROM $lot_table
              WHERE local_product_name_id = %d
+             AND to_blog_id = %d
              AND is_deleted = 0
-             AND local_product_lot_is_active = 1",
-            $lot->local_product_name_id
+             AND local_product_lot_is_active = %d",
+            $lot->local_product_name_id,
+            $blog_id,
+            $active_status
         ));
 
         // Tính số ngày còn lại
@@ -122,18 +131,18 @@ class TGS_POS_Ajax_Product
         if (!empty($lot->local_product_thumbnail)) {
             $image_url = $lot->local_product_thumbnail;
         } else {
-            // Placeholder image URL
             $image_url = TMDPOS_PLUGIN_URL . 'assets/images/default.png';
         }
 
         wp_send_json_success([
             'tgs_product_id' => intval($lot->local_product_name_id),
-            'lot_id' => intval($lot->local_product_lot_id),
+            'lot_id' => intval($lot->lot_id),
             'product_name' => $lot->local_product_name,
             'barcode_main' => $lot->local_product_barcode_main ?? '',
-            'lot_barcode' => $lot->local_product_lot_barcode,
+            'lot_barcode' => $lot->lot_barcode,
             'is_tracking' => intval($lot->local_product_is_tracking) === 1,
             'price' => floatval($lot->local_product_price ?? 0),
+            'tax' => floatval($lot->local_product_tax ?? 0),
             'image' => $image_url,
             'stock_qty' => intval($stock_qty),
             'exp_date' => $lot->exp_date ? date('d/m/Y', strtotime($lot->exp_date)) : null,
@@ -157,7 +166,9 @@ class TGS_POS_Ajax_Product
         global $wpdb;
 
         $product_table = $wpdb->prefix . 'local_product_name';
-        $lot_table = $wpdb->prefix . 'local_product_lot';
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
+        $blog_id = get_current_blog_id();
+        $active_status = defined('TGS_PRODUCT_LOT_ACTIVE') ? TGS_PRODUCT_LOT_ACTIVE : 1;
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
             wp_send_json_success(['products' => []]);
@@ -173,7 +184,9 @@ class TGS_POS_Ajax_Product
                 local_product_is_tracking,
                 local_product_price,
                 local_product_thumbnail,
-                local_product_status
+                local_product_status,
+                local_product_quantity_no_tracking,
+                local_product_tax
              FROM $product_table
              WHERE (local_product_barcode_main LIKE %s 
                     OR local_product_name LIKE %s
@@ -189,17 +202,25 @@ class TGS_POS_Ajax_Product
         $results = [];
 
         foreach ($products as $product) {
-            // Đếm tồn kho (số lot active)
-            $stock_qty = 0;
-            if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") === $lot_table) {
+            $is_tracking = intval($product->local_product_is_tracking) === 1;
+
+            // Tính tồn kho dựa trên tracking status
+            if ($is_tracking) {
+                // Sản phẩm CÓ tracking: đếm số lot active trong shop hiện tại
                 $stock_qty = $wpdb->get_var($wpdb->prepare(
                     "SELECT COUNT(*) 
                      FROM $lot_table
                      WHERE local_product_name_id = %d
+                     AND to_blog_id = %d
                      AND is_deleted = 0
-                     AND local_product_lot_is_active = 1",
-                    $product->local_product_name_id
+                     AND local_product_lot_is_active = %d",
+                    $product->local_product_name_id,
+                    $blog_id,
+                    $active_status
                 ));
+            } else {
+                // Sản phẩm KHÔNG tracking: lấy từ cột local_product_quantity_no_tracking
+                $stock_qty = intval($product->local_product_quantity_no_tracking ?? 0);
             }
 
             // Lấy hình ảnh
@@ -214,9 +235,10 @@ class TGS_POS_Ajax_Product
                 'id' => intval($product->local_product_name_id),
                 'name' => $product->local_product_name,
                 'price' => floatval($product->local_product_price ?? 0),
+                'tax' => floatval($product->local_product_tax ?? 0),
                 'image' => $image_url,
                 'barcode_main' => $product->local_product_barcode_main ?? '',
-                'is_tracking' => intval($product->local_product_is_tracking) === 1,
+                'is_tracking' => $is_tracking,
                 'stock_qty' => intval($stock_qty),
                 'tgs_product_id' => intval($product->local_product_name_id)
             ];
@@ -253,7 +275,8 @@ class TGS_POS_Ajax_Product
                 local_product_barcode_main,
                 local_product_is_tracking,
                 local_product_price,
-                local_product_thumbnail
+                local_product_thumbnail,
+                local_product_tax
              FROM $product_table
              WHERE local_product_name_id = %d
              AND is_deleted = 0",
@@ -270,12 +293,14 @@ class TGS_POS_Ajax_Product
             'barcode_main' => $product->local_product_barcode_main ?? '',
             'is_tracking' => intval($product->local_product_is_tracking) === 1,
             'price' => floatval($product->local_product_price ?? 0),
+            'tax' => floatval($product->local_product_tax ?? 0),
             'image' => !empty($product->local_product_thumbnail) ? $product->local_product_thumbnail : (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
         ]);
     }
 
     /**
-     * Lấy danh sách lot của sản phẩm
+     * Lấy danh sách lot của sản phẩm (CHỈ cho sản phẩm CÓ tracking)
+     * Sản phẩm KHÔNG tracking chỉ trả về số lượng tối đa
      */
     public static function get_product_lots()
     {
@@ -290,27 +315,57 @@ class TGS_POS_Ajax_Product
 
         global $wpdb;
 
-        $lot_table = $wpdb->prefix . 'local_product_lot';
+        $product_table = $wpdb->prefix . 'local_product_name';
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
+        $blog_id = get_current_blog_id();
+        $active_status = defined('TGS_PRODUCT_LOT_ACTIVE') ? TGS_PRODUCT_LOT_ACTIVE : 1;
 
-        if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table) {
-            wp_send_json_error(['message' => 'Bảng lot không tồn tại']);
+        // Kiểm tra sản phẩm có tracking không
+        $product = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_product_is_tracking, local_product_quantity_no_tracking
+             FROM $product_table
+             WHERE local_product_name_id = %d
+             AND is_deleted = 0",
+            $tgs_product_id
+        ));
+
+        if (!$product) {
+            wp_send_json_error(['message' => 'Không tìm thấy sản phẩm']);
         }
 
-        // Lấy toàn bộ lot ACTIVE (không giới hạn) để đồng bộ đúng tồn kho
+        $is_tracking = intval($product->local_product_is_tracking) === 1;
+
+        if (!$is_tracking) {
+            // Sản phẩm KHÔNG tracking: chỉ trả về số lượng tối đa
+            $max_quantity = intval($product->local_product_quantity_no_tracking ?? 0);
+
+            wp_send_json_success([
+                'is_tracking' => false,
+                'max_quantity' => $max_quantity,
+                'lots' => [], // Không có danh sách lot
+                'total' => 0,
+            ]);
+            return;
+        }
+
+        // Sản phẩm CÓ tracking: lấy danh sách lot ACTIVE trong shop này
         $lots = $wpdb->get_results($wpdb->prepare(
             "SELECT 
-                local_product_lot_id,
-                local_product_lot_barcode,
+                global_product_lot_id AS lot_id,
+                global_product_lot_barcode AS lot_barcode,
                 lot_code,
                 mfg_date,
                 exp_date,
                 local_product_lot_is_active
              FROM $lot_table
              WHERE local_product_name_id = %d
+             AND to_blog_id = %d
              AND is_deleted = 0
-             AND local_product_lot_is_active = 1
+             AND local_product_lot_is_active = %d
              ORDER BY exp_date ASC, mfg_date DESC",
-            $tgs_product_id
+            $tgs_product_id,
+            $blog_id,
+            $active_status
         ));
 
         $lot_list = [];
@@ -327,43 +382,69 @@ class TGS_POS_Ajax_Product
             }
 
             $lot_list[] = [
-                'lot_id' => intval($lot->local_product_lot_id),
-                'barcode' => $lot->local_product_lot_barcode ?? '',
+                'lot_id' => intval($lot->lot_id),
+                'barcode' => $lot->lot_barcode ?? '',
                 'lot_code' => $lot->lot_code ?? '',
                 'mfg_date' => $mfg_date,
                 'exp_date' => $exp_date,
                 'days_remaining' => $days_remaining,
-                'is_active' => intval($lot->local_product_lot_is_active) === 1,
+                'is_active' => intval($lot->local_product_lot_is_active) === $active_status,
             ];
         }
 
         wp_send_json_success([
+            'is_tracking' => true,
             'lots' => $lot_list,
             'total' => count($lot_list),
         ]);
     }
 
     /**
-     * Lấy tồn kho thực tế của sản phẩm (số lot active)
+     * Lấy tồn kho thực tế của sản phẩm
+     * - Nếu CÓ tracking: đếm số lot active trong shop hiện tại (wp_global_product_lots)
+     * - Nếu KHÔNG tracking: lấy từ local_product_quantity_no_tracking
      */
     public static function get_current_stock($tgs_product_id)
     {
         global $wpdb;
 
-        $lot_table = $wpdb->prefix . 'local_product_lot';
+        $product_table = $wpdb->prefix . 'local_product_name';
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
+        $blog_id = get_current_blog_id();
+        $active_status = defined('TGS_PRODUCT_LOT_ACTIVE') ? TGS_PRODUCT_LOT_ACTIVE : 1;
 
-        if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table) {
-            return 0;
-        }
-
-        $stock = $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) 
-             FROM $lot_table
+        // Kiểm tra xem sản phẩm có tracking không
+        $is_tracking = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_product_is_tracking 
+             FROM $product_table
              WHERE local_product_name_id = %d
-             AND is_deleted = 0
-             AND local_product_lot_is_active = 1",
+             AND is_deleted = 0",
             $tgs_product_id
         ));
+
+        if (intval($is_tracking) === 1) {
+            // Sản phẩm CÓ tracking: đếm số lot active trong shop hiện tại
+            $stock = $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) 
+                 FROM $lot_table
+                 WHERE local_product_name_id = %d
+                 AND to_blog_id = %d
+                 AND is_deleted = 0
+                 AND local_product_lot_is_active = %d",
+                $tgs_product_id,
+                $blog_id,
+                $active_status
+            ));
+        } else {
+            // Sản phẩm KHÔNG tracking: lấy từ cột local_product_quantity_no_tracking
+            $stock = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_product_quantity_no_tracking 
+                 FROM $product_table
+                 WHERE local_product_name_id = %d
+                 AND is_deleted = 0",
+                $tgs_product_id
+            ));
+        }
 
         return intval($stock ?: 0);
     }
@@ -408,7 +489,7 @@ class TGS_POS_Ajax_Product
 
         if ($cat_id > 0) {
             $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
                  ORDER BY local_product_name ASC
@@ -417,7 +498,7 @@ class TGS_POS_Ajax_Product
             );
         } else {
             // Không filter danh mục, không dùng prepare để tránh thiếu placeholder
-            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail
+            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
                     FROM $product_table
                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
                     ORDER BY local_product_name ASC
@@ -434,6 +515,7 @@ class TGS_POS_Ajax_Product
                 'tgs_product_id' => intval($p['local_product_name_id']),
                 'name' => $p['local_product_name'],
                 'price' => floatval($p['local_product_price']),
+                'tax' => floatval($p['local_product_tax'] ?? 0),
                 'barcode_main' => $p['local_product_barcode_main'],
                 'is_tracking' => intval($p['local_product_is_tracking']) === 1,
                 'stock_qty' => $stock_qty,

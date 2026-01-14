@@ -26,6 +26,7 @@ class TGS_POS_Expiring_Products
 
     /**
      * AJAX: Lấy danh sách sản phẩm sắp hết hạn
+     * Sử dụng bảng wp_global_product_lots
      * 
      * @param int $days Số ngày (mặc định 30)
      * @return array
@@ -39,23 +40,23 @@ class TGS_POS_Expiring_Products
 
         global $wpdb;
 
-        // Kiểm tra bảng tồn tại
-        $lot_table = $wpdb->prefix . 'local_product_lot';
+        // Sử dụng bảng GLOBAL lots
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
         $product_table = $wpdb->prefix . 'local_product_name';
-        
-        if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table ||
-            $wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
-            wp_send_json_error(['message' => 'Bảng TGS không tồn tại']);
+        $blog_id = get_current_blog_id();
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
+            wp_send_json_error(['message' => 'Bảng sản phẩm không tồn tại']);
         }
 
         // Tính ngày hết hạn giới hạn
         $exp_date_limit = date('Y-m-d', strtotime("+{$days} days"));
 
-        // Query lấy các lot sắp hết hạn
+        // Query lấy các lot sắp hết hạn trong shop hiện tại
         $lots = $wpdb->get_results($wpdb->prepare(
             "SELECT 
-                l.local_product_lot_id,
-                l.local_product_lot_barcode,
+                l.global_product_lot_id AS lot_id,
+                l.global_product_lot_barcode AS lot_barcode,
                 l.lot_code,
                 l.exp_date,
                 l.mfg_date,
@@ -68,12 +69,14 @@ class TGS_POS_Expiring_Products
              INNER JOIN $product_table p ON l.local_product_name_id = p.local_product_name_id
              WHERE l.is_deleted = 0
              AND p.is_deleted = 0
+             AND l.to_blog_id = %d
              AND l.local_product_lot_is_active = 1
              AND l.exp_date IS NOT NULL
              AND l.exp_date <= %s
              AND l.exp_date >= CURDATE()
              ORDER BY l.exp_date ASC, p.local_product_name ASC
              LIMIT 500",
+            $blog_id,
             $exp_date_limit
         ));
 
@@ -82,7 +85,7 @@ class TGS_POS_Expiring_Products
 
         foreach ($lots as $lot) {
             $product_id = $lot->local_product_name_id;
-            
+
             // Tính số ngày còn lại
             $exp_timestamp = strtotime($lot->exp_date);
             $now_timestamp = current_time('timestamp');
@@ -102,8 +105,8 @@ class TGS_POS_Expiring_Products
             }
 
             $product_groups[$product_id]['lots'][] = [
-                'lot_id' => $lot->local_product_lot_id,
-                'barcode' => $lot->local_product_lot_barcode ?? '',
+                'lot_id' => $lot->lot_id,
+                'barcode' => $lot->lot_barcode ?? '',
                 'lot_code' => $lot->lot_code ?? '',
                 'exp_date' => $lot->exp_date,
                 'exp_date_formatted' => date('d/m/Y', strtotime($lot->exp_date)),
@@ -112,7 +115,7 @@ class TGS_POS_Expiring_Products
             ];
 
             $product_groups[$product_id]['total_lots']++;
-            
+
             // Cập nhật min days remaining
             if ($days_remaining < $product_groups[$product_id]['min_days_remaining']) {
                 $product_groups[$product_id]['min_days_remaining'] = $days_remaining;
@@ -121,7 +124,7 @@ class TGS_POS_Expiring_Products
 
         // Chuyển về array và sắp xếp theo min_days_remaining
         $products = array_values($product_groups);
-        usort($products, function($a, $b) {
+        usort($products, function ($a, $b) {
             return $a['min_days_remaining'] - $b['min_days_remaining'];
         });
 
@@ -150,6 +153,7 @@ class TGS_POS_Expiring_Products
 
     /**
      * Lấy danh sách sản phẩm sắp hết hạn (PHP function, không qua AJAX)
+     * Sử dụng bảng wp_global_product_lots
      * 
      * @param int $days Số ngày
      * @return array
@@ -158,19 +162,16 @@ class TGS_POS_Expiring_Products
     {
         global $wpdb;
 
-        $lot_table = $wpdb->prefix . 'local_product_lot';
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
         $product_table = $wpdb->prefix . 'local_product_name';
-        
-        if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table) {
-            return [];
-        }
+        $blog_id = get_current_blog_id();
 
         $exp_date_limit = date('Y-m-d', strtotime("+{$days} days"));
 
         $lots = $wpdb->get_results($wpdb->prepare(
             "SELECT 
-                l.local_product_lot_id,
-                l.local_product_lot_barcode,
+                l.global_product_lot_id AS lot_id,
+                l.global_product_lot_barcode AS lot_barcode,
                 l.exp_date,
                 l.local_product_name_id,
                 p.local_product_name
@@ -178,12 +179,14 @@ class TGS_POS_Expiring_Products
              INNER JOIN $product_table p ON l.local_product_name_id = p.local_product_name_id
              WHERE l.is_deleted = 0
              AND p.is_deleted = 0
+             AND l.to_blog_id = %d
              AND l.local_product_lot_is_active = 1
              AND l.exp_date IS NOT NULL
              AND l.exp_date <= %s
              AND l.exp_date >= CURDATE()
              ORDER BY l.exp_date ASC
              LIMIT 500",
+            $blog_id,
             $exp_date_limit
         ));
 
@@ -193,4 +196,3 @@ class TGS_POS_Expiring_Products
 
 // Initialize
 TGS_POS_Expiring_Products::init();
-

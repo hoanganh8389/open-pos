@@ -138,10 +138,10 @@ wp_head();
 
     <div class="tgs-expiring-table">
         <div id="tgs-loading" class="tgs-loading" style="display: none;">
-            <p>⏳ Đang tải dữ liệu...</p>
+            <p>Đang tải dữ liệu...</p>
         </div>
         <div id="tgs-empty" class="tgs-empty" style="display: none;">
-            <p>✅ Không có sản phẩm nào sắp hết hạn trong khoảng thời gian đã chọn.</p>
+            <p>Không có sản phẩm phù hợp.</p>
         </div>
         <div id="tgs-table-container" style="display: none;">
             <table id="tgs-expiring-table">
