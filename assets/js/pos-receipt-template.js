@@ -94,7 +94,7 @@ window.TGSReceiptTemplate = {
         }[payment_method] || 'Tiền mặt';
 
         return `
-            <div class="p-4 text-sm font-mono" style="font-family: 'Courier New', monospace;">
+            <div class="p-4 text-sm font-mono">
                 <!-- 1. Logo -->
                 ${storeLogo ? `
                 <div class="text-center mb-2">
@@ -229,7 +229,6 @@ window.TGSReceiptTemplate = {
         return `
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { 
-                font-family: 'Courier New', monospace; 
                 padding: 15px; 
                 font-size: 12px;
                 max-width: 80mm;
@@ -237,7 +236,6 @@ window.TGSReceiptTemplate = {
             }
             .p-4 { padding: 16px; }
             .text-sm { font-size: 11px; }
-            .font-mono { font-family: 'Courier New', monospace; }
             
             /* Text alignment & styling */
             .text-center { text-align: center; }

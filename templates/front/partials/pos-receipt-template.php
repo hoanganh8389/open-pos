@@ -9,7 +9,7 @@ if (!defined('ABSPATH'))
     exit;
 ?>
 
-<div id="receipt-content" class="p-6 text-sm font-mono" style="font-family: 'Courier New', monospace;">
+<div id="receipt-content" class="p-6 text-sm font-mono">
 
     <!-- 1. Logo -->
     <div class="text-center mb-2">

@@ -93,7 +93,6 @@ wp_head();
     }
 
     .tgs-barcode {
-        font-family: 'Courier New', monospace;
         font-weight: bold;
         color: #2271b1;
     }

@@ -107,7 +107,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     .tgs-barcode {
-        font-family: 'Courier New', monospace;
         font-weight: bold;
         color: #2271b1;
     }

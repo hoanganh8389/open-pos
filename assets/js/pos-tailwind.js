@@ -227,6 +227,16 @@ function initPosApp() {
     showQRModal: false,
     qrImageUrl: "",
 
+    // WooCommerce Payment Gateways
+    wooGateways: [],
+    isLoadingGateways: false,
+    selectedGateway: null,
+
+    // QR Auto-check
+    qrPollingInterval: null,
+    qrOrderId: null,
+    qrCheckAttempts: 0,
+
     // Receipt
     showReceiptModal: false,
     receiptNo: null,
@@ -277,6 +287,8 @@ function initPosApp() {
       this.loadCategories();
       // Load tất cả sản phẩm ban đầu (cat = 0)
       this.loadCategoryProducts(0);
+      // Load WooCommerce payment gateways
+      this.loadPaymentGateways();
 
       // Click outside to close dropdown
       document.addEventListener("click", (e) => {
@@ -1923,14 +1935,33 @@ function initPosApp() {
           }
           this.lastOrderInfo = result.data || {};
 
-          if (this.paymentMethod === "transfer" && this.bankInfo) {
-            this.generateQRCode();
+          // Route based on payment method
+          const isWooGateway = this.paymentMethod.startsWith("ttck_up_");
+
+          if (isWooGateway || this.paymentMethod === "transfer") {
+            // Show QR modal for WooCommerce gateways or old transfer
+            if (isWooGateway) {
+              // WooCommerce gateway: use QR from backend
+              this.qrImageUrl = result.data?.qr_url || "";
+              this.qrOrderId = result.data?.wc_order_id || 0;
+              this.qrCheckAttempts = 0;
+            } else {
+              // Old transfer: generate VietQR
+              this.generateQRCode();
+            }
+
             this.showQRModal = true;
+
+            // Start auto-check for WooCommerce gateways
+            if (isWooGateway && this.qrOrderId > 0) {
+              this.startPaymentAutoCheck();
+            }
           } else {
+            // Cash/Card - direct to receipt
             this.isPrintPending = true;
             this.showReceiptModal = true;
           }
-          
+
           // Collapse cart trên mobile sau khi tạo đơn mới
           if (this.isMobile && this.mobileCartExpanded) {
             this.collapseMobileCart();
@@ -2399,6 +2430,109 @@ function initPosApp() {
     cancelConfirm() {
       this.showConfirmModal = false;
       this.confirmModalCallback = null;
+    },
+
+    /**
+     * Load WooCommerce payment gateways (TTCK)
+     */
+    async loadPaymentGateways() {
+      this.isLoadingGateways = true;
+
+      try {
+        const formData = new FormData();
+        formData.append("action", "tgs_pos_get_payment_gateways");
+        formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+        const response = await fetch(
+          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+          { method: "POST", body: formData }
+        );
+
+        const data = await response.json();
+
+        if (data.success) {
+          this.wooGateways = data.data || [];
+        }
+      } catch (error) {
+        console.error("Error loading payment gateways:", error);
+      } finally {
+        this.isLoadingGateways = false;
+      }
+    },
+
+    /**
+     * Select WooCommerce gateway
+     */
+    selectWooGateway(gateway) {
+      this.paymentMethod = gateway.id;
+      this.selectedGateway = gateway;
+
+      if (this.soundEnabled) {
+        this.playSound("click");
+      }
+    },
+
+    /**
+     * Start auto-check payment status polling
+     */
+    startPaymentAutoCheck() {
+      this.stopPaymentAutoCheck();
+
+      const maxAttempts = 40; // 40 × 3s = 2 minutes
+
+      this.qrPollingInterval = setInterval(async () => {
+        this.qrCheckAttempts++;
+
+        if (this.qrCheckAttempts >= maxAttempts) {
+          this.stopPaymentAutoCheck();
+          this.showToast("info", "Hết thời gian chờ. Vui lòng kiểm tra lại.");
+          return;
+        }
+
+        try {
+          const formData = new FormData();
+          formData.append("action", "tgs_pos_check_payment_status");
+          formData.append("wc_order_id", this.qrOrderId);
+          formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+          const response = await fetch(
+            window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+            { method: "POST", body: formData }
+          );
+
+          const data = await response.json();
+
+          if (data.success && data.data.is_paid) {
+            this.stopPaymentAutoCheck();
+            this.showToast("success", "Đã thanh toán thành công!");
+            this.confirmBankTransfer();
+          }
+        } catch (error) {
+          console.error("Auto-check error:", error);
+        }
+      }, 3000);
+    },
+
+    /**
+     * Stop auto-check polling
+     */
+    stopPaymentAutoCheck() {
+      if (this.qrPollingInterval) {
+        clearInterval(this.qrPollingInterval);
+        this.qrPollingInterval = null;
+      }
+    },
+
+    /**
+     * Close QR modal (enhanced to stop polling)
+     */
+    closeQRModal() {
+      this.stopPaymentAutoCheck();
+      this.showQRModal = false;
+      this.qrImageUrl = "";
+      this.qrOrderId = null;
+      this.qrCheckAttempts = 0;
+      this.selectedGateway = null;
     },
   };
 }

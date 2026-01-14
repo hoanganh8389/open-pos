@@ -45,6 +45,12 @@ class TGS_POS_Ajax_Order
 
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
+	
+	// WooCommerce payment gateways
+        add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
+        add_action('wp_ajax_nopriv_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
+        add_action('wp_ajax_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
+        add_action('wp_ajax_nopriv_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
     }
 
     /**
@@ -127,7 +133,33 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)']);
         }
 
-        // Chuẩn bị payload
+        // STEP 1: Create WooCommerce order if using WC gateway
+        $is_woo_gateway = (strpos($payment_method, 'ttck_up_') === 0);
+        $wc_order_id = 0;
+        $qr_data = [];
+
+        if ($is_woo_gateway && function_exists('WC')) {
+            $wc_order_id = self::create_woocommerce_order([
+                'items' => $items,
+                'products_data' => $products_data,
+                'total' => $total,
+                'payment_method' => $payment_method,
+                'customer_name' => $customer_name,
+                'customer_phone' => $customer_phone,
+                'customer_email' => $customer_email,
+                'customer_address' => $customer_address,
+                'receipt_no' => $receipt_no,
+            ]);
+
+            if (is_wp_error($wc_order_id)) {
+                wp_send_json_error(['message' => 'Lỗi tạo WC order: ' . $wc_order_id->get_error_message()]);
+            }
+
+            // Get QR code from TTCK gateway
+            $qr_data = self::get_qr_code_for_order($wc_order_id, $payment_method);
+        }
+
+        // STEP 2: Chuẩn bị payload cho TGS
         $payload = [
             'sale_code' => $sale_code,
             'customer_id' => 0, // Sẽ được tìm/tạo trong API
@@ -146,7 +178,9 @@ class TGS_POS_Ajax_Order
                 [
                     'amount' => $total,
                     'method' => self::map_payment_method($payment_method),
-                    'note' => 'Thanh toán từ POS - ' . $receipt_no,
+                    'note' => $is_woo_gateway
+                        ? "QR Payment (" . self::get_gateway_title($payment_method) . ") - WC Order #" . $wc_order_id
+                        : 'Thanh toán từ POS - ' . $receipt_no,
                 ]
             ],
             'sale_note' => 'Đơn hàng từ POS',
@@ -186,6 +220,10 @@ class TGS_POS_Ajax_Order
         $response_data = [
             'order_id' => $sale_ledger_id,
             'sale_code' => $sale_code_res,
+            'wc_order_id' => $wc_order_id,
+            'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
+            'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
+            'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
             'message' => 'Đã tạo đơn hàng thành công'
         ];
 
@@ -650,7 +688,10 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * Lưu cài đặt hóa đơn (phone, website, hours, logo) và ngân hàng
+     * Create WooCommerce order from POS data
+     *
+     * @param array $data Order data
+     * @return int|WP_Error Order ID or error
      */
     public static function save_receipt_settings()
     {
@@ -689,6 +730,248 @@ class TGS_POS_Ajax_Order
             'bank_id' => $bank_id,
             'bank_account_no' => $bank_account_no,
             'bank_account_name' => $bank_account_name
+        ]);
+    }
+    
+    private static function create_woocommerce_order($data)
+    {
+        try {
+            $order = wc_create_order(['status' => 'pending', 'created_via' => 'tgs_pos']);
+
+            if (is_wp_error($order)) {
+                return $order;
+            }
+
+            // Add products
+            foreach ($data['products_data'] as $product_data) {
+                $wc_product_id = self::get_or_create_wc_product($product_data);
+
+                if (is_wp_error($wc_product_id)) {
+                    continue; // Skip if product creation fails
+                }
+
+                $product = wc_get_product($wc_product_id);
+                if (!$product) {
+                    continue;
+                }
+
+                $order->add_product($product, $product_data['quantity'], [
+                    'subtotal' => $product_data['price'] * $product_data['quantity'],
+                    'total' => $product_data['price'] * $product_data['quantity'],
+                ]);
+            }
+
+            // Set billing details
+            $order->set_billing_first_name($data['customer_name'] ?? '');
+            $order->set_billing_phone($data['customer_phone'] ?? '');
+            $order->set_billing_email($data['customer_email'] ?? '');
+            $order->set_billing_address_1($data['customer_address'] ?? '');
+
+            // Set payment method
+            $order->set_payment_method($data['payment_method']);
+            $order->set_payment_method_title(self::get_gateway_title($data['payment_method']));
+
+            // Add POS meta
+            $order->update_meta_data('_pos_receipt_no', $data['receipt_no'] ?? '');
+            $order->update_meta_data('_pos_order', 'yes');
+
+            $order->calculate_totals();
+            $order->save();
+
+            return $order->get_id();
+
+        } catch (Exception $e) {
+            return new WP_Error('wc_order_error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Get or create WC product from TGS product data
+     *
+     * @param array $product_data Product data
+     * @return int|WP_Error Product ID or error
+     */
+    private static function get_or_create_wc_product($product_data)
+    {
+        global $wpdb;
+
+        // Try to find existing WC product linked to TGS product
+        $wc_product_id = $wpdb->get_var($wpdb->prepare(
+            "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_tgs_product_id' AND meta_value = %d LIMIT 1",
+            $product_data['product_id']
+        ));
+
+        if ($wc_product_id) {
+            return intval($wc_product_id);
+        }
+
+        // Create new virtual product
+        try {
+            $product = new WC_Product_Simple();
+            $product->set_name($product_data['product_name'] ?? 'POS Product');
+            $product->set_regular_price($product_data['price'] ?? 0);
+            $product->set_virtual(true);
+            $product->set_catalog_visibility('hidden');
+            $product->set_status('private'); // Don't show in shop
+            $product->save();
+
+            update_post_meta($product->get_id(), '_tgs_product_id', $product_data['product_id']);
+
+            return $product->get_id();
+
+        } catch (Exception $e) {
+            return new WP_Error('product_create_error', $e->getMessage());
+        }
+    }
+
+    /**
+     * Get payment gateway title
+     *
+     * @param string $gateway_id Gateway ID
+     * @return string Gateway title
+     */
+    private static function get_gateway_title($gateway_id)
+    {
+        if (!function_exists('WC')) {
+            return $gateway_id;
+        }
+
+        $payment_gateways = WC()->payment_gateways->payment_gateways();
+        return isset($payment_gateways[$gateway_id]) ? $payment_gateways[$gateway_id]->title : $gateway_id;
+    }
+
+    /**
+     * Generate QR code for WooCommerce order using TTCK gateway
+     *
+     * @param int $order_id WC Order ID
+     * @param string $gateway_id Gateway ID
+     * @return array QR data
+     */
+    private static function get_qr_code_for_order($order_id, $gateway_id)
+    {
+        $order = wc_get_order($order_id);
+        if (!$order) {
+            return [];
+        }
+
+        $payment_gateways = WC()->payment_gateways->payment_gateways();
+        if (!isset($payment_gateways[$gateway_id])) {
+            return [];
+        }
+
+        $gateway = $payment_gateways[$gateway_id];
+
+        // Get TTCK plugin settings
+        if (!class_exists('TTCKPayment')) {
+            return [];
+        }
+
+        $plugin_settings = TTCKPayment::get_settings();
+        $bank_id = str_replace('ttck_up_', '', $gateway_id);
+        $account_details = isset($plugin_settings['bank_transfer_accounts'][$bank_id]) ? $plugin_settings['bank_transfer_accounts'][$bank_id] : [];
+
+        if (empty($account_details)) {
+            return [];
+        }
+
+        // Get first account
+        $account = $account_details[0];
+
+        // Get BIN for VietQR
+        $bin_list = array_flip(TTCKPayment::get_list_bin());
+        $bin = isset($bin_list[$bank_id]) ? $bin_list[$bank_id] : $bank_id;
+
+        // Build account fields for QR generation
+        $transaction_prefix = isset($plugin_settings['bank_transfer']['transaction_prefix']) ? $plugin_settings['bank_transfer']['transaction_prefix'] : '';
+        $content = TTCKPayment::transaction_text($transaction_prefix . $order_id, $plugin_settings);
+
+        $account_fields = [
+            'bin' => ['value' => $bin],
+            'account_number' => ['value' => $account['account_number']],
+            'account_name' => ['value' => $account['account_name']],
+            'amount' => ['value' => number_format((float)$order->get_total(), 0, '', '')],
+            'content' => ['value' => $content],
+        ];
+
+        // Use TTCK's QR generation method
+        $qr = $gateway->get_qrcode_vietqr_img_url($account_fields);
+
+        return [
+            'qr_url' => isset($qr['img_url']) ? $qr['img_url'] : '',
+            'qr_type' => is_numeric($bin) ? 'vietqr' : $bank_id,
+            'gateway_info' => [
+                'bank_name' => isset($gateway->bank_name) ? $gateway->bank_name : $bank_id,
+                'account_number' => $account['account_number'],
+                'account_name' => $account['account_name'],
+                'amount' => $order->get_total(),
+                'content' => $content,
+            ],
+        ];
+    }
+
+    /**
+     * Get WooCommerce payment gateways (TTCK) for POS
+     */
+    public static function get_payment_gateways()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        // Graceful degradation if WooCommerce or TTCK not available
+        if (!function_exists('WC') || !class_exists('TTCKPayment')) {
+            wp_send_json_success([]);
+        }
+
+        $payment_gateways = WC()->payment_gateways->payment_gateways();
+        $pos_gateways = [];
+
+        foreach ($payment_gateways as $gateway) {
+            // Filter: only TTCK gateways that are enabled
+            if (strpos($gateway->id, 'ttck_up_') !== 0 || $gateway->enabled !== 'yes') {
+                continue;
+            }
+
+            $bank_id = str_replace('ttck_up_', '', $gateway->id);
+
+            $pos_gateways[] = [
+                'id' => $gateway->id,
+                'bank_id' => $bank_id,
+                'title' => $gateway->title,
+                'name' => isset($gateway->bank_name) ? $gateway->bank_name : strtoupper($bank_id),
+                'icon' => isset($gateway->icon) ? $gateway->icon : '',
+            ];
+        }
+
+        wp_send_json_success($pos_gateways);
+    }
+
+    /**
+     * Check WooCommerce order payment status (for auto-check polling)
+     */
+    public static function check_payment_status()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        $wc_order_id = intval($_POST['wc_order_id'] ?? 0);
+
+        if ($wc_order_id <= 0) {
+            wp_send_json_error(['message' => 'Invalid order ID']);
+        }
+
+        $order = wc_get_order($wc_order_id);
+
+        if (!$order) {
+            wp_send_json_error(['message' => 'Order not found']);
+        }
+
+        $order_status = $order->get_status();
+
+        // Get paid status from TTCK settings
+        $plugin_settings = TTCKPayment::get_settings();
+        $paid_status = str_replace('wc-', '', $plugin_settings['order_status']['order_status_after_paid'] ?? 'completed');
+
+        wp_send_json_success([
+            'status' => $order_status,
+            'is_paid' => ($order_status === $paid_status || $order_status === 'processing' || $order_status === 'completed'),
         ]);
     }
 }
