@@ -127,6 +127,25 @@ window.TGSReceiptTemplate = {
 
                 <hr class="border-dashed border-gray-400 my-2">
 
+                <!-- Customer Information -->
+                ${(customer_name && customer_name !== 'Khách lẻ') || customer_phone ? `
+                <div class="text-xs mb-2">
+                    ${customer_name && customer_name !== 'Khách lẻ' ? `
+                    <div class="flex justify-between">
+                        <span class="font-bold">Khách hàng:</span>
+                        <span>${customer_name}</span>
+                    </div>
+                    ` : ''}
+                    ${customer_phone ? `
+                    <div class="flex justify-between">
+                        <span class="font-bold">SĐT:</span>
+                        <span>${customer_phone}</span>
+                    </div>
+                    ` : ''}
+                </div>
+                <hr class="border-dashed border-gray-400 my-2">
+                ` : ''}
+
                 <!-- 5. Product List Header -->
                 <div class="text-xs mb-1">
                     <div class="flex">

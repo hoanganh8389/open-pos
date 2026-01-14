@@ -1320,39 +1320,49 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Tên khách hàng</label>
                         <input type="text" x-model="newCustomer.name"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Điện thoại <span
                                 class="text-red-500">*</span></label>
-                        <input type="text" x-model="newCustomer.phone" :disabled="isEditingCustomer"
-                            :class="isEditingCustomer ? 'bg-gray-100 cursor-not-allowed' : ''"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500"
+                        <input type="text" x-model="newCustomer.phone" :disabled="isEditingCustomer" :class="[
+                                isEditingCustomer ? 'bg-gray-100 cursor-not-allowed' : '',
+                                customerPhoneError ? 'border-red-500' : 'border-gray-300'
+                            ]" x-on:input.debounce.500ms="validateCustomerPhone()"
+                            class="w-full border rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500"
                             required />
+                        <!-- Phone validation message -->
+                        <div x-show="isValidatingPhone" class="mt-1 text-xs text-gray-500">
+                            Đang kiểm tra...
+                        </div>
+                        <div x-show="customerPhoneError" class="mt-1 text-xs text-red-600" x-text="customerPhoneError">
+                        </div>
                     </div>
                     <div class="col-span-2">
                         <label class="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
                         <input type="text" x-model="newCustomer.address"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
                         <input type="email" x-model="newCustomer.email"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
                         <input type="text" x-model="newCustomer.note"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                 </div>
             </div>
             <div class="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
                 <button x-on:click="closeCustomerModal()"
-                    class="px-6 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">Bỏ
+                    class="px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36">Bỏ
                     qua</button>
                 <button x-on:click="saveCustomer()"
-                    class="px-6 py-2 bg-cyan-500 rounded-lg text-sm font-medium text-white hover:bg-cyan-600">Lưu</button>
+                    :disabled="customerPhoneError || isValidatingPhone || (!isEditingCustomer && !newCustomer.phone)"
+                    :class="(customerPhoneError || isValidatingPhone || (!isEditingCustomer && !newCustomer.phone)) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                    class="px-7 py-3 rounded-lg text-sm font-medium text-white w-36">Lưu</button>
             </div>
         </div>
     </div>

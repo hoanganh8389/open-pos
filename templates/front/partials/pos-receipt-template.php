@@ -38,23 +38,38 @@ if (!defined('ABSPATH'))
 
     <hr class="border-dashed border-gray-400 my-2">
 
+    <!-- Customer Information -->
+    <div x-show="getCustomerName() || getCustomerPhone() || getCustomerCode()" class="text-xs mb-2">
+        <div x-show="getCustomerName()" class="flex justify-start gap-2">
+            <span class="font-bold">Khách hàng:</span>
+            <span x-text="getCustomerName()"></span>
+        </div>
+        <div x-show="getCustomerPhone()" class="flex justify-start gap-2">
+            <span class="font-bold">SĐT:</span>
+            <span x-text="getCustomerPhone()"></span>
+        </div>
+        <div x-show="getCustomerCode()" class="flex justify-start gap-2">
+            <span class="font-bold">Mã KH:</span>
+            <span x-text="getCustomerCode()"></span>
+        </div>
+    </div>
 
-
-
+    <hr x-show="getCustomerName() || getCustomerPhone() || getCustomerCode()"
+        class="border-dashed border-gray-400 my-2">
 
     <!-- 5. Product List Header -->
     <div class="text-xs mb-1">
         <div class="flex ">
-            <span class="w-1/3">SẢN PHẨM</span>
+            <span class="w-1/3">Sản phẩm</span>
         </div>
         <div class="flex justify-between">
-            <span class="w-1/3">MÃ HÀNG</span>
+            <span class="w-1/3">Mã hàng</span>
             <span class="w-1/3 text-right">VAT</span>
         </div>
         <div class="flex ">
-            <span class="w-1/3">SỐ LƯỢNG</span>
-            <span class="w-1/3 text-center">ĐƠN GIÁ</span>
-            <span class="w-1/3 text-right">THÀNH TIỀN</span>
+            <span class="w-1/3">Số lượng</span>
+            <span class="w-1/3 text-center">Đơn giá</span>
+            <span class="w-1/3 text-right">Thành tiền</span>
         </div>
     </div>
 
@@ -110,13 +125,13 @@ if (!defined('ABSPATH'))
 
     <!-- 6. Total Items Count -->
     <div class="flex justify-between text-xs mb-1">
-        <span class="font-bold">SỐ LƯỢNG MẶT HÀNG:</span>
+        <span class="font-bold">Số lượng mặt hàng:</span>
         <span class="font-bold" x-text="getReceiptTotalItemCount()"></span>
     </div>
 
     <!-- 7. Payment Method -->
     <div class="text-xs mb-1">
-        <div class="font-bold">PHƯƠNG THỨC THANH TOÁN:</div>
+        <div class="font-bold">Phương thức thanh toán:</div>
         <div class="flex justify-between">
             <span x-text="getPaymentMethodText()"></span>
             <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
@@ -127,13 +142,13 @@ if (!defined('ABSPATH'))
 
     <!-- 8. Total -->
     <div class="flex justify-between text-sm font-bold mb-1">
-        <span>TỔNG THANH TOÁN:</span>
+        <span>Tổng thanh toán:</span>
         <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
     </div>
 
     <!-- Change (if cash payment) -->
     <div x-show="paymentMethod === 'cash'" class="flex justify-between text-xs mb-1">
-        <span>TIỀN THỐI LẠI:</span>
+        <span>Tiền thối lại:</span>
         <span x-text="formatNumber(getReceiptChange() > 0 ? getReceiptChange() : 0)"></span>
     </div>
 
@@ -148,12 +163,12 @@ if (!defined('ABSPATH'))
 
     <!-- 10. Cashier Name -->
     <div class="text-xs mb-1">
-        <span class="font-bold">THU NGÂN:</span> <span x-text="cashierName"></span>
+        <span class="font-bold">Thu ngân:</span> <span x-text="cashierName"></span>
     </div>
 
     <!-- 11. Receipt No + DateTime -->
     <div class="text-xs mb-2">
-        <span class="font-bold">SỐ HĐ:</span> <span x-text="receiptNo"></span>
+        <span class="font-bold">Số HĐ:</span> <span x-text="receiptNo"></span>
         <span class="ml-4" style="float: right;" x-text="receiptDate"></span>
     </div>
 

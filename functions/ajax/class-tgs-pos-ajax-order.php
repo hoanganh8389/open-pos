@@ -45,8 +45,8 @@ class TGS_POS_Ajax_Order
 
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
-	
-	// WooCommerce payment gateways
+
+        // WooCommerce payment gateways
         add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_nopriv_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
@@ -259,18 +259,22 @@ class TGS_POS_Ajax_Order
 
         // Tìm trong TGS ledger_person (khách hàng chính thức của hệ thống kho)
         $person_table = $wpdb->prefix . 'local_ledger_person';
+        $users_table = $wpdb->base_prefix . 'users'; // wp_users (multisite compatible)
+
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
             $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
 
             // Nếu get_all=1 hoặc query rỗng -> lấy tất cả khách hàng (limit 50)
             if ($get_all === '1' || empty($query)) {
                 $persons = $wpdb->prepare(
-                    "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
-                            local_ledger_person_email, local_ledger_person_address, local_ledger_person_code
-                     FROM $person_table 
-                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                     AND local_ledger_person_type = %d
-                     ORDER BY local_ledger_person_id DESC
+                    "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
+                            p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
+                            p.user_wp_id, u.user_login
+                     FROM $person_table p
+                     LEFT JOIN $users_table u ON p.user_wp_id = u.ID
+                     WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                     AND p.local_ledger_person_type = %d
+                     ORDER BY p.local_ledger_person_id DESC
                      LIMIT 50",
                     $customer_type
                 );
@@ -279,16 +283,18 @@ class TGS_POS_Ajax_Order
                 // Tìm theo phone hoặc name
                 $like = '%' . $query . '%';
                 $persons = $wpdb->get_results($wpdb->prepare(
-                    "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
-                            local_ledger_person_email, local_ledger_person_address, local_ledger_person_code
-                     FROM $person_table 
-                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                     AND local_ledger_person_type = %d
+                    "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
+                            p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
+                            p.user_wp_id, u.user_login
+                     FROM $person_table p
+                     LEFT JOIN $users_table u ON p.user_wp_id = u.ID
+                     WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                     AND p.local_ledger_person_type = %d
                      AND (
-                            local_ledger_person_phone LIKE %s
-                            OR local_ledger_person_name LIKE %s
+                            p.local_ledger_person_phone LIKE %s
+                            OR p.local_ledger_person_name LIKE %s
                          )
-                     ORDER BY local_ledger_person_id DESC
+                     ORDER BY p.local_ledger_person_id DESC
                      LIMIT 10",
                     $customer_type,
                     $like,
@@ -318,7 +324,9 @@ class TGS_POS_Ajax_Order
                         'address' => $person->local_ledger_person_address ?? '',
                         'email' => $person->local_ledger_person_email ?? '',
                         'is_tgs_customer' => true,
-                        'tgs_person_id' => $person->local_ledger_person_id
+                        'tgs_person_id' => $person->local_ledger_person_id,
+                        'user_wp_id' => $person->user_wp_id ?? null,
+                        'user_login' => $person->user_login ?? ''
                     ];
                 }
             }
@@ -329,6 +337,9 @@ class TGS_POS_Ajax_Order
 
     /**
      * Lưu khách hàng mới
+     * POS: Phone bắt buộc, Email optional
+     * - Check LOCAL phone unique trước
+     * - Nếu phone tồn tại GLOBAL → link WP user, auto-fill email
      */
     public static function save_customer()
     {
@@ -342,8 +353,19 @@ class TGS_POS_Ajax_Order
         $email = sanitize_email($_POST['email'] ?? '');
         $note = sanitize_textarea_field($_POST['note'] ?? '');
 
+        // Phone bắt buộc
         if (empty($phone)) {
             wp_send_json_error(['message' => 'Số điện thoại là bắt buộc']);
+        }
+
+        // Validate phone format
+        if (!preg_match('/^(0|\+84)[0-9]{9,10}$/', $phone)) {
+            wp_send_json_error(['message' => 'Số điện thoại không hợp lệ']);
+        }
+
+        // Email optional, nhưng nếu có thì phải valid
+        if ($email && !is_email($email)) {
+            wp_send_json_error(['message' => 'Email không hợp lệ']);
         }
 
         $person_table = $wpdb->prefix . 'local_ledger_person';
@@ -354,50 +376,105 @@ class TGS_POS_Ajax_Order
 
         $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
 
-        // Check if phone already exists trong local_ledger_person
-        $existing = $wpdb->get_var($wpdb->prepare(
-            "SELECT local_ledger_person_id 
-             FROM $person_table 
+        // ========== CHECK LOCAL PHONE UNIQUENESS FIRST ==========
+        $existing_local = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM $person_table 
              WHERE local_ledger_person_phone = %s 
-               AND local_ledger_person_type = %d
                AND is_deleted = 0",
-            $phone,
-            $customer_type
+            $phone
         ));
 
+        if ($existing_local) {
+            // Đã tồn tại trong LOCAL → trả về khách hàng hiện tại
+            wp_send_json_success([
+                'id' => $existing_local->local_ledger_person_id,
+                'name' => $existing_local->local_ledger_person_name ?: 'Khách hàng',
+                'phone' => $phone,
+                'address' => $existing_local->local_ledger_person_address ?? $address,
+                'email' => $existing_local->local_ledger_person_email ?? '',
+                'existing' => true,
+                'message' => 'Số điện thoại đã tồn tại trong hệ thống'
+            ]);
+            return;
+        }
+
+        // ========== CHECK GLOBAL WP USER BY PHONE ==========
+        $existing_wp_user_id = null;
+        $existing_wp_email = '';
+
+        if (class_exists('TGS_WP_User_Helper')) {
+            $phone_check = TGS_WP_User_Helper::validate_phone_unique($phone);
+
+            if ($phone_check['exists']) {
+                // SĐT đã tồn tại trong WP user global → sẽ link tới user này
+                $existing_wp_user_id = $phone_check['user_id'];
+                $existing_user = get_user_by('ID', $existing_wp_user_id);
+                $existing_wp_email = $existing_user ? $existing_user->user_email : '';
+
+                // Lấy billing_first_name nếu có
+                $billing_first_name = get_user_meta($existing_wp_user_id, 'billing_first_name', true);
+                if ($billing_first_name && !$name) {
+                    $name = $billing_first_name;
+                }
+
+                // Loại bỏ dummy email @pos.local
+                if ($existing_wp_email && strpos($existing_wp_email, '@pos.local') !== false) {
+                    $existing_wp_email = '';
+                }
+
+                // Nếu user đã có email, bắt buộc dùng email đó
+                if ($existing_wp_email && $email && strtolower($email) !== strtolower($existing_wp_email)) {
+                    wp_send_json_error(['message' => 'SĐT này đã liên kết với email: ' . $existing_wp_email . '. Vui lòng sử dụng email đó.']);
+                }
+
+                // Sử dụng email của WP user nếu có
+                if ($existing_wp_email) {
+                    $email = $existing_wp_email;
+                }
+            } else {
+                // SĐT chưa tồn tại global - check email unique nếu có nhập email
+                if ($email) {
+                    $email_check = TGS_WP_User_Helper::validate_email_unique($email);
+                    if ($email_check['exists']) {
+                        $email_user_id = $email_check['user_id'];
+                        $linked_phone = get_user_meta($email_user_id, 'billing_phone', true);
+                        wp_send_json_error(['message' => 'Email đã được đăng ký với SĐT: ' . ($linked_phone ?: 'Chưa có')]);
+                    }
+                }
+            }
+        }
+
+        // ========== INSERT NEW LOCAL CUSTOMER ==========
         $data = [
             'local_ledger_person_name' => $name ?: 'Khách hàng',
             'local_ledger_person_phone' => $phone,
             'local_ledger_person_address' => $address,
-            'local_ledger_person_email' => $email,
+            'local_ledger_person_email' => $email ?: null,
             'local_ledger_person_type' => $customer_type,
             'local_ledger_person_status' => 1,
             'user_id' => get_current_user_id(),
             'is_deleted' => 0,
+            'created_at' => current_time('mysql'),
+            'updated_at' => current_time('mysql'),
         ];
 
-        if ($existing) {
-            // Update existing customer
-            $wpdb->update(
-                $person_table,
-                $data,
-                ['local_ledger_person_id' => $existing]
-            );
-            $customer_id = $existing;
-        } else {
-            // Insert new customer
-            $data['created_at'] = current_time('mysql');
-            $data['updated_at'] = current_time('mysql');
-            $wpdb->insert($person_table, $data);
-            $customer_id = $wpdb->insert_id;
+        // Nếu đã có WP user → set user_wp_id
+        if ($existing_wp_user_id) {
+            $data['user_wp_id'] = $existing_wp_user_id;
+        }
 
-            // Tạo WordPress user liên kết với person vừa tạo
-            if (!empty($email) && class_exists('TGS_WP_User_Helper')) {
-                $wp_user_result = TGS_WP_User_Helper::handle_person_wp_user($customer_id, $data, true);
-                // Log nếu có lỗi (không block việc tạo customer)
-                if (is_wp_error($wp_user_result)) {
-                    error_log('[TGS POS] WP User creation failed for customer #' . $customer_id . ': ' . $wp_user_result->get_error_message());
-                }
+        $wpdb->insert($person_table, $data);
+        $customer_id = $wpdb->insert_id;
+
+        if (!$customer_id) {
+            wp_send_json_error(['message' => 'Không thể tạo khách hàng']);
+        }
+
+        // Tạo WordPress user liên kết với person (chỉ khi chưa có WP user)
+        if (class_exists('TGS_WP_User_Helper') && !$existing_wp_user_id) {
+            $wp_user_result = TGS_WP_User_Helper::handle_person_wp_user($customer_id, $data, true);
+            if (is_wp_error($wp_user_result)) {
+                error_log('[TGS POS] WP User creation failed for customer #' . $customer_id . ': ' . $wp_user_result->get_error_message());
             }
         }
 
@@ -732,7 +809,7 @@ class TGS_POS_Ajax_Order
             'bank_account_name' => $bank_account_name
         ]);
     }
-    
+
     private static function create_woocommerce_order($data)
     {
         try {
@@ -889,7 +966,7 @@ class TGS_POS_Ajax_Order
             'bin' => ['value' => $bin],
             'account_number' => ['value' => $account['account_number']],
             'account_name' => ['value' => $account['account_name']],
-            'amount' => ['value' => number_format((float)$order->get_total(), 0, '', '')],
+            'amount' => ['value' => number_format((float) $order->get_total(), 0, '', '')],
             'content' => ['value' => $content],
         ];
 
