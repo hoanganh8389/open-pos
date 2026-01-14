@@ -130,16 +130,16 @@ window.TGSReceiptTemplate = {
                 <!-- 5. Product List Header -->
                 <div class="text-xs mb-1">
                     <div class="flex">
-                        <span class="w-1/3">SẢN PHẨM</span>
+                        <span class="w-1/3">Sản phẩm</span>
                     </div>
                     <div class="flex justify-between">
-                        <span class="w-1/3">MÃ HÀNG</span>
+                        <span class="w-1/3">Mã hàng</span>
                         <span class="w-1/3 text-right">VAT</span>
                     </div>
                     <div class="flex">
-                        <span class="w-1/3">SỐ LƯỢNG</span>
-                        <span class="w-1/3 text-center">ĐƠN GIÁ</span>
-                        <span class="w-1/3 text-right">THÀNH TIỀN</span>
+                        <span class="w-1/3">Số lượng</span>
+                        <span class="w-1/3 text-center">Đơn giá</span>
+                        <span class="w-1/3 text-right">Thành tiền</span>
                     </div>
                 </div>
 
@@ -154,13 +154,13 @@ window.TGSReceiptTemplate = {
 
                 <!-- 6. Total Items Count -->
                 <div class="flex justify-between text-xs mb-1">
-                    <span class="font-bold">SỐ LƯỢNG MẶT HÀNG:</span>
+                    <span class="font-bold">Số lượng mặt hàng:</span>
                     <span class="font-bold">${totalQty}</span>
                 </div>
 
                 <!-- 7. Payment Method -->
                 <div class="text-xs mb-1">
-                    <div class="font-bold">PHƯƠNG THỨC THANH TOÁN:</div>
+                    <div class="font-bold">Phương thức thanh toán:</div>
                     <div class="flex justify-between">
                         <span>${paymentMethodText}</span>
                         <span>${this.formatNumber(finalTotal)}</span>
@@ -171,14 +171,14 @@ window.TGSReceiptTemplate = {
 
                 <!-- 8. Total -->
                 <div class="flex justify-between text-sm font-bold mb-1">
-                    <span>TỔNG THANH TOÁN:</span>
+                    <span>Tổng thanh toán:</span>
                     <span>${this.formatNumber(finalTotal)}</span>
                 </div>
 
                 <!-- Change (if cash payment) -->
                 ${payment_method === 'cash' && change_amount > 0 ? `
                 <div class="flex justify-between text-xs mb-1">
-                    <span>TIỀN THỐI LẠI:</span>
+                    <span>Tiền thối lại:</span>
                     <span>${this.formatNumber(change_amount)}</span>
                 </div>
                 ` : ''}
@@ -187,7 +187,7 @@ window.TGSReceiptTemplate = {
 
                 <!-- 9. VAT Note -->
                 <div class="text-xs text-center font-bold mb-2">
-                    GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
+                    Giá trên đã bao gồm thuế GTGT
                 </div>
 
                 <hr class="border-dashed border-gray-400 my-2">
@@ -195,13 +195,13 @@ window.TGSReceiptTemplate = {
                 <!-- 10. Cashier Name -->
                 ${cashier_name ? `
                 <div class="text-xs mb-1">
-                    <span class="font-bold">THU NGÂN:</span> <span>${cashier_name}</span>
+                    <span class="font-bold">Thu ngân:</span> <span>${cashier_name}</span>
                 </div>
                 ` : ''}
 
                 <!-- 11. Receipt No + DateTime -->
                 <div class="text-xs mb-2">
-                    <span class="font-bold">SỐ HĐ:</span> <span>${code}</span>
+                    <span class="font-bold">Số HĐ:</span> <span>${code}</span>
                     <span class="ml-4" style="float: right;">${created_at}</span>
                 </div>
 
