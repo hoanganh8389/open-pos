@@ -1712,7 +1712,10 @@ function initPosApp() {
 
     getTotalPrice() {
       const tab = this.getCurrentTab();
-      return tab.cart.reduce((total, item) => total + item.qty * item.price, 0);
+      return tab.cart.reduce((total, item) => {
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        return total + qty * item.price;
+      }, 0);
     },
 
     /**
@@ -1722,7 +1725,8 @@ function initPosApp() {
     getTotalTax() {
       const tab = this.getCurrentTab();
       return tab.cart.reduce((total, item) => {
-        const itemSubtotal = item.qty * item.price;
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        const itemSubtotal = qty * item.price;
         const taxRate = parseFloat(item.tax || 0) / 100;
         return total + itemSubtotal * taxRate;
       }, 0);
@@ -1746,7 +1750,8 @@ function initPosApp() {
      * Calculate tax amount for a single cart item
      */
     getItemTax(item) {
-      const itemSubtotal = item.qty * item.price;
+      const qty = item.lotBarcodes?.length || item.qty || 0;
+      const itemSubtotal = qty * item.price;
       const taxRate = parseFloat(item.tax || 0) / 100;
       return itemSubtotal * taxRate;
     },
@@ -1755,7 +1760,8 @@ function initPosApp() {
      * Get item total including tax
      */
     getItemTotalWithTax(item) {
-      return item.qty * item.price + this.getItemTax(item);
+      const qty = item.lotBarcodes?.length || item.qty || 0;
+      return qty * item.price + this.getItemTax(item);
     },
 
     // === PAYMENT ===
@@ -2367,7 +2373,10 @@ function initPosApp() {
 
     getReceiptTotalPrice() {
       const list = this.getReceiptItems();
-      return list.reduce((total, item) => total + item.qty * item.price, 0);
+      return list.reduce((total, item) => {
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        return total + qty * item.price;
+      }, 0);
     },
 
     getReceiptCash() {
@@ -2393,7 +2402,10 @@ function initPosApp() {
      */
     getReceiptTotalItemCount() {
       const list = this.getReceiptItems();
-      return list.reduce((total, item) => total + item.qty, 0);
+      return list.reduce((total, item) => {
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        return total + qty;
+      }, 0);
     },
 
     /**
@@ -2402,7 +2414,8 @@ function initPosApp() {
     getReceiptTax() {
       const list = this.getReceiptItems();
       return list.reduce((total, item) => {
-        const itemSubtotal = item.qty * item.price;
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        const itemSubtotal = qty * item.price;
         const taxRate = parseFloat(item.tax || 0) / 100;
         return total + itemSubtotal * taxRate;
       }, 0);

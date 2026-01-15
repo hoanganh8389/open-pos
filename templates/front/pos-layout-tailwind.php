@@ -1452,7 +1452,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <span x-text="selectedGateway ? selectedGateway.title : 'Quét mã QR để thanh toán'"></span>
                 </h3>
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
-                        x-text="formatPrice(getReceiptTotalPrice())"></span></p>
+                        x-text="formatPrice(getTotalWithTax())"></span></p>
 
                 <!-- QR Code -->
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
