@@ -94,7 +94,7 @@ window.TGSReceiptTemplate = {
         }[payment_method] || 'Tiền mặt';
 
         return `
-            <div class="p-4 text-sm font-mono" style="font-family: 'Courier New', monospace;">
+            <div class="p-4 text-sm font-mono">
                 <!-- 1. Logo -->
                 ${storeLogo ? `
                 <div class="text-center mb-2">
@@ -126,6 +126,25 @@ window.TGSReceiptTemplate = {
                 ` : ''}
 
                 <hr class="border-dashed border-gray-400 my-2">
+
+                <!-- Customer Information -->
+                ${(customer_name && customer_name !== 'Khách lẻ') || customer_phone ? `
+                <div class="text-xs mb-2">
+                    ${customer_name && customer_name !== 'Khách lẻ' ? `
+                    <div class="flex justify-between">
+                        <span class="font-bold">Khách hàng:</span>
+                        <span>${customer_name}</span>
+                    </div>
+                    ` : ''}
+                    ${customer_phone ? `
+                    <div class="flex justify-between">
+                        <span class="font-bold">SĐT:</span>
+                        <span>${customer_phone}</span>
+                    </div>
+                    ` : ''}
+                </div>
+                <hr class="border-dashed border-gray-400 my-2">
+                ` : ''}
 
                 <!-- 5. Product List Header -->
                 <div class="text-xs mb-1">
@@ -229,7 +248,6 @@ window.TGSReceiptTemplate = {
         return `
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { 
-                font-family: 'Courier New', monospace; 
                 padding: 15px; 
                 font-size: 12px;
                 max-width: 80mm;
@@ -237,7 +255,6 @@ window.TGSReceiptTemplate = {
             }
             .p-4 { padding: 16px; }
             .text-sm { font-size: 11px; }
-            .font-mono { font-family: 'Courier New', monospace; }
             
             /* Text alignment & styling */
             .text-center { text-align: center; }

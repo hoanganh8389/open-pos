@@ -24,15 +24,9 @@ $pos_table = $wpdb->prefix . "tmd_pos";
 $general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
 $generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
 
-// Get bank settings from WordPress options
-$bank_id = get_option('tgs_bank_id', '');
-$bank_account_no = get_option('tgs_bank_account_no', '');
-$bank_account_name = get_option('tgs_bank_account_name', '');
-$bank_settings = ($bank_id && $bank_account_no) ? (object) [
-    'bank_id' => $bank_id,
-    'account_no' => $bank_account_no,
-    'account_name' => $bank_account_name
-] : null;
+// Get bank settings
+$bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
+$bank_settings = !empty($bank_data->tmd_option_value) ? json_decode($bank_data->tmd_option_value) : null;
 
 // Get current user
 $current_user = wp_get_current_user();
@@ -811,40 +805,45 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <!-- Payment Method -->
                         <div class="cart-content-section-inner cart-payment-block p-2">
                             <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
-                            <div class="flex gap-2">
-                                <button x-on:click="paymentMethod = 'cash'"
+
+                            <!-- Row 1: Existing payment methods -->
+                            <div class="flex gap-2 mb-2">
+                                <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
                                     :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                     class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
                                     mặt</button>
-                                <button x-on:click="paymentMethod = 'transfer'"
+                                <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
                                     :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR</button>
-                                <button x-on:click="paymentMethod = 'card'"
+                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR
+                                    (Auto)</button>
+                                <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
                                     :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                     class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
                             </div>
-                            <!-- QR Preview when transfer selected -->
-                            <div x-show="paymentMethod === 'transfer' && bankInfo" x-cloak
-                                class="mt-3 bg-white rounded-lg border border-cyan-200 p-3 shadow-sm">
-                                <div class="text-center">
-                                    <p class="text-xs text-gray-500 mb-2">Quét mã để thanh toán</p>
-                                    <img :src="'https://img.vietqr.io/image/' + bankInfo?.bankId + '-' + bankInfo?.accountNo + '-compact2.png?amount=' + Math.round(getTotalWithTax()) + '&addInfo=' + encodeURIComponent('Thanh toan') + '&accountName=' + encodeURIComponent(bankInfo?.accountName || '')"
-                                        alt="QR Code" class="mx-auto w-36 h-36 object-contain rounded-lg" />
-                                    <div class="text-xs text-gray-600 mt-2 space-y-0.5">
-                                        <p class="mb-1"><span class="font-medium p-1"
-                                                x-text="bankInfo?.bankId?.toUpperCase()"></span> -
-                                            <span class="font-medium mb-1" x-text="bankInfo?.accountNo"></span>
-                                        </p>
-                                        <p class="text-gray-500 mb-1" x-text="bankInfo?.accountName"></p>
+
+                            <!-- Row 2: WooCommerce Gateways (Dynamic) -->
+                            <template x-if="wooGateways && wooGateways.length > 0">
+                                <div>
+                                    <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
+                                    <div class="grid grid-cols-4 gap-1.5 max-h-24 overflow-y-auto">
+                                        <template x-for="gateway in wooGateways" :key="gateway.id">
+                                            <button x-on:click="selectWooGateway(gateway)"
+                                                :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
+                                                class="payment-method-woo flex flex-col items-center justify-center py-3 px-1 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                                :title="gateway.title">
+                                                <!-- Icon -->
+                                                <template x-if="gateway.icon">
+                                                    <img :src="gateway.icon" :alt="gateway.name"
+                                                        class="h-10 mb-2 object-contain" />
+                                                </template>
+                                                <!-- Name -->
+                                                <span class="text-[10px] leading-tight text-center"
+                                                    x-text="gateway.name"></span>
+                                            </button>
+                                        </template>
                                     </div>
                                 </div>
-                            </div>
-                            <div x-show="paymentMethod === 'transfer' && !bankInfo" x-cloak
-                                class="mt-3 bg-yellow-50 rounded-lg border border-yellow-200 p-3 text-center">
-                                <p class="text-xs text-yellow-700">⚠️ Chưa cấu hình tài khoản ngân hàng</p>
-                                <a href="<?php echo esc_url(home_url('pos-settings')); ?>"
-                                    class="text-xs text-cyan-600 hover:underline">Vào cài đặt để thêm</a>
-                            </div>
+                            </template>
                         </div>
 
                         <!-- Totals -->
@@ -1151,18 +1150,44 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <!-- Payment Method -->
                 <div class="cart-content-section-inner cart-payment-block p-2">
                     <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
-                    <div class="flex gap-2">
-                        <button x-on:click="paymentMethod = 'cash'"
+
+                    <!-- Row 1: Existing payment methods -->
+                    <div class="flex gap-2 mb-2">
+                        <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
                             :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                             class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
                             mặt</button>
-                        <button x-on:click="paymentMethod = 'transfer'"
+                        <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
                             :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR</button>
-                        <button x-on:click="paymentMethod = 'card'"
+                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">QR
+                            (Auto)</button>
+                        <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
                             :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                             class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
                     </div>
+
+                    <!-- Row 2: WooCommerce Gateways (Dynamic) -->
+                    <template x-if="wooGateways && wooGateways.length > 0">
+                        <div>
+                            <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
+                            <div class="grid grid-cols-4 gap-1.5 max-h-24 overflow-y-auto">
+                                <template x-for="gateway in wooGateways" :key="gateway.id">
+                                    <button x-on:click="selectWooGateway(gateway)"
+                                        :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
+                                        class="payment-method-woo flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                        :title="gateway.title">
+                                        <!-- Icon -->
+                                        <template x-if="gateway.icon">
+                                            <img :src="gateway.icon" :alt="gateway.name" class="h-10 mb-2 object-contain" />
+                                        </template>
+                                        <!-- Name -->
+                                        <span class="text-[10px] leading-tight text-center"
+                                            x-text="gateway.name.substring(0, 8)"></span>
+                                    </button>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
                 </div>
 
             </div>
@@ -1294,39 +1319,49 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Tên khách hàng</label>
                         <input type="text" x-model="newCustomer.name"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Điện thoại <span
                                 class="text-red-500">*</span></label>
-                        <input type="text" x-model="newCustomer.phone" :disabled="isEditingCustomer"
-                            :class="isEditingCustomer ? 'bg-gray-100 cursor-not-allowed' : ''"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500"
+                        <input type="text" x-model="newCustomer.phone" :disabled="isEditingCustomer" :class="[
+                                isEditingCustomer ? 'bg-gray-100 cursor-not-allowed' : '',
+                                customerPhoneError ? 'border-red-500' : 'border-gray-300'
+                            ]" x-on:input.debounce.500ms="validateCustomerPhone()"
+                            class="w-full border rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500"
                             required />
+                        <!-- Phone validation message -->
+                        <div x-show="isValidatingPhone" class="mt-1 text-xs text-gray-500">
+                            Đang kiểm tra...
+                        </div>
+                        <div x-show="customerPhoneError" class="mt-1 text-xs text-red-600" x-text="customerPhoneError">
+                        </div>
                     </div>
                     <div class="col-span-2">
                         <label class="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
                         <input type="text" x-model="newCustomer.address"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
                         <input type="email" x-model="newCustomer.email"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
                         <input type="text" x-model="newCustomer.note"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                 </div>
             </div>
             <div class="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
                 <button x-on:click="closeCustomerModal()"
-                    class="px-6 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">Bỏ
+                    class="px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36">Bỏ
                     qua</button>
                 <button x-on:click="saveCustomer()"
-                    class="px-6 py-2 bg-cyan-500 rounded-lg text-sm font-medium text-white hover:bg-cyan-600">Lưu</button>
+                    :disabled="customerPhoneError || isValidatingPhone || (!isEditingCustomer && !newCustomer.phone)"
+                    :class="(customerPhoneError || isValidatingPhone || (!isEditingCustomer && !newCustomer.phone)) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                    class="px-7 py-3 rounded-lg text-sm font-medium text-white w-36">Lưu</button>
             </div>
         </div>
     </div>
@@ -1407,31 +1442,81 @@ $store_logo = get_option('tgs_shop_logo', '');
     </div>
 
     <!-- QR Code Modal (Bank Transfer) -->
+    <!-- QR Payment Modal (Enhanced) -->
     <div x-show="showQRModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showQRModal = false"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-sm overflow-hidden">
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeQRModal()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hidden">
             <div class="p-6 text-center">
-                <h3 class="text-lg font-bold text-gray-800 mb-2">Quét mã QR để thanh toán</h3>
+                <!-- Header with gateway name -->
+                <h3 class="text-lg font-bold text-gray-800 mb-2">
+                    <span x-text="selectedGateway ? selectedGateway.title : 'Quét mã QR để thanh toán'"></span>
+                </h3>
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
-                        x-text="formatPrice(getReceiptTotalWithTax())"></span></p>
+                        x-text="formatPrice(getReceiptTotalPrice())"></span></p>
+
+                <!-- QR Code -->
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
-                    <img :src="qrImageUrl" alt="QR Code" class="mx-auto max-w-full" />
+                    <template x-if="qrImageUrl">
+                        <img :src="qrImageUrl" alt="QR Code" class="mx-auto max-w-full w-64 h-64 object-contain" />
+                    </template>
+                    <template x-if="!qrImageUrl">
+                        <div class="w-64 h-64 mx-auto flex items-center justify-center">
+                            <span class="text-gray-400">Đang tạo QR...</span>
+                        </div>
+                    </template>
                 </div>
-                <div class="text-left bg-cyan-50 rounded-lg p-3 text-sm">
-                    <p><strong>Ngân hàng:</strong> <span x-text="bankInfo?.bankId || 'Chưa cấu hình'"></span></p>
-                    <p><strong>Số TK:</strong> <span x-text="bankInfo?.accountNo || 'Chưa cấu hình'"></span></p>
-                    <p><strong>Chủ TK:</strong> <span x-text="bankInfo?.accountName || 'Chưa cấu hình'"></span></p>
-                    <p><strong>Nội dung:</strong> <span x-text="receiptNo"></span></p>
-                </div>
+
+                <!-- Bank Details (for old transfer method) -->
+                <template x-if="!selectedGateway && bankInfo">
+                    <div class="text-left bg-cyan-50 rounded-lg p-3 text-sm mb-3">
+                        <p><strong>Ngân hàng:</strong> <span x-text="bankInfo?.bankId || 'Chưa cấu hình'"></span></p>
+                        <p><strong>Số TK:</strong> <span x-text="bankInfo?.accountNo || 'Chưa cấu hình'"></span></p>
+                        <p><strong>Chủ TK:</strong> <span x-text="bankInfo?.accountName || 'Chưa cấu hình'"></span></p>
+                        <p><strong>Nội dung:</strong> <span x-text="receiptNo"></span></p>
+                    </div>
+                </template>
+
+                <!-- Gateway Details (for WC gateways) -->
+                <template x-if="selectedGateway">
+                    <div class="text-left bg-blue-50 rounded-lg p-3 text-sm mb-3">
+                        <div class="flex items-center gap-2 mb-2">
+                            <template x-if="selectedGateway.icon">
+                                <img :src="selectedGateway.icon" :alt="selectedGateway.name"
+                                    class="w-6 h-6 object-contain" />
+                            </template>
+                            <span class="font-medium" x-text="selectedGateway.name"></span>
+                        </div>
+                        <p class="text-xs"><strong>Nội dung CK:</strong> <span class="font-mono"
+                                x-text="receiptNo"></span></p>
+                    </div>
+                </template>
+
+                <!-- Auto-check Status -->
+                <template x-if="qrPollingInterval">
+                    <div class="flex items-center justify-center text-sm text-gray-600 mb-3">
+                        <svg class="animate-spin h-4 w-4 mr-2" fill="none" viewBox="0 0 24 24">
+                            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4">
+                            </circle>
+                            <path class="opacity-75" fill="currentColor"
+                                d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z">
+                            </path>
+                        </svg>
+                        <span>Đang chờ thanh toán... (<span x-text="qrCheckAttempts"></span>/40)</span>
+                    </div>
+                </template>
             </div>
+
+            <!-- Actions -->
             <div class="p-4 bg-gray-50 border-t flex gap-3">
-                <button x-on:click="showQRModal = false"
+                <button x-on:click="closeQRModal()"
                     class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmBankTransfer()"
-                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Đã
-                    thanh
+                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Đã thanh
                     toán</button>
             </div>
+
+            <!-- Warning -->
+            <p class="text-xs text-center text-red-500 pb-3">QR code có hiệu lực trong 2 phút</p>
         </div>
     </div>
 

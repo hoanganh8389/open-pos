@@ -87,7 +87,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <span>Đang tải chi tiết...</span>
             </div>
             <!-- Receipt Content - rendered by JavaScript -->
-            <div id="order-detail-body" class="hidden font-mono" style="font-family: 'Courier New', monospace;">
+            <div id="order-detail-body" class="hidden font-mono">
                 <!-- Will be populated by renderReceiptContent() -->
             </div>
         </div>
@@ -268,19 +268,28 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <!-- Opening Hours -->
                 ${storeConfig.hours ? `<div class="text-center text-xs mb-3"><p>Giờ mở cửa: ${storeConfig.hours}</p></div>` : ''}
                 
+                <!-- Customer Info -->
+                ${(order.customer_name || order.customer_phone || order.user_login) ? `
+                <div class="text-left text-xs mb-2">
+                    ${order.customer_name ? `<div><span class="font-bold">Khách hàng:</span> ${order.customer_name}</div>` : ''}
+                    ${order.customer_phone ? `<div><span class="font-bold">SĐT:</span> ${order.customer_phone}</div>` : ''}
+                    ${order.user_login ? `<div><span class="font-bold">Mã KH:</span> ${order.user_login}</div>` : ''}
+                </div>
+                ` : ''}
+                
                 <hr class="border-dashed border-gray-400 my-2">
                 
                 <!-- Product List Header -->
                 <div class="text-xs mb-1">
-                    <div class="flex"><span class="w-1/3">SẢN PHẨM</span></div>
+                    <div class="flex"><span class="w-1/3">Sản phẩm</span></div>
                     <div class="flex justify-between">
-                        <span class="w-1/3">MÃ HÀNG</span>
+                        <span class="w-1/3">Mã hàng</span>
                         <span class="w-1/3 text-right">VAT</span>
                     </div>
                     <div class="flex">
-                        <span class="w-1/3">SỐ LƯỢNG</span>
-                        <span class="w-1/3 text-center">ĐƠN GIÁ</span>
-                        <span class="w-1/3 text-right">THÀNH TIỀN</span>
+                        <span class="w-1/3">Số lượng</span>
+                        <span class="w-1/3 text-center">Đơn giá</span>
+                        <span class="w-1/3 text-right">Thành tiền</span>
                     </div>
                 </div>
                 
@@ -293,13 +302,13 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <!-- Total Items -->
                 <div class="flex justify-between text-xs mb-1">
-                    <span class="font-bold">SỐ LƯỢNG MẶT HÀNG:</span>
+                    <span class="font-bold">Số lượng mặt hàng:</span>
                     <span class="font-bold">${totalItemCount}</span>
                 </div>
                 
                 <!-- Payment Method -->
                 <div class="text-xs mb-1">
-                    <div class="font-bold">PHƯƠNG THỨC THANH TOÁN:</div>
+                    <div class="font-bold">Phương thức thanh toán:</div>
                     <div class="flex justify-between">
                         <span>${getPaymentMethodText(order.payment_method)}</span>
                         <span>${formatNumber(totalWithTax)}</span>
@@ -310,7 +319,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <!-- Total -->
                 <div class="flex justify-between text-sm font-bold mb-1">
-                    <span>TỔNG THANH TOÁN:</span>
+                    <span>Tổng thanh toán:</span>
                     <span>${formatNumber(totalWithTax)}</span>
                 </div>
                 
@@ -323,12 +332,12 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <!-- Cashier -->
                 <div class="text-xs mb-1">
-                    <span class="font-bold">THU NGÂN:</span> ${order.cashier_name || ''}
+                    <span class="font-bold">Thu ngân:</span> ${order.cashier_name || ''}
                 </div>
                 
                 <!-- Receipt No + Date -->
                 <div class="text-xs mb-2">
-                    <span class="font-bold">SỐ HĐ:</span> ${order.code || ''}
+                    <span class="font-bold">Số HĐ:</span> ${order.code || ''}
                     <span class="ml-4" style="float: right;">${order.created_at || ''}</span>
                 </div>
                 
@@ -435,7 +444,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     <link href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>" rel="stylesheet">
                     <style>
                         body { 
-                            font-family: 'Courier New', monospace; 
                             padding: 15px; 
                             font-size: 12px;
                             max-width: 80mm;

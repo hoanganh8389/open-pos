@@ -56,7 +56,8 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <h3 class="font-semibold text-gray-800 mb-2">Số điện thoại cửa hàng</h3>
             <input type="text" id="store-phone"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: 1900636605" value="<?php echo esc_attr(get_option('tgs_shop_phone', '')); ?>">
+                placeholder="VD: 1900636605"
+                value="<?php echo esc_attr(get_option('tgs_shop_phone', '1900636605')); ?>">
         </div>
 
         <div>
@@ -64,14 +65,14 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <input type="text" id="store-website"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                 placeholder="VD: www.thegioisua.com"
-                value="<?php echo esc_attr(get_option('tgs_shop_website', '')); ?>">
+                value="<?php echo esc_attr(get_option('tgs_shop_website', 'www.thegioisua.com')); ?>">
         </div>
 
         <div>
             <h3 class="font-semibold text-gray-800 mb-2">Giờ mở cửa</h3>
             <input type="text" id="store-hours"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: 8h - 22h" value="<?php echo esc_attr(get_option('tgs_shop_hours', '')); ?>">
+                placeholder="VD: 8h - 22h" value="<?php echo esc_attr(get_option('tgs_shop_hours', '8h - 22h')); ?>">
         </div>
 
         <div>
@@ -80,7 +81,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <input type="text" id="store-logo"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                 placeholder="https://example.com/logo.png"
-                value="<?php echo esc_attr(get_option('tgs_shop_logo', '')); ?>">
+                value="<?php echo esc_attr(get_option('tgs_shop_logo', 'https://quantri.thegioisua.com/wp-content/uploads/2026/01/logo.png')); ?>">
         </div>
     </div>
 
