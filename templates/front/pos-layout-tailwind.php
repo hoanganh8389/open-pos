@@ -834,7 +834,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <!-- Icon -->
                                                 <template x-if="gateway.icon">
                                                     <img :src="gateway.icon" :alt="gateway.name"
-                                                        class="w40 mb-2 object-contain" />
+                                                        class="h-10 mb-2 object-contain" />
                                                 </template>
                                                 <!-- Name -->
                                                 <span class="text-[10px] leading-tight text-center"
@@ -1178,8 +1178,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         :title="gateway.title">
                                         <!-- Icon -->
                                         <template x-if="gateway.icon">
-                                            <img :src="gateway.icon" :alt="gateway.name"
-                                                class="w-6 h-6 mb-0.5 object-contain" />
+                                            <img :src="gateway.icon" :alt="gateway.name" class="h-10 mb-2 object-contain" />
                                         </template>
                                         <!-- Name -->
                                         <span class="text-[10px] leading-tight text-center"
