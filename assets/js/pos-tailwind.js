@@ -24,8 +24,6 @@ function initPosApp() {
     cashierName: window.posTailwindConfig?.cashierName || "",
     bankInfo: window.posTailwindConfig?.bankInfo || null,
     themeColor: localStorage.getItem("tgs_pos_theme_color") || "#0891b2",
-    soundEnabled:
-      (localStorage.getItem("tgs_pos_sound_enabled") ?? "true") === "true",
     cameraEnabled:
       (localStorage.getItem("tgs_pos_camera_enabled") ?? "true") === "true",
 
@@ -2589,10 +2587,6 @@ function initPosApp() {
     selectWooGateway(gateway) {
       this.paymentMethod = gateway.id;
       this.selectedGateway = gateway;
-
-      if (this.soundEnabled) {
-        this.playSound("click");
-      }
     },
 
     /**

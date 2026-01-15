@@ -825,11 +825,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <template x-if="wooGateways && wooGateways.length > 0">
                                 <div>
                                     <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
-                                    <div class="grid grid-cols-4 gap-1.5 max-h-24 overflow-y-auto">
+                                    <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
                                         <template x-for="gateway in wooGateways" :key="gateway.id">
                                             <button x-on:click="selectWooGateway(gateway)"
                                                 :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                                class="payment-method-woo flex flex-col items-center justify-center py-3 px-1 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                                class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
                                                 :title="gateway.title">
                                                 <!-- Icon -->
                                                 <template x-if="gateway.icon">
@@ -1170,11 +1170,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <template x-if="wooGateways && wooGateways.length > 0">
                         <div>
                             <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
-                            <div class="grid grid-cols-4 gap-1.5 max-h-24 overflow-y-auto">
+                            <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
                                 <template x-for="gateway in wooGateways" :key="gateway.id">
                                     <button x-on:click="selectWooGateway(gateway)"
                                         :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                        class="payment-method-woo flex flex-col items-center justify-center py-1.5 px-1 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                        class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
                                         :title="gateway.title">
                                         <!-- Icon -->
                                         <template x-if="gateway.icon">
