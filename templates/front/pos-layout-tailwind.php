@@ -545,8 +545,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                             x-text="formatPrice(item.price)">
                                                         </p>
                                                         <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                            Barcode chính: <span class="font-mono"
-                                                                x-text="item.barcodeMain"></span>
+                                                            Barcode chính: <span class="" x-text="item.barcodeMain"></span>
                                                         </p>
                                                         <div class="flex align-center items-center gap-2 mb-2">
                                                             <p class="text-xs mb-0"
@@ -624,7 +623,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                                     <div
                                                         class="flex items-center justify-between bg-white rounded border border-gray-200 p-2">
-                                                        <span class="text-xs font-mono text-gray-700" x-text="code"></span>
+                                                        <span class="text-xs  text-gray-700" x-text="code"></span>
                                                         <button class="text-red-500 hover:text-red-700 text-xs"
                                                             x-on:click="removeLot(item, code)">Xóa</button>
                                                     </div>
@@ -784,12 +783,12 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     SL: <span x-text="item.lotBarcodes.length" class="font-semibold"></span>
                                                     x
                                                     <span class="text-cyan-600 font-semibold"
-                                                        x-text="formatPrice(item.price)"></span>
+                                                        x-text="formatPrice(item.priceBeforeTax)"></span>
                                                     <span x-show="item.tax > 0" class="ml-1 float-right">VAT <span
                                                             x-text="item.tax"></span>%</span>
                                                 <p class="text-xs text-gray-500 mb-0">
                                                     <span class="text-sm font-bold text-gray-800"
-                                                        x-text="formatPrice(item.lotBarcodes.length * item.price)"></span>
+                                                        x-text="formatPrice(item.lotBarcodes.length * item.priceBeforeTax)"></span>
                                                     <span x-show="item.tax > 0" class="text-sm float-right">
                                                         + <span x-text="formatPrice(getItemTax(item))"></span>
                                                     </span>
@@ -850,7 +849,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <div class="space-y-1 mb-2 cart-content-section-inner p-2">
                             <div class="flex justify-between text-sm">
                                 <span class="text-gray-500">Tổng tiền hàng</span>
-                                <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
+                                <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                             </div>
                             <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
                                 <span class="text-orange-500">VAT</span>
@@ -1058,8 +1057,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     x-text="formatPrice(item.price)">
                                                 </p>
                                                 <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                    Barcode nhà sản xuất: <span class="font-mono"
-                                                        x-text="item.barcodeMain"></span>
+                                                    Barcode nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
                                                 </p>
                                                 <div class="flex align-center items-center gap-2 mb-2">
                                                     <p class="text-xs mb-0"
@@ -1135,7 +1133,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                             <div
                                                 class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-2">
-                                                <span class="text-xs font-mono text-gray-700" x-text="code"></span>
+                                                <span class="text-xs  text-gray-700" x-text="code"></span>
                                                 <button class="text-red-500 hover:text-red-700 text-xs"
                                                     x-on:click="removeLot(item, code)">Xóa</button>
                                             </div>
@@ -1202,7 +1200,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <div class="space-y-1 mb-2 cart-content-section-inner p-2">
                     <div class="flex justify-between text-sm">
                         <span class="text-gray-500">Tổng tiền hàng</span>
-                        <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
+                        <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                     </div>
                     <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
                         <span class="text-orange-500">Tổng tiền thuế (VAT)</span>
@@ -1256,8 +1254,8 @@ $store_logo = get_option('tgs_shop_logo', '');
             </div>
             <div x-show="productDetail" class="space-y-2 text-sm text-gray-700 max-h-80 overflow-y-auto">
                 <p><span class="font-semibold">Tên:</span> <span x-text="productDetail?.name"></span></p>
-                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Barcode chính:</span> <span
-                        class="font-mono" x-text="productDetail?.barcodeMain"></span></p>
+                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Barcode chính:</span> <span class=""
+                        x-text="productDetail?.barcodeMain"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
                 <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> mã</p>
@@ -1265,7 +1263,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <p class="font-semibold">Mã định danh:</p>
                     <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
                         <template x-for="(code, idx) in productDetail?.lotBarcodes || []" :key="code + '_' + idx">
-                            <li class="font-mono" x-text="code"></li>
+                            <li class="" x-text="code"></li>
                         </template>
                         <li x-show="!productDetail || (productDetail.lotBarcodes || []).length === 0"
                             class="text-gray-400">Không có mã</li>
@@ -1486,8 +1484,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </template>
                             <span class="font-medium" x-text="selectedGateway.name"></span>
                         </div>
-                        <p class="text-xs"><strong>Nội dung CK:</strong> <span class="font-mono"
-                                x-text="receiptNo"></span></p>
+                        <p class="text-xs"><strong>Nội dung CK:</strong> <span class="" x-text="receiptNo"></span></p>
                     </div>
                 </template>
 

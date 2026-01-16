@@ -471,10 +471,34 @@ class TGS_POS_Ajax_Order
         }
 
         // Tạo WordPress user liên kết với person (chỉ khi chưa có WP user)
+        $wp_user_id = $existing_wp_user_id;
         if (class_exists('TGS_WP_User_Helper') && !$existing_wp_user_id) {
             $wp_user_result = TGS_WP_User_Helper::handle_person_wp_user($customer_id, $data, true);
             if (is_wp_error($wp_user_result)) {
                 error_log('[TGS POS] WP User creation failed for customer #' . $customer_id . ': ' . $wp_user_result->get_error_message());
+            } elseif (is_int($wp_user_result) && $wp_user_result > 0) {
+                // Lấy user_wp_id từ kết quả tạo WP user
+                $wp_user_id = $wp_user_result;
+            }
+        }
+
+        // Lấy user_login từ user_wp_id hoặc từ person vừa tạo
+        $user_login = '';
+        if (!$wp_user_id) {
+            // Có thể đã được set qua TGS_WP_User_Helper, lấy lại từ DB
+            $updated_person = $wpdb->get_row($wpdb->prepare(
+                "SELECT user_wp_id FROM $person_table WHERE local_ledger_person_id = %d",
+                $customer_id
+            ));
+            if ($updated_person && $updated_person->user_wp_id) {
+                $wp_user_id = intval($updated_person->user_wp_id);
+            }
+        }
+
+        if ($wp_user_id) {
+            $wp_user = get_user_by('ID', $wp_user_id);
+            if ($wp_user) {
+                $user_login = $wp_user->user_login;
             }
         }
 
@@ -483,7 +507,9 @@ class TGS_POS_Ajax_Order
             'name' => $name ?: 'Khách hàng',
             'phone' => $phone,
             'address' => $address,
-            'email' => $email
+            'email' => $email,
+            'user_wp_id' => $wp_user_id,
+            'user_login' => $user_login
         ]);
     }
 
@@ -609,7 +635,8 @@ class TGS_POS_Ajax_Order
 
         // Lấy các item của ledger (từ phiếu xuất hàng ngầm)
         $items = $wpdb->get_results($wpdb->prepare(
-            "SELECT li.*, pn.local_product_name AS product_name, pn.local_product_barcode_main AS barcode_main, pn.local_product_tax AS tax
+            "SELECT li.*, pn.local_product_name AS product_name, pn.local_product_barcode_main AS barcode_main, 
+                    pn.local_product_tax AS tax, pn.local_product_price, pn.local_product_price_after_tax
              FROM $item_table li
              LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
              WHERE li.local_ledger_id = %d AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
@@ -657,11 +684,19 @@ class TGS_POS_Ajax_Order
                 }
             }
 
+            // Lấy giá từ product table (giống như pos-tailwind.js)
+            // local_product_price = giá trước thuế
+            // local_product_price_after_tax = giá sau thuế
+            $price_before_tax = floatval($item['local_product_price'] ?? $item['price'] ?? 0);
+            $price_after_tax = floatval($item['local_product_price_after_tax'] ?? $price_before_tax);
+            $tax = floatval($item['tax'] ?? 0);
+
             $result_items[] = [
                 'name' => $item['product_name'] ?? $item['local_product_name'] ?? 'Sản phẩm',
                 'qty' => intval($item['quantity'] ?? 1),
-                'price' => floatval($item['price'] ?? 0),
-                'tax' => floatval($item['tax'] ?? 0),
+                'price' => $price_after_tax, // Giá sau thuế (từ local_product_price_after_tax)
+                'price_before_tax' => $price_before_tax, // Giá trước thuế (từ local_product_price)
+                'tax' => $tax,
                 'barcode_main' => $item['barcode_main'] ?? '',
                 'lot_barcodes' => $lot_barcodes,
                 'lot_details' => $lot_details,
