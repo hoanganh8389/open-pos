@@ -35,8 +35,9 @@ tgs_pos_layout_header('POS Customers', 'customers');
                 class="border rounded-lg px-3 py-2 text-base">
             <button id="cus-search-btn"
                 class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm text-base">Tìm</button>
-            <button id="cus-new-btn" class="border rounded-lg px-4 py-2 text-gray-700 text-base">Thêm khách</button>
+
         </div>
+        <button id="cus-new-btn" class="border rounded-lg px-4 py-2 text-gray-700 text-base">Thêm khách</button>
         <div id="cus-form" class="hidden border-t pt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
             <input id="cus-name" class="border rounded-lg px-3 py-2" placeholder="Tên khách">
             <input id="cus-phone" class="border rounded-lg px-3 py-2" placeholder="Điện thoại *">

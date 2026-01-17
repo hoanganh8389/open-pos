@@ -81,6 +81,7 @@ class TGS_POS_Ajax_Product
                 p.local_product_barcode_main,
                 p.local_product_is_tracking,
                 p.local_product_price,
+                p.local_product_price_after_tax,
                 p.local_product_thumbnail,
                 p.local_product_tax
              FROM $lot_table l
@@ -141,7 +142,8 @@ class TGS_POS_Ajax_Product
             'barcode_main' => $lot->local_product_barcode_main ?? '',
             'lot_barcode' => $lot->lot_barcode,
             'is_tracking' => intval($lot->local_product_is_tracking) === 1,
-            'price' => floatval($lot->local_product_price ?? 0),
+            'price' => floatval($lot->local_product_price_after_tax ?? $lot->local_product_price ?? 0),
+            'price_before_tax' => floatval($lot->local_product_price ?? 0),
             'tax' => floatval($lot->local_product_tax ?? 0),
             'image' => $image_url,
             'stock_qty' => intval($stock_qty),
@@ -183,6 +185,7 @@ class TGS_POS_Ajax_Product
                 local_product_barcode_main,
                 local_product_is_tracking,
                 local_product_price,
+                local_product_price_after_tax,
                 local_product_thumbnail,
                 local_product_status,
                 local_product_quantity_no_tracking,
@@ -234,7 +237,8 @@ class TGS_POS_Ajax_Product
             $results[] = [
                 'id' => intval($product->local_product_name_id),
                 'name' => $product->local_product_name,
-                'price' => floatval($product->local_product_price ?? 0),
+                'price' => floatval($product->local_product_price_after_tax ?? $product->local_product_price ?? 0),
+                'price_before_tax' => floatval($product->local_product_price ?? 0),
                 'tax' => floatval($product->local_product_tax ?? 0),
                 'image' => $image_url,
                 'barcode_main' => $product->local_product_barcode_main ?? '',
@@ -489,7 +493,7 @@ class TGS_POS_Ajax_Product
 
         if ($cat_id > 0) {
             $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
                  ORDER BY local_product_name ASC
@@ -498,7 +502,7 @@ class TGS_POS_Ajax_Product
             );
         } else {
             // Không filter danh mục, không dùng prepare để tránh thiếu placeholder
-            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
+            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
                     FROM $product_table
                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
                     ORDER BY local_product_name ASC
@@ -514,7 +518,8 @@ class TGS_POS_Ajax_Product
                 'id' => intval($p['local_product_name_id']),
                 'tgs_product_id' => intval($p['local_product_name_id']),
                 'name' => $p['local_product_name'],
-                'price' => floatval($p['local_product_price']),
+                'price' => floatval($p['local_product_price_after_tax'] ?? $p['local_product_price'] ?? 0),
+                'price_before_tax' => floatval($p['local_product_price'] ?? 0),
                 'tax' => floatval($p['local_product_tax'] ?? 0),
                 'barcode_main' => $p['local_product_barcode_main'],
                 'is_tracking' => intval($p['local_product_is_tracking']) === 1,

@@ -202,18 +202,19 @@ tgs_pos_layout_header('POS Orders', 'orders');
     function renderReceiptContent(order) {
         const items = order.items || [];
         const totalItemCount = items.reduce((sum, item) => sum + (parseInt(item.qty) || 0), 0);
-        const totalWithTax = items.reduce((sum, item) => {
+        // Tính tổng tiền: price đã bao gồm thuế
+        const totalAmount = items.reduce((sum, item) => {
             const qty = parseInt(item.qty) || 0;
             const price = parseFloat(item.price) || 0;
-            const tax = parseFloat(item.tax) || 0;
-            return sum + Math.round(qty * price * (1 + tax / 100));
+            return sum + (qty * price);
         }, 0);
 
         let itemsHtml = items.map(item => {
             const qty = parseInt(item.qty) || 0;
-            const price = parseFloat(item.price) || 0;
+            const price = parseFloat(item.price) || 0; // Giá sau thuế
+            const priceBeforeTax = parseFloat(item.price_before_tax || item.priceBeforeTax || price); // Giá trước thuế
             const tax = parseFloat(item.tax) || 0;
-            const lineTotal = Math.round(qty * price * (1 + tax / 100));
+            const lineTotal = qty * price; // Thành tiền = qty × price (đã bao gồm thuế)
 
             let lotDetailsHtml = '';
             if (item.lot_details && item.lot_details.length > 0) {
@@ -240,7 +241,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </div>
                 <div class="flex">
                     <span class="w-1/3">${qty}</span>
-                    <span class="w-1/3 text-center">${formatNumber(qty * price)}</span>
+                    <span class="w-1/3 text-center">${formatNumber(priceBeforeTax)}</span>
                     <span class="w-1/3 text-right font-medium">${formatNumber(lineTotal)}</span>
                 </div>
                 ${lotDetailsHtml}
@@ -256,7 +257,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <!-- Store Name -->
                 <div class="text-center">
-                    <h2 class="text-base font-bold uppercase mb-0">${storeConfig.name}</h2>
+                    <h2 class="text-xl font-bold uppercase mb-0">${storeConfig.name}</h2>
                 </div>
                 
                 <!-- Phone & Website -->
@@ -311,7 +312,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     <div class="font-bold">Phương thức thanh toán:</div>
                     <div class="flex justify-between">
                         <span>${getPaymentMethodText(order.payment_method)}</span>
-                        <span>${formatNumber(totalWithTax)}</span>
+                        <span>${formatNumber(totalAmount)}</span>
                     </div>
                 </div>
                 
@@ -320,7 +321,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <!-- Total -->
                 <div class="flex justify-between text-sm font-bold mb-1">
                     <span>Tổng thanh toán:</span>
-                    <span>${formatNumber(totalWithTax)}</span>
+                    <span>${formatNumber(totalAmount)}</span>
                 </div>
                 
                 <hr class="border-dashed border-gray-400 my-2">

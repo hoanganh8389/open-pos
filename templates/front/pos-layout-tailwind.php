@@ -156,6 +156,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
 
 
+
         <!-- Mobile Overlay -->
         <div x-show="isMobileMenuOpen && isMobile" x-on:click="closeMobileMenu()"
             class="fixed inset-0 bg-black bg-opacity-50 z-40 lg:hidden"
@@ -163,79 +164,11 @@ $store_logo = get_option('tgs_shop_logo', '');
             x-transition:leave="transition-opacity ease-in duration-150"></div>
 
         <!-- Left Sidebar -->
-        <div class="flex flex-col w-16 bg-cyan-600 py-4 flex-shrink-0 sidebar-panel"
-            :style="{ backgroundColor: themeColor }" :class="isMobile ? (isMobileMenuOpen ? 'open' : '') : ''">
-            <!-- Logo -->
-            <div class="flex items-center justify-center h-12 w-12 mx-auto bg-white text-cyan-600 rounded-xl mb-6">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
-            </div>
+        <?php
+        include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
+        tgs_pos_render_sidebar('pos', true); // true = use Alpine.js bindings
+        ?>
 
-            <!-- Menu Items -->
-            <nav class="flex-1 flex flex-col items-center space-y-2">
-                <a href="<?php echo esc_url(home_url('pos')); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
-                    title="Bán hàng">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                </a>
-                <a href="<?php echo esc_url(home_url('pos-customers')); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
-                    title="Khách hàng">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2a3 3 0 00-.879-2.121M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2a3 3 0 01.879-2.121M9 7a4 4 0 11-8 0 4 4 0 018 0zm10 4a4 4 0 11-8 0 4 4 0 018 0z" />
-                    </svg>
-                </a>
-                <a href="<?php echo esc_url(home_url('pos-expiring')); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
-                    title="Hàng sắp hết hạn">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                </a>
-                <a href="<?php echo esc_url(home_url('pos-orders')); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
-                    title="Đơn hàng POS">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M9 17v-2m3 2v-4m3 4v-6m2 9H7a2 2 0 01-2-2V5a2 2 0 012-2h6l5 5v10a2 2 0 01-2 2z" />
-                    </svg>
-                </a>
-                <a href="<?php echo esc_url(home_url('pos-settings')); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border border-white/20"
-                    title="Cấu hình POS">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M12 3v2m0 14v2m9-9h-2M5 12H3m15.364 6.364l-1.414-1.414M7.05 7.05L5.636 5.636m12.728 0l-1.414 1.414M7.05 16.95l-1.414 1.414M12 8a4 4 0 100 8 4 4 0 000-8z" />
-                    </svg>
-                </a>
-            </nav>
-
-            <!-- User -->
-            <div class="flex flex-col items-center">
-                <a href="<?php echo wp_logout_url(home_url()); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-cyan-200 hover:bg-cyan-500 rounded-xl transition-colors"
-                    title="Đăng xuất">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
-                    </svg>
-                </a>
-            </div>
-        </div>
 
         <!-- Main Content Area -->
         <div class="flex-grow flex flex-col h-full">
@@ -256,7 +189,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <!-- Search -->
                     <div class="relative flex-shrink-0 w-64 md:w-80 search-container flex-1">
                         <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -270,7 +203,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <button type="button"
                             class="scanner-desktop-only absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
                             x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
@@ -281,7 +214,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <button type="button"
                         class="mobile-cart-icon hidden w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg relative"
                         x-on:click="expandMobileCart()" title="Mở giỏ hàng">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
@@ -458,7 +391,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <div class="font-normal text-gray-800 text-xl" x-text="product.name">
                                                 </div>
                                                 <div class="text-sm text-cyan-600 font-bold"
-                                                    x-text="formatPrice(Math.round(product.price*(product.tax/100 + 1)))"></div>
+                                                    x-text="formatPrice(Math.round(product.price*(product.tax/100 + 1)))">
+                                                </div>
                                                 <div class="flex items-center gap-2">
                                                     <div class="text-xs text-gray-500" x-show="product.barcode_main">
                                                         Barcode: <span x-text="product.barcode_main"></span>
@@ -583,8 +517,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                             x-text="formatPrice(item.price)">
                                                         </p>
                                                         <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                            Barcode chính: <span class="font-mono"
-                                                                x-text="item.barcodeMain"></span>
+                                                            Barcode chính: <span class="" x-text="item.barcodeMain"></span>
                                                         </p>
                                                         <div class="flex align-center items-center gap-2 mb-2">
                                                             <p class="text-xs mb-0"
@@ -662,7 +595,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                                     <div
                                                         class="flex items-center justify-between bg-white rounded border border-gray-200 p-2">
-                                                        <span class="text-xs font-mono text-gray-700" x-text="code"></span>
+                                                        <span class="text-xs  text-gray-700" x-text="code"></span>
                                                         <button class="text-red-500 hover:text-red-700 text-xs"
                                                             x-on:click="removeLot(item, code)">Xóa</button>
                                                     </div>
@@ -816,7 +749,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             </p>
                                         </div>
                                     </div>
-                                    <button x-show="availableRewards.length > 0 || appliedPromotions.some(p => p.type === 'points_redemption')"
+                                    <button
+                                        x-show="availableRewards.length > 0 || appliedPromotions.some(p => p.type === 'points_redemption')"
                                         @click="openRewardsModal()"
                                         class="px-3 py-1.5 bg-yellow-500 text-white text-xs font-medium rounded-lg hover:bg-yellow-600 transition-colors">
                                         Đổi quà
@@ -828,12 +762,15 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <template x-for="reward in selectedRewards" :key="reward.index + '_' + reward.promoId">
                                         <div class="flex justify-between text-xs py-0.5">
                                             <span class="text-yellow-800" x-text="reward.product_name"></span>
-                                            <span class="text-yellow-600">-<span x-text="formatNumber(reward.points)"></span> điểm</span>
+                                            <span class="text-yellow-600">-<span
+                                                    x-text="formatNumber(reward.points)"></span> điểm</span>
                                         </div>
                                     </template>
-                                    <div class="flex justify-between text-xs font-medium mt-1 pt-1 border-t border-yellow-200">
+                                    <div
+                                        class="flex justify-between text-xs font-medium mt-1 pt-1 border-t border-yellow-200">
                                         <span class="text-yellow-700">Còn lại:</span>
-                                        <span class="text-yellow-800" x-text="formatNumber(getRemainingPoints()) + ' điểm'"></span>
+                                        <span class="text-yellow-800"
+                                            x-text="formatNumber(getRemainingPoints()) + ' điểm'"></span>
                                     </div>
                                 </div>
                             </div>
@@ -856,12 +793,12 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     SL: <span x-text="item.lotBarcodes.length" class="font-semibold"></span>
                                                     x
                                                     <span class="text-cyan-600 font-semibold"
-                                                        x-text="formatPrice(item.price)"></span>
+                                                        x-text="formatPrice(item.priceBeforeTax)"></span>
                                                     <span x-show="item.tax > 0" class="ml-1 float-right">VAT <span
                                                             x-text="item.tax"></span>%</span>
                                                 <p class="text-xs text-gray-500 mb-0">
                                                     <span class="text-sm font-bold text-gray-800"
-                                                        x-text="formatPrice(item.lotBarcodes.length * item.price)"></span>
+                                                        x-text="formatPrice(item.lotBarcodes.length * item.priceBeforeTax)"></span>
                                                     <span x-show="item.tax > 0" class="text-sm float-right">
                                                         + <span x-text="formatPrice(getItemTax(item))"></span>
                                                     </span>
@@ -880,8 +817,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         <div class="bg-purple-50 rounded-lg p-2 border border-purple-200 mb-1">
                                             <div class="flex items-center gap-2">
                                                 <div class="flex-grow min-w-0">
-                                                    <p class="text-xs font-medium text-purple-800 truncate" x-text="gift.productName"></p>
-                                                    <p class="text-xs text-purple-600 mb-0">SL: <span x-text="gift.quantity" class="font-semibold"></span> - <span class="text-green-600 font-semibold">Miễn phí</span></p>
+                                                    <p class="text-xs font-medium text-purple-800 truncate"
+                                                        x-text="gift.productName"></p>
+                                                    <p class="text-xs text-purple-600 mb-0">SL: <span x-text="gift.quantity"
+                                                            class="font-semibold"></span> - <span
+                                                            class="text-green-600 font-semibold">Miễn phí</span></p>
                                                 </div>
                                             </div>
                                         </div>
@@ -939,14 +879,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <div class="cart-content-section-inner p-2 mb-2">
                             <p class="text-xs text-gray-500 mb-2">Mã giảm giá</p>
                             <div class="flex gap-2">
-                                <input type="text"
-                                    x-model="couponCode"
+                                <input type="text" x-model="couponCode"
                                     class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                    placeholder="Nhập mã giảm giá..."
-                                    @keyup.enter="applyCoupon()"
+                                    placeholder="Nhập mã giảm giá..." @keyup.enter="applyCoupon()"
                                     :disabled="isApplyingCoupon" />
-                                <button @click="applyCoupon()"
-                                    :disabled="isApplyingCoupon || !couponCode"
+                                <button @click="applyCoupon()" :disabled="isApplyingCoupon || !couponCode"
                                     :class="(isApplyingCoupon || !couponCode) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                                     class="px-4 py-2 text-white text-sm rounded-lg transition-colors">
                                     <span x-show="!isApplyingCoupon">Áp dụng</span>
@@ -957,37 +894,49 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </div>
 
                         <!-- Applied Promotions -->
-                        <div x-show="appliedPromotions.length > 0" class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200">
+                        <div x-show="appliedPromotions.length > 0"
+                            class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200">
                             <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
                             <template x-for="promo in appliedPromotions" :key="promo.id">
-                                <div class="flex justify-between items-center text-sm py-1 border-b border-green-100 last:border-b-0">
+                                <div
+                                    class="flex justify-between items-center text-sm py-1 border-b border-green-100 last:border-b-0">
                                     <div class="flex items-center gap-1">
                                         <span class="text-green-800 text-xs" x-text="promo.name"></span>
-                                        <span x-show="promo.appliedViaCoupon" class="text-[10px] bg-green-200 text-green-700 px-1 rounded">Mã</span>
+                                        <span x-show="promo.appliedViaCoupon"
+                                            class="text-[10px] bg-green-200 text-green-700 px-1 rounded">Mã</span>
                                         <!-- Badge cho loyalty points -->
-                                        <span x-show="promo.type === 'loyalty_points'" class="text-[10px] bg-yellow-200 text-yellow-700 px-1 rounded">Điểm</span>
+                                        <span x-show="promo.type === 'loyalty_points'"
+                                            class="text-[10px] bg-yellow-200 text-yellow-700 px-1 rounded">Điểm</span>
                                     </div>
                                     <div class="flex items-center gap-2">
                                         <!-- Hiển thị điểm tích lũy cho loyalty_points -->
                                         <template x-if="promo.type === 'loyalty_points'">
-                                            <span class="text-yellow-600 text-xs font-medium">+<span x-text="formatNumber(promo.calculated_result?.points_earned || 0)"></span> điểm</span>
+                                            <span class="text-yellow-600 text-xs font-medium">+<span
+                                                    x-text="formatNumber(promo.calculated_result?.points_earned || 0)"></span>
+                                                điểm</span>
                                         </template>
                                         <!-- Hiển thị giảm giá cho các loại khác -->
-                                        <template x-if="promo.type !== 'loyalty_points' && promo.calculated_result?.discount_amount > 0">
-                                            <span class="text-green-600 text-xs font-medium">-<span x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
+                                        <template
+                                            x-if="promo.type !== 'loyalty_points' && promo.calculated_result?.discount_amount > 0">
+                                            <span class="text-green-600 text-xs font-medium">-<span
+                                                    x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
                                         </template>
-                                        <button @click="removePromotion(promo.id)" class="text-gray-400 hover:text-red-500 p-0.5" title="Xóa khuyến mãi">
+                                        <button @click="removePromotion(promo.id)"
+                                            class="text-gray-400 hover:text-red-500 p-0.5" title="Xóa khuyến mãi">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M6 18L18 6M6 6l12 12" />
                                             </svg>
                                         </button>
                                     </div>
                                 </div>
                             </template>
                             <!-- Tổng điểm tích lũy -->
-                            <div x-show="getTotalLoyaltyPoints() > 0" class="mt-2 pt-2 border-t border-green-200 flex justify-between items-center">
+                            <div x-show="getTotalLoyaltyPoints() > 0"
+                                class="mt-2 pt-2 border-t border-green-200 flex justify-between items-center">
                                 <span class="text-xs text-yellow-700 font-medium">Tổng điểm tích lũy:</span>
-                                <span class="text-yellow-600 text-sm font-bold">+<span x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
+                                <span class="text-yellow-600 text-sm font-bold">+<span
+                                        x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
                             </div>
                             <!-- Sản phẩm tặng -->
                             <template x-if="getGiftProducts().length > 0">
@@ -995,8 +944,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
                                     <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + gift.productId">
                                         <div class="flex justify-between items-center text-xs py-0.5">
-                                            <span class="text-purple-600" x-text="gift.productName + ' x' + gift.quantity"></span>
-                                            <span class="text-purple-500 text-[10px]" x-text="'(' + gift.promoName + ')'"></span>
+                                            <span class="text-purple-600"
+                                                x-text="gift.productName + ' x' + gift.quantity"></span>
+                                            <span class="text-purple-500 text-[10px]"
+                                                x-text="'(' + gift.promoName + ')'"></span>
                                         </div>
                                     </template>
                                 </div>
@@ -1015,7 +966,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <div class="space-y-1 mb-2 cart-content-section-inner p-2">
                             <div class="flex justify-between text-sm">
                                 <span class="text-gray-500">Tổng tiền hàng</span>
-                                <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
+                                <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                             </div>
                             <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
                                 <span class="text-orange-500">VAT</span>
@@ -1024,7 +975,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <!-- Discount -->
                             <div x-show="totalDiscount > 0" class="flex justify-between text-sm">
                                 <span class="text-green-600">Giảm giá</span>
-                                <span class="font-medium text-green-600">-<span x-text="formatPrice(totalDiscount)"></span></span>
+                                <span class="font-medium text-green-600">-<span
+                                        x-text="formatPrice(totalDiscount)"></span></span>
                             </div>
                             <div class="flex justify-between text-lg font-bold pt-1 border-t border-gray-200">
                                 <span>Tổng thanh toán</span>
@@ -1228,8 +1180,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     x-text="formatPrice(item.price)">
                                                 </p>
                                                 <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                    Barcode nhà sản xuất: <span class="font-mono"
-                                                        x-text="item.barcodeMain"></span>
+                                                    Barcode nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
                                                 </p>
                                                 <div class="flex align-center items-center gap-2 mb-2">
                                                     <p class="text-xs mb-0"
@@ -1305,7 +1256,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
                                             <div
                                                 class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-2">
-                                                <span class="text-xs font-mono text-gray-700" x-text="code"></span>
+                                                <span class="text-xs  text-gray-700" x-text="code"></span>
                                                 <button class="text-red-500 hover:text-red-700 text-xs"
                                                     x-on:click="removeLot(item, code)">Xóa</button>
                                             </div>
@@ -1373,7 +1324,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <div class="space-y-1 mb-2 cart-content-section-inner p-2">
                     <div class="flex justify-between text-sm">
                         <span class="text-gray-500">Tổng tiền hàng</span>
-                        <span class="font-medium" x-text="formatPrice(getTotalPrice())"></span>
+                        <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                     </div>
                     <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
                         <span class="text-orange-500">Tổng tiền thuế (VAT)</span>
@@ -1427,8 +1378,8 @@ $store_logo = get_option('tgs_shop_logo', '');
             </div>
             <div x-show="productDetail" class="space-y-2 text-sm text-gray-700 max-h-80 overflow-y-auto">
                 <p><span class="font-semibold">Tên:</span> <span x-text="productDetail?.name"></span></p>
-                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Barcode chính:</span> <span
-                        class="font-mono" x-text="productDetail?.barcodeMain"></span></p>
+                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Barcode chính:</span> <span class=""
+                        x-text="productDetail?.barcodeMain"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
                 <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> mã</p>
@@ -1436,7 +1387,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <p class="font-semibold">Mã định danh:</p>
                     <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
                         <template x-for="(code, idx) in productDetail?.lotBarcodes || []" :key="code + '_' + idx">
-                            <li class="font-mono" x-text="code"></li>
+                            <li class="" x-text="code"></li>
                         </template>
                         <li x-show="!productDetail || (productDetail.lotBarcodes || []).length === 0"
                             class="text-gray-400">Không có mã</li>
@@ -1623,7 +1574,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <span x-text="selectedGateway ? selectedGateway.title : 'Quét mã QR để thanh toán'"></span>
                 </h3>
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
-                        x-text="qrGatewayInfo && qrGatewayInfo.amount ? formatPrice(parseFloat(qrGatewayInfo.amount)) : formatPrice(getTotalWithTax())"></span></p>
+                        x-text="qrGatewayInfo && qrGatewayInfo.amount ? formatPrice(parseFloat(qrGatewayInfo.amount)) : formatPrice(getTotalWithTax())"></span>
+                </p>
 
                 <!-- QR Code -->
                 <div class="bg-gray-100 rounded-xl p-4 mb-4">
@@ -1659,14 +1611,17 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </div>
                         <template x-if="qrGatewayInfo">
                             <div>
-                                <p class="text-xs"><strong>Số TK:</strong> <span x-text="qrGatewayInfo.account_number"></span></p>
-                                <p class="text-xs"><strong>Chủ TK:</strong> <span x-text="qrGatewayInfo.account_name"></span></p>
-                                <p class="text-xs"><strong>Nội dung CK:</strong> <span class="font-mono" x-text="qrGatewayInfo.content || receiptNo"></span></p>
+                                <p class="text-xs"><strong>Số TK:</strong> <span
+                                        x-text="qrGatewayInfo.account_number"></span></p>
+                                <p class="text-xs"><strong>Chủ TK:</strong> <span
+                                        x-text="qrGatewayInfo.account_name"></span></p>
+                                <p class="text-xs"><strong>Nội dung CK:</strong> <span class="font-mono"
+                                        x-text="qrGatewayInfo.content || receiptNo"></span></p>
                             </div>
                         </template>
                         <template x-if="!qrGatewayInfo">
                             <p class="text-xs"><strong>Nội dung CK:</strong> <span class="font-mono"
-                                x-text="receiptNo"></span></p>
+                                    x-text="receiptNo"></span></p>
                         </template>
                     </div>
                 </template>
@@ -1712,13 +1667,15 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <div>
                             <h3 class="text-lg font-bold text-gray-800">Đổi điểm lấy quà</h3>
                             <p class="text-xs text-gray-600">
-                                Điểm hiện có: <span class="font-bold text-yellow-600" x-text="formatNumber(customerPoints)"></span> điểm
+                                Điểm hiện có: <span class="font-bold text-yellow-600"
+                                    x-text="formatNumber(customerPoints)"></span> điểm
                             </p>
                         </div>
                     </div>
                     <button @click="closeRewardsModal()" class="text-gray-400 hover:text-gray-600">
                         <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
                         </svg>
                     </button>
                 </div>
@@ -1735,8 +1692,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                 <div class="space-y-3">
                     <template x-for="reward in availableRewards" :key="reward.index + '_' + reward.promoId">
-                        <div @click="toggleRewardSelection(reward)"
-                            :class="[
+                        <div @click="toggleRewardSelection(reward)" :class="[
                                 'p-3 rounded-lg border-2 cursor-pointer transition-all',
                                 isRewardSelected(reward)
                                     ? 'border-yellow-500 bg-yellow-50'
@@ -1752,8 +1708,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         ? 'border-yellow-500 bg-yellow-500'
                                         : 'border-gray-300'
                                 ]">
-                                    <svg x-show="isRewardSelected(reward)" class="w-3 h-3 text-white" fill="currentColor" viewBox="0 0 20 20">
-                                        <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/>
+                                    <svg x-show="isRewardSelected(reward)" class="w-3 h-3 text-white"
+                                        fill="currentColor" viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd"
+                                            d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z"
+                                            clip-rule="evenodd" />
                                     </svg>
                                 </div>
 
@@ -1761,7 +1720,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div class="flex-1 min-w-0">
                                     <p class="font-medium text-gray-800 truncate" x-text="reward.product_name"></p>
                                     <div class="flex items-center gap-2 text-xs">
-                                        <span class="text-gray-500">Số lượng: <span x-text="reward.quantity || 1"></span></span>
+                                        <span class="text-gray-500">Số lượng: <span
+                                                x-text="reward.quantity || 1"></span></span>
                                         <span x-show="!reward.canRedeem" class="text-red-500">Không đủ điểm</span>
                                     </div>
                                 </div>
@@ -1787,7 +1747,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                     </div>
                     <div class="flex justify-between text-sm">
                         <span class="text-yellow-700">Điểm còn lại:</span>
-                        <span class="font-bold text-yellow-800" x-text="formatNumber(getRemainingPoints()) + ' điểm'"></span>
+                        <span class="font-bold text-yellow-800"
+                            x-text="formatNumber(getRemainingPoints()) + ' điểm'"></span>
                     </div>
                 </div>
 
@@ -1796,8 +1757,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         class="flex-1 py-2.5 px-4 bg-gray-200 text-gray-700 rounded-lg font-medium hover:bg-gray-300 transition-colors">
                         Hủy
                     </button>
-                    <button @click="confirmRewardSelection()"
-                        :disabled="selectedRewards.length === 0"
+                    <button @click="confirmRewardSelection()" :disabled="selectedRewards.length === 0"
                         :class="selectedRewards.length === 0 ? 'bg-gray-300 cursor-not-allowed' : 'bg-yellow-500 hover:bg-yellow-600'"
                         class="flex-1 py-2.5 px-4 text-white rounded-lg font-medium transition-colors">
                         Xác nhận (<span x-text="selectedRewards.length"></span> quà)

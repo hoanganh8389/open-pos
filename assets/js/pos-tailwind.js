@@ -925,6 +925,7 @@ function initPosApp() {
             stock_qty: p.stock_qty || 0,
             barcodeMain: p.barcode_main || p.barcodeMain || "", // Map barcode_main to camelCase
             tax: p.tax || 0, // VAT percentage
+            priceBeforeTax: p.price_before_tax || p.price || 0, // Giá trước thuế
           }));
         } else {
           this.searchResults = [];
@@ -1042,6 +1043,7 @@ function initPosApp() {
               stock_qty: p.stock_qty || 0,
               barcodeMain: p.barcode_main || p.barcodeMain || "", // Map barcode_main to camelCase
               tax: p.tax || 0, // VAT percentage
+              priceBeforeTax: p.price_before_tax || p.price || 0, // Giá trước thuế
               image:
                 p.image || window.posTailwindConfig?.placeholderImage || "",
             }));
@@ -1541,7 +1543,8 @@ function initPosApp() {
           tgsProductId: product.tgsProductId || null,
           image: product.image,
           name: product.name,
-          price: product.price,
+          price: product.price, // Giá sau thuế
+          priceBeforeTax: product.priceBeforeTax || product.price_before_tax || product.price, // Giá trước thuế
           tax: product.tax ?? 0, // VAT percentage
           regularPrice: product.regularPrice || product.price,
           salePrice: product.salePrice,
@@ -1798,26 +1801,39 @@ function initPosApp() {
 
     /**
      * Calculate total tax amount for all items in cart
-     * Each item may have different tax rate (item.tax is percentage)
+     * Tax = (price - priceBeforeTax) * qty for each item
      */
     getTotalTax() {
       const tab = this.getCurrentTab();
       return tab.cart.reduce((total, item) => {
         const qty = item.lotBarcodes?.length || item.qty || 0;
-        const itemSubtotal = qty * item.price;
-        const taxRate = parseFloat(item.tax || 0) / 100;
-        return total + itemSubtotal * taxRate;
+        const priceAfterTax = parseFloat(item.price || 0);
+        const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
+        return total + (priceAfterTax - priceBeforeTax) * qty;
       }, 0);
     },
 
     /**
-     * Get subtotal before tax (same as getTotalPrice since prices don't include tax)
+     * Get subtotal before tax
+     * = Sum of (priceBeforeTax * qty) for all items
      */
     getSubtotalBeforeTax() {
-      return this.getTotalPrice();
+      const tab = this.getCurrentTab();
+      return tab.cart.reduce((total, item) => {
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
+        return total + priceBeforeTax * qty;
+      }, 0);
     },
 
     /**
+<<<<<<< HEAD
+     * Get total including tax
+     * Since price already includes tax (local_product_price_after_tax), this returns same as getTotalPrice()
+     */
+    getTotalWithTax() {
+      return this.getTotalPrice();
+=======
      * Get total including tax (after discount)
      */
     getTotalWithTax() {
@@ -1831,24 +1847,27 @@ function initPosApp() {
      */
     getSubtotalBeforeDiscount() {
       return this.getTotalPrice() + this.getTotalTax();
+>>>>>>> 99f129bdd934ed5a0d06c65670f412b0f65591ce
     },
 
     /**
      * Calculate tax amount for a single cart item
+     * Tax = (price - priceBeforeTax) * qty
      */
     getItemTax(item) {
       const qty = item.lotBarcodes?.length || item.qty || 0;
-      const itemSubtotal = qty * item.price;
-      const taxRate = parseFloat(item.tax || 0) / 100;
-      return itemSubtotal * taxRate;
+      const priceAfterTax = parseFloat(item.price || 0);
+      const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
+      return (priceAfterTax - priceBeforeTax) * qty;
     },
 
     /**
      * Get item total including tax
+     * Since price already includes tax, just calculate qty * price
      */
     getItemTotalWithTax(item) {
       const qty = item.lotBarcodes?.length || item.qty || 0;
-      return qty * item.price + this.getItemTax(item);
+      return qty * item.price;
     },
 
     // === PAYMENT ===
@@ -2879,7 +2898,11 @@ function initPosApp() {
             product_id: tgs_product_id, // TGS product ID
             quantity: item.qty,
             price: item.price,
+<<<<<<< HEAD
+            tax_percent: item.tax || 0, // VAT percentage từ cart item
+=======
             tax: item.tax || 0,
+>>>>>>> 99f129bdd934ed5a0d06c65670f412b0f65591ce
             lot_barcodes: item.lotBarcodes || [],
             note: "Bán lẻ theo đơn POS",
           });
@@ -3030,24 +3053,33 @@ function initPosApp() {
 
     /**
      * Get total tax amount for receipt items
+     * Tax = (price - priceBeforeTax) * qty for each item
      */
     getReceiptTax() {
       const list = this.getReceiptItems();
       return list.reduce((total, item) => {
         const qty = item.lotBarcodes?.length || item.qty || 0;
-        const itemSubtotal = qty * item.price;
-        const taxRate = parseFloat(item.tax || 0) / 100;
-        return total + itemSubtotal * taxRate;
+        const priceAfterTax = parseFloat(item.price || 0);
+        const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
+        return total + (priceAfterTax - priceBeforeTax) * qty;
       }, 0);
     },
 
     /**
+<<<<<<< HEAD
+     * Get receipt total including tax
+     * = getReceiptTotalPrice() (price already includes tax)
+     */
+    getReceiptTotalWithTax() {
+      return this.getReceiptTotalPrice();
+=======
      * Get receipt total including tax (after discount)
      */
     getReceiptTotalWithTax() {
       const subtotal = this.getReceiptTotalPrice() + this.getReceiptTax();
       const discount = this.getReceiptDiscount();
       return Math.max(0, subtotal - discount);
+>>>>>>> 99f129bdd934ed5a0d06c65670f412b0f65591ce
     },
 
     /**

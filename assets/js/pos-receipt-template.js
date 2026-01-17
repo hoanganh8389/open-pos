@@ -44,15 +44,16 @@ window.TGSReceiptTemplate = {
         // Generate items HTML
         let itemsHtml = '';
         let totalQty = 0;
-        let totalWithVat = 0; // Tổng tiền đã bao gồm VAT
+        let totalAmount = 0; // Tổng tiền (price đã bao gồm VAT)
         
         items.forEach(item => {
             const qty = item.qty || 0;
-            const price = item.price || 0;
+            const price = item.price || 0; // Giá sau thuế
+            const priceBeforeTax = item.price_before_tax || item.priceBeforeTax || price; // Giá trước thuế
             const tax = item.tax || 0;
-            const itemTotal = Math.round(qty * price * (1 + tax / 100));
+            const itemTotal = qty * price; // Thành tiền = qty × price (đã bao gồm thuế)
             totalQty += qty;
-            totalWithVat += itemTotal; // Cộng dồn tổng có VAT
+            totalAmount += itemTotal;
 
             // Lot details
             let lotDetailsHtml = '';
@@ -75,7 +76,7 @@ window.TGSReceiptTemplate = {
                     </div>
                     <div class="flex">
                         <span class="w-1/3">${qty}</span>
-                        <span class="w-1/3 text-center">${this.formatNumber(qty * price)}</span>
+                        <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
                         <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
                     </div>
                     ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ''}
@@ -83,8 +84,8 @@ window.TGSReceiptTemplate = {
             `;
         });
 
-        // Dùng totalWithVat thay vì total nếu có items
-        const finalTotal = totalWithVat > 0 ? totalWithVat : total;
+        // Dùng totalAmount được tính từ items (đã bao gồm thuế)
+        const finalTotal = totalAmount > 0 ? totalAmount : total;
 
         // Payment method text
         const paymentMethodText = {
@@ -105,7 +106,7 @@ window.TGSReceiptTemplate = {
                 <!-- 2. Store Name -->
                 ${storeName ? `
                 <div class="text-center">
-                    <h2 class="text-base font-bold uppercase mb-0">${storeName}</h2>
+                    <h2 class="text-xl font-bold uppercase mb-0">${storeName}</h2>
                 </div>
                 ` : ''}
 
