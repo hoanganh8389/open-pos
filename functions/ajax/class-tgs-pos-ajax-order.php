@@ -51,6 +51,16 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_nopriv_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
         add_action('wp_ajax_nopriv_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
+
+        // Promotion/Discount handlers
+        add_action('wp_ajax_tgs_pos_check_promotions', [__CLASS__, 'check_promotions']);
+        add_action('wp_ajax_nopriv_tgs_pos_check_promotions', [__CLASS__, 'check_promotions']);
+        add_action('wp_ajax_tgs_pos_apply_coupon', [__CLASS__, 'apply_coupon']);
+        add_action('wp_ajax_nopriv_tgs_pos_apply_coupon', [__CLASS__, 'apply_coupon']);
+
+        // Points redemption handlers
+        add_action('wp_ajax_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
+        add_action('wp_ajax_nopriv_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
     }
 
     /**
@@ -76,6 +86,16 @@ class TGS_POS_Ajax_Order
         $customer_email = sanitize_email($_POST['customer_email'] ?? '');
         $customer_address = sanitize_text_field($_POST['customer_address'] ?? '');
         $tgs_person_id = intval($_POST['tgs_person_id'] ?? 0);
+
+        // Promotion/Discount data
+        $discount = floatval($_POST['discount'] ?? 0);
+        $discount_type = sanitize_text_field($_POST['discount_type'] ?? 'amount');
+        $applied_promotions = json_decode(stripslashes($_POST['applied_promotions'] ?? '[]'), true);
+        $gift_products = json_decode(stripslashes($_POST['gift_products'] ?? '[]'), true);
+
+        // Points redemption data
+        $points_used = intval($_POST['points_used'] ?? 0);
+        $selected_rewards = json_decode(stripslashes($_POST['selected_rewards'] ?? '[]'), true);
 
         if (empty($products_data)) {
             wp_send_json_error(['message' => 'Không có sản phẩm']);
@@ -160,6 +180,35 @@ class TGS_POS_Ajax_Order
         }
 
         // STEP 2: Chuẩn bị payload cho TGS
+        // Tính payment amount sau khi trừ discount
+        $payment_amount = $total; // total đã được tính sau discount ở frontend
+
+        // Chuẩn bị ghi chú khuyến mãi
+        $promotion_note = '';
+        if (!empty($applied_promotions) && is_array($applied_promotions)) {
+            $promo_names = array_map(function($p) {
+                return $p['name'] ?? '';
+            }, $applied_promotions);
+            $promotion_note = ' | KM: ' . implode(', ', array_filter($promo_names));
+        }
+
+        // Thêm sản phẩm tặng vào danh sách products với giá = 0
+        if (!empty($gift_products) && is_array($gift_products)) {
+            foreach ($gift_products as $gift) {
+                if (!empty($gift['productId'])) {
+                    $products_data[] = [
+                        'product_id' => $gift['productId'],
+                        'quantity' => intval($gift['quantity'] ?? 1),
+                        'price' => 0, // Sản phẩm tặng có giá = 0
+                        'tax' => 0,
+                        'lot_barcodes' => [],
+                        'note' => 'Quà tặng KM: ' . ($gift['promoName'] ?? 'Khuyến mãi'),
+                        'is_gift' => true,
+                    ];
+                }
+            }
+        }
+
         $payload = [
             'sale_code' => $sale_code,
             'customer_id' => 0, // Sẽ được tìm/tạo trong API
@@ -171,25 +220,41 @@ class TGS_POS_Ajax_Order
             'source_id' => $receipt_no,
             'products' => $products_data,
             'total_amount' => $total,
-            'discount' => 0,
-            'discount_type' => 'amount',
+            'discount' => $discount,
+            'discount_type' => $discount_type,
             'collect_payment_now' => true,
             'payment_receipts' => [
                 [
-                    'amount' => $total,
+                    'amount' => $payment_amount,
                     'method' => self::map_payment_method($payment_method),
                     'note' => $is_woo_gateway
                         ? "QR Payment (" . self::get_gateway_title($payment_method) . ") - WC Order #" . $wc_order_id
                         : 'Thanh toán từ POS - ' . $receipt_no,
                 ]
             ],
-            'sale_note' => 'Đơn hàng từ POS',
+            'sale_note' => 'Đơn hàng từ POS' . $promotion_note,
             'employee_id' => get_current_user_id(),
+            'applied_promotions' => $applied_promotions, // Lưu chi tiết promotions
+            'gift_products' => $gift_products, // Lưu chi tiết quà tặng
+            'points_used' => $points_used, // Điểm đã sử dụng để đổi quà
+            'selected_rewards' => $selected_rewards, // Chi tiết quà đổi điểm
         ];
 
         // Gọi hook TGS để tạo phiếu bán hàng
         $result = null;
         do_action_ref_array('tgs_shop_create_sale_from_pos', [&$payload, &$result]);
+
+        // Trừ điểm khách hàng nếu có sử dụng điểm đổi quà
+        if ($points_used > 0 && $tgs_person_id > 0) {
+            if (function_exists('tgs_deduct_customer_points')) {
+                tgs_deduct_customer_points($tgs_person_id, $points_used, 'Đổi quà từ POS - ' . $sale_code);
+            } else {
+                // Fallback: trừ điểm qua user meta
+                $current_points = intval(get_user_meta($tgs_person_id, 'tgs_loyalty_points', true));
+                $new_points = max(0, $current_points - $points_used);
+                update_user_meta($tgs_person_id, 'tgs_loyalty_points', $new_points);
+            }
+        }
 
         // Kiểm tra lỗi trả về
         if (!$result) {
@@ -842,9 +907,16 @@ class TGS_POS_Ajax_Order
                     continue;
                 }
 
+                // Calculate item total with tax
+                // tax is percentage (%), need to convert to amount
+                $item_subtotal = $product_data['price'] * $product_data['quantity'];
+                $tax_rate = isset($product_data['tax']) ? floatval($product_data['tax']) / 100 : 0;
+                $item_tax = $item_subtotal * $tax_rate;
+                $item_total = $item_subtotal + $item_tax;
+
                 $order->add_product($product, $product_data['quantity'], [
-                    'subtotal' => $product_data['price'] * $product_data['quantity'],
-                    'total' => $product_data['price'] * $product_data['quantity'],
+                    'subtotal' => $item_subtotal,
+                    'total' => $item_total,
                 ]);
             }
 
@@ -1060,6 +1132,192 @@ class TGS_POS_Ajax_Order
             'status' => $order_status,
             'is_paid' => ($order_status === $paid_status || $order_status === 'processing' || $order_status === 'completed'),
         ]);
+    }
+
+    /**
+     * Kiểm tra các chương trình khuyến mãi áp dụng được cho cart hiện tại
+     * Sử dụng plugin tgs_rule_promotion
+     */
+    public static function check_promotions()
+    {
+        try {
+            // Verify nonce - return JSON error instead of die
+            if (!wp_verify_nonce($_POST['nonce'] ?? '', 'tmd_pos_nonce')) {
+                wp_send_json_error(['message' => 'Invalid security token']);
+                return;
+            }
+
+            $cart_items = json_decode(stripslashes($_POST['cart_items'] ?? '[]'), true);
+            $cart_total = floatval($_POST['cart_total'] ?? 0);
+            $customer_id = intval($_POST['customer_id'] ?? 0);
+            $store_id = get_current_blog_id();
+
+            // Tính tổng số lượng sản phẩm trong cart
+            $total_quantity = 0;
+            $product_ids = [];
+            $category_ids = [];
+
+            if (is_array($cart_items)) {
+                foreach ($cart_items as $item) {
+                    $qty = isset($item['lotBarcodes']) && is_array($item['lotBarcodes'])
+                        ? count($item['lotBarcodes'])
+                        : (intval($item['qty'] ?? 1));
+                    $total_quantity += $qty;
+
+                    // Lấy product ID
+                    $product_id = $item['tgsProductId'] ?? $item['productId'] ?? 0;
+                    if ($product_id) {
+                        $product_ids[] = $product_id;
+                    }
+
+                    // Lấy category ID nếu có
+                    if (!empty($item['categoryId'])) {
+                        $category_ids[] = $item['categoryId'];
+                    }
+                }
+            }
+
+            // Chuẩn bị context cho promotion check
+            $context = [
+                'store_id' => $store_id,
+                'cart_total' => $cart_total,
+                'quantity' => $total_quantity,
+                'product_ids' => array_unique($product_ids),
+                'category_ids' => array_unique($category_ids),
+                'customer_id' => $customer_id,
+                'cart_items' => $cart_items,
+            ];
+
+            // Gọi helper function từ tgs_rule_promotion plugin
+            if (function_exists('tgs_get_applicable_promotions')) {
+                $promotions = tgs_get_applicable_promotions($context);
+                wp_send_json_success(['promotions' => array_values($promotions)]);
+            } else {
+                // Plugin tgs_rule_promotion chưa được kích hoạt
+                wp_send_json_success(['promotions' => [], 'message' => 'Plugin khuyến mãi chưa được kích hoạt']);
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(['message' => 'Lỗi kiểm tra khuyến mãi: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Áp dụng mã coupon/voucher
+     * Tìm promotion theo coupon code trong rules
+     */
+    public static function apply_coupon()
+    {
+        try {
+            // Verify nonce - return JSON error instead of die
+            if (!wp_verify_nonce($_POST['nonce'] ?? '', 'tmd_pos_nonce')) {
+                wp_send_json_error(['message' => 'Invalid security token']);
+                return;
+            }
+
+            $coupon_code = sanitize_text_field($_POST['coupon_code'] ?? '');
+            $cart_total = floatval($_POST['cart_total'] ?? 0);
+            $cart_items = json_decode(stripslashes($_POST['cart_items'] ?? '[]'), true);
+
+            if (empty($coupon_code)) {
+                wp_send_json_error(['message' => 'Vui lòng nhập mã giảm giá']);
+                return;
+            }
+
+            // Kiểm tra plugin tgs_rule_promotion có được kích hoạt không
+            if (!function_exists('tgs_get_active_promotions')) {
+                wp_send_json_error(['message' => 'Plugin khuyến mãi chưa được kích hoạt']);
+                return;
+            }
+
+            // Lấy tất cả promotions đang hoạt động
+            $active_promotions = tgs_get_active_promotions();
+            $matched_promotion = null;
+
+            // Tìm promotion có coupon_code khớp
+            foreach ($active_promotions as $promo) {
+                $rules = $promo['rules'] ?? [];
+
+                // Kiểm tra coupon_code trong rules
+                $promo_coupon = $rules['coupon_code'] ?? '';
+
+                if (!empty($promo_coupon) && strtoupper(trim($promo_coupon)) === strtoupper(trim($coupon_code))) {
+                    // Tìm thấy promotion với coupon code khớp
+                    // Kiểm tra điều kiện áp dụng
+                    $conditions = $promo['conditions'] ?? [];
+
+                    // Check min_amount
+                    $min_amount = floatval($conditions['min_amount'] ?? 0);
+                    if ($min_amount > 0 && $cart_total < $min_amount) {
+                        wp_send_json_error([
+                            'message' => 'Đơn hàng tối thiểu ' . number_format($min_amount) . 'đ để áp dụng mã này'
+                        ]);
+                        return;
+                    }
+
+                    // Tính toán kết quả promotion
+                    $context = [
+                        'cart_total' => $cart_total,
+                        'cart_items' => $cart_items,
+                        'store_id' => get_current_blog_id(),
+                    ];
+
+                    if (function_exists('tgs_calculate_promotion')) {
+                        $result = tgs_calculate_promotion($promo['id'], $context);
+                        $promo['calculated_result'] = round($result, 2);
+                    }
+
+                    $matched_promotion = $promo;
+                    break;
+                }
+            }
+
+            if ($matched_promotion) {
+                wp_send_json_success([
+                    'promotion' => $matched_promotion,
+                    'message' => 'Đã áp dụng mã giảm giá thành công'
+                ]);
+            } else {
+                wp_send_json_error(['message' => 'Mã giảm giá không hợp lệ hoặc đã hết hạn']);
+            }
+        } catch (Exception $e) {
+            wp_send_json_error(['message' => 'Lỗi áp dụng mã: ' . $e->getMessage()]);
+        }
+    }
+
+    /**
+     * Lấy điểm tích lũy của khách hàng
+     */
+    public static function get_customer_points()
+    {
+        try {
+            if (!wp_verify_nonce($_POST['nonce'] ?? '', 'tmd_pos_nonce')) {
+                wp_send_json_error(['message' => 'Invalid security token']);
+                return;
+            }
+
+            $customer_id = intval($_POST['customer_id'] ?? 0);
+
+            if (empty($customer_id)) {
+                wp_send_json_success(['points' => 0]);
+                return;
+            }
+
+            // Lấy điểm từ TGS system
+            $points = 0;
+            if (function_exists('tgs_get_customer_points')) {
+                $points = tgs_get_customer_points($customer_id);
+            } else {
+                // Fallback: lấy từ user meta
+                $points = intval(get_user_meta($customer_id, 'tgs_loyalty_points', true));
+            }
+
+            wp_send_json_success([
+                'points' => $points,
+                'customer_id' => $customer_id
+            ]);
+        } catch (Exception $e) {
+            wp_send_json_error(['message' => 'Lỗi lấy điểm: ' . $e->getMessage()]);
+        }
     }
 }
 

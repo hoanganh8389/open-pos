@@ -86,6 +86,15 @@ function initPosApp() {
     customerPhoneError: "", // Lỗi validation SĐT
     isValidatingPhone: false, // Đang kiểm tra SĐT
 
+    // Promotions/Discounts
+    appliedPromotions: [],      // Danh sách promotion đã áp dụng
+    availablePromotions: [],    // Danh sách promotion có thể áp dụng
+    totalDiscount: 0,           // Tổng giảm giá
+    couponCode: '',             // Mã coupon nhập vào
+    couponError: '',            // Lỗi coupon
+    isCheckingPromotions: false,
+    isApplyingCoupon: false,
+
     // Mobile cart panel state
     mobileCartExpanded: false,
     checkoutStep: 1, // 1 = Cart Items, 2 = Payment/Confirmation
@@ -232,6 +241,7 @@ function initPosApp() {
     // QR Modal
     showQRModal: false,
     qrImageUrl: "",
+    qrGatewayInfo: null, // Store gateway_info from API response
 
     // WooCommerce Payment Gateways
     wooGateways: [],
@@ -250,6 +260,19 @@ function initPosApp() {
     lastOrderCart: [],
     lastOrderCustomer: null,
     lastOrderPayment: { cash: 0, change: 0, paymentMethod: "cash" },
+    lastOrderPromotions: [],    // Promotions của đơn vừa thanh toán
+    lastOrderDiscount: 0,       // Discount của đơn vừa thanh toán
+    lastOrderLoyaltyPoints: 0,  // Điểm tích lũy của đơn vừa thanh toán
+    lastOrderGiftProducts: [],  // Sản phẩm tặng của đơn vừa thanh toán
+
+    // Points Redemption (Đổi điểm lấy quà)
+    customerPoints: 0,              // Điểm hiện có của khách hàng
+    availableRewards: [],           // Danh sách quà có thể đổi
+    selectedRewards: [],            // Quà đã chọn đổi
+    showRewardsModal: false,        // Hiển thị modal chọn quà
+    pointsToDeduct: 0,              // Số điểm sẽ trừ
+    lastOrderPointsUsed: 0,         // Điểm đã dùng của đơn vừa thanh toán
+
     isMarkingPrinted: false,
     lastOrderInfo: {},
     isPrintPending: false,
@@ -307,6 +330,57 @@ function initPosApp() {
       window.addEventListener("resize", () => {
         this.checkMobile();
       });
+
+      // Prevent pull-to-refresh on mobile
+      this.preventMobileRefresh();
+    },
+
+    /**
+     * Prevent accidental page refresh on mobile devices
+     */
+    preventMobileRefresh() {
+      // Prevent pull-to-refresh
+      let lastTouchY = 0;
+      const preventPullToRefresh = (e) => {
+        const scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
+        if (scrollTop === 0 && lastTouchY < e.touches[0].clientY) {
+          e.preventDefault();
+        }
+        lastTouchY = e.touches[0].clientY;
+      };
+
+      document.addEventListener('touchstart', (e) => {
+        lastTouchY = e.touches[0].clientY;
+      }, { passive: false });
+
+      document.addEventListener('touchmove', preventPullToRefresh, { passive: false });
+
+      // Prevent accidental back navigation on swipe
+      let touchStartX = 0;
+      let touchStartY = 0;
+
+      document.addEventListener('touchstart', (e) => {
+        touchStartX = e.touches[0].clientX;
+        touchStartY = e.touches[0].clientY;
+      }, { passive: true });
+
+      document.addEventListener('touchmove', (e) => {
+        // Only prevent if swiping from edge horizontally (back gesture)
+        const touchMoveX = e.touches[0].clientX;
+        const touchMoveY = e.touches[0].clientY;
+        const diffX = touchMoveX - touchStartX;
+        const diffY = touchMoveY - touchStartY;
+
+        // If horizontal swipe from left edge
+        if (Math.abs(diffX) > Math.abs(diffY) && touchStartX < 50 && diffX > 0) {
+          e.preventDefault();
+        }
+      }, { passive: false });
+
+      // Prevent form resubmission on page reload
+      if (window.history.replaceState) {
+        window.history.replaceState(null, null, window.location.href);
+      }
     },
 
     /**
@@ -1486,6 +1560,7 @@ function initPosApp() {
       }
 
       this.updateChange();
+      this.checkPromotions(); // Check promotions when item added to cart
     },
 
     getTotalLotCount() {
@@ -1677,6 +1752,7 @@ function initPosApp() {
         tab.cart.splice(index, 1);
 
         this.updateChange();
+        this.checkPromotions(); // Re-check promotions when cart changes
       }
     },
 
@@ -1701,6 +1777,7 @@ function initPosApp() {
         tab.cart[index].qty = afterAdd;
       }
       this.updateChange();
+      this.checkPromotions(); // Re-check promotions when qty changes
     },
 
     clearCart() {
@@ -1708,6 +1785,7 @@ function initPosApp() {
       tab.cart = [];
       this.cash = 0;
       this.change = 0;
+      this.resetPromotions(); // Reset promotions when cart is cleared
     },
 
     getTotalPrice() {
@@ -1740,9 +1818,18 @@ function initPosApp() {
     },
 
     /**
-     * Get total including tax
+     * Get total including tax (after discount)
      */
     getTotalWithTax() {
+      const subtotal = this.getTotalPrice() + this.getTotalTax();
+      const afterDiscount = subtotal - (this.totalDiscount || 0);
+      return Math.max(0, afterDiscount); // Không cho total âm
+    },
+
+    /**
+     * Get subtotal before discount (for display)
+     */
+    getSubtotalBeforeDiscount() {
       return this.getTotalPrice() + this.getTotalTax();
     },
 
@@ -1777,12 +1864,12 @@ function initPosApp() {
     },
 
     updateChange() {
-      this.change = this.cash - this.getTotalPrice();
+      this.change = this.cash - this.getTotalWithTax();
     },
 
     canSubmit() {
       const tab = this.getCurrentTab();
-      const total = this.getTotalPrice();
+      const total = this.getTotalWithTax();
       // Yêu cầu: có sản phẩm, tổng tiền > 0, và đã chọn khách hàng
       if (tab.cart.length === 0 || total <= 0) return false;
       if (!this.selectedCustomer) return false;
@@ -1830,6 +1917,8 @@ function initPosApp() {
       this.customerSearch = `${customer.name} - ${customer.phone}`;
       this.getCurrentTab().customer = customer;
       this.showCustomerDropdown = false;
+      this.checkPromotions(); // Re-check promotions for customer-specific discounts
+      this.fetchCustomerPoints(); // Lấy điểm tích lũy của khách
     },
 
     clearCustomer() {
@@ -1838,6 +1927,11 @@ function initPosApp() {
       this.customerResults = [];
       this.showCustomerDropdown = false;
       this.getCurrentTab().customer = null;
+      // Reset points redemption
+      this.customerPoints = 0;
+      this.availableRewards = [];
+      this.selectedRewards = [];
+      this.pointsToDeduct = 0;
     },
 
     openCustomerModal() {
@@ -1973,6 +2067,487 @@ function initPosApp() {
         });
     },
 
+    // === PROMOTIONS/DISCOUNTS ===
+
+    /**
+     * Kiểm tra các promotion áp dụng được cho cart hiện tại
+     * Tự động gọi khi cart thay đổi
+     */
+    async checkPromotions() {
+      const tab = this.getCurrentTab();
+
+      // Reset nếu cart rỗng
+      if (!tab || tab.cart.length === 0) {
+        this.availablePromotions = [];
+        this.appliedPromotions = [];
+        this.totalDiscount = 0;
+        return;
+      }
+
+      this.isCheckingPromotions = true;
+
+      const formData = new FormData();
+      formData.append('action', 'tgs_pos_check_promotions');
+      formData.append('nonce', window.posTailwindConfig?.nonce || '');
+      formData.append('cart_items', JSON.stringify(tab.cart));
+      formData.append('cart_total', this.getTotalPrice() + this.getTotalTax());
+      formData.append('customer_id', this.selectedCustomer?.tgs_person_id || 0);
+
+      try {
+        const response = await fetch(
+          window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+          {
+            method: 'POST',
+            body: formData
+          }
+        );
+        const data = await response.json();
+
+        if (data.success) {
+          this.availablePromotions = data.data.promotions || [];
+          // Auto-apply tất cả promotions đủ điều kiện
+          this.applyAllPromotions();
+        }
+      } catch (err) {
+        console.error('Error checking promotions:', err);
+      } finally {
+        this.isCheckingPromotions = false;
+      }
+    },
+
+    /**
+     * Áp dụng tất cả promotions khả dụng (cộng dồn)
+     */
+    applyAllPromotions() {
+      // Lọc ra các promotion chưa được áp dụng qua coupon
+      const couponPromoIds = this.appliedPromotions
+        .filter(p => p.appliedViaCoupon)
+        .map(p => p.id);
+        console.log('Coupon Promo IDs:', couponPromoIds);
+
+      // Thêm promotions tự động (không phải từ coupon)
+      const autoPromotions = this.availablePromotions.filter(
+        p => !couponPromoIds.includes(p.id)
+      );
+      console.log('Auto Promotions to apply:', autoPromotions);
+
+      // Merge: giữ coupon promotions + thêm auto promotions
+      const couponPromotions = this.appliedPromotions.filter(p => p.appliedViaCoupon);
+      this.appliedPromotions = [...couponPromotions, ...autoPromotions];
+
+      this.calculateTotalDiscount();
+    },
+
+    /**
+     * Tính tổng discount từ tất cả promotions đã áp dụng
+     * Bỏ qua các promotion dạng tích điểm (loyalty_points)
+     */
+    calculateTotalDiscount() {
+      let total = 0;
+      for (const promo of this.appliedPromotions) {
+        // Bỏ qua promotion dạng tích điểm - không phải giảm giá
+        if (promo.type === 'loyalty_points') {
+          continue;
+        }
+
+        const result = promo.calculated_result;
+        if (result?.discount_amount) {
+          // Làm tròn đến hàng trăm (VD: 599.523 -> 599.500)
+          const amount = Math.round(parseFloat(result.discount_amount) / 100) * 100;
+          total += amount;
+        }
+      }
+      this.totalDiscount = total;
+      this.updateChange();
+    },
+
+    /**
+     * Áp dụng mã coupon
+     */
+    async applyCoupon() {
+      if (!this.couponCode.trim()) {
+        this.couponError = 'Vui lòng nhập mã giảm giá';
+        return;
+      }
+
+      this.isApplyingCoupon = true;
+      this.couponError = '';
+
+      const tab = this.getCurrentTab();
+      const formData = new FormData();
+      formData.append('action', 'tgs_pos_apply_coupon');
+      formData.append('nonce', window.posTailwindConfig?.nonce || '');
+      formData.append('coupon_code', this.couponCode.trim());
+      formData.append('cart_total', this.getTotalPrice() + this.getTotalTax());
+      formData.append('cart_items', JSON.stringify(tab?.cart || []));
+
+      try {
+        const response = await fetch(
+          window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+          {
+            method: 'POST',
+            body: formData
+          }
+        );
+        const data = await response.json();
+
+        if (data.success && data.data.promotion) {
+          const promo = data.data.promotion;
+
+          // Kiểm tra promotion đã được áp dụng chưa
+          if (this.appliedPromotions.find(p => p.id === promo.id)) {
+            this.couponError = 'Mã giảm giá này đã được áp dụng';
+            return;
+          }
+
+          // Đánh dấu áp dụng qua coupon
+          promo.appliedViaCoupon = true;
+          this.appliedPromotions.push(promo);
+          this.calculateTotalDiscount();
+
+          this.showToast('success', 'Đã áp dụng mã: ' + this.couponCode);
+          this.couponCode = '';
+          this.couponError = '';
+        } else {
+          this.couponError = data.data?.message || 'Mã không hợp lệ';
+        }
+      } catch (err) {
+        this.couponError = 'Có lỗi xảy ra';
+        console.error('Error applying coupon:', err);
+      } finally {
+        this.isApplyingCoupon = false;
+      }
+    },
+
+    /**
+     * Xóa một promotion đã áp dụng
+     */
+    removePromotion(promoId) {
+      this.appliedPromotions = this.appliedPromotions.filter(p => p.id !== promoId);
+      this.calculateTotalDiscount();
+    },
+
+    /**
+     * Reset tất cả promotions
+     */
+    resetPromotions() {
+      this.appliedPromotions = [];
+      this.availablePromotions = [];
+      this.totalDiscount = 0;
+      this.couponCode = '';
+      this.couponError = '';
+    },
+
+    /**
+     * Lấy tổng điểm tích lũy từ các promotion loyalty_points
+     */
+    getTotalLoyaltyPoints() {
+      let totalPoints = 0;
+      for (const promo of this.appliedPromotions) {
+        if (promo.type === 'loyalty_points') {
+          const result = promo.calculated_result;
+          if (result?.points_earned) {
+            totalPoints += parseInt(result.points_earned) || 0;
+          }
+        }
+      }
+      return totalPoints;
+    },
+
+    /**
+     * Lấy chi tiết điểm tích lũy (loại điểm, hệ số nhân)
+     */
+    getLoyaltyPointsDetails() {
+      const details = [];
+      for (const promo of this.appliedPromotions) {
+        if (promo.type === 'loyalty_points') {
+          const result = promo.calculated_result;
+          if (result?.points_earned) {
+            details.push({
+              name: promo.name,
+              points: parseInt(result.points_earned) || 0,
+              pointType: result.point_type || 'standard',
+              multiplier: result.multiplier || 1
+            });
+          }
+        }
+      }
+      return details;
+    },
+
+    /**
+     * Lấy điểm tích lũy cho receipt (sau khi checkout)
+     */
+    getReceiptLoyaltyPoints() {
+      if (this.lastOrderLoyaltyPoints !== undefined) {
+        return this.lastOrderLoyaltyPoints;
+      }
+      return this.getTotalLoyaltyPoints();
+    },
+
+    /**
+     * Lấy danh sách sản phẩm tặng từ các promotions
+     * Bao gồm: buy_x_get_y, buy_product_get_product, gift_by_amount, points_redemption
+     */
+    getGiftProducts() {
+      const gifts = [];
+      for (const promo of this.appliedPromotions) {
+        const result = promo.calculated_result;
+        if (!result) continue;
+
+        // buy_x_get_y: free_items
+        if (promo.type === 'buy_x_get_y' && result.free_items > 0) {
+          gifts.push({
+            promoId: promo.id,
+            promoName: promo.name,
+            promoType: promo.type,
+            productId: result.free_product_id || null,
+            productName: result.free_product_name || 'Sản phẩm tặng',
+            quantity: result.free_items,
+            isGift: true,
+            price: 0
+          });
+        }
+
+        // buy_product_get_product: gift_product_id
+        if (promo.type === 'buy_product_get_product' && result.gift_product_id) {
+          gifts.push({
+            promoId: promo.id,
+            promoName: promo.name,
+            promoType: promo.type,
+            productId: result.gift_product_id,
+            productName: result.gift_product_name || 'Sản phẩm tặng',
+            quantity: result.gift_quantity || 1,
+            isGift: true,
+            price: 0
+          });
+        }
+
+        // gift_by_amount: gift_id
+        if (promo.type === 'gift_by_amount' && result.gift_id) {
+          gifts.push({
+            promoId: promo.id,
+            promoName: promo.name,
+            promoType: promo.type,
+            productId: result.gift_id,
+            productName: result.gift_name || 'Quà tặng',
+            quantity: 1,
+            isGift: true,
+            price: 0
+          });
+        }
+
+        // points_redemption: gift_product_id (khi đã chọn đổi quà)
+        if (promo.type === 'points_redemption' && result.redeemed && result.gift_product_id) {
+          gifts.push({
+            promoId: promo.id,
+            promoName: promo.name,
+            promoType: promo.type,
+            productId: result.gift_product_id,
+            productName: result.gift_product_name || 'Quà đổi điểm',
+            quantity: result.gift_quantity || 1,
+            isGift: true,
+            price: 0,
+            pointsUsed: result.points_used || 0
+          });
+        }
+      }
+      return gifts;
+    },
+
+    /**
+     * Lấy sản phẩm tặng cho receipt
+     */
+    getReceiptGiftProducts() {
+      if (this.lastOrderGiftProducts && this.lastOrderGiftProducts.length > 0) {
+        return this.lastOrderGiftProducts;
+      }
+      return this.getGiftProducts();
+    },
+
+    // === POINTS REDEMPTION (Đổi điểm lấy quà) ===
+
+    /**
+     * Lấy điểm hiện có của khách hàng từ server
+     */
+    async fetchCustomerPoints() {
+      if (!this.selectedCustomer?.tgs_person_id) {
+        this.customerPoints = 0;
+        this.availableRewards = [];
+        return;
+      }
+
+      try {
+        const formData = new FormData();
+        formData.append('action', 'tgs_pos_get_customer_points');
+        formData.append('nonce', window.posTailwindConfig?.nonce || '');
+        formData.append('customer_id', this.selectedCustomer.tgs_person_id);
+
+        const response = await fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await response.json();
+
+        if (data.success) {
+          this.customerPoints = parseInt(data.data.points) || 0;
+        }
+      } catch (err) {
+        console.error('Error fetching customer points:', err);
+        this.customerPoints = 0;
+      }
+    },
+
+    /**
+     * Lấy danh sách quà đổi thưởng từ promotions
+     */
+    getAvailableRewardsFromPromotions() {
+      const rewards = [];
+      for (const promo of this.appliedPromotions) {
+        if (promo.type === 'points_redemption') {
+          const result = promo.calculated_result;
+          if (result?.available_rewards) {
+            for (const reward of result.available_rewards) {
+              rewards.push({
+                ...reward,
+                promoId: promo.id,
+                promoName: promo.name,
+                canRedeem: this.customerPoints >= reward.points
+              });
+            }
+          }
+        }
+      }
+      this.availableRewards = rewards;
+      return rewards;
+    },
+
+    /**
+     * Mở modal chọn quà đổi điểm
+     */
+    openRewardsModal() {
+      this.getAvailableRewardsFromPromotions();
+      this.showRewardsModal = true;
+    },
+
+    /**
+     * Đóng modal chọn quà
+     */
+    closeRewardsModal() {
+      this.showRewardsModal = false;
+    },
+
+    /**
+     * Chọn/bỏ chọn quà đổi điểm
+     */
+    toggleRewardSelection(reward) {
+      if (!reward.canRedeem) {
+        this.showToast('warning', 'Không đủ điểm để đổi quà này');
+        return;
+      }
+
+      const existingIndex = this.selectedRewards.findIndex(
+        r => r.index === reward.index && r.promoId === reward.promoId
+      );
+
+      if (existingIndex >= 0) {
+        // Bỏ chọn
+        this.selectedRewards.splice(existingIndex, 1);
+      } else {
+        // Kiểm tra tổng điểm có đủ không
+        const totalPointsNeeded = this.selectedRewards.reduce((sum, r) => sum + r.points, 0) + reward.points;
+        if (totalPointsNeeded > this.customerPoints) {
+          this.showToast('warning', 'Không đủ điểm để đổi thêm quà này');
+          return;
+        }
+        // Thêm vào danh sách đã chọn
+        this.selectedRewards.push(reward);
+      }
+
+      this.calculatePointsToDeduct();
+    },
+
+    /**
+     * Kiểm tra quà đã được chọn chưa
+     */
+    isRewardSelected(reward) {
+      return this.selectedRewards.some(
+        r => r.index === reward.index && r.promoId === reward.promoId
+      );
+    },
+
+    /**
+     * Tính tổng điểm sẽ bị trừ
+     */
+    calculatePointsToDeduct() {
+      this.pointsToDeduct = this.selectedRewards.reduce((sum, r) => sum + r.points, 0);
+    },
+
+    /**
+     * Xác nhận đổi quà
+     */
+    confirmRewardSelection() {
+      if (this.selectedRewards.length === 0) {
+        this.showToast('warning', 'Vui lòng chọn ít nhất 1 quà');
+        return;
+      }
+
+      // Thêm quà đã chọn vào gift products
+      for (const reward of this.selectedRewards) {
+        // Cập nhật calculated_result của promotion tương ứng
+        const promo = this.appliedPromotions.find(p => p.id === reward.promoId);
+        if (promo) {
+          promo.calculated_result = {
+            ...promo.calculated_result,
+            redeemed: true,
+            points_used: reward.points,
+            gift_product_id: reward.product_id,
+            gift_product_name: reward.product_name,
+            gift_quantity: reward.quantity || 1,
+            selected_reward_index: reward.index
+          };
+        }
+      }
+
+      this.showToast('success', `Đã chọn ${this.selectedRewards.length} quà đổi điểm`);
+      this.closeRewardsModal();
+    },
+
+    /**
+     * Xóa quà đã chọn đổi điểm
+     */
+    clearSelectedRewards() {
+      this.selectedRewards = [];
+      this.pointsToDeduct = 0;
+
+      // Reset calculated_result của các promotions points_redemption
+      for (const promo of this.appliedPromotions) {
+        if (promo.type === 'points_redemption' && promo.calculated_result?.redeemed) {
+          delete promo.calculated_result.redeemed;
+          delete promo.calculated_result.points_used;
+          delete promo.calculated_result.gift_product_id;
+          delete promo.calculated_result.gift_product_name;
+          delete promo.calculated_result.gift_quantity;
+          delete promo.calculated_result.selected_reward_index;
+        }
+      }
+    },
+
+    /**
+     * Lấy điểm còn lại sau khi đổi quà
+     */
+    getRemainingPoints() {
+      return Math.max(0, this.customerPoints - this.pointsToDeduct);
+    },
+
+    /**
+     * Lấy số điểm đã dùng cho receipt
+     */
+    getReceiptPointsUsed() {
+      if (this.lastOrderPointsUsed > 0) return this.lastOrderPointsUsed;
+      return this.pointsToDeduct;
+    },
+
     // === ORDER SUBMISSION ===
 
     submitOrder() {
@@ -2003,7 +2578,7 @@ function initPosApp() {
         return;
       }
 
-      const total = this.getTotalPrice();
+      const total = this.getTotalWithTax();
       // Với POS: mặc định thu đủ tiền, tự gán tiền mặt = tổng, không cho nhập thiếu/thừa
       if (this.paymentMethod === "cash") {
         this.cash = total;
@@ -2032,8 +2607,16 @@ function initPosApp() {
             change: this.change,
             paymentMethod: this.paymentMethod,
           };
+          // Lưu promotions để hiển thị trong receipt
+          this.lastOrderPromotions = JSON.parse(JSON.stringify(this.appliedPromotions));
+          this.lastOrderDiscount = this.totalDiscount;
+          this.lastOrderLoyaltyPoints = this.getTotalLoyaltyPoints();
+          this.lastOrderGiftProducts = this.getGiftProducts();
+          this.lastOrderPointsUsed = this.pointsToDeduct;
+
           this.clearCart();
           this.clearCustomer();
+          this.clearSelectedRewards(); // Reset điểm đổi quà
 
           // Đồng bộ mã hóa đơn thực tế trả về từ API
           if (result.data?.sale_code) {
@@ -2051,9 +2634,11 @@ function initPosApp() {
               this.qrImageUrl = result.data?.qr_url || "";
               this.qrOrderId = result.data?.wc_order_id || 0;
               this.qrCheckAttempts = 0;
+              this.qrGatewayInfo = result.data?.gateway_info || null;
             } else {
               // Old transfer: generate VietQR
               this.generateQRCode();
+              this.qrGatewayInfo = null;
             }
 
             this.showQRModal = true;
@@ -2294,6 +2879,7 @@ function initPosApp() {
             product_id: tgs_product_id, // TGS product ID
             quantity: item.qty,
             price: item.price,
+            tax: item.tax || 0,
             lot_barcodes: item.lotBarcodes || [],
             note: "Bán lẻ theo đơn POS",
           });
@@ -2305,7 +2891,7 @@ function initPosApp() {
       formData.append("nonce", window.posTailwindConfig?.nonce || "");
       formData.append("items", JSON.stringify(tab.cart)); // Giữ để tracking
       formData.append("products", JSON.stringify(products)); // Format cho TGS hook
-      formData.append("total", this.getTotalPrice());
+      formData.append("total", this.getTotalWithTax()); // Total with tax
       formData.append("payment_method", this.paymentMethod);
       formData.append("cash", this.cash);
       formData.append("change", this.change);
@@ -2319,6 +2905,28 @@ function initPosApp() {
       formData.append("customer_name", this.selectedCustomer?.name || "");
       formData.append("customer_email", this.selectedCustomer?.email || "");
       formData.append("customer_address", this.selectedCustomer?.address || "");
+
+      // Promotion/Discount data
+      formData.append("discount", this.totalDiscount || 0);
+      formData.append("discount_type", "amount");
+      formData.append("applied_promotions", JSON.stringify(
+        this.appliedPromotions.map(p => ({
+          id: p.id,
+          name: p.name,
+          type: p.type,
+          discount_amount: p.calculated_result?.discount_amount || 0,
+          points_earned: p.calculated_result?.points_earned || 0,
+          appliedViaCoupon: p.appliedViaCoupon || false
+        }))
+      ));
+
+      // Gift products từ promotions (buy_x_get_y, buy_product_get_product, etc.)
+      const giftProducts = this.getGiftProducts();
+      formData.append("gift_products", JSON.stringify(giftProducts));
+
+      // Points redemption - điểm đã sử dụng để đổi quà
+      formData.append("points_used", this.pointsToDeduct);
+      formData.append("selected_rewards", JSON.stringify(this.selectedRewards));
 
       return fetch(
         window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
@@ -2352,6 +2960,18 @@ function initPosApp() {
     getReceiptCustomer() {
       if (this.lastOrderCustomer) return this.lastOrderCustomer;
       return this.selectedCustomer;
+    },
+
+    // Promotions info for receipt
+    getReceiptPromotions() {
+      if (this.lastOrderPromotions && this.lastOrderPromotions.length > 0)
+        return this.lastOrderPromotions;
+      return this.appliedPromotions;
+    },
+
+    getReceiptDiscount() {
+      if (this.lastOrderDiscount > 0) return this.lastOrderDiscount;
+      return this.totalDiscount;
     },
 
     // Customer info for receipt - dùng methods thay vì get accessors
@@ -2422,10 +3042,12 @@ function initPosApp() {
     },
 
     /**
-     * Get receipt total including tax
+     * Get receipt total including tax (after discount)
      */
     getReceiptTotalWithTax() {
-      return this.getReceiptTotalPrice() + this.getReceiptTax();
+      const subtotal = this.getReceiptTotalPrice() + this.getReceiptTax();
+      const discount = this.getReceiptDiscount();
+      return Math.max(0, subtotal - discount);
     },
 
     /**
@@ -2509,7 +3131,9 @@ function initPosApp() {
     // === FORMATTING ===
 
     formatNumber(number) {
-      return (number || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+      // Làm tròn số nguyên và format với dấu . (VD: 599500 -> "599.500")
+      const rounded = Math.round(number || 0);
+      return rounded.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
     },
 
     formatPrice(number) {
@@ -2663,6 +3287,7 @@ function initPosApp() {
       this.qrOrderId = null;
       this.qrCheckAttempts = 0;
       this.selectedGateway = null;
+      this.qrGatewayInfo = null;
     },
   };
 }

@@ -140,6 +140,58 @@ if (!defined('ABSPATH'))
 
     <hr class="border-dashed border-gray-400 my-2">
 
+    <!-- Applied Promotions (Discount only, not loyalty points) -->
+    <template x-if="getReceiptPromotions() && getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0).length > 0">
+        <div class="text-xs mb-2">
+            <div class="font-bold mb-1">Khuyến mãi đã áp dụng:</div>
+            <template x-for="promo in getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0)" :key="promo.id">
+                <div class="flex justify-between">
+                    <span x-text="promo.name"></span>
+                    <span class="text-green-600">-<span x-text="formatNumber(promo.calculated_result?.discount_amount || promo.discount_amount || 0)"></span></span>
+                </div>
+            </template>
+        </div>
+    </template>
+
+    <!-- Discount Summary -->
+    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1 text-green-600">
+        <span class="font-bold">Tổng giảm giá:</span>
+        <span class="font-bold">-<span x-text="formatNumber(getReceiptDiscount())"></span></span>
+    </div>
+
+    <!-- Points Used (Điểm đã dùng đổi quà) -->
+    <template x-if="getReceiptPointsUsed() > 0">
+        <div class="text-xs mb-2 p-2 border border-dashed border-orange-400 bg-orange-50 rounded">
+            <div class="flex justify-between items-center">
+                <span class="font-bold text-orange-700">Điểm đã dùng:</span>
+                <span class="font-bold text-orange-600">-<span x-text="formatNumber(getReceiptPointsUsed())"></span> điểm</span>
+            </div>
+        </div>
+    </template>
+
+    <!-- Loyalty Points Earned -->
+    <template x-if="getReceiptLoyaltyPoints() > 0">
+        <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
+            <div class="flex justify-between items-center">
+                <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
+                <span class="font-bold text-yellow-600">+<span x-text="formatNumber(getReceiptLoyaltyPoints())"></span> điểm</span>
+            </div>
+        </div>
+    </template>
+
+    <!-- Gift Products -->
+    <template x-if="getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
+        <div class="text-xs mb-2">
+            <div class="font-bold mb-1">Quà tặng kèm:</div>
+            <template x-for="gift in getReceiptGiftProducts()" :key="gift.productId + '_' + gift.promoId">
+                <div class="flex justify-between">
+                    <span x-text="gift.productName + ' x' + gift.quantity"></span>
+                    <span class="text-purple-600">Tặng</span>
+                </div>
+            </template>
+        </div>
+    </template>
+
     <!-- 8. Total -->
     <div class="flex justify-between text-sm font-bold mb-1">
         <span>Tổng thanh toán:</span>
