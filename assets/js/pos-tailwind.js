@@ -939,6 +939,12 @@ function initPosApp() {
     },
 
     // === CATEGORY BROWSE ===
+    
+    // Trạng thái mở/đóng của các danh mục (lưu theo path)
+    expandedCategories: {},
+    // Danh mục đang chọn (lưu path thay vì id)
+    selectedCategoryPath: '',
+
     loadCategories() {
       this.isLoadingCategories = true;
       const formData = new FormData();
@@ -957,11 +963,20 @@ function initPosApp() {
         .then((data) => {
           this.isLoadingCategories = false;
           if (data.success && Array.isArray(data.data)) {
-            this.categories = data.data;
-            this.categoryTree = this.buildCategoryTree(data.data);
+            // Kiểm tra xem data có dạng cây mới (có children) hay dạng flat cũ
+            if (data.data.length > 0 && 'children' in data.data[0]) {
+              // Dạng cây mới với children lồng nhau
+              this.categories = data.data;
+              this.categoryTree = data.data; // Giữ nguyên dạng cây
+            } else {
+              // Dạng flat cũ (fallback)
+              this.categories = data.data;
+              this.categoryTree = this.buildCategoryTreeFlat(data.data);
+            }
             // Mặc định chọn "Tất cả danh mục"
             this.selectedCategoryId = 0;
-            this.loadCategoryProducts(0);
+            this.selectedCategoryPath = '';
+            this.loadCategoryProducts(0, '');
           }
         })
         .catch(() => {
@@ -969,7 +984,10 @@ function initPosApp() {
         });
     },
 
-    buildCategoryTree(categories) {
+    /**
+     * Build cây danh mục từ dữ liệu flat (fallback cho dạng cũ)
+     */
+    buildCategoryTreeFlat(categories) {
       const byParent = {};
       categories.forEach((c) => {
         const p = c.parent_id || 0;
@@ -987,39 +1005,164 @@ function initPosApp() {
       return result;
     },
 
+    /**
+     * Build cây danh mục từ format mới (với children lồng nhau)
+     * Không cần dùng nữa vì backend đã trả về cây
+     */
+    buildCategoryTree(categories) {
+      // Nếu đã có dạng cây (có children), giữ nguyên
+      if (categories.length > 0 && 'children' in categories[0]) {
+        return categories;
+      }
+      // Fallback về dạng flat cũ
+      return this.buildCategoryTreeFlat(categories);
+    },
+
+    /**
+     * Toggle mở/đóng danh mục
+     */
+    toggleCategory(path) {
+      if (this.expandedCategories[path]) {
+        delete this.expandedCategories[path];
+      } else {
+        this.expandedCategories[path] = true;
+      }
+      // Trigger reactivity
+      this.expandedCategories = { ...this.expandedCategories };
+    },
+
+    /**
+     * Kiểm tra danh mục có đang mở không
+     */
+    isCategoryExpanded(path) {
+      return !!this.expandedCategories[path];
+    },
+
+    /**
+     * Lọc cây danh mục theo search term
+     */
     filteredCategoryTree() {
       const term = (this.categorySearch || "").toLowerCase();
       if (!term) return this.categoryTree;
-      return this.categoryTree.filter((cat) =>
-        (cat.name || "").toLowerCase().includes(term)
-      );
+      
+      // Lọc đệ quy trong cây
+      const filterTree = (nodes) => {
+        const result = [];
+        for (const node of nodes) {
+          const nameMatch = (node.name || node.code || "").toLowerCase().includes(term);
+          const filteredChildren = node.children ? filterTree(node.children) : [];
+          
+          if (nameMatch || filteredChildren.length > 0) {
+            result.push({
+              ...node,
+              children: nameMatch ? node.children : filteredChildren // Nếu tên match, giữ tất cả children
+            });
+          }
+        }
+        return result;
+      };
+      
+      return filterTree(this.categoryTree);
+    },
+
+    /**
+     * Flatten tree để render (với depth info)
+     * Chỉ bao gồm các node đang expanded
+     */
+    getFlattenedCategories() {
+      const result = [];
+      const term = (this.categorySearch || "").toLowerCase();
+      
+      const flatten = (nodes, depth, parentExpanded = true) => {
+        if (!nodes) return;
+        for (const node of nodes) {
+          const nameMatch = !term || (node.name || node.code || "").toLowerCase().includes(term);
+          const hasMatchingChildren = term && node.children && this.hasMatchingDescendant(node.children, term);
+          
+          if (nameMatch || hasMatchingChildren) {
+            result.push({
+              ...node,
+              depth,
+              visible: parentExpanded
+            });
+            
+            // Tiếp tục flatten children nếu expanded hoặc đang search
+            if (node.children && node.children.length > 0) {
+              const isExpanded = this.isCategoryExpanded(node.path) || !!term;
+              flatten(node.children, depth + 1, parentExpanded && isExpanded);
+            }
+          }
+        }
+      };
+      
+      flatten(this.categoryTree, 0, true);
+      return result.filter(n => n.visible);
+    },
+
+    /**
+     * Kiểm tra có descendant nào match không
+     */
+    hasMatchingDescendant(nodes, term) {
+      if (!nodes) return false;
+      for (const node of nodes) {
+        if ((node.name || node.code || "").toLowerCase().includes(term)) {
+          return true;
+        }
+        if (node.children && this.hasMatchingDescendant(node.children, term)) {
+          return true;
+        }
+      }
+      return false;
     },
 
     /**
      * Chọn danh mục từ modal (mobile/tablet)
      */
-    selectCategoryFromModal(catId) {
-      this.loadCategoryProducts(catId);
+    selectCategoryFromModal(catId, catPath = '') {
+      this.loadCategoryProducts(catId, catPath);
       this.showCategoryModal = false;
       this.categorySearch = "";
     },
 
     /**
-     * Lấy tên danh mục theo ID
+     * Lấy tên danh mục theo path hoặc ID
      */
-    getCategoryName(catId) {
-      if (!catId || catId === 0) return "Tất cả";
-      const cat = this.categoryTree.find((c) => c.id === catId);
+    getCategoryName(catIdOrPath) {
+      if (!catIdOrPath || catIdOrPath === 0) return "Tất cả";
+      
+      // Nếu là path (string), tìm trong cây
+      if (typeof catIdOrPath === 'string' && catIdOrPath !== '') {
+        const findInTree = (nodes) => {
+          for (const node of nodes) {
+            if (node.path === catIdOrPath) return node.name || node.code;
+            if (node.children) {
+              const found = findInTree(node.children);
+              if (found) return found;
+            }
+          }
+          return null;
+        };
+        const name = findInTree(this.categoryTree);
+        if (name) return name;
+      }
+      
+      // Fallback: tìm theo id trong flat list
+      const cat = this.categoryTree.find((c) => c.id === catIdOrPath);
       return cat ? cat.name : "Danh mục";
     },
 
-    loadCategoryProducts(catId) {
-      if (catId === null || catId === undefined) return;
+    /**
+     * Load sản phẩm theo danh mục
+     * Ưu tiên sử dụng category_path để lấy cả sản phẩm của danh mục con
+     */
+    loadCategoryProducts(catId, catPath = '') {
       this.selectedCategoryId = catId;
+      this.selectedCategoryPath = catPath || '';
       this.productPage = 1;
       this.productQuickSearch = "";
       this.productQuickResults = [];
       this.isLoadingCategoryProducts = true;
+      
       const formData = new FormData();
       formData.append("action", "tgs_pos_get_products_by_category");
       formData.append(
@@ -1028,7 +1171,14 @@ function initPosApp() {
           window.posTailwindConfig?.tgsNonce ||
           ""
       );
-      formData.append("cat_id", catId);
+      
+      // Ưu tiên gửi category_path nếu có
+      if (catPath) {
+        formData.append("category_path", catPath);
+      } else {
+        formData.append("cat_id", catId);
+      }
+      
       fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
         method: "POST",
         body: formData,
@@ -1048,7 +1198,7 @@ function initPosApp() {
                 p.image || window.posTailwindConfig?.placeholderImage || "",
             }));
             // flag đã load tất cả khi catId = 0
-            if (catId === 0) this.allProductsLoaded = true;
+            if (catId === 0 && !catPath) this.allProductsLoaded = true;
           } else {
             this.categoryProducts = [];
           }
@@ -1827,13 +1977,6 @@ function initPosApp() {
     },
 
     /**
-<<<<<<< HEAD
-     * Get total including tax
-     * Since price already includes tax (local_product_price_after_tax), this returns same as getTotalPrice()
-     */
-    getTotalWithTax() {
-      return this.getTotalPrice();
-=======
      * Get total including tax (after discount)
      */
     getTotalWithTax() {
@@ -1847,7 +1990,6 @@ function initPosApp() {
      */
     getSubtotalBeforeDiscount() {
       return this.getTotalPrice() + this.getTotalTax();
->>>>>>> 99f129bdd934ed5a0d06c65670f412b0f65591ce
     },
 
     /**
@@ -2898,11 +3040,7 @@ function initPosApp() {
             product_id: tgs_product_id, // TGS product ID
             quantity: item.qty,
             price: item.price,
-<<<<<<< HEAD
             tax_percent: item.tax || 0, // VAT percentage từ cart item
-=======
-            tax: item.tax || 0,
->>>>>>> 99f129bdd934ed5a0d06c65670f412b0f65591ce
             lot_barcodes: item.lotBarcodes || [],
             note: "Bán lẻ theo đơn POS",
           });
@@ -3067,19 +3205,12 @@ function initPosApp() {
 
     /**
 <<<<<<< HEAD
-     * Get receipt total including tax
-     * = getReceiptTotalPrice() (price already includes tax)
-     */
-    getReceiptTotalWithTax() {
-      return this.getReceiptTotalPrice();
-=======
      * Get receipt total including tax (after discount)
      */
     getReceiptTotalWithTax() {
       const subtotal = this.getReceiptTotalPrice() + this.getReceiptTax();
       const discount = this.getReceiptDiscount();
       return Math.max(0, subtotal - discount);
->>>>>>> 99f129bdd934ed5a0d06c65670f412b0f65591ce
     },
 
     /**

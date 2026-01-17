@@ -454,7 +454,10 @@ class TGS_POS_Ajax_Product
     }
 
     /**
-     * Lấy danh sách danh mục (cha - con)
+     * Lấy danh sách danh mục dạng cây (sử dụng global_product_cat_path)
+     * 
+     * Trả về cây danh mục đệ quy từ bảng wp_global_product_cat
+     * Mỗi node có: id, code, path, is_virtual, children, has_children
      */
     public static function get_categories()
     {
@@ -463,19 +466,66 @@ class TGS_POS_Ajax_Product
         if (!wp_verify_nonce($nonce, 'tmd_pos_nonce') && !wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
             wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ'], 403);
         }
+
+        // Thử sử dụng TGS_Global_Category_Helper nếu có
+        if (class_exists('TGS_Global_Category_Helper')) {
+            try {
+                $tree = TGS_Global_Category_Helper::build_category_tree(false);
+                // Chuyển đổi tree sang format phù hợp cho POS
+                $formatted_tree = self::format_category_tree_for_pos($tree);
+                wp_send_json_success($formatted_tree);
+                return;
+            } catch (Exception $e) {
+                // Fallback to old method if helper fails
+            }
+        }
+
+        // Fallback: sử dụng bảng local_product_cat như cũ
         global $wpdb;
         $cat_table = $wpdb->prefix . 'local_product_cat';
         if ($wpdb->get_var("SHOW TABLES LIKE '$cat_table'") !== $cat_table) {
             wp_send_json_success([]);
         }
-        // Bảng định nghĩa: cột cha là local_cat_parent_id
-        // Chỉ lấy danh mục đang hoạt động (local_product_cat_status != 0)
         $rows = $wpdb->get_results("SELECT local_product_cat_id AS id, local_product_cat_name AS name, local_cat_parent_id AS parent_id FROM $cat_table WHERE (local_product_cat_status != 0 OR local_product_cat_status IS NULL) ORDER BY local_cat_parent_id ASC, local_product_cat_name ASC", ARRAY_A);
         wp_send_json_success($rows);
     }
 
     /**
-     * Lấy sản phẩm theo danh mục
+     * Format cây danh mục từ TGS_Global_Category_Helper cho POS
+     * 
+     * @param array $tree Cây từ build_category_tree()
+     * @return array Cây đã format
+     */
+    private static function format_category_tree_for_pos($tree)
+    {
+        $result = [];
+        foreach ($tree as $node) {
+            $formatted_node = [
+                'id' => intval($node['id']),
+                'code' => $node['code'],
+                'name' => $node['code'], // Sử dụng code làm tên hiển thị
+                'path' => $node['path'],
+                'is_virtual' => $node['is_virtual'] ?? false,
+                'has_children' => !empty($node['children']),
+                'children' => []
+            ];
+
+            if (!empty($node['children'])) {
+                $formatted_node['children'] = self::format_category_tree_for_pos($node['children']);
+            }
+
+            $result[] = $formatted_node;
+        }
+        return $result;
+    }
+
+    /**
+     * Lấy sản phẩm theo danh mục (sử dụng category_path với LIKE)
+     * 
+     * Khi chọn một danh mục, sẽ lấy cả sản phẩm của danh mục đó
+     * VÀ sản phẩm của tất cả danh mục con (dựa trên path LIKE)
+     * 
+     * Backslash (\) là separator trong path
      */
     public static function get_products_by_category()
     {
@@ -484,29 +534,57 @@ class TGS_POS_Ajax_Product
             wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ'], 403);
         }
         global $wpdb;
-        $cat_id = intval($_POST['cat_id'] ?? 0); // 0 = tất cả danh mục
+
+        // Nhận category_path thay vì cat_id
+        $category_path = sanitize_text_field($_POST['category_path'] ?? '');
+        $cat_id = intval($_POST['cat_id'] ?? 0); // Fallback cho tương thích ngược
 
         $product_table = $wpdb->prefix . 'local_product_name';
         if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
             wp_send_json_success([]);
         }
 
-        if ($cat_id > 0) {
+        // Sử dụng category_path để lọc (ưu tiên)
+        if (!empty($category_path)) {
+            // Sử dụng LOWER() cho case-insensitive comparison vì paths có thể 
+            // khác nhau về viết hoa/thường (BỈM/ TÃ vs Bỉm/ Tã)
+            $backslash = chr(92); // Backslash character
+            $lower_path = mb_strtolower($category_path, 'UTF-8');
+            $like_pattern = $wpdb->esc_like($lower_path . $backslash) . '%';
+            $like_starts_with = $wpdb->esc_like($lower_path) . '%';
+
             $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
+                 FROM $product_table
+                 WHERE (is_deleted = 0 OR is_deleted IS NULL) 
+                 AND (
+                     LOWER(local_product_category_path) = LOWER(%s) 
+                     OR LOWER(local_product_category_path) LIKE %s
+                     OR LOWER(local_product_category_path) LIKE %s
+                 )
+                 ORDER BY local_product_name ASC
+                 LIMIT 500",
+                $category_path,
+                $like_pattern,
+                $like_starts_with
+            );
+        } elseif ($cat_id > 0) {
+            // Fallback: sử dụng cat_id như cũ (tương thích ngược)
+            $sql = $wpdb->prepare(
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
                  ORDER BY local_product_name ASC
-                 LIMIT 200",
+                 LIMIT 500",
                 $cat_id
             );
         } else {
-            // Không filter danh mục, không dùng prepare để tránh thiếu placeholder
-            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax
+            // Không filter danh mục - lấy tất cả
+            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                     FROM $product_table
                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
                     ORDER BY local_product_name ASC
-                    LIMIT 200";
+                    LIMIT 500";
         }
 
         $products = $wpdb->get_results($sql, ARRAY_A);
@@ -525,6 +603,7 @@ class TGS_POS_Ajax_Product
                 'is_tracking' => intval($p['local_product_is_tracking']) === 1,
                 'stock_qty' => $stock_qty,
                 'image' => $p['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
+                'category_path' => $p['local_product_category_path'] ?? '',
             ];
         }
 

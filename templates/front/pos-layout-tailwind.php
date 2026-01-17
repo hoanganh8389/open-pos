@@ -304,7 +304,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
                     <div x-show="keyword.length === 0" class="cate-pc flex gap-4 h-full min-h-[420px]">
-                        <!-- Category list -->
+                        <!-- Category list - Collapsible Tree -->
                         <div
                             class="w-72 bg-white rounded-lg p-3 cate-col border border-gray-200 flex-shrink-0 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-2 gap-2">
@@ -313,22 +313,70 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </div>
                             <input type="text" class="w-full border rounded px-2 py-1 text-sm mb-2"
                                 placeholder="Tìm danh mục..." x-model="categorySearch">
-                            <div class="space-y-1 h-full overflow-y-auto">
-                                <div class="px-2 py-1 rounded cursor-pointer hover:bg-cyan-50 text-base"
-                                    :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
-                                    x-on:click="loadCategoryProducts(0)">
-                                    Tất cả danh mục
+                            <div class="space-y-0.5 overflow-y-auto category-tree">
+                                <!-- Tất cả danh mục -->
+                                <div class="px-2 py-1.5 rounded cursor-pointer hover:bg-cyan-50 text-base flex items-center"
+                                    :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-100 border border-cyan-300' : ''"
+                                    x-on:click="loadCategoryProducts(0, '')">
+                                    <span>📁 Tất cả danh mục</span>
                                 </div>
-                                <template x-for="cat in filteredCategoryTree()" :key="cat.id">
-                                    <div class="rounded cursor-pointer hover:bg-cyan-50 flex items-center" :class="[
-                                            selectedCategoryId === cat.id ? 'bg-cyan-100 border border-cyan-300' : '',
-                                            cat.depth === 0 ? 'text-base font-medium py-1.5 px-2' : 'text-sm text-gray-600 py-1 border-l-2 border-gray-300'
-                                        ]" :style="{ 
-                                            marginLeft: cat.depth > 0 ? (cat.depth * 12) + 'px' : '0',
-                                            paddingLeft: '12px'
-                                        }" x-on:click="loadCategoryProducts(cat.id)">
-                                        <span x-show="cat.depth > 0" class="text-gray-400 mr-1" x-text="'↳'"></span>
-                                        <span x-text="cat.name"></span>
+
+                                <!-- Recursive category tree -->
+                                <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
+                                    <div class="category-node cursor-pointer transition-all duration-150" :class="{
+                                            'bg-gradient-to-r from-cyan-50 to-transparent border-l-4 border-l-cyan-500 font-bold text-gray-900': cat.depth === 0,
+                                            'border-l-2 border-l-cyan-300 ml-4': cat.depth === 1,
+                                            'border-l-2 border-l-cyan-200 ml-8': cat.depth === 2,
+                                            'border-l border-l-gray-200 ml-12': cat.depth >= 3,
+                                            'bg-cyan-100 !border-l-cyan-600': selectedCategoryPath === cat.path,
+                                            'hover:bg-gray-50': selectedCategoryPath !== cat.path
+                                        }" :style="{ 
+                                            paddingLeft: cat.depth === 0 ? '12px' : '16px',
+                                            paddingTop: cat.depth === 0 ? '10px' : '6px',
+                                            paddingBottom: cat.depth === 0 ? '10px' : '6px',
+                                            paddingRight: '8px',
+                                            marginBottom: cat.depth === 0 ? '4px' : '1px'
+                                        }">
+                                        <div class="flex items-center gap-2 p-1">
+                                            <!-- Expand/Collapse toggle -->
+                                            <button x-show="cat.has_children && cat.children && cat.children.length > 0"
+                                                x-on:click.stop="toggleCategory(cat.path)"
+                                                class="w-5 h-5 flex items-center justify-center rounded transition-colors flex-shrink-0"
+                                                :class="cat.depth === 0 ? 'text-cyan-600 hover:bg-cyan-100' : 'text-gray-400 hover:bg-gray-200'"
+                                                :title="isCategoryExpanded(cat.path) ? 'Thu gọn' : 'Mở rộng'">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                    class="h-3.5 w-3.5 transition-transform duration-200"
+                                                    :class="isCategoryExpanded(cat.path) ? 'rotate-90' : ''"
+                                                    fill="currentColor" viewBox="0 0 20 20">
+                                                    <path fill-rule="evenodd"
+                                                        d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                                                        clip-rule="evenodd" />
+                                                </svg>
+                                            </button>
+                                            <!-- Spacer for leaf nodes -->
+                                            <span
+                                                x-show="!cat.has_children || !cat.children || cat.children.length === 0"
+                                                class="w-5 flex-shrink-0"></span>
+
+                                            <!-- Category icon - size varies by depth -->
+                                            <span class="flex-shrink-0" :class="{
+                                                    'text-base': cat.depth === 0,
+                                                    'text-sm': cat.depth >= 1
+                                                }"
+                                                x-text="(cat.has_children && cat.children && cat.children.length > 0) ? '📁' : '📄'"></span>
+
+                                            <!-- Category name - click to load products -->
+                                            <span class="flex-grow truncate" :class="{
+                                                    'text-sm font-semibold text-gray-900': cat.depth === 0,
+                                                    'text-sm font-medium text-gray-700': cat.depth === 1,
+                                                    'text-xs text-gray-600': cat.depth >= 2,
+                                                    'italic opacity-60': cat.is_virtual,
+                                                    '!text-cyan-700 !font-bold': selectedCategoryPath === cat.path
+                                                }" x-on:click.stop="loadCategoryProducts(cat.id, cat.path)"
+                                                x-text="cat.name || cat.code">
+                                            </span>
+
+                                        </div>
                                     </div>
                                 </template>
                             </div>
@@ -371,7 +419,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                                         </svg>
                                         <span
-                                            x-text="selectedCategoryId === 0 || selectedCategoryId === null ? 'Danh mục' : getCategoryName(selectedCategoryId)"></span>
+                                            x-text="(selectedCategoryPath === '' && (selectedCategoryId === 0 || selectedCategoryId === null)) ? 'Danh mục' : getCategoryName(selectedCategoryPath || selectedCategoryId)"></span>
                                     </button>
                                 </div>
                             </div>
@@ -2158,29 +2206,69 @@ $store_logo = get_option('tgs_shop_logo', '');
                     placeholder="Tìm danh mục..." x-model="categorySearch">
             </div>
 
-            <!-- Category List -->
+            <!-- Category List - Collapsible Tree -->
             <div class="flex-1 overflow-y-auto p-4">
                 <div x-show="isLoadingCategories" class="text-center text-gray-500 py-6">Đang tải...</div>
 
-                <div class="space-y-1" x-show="!isLoadingCategories">
+                <div class="space-y-0.5" x-show="!isLoadingCategories">
                     <!-- All categories option -->
-                    <div class="px-1 py-1 rounded-lg cursor-pointer hover:bg-cyan-50 text-base"
-                        :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
-                        x-on:click="selectCategoryFromModal(0)">
-                        Tất cả danh mục
+                    <div class="px-3 py-2 rounded-lg cursor-pointer hover:bg-cyan-50 text-base flex items-center"
+                        :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-100 border border-cyan-300' : ''"
+                        x-on:click="selectCategoryFromModal(0, '')">
+                        <span>📁 Tất cả danh mục</span>
                     </div>
 
-                    <!-- Category tree -->
-                    <template x-for="cat in filteredCategoryTree()" :key="cat.id">
-                        <div class="rounded-lg cursor-pointer hover:bg-cyan-50 flex items-center" :class="[
-                                selectedCategoryId === cat.id ? 'bg-cyan-100' : '',
-                                cat.depth === 0 ? 'text-base font-medium p-3 cate-big' : 'text-sm text-gray-600 py-1.5 cate-child'
-                            ]" :style="{ 
-                                marginLeft: cat.depth > 0 ? (cat.depth * 12) + 'px' : '0',
-                                paddingLeft: '12px'
-                            }" x-on:click="selectCategoryFromModal(cat.id)">
-                            <span x-show="cat.depth > 0" class="text-gray-400 mr-1" x-text="'↳'"></span>
-                            <span x-text="cat.name"></span>
+                    <!-- Category tree with visual hierarchy -->
+                    <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
+                        <div class="category-modal-node cursor-pointer transition-all duration-150" :class="{
+                                'bg-gradient-to-r from-cyan-50 to-transparent border-l-4 border-l-cyan-500': cat.depth === 0,
+                                'border-l-2 border-l-cyan-300 ml-4': cat.depth === 1,
+                                'border-l-2 border-l-cyan-200 ml-8': cat.depth === 2,
+                                'border-l border-l-gray-200 ml-12': cat.depth >= 3,
+                                'bg-cyan-100 !border-l-cyan-600': selectedCategoryPath === cat.path,
+                                'hover:bg-gray-50': selectedCategoryPath !== cat.path
+                            }" :style="{ 
+                                paddingLeft: cat.depth === 0 ? '12px' : '16px',
+                                paddingTop: cat.depth === 0 ? '12px' : '8px',
+                                paddingBottom: cat.depth === 0 ? '12px' : '8px',
+                                paddingRight: '12px',
+                                marginBottom: cat.depth === 0 ? '6px' : '2px'
+                            }">
+                            <div class="flex items-center gap-2">
+                                <!-- Expand/Collapse toggle -->
+                                <button x-show="cat.has_children && cat.children && cat.children.length > 0"
+                                    x-on:click.stop="toggleCategory(cat.path)"
+                                    class="w-6 h-6 flex items-center justify-center rounded transition-colors flex-shrink-0"
+                                    :class="cat.depth === 0 ? 'text-cyan-600 hover:bg-cyan-100' : 'text-gray-400 hover:bg-gray-200'"
+                                    :title="isCategoryExpanded(cat.path) ? 'Thu gọn' : 'Mở rộng'">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                        class="h-4 w-4 transition-transform duration-200"
+                                        :class="isCategoryExpanded(cat.path) ? 'rotate-90' : ''" fill="currentColor"
+                                        viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd"
+                                            d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                                            clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                                <!-- Spacer for leaf nodes -->
+                                <span x-show="!cat.has_children || !cat.children || cat.children.length === 0"
+                                    class="w-6 flex-shrink-0"></span>
+
+                                <!-- Category icon -->
+                                <span class="flex-shrink-0" :class="cat.depth === 0 ? 'text-lg' : 'text-base'"
+                                    x-text="(cat.has_children && cat.children && cat.children.length > 0) ? '📁' : '📄'"></span>
+
+                                <!-- Category name -->
+                                <span class="flex-grow truncate" :class="{
+                                        'font-bold text-gray-900': cat.depth === 0,
+                                        'font-medium text-gray-700': cat.depth === 1,
+                                        'text-sm text-gray-600': cat.depth >= 2,
+                                        'italic opacity-60': cat.is_virtual,
+                                        '!text-cyan-700 !font-bold': selectedCategoryPath === cat.path
+                                    }" x-on:click.stop="selectCategoryFromModal(cat.id, cat.path)"
+                                    x-text="cat.name || cat.code">
+                                </span>
+                            </div>
                         </div>
                     </template>
                 </div>
