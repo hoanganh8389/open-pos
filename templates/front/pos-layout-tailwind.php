@@ -366,7 +366,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 x-text="(cat.has_children && cat.children && cat.children.length > 0) ? '📁' : '📄'"></span>
 
                                             <!-- Category name - click to load products -->
-                                            <span class="flex-grow truncate" :class="{
+                                            <span class="flex-grow truncate text-base" :class="{
                                                     'text-sm font-semibold text-gray-900': cat.depth === 0,
                                                     'text-sm font-medium text-gray-700': cat.depth === 1,
                                                     'text-xs text-gray-600': cat.depth >= 2,
@@ -2210,7 +2210,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="flex-1 overflow-y-auto p-4">
                 <div x-show="isLoadingCategories" class="text-center text-gray-500 py-6">Đang tải...</div>
 
-                <div class="space-y-0.5" x-show="!isLoadingCategories">
+                <div class="space-y-0.5 overflow-y-scroll" x-show="!isLoadingCategories" style="max-height: 60vh;">
                     <!-- All categories option -->
                     <div class="px-3 py-2 rounded-lg cursor-pointer hover:bg-cyan-50 text-base flex items-center"
                         :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-100 border border-cyan-300' : ''"

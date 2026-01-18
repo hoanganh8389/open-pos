@@ -544,29 +544,58 @@ class TGS_POS_Ajax_Product
             wp_send_json_success([]);
         }
 
+        // FIX: Normalize backslash - chuyển double backslash (\\) thành single backslash (\)
+        // Frontend JavaScript gửi path qua JSON tự động escape: "Nhóm hàng\\BỈM" (2 backslashes)
+        // Database lưu path với single backslash: "Nhóm hàng\BỈM" (1 backslash)
+        if (!empty($category_path)) {
+            $category_path = str_replace('\\\\', chr(92), $category_path);
+        }
+
         // Sử dụng category_path để lọc (ưu tiên)
         if (!empty($category_path)) {
-            // Sử dụng LOWER() cho case-insensitive comparison vì paths có thể 
-            // khác nhau về viết hoa/thường (BỈM/ TÃ vs Bỉm/ Tã)
+            // Sản phẩm có thể thuộc NHIỀU danh mục, path phân cách bởi dấu |
+            // VD: "Nhóm hàng\BỈM\Pampers|Nhóm hàng\SỮA\Vinamilk"
+            // 
+            // Khi chọn danh mục "Nhóm hàng\BỈM", cần match:
+            // 1. Exact match: path = 'X'
+            // 2. Path ở đầu chuỗi multi-path: path LIKE 'X|%'
+            // 3. Path ở cuối chuỗi multi-path: path LIKE '%|X'
+            // 4. Path ở giữa chuỗi multi-path: path LIKE '%|X|%'
+            // 5. Danh mục con (với backslash): path LIKE 'X\%'
+            // 6. Danh mục con ở đầu multi-path: path LIKE 'X\%' (đã cover bởi case 5)
+            // 7. Danh mục con ở giữa/cuối multi-path: path LIKE '%|X\%'
+            
             $backslash = chr(92); // Backslash character
-            $lower_path = mb_strtolower($category_path, 'UTF-8');
-            $like_pattern = $wpdb->esc_like($lower_path . $backslash) . '%';
-            $like_starts_with = $wpdb->esc_like($lower_path) . '%';
+            $escaped_path = $wpdb->esc_like($category_path);
+            
+            // Pattern cho danh mục con: path\ + wildcard
+            $like_child = $escaped_path . $wpdb->esc_like($backslash) . '%';
+            
+            // Pattern cho multi-path (sản phẩm thuộc nhiều danh mục)
+            $like_pipe_start = $escaped_path . '|%';           // X|...
+            $like_pipe_end = '%|' . $escaped_path;             // ...|X
+            $like_pipe_middle = '%|' . $escaped_path . '|%';   // ...|X|...
+            $like_child_in_multi = '%|' . $escaped_path . $wpdb->esc_like($backslash) . '%'; // ...|X\...
 
             $sql = $wpdb->prepare(
                 "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) 
                  AND (
-                     LOWER(local_product_category_path) = LOWER(%s) 
-                     OR LOWER(local_product_category_path) LIKE %s
-                     OR LOWER(local_product_category_path) LIKE %s
+                     local_product_category_path = %s 
+                     OR local_product_category_path LIKE %s
+                     OR local_product_category_path LIKE %s
+                     OR local_product_category_path LIKE %s
+                     OR local_product_category_path LIKE %s
+                     OR local_product_category_path LIKE %s
                  )
-                 ORDER BY local_product_name ASC
-                 LIMIT 500",
-                $category_path,
-                $like_pattern,
-                $like_starts_with
+                 ORDER BY local_product_name ASC",
+                $category_path,       // Exact match
+                $like_child,          // Danh mục con: X\...
+                $like_pipe_start,     // Đầu multi-path: X|...
+                $like_pipe_end,       // Cuối multi-path: ...|X
+                $like_pipe_middle,    // Giữa multi-path: ...|X|...
+                $like_child_in_multi  // Danh mục con trong multi-path: ...|X\...
             );
         } elseif ($cat_id > 0) {
             // Fallback: sử dụng cat_id như cũ (tương thích ngược)
@@ -574,8 +603,7 @@ class TGS_POS_Ajax_Product
                 "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
-                 ORDER BY local_product_name ASC
-                 LIMIT 500",
+                 ORDER BY local_product_name ASC",
                 $cat_id
             );
         } else {
@@ -583,8 +611,7 @@ class TGS_POS_Ajax_Product
             $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                     FROM $product_table
                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                    ORDER BY local_product_name ASC
-                    LIMIT 500";
+                    ORDER BY local_product_name ASC";
         }
 
         $products = $wpdb->get_results($sql, ARRAY_A);
