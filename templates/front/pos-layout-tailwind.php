@@ -78,7 +78,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                 'bankId' => $bank_settings->bank_id ?? '',
                 'accountNo' => $bank_settings->account_no ?? '',
                 'accountName' => $bank_settings->account_name ?? ''
-            ]) : 'null'; ?>
+            ]) : 'null'; ?>,
+            selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>
         };
     </script>
 

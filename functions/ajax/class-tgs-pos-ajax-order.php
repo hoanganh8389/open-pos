@@ -46,6 +46,9 @@ class TGS_POS_Ajax_Order
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
 
+        // Lấy danh mục đã chọn
+        add_action('wp_ajax_tgs_pos_get_selected_categories', [__CLASS__, 'get_selected_categories']);
+
         // WooCommerce payment gateways
         add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_nopriv_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
@@ -186,7 +189,7 @@ class TGS_POS_Ajax_Order
         // Chuẩn bị ghi chú khuyến mãi
         $promotion_note = '';
         if (!empty($applied_promotions) && is_array($applied_promotions)) {
-            $promo_names = array_map(function($p) {
+            $promo_names = array_map(function ($p) {
                 return $p['name'] ?? '';
             }, $applied_promotions);
             $promotion_note = ' | KM: ' . implode(', ', array_filter($promo_names));
@@ -900,6 +903,15 @@ class TGS_POS_Ajax_Order
         $bank_account_no = sanitize_text_field($_POST['bank_account_no'] ?? '');
         $bank_account_name = sanitize_text_field($_POST['bank_account_name'] ?? '');
 
+        // Handle selected categories
+        $selected_categories_json = $_POST['selected_categories'] ?? '[]';
+        $selected_categories = json_decode(stripslashes($selected_categories_json), true);
+        if (!is_array($selected_categories)) {
+            $selected_categories = [];
+        }
+        // Sanitize each category path
+        $selected_categories = array_map('sanitize_text_field', $selected_categories);
+
         update_option('tgs_shop_phone', $store_phone);
         update_option('tgs_shop_website', $store_website);
         update_option('tgs_shop_hours', $store_hours);
@@ -907,6 +919,7 @@ class TGS_POS_Ajax_Order
         update_option('tgs_bank_id', $bank_id);
         update_option('tgs_bank_account_no', $bank_account_no);
         update_option('tgs_bank_account_name', $bank_account_name);
+        update_option('tgs_pos_selected_categories', $selected_categories);
 
         wp_send_json_success([
             'message' => 'Đã lưu cấu hình thành công',
@@ -916,8 +929,29 @@ class TGS_POS_Ajax_Order
             'store_logo' => $store_logo,
             'bank_id' => $bank_id,
             'bank_account_no' => $bank_account_no,
-            'bank_account_name' => $bank_account_name
+            'bank_account_name' => $bank_account_name,
+            'selected_categories' => $selected_categories
         ]);
+    }
+
+    /**
+     * Get selected categories for POS display
+     */
+    public static function get_selected_categories()
+    {
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
+            wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
+        }
+
+        $selected_categories = get_option('tgs_pos_selected_categories', []);
+
+        // Ensure it's an array
+        if (!is_array($selected_categories)) {
+            $selected_categories = [];
+        }
+
+        wp_send_json_success($selected_categories);
     }
 
     private static function create_woocommerce_order($data)

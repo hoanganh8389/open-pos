@@ -46,6 +46,8 @@ function initPosApp() {
     // Category browsing
     categories: [],
     categoryTree: [],
+    selectedCategoryPaths: window.posTailwindConfig?.selectedCategoryPaths || [], // Danh mục đã chọn từ settings (để filter)
+    get _logSelectedPaths() { console.log('selectedCategoryPaths loaded:', this.selectedCategoryPaths); return true; },
     categoryProducts: [],
     selectedCategoryId: null,
     isLoadingCategories: false,
@@ -57,7 +59,7 @@ function initPosApp() {
     productPage: 1,
     productPageSize: 18,
     allProductsLoaded: false,
-    showCategoryModal: false, // Category modal for mobile/tablet
+    showCategoryModal: false, 
 
     // Multi-tab orders
     orderTabs: [],
@@ -1076,6 +1078,9 @@ function initPosApp() {
       const flatten = (nodes, depth, parentExpanded = true) => {
         if (!nodes) return;
         for (const node of nodes) {
+          const isAllowed = this.isCategoryAllowed(node.path, depth);
+          if (!isAllowed) continue; 
+          
           const nameMatch = !term || (node.name || node.code || "").toLowerCase().includes(term);
           const hasMatchingChildren = term && node.children && this.hasMatchingDescendant(node.children, term);
           
@@ -1112,6 +1117,42 @@ function initPosApp() {
           return true;
         }
       }
+      return false;
+    },
+
+    /**
+     * Kiểm tra xem category có được phép hiển thị dựa trên settings không
+     * Logic đơn giản: Hiển thị categories đã chọn + parents của chúng
+     */
+    isCategoryAllowed(categoryPath, depth) {
+      // Nếu không có filter => hiển thị tất cả
+      if (!this.selectedCategoryPaths || this.selectedCategoryPaths.length === 0) {
+        return true;
+      }
+      
+      // Kiểm tra xem category này có trong danh sách đã chọn không
+      if (this.selectedCategoryPaths.includes(categoryPath)) {
+        return true;
+      }
+
+      // Kiểm tra xem đây có phải là PARENT của category đã chọn không
+      // VD: Nếu chọn "Nhóm hàng\\BIM", thì "Nhóm hàng" cũng phải hiển thị
+      for (const selectedPath of this.selectedCategoryPaths) {
+        // Check if categoryPath is a parent of selectedPath
+        if (selectedPath.startsWith(categoryPath + '\\')) {
+          return true; // Đây là parent của category đã chọn
+        }
+      }
+
+      // Kiểm tra xem đây có phải là CHILD/DESCENDANT của category đã chọn không
+      // VD: Nếu chọn "Nhóm hàng\\BIM", thì "Nhóm hàng\\BIM\\Bỉm Tã\\Size M" cũng hiển thị
+      for (const selectedPath of this.selectedCategoryPaths) {
+        // Check if categoryPath is a descendant of selectedPath
+        if (categoryPath.startsWith(selectedPath + '\\')) {
+          return true; // Đây là child/descendant của category đã chọn
+        }
+      }
+
       return false;
     },
 
@@ -1980,16 +2021,16 @@ function initPosApp() {
      * Get total including tax (after discount)
      */
     getTotalWithTax() {
-      const subtotal = this.getTotalPrice() + this.getTotalTax();
+      const subtotal = this.getTotalPrice();
       const afterDiscount = subtotal - (this.totalDiscount || 0);
-      return Math.max(0, afterDiscount); // Không cho total âm
+      return Math.max(0, afterDiscount);
     },
 
     /**
      * Get subtotal before discount (for display)
      */
     getSubtotalBeforeDiscount() {
-      return this.getTotalPrice() + this.getTotalTax();
+      return this.getTotalPrice();
     },
 
     /**
@@ -2251,7 +2292,7 @@ function initPosApp() {
       formData.append('action', 'tgs_pos_check_promotions');
       formData.append('nonce', window.posTailwindConfig?.nonce || '');
       formData.append('cart_items', JSON.stringify(tab.cart));
-      formData.append('cart_total', this.getTotalPrice() + this.getTotalTax());
+      formData.append('cart_total', this.getTotalPrice()); // getTotalPrice() already includes tax
       formData.append('customer_id', this.selectedCustomer?.tgs_person_id || 0);
 
       try {
@@ -2339,7 +2380,7 @@ function initPosApp() {
       formData.append('action', 'tgs_pos_apply_coupon');
       formData.append('nonce', window.posTailwindConfig?.nonce || '');
       formData.append('coupon_code', this.couponCode.trim());
-      formData.append('cart_total', this.getTotalPrice() + this.getTotalTax());
+      formData.append('cart_total', this.getTotalPrice());
       formData.append('cart_items', JSON.stringify(tab?.cart || []));
 
       try {
@@ -3203,12 +3244,13 @@ function initPosApp() {
       }, 0);
     },
 
+
     /**
-<<<<<<< HEAD
      * Get receipt total including tax (after discount)
      */
     getReceiptTotalWithTax() {
-      const subtotal = this.getReceiptTotalPrice() + this.getReceiptTax();
+      // getReceiptTotalPrice() already includes tax (price field includes VAT)
+      const subtotal = this.getReceiptTotalPrice();
       const discount = this.getReceiptDiscount();
       return Math.max(0, subtotal - discount);
     },
