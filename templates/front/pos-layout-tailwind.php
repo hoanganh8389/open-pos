@@ -2221,7 +2221,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <!-- Category tree with visual hierarchy -->
                     <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
                         <div class="category-modal-node cursor-pointer transition-all duration-150" :class="{
-                                'bg-gradient-to-r from-cyan-50 to-transparent border-l-4 border-l-cyan-500': cat.depth === 0,
+                                'bg-gradient-to-r from-cyan-50 to-transparent border-l-2 border-l-cyan-500': cat.depth === 0,
                                 'border-l-2 border-l-cyan-300 ml-4': cat.depth === 1,
                                 'border-l-2 border-l-cyan-200 ml-8': cat.depth === 2,
                                 'border-l border-l-gray-200 ml-12': cat.depth >= 3,
