@@ -183,6 +183,7 @@ class TGS_POS_Ajax_Product
                 local_product_name_id,
                 local_product_name,
                 local_product_barcode_main,
+                local_product_sku,
                 local_product_is_tracking,
                 local_product_price,
                 local_product_price_after_tax,
@@ -193,7 +194,7 @@ class TGS_POS_Ajax_Product
              FROM $product_table
              WHERE (local_product_barcode_main LIKE %s 
                     OR local_product_name LIKE %s
-                    OR COALESCE(local_product_meta, '') LIKE %s)
+                    OR local_product_sku LIKE %s)
              AND is_deleted = 0
              AND local_product_status != 'inactive'
              LIMIT 20",
@@ -564,13 +565,13 @@ class TGS_POS_Ajax_Product
             // 5. Danh mục con (với backslash): path LIKE 'X\%'
             // 6. Danh mục con ở đầu multi-path: path LIKE 'X\%' (đã cover bởi case 5)
             // 7. Danh mục con ở giữa/cuối multi-path: path LIKE '%|X\%'
-            
+
             $backslash = chr(92); // Backslash character
             $escaped_path = $wpdb->esc_like($category_path);
-            
+
             // Pattern cho danh mục con: path\ + wildcard
             $like_child = $escaped_path . $wpdb->esc_like($backslash) . '%';
-            
+
             // Pattern cho multi-path (sản phẩm thuộc nhiều danh mục)
             $like_pipe_start = $escaped_path . '|%';           // X|...
             $like_pipe_end = '%|' . $escaped_path;             // ...|X
