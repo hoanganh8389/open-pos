@@ -2194,6 +2194,12 @@ function initPosApp() {
         );
         const data = await response.json();
 
+        // Check nếu backend trả về error (SĐT thuộc NCC)
+        if (!data.success && data.data?.message) {
+          this.customerPhoneError = data.data.message;
+          return;
+        }
+
         if (data.success && data.data.length > 0) {
           // Check if exact phone match exists
           const exactMatch = data.data.find(c => c.phone === phone);

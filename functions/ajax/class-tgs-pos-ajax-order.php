@@ -330,7 +330,30 @@ class TGS_POS_Ajax_Order
         $users_table = $wpdb->base_prefix . 'users'; // wp_users (multisite compatible)
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
-            $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
+            $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
+            $supplier_type = defined('TGS_PERSON_TYPE_SUPPLIER') ? TGS_PERSON_TYPE_SUPPLIER : 1;
+
+            // KIỂM TRA: Nếu đang validate phone (query không rỗng), check xem SĐT có thuộc NCC không
+            if (!empty($query) && strlen($query) >= 9) {
+                $supplier = $wpdb->get_row($wpdb->prepare(
+                    "SELECT local_ledger_person_name, local_ledger_person_phone
+                     FROM $person_table
+                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                     AND local_ledger_person_type = %d
+                     AND local_ledger_person_phone = %s
+                     LIMIT 1",
+                    $supplier_type,
+                    $query
+                ));
+
+                if ($supplier) {
+                    // SĐT này thuộc về NCC → Trả về error
+                    wp_send_json_error([
+                        'message' => 'Số điện thoại của "' . $supplier->local_ledger_person_name . '", vui lòng nhập SĐT khác'
+                    ]);
+                    return;
+                }
+            }
 
             // Nếu get_all=1 hoặc query rỗng -> lấy tất cả khách hàng (limit 50)
             if ($get_all === '1' || empty($query)) {
