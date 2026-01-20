@@ -1307,6 +1307,7 @@ class TGS_POS_Ajax_Order
     /**
      * Áp dụng mã coupon/voucher
      * Tìm promotion theo coupon code trong rules
+     * Hỗ trợ cả coupon_discount type và các type khác có coupon_code trong rules
      */
     public static function apply_coupon()
     {
@@ -1332,6 +1333,24 @@ class TGS_POS_Ajax_Order
                 return;
             }
 
+            // Tính tổng số lượng sản phẩm trong cart
+            $total_quantity = 0;
+            $product_ids = [];
+            if (is_array($cart_items)) {
+                foreach ($cart_items as $item) {
+                    $qty = isset($item['lotBarcodes']) && is_array($item['lotBarcodes'])
+                        ? count($item['lotBarcodes'])
+                        : (intval($item['qty'] ?? 1));
+                    $total_quantity += $qty;
+                    
+                    // Lấy product ID
+                    $product_id = $item['tgsProductId'] ?? $item['productId'] ?? 0;
+                    if ($product_id) {
+                        $product_ids[] = $product_id;
+                    }
+                }
+            }
+
             // Lấy tất cả promotions đang hoạt động
             $active_promotions = tgs_get_active_promotions();
             $matched_promotion = null;
@@ -1345,14 +1364,21 @@ class TGS_POS_Ajax_Order
 
                 if (!empty($promo_coupon) && strtoupper(trim($promo_coupon)) === strtoupper(trim($coupon_code))) {
                     // Tìm thấy promotion với coupon code khớp
-                    // Kiểm tra điều kiện áp dụng
                     $conditions = $promo['conditions'] ?? [];
-
-                    // Check min_amount
-                    $min_amount = floatval($conditions['min_amount'] ?? 0);
-                    if ($min_amount > 0 && $cart_total < $min_amount) {
+                    
+                    // Kiểm tra điều kiện từ conditions (áp dụng cho mọi loại promotion)
+                    $min_amount_condition = floatval($conditions['min_amount'] ?? 0);
+                    if ($min_amount_condition > 0 && $cart_total < $min_amount_condition) {
                         wp_send_json_error([
-                            'message' => 'Đơn hàng tối thiểu ' . number_format($min_amount) . 'đ để áp dụng mã này'
+                            'message' => 'Đơn hàng tối thiểu ' . number_format($min_amount_condition) . 'đ để áp dụng mã này'
+                        ]);
+                        return;
+                    }
+                    
+                    $min_quantity_condition = intval($conditions['min_quantity'] ?? 0);
+                    if ($min_quantity_condition > 0 && $total_quantity < $min_quantity_condition) {
+                        wp_send_json_error([
+                            'message' => 'Cần tối thiểu ' . $min_quantity_condition . ' sản phẩm để áp dụng mã này'
                         ]);
                         return;
                     }
@@ -1361,12 +1387,23 @@ class TGS_POS_Ajax_Order
                     $context = [
                         'cart_total' => $cart_total,
                         'cart_items' => $cart_items,
+                        'quantity' => $total_quantity,
+                        'product_ids' => array_unique($product_ids),
                         'store_id' => get_current_blog_id(),
                     ];
 
                     if (function_exists('tgs_calculate_promotion')) {
                         $result = tgs_calculate_promotion($promo['id'], $context);
-                        $promo['calculated_result'] = round($result, 2);
+                        
+                        // Kiểm tra nếu calculator trả về lỗi (VD: coupon_discount type)
+                        if (is_array($result) && !empty($result['error'])) {
+                            wp_send_json_error([
+                                'message' => $result['message'] ?? 'Không thể áp dụng mã giảm giá'
+                            ]);
+                            return;
+                        }
+                        
+                        $promo['calculated_result'] = $result;
                     }
 
                     $matched_promotion = $promo;
