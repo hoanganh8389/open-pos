@@ -78,12 +78,15 @@ $store_logo = get_option('tgs_shop_logo', '');
                 'bankId' => $bank_settings->bank_id ?? '',
                 'accountNo' => $bank_settings->account_no ?? '',
                 'accountName' => $bank_settings->account_name ?? ''
-            ]) : 'null'; ?>
+            ]) : 'null'; ?>,
+            selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>
         };
     </script>
 
     <!-- POS App Script -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>"></script>
+    <!-- Gift Lot Selection Script -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>"></script>
     <style>
         :root {
             --pos-accent: #0891b2;
@@ -304,7 +307,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
                     <div x-show="keyword.length === 0" class="cate-pc flex gap-4 h-full min-h-[420px]">
-                        <!-- Category list -->
+                        <!-- Category list - Collapsible Tree -->
                         <div
                             class="w-72 bg-white rounded-lg p-3 cate-col border border-gray-200 flex-shrink-0 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-2 gap-2">
@@ -313,22 +316,70 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </div>
                             <input type="text" class="w-full border rounded px-2 py-1 text-sm mb-2"
                                 placeholder="Tìm danh mục..." x-model="categorySearch">
-                            <div class="space-y-1 h-full overflow-y-auto">
-                                <div class="px-2 py-1 rounded cursor-pointer hover:bg-cyan-50 text-base"
-                                    :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
-                                    x-on:click="loadCategoryProducts(0)">
-                                    Tất cả danh mục
+                            <div class="space-y-0.5 overflow-y-auto category-tree">
+                                <!-- Tất cả danh mục -->
+                                <div class="px-2 py-1.5 rounded cursor-pointer hover:bg-cyan-50 text-base flex items-center"
+                                    :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-100 border border-cyan-300' : ''"
+                                    x-on:click="loadCategoryProducts(0, '')">
+                                    <span>📁 Tất cả danh mục</span>
                                 </div>
-                                <template x-for="cat in filteredCategoryTree()" :key="cat.id">
-                                    <div class="rounded cursor-pointer hover:bg-cyan-50 flex items-center" :class="[
-                                            selectedCategoryId === cat.id ? 'bg-cyan-100 border border-cyan-300' : '',
-                                            cat.depth === 0 ? 'text-base font-medium py-1.5 px-2' : 'text-sm text-gray-600 py-1 border-l-2 border-gray-300'
-                                        ]" :style="{ 
-                                            marginLeft: cat.depth > 0 ? (cat.depth * 12) + 'px' : '0',
-                                            paddingLeft: '12px'
-                                        }" x-on:click="loadCategoryProducts(cat.id)">
-                                        <span x-show="cat.depth > 0" class="text-gray-400 mr-1" x-text="'↳'"></span>
-                                        <span x-text="cat.name"></span>
+
+                                <!-- Recursive category tree -->
+                                <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
+                                    <div class="category-node cursor-pointer transition-all duration-150" :class="{
+                                            'bg-gradient-to-r from-cyan-50 to-transparent border-l-4 border-l-cyan-500 font-bold text-gray-900': cat.depth === 0,
+                                            'border-l-2 border-l-cyan-300 ml-4': cat.depth === 1,
+                                            'border-l-2 border-l-cyan-200 ml-8': cat.depth === 2,
+                                            'border-l border-l-gray-200 ml-12': cat.depth >= 3,
+                                            'bg-cyan-100 !border-l-cyan-600': selectedCategoryPath === cat.path,
+                                            'hover:bg-gray-50': selectedCategoryPath !== cat.path
+                                        }" :style="{ 
+                                            paddingLeft: cat.depth === 0 ? '12px' : '16px',
+                                            paddingTop: cat.depth === 0 ? '10px' : '6px',
+                                            paddingBottom: cat.depth === 0 ? '10px' : '6px',
+                                            paddingRight: '8px',
+                                            marginBottom: cat.depth === 0 ? '4px' : '1px'
+                                        }">
+                                        <div class="flex items-center gap-2 p-1">
+                                            <!-- Expand/Collapse toggle -->
+                                            <button x-show="cat.has_children && cat.children && cat.children.length > 0"
+                                                x-on:click.stop="toggleCategory(cat.path)"
+                                                class="w-5 h-5 flex items-center justify-center rounded transition-colors flex-shrink-0"
+                                                :class="cat.depth === 0 ? 'text-cyan-600 hover:bg-cyan-100' : 'text-gray-400 hover:bg-gray-200'"
+                                                :title="isCategoryExpanded(cat.path) ? 'Thu gọn' : 'Mở rộng'">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                    class="h-3.5 w-3.5 transition-transform duration-200"
+                                                    :class="isCategoryExpanded(cat.path) ? 'rotate-90' : ''"
+                                                    fill="currentColor" viewBox="0 0 20 20">
+                                                    <path fill-rule="evenodd"
+                                                        d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                                                        clip-rule="evenodd" />
+                                                </svg>
+                                            </button>
+                                            <!-- Spacer for leaf nodes -->
+                                            <span
+                                                x-show="!cat.has_children || !cat.children || cat.children.length === 0"
+                                                class="w-5 flex-shrink-0"></span>
+
+                                            <!-- Category icon - size varies by depth -->
+                                            <span class="flex-shrink-0" :class="{
+                                                    'text-base': cat.depth === 0,
+                                                    'text-sm': cat.depth >= 1
+                                                }"
+                                                x-text="(cat.has_children && cat.children && cat.children.length > 0) ? '📁' : '📄'"></span>
+
+                                            <!-- Category name - click to load products -->
+                                            <span class="flex-grow truncate text-base" :class="{
+                                                    'text-sm font-semibold text-gray-900': cat.depth === 0,
+                                                    'text-sm font-medium text-gray-700': cat.depth === 1,
+                                                    'text-xs text-gray-600': cat.depth >= 2,
+                                                    'italic opacity-60': cat.is_virtual,
+                                                    '!text-cyan-700 !font-bold': selectedCategoryPath === cat.path
+                                                }" x-on:click.stop="loadCategoryProducts(cat.id, cat.path)"
+                                                x-text="cat.name || cat.code">
+                                            </span>
+
+                                        </div>
                                     </div>
                                 </template>
                             </div>
@@ -371,7 +422,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                                         </svg>
                                         <span
-                                            x-text="selectedCategoryId === 0 || selectedCategoryId === null ? 'Danh mục' : getCategoryName(selectedCategoryId)"></span>
+                                            x-text="(selectedCategoryPath === '' && (selectedCategoryId === 0 || selectedCategoryId === null)) ? 'Danh mục' : getCategoryName(selectedCategoryPath || selectedCategoryId)"></span>
                                     </button>
                                 </div>
                             </div>
@@ -943,11 +994,52 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div class="mt-2 pt-2 border-t border-green-200">
                                     <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
                                     <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + gift.productId">
-                                        <div class="flex justify-between items-center text-xs py-0.5">
-                                            <span class="text-purple-600"
-                                                x-text="gift.productName + ' x' + gift.quantity"></span>
-                                            <span class="text-purple-500 text-[10px]"
-                                                x-text="'(' + gift.promoName + ')'"></span>
+                                        <div class="bg-purple-50 rounded-lg p-2 mb-1.5 border border-purple-100">
+                                            <div class="flex justify-between items-start">
+                                                <div class="flex-1">
+                                                    <span class="text-purple-700 text-xs font-medium"
+                                                        x-text="gift.productName"></span>
+                                                    <p class="text-[10px] text-purple-600">
+                                                        SL: <span class="font-bold" x-text="gift.quantity"></span> -
+                                                        <span class="text-green-600">Miễn phí</span>
+                                                    </p>
+                                                    <p class="text-[10px] text-gray-500"
+                                                        x-text="'(' + gift.promoName + ')'"></p>
+                                                </div>
+                                                <!-- Lot Selection Button for Tracking Products -->
+                                                <template x-if="checkIfGiftHasTracking(gift)">
+                                                    <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
+                                                            ? 'bg-green-100 text-green-700 border-green-300' 
+                                                            : 'bg-purple-100 text-purple-700 border-purple-300'"
+                                                        class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
+                                                        <span
+                                                            x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
+                                                        Chọn Mã (<span
+                                                            x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
+                                                    </button>
+                                                </template>
+                                                <!-- Auto badge for non-tracking products -->
+                                                <template x-if="!checkIfGiftHasTracking(gift)">
+                                                    <span
+                                                        class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
+                                                        Auto</span>
+                                                </template>
+                                            </div>
+                                            <!-- Selected Lots Preview -->
+                                            <template
+                                                x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                <div class="mt-1.5 space-y-0.5">
+                                                    <template x-for="(barcode, idx) in getGiftProductLots(gift)"
+                                                        :key="barcode + '_' + idx">
+                                                        <div
+                                                            class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
+                                                            <span class="text-gray-600 font-mono" x-text="barcode"></span>
+                                                            <button @click="removeGiftLot(gift, barcode)"
+                                                                class="text-red-500 hover:text-red-700 ml-1">×</button>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
                                         </div>
                                     </template>
                                 </div>
@@ -2158,31 +2250,197 @@ $store_logo = get_option('tgs_shop_logo', '');
                     placeholder="Tìm danh mục..." x-model="categorySearch">
             </div>
 
-            <!-- Category List -->
+            <!-- Category List - Collapsible Tree -->
             <div class="flex-1 overflow-y-auto p-4">
                 <div x-show="isLoadingCategories" class="text-center text-gray-500 py-6">Đang tải...</div>
 
-                <div class="space-y-1" x-show="!isLoadingCategories">
+                <div class="space-y-0.5 overflow-y-scroll" x-show="!isLoadingCategories" style="max-height: 60vh;">
                     <!-- All categories option -->
-                    <div class="px-1 py-1 rounded-lg cursor-pointer hover:bg-cyan-50 text-base"
-                        :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
-                        x-on:click="selectCategoryFromModal(0)">
-                        Tất cả danh mục
+                    <div class="px-3 py-2 rounded-lg cursor-pointer hover:bg-cyan-50 text-base flex items-center"
+                        :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-100 border border-cyan-300' : ''"
+                        x-on:click="selectCategoryFromModal(0, '')">
+                        <span>📁 Tất cả danh mục</span>
                     </div>
 
-                    <!-- Category tree -->
-                    <template x-for="cat in filteredCategoryTree()" :key="cat.id">
-                        <div class="rounded-lg cursor-pointer hover:bg-cyan-50 flex items-center" :class="[
-                                selectedCategoryId === cat.id ? 'bg-cyan-100' : '',
-                                cat.depth === 0 ? 'text-base font-medium p-3 cate-big' : 'text-sm text-gray-600 py-1.5 cate-child'
-                            ]" :style="{ 
-                                marginLeft: cat.depth > 0 ? (cat.depth * 12) + 'px' : '0',
-                                paddingLeft: '12px'
-                            }" x-on:click="selectCategoryFromModal(cat.id)">
-                            <span x-show="cat.depth > 0" class="text-gray-400 mr-1" x-text="'↳'"></span>
-                            <span x-text="cat.name"></span>
+                    <!-- Category tree with visual hierarchy -->
+                    <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
+                        <div class="category-modal-node cursor-pointer transition-all duration-150" :class="{
+                                'bg-gradient-to-r from-cyan-50 to-transparent border-l-2 border-l-cyan-500': cat.depth === 0,
+                                'border-l-2 border-l-cyan-300 ml-4': cat.depth === 1,
+                                'border-l-2 border-l-cyan-200 ml-8': cat.depth === 2,
+                                'border-l border-l-gray-200 ml-12': cat.depth >= 3,
+                                'bg-cyan-100 !border-l-cyan-600': selectedCategoryPath === cat.path,
+                                'hover:bg-gray-50': selectedCategoryPath !== cat.path
+                            }" :style="{ 
+                                paddingLeft: cat.depth === 0 ? '12px' : '16px',
+                                paddingTop: cat.depth === 0 ? '12px' : '8px',
+                                paddingBottom: cat.depth === 0 ? '12px' : '8px',
+                                paddingRight: '12px',
+                                marginBottom: cat.depth === 0 ? '6px' : '2px'
+                            }">
+                            <div class="flex items-center gap-2">
+                                <!-- Expand/Collapse toggle -->
+                                <button x-show="cat.has_children && cat.children && cat.children.length > 0"
+                                    x-on:click.stop="toggleCategory(cat.path)"
+                                    class="w-6 h-6 flex items-center justify-center rounded transition-colors flex-shrink-0"
+                                    :class="cat.depth === 0 ? 'text-cyan-600 hover:bg-cyan-100' : 'text-gray-400 hover:bg-gray-200'"
+                                    :title="isCategoryExpanded(cat.path) ? 'Thu gọn' : 'Mở rộng'">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                        class="h-4 w-4 transition-transform duration-200"
+                                        :class="isCategoryExpanded(cat.path) ? 'rotate-90' : ''" fill="currentColor"
+                                        viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd"
+                                            d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                                            clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                                <!-- Spacer for leaf nodes -->
+                                <span x-show="!cat.has_children || !cat.children || cat.children.length === 0"
+                                    class="w-6 flex-shrink-0"></span>
+
+                                <!-- Category icon -->
+                                <span class="flex-shrink-0" :class="cat.depth === 0 ? 'text-lg' : 'text-base'"
+                                    x-text="(cat.has_children && cat.children && cat.children.length > 0) ? '📁' : '📄'"></span>
+
+                                <!-- Category name -->
+                                <span class="flex-grow truncate" :class="{
+                                        'font-bold text-gray-900': cat.depth === 0,
+                                        'font-medium text-gray-700': cat.depth === 1,
+                                        'text-sm text-gray-600': cat.depth >= 2,
+                                        'italic opacity-60': cat.is_virtual,
+                                        '!text-cyan-700 !font-bold': selectedCategoryPath === cat.path
+                                    }" x-on:click.stop="selectCategoryFromModal(cat.id, cat.path)"
+                                    x-text="cat.name || cat.code">
+                                </span>
+                            </div>
                         </div>
                     </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gift Lot Selection Modal (z-50, Purple Theme) -->
+    <div x-show="showGiftLotModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showGiftLotModal = false"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-3xl overflow-hidden flex flex-col shadow-2xl"
+            style="max-height: 60vh;">
+
+            <!-- Header -->
+            <div class="sticky top-0 bg-purple-50 border-b border-purple-200 px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold text-purple-800 mb-1">🎁 Chọn Mã Định Danh - Sản Phẩm Tặng</h2>
+                        <p class="text-xs text-purple-600" x-show="selectedGiftForLotSelection">
+                            <span x-text="selectedGiftForLotSelection?.productName || ''"></span>
+                            <span class="ml-2">
+                                (Cần chọn <span x-text="selectedGiftForLotSelection?.quantity || 0"></span> mã)
+                            </span>
+                        </p>
+                    </div>
+                    <button x-on:click="showGiftLotModal = false" class="text-purple-400 hover:text-purple-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <!-- Search -->
+                <div class="mb-4">
+                    <input type="text" x-model="giftLotSearch" placeholder="Tìm theo barcode hoặc mã lô..."
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" />
+                </div>
+
+                <!-- Lots List -->
+                <div class="space-y-2">
+                    <template x-if="filteredGiftLots() && filteredGiftLots().length > 0">
+                        <div>
+                            <template x-for="lot in filteredGiftLots()" :key="lot.barcode">
+                                <div class="border rounded-lg p-3 transition-all" :class="{
+                                        'bg-purple-50 border-purple-500 ring-2 ring-purple-200': selectedGiftLots.includes(lot.barcode),
+                                        'bg-gray-100 border-gray-300 opacity-50 cursor-not-allowed': isLotInCart(lot.barcode),
+                                        'bg-white border-gray-200 hover:border-purple-300 cursor-pointer': !isLotInCart(lot.barcode) && !selectedGiftLots.includes(lot.barcode)
+                                    }" x-on:click="!isLotInCart(lot.barcode) && toggleGiftLotSelection(lot.barcode)">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex-1">
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-mono text-sm font-bold" x-text="lot.barcode"></span>
+                                                <span x-show="lot.lot_code" class="text-xs text-gray-500"
+                                                    x-text="'(' + lot.lot_code + ')'"></span>
+                                                <span x-show="isLotInCart(lot.barcode)"
+                                                    class="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">
+                                                    Đã trong giỏ
+                                                </span>
+                                            </div>
+                                            <div class="flex gap-4 mt-1 text-xs text-gray-600">
+                                                <span x-show="lot.exp_date">
+                                                    HSD: <span x-text="lot.exp_date"></span>
+                                                    <span x-show="lot.days_remaining !== null"
+                                                        :class="lot.days_remaining < 30 ? 'text-red-600 font-bold' : lot.days_remaining < 90 ? 'text-orange-600' : 'text-green-600'">
+                                                        (còn <span x-text="lot.days_remaining"></span> ngày)
+                                                    </span>
+                                                </span>
+                                                <span x-show="lot.mfg_date">NSX: <span
+                                                        x-text="lot.mfg_date"></span></span>
+                                            </div>
+                                        </div>
+                                        <div x-show="selectedGiftLots.includes(lot.barcode)" class="text-purple-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <template x-if="!filteredGiftLots() || filteredGiftLots().length === 0">
+                        <div class="text-center py-8 text-gray-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto mb-2 text-gray-400"
+                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                            </svg>
+                            <p>Không có mã định danh khả dụng</p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <span class="text-sm text-gray-600">
+                            Đã chọn: <span class="font-bold text-purple-600" x-text="selectedGiftLots.length"></span>
+                            / <span x-text="selectedGiftForLotSelection?.quantity || 0"></span> mã
+                        </span>
+                        <p class="text-xs text-gray-500 mt-1"
+                            x-show="selectedGiftLots.length < (selectedGiftForLotSelection?.quantity || 0)">
+                            Vui lòng chọn đủ <span x-text="selectedGiftForLotSelection?.quantity || 0"></span> mã định
+                            danh
+                        </p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <button x-on:click="showGiftLotModal = false"
+                        class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                        Hủy
+                    </button>
+                    <button x-on:click="confirmGiftLotSelection()"
+                        :disabled="selectedGiftLots.length < (selectedGiftForLotSelection?.quantity || 0)"
+                        :class="selectedGiftLots.length < (selectedGiftForLotSelection?.quantity || 0) ? 'bg-gray-300 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-700'"
+                        class="flex-1 px-4 py-2 text-white rounded-lg transition-colors font-semibold">
+                        Xác Nhận
+                    </button>
                 </div>
             </div>
         </div>

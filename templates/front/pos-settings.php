@@ -86,7 +86,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     </div>
 
     <!-- Bank Settings Section -->
-    <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
+    <!-- <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Cấu hình thanh toán QR (VietQR)</h2>
         <p class="text-sm text-gray-500">Nhập thông tin tài khoản ngân hàng để tạo mã QR thanh toán</p>
 
@@ -95,21 +95,96 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <p class="text-xs text-gray-500 mb-2">VD: vcb, tcb, mb, acb, bidv, vietinbank, agribank...</p>
             <input type="text" id="bank-id"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: vcb" value="<?php echo esc_attr(get_option('tgs_bank_id', '')); ?>">
+                placeholder="VD: vcb" value="<php echo esc_attr(get_option('tgs_bank_id', '')); ?>">
         </div>
 
         <div>
             <h3 class="font-semibold text-gray-800 mb-2">Số tài khoản</h3>
             <input type="text" id="bank-account-no"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: 1234567890" value="<?php echo esc_attr(get_option('tgs_bank_account_no', '')); ?>">
+                placeholder="VD: 1234567890" value="<php echo esc_attr(get_option('tgs_bank_account_no', '')); ?>">
         </div>
 
         <div>
             <h3 class="font-semibold text-gray-800 mb-2">Tên chủ tài khoản</h3>
             <input type="text" id="bank-account-name"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: NGUYEN VAN A" value="<?php echo esc_attr(get_option('tgs_bank_account_name', '')); ?>">
+                placeholder="VD: NGUYEN VAN A" value="<php echo esc_attr(get_option('tgs_bank_account_name', '')); ?>">
+        </div>
+    </div> -->
+
+
+    <!-- Category Filter Settings Section -->
+    <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6" x-data="categoryFilterSettings()"
+        x-init="window.categoryFilterComponent = $data; loadCategories(); loadSelectedCategories();">
+        <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Danh mục hiển thị</h2>
+        <p class="text-sm text-gray-500">Chọn danh mục cấp 1 và 2 muốn hiển thị trong POS. Mặc định hiển thị tất cả.</p>
+
+        <!-- Loading state -->
+        <div x-show="loading" class="text-center py-4">
+            <div class="inline-block animate-spin rounded-full h-8 w-8 border-b-2 border-cyan-600"></div>
+            <p class="text-sm text-gray-500 mt-2">Đang tải danh mục...</p>
+        </div>
+
+        <!-- Category tree -->
+        <div x-show="!loading" class="space-y-2 max-h-96 overflow-y-auto border rounded-lg p-4">
+            <!-- Select All checkbox -->
+            <label class="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
+                <input type="checkbox" :checked="isAllSelected()" @change="toggleSelectAll($event.target.checked)"
+                    class="w-4 h-4 text-cyan-600 rounded focus:ring-2 focus:ring-cyan-500">
+                <span class="font-semibold text-gray-800">Chọn tất cả danh mục</span>
+            </label>
+
+            <div class="border-t pt-2 mt-2"></div>
+
+            <!-- Level 1 categories -->
+            <template x-for="cat1 in categories" :key="cat1.path">
+                <div class="space-y-1">
+                    <!-- Level 1 checkbox -->
+                    <label class="flex items-center gap-2 p-2 hover:bg-cyan-50 rounded cursor-pointer">
+                        <input type="checkbox" :value="cat1.path" :checked="selectedCategories.includes(cat1.path)"
+                            @change="toggleCategory(cat1.path, $event.target.checked)"
+                            class="w-4 h-4 text-cyan-600 rounded focus:ring-2 focus:ring-cyan-500">
+                        <span class="font-medium text-gray-800 flex items-center gap-2">
+                            <span>📁</span>
+                            <span x-text="cat1.name"></span>
+                        </span>
+                        <!-- Toggle expand button -->
+                        <button x-show="cat1.children && cat1.children.length > 0"
+                            @click.prevent="toggleExpand(cat1.path)" class="ml-auto text-gray-400 hover:text-gray-600">
+                            <svg class="w-4 h-4 transition-transform"
+                                :class="expandedCategories.includes(cat1.path) ? 'rotate-90' : ''" fill="none"
+                                stroke="currentColor" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7">
+                                </path>
+                            </svg>
+                        </button>
+                    </label>
+
+                    <!-- Level 2 categories (children) -->
+                    <div x-show="expandedCategories.includes(cat1.path) && cat1.children && cat1.children.length > 0"
+                        x-transition class="ml-6 space-y-1 border-l-2 border-gray-200 pl-4">
+                        <template x-for="cat2 in cat1.children" :key="cat2.path">
+                            <label class="flex items-center gap-2 p-2 hover:bg-cyan-50 rounded cursor-pointer">
+                                <input type="checkbox" :value="cat2.path"
+                                    :checked="selectedCategories.includes(cat2.path)"
+                                    @change="toggleCategory(cat2.path, $event.target.checked)"
+                                    class="w-4 h-4 text-cyan-600 rounded focus:ring-2 focus:ring-cyan-500">
+                                <span class="text-sm text-gray-700 flex items-center gap-2">
+                                    <span>📄</span>
+                                    <span x-text="cat2.name"></span>
+                                </span>
+                            </label>
+                        </template>
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- Selected count -->
+        <div x-show="!loading" class="text-sm text-gray-600">
+            <span
+                x-text="selectedCategories.length === 0 ? 'Hiển thị tất cả danh mục' : `Đã chọn ${selectedCategories.length} danh mục`"></span>
         </div>
     </div>
 
@@ -135,7 +210,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     .toggle-track.active .dot {
-        transform: translateX(20px);
+        transform: translateX(15px);
     }
 
     /* Mobile Menu Overlay */
@@ -185,6 +260,145 @@ tgs_pos_layout_header('POS Settings', 'settings');
 <script>
     const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
     const nonce = '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>';
+
+    // Định nghĩa component function trong global scope
+    // Alpine sẽ tìm function này khi mount component
+    function categoryFilterSettings() {
+
+        const obj = {
+            loading: true,
+            categories: [],
+            selectedCategories: [],
+            expandedCategories: [],
+
+            init() {
+                // Sử dụng $nextTick để đảm bảo Alpine đã mount xong
+                this.$nextTick(() => {
+                    this.loadCategories();
+                    this.loadSelectedCategories();
+                });
+            },
+
+            async loadCategories() {
+                try {
+                    const formData = new FormData();
+                    formData.append('action', 'tgs_pos_get_categories');
+                    formData.append('nonce', nonce);
+
+                    const response = await fetch(ajaxUrl, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success && Array.isArray(result.data)) {
+                        // Filter only level 1 and 2 categories
+                        this.categories = result.data.map(cat1 => ({
+                            ...cat1,
+                            children: (cat1.children || []).filter(cat2 => {
+                                // Only keep level 2, exclude deeper levels
+                                return true;
+                            }).map(cat2 => ({
+                                ...cat2,
+                                children: [] // Remove level 3+
+                            }))
+                        }));
+                    }
+                } catch (error) {
+                    console.error('Error loading categories:', error);
+                } finally {
+                    this.loading = false;
+                }
+            },
+
+            async loadSelectedCategories() {
+                try {
+                    const formData = new FormData();
+                    formData.append('action', 'tgs_pos_get_selected_categories');
+                    formData.append('nonce', nonce);
+
+                    const response = await fetch(ajaxUrl, {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const result = await response.json();
+
+                    if (result.success && Array.isArray(result.data)) {
+                        this.selectedCategories = result.data;
+                    }
+                } catch (error) {
+                    console.error('Error loading selected categories:', error);
+                }
+            },
+
+            toggleCategory(path, checked) {
+                if (checked) {
+                    // Thêm category vào selected
+                    if (!this.selectedCategories.includes(path)) {
+                        this.selectedCategories.push(path);
+                    }
+                } else {
+                    // Bỏ tick category
+                    this.selectedCategories = this.selectedCategories.filter(p => p !== path);
+                }
+            },
+
+            toggleExpand(path) {
+                if (this.expandedCategories.includes(path)) {
+                    this.expandedCategories = this.expandedCategories.filter(p => p !== path);
+                } else {
+                    this.expandedCategories.push(path);
+                }
+            },
+
+            isAllSelected() {
+                if (this.categories.length === 0) return false;
+
+                // Count all categories (level 1 + level 2)
+                const allPaths = [];
+                this.categories.forEach(cat1 => {
+                    allPaths.push(cat1.path);
+                    if (cat1.children && cat1.children.length > 0) {
+                        cat1.children.forEach(cat2 => {
+                            allPaths.push(cat2.path);
+                        });
+                    }
+                });
+
+                // Check if all are selected
+                const selectedCount = allPaths.filter(p => this.selectedCategories.includes(p)).length;
+                return selectedCount === allPaths.length && allPaths.length > 0;
+            },
+
+            toggleSelectAll(checked) {
+                if (checked) {
+                    // Select all level 1 AND level 2 categories
+                    const allPaths = [];
+                    this.categories.forEach(cat1 => {
+                        allPaths.push(cat1.path);
+                        if (cat1.children && cat1.children.length > 0) {
+                            cat1.children.forEach(cat2 => {
+                                allPaths.push(cat2.path);
+                            });
+                        }
+                    });
+                    this.selectedCategories = allPaths;
+                } else {
+                    // Deselect all
+                    this.selectedCategories = [];
+                }
+            },
+
+            getSelectedCategories() {
+                return this.selectedCategories;
+            }
+        };
+
+        return obj;
+    }
+
 
     const colorInput = document.getElementById('pos-color');
     const cameraInput = document.getElementById('pos-camera');
@@ -239,6 +453,12 @@ tgs_pos_layout_header('POS Settings', 'settings');
         localStorage.setItem('tgs_pos_camera_enabled', cameraInput.checked ? 'true' : 'false');
         applyColor(colorInput.value);
 
+        // Get selected categories from Alpine component
+        const selectedCategories = window.categoryFilterComponent ? window.categoryFilterComponent.selectedCategories : [];
+
+        // Deduplicate: loại bỏ các path trùng lặp (GIỮ NGUYÊN backslash)
+        const uniqueCategories = [...new Set(selectedCategories)];
+
         // Save receipt settings to database via AJAX
         saveBtn.disabled = true;
         saveBtn.textContent = 'Đang lưu...';
@@ -251,9 +471,10 @@ tgs_pos_layout_header('POS Settings', 'settings');
             formData.append('store_website', storeWebsiteInput.value);
             formData.append('store_hours', storeHoursInput.value);
             formData.append('store_logo', storeLogoInput.value);
-            formData.append('bank_id', bankIdInput.value);
-            formData.append('bank_account_no', bankAccountNoInput.value);
-            formData.append('bank_account_name', bankAccountNameInput.value);
+            formData.append('bank_id', bankIdInput ? bankIdInput.value : '');
+            formData.append('bank_account_no', bankAccountNoInput ? bankAccountNoInput.value : '');
+            formData.append('bank_account_name', bankAccountNameInput ? bankAccountNameInput.value : '');
+            formData.append('selected_categories', JSON.stringify(uniqueCategories));
 
             const response = await fetch(ajaxUrl, {
                 method: 'POST',

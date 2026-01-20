@@ -46,6 +46,9 @@ class TGS_POS_Ajax_Order
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
 
+        // Lấy danh mục đã chọn
+        add_action('wp_ajax_tgs_pos_get_selected_categories', [__CLASS__, 'get_selected_categories']);
+
         // WooCommerce payment gateways
         add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_nopriv_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
@@ -92,6 +95,7 @@ class TGS_POS_Ajax_Order
         $discount_type = sanitize_text_field($_POST['discount_type'] ?? 'amount');
         $applied_promotions = json_decode(stripslashes($_POST['applied_promotions'] ?? '[]'), true);
         $gift_products = json_decode(stripslashes($_POST['gift_products'] ?? '[]'), true);
+        $gift_product_lots = json_decode(stripslashes($_POST['gift_product_lots'] ?? '{}'), true);
 
         // Points redemption data
         $points_used = intval($_POST['points_used'] ?? 0);
@@ -186,7 +190,7 @@ class TGS_POS_Ajax_Order
         // Chuẩn bị ghi chú khuyến mãi
         $promotion_note = '';
         if (!empty($applied_promotions) && is_array($applied_promotions)) {
-            $promo_names = array_map(function($p) {
+            $promo_names = array_map(function ($p) {
                 return $p['name'] ?? '';
             }, $applied_promotions);
             $promotion_note = ' | KM: ' . implode(', ', array_filter($promo_names));
@@ -196,12 +200,22 @@ class TGS_POS_Ajax_Order
         if (!empty($gift_products) && is_array($gift_products)) {
             foreach ($gift_products as $gift) {
                 if (!empty($gift['productId'])) {
+                    // Get lot barcodes for this gift if available
+                    $key = ($gift['promoId'] ?? '') . '_' . $gift['productId'];
+                    $lot_barcodes = isset($gift_product_lots[$key]) && is_array($gift_product_lots[$key])
+                        ? $gift_product_lots[$key]
+                        : [];
+
+                    $gift_qty = !empty($lot_barcodes) ? count($lot_barcodes) : intval($gift['quantity'] ?? 1);
+
+
+
                     $products_data[] = [
                         'product_id' => $gift['productId'],
-                        'quantity' => intval($gift['quantity'] ?? 1),
+                        'quantity' => $gift_qty,
                         'price' => 0, // Sản phẩm tặng có giá = 0
                         'tax' => 0,
-                        'lot_barcodes' => [],
+                        'lot_barcodes' => $lot_barcodes,
                         'note' => 'Quà tặng KM: ' . ($gift['promoName'] ?? 'Khuyến mãi'),
                         'is_gift' => true,
                     ];
@@ -327,7 +341,30 @@ class TGS_POS_Ajax_Order
         $users_table = $wpdb->base_prefix . 'users'; // wp_users (multisite compatible)
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
-            $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
+            $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
+            $supplier_type = defined('TGS_PERSON_TYPE_SUPPLIER') ? TGS_PERSON_TYPE_SUPPLIER : 1;
+
+            // KIỂM TRA: Nếu đang validate phone (query không rỗng), check xem SĐT có thuộc NCC không
+            if (!empty($query) && strlen($query) >= 9) {
+                $supplier = $wpdb->get_row($wpdb->prepare(
+                    "SELECT local_ledger_person_name, local_ledger_person_phone
+                     FROM $person_table
+                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                     AND local_ledger_person_type = %d
+                     AND local_ledger_person_phone = %s
+                     LIMIT 1",
+                    $supplier_type,
+                    $query
+                ));
+
+                if ($supplier) {
+                    // SĐT này thuộc về NCC → Trả về error
+                    wp_send_json_error([
+                        'message' => 'Số điện thoại của "' . $supplier->local_ledger_person_name . '", vui lòng nhập SĐT khác'
+                    ]);
+                    return;
+                }
+            }
 
             // Nếu get_all=1 hoặc query rỗng -> lấy tất cả khách hàng (limit 50)
             if ($get_all === '1' || empty($query)) {
@@ -900,6 +937,15 @@ class TGS_POS_Ajax_Order
         $bank_account_no = sanitize_text_field($_POST['bank_account_no'] ?? '');
         $bank_account_name = sanitize_text_field($_POST['bank_account_name'] ?? '');
 
+        // Handle selected categories
+        $selected_categories_json = $_POST['selected_categories'] ?? '[]';
+        $selected_categories = json_decode(stripslashes($selected_categories_json), true);
+        if (!is_array($selected_categories)) {
+            $selected_categories = [];
+        }
+        // Sanitize each category path
+        $selected_categories = array_map('sanitize_text_field', $selected_categories);
+
         update_option('tgs_shop_phone', $store_phone);
         update_option('tgs_shop_website', $store_website);
         update_option('tgs_shop_hours', $store_hours);
@@ -907,6 +953,7 @@ class TGS_POS_Ajax_Order
         update_option('tgs_bank_id', $bank_id);
         update_option('tgs_bank_account_no', $bank_account_no);
         update_option('tgs_bank_account_name', $bank_account_name);
+        update_option('tgs_pos_selected_categories', $selected_categories);
 
         wp_send_json_success([
             'message' => 'Đã lưu cấu hình thành công',
@@ -916,8 +963,29 @@ class TGS_POS_Ajax_Order
             'store_logo' => $store_logo,
             'bank_id' => $bank_id,
             'bank_account_no' => $bank_account_no,
-            'bank_account_name' => $bank_account_name
+            'bank_account_name' => $bank_account_name,
+            'selected_categories' => $selected_categories
         ]);
+    }
+
+    /**
+     * Get selected categories for POS display
+     */
+    public static function get_selected_categories()
+    {
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
+            wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
+        }
+
+        $selected_categories = get_option('tgs_pos_selected_categories', []);
+
+        // Ensure it's an array
+        if (!is_array($selected_categories)) {
+            $selected_categories = [];
+        }
+
+        wp_send_json_success($selected_categories);
     }
 
     private static function create_woocommerce_order($data)
@@ -1239,6 +1307,7 @@ class TGS_POS_Ajax_Order
     /**
      * Áp dụng mã coupon/voucher
      * Tìm promotion theo coupon code trong rules
+     * Hỗ trợ cả coupon_discount type và các type khác có coupon_code trong rules
      */
     public static function apply_coupon()
     {
@@ -1264,6 +1333,24 @@ class TGS_POS_Ajax_Order
                 return;
             }
 
+            // Tính tổng số lượng sản phẩm trong cart
+            $total_quantity = 0;
+            $product_ids = [];
+            if (is_array($cart_items)) {
+                foreach ($cart_items as $item) {
+                    $qty = isset($item['lotBarcodes']) && is_array($item['lotBarcodes'])
+                        ? count($item['lotBarcodes'])
+                        : (intval($item['qty'] ?? 1));
+                    $total_quantity += $qty;
+                    
+                    // Lấy product ID
+                    $product_id = $item['tgsProductId'] ?? $item['productId'] ?? 0;
+                    if ($product_id) {
+                        $product_ids[] = $product_id;
+                    }
+                }
+            }
+
             // Lấy tất cả promotions đang hoạt động
             $active_promotions = tgs_get_active_promotions();
             $matched_promotion = null;
@@ -1277,14 +1364,21 @@ class TGS_POS_Ajax_Order
 
                 if (!empty($promo_coupon) && strtoupper(trim($promo_coupon)) === strtoupper(trim($coupon_code))) {
                     // Tìm thấy promotion với coupon code khớp
-                    // Kiểm tra điều kiện áp dụng
                     $conditions = $promo['conditions'] ?? [];
-
-                    // Check min_amount
-                    $min_amount = floatval($conditions['min_amount'] ?? 0);
-                    if ($min_amount > 0 && $cart_total < $min_amount) {
+                    
+                    // Kiểm tra điều kiện từ conditions (áp dụng cho mọi loại promotion)
+                    $min_amount_condition = floatval($conditions['min_amount'] ?? 0);
+                    if ($min_amount_condition > 0 && $cart_total < $min_amount_condition) {
                         wp_send_json_error([
-                            'message' => 'Đơn hàng tối thiểu ' . number_format($min_amount) . 'đ để áp dụng mã này'
+                            'message' => 'Đơn hàng tối thiểu ' . number_format($min_amount_condition) . 'đ để áp dụng mã này'
+                        ]);
+                        return;
+                    }
+                    
+                    $min_quantity_condition = intval($conditions['min_quantity'] ?? 0);
+                    if ($min_quantity_condition > 0 && $total_quantity < $min_quantity_condition) {
+                        wp_send_json_error([
+                            'message' => 'Cần tối thiểu ' . $min_quantity_condition . ' sản phẩm để áp dụng mã này'
                         ]);
                         return;
                     }
@@ -1293,12 +1387,23 @@ class TGS_POS_Ajax_Order
                     $context = [
                         'cart_total' => $cart_total,
                         'cart_items' => $cart_items,
+                        'quantity' => $total_quantity,
+                        'product_ids' => array_unique($product_ids),
                         'store_id' => get_current_blog_id(),
                     ];
 
                     if (function_exists('tgs_calculate_promotion')) {
                         $result = tgs_calculate_promotion($promo['id'], $context);
-                        $promo['calculated_result'] = round($result, 2);
+                        
+                        // Kiểm tra nếu calculator trả về lỗi (VD: coupon_discount type)
+                        if (is_array($result) && !empty($result['error'])) {
+                            wp_send_json_error([
+                                'message' => $result['message'] ?? 'Không thể áp dụng mã giảm giá'
+                            ]);
+                            return;
+                        }
+                        
+                        $promo['calculated_result'] = $result;
                     }
 
                     $matched_promotion = $promo;
