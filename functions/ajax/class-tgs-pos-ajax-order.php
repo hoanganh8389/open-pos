@@ -95,6 +95,7 @@ class TGS_POS_Ajax_Order
         $discount_type = sanitize_text_field($_POST['discount_type'] ?? 'amount');
         $applied_promotions = json_decode(stripslashes($_POST['applied_promotions'] ?? '[]'), true);
         $gift_products = json_decode(stripslashes($_POST['gift_products'] ?? '[]'), true);
+        $gift_product_lots = json_decode(stripslashes($_POST['gift_product_lots'] ?? '{}'), true);
 
         // Points redemption data
         $points_used = intval($_POST['points_used'] ?? 0);
@@ -199,12 +200,22 @@ class TGS_POS_Ajax_Order
         if (!empty($gift_products) && is_array($gift_products)) {
             foreach ($gift_products as $gift) {
                 if (!empty($gift['productId'])) {
+                    // Get lot barcodes for this gift if available
+                    $key = ($gift['promoId'] ?? '') . '_' . $gift['productId'];
+                    $lot_barcodes = isset($gift_product_lots[$key]) && is_array($gift_product_lots[$key])
+                        ? $gift_product_lots[$key]
+                        : [];
+
+                    $gift_qty = !empty($lot_barcodes) ? count($lot_barcodes) : intval($gift['quantity'] ?? 1);
+
+
+
                     $products_data[] = [
                         'product_id' => $gift['productId'],
-                        'quantity' => intval($gift['quantity'] ?? 1),
+                        'quantity' => $gift_qty,
                         'price' => 0, // Sản phẩm tặng có giá = 0
                         'tax' => 0,
-                        'lot_barcodes' => [],
+                        'lot_barcodes' => $lot_barcodes,
                         'note' => 'Quà tặng KM: ' . ($gift['promoName'] ?? 'Khuyến mãi'),
                         'is_gift' => true,
                     ];
