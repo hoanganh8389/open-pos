@@ -47,11 +47,31 @@ window.posGiftLotMethods = {
     },
 
     /**
-     * Get selected lots for a gift product
+     * Get selected lots for a gift product (returns full lot details with exp_date)
      */
     getGiftProductLots(gift) {
         const key = `${gift.promoId}_${gift.productId}`;
-        return this.giftProductLots[key] || [];
+        const lotData = this.giftProductLots[key] || [];
+        
+        // Nếu lotData đã là array of objects (có exp_date), trả về luôn
+        if (lotData.length > 0 && typeof lotData[0] === 'object') {
+            return lotData;
+        }
+        
+        // Nếu là array of strings (chỉ barcodes), convert
+        // Tìm exp_date từ giftAvailableLots nếu có
+        return lotData.map(barcode => {
+            if (typeof barcode === 'object') return barcode;
+            
+            // Tìm lot detail từ giftAvailableLots
+            const lotDetail = this.giftAvailableLots?.find(l => l.barcode === barcode);
+            return {
+                barcode: barcode,
+                lot_code: lotDetail?.lot_code || barcode,
+                exp_date: lotDetail?.exp_date || null,
+                mfg_date: lotDetail?.mfg_date || null
+            };
+        });
     },
 
     /**
@@ -151,7 +171,7 @@ window.posGiftLotMethods = {
     },
 
     /**
-     * Confirm gift lot selection
+     * Confirm gift lot selection - saves full lot details with exp_date
      */
     confirmGiftLotSelection() {
         const gift = this.selectedGiftForLotSelection;
@@ -165,9 +185,24 @@ window.posGiftLotMethods = {
             return;
         }
         
-        // Save to giftProductLots
+        // Save to giftProductLots with full lot details
         const key = `${gift.promoId}_${gift.productId}`;
-        this.giftProductLots[key] = [...this.selectedGiftLots];
+        
+        // Convert barcodes to full lot objects with exp_date
+        const lotDetails = this.selectedGiftLots.map(barcode => {
+            if (typeof barcode === 'object') return barcode;
+            
+            // Tìm lot detail từ giftAvailableLots
+            const lotInfo = this.giftAvailableLots?.find(l => l.barcode === barcode);
+            return {
+                barcode: barcode,
+                lot_code: lotInfo?.lot_code || barcode,
+                exp_date: lotInfo?.exp_date || null,
+                mfg_date: lotInfo?.mfg_date || null
+            };
+        });
+        
+        this.giftProductLots[key] = lotDetails;
         
         this.showToast('success', `Đã chọn ${selectedQty} mã cho ${gift.productName}`);
         this.showGiftLotModal = false;
@@ -175,12 +210,19 @@ window.posGiftLotMethods = {
     },
 
     /**
-     * Remove a lot from gift product
+     * Remove a lot from gift product (supports both object and string formats)
      */
-    removeGiftLot(gift, barcode) {
+    removeGiftLot(gift, lotOrBarcode) {
         const key = `${gift.promoId}_${gift.productId}`;
         const lots = this.giftProductLots[key] || [];
-        this.giftProductLots[key] = lots.filter(b => b !== barcode);
+        
+        // Get barcode to compare
+        const barcodeToRemove = typeof lotOrBarcode === 'object' ? lotOrBarcode.barcode : lotOrBarcode;
+        
+        this.giftProductLots[key] = lots.filter(lot => {
+            const lotBarcode = typeof lot === 'object' ? lot.barcode : lot;
+            return lotBarcode !== barcodeToRemove;
+        });
     },
 };
 
