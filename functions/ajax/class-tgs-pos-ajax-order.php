@@ -202,13 +202,23 @@ class TGS_POS_Ajax_Order
                 if (!empty($gift['productId'])) {
                     // Get lot barcodes for this gift if available
                     $key = ($gift['promoId'] ?? '') . '_' . $gift['productId'];
-                    $lot_barcodes = isset($gift_product_lots[$key]) && is_array($gift_product_lots[$key])
+                    $raw_lots = isset($gift_product_lots[$key]) && is_array($gift_product_lots[$key])
                         ? $gift_product_lots[$key]
                         : [];
 
+                    // Normalize lot_barcodes: support both string array and object array format
+                    $lot_barcodes = [];
+                    foreach ($raw_lots as $lot) {
+                        if (is_string($lot)) {
+                            // Old format: just barcode string
+                            $lot_barcodes[] = $lot;
+                        } elseif (is_array($lot) && isset($lot['barcode'])) {
+                            // New format: lot object with barcode, exp_date, etc.
+                            $lot_barcodes[] = $lot['barcode'];
+                        }
+                    }
+
                     $gift_qty = !empty($lot_barcodes) ? count($lot_barcodes) : intval($gift['quantity'] ?? 1);
-
-
 
                     $products_data[] = [
                         'product_id' => $gift['productId'],

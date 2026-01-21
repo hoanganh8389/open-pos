@@ -2618,6 +2618,7 @@ function initPosApp() {
     /**
      * Lấy danh sách sản phẩm tặng từ các promotions
      * Bao gồm: buy_x_get_y, buy_product_get_product, gift_by_amount, points_redemption
+     * Kèm theo lotDetails nếu sản phẩm có tracking
      */
     getGiftProducts() {
       const gifts = [];
@@ -2654,6 +2655,24 @@ function initPosApp() {
         return false; // Default: no tracking
       };
 
+      // Helper to get lot details for a gift
+      const getGiftLotDetails = (promoId, productId) => {
+        const key = `${promoId}_${productId}`;
+        const lotData = this.giftProductLots?.[key] || [];
+        
+        // Trả về lot details array (đã là objects với exp_date)
+        return lotData.map(lot => {
+          if (typeof lot === 'object') return lot;
+          // Convert string barcode to object
+          return {
+            barcode: lot,
+            lot_code: lot,
+            exp_date: null,
+            mfg_date: null
+          };
+        });
+      };
+
       for (const promo of this.appliedPromotions) {
         const result = promo.calculated_result;
         if (!result) continue;
@@ -2675,7 +2694,8 @@ function initPosApp() {
             quantity: result.free_items,
             isGift: true,
             isTracking: isTracking,
-            price: 0
+            price: 0,
+            lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : []
           });
         }
 
@@ -2695,7 +2715,8 @@ function initPosApp() {
             quantity: result.gift_quantity || 1,
             isGift: true,
             isTracking: isTracking,
-            price: 0
+            price: 0,
+            lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : []
           });
         }
 
@@ -2715,7 +2736,8 @@ function initPosApp() {
             quantity: 1,
             isGift: true,
             isTracking: isTracking,
-            price: 0
+            price: 0,
+            lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : []
           });
         }
 
@@ -2736,7 +2758,8 @@ function initPosApp() {
             isGift: true,
             isTracking: isTracking,
             price: 0,
-            pointsUsed: result.points_used || 0
+            pointsUsed: result.points_used || 0,
+            lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : []
           });
         }
       }

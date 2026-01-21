@@ -1029,12 +1029,16 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             <template
                                                 x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
                                                 <div class="mt-1.5 space-y-0.5">
-                                                    <template x-for="(barcode, idx) in getGiftProductLots(gift)"
-                                                        :key="barcode + '_' + idx">
+                                                    <template x-for="(lot, idx) in getGiftProductLots(gift)"
+                                                        :key="(lot.barcode || lot) + '_' + idx">
                                                         <div
                                                             class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
-                                                            <span class="text-gray-600 font-mono" x-text="barcode"></span>
-                                                            <button @click="removeGiftLot(gift, barcode)"
+                                                            <span class="text-gray-600 font-mono">
+                                                                <span x-text="lot.barcode || lot"></span>
+                                                                <span x-show="lot.exp_date" class="text-orange-500 ml-1">-
+                                                                    HSD: <span x-text="lot.exp_date"></span></span>
+                                                            </span>
+                                                            <button @click="removeGiftLot(gift, lot)"
                                                                 class="text-red-500 hover:text-red-700 ml-1">×</button>
                                                         </div>
                                                     </template>
