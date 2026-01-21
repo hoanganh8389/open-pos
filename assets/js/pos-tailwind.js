@@ -2100,6 +2100,18 @@ function initPosApp() {
       // Yêu cầu: có sản phẩm, tổng tiền > 0, và đã chọn khách hàng
       if (tab.cart.length === 0 || total <= 0) return false;
       if (!this.selectedCustomer) return false;
+
+      // Kiểm tra xem tất cả sản phẩm quà tặng có yêu cầu theo dõi đã được chọn mã chưa
+      const gifts = this.getGiftProducts();
+      for (const gift of gifts) {
+        if (this.checkIfGiftHasTracking(gift)) {
+          const selectedLots = this.getGiftProductLots(gift);
+          if (selectedLots.length < gift.quantity) {
+            return false;
+          }
+        }
+      }
+
       return true;
     },
 
