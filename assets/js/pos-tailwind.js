@@ -2572,9 +2572,10 @@ function initPosApp() {
         if (promo.type === 'buy_x_get_y' && result.free_items > 0) {
           const productId = result.free_product_id || null;
           // Check for is_tracking from result first (backend may provide it)
-          const isTracking = result.is_tracking !== undefined
-            ? (result.is_tracking === true || result.is_tracking === 1 || result.is_tracking === '1')
+          const isTracking = (result.is_tracking !== undefined || result.gift_is_tracking !== undefined)
+            ? (result.is_tracking == 1 || result.is_tracking === true || result.gift_is_tracking == 1 || result.gift_is_tracking === true)
             : getProductTracking(productId);
+            
           gifts.push({
             promoId: promo.id,
             promoName: promo.name,
@@ -2591,9 +2592,10 @@ function initPosApp() {
         // buy_product_get_product: gift_product_id
         if (promo.type === 'buy_product_get_product' && result.gift_product_id) {
           const productId = result.gift_product_id;
-          const isTracking = result.gift_is_tracking !== undefined
-            ? (result.gift_is_tracking === true || result.gift_is_tracking === 1 || result.gift_is_tracking === '1')
+          const isTracking = (result.is_tracking !== undefined || result.gift_is_tracking !== undefined)
+            ? (result.is_tracking == 1 || result.is_tracking === true || result.gift_is_tracking == 1 || result.gift_is_tracking === true)
             : getProductTracking(productId);
+            
           gifts.push({
             promoId: promo.id,
             promoName: promo.name,
@@ -2610,9 +2612,10 @@ function initPosApp() {
         // gift_by_amount: gift_id
         if (promo.type === 'gift_by_amount' && result.gift_id) {
           const productId = result.gift_id;
-          const isTracking = result.gift_is_tracking !== undefined
-            ? (result.gift_is_tracking === true || result.gift_is_tracking === 1 || result.gift_is_tracking === '1')
+          const isTracking = (result.is_tracking !== undefined || result.gift_is_tracking !== undefined)
+            ? (result.is_tracking == 1 || result.is_tracking === true || result.gift_is_tracking == 1 || result.gift_is_tracking === true)
             : getProductTracking(productId);
+            
           gifts.push({
             promoId: promo.id,
             promoName: promo.name,
@@ -2629,9 +2632,10 @@ function initPosApp() {
         // points_redemption: gift_product_id (khi đã chọn đổi quà)
         if (promo.type === 'points_redemption' && result.redeemed && result.gift_product_id) {
           const productId = result.gift_product_id;
-          const isTracking = result.gift_is_tracking !== undefined
-            ? (result.gift_is_tracking === true || result.gift_is_tracking === 1 || result.gift_is_tracking === '1')
+          const isTracking = (result.is_tracking !== undefined || result.gift_is_tracking !== undefined)
+            ? (result.is_tracking == 1 || result.is_tracking === true || result.gift_is_tracking == 1 || result.gift_is_tracking === true)
             : getProductTracking(productId);
+            
           gifts.push({
             promoId: promo.id,
             promoName: promo.name,
