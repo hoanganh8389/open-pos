@@ -1342,7 +1342,7 @@ class TGS_POS_Ajax_Order
                         ? count($item['lotBarcodes'])
                         : (intval($item['qty'] ?? 1));
                     $total_quantity += $qty;
-                    
+
                     // Lấy product ID
                     $product_id = $item['tgsProductId'] ?? $item['productId'] ?? 0;
                     if ($product_id) {
@@ -1365,7 +1365,7 @@ class TGS_POS_Ajax_Order
                 if (!empty($promo_coupon) && strtoupper(trim($promo_coupon)) === strtoupper(trim($coupon_code))) {
                     // Tìm thấy promotion với coupon code khớp
                     $conditions = $promo['conditions'] ?? [];
-                    
+
                     // Kiểm tra điều kiện từ conditions (áp dụng cho mọi loại promotion)
                     $min_amount_condition = floatval($conditions['min_amount'] ?? 0);
                     if ($min_amount_condition > 0 && $cart_total < $min_amount_condition) {
@@ -1374,7 +1374,7 @@ class TGS_POS_Ajax_Order
                         ]);
                         return;
                     }
-                    
+
                     $min_quantity_condition = intval($conditions['min_quantity'] ?? 0);
                     if ($min_quantity_condition > 0 && $total_quantity < $min_quantity_condition) {
                         wp_send_json_error([
@@ -1394,15 +1394,15 @@ class TGS_POS_Ajax_Order
 
                     if (function_exists('tgs_calculate_promotion')) {
                         $result = tgs_calculate_promotion($promo['id'], $context);
-                        
-                        // Kiểm tra nếu calculator trả về lỗi (VD: coupon_discount type)
-                        if (is_array($result) && !empty($result['error'])) {
+
+                        // Kiểm tra nếu calculator trả về lỗi hoặc null (không đủ điều kiện)
+                        if ($result === null || (is_array($result) && !empty($result['error']))) {
                             wp_send_json_error([
-                                'message' => $result['message'] ?? 'Không thể áp dụng mã giảm giá'
+                                'message' => $result['message'] ?? 'Đơn hàng chưa đủ điều kiện để áp dụng mã này'
                             ]);
                             return;
                         }
-                        
+
                         $promo['calculated_result'] = $result;
                     }
 
