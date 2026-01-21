@@ -248,6 +248,36 @@ tgs_pos_layout_header('POS Orders', 'orders');
             </div>`;
         }).join('');
 
+        // Gift Products HTML
+        const giftProducts = order.gift_products || [];
+        let giftProductsHtml = '';
+        if (giftProducts && giftProducts.length > 0) {
+            giftProductsHtml = `
+                <div class="text-xs mb-2">
+                    <div class="font-bold mb-1">Quà tặng kèm:</div>
+                    ${giftProducts.map(gift => {
+                let lotDetailsHtml = '';
+                const lotDetails = gift.lotDetails || gift.lot_details || [];
+                if (lotDetails && lotDetails.length > 0) {
+                    lotDetailsHtml = `<div class="mt-1 pl-2 border-l border-purple-300">
+                                ${lotDetails.map(lot => `
+                                    <div class="text-xs text-gray-500 font-mono">
+                                        ${lot.barcode || lot.lot_code || ''}${lot.exp_date ? ` - HSD: ${lot.exp_date}` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>`;
+                }
+                return `<div>
+                            <div class="flex justify-between">
+                                <span>${gift.productName || gift.product_name || ''} x${gift.quantity || 1}</span>
+                                <span class="text-purple-600">Tặng</span>
+                            </div>
+                            ${lotDetailsHtml}
+                        </div>`;
+            }).join('')}
+                </div>`;
+        }
+
         return `
             <div id="receipt-content" class="text-sm">
                 <!-- Logo -->
@@ -299,6 +329,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <!-- Products -->
                 <div class="space-y-2 mb-2">${itemsHtml}</div>
                 
+                <!-- Gift Products -->
+                ${giftProductsHtml}
+                
                 <hr class="border-dashed border-gray-400 my-2">
                 
                 <!-- Total Items -->
@@ -323,6 +356,16 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     <span>Tổng thanh toán:</span>
                     <span>${formatNumber(totalAmount)}</span>
                 </div>
+                
+                <!-- Loyalty Points Earned -->
+                ${order.loyalty_points_earned > 0 ? `
+                <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
+                        <span class="font-bold text-yellow-600">+${formatNumber(order.loyalty_points_earned)} điểm</span>
+                    </div>
+                </div>
+                ` : ''}
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
