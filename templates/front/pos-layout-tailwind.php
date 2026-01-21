@@ -56,8 +56,8 @@ $store_logo = get_option('tgs_shop_logo', '');
 
     <!-- Alpine.js (local) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
-    <!-- html5-qrcode library for barcode scanning -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- BarcodeDetector polyfill (uses native API when available, ZXing otherwise) -->
+    <script src="https://unpkg.com/barcode-detector@2.2.7/dist/cjs/index.min.js"></script>
     <!-- Bootstrap JS Bundle (includes Popper) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -205,7 +205,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <!-- Barcode camera scanner button (desktop only) -->
                         <button type="button"
                             class="scanner-desktop-only absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
-                            x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                            x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -499,7 +499,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="scanner-mobile-only hidden absolute z-10">
                 <button type="button"
                     class="w-16 h-16 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
-                    x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                    x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1121,7 +1121,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="scanner-mobile-only hidden absolute z-10">
                 <button type="button"
                     class="w-12 h-12 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
-                    x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                    x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1893,34 +1893,48 @@ $store_logo = get_option('tgs_shop_logo', '');
         </div>
     </div>
 
-    <!-- Barcode Scanner Modal (Bootstrap) -->
-    <div class="modal fade" id="barcodeScannerModal" tabindex="-1" aria-labelledby="barcodeScannerModalLabel"
+    <!-- Barcode Capture Modal (Bootstrap) -->
+    <div class="modal fade" id="barcodeCaptureModal" tabindex="-1" aria-labelledby="barcodeCaptureModalLabel"
         aria-hidden="true">
         <div class="modal-dialog modal-dialog-centered">
             <div class="modal-content">
                 <div class="modal-header bg-cyan-500 text-white">
-                    <h5 class="modal-title" id="barcodeScannerModalLabel">
+                    <h5 class="modal-title" id="barcodeCaptureModalLabel">
                         <svg xmlns="http://www.w3.org/2000/svg" class="d-inline-block me-2"
                             style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                                d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
                         </svg>
-                        Quét Barcode
+                        Chụp Barcode
                     </h5>
                     <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
                         aria-label="Close"></button>
                 </div>
-                <div class="modal-body p-0">
-                    <!-- Camera preview area -->
-                    <div id="barcode-reader" style="width: 100%; aspect-ratio: 16/9;"></div>
-                    <!-- Scanned result display -->
-                    <div id="barcode-result" class="p-3 bg-light border-top" style="display: none;">
+                <div class="modal-body p-4">
+                    <!-- Image Preview -->
+                    <div id="barcode-preview-container" class="mb-3 text-center" style="display: none;">
+                        <img id="barcode-preview-image" src="" alt="Captured barcode" class="img-fluid rounded border"
+                            style="max-height: 300px;">
+                    </div>
+
+                    <!-- Loading State -->
+                    <div id="barcode-decoding-state" class="text-center py-4" style="display: none;">
+                        <div class="spinner-border text-cyan-500" role="status">
+                            <span class="visually-hidden">Đang đọc...</span>
+                        </div>
+                        <p class="mt-2 text-muted mb-0">Đang đọc mã barcode...</p>
+                    </div>
+
+                    <!-- Result Display -->
+                    <div id="barcode-result-display" class="p-3 bg-light rounded border" style="display: none;">
                         <div class="d-flex align-items-center justify-content-between">
                             <div>
-                                <small class="text-muted">Mã đã quét:</small>
-                                <p class="mb-0 fw-bold" id="scanned-barcode-text"></p>
+                                <small class="text-muted">Mã đã đọc:</small>
+                                <p class="mb-0 fw-bold text-success" id="decoded-barcode-text"></p>
                             </div>
-                            <button type="button" class="btn btn-success btn-sm" id="use-scanned-barcode">
+                            <button type="button" class="btn btn-success btn-sm" id="use-decoded-barcode">
                                 <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1"
                                     fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1930,13 +1944,52 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </button>
                         </div>
                     </div>
+
+                    <!-- Error State -->
+                    <div id="barcode-error-state" class="alert alert-warning" style="display: none;">
+                        <svg xmlns="http://www.w3.org/2000/svg" style="width: 20px; height: 20px;"
+                            class="me-2 d-inline-block" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <span>Không đọc được barcode. Vui lòng chụp lại rõ hơn.</span>
+                    </div>
+
+                    <!-- Capture Instructions -->
+                    <div id="barcode-instructions" class="text-center text-muted">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="mb-2"
+                            style="width: 48px; height: 48px; color: #0891b2;" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        <p class="mb-1">Bấm nút bên dưới để chụp ảnh barcode</p>
+                        <small>Đảm bảo barcode nằm rõ trong khung hình</small>
+                    </div>
                 </div>
                 <div class="modal-footer">
+                    <button type="button" class="btn btn-primary" id="capture-barcode-btn"
+                        onclick="document.getElementById('barcode-capture-input').click();">
+                        <svg xmlns="http://www.w3.org/2000/svg" style="width: 18px; height: 18px;" class="me-1"
+                            fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z" />
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M15 13a3 3 0 11-6 0 3 3 0 016 0z" />
+                        </svg>
+                        Chụp ảnh
+                    </button>
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- Hidden file input for camera capture -->
+    <input type="file" id="barcode-capture-input" accept="image/*" capture="environment" style="display: none;"
+        x-on:change="handleBarcodeCapture($event)" />
 
     <!-- Toast Container (Bootstrap) -->
     <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
