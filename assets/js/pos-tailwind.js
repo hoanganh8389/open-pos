@@ -638,40 +638,20 @@ function initPosApp() {
       this.tabToClose = null;
     },
 
-    // === BARCODE CAPTURE (QuaggaJS) ===
+    // === BARCODE SCANNER (HTML5 Camera) ===
 
     /**
-     * Initialize barcode capture modal listeners
+     * Initialize barcode scanner modal
+     * Note: Scanner logic is handled by html5-qrcode in the HTML template
      */
     initBarcodeCaptureModal() {
-      const modal = document.getElementById("barcodeCaptureModal");
-      if (!modal) return;
-
-      // Reset modal state when hidden
-      modal.addEventListener("hidden.bs.modal", () => {
-        this.resetCaptureModal();
-      });
-
-      // Use decoded barcode button
-      const useBtn = document.getElementById("use-decoded-barcode");
-      if (useBtn) {
-        useBtn.addEventListener("click", () => {
-          if (this.decodedBarcode) {
-            this.keyword = this.decodedBarcode;
-            const barcodeInput = document.getElementById("barcode-search-input");
-            if (barcodeInput) {
-              barcodeInput.value = this.decodedBarcode;
-            }
-            this.processBarcodeInput(this.decodedBarcode);
-            bootstrap.Modal.getInstance(modal).hide();
-            this.showToast("success", "Đã quét: " + this.decodedBarcode);
-          }
-        });
-      }
+      // Modal initialization is handled in HTML template via html5-qrcode library
+      // This function is kept for compatibility
     },
 
     /**
-     * Open barcode capture modal (for manual capture via button in modal)
+     * Open barcode scanner modal
+     * Camera scanner is managed by html5-qrcode library in the template
      */
     openBarcodeCapture() {
       if (!this.cameraEnabled) {
@@ -679,184 +659,35 @@ function initPosApp() {
         return;
       }
       
-      // Reset states
-      this.resetCaptureModal();
-      
-      // Show modal
-      const modal = new bootstrap.Modal(
-        document.getElementById("barcodeCaptureModal")
-      );
-      modal.show();
-    },
-
-    /**
-     * Handle file input change - decode barcode from captured image
-     */
-    async handleBarcodeCapture(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      // Get UI elements
-      const previewContainer = document.getElementById("barcode-preview-container");
-      const previewImage = document.getElementById("barcode-preview-image");
-      const decodingState = document.getElementById("barcode-decoding-state");
-      const resultDisplay = document.getElementById("barcode-result-display");
-      const errorState = document.getElementById("barcode-error-state");
-      const instructions = document.getElementById("barcode-instructions");
-      const decodedText = document.getElementById("decoded-barcode-text");
-
-      // Show preview and loading
-      const imageUrl = URL.createObjectURL(file);
-      previewImage.src = imageUrl;
-      previewContainer.style.display = "block";
-      decodingState.style.display = "block";
-      resultDisplay.style.display = "none";
-      errorState.style.display = "none";
-      instructions.style.display = "none";
-
-      this.isDecodingBarcode = true;
-
-      try {
-        const result = await this.decodeBarcode(imageUrl);
-        
-        decodingState.style.display = "none";
-        
-        if (result) {
-          this.decodedBarcode = result;
-          decodedText.textContent = result;
-          resultDisplay.style.display = "block";
-          
-          // Auto-use the barcode after successful decode
-          this.keyword = result;
-          const barcodeInput = document.getElementById("barcode-search-input");
-          if (barcodeInput) {
-            barcodeInput.value = result;
-          }
-          this.processBarcodeInput(result);
-          
-          // Close modal after short delay
-          setTimeout(() => {
-            const modal = document.getElementById("barcodeCaptureModal");
-            if (modal) {
-              const bsModal = bootstrap.Modal.getInstance(modal);
-              if (bsModal) {
-                bsModal.hide();
-              }
-            }
-            this.showToast("success", "Đã quét: " + result);
-          }, 500);
-        } else {
-          errorState.style.display = "block";
-          this.showToast("warning", "Không đọc được barcode, vui lòng chụp lại");
-        }
-      } catch (error) {
-        console.error("Barcode decode error:", error);
-        decodingState.style.display = "none";
-        errorState.style.display = "block";
-        this.showToast("error", "Lỗi khi đọc barcode");
-      } finally {
-        this.isDecodingBarcode = false;
-        // Reset file input for next capture
-        event.target.value = "";
+      // Show modal - html5-qrcode will auto-start on modal shown event
+      const modalEl = document.getElementById("barcodeCaptureModal");
+      if (modalEl) {
+        const modal = new bootstrap.Modal(modalEl);
+        modal.show();
       }
     },
 
     /**
-     * Decode barcode from image using native BarcodeDetector API
-     * Uses browser native when available (Chrome 83+, Safari 16.4+), ZXing polyfill otherwise
+     * Process scanned barcode from camera scanner
+     * Called from html5-qrcode scanner in template
      */
-    async decodeBarcode(imageUrl) {
-      try {
-        // Check if BarcodeDetector is available (native or polyfill)
-        const DetectorClass = window.BarcodeDetector || window.BarcodeDetectorPolyfill;
-        
-        if (!DetectorClass) {
-          console.error("BarcodeDetector not available");
-          return null;
-        }
-
-        // Create image element and wait for load
-        const img = await this.loadImage(imageUrl);
-        if (!img) return null;
-
-        // Get supported formats
-        let formats;
-        try {
-          formats = await DetectorClass.getSupportedFormats();
-          console.log("Supported barcode formats:", formats);
-        } catch (e) {
-          // Default formats if getSupportedFormats not available
-          formats = [
-            "code_128", "code_39", "ean_13", "ean_8", 
-            "upc_a", "upc_e", "codabar", "itf", "qr_code"
-          ];
-        }
-
-        // Create detector with all supported formats
-        const detector = new DetectorClass({ formats });
-
-        // Try to detect barcodes
-        const barcodes = await detector.detect(img);
-        
-        if (barcodes && barcodes.length > 0) {
-          // Return the first detected barcode
-          const barcode = barcodes[0];
-          console.log("BarcodeDetector found:", barcode.rawValue, "Format:", barcode.format);
-          return barcode.rawValue;
-        }
-
-        console.log("BarcodeDetector: No barcode found in image");
-        return null;
-
-      } catch (error) {
-        console.error("BarcodeDetector error:", error);
-        return null;
-      }
-    },
-
-    /**
-     * Helper: Load image and return promise
-     */
-    loadImage(imageUrl) {
-      return new Promise((resolve) => {
-        const img = new Image();
-        img.crossOrigin = "anonymous";
-        
-        img.onload = () => resolve(img);
-        img.onerror = () => {
-          console.error("Failed to load image for barcode decoding");
-          resolve(null);
-        };
-        
-        img.src = imageUrl;
-      });
-    },
-
-    /**
-     * Reset capture modal to initial state
-     */
-    resetCaptureModal() {
-      this.decodedBarcode = "";
-      this.isDecodingBarcode = false;
-
-      const previewContainer = document.getElementById("barcode-preview-container");
-      const previewImage = document.getElementById("barcode-preview-image");
-      const decodingState = document.getElementById("barcode-decoding-state");
-      const resultDisplay = document.getElementById("barcode-result-display");
-      const errorState = document.getElementById("barcode-error-state");
-      const instructions = document.getElementById("barcode-instructions");
-
-      if (previewContainer) previewContainer.style.display = "none";
-      if (previewImage) previewImage.src = "";
-      if (decodingState) decodingState.style.display = "none";
-      if (resultDisplay) resultDisplay.style.display = "none";
-      if (errorState) errorState.style.display = "none";
-      if (instructions) instructions.style.display = "block";
+    handleScannedBarcode(barcode) {
+      if (!barcode) return;
       
-      // Reset file input
-      const fileInput = document.getElementById("barcode-capture-input");
-      if (fileInput) fileInput.value = "";
+      // Set keyword and process
+      this.keyword = barcode;
+      const barcodeInput = document.getElementById("barcode-search-input");
+      if (barcodeInput) {
+        barcodeInput.value = barcode;
+      }
+      
+      // Process the barcode
+      this.processBarcodeInput(barcode);
+      
+      // Show success toast
+      this.showToast("success", "Đã quét: " + barcode);
     },
+
 
     // === BARCODE INPUT SCANNING ===
 
