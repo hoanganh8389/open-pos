@@ -1410,6 +1410,132 @@ $store_logo = get_option('tgs_shop_logo', '');
 
             </div>
 
+            <!-- Coupon Input -->
+            <div class="cart-content-section-inner p-2 mb-2">
+                <p class="text-xs text-gray-500 mb-2">Mã giảm giá</p>
+                <div class="flex gap-2">
+                    <input type="text" x-model="couponCode"
+                        class="flex-1 px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                        placeholder="Nhập mã giảm giá..." @keyup.enter="applyCoupon()" :disabled="isApplyingCoupon" />
+                    <button @click="applyCoupon()" :disabled="isApplyingCoupon || !couponCode"
+                        :class="(isApplyingCoupon || !couponCode) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                        class="px-4 py-2 text-white text-sm rounded-lg transition-colors">
+                        <span x-show="!isApplyingCoupon">Áp dụng</span>
+                        <span x-show="isApplyingCoupon">...</span>
+                    </button>
+                </div>
+                <p x-show="couponError" class="text-red-500 text-xs mt-1" x-text="couponError"></p>
+            </div>
+
+            <!-- Applied Promotions -->
+            <div x-show="appliedPromotions.length > 0"
+                class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200">
+                <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
+                <template x-for="promo in appliedPromotions" :key="promo.id">
+                    <div class="flex justify-between items-center text-sm py-1 border-b border-green-100 last:border-b-0">
+                        <div class="flex items-center gap-1">
+                            <span class="text-green-800 text-xs" x-text="promo.name"></span>
+                            <span x-show="promo.appliedViaCoupon"
+                                class="text-[10px] bg-green-200 text-green-700 px-1 rounded">Mã</span>
+                            <!-- Badge cho loyalty points -->
+                            <span x-show="promo.type === 'loyalty_points'"
+                                class="text-[10px] bg-yellow-200 text-yellow-700 px-1 rounded">Điểm</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <!-- Hiển thị điểm tích lũy cho loyalty_points -->
+                            <template x-if="promo.type === 'loyalty_points'">
+                                <span class="text-yellow-600 text-xs font-medium">+<span
+                                        x-text="formatNumber(promo.calculated_result?.points_earned || 0)"></span>
+                                    điểm</span>
+                            </template>
+                            <!-- Hiển thị giảm giá cho các loại khác -->
+                            <template
+                                x-if="promo.type !== 'loyalty_points' && promo.calculated_result?.discount_amount > 0">
+                                <span class="text-green-600 text-xs font-medium">-<span
+                                        x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
+                            </template>
+                            <button @click="removePromotion(promo.id)" class="text-gray-400 hover:text-red-500 p-0.5"
+                                title="Xóa khuyến mãi">
+                                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                        d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+                    </div>
+                </template>
+                <!-- Tổng điểm tích lũy -->
+                <div x-show="getTotalLoyaltyPoints() > 0"
+                    class="mt-2 pt-2 border-t border-green-200 flex justify-between items-center">
+                    <span class="text-xs text-yellow-700 font-medium">Tổng điểm tích lũy:</span>
+                    <span class="text-yellow-600 text-sm font-bold">+<span
+                            x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
+                </div>
+                <!-- Sản phẩm tặng -->
+                <template x-if="getGiftProducts().length > 0">
+                    <div class="mt-2 pt-2 border-t border-green-200">
+                        <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
+                        <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + gift.productId">
+                            <div class="bg-purple-50 rounded-lg p-2 mb-1.5 border border-purple-100">
+                                <div class="flex justify-between items-start">
+                                    <div class="flex-1">
+                                        <span class="text-purple-700 text-xs font-medium" x-text="gift.productName"></span>
+                                        <p class="text-[10px] text-purple-600">
+                                            SL: <span class="font-bold" x-text="gift.quantity"></span> -
+                                            <span class="text-green-600">Miễn phí</span>
+                                        </p>
+                                        <p class="text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                    </div>
+                                    <!-- Lot Selection Button for Tracking Products -->
+                                    <template x-if="checkIfGiftHasTracking(gift)">
+                                        <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
+                                                            ? 'bg-green-100 text-green-700 border-green-300' 
+                                                            : 'bg-purple-100 text-purple-700 border-purple-300'"
+                                            class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
+                                            <span x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
+                                            Chọn Mã (<span
+                                                x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
+                                        </button>
+                                    </template>
+                                    <!-- Auto badge for non-tracking products -->
+                                    <template x-if="!checkIfGiftHasTracking(gift)">
+                                        <span
+                                            class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
+                                            Auto</span>
+                                    </template>
+                                </div>
+                                <!-- Selected Lots Preview -->
+                                <template x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                    <div class="mt-1.5 space-y-0.5">
+                                        <template x-for="(lot, idx) in getGiftProductLots(gift)"
+                                            :key="(lot.barcode || lot) + '_' + idx">
+                                            <div
+                                                class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
+                                                <span class="text-gray-600 font-mono">
+                                                    <span x-text="lot.barcode || lot"></span>
+                                                    <span x-show="lot.exp_date" class="text-orange-500 ml-1">-
+                                                        HSD: <span x-text="lot.exp_date"></span></span>
+                                                </span>
+                                                <button @click="removeGiftLot(gift, lot)"
+                                                    class="text-red-500 hover:text-red-700 ml-1">×</button>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Loading Promotions -->
+            <div x-show="isCheckingPromotions" class="cart-content-section-inner p-2 mb-2">
+                <div class="flex items-center gap-2 text-gray-500 text-xs">
+                    <div class="spinner"></div>
+                    <span>Đang kiểm tra khuyến mãi...</span>
+                </div>
+            </div>
+
 
 
             <!-- Payment Section -->
