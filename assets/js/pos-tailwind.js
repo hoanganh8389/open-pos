@@ -795,25 +795,26 @@ function initPosApp() {
           };
           this.searchResults = [productObj];
           this.keyword = p.lot_barcode || barcode;
-          // Chuẩn bị modal lot với đúng lot đã quét
-          this.selectedProductForLot = productObj;
-          this.selectedLots = [];
-          this.availableLots = [
-            {
-              lot_id: p.lot_id || 0,
-              barcode: p.lot_barcode,
-              lot_code: p.lot_barcode,
-              mfg_date: p.mfg_date || "",
-              exp_date: p.exp_date || "",
-              days_remaining: p.days_remaining || null,
-              is_active: true,
-            },
-          ];
-          this.lotSearch = p.lot_barcode || "";
-          this.showLotSelectionModal = true;
+          // Auto-add to cart instead of opening modal
+          const lotDetail = {
+            lot_id: p.lot_id || 0,
+            barcode: p.lot_barcode,
+            lot_code: p.lot_barcode,
+            mfg_date: p.mfg_date || "",
+            exp_date: p.exp_date || "",
+            days_remaining: p.days_remaining || null,
+            is_active: true,
+          };
+
+          this.addToCartWithLot(productObj, p.lot_barcode, lotDetail);
+          this.showToast("success", "Đã thêm sản phẩm vào giỏ hàng: " + p.lot_barcode);
+          
           this.barcodeBuffer = "";
           this.isBarcodeScan = false;
+          this.keyword = "";
+          this.searchResults = [];
           return;
+
         }
       } catch (error) {
         console.error("Error searching lot barcode:", error);

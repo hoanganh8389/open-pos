@@ -69,6 +69,9 @@ class TGS_POS_Ajax_Product
 
         // Tìm lot theo barcode trong bảng global, filter theo to_blog_id
         // CHỈ tìm sản phẩm CÓ tracking (local_product_is_tracking = 1)
+        // Hỗ trợ tìm theo suffix (nếu barcode là số, thử thêm prefix 'tgs_')
+        $barcode_with_prefix = 'tgs_' . $barcode;
+
         $lot = $wpdb->get_row($wpdb->prepare(
             "SELECT 
                 l.global_product_lot_id AS lot_id,
@@ -86,13 +89,14 @@ class TGS_POS_Ajax_Product
                 p.local_product_tax
              FROM $lot_table l
              INNER JOIN $product_table p ON l.local_product_name_id = p.local_product_name_id
-             WHERE l.global_product_lot_barcode = %s
+             WHERE (l.global_product_lot_barcode = %s OR l.global_product_lot_barcode = %s)
              AND l.to_blog_id = %d
              AND l.is_deleted = 0
              AND p.is_deleted = 0
              AND p.local_product_is_tracking = 1
              LIMIT 1",
             $barcode,
+            $barcode_with_prefix,
             $blog_id
         ));
 
