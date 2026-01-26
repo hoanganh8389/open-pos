@@ -3542,3 +3542,4 @@ function initPosApp() {
 }
 
 window.initPosApp = initPosApp;
+

@@ -1904,35 +1904,47 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="modal-content">
                 <div class="modal-header bg-cyan-500 text-white py-2">
                     <h5 class="modal-title d-flex align-items-center" id="barcodeCaptureModalLabel">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="me-2" style="width: 24px; height: 24px;" 
+                        <svg xmlns="http://www.w3.org/2000/svg" class="me-2" style="width: 24px; height: 24px;"
                             fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
                         </svg>
                         Quét Barcode
                     </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                        aria-label="Close" id="closeBarcodeModalBtn"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"
+                        id="closeBarcodeModalBtn"></button>
                 </div>
                 <div class="modal-body p-0">
                     <!-- Scanner Container - Optimized for horizontal barcode scanning -->
                     <div id="barcode-scanner-container" style="position: relative; width: 100%; background: #000;">
                         <!-- Video element will be inserted here by html5-qrcode -->
                         <div id="barcode-reader" style="width: 100%;"></div>
-                        
+
                         <!-- Scanning overlay with horizontal guide for barcode -->
-                        <div id="barcode-scan-overlay" style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; display: none;">
+                        <div id="barcode-scan-overlay"
+                            style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; display: none;">
                             <!-- Horizontal scanning guide line - optimized for Code 128 barcode -->
-                            <div style="position: absolute; top: 50%; left: 10%; right: 10%; height: 60px; transform: translateY(-50%); 
+                            <div
+                                style="position: absolute; top: 50%; left: 10%; right: 10%; height: 60px; transform: translateY(-50%); 
                                         border: 3px solid #00ff00; border-radius: 4px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);">
                                 <!-- Animated scan line -->
-                                <div style="position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, #00ff00, transparent); animation: scanLine 1.5s ease-in-out infinite;"></div>
+                                <div
+                                    style="position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, #00ff00, transparent); animation: scanLine 1.5s ease-in-out infinite;">
+                                </div>
                             </div>
                             <!-- Corner indicators -->
-                            <div style="position: absolute; top: calc(50% - 30px); left: 10%; width: 20px; height: 20px; border-left: 4px solid #00ff00; border-top: 4px solid #00ff00;"></div>
-                            <div style="position: absolute; top: calc(50% - 30px); right: 10%; width: 20px; height: 20px; border-right: 4px solid #00ff00; border-top: 4px solid #00ff00;"></div>
-                            <div style="position: absolute; bottom: calc(50% - 30px); left: 10%; width: 20px; height: 20px; border-left: 4px solid #00ff00; border-bottom: 4px solid #00ff00;"></div>
-                            <div style="position: absolute; bottom: calc(50% - 30px); right: 10%; width: 20px; height: 20px; border-right: 4px solid #00ff00; border-bottom: 4px solid #00ff00;"></div>
+                            <div
+                                style="position: absolute; top: calc(50% - 30px); left: 10%; width: 20px; height: 20px; border-left: 4px solid #00ff00; border-top: 4px solid #00ff00;">
+                            </div>
+                            <div
+                                style="position: absolute; top: calc(50% - 30px); right: 10%; width: 20px; height: 20px; border-right: 4px solid #00ff00; border-top: 4px solid #00ff00;">
+                            </div>
+                            <div
+                                style="position: absolute; bottom: calc(50% - 30px); left: 10%; width: 20px; height: 20px; border-left: 4px solid #00ff00; border-bottom: 4px solid #00ff00;">
+                            </div>
+                            <div
+                                style="position: absolute; bottom: calc(50% - 30px); right: 10%; width: 20px; height: 20px; border-right: 4px solid #00ff00; border-bottom: 4px solid #00ff00;">
+                            </div>
                         </div>
                     </div>
 
@@ -1943,37 +1955,50 @@ $store_logo = get_option('tgs_shop_logo', '');
                             Đang khởi động camera...
                         </div>
                         <div id="barcode-ready" class="text-success" style="display: none;">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="me-2" style="width: 20px; height: 20px; display: inline-block;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            <svg xmlns="http://www.w3.org/2000/svg" class="me-2"
+                                style="width: 20px; height: 20px; display: inline-block;" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
                             </svg>
                             Đưa barcode vào khung hình ngang để quét tự động
                         </div>
                         <div id="barcode-error" class="text-danger" style="display: none;">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="me-2" style="width: 20px; height: 20px; display: inline-block;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            <svg xmlns="http://www.w3.org/2000/svg" class="me-2"
+                                style="width: 20px; height: 20px; display: inline-block;" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
                             <span id="barcode-error-msg">Không thể truy cập camera. Vui lòng cấp quyền.</span>
                         </div>
                     </div>
 
                     <!-- Result Display -->
-                    <div id="barcode-result-display" class="p-3 bg-success bg-opacity-10 border-top" style="display: none;">
+                    <div id="barcode-result-display" class="p-3 bg-success bg-opacity-10 border-top"
+                        style="display: none;">
                         <div class="d-flex align-items-center justify-content-between">
                             <div>
                                 <small class="text-muted">Mã đã quét:</small>
                                 <p class="mb-0 fw-bold text-success fs-5" id="decoded-barcode-text"></p>
                             </div>
                             <div>
-                                <button type="button" class="btn btn-outline-secondary btn-sm me-2" id="rescan-barcode-btn">
-                                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                <button type="button" class="btn btn-outline-secondary btn-sm me-2"
+                                    id="rescan-barcode-btn">
+                                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;"
+                                        class="me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
                                     </svg>
                                     Quét lại
                                 </button>
                                 <button type="button" class="btn btn-success btn-sm" id="use-decoded-barcode">
-                                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;"
+                                        class="me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M5 13l4 4L19 7" />
                                     </svg>
                                     Sử dụng
                                 </button>
@@ -1983,8 +2008,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                 </div>
                 <div class="modal-footer py-2">
                     <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
-                        <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                        <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1"
+                            fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
                         </svg>
                         Đóng
                     </button>
@@ -1993,359 +2020,357 @@ $store_logo = get_option('tgs_shop_logo', '');
         </div>
     </div>
 
-    <!-- HTML5-QRCode Library -->
+    <!-- HTML5-QRCode Library (for Android) -->
     <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
-    
+    <!-- QuaggaJS Library (for iOS - better 1D barcode support) -->
+    <script src="https://cdn.jsdelivr.net/npm/@ericblade/quagga2@1.8.4/dist/quagga.min.js"></script>
+
     <!-- Barcode Scanner Initialization Script -->
     <script>
-    (function() {
-        let html5QrCode = null;
-        let isScanning = false;
-        let lastScannedCode = '';
-        let scanCooldown = false;
-        
-        // Barcode Scanner Configuration - Optimized for Code 128 and common barcodes
-        const scannerConfig = {
-            fps: 10,
-            qrbox: function(viewfinderWidth, viewfinderHeight) {
-                // Horizontal rectangle optimized for barcodes (not QR codes)
-                const minEdge = Math.min(viewfinderWidth, viewfinderHeight);
-                const width = Math.min(viewfinderWidth * 0.85, 400);
-                const height = Math.min(60, minEdge * 0.15);
-                return { width: Math.floor(width), height: Math.floor(height) };
-            },
-            aspectRatio: 16/9,
-            showTorchButtonIfSupported: true,
-            showZoomSliderIfSupported: true,
-            defaultZoomValueIfSupported: 2,
-            formatsToSupport: [
-                Html5QrcodeSupportedFormats.CODE_128,
-                Html5QrcodeSupportedFormats.EAN_13,
-                Html5QrcodeSupportedFormats.EAN_8,
-                Html5QrcodeSupportedFormats.UPC_A,
-                Html5QrcodeSupportedFormats.UPC_E,
-                Html5QrcodeSupportedFormats.CODE_39,
-                Html5QrcodeSupportedFormats.CODE_93,
-                Html5QrcodeSupportedFormats.ITF,
-                Html5QrcodeSupportedFormats.CODABAR
-            ]
-        };
-        
-        // Start Scanner
-        async function startScanner() {
-            const readerElement = document.getElementById('barcode-reader');
-            if (!readerElement) return;
-            
-            // Show initializing status
-            showStatus('initializing');
-            
-            try {
-                // Create scanner instance
-                html5QrCode = new Html5Qrcode("barcode-reader", {
-                    formatsToSupport: scannerConfig.formatsToSupport,
-                    verbose: false
-                });
-                
-                // Get available cameras
-                const devices = await Html5Qrcode.getCameras();
-                if (!devices || devices.length === 0) {
-                    throw new Error('Không tìm thấy camera');
-                }
-                
-                // Prefer back camera (environment facing)
-                let cameraId = devices[0].id;
-                for (const device of devices) {
-                    if (device.label.toLowerCase().includes('back') || 
-                        device.label.toLowerCase().includes('rear') ||
-                        device.label.toLowerCase().includes('environment')) {
-                        cameraId = device.id;
-                        break;
-                    }
-                }
-                
-                // Start scanning with optimized config
-                await html5QrCode.start(
-                    cameraId,
-                    {
-                        fps: scannerConfig.fps,
-                        qrbox: scannerConfig.qrbox,
-                        aspectRatio: scannerConfig.aspectRatio
-                    },
-                    onScanSuccess,
-                    onScanError
-                );
-                
-                isScanning = true;
-                showStatus('ready');
-                
-                // Show overlay
-                const overlay = document.getElementById('barcode-scan-overlay');
-                if (overlay) overlay.style.display = 'block';
-                
-            } catch (err) {
-                console.error('Scanner error:', err);
-                showStatus('error', err.message || 'Không thể khởi động camera');
-            }
-        }
-        
-        // Stop Scanner
-        async function stopScanner() {
-            if (html5QrCode && isScanning) {
+        (function () {
+            let html5QrCode = null;
+            let isScanning = false;
+            let lastScannedCode = '';
+            let scanCooldown = false;
+
+            // Start Scanner - Simple version using html5-qrcode
+            async function startScanner() {
+                const readerElement = document.getElementById('barcode-reader');
+                if (!readerElement) return;
+
+                showStatus('initializing');
+
                 try {
-                    await html5QrCode.stop();
-                    html5QrCode.clear();
+                    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+                    const fps = isIOS ? 5 : 10;
+                    const qrbox = isIOS
+                        ? { width: 320, height: 200 }
+                        : { width: 280, height: 150 };
+
+                    html5QrCode = new Html5Qrcode("barcode-reader", {
+                        verbose: false,
+                        experimentalFeatures: { useBarCodeDetectorIfSupported: true }
+                    });
+
+                    await html5QrCode.start(
+                        { facingMode: "environment" },
+                        { fps: fps, qrbox: qrbox },
+                        onScanSuccess,
+                        onScanError
+                    );
+
+                    isScanning = true;
+                    showStatus('ready');
+
                 } catch (err) {
-                    console.warn('Error stopping scanner:', err);
+                    showStatus('error', err.message || 'Không thể khởi động camera');
+                }
+            }
+
+            // Stop Scanner
+            async function stopScanner() {
+                if (html5QrCode && isScanning) {
+                    try {
+                        await html5QrCode.stop();
+                        html5QrCode.clear();
+                    } catch (err) { }
                 }
                 isScanning = false;
+
+                // Hide overlay
+                const overlay = document.getElementById('barcode-scan-overlay');
+                if (overlay) overlay.style.display = 'none';
+
+                // Reset UI
+                hideResult();
+                showStatus('initializing');
             }
-            
-            // Hide overlay
-            const overlay = document.getElementById('barcode-scan-overlay');
-            if (overlay) overlay.style.display = 'none';
-            
-            // Reset UI
-            hideResult();
-            showStatus('initializing');
-        }
-        
-        // On successful scan
-        function onScanSuccess(decodedText, decodedResult) {
-            // Prevent duplicate scans
-            if (scanCooldown || decodedText === lastScannedCode) return;
-            
-            scanCooldown = true;
-            lastScannedCode = decodedText;
-            
-            // Vibrate feedback if supported
-            if (navigator.vibrate) {
-                navigator.vibrate(100);
-            }
-            
-            // Play beep sound
-            playBeep();
-            
-            // Pause scanning
-            if (html5QrCode) {
-                html5QrCode.pause(true);
-            }
-            
-            // Show result
-            showResult(decodedText);
-            
-            // Reset cooldown after 1 second
-            setTimeout(() => {
-                scanCooldown = false;
-            }, 1000);
-        }
-        
-        // On scan error (silently ignore - continuous scanning)
-        function onScanError(errorMessage) {
-            // Silently ignore scan errors - this is called continuously when no barcode is detected
-        }
-        
-        // Show status message
-        function showStatus(status, message) {
-            const initEl = document.getElementById('barcode-initializing');
-            const readyEl = document.getElementById('barcode-ready');
-            const errorEl = document.getElementById('barcode-error');
-            const errorMsgEl = document.getElementById('barcode-error-msg');
-            
-            if (initEl) initEl.style.display = status === 'initializing' ? 'block' : 'none';
-            if (readyEl) readyEl.style.display = status === 'ready' ? 'block' : 'none';
-            if (errorEl) {
-                errorEl.style.display = status === 'error' ? 'block' : 'none';
-                if (errorMsgEl && message) errorMsgEl.textContent = message;
-            }
-        }
-        
-        // Show scan result
-        function showResult(barcode) {
-            const resultEl = document.getElementById('barcode-result-display');
-            const textEl = document.getElementById('decoded-barcode-text');
-            
-            if (textEl) textEl.textContent = barcode;
-            if (resultEl) resultEl.style.display = 'block';
-        }
-        
-        // Hide result
-        function hideResult() {
-            const resultEl = document.getElementById('barcode-result-display');
-            if (resultEl) resultEl.style.display = 'none';
-            lastScannedCode = '';
-        }
-        
-        // Play beep sound on successful scan
-        function playBeep() {
-            try {
-                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
-                const oscillator = audioContext.createOscillator();
-                const gainNode = audioContext.createGain();
-                
-                oscillator.connect(gainNode);
-                gainNode.connect(audioContext.destination);
-                
-                oscillator.frequency.value = 1000;
-                oscillator.type = 'sine';
-                gainNode.gain.value = 0.3;
-                
-                oscillator.start();
-                oscillator.stop(audioContext.currentTime + 0.1);
-            } catch (e) {
-                // Ignore audio errors
-            }
-        }
-        
-        // Rescan button handler
-        function handleRescan() {
-            hideResult();
-            if (html5QrCode) {
-                html5QrCode.resume();
-            }
-        }
-        
-        // Use barcode button handler
-        function handleUseBarcode() {
-            const barcode = lastScannedCode;
-            if (!barcode) return;
-            
-            // Close modal
-            const modal = bootstrap.Modal.getInstance(document.getElementById('barcodeCaptureModal'));
-            if (modal) modal.hide();
-            
-            // Trigger Alpine.js processBarcodeInput with scanned barcode
-            setTimeout(() => {
-                // Try Alpine v3 first
-                const alpineRoot = document.querySelector('[x-data]');
-                if (alpineRoot) {
-                    // Alpine v3 way to get data
-                    const alpineData = Alpine.$data(alpineRoot);
-                    if (alpineData && typeof alpineData.processBarcodeInput === 'function') {
-                        alpineData.keyword = barcode;
-                        alpineData.processBarcodeInput(barcode);
-                        console.log('Barcode sent to Alpine processBarcodeInput:', barcode);
-                        return;
+
+            // On successful scan - AUTO SUBMIT
+            function onScanSuccess(decodedText, decodedResult) {
+                if (scanCooldown || decodedText === lastScannedCode) return;
+
+                scanCooldown = true;
+                lastScannedCode = decodedText;
+
+                // Vibrate feedback
+                if (navigator.vibrate) {
+                    navigator.vibrate(100);
+                }
+
+                // Play beep
+                playBeep();
+
+                // Stop scanner
+                if (html5QrCode && isScanning) {
+                    html5QrCode.stop().catch(() => { });
+                }
+                isScanning = false;
+
+                // Close modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('barcodeCaptureModal'));
+                if (modal) modal.hide();
+
+                // Send barcode to search input directly
+                setTimeout(() => {
+                    // Find the search input
+                    const searchInput = document.querySelector('input[x-model="keyword"]') ||
+                        document.getElementById('barcode-search-input') ||
+                        document.querySelector('.search-input');
+
+                    if (searchInput) {
+                        // Set value and trigger events
+                        searchInput.value = decodedText;
+                        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+                        // Trigger Enter key to search
+                        searchInput.dispatchEvent(new KeyboardEvent('keydown', {
+                            key: 'Enter',
+                            keyCode: 13,
+                            bubbles: true
+                        }));
                     }
-                    
-                    // Fallback for Alpine v2
-                    if (alpineRoot.__x && alpineRoot.__x.$data) {
-                        const data = alpineRoot.__x.$data;
-                        if (typeof data.processBarcodeInput === 'function') {
-                            data.keyword = barcode;
-                            data.processBarcodeInput(barcode);
-                            console.log('Barcode sent to Alpine v2 processBarcodeInput:', barcode);
-                            return;
+
+                    // Also try Alpine.js directly
+                    if (typeof Alpine !== 'undefined') {
+                        const alpineRoot = document.querySelector('[x-data]');
+                        if (alpineRoot) {
+                            const data = Alpine.$data(alpineRoot);
+                            if (data) {
+                                data.keyword = decodedText;
+                                if (typeof data.processBarcodeInput === 'function') {
+                                    data.processBarcodeInput(decodedText);
+                                } else if (typeof data.searchProducts === 'function') {
+                                    data.searchProducts();
+                                }
+                            }
                         }
                     }
+                }, 150);
+
+                // Reset after 2 seconds
+                setTimeout(() => {
+                    scanCooldown = false;
+                    lastScannedCode = '';
+                }, 2000);
+            }
+
+            // On scan error (silently ignore - continuous scanning)
+            function onScanError(errorMessage) {
+                // Silently ignore scan errors - this is called continuously when no barcode is detected
+            }
+
+            // Show status message
+            function showStatus(status, message) {
+                const initEl = document.getElementById('barcode-initializing');
+                const readyEl = document.getElementById('barcode-ready');
+                const errorEl = document.getElementById('barcode-error');
+                const errorMsgEl = document.getElementById('barcode-error-msg');
+
+                if (initEl) initEl.style.display = status === 'initializing' ? 'block' : 'none';
+                if (readyEl) readyEl.style.display = status === 'ready' ? 'block' : 'none';
+                if (errorEl) {
+                    errorEl.style.display = status === 'error' ? 'block' : 'none';
+                    if (errorMsgEl && message) errorMsgEl.textContent = message;
                 }
-                
-                // Fallback: trigger search through input element
-                const barcodeInput = document.getElementById('barcode-search-input') || 
-                                    document.querySelector('input[x-model="keyword"]') ||
-                                    document.querySelector('.barcode-search-input');
-                if (barcodeInput) {
-                    barcodeInput.value = barcode;
-                    barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
-                    // Simulate Enter key
-                    const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true });
-                    barcodeInput.dispatchEvent(enterEvent);
-                    console.log('Barcode sent via input element:', barcode);
+            }
+
+            // Show scan result
+            function showResult(barcode) {
+                const resultEl = document.getElementById('barcode-result-display');
+                const textEl = document.getElementById('decoded-barcode-text');
+
+                if (textEl) textEl.textContent = barcode;
+                if (resultEl) resultEl.style.display = 'block';
+            }
+
+            // Hide result
+            function hideResult() {
+                const resultEl = document.getElementById('barcode-result-display');
+                if (resultEl) resultEl.style.display = 'none';
+                lastScannedCode = '';
+            }
+
+            // Play beep sound on successful scan
+            function playBeep() {
+                try {
+                    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+
+                    oscillator.frequency.value = 1000;
+                    oscillator.type = 'sine';
+                    gainNode.gain.value = 0.3;
+
+                    oscillator.start();
+                    oscillator.stop(audioContext.currentTime + 0.1);
+                } catch (e) {
+                    // Ignore audio errors
                 }
-            }, 300);
-        }
-        
-        // Modal event handlers
-        document.addEventListener('DOMContentLoaded', function() {
-            const modalEl = document.getElementById('barcodeCaptureModal');
-            
-            if (modalEl) {
-                // Start scanner when modal opens
-                modalEl.addEventListener('shown.bs.modal', function() {
-                    startScanner();
-                });
-                
-                // Stop scanner when modal closes
-                modalEl.addEventListener('hidden.bs.modal', function() {
-                    stopScanner();
-                });
             }
-            
-            // Rescan button
-            const rescanBtn = document.getElementById('rescan-barcode-btn');
-            if (rescanBtn) {
-                rescanBtn.addEventListener('click', handleRescan);
+
+            // Rescan button handler
+            function handleRescan() {
+                hideResult();
+                if (html5QrCode) {
+                    html5QrCode.resume();
+                }
             }
-            
-            // Use barcode button
-            const useBtn = document.getElementById('use-decoded-barcode');
-            if (useBtn) {
-                useBtn.addEventListener('click', handleUseBarcode);
+
+            // Use barcode button handler
+            function handleUseBarcode() {
+                const barcode = lastScannedCode;
+                if (!barcode) return;
+
+                // Close modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('barcodeCaptureModal'));
+                if (modal) modal.hide();
+
+                // Trigger Alpine.js processBarcodeInput with scanned barcode
+                setTimeout(() => {
+                    // Try Alpine v3 first
+                    const alpineRoot = document.querySelector('[x-data]');
+                    if (alpineRoot) {
+                        // Alpine v3 way to get data
+                        const alpineData = Alpine.$data(alpineRoot);
+                        if (alpineData && typeof alpineData.processBarcodeInput === 'function') {
+                            alpineData.keyword = barcode;
+                            alpineData.processBarcodeInput(barcode);
+                            console.log('Barcode sent to Alpine processBarcodeInput:', barcode);
+                            return;
+                        }
+
+                        // Fallback for Alpine v2
+                        if (alpineRoot.__x && alpineRoot.__x.$data) {
+                            const data = alpineRoot.__x.$data;
+                            if (typeof data.processBarcodeInput === 'function') {
+                                data.keyword = barcode;
+                                data.processBarcodeInput(barcode);
+                                console.log('Barcode sent to Alpine v2 processBarcodeInput:', barcode);
+                                return;
+                            }
+                        }
+                    }
+
+                    // Fallback: trigger search through input element
+                    const barcodeInput = document.getElementById('barcode-search-input') ||
+                        document.querySelector('input[x-model="keyword"]') ||
+                        document.querySelector('.barcode-search-input');
+                    if (barcodeInput) {
+                        barcodeInput.value = barcode;
+                        barcodeInput.dispatchEvent(new Event('input', { bubbles: true }));
+                        // Simulate Enter key
+                        const enterEvent = new KeyboardEvent('keydown', { key: 'Enter', keyCode: 13, bubbles: true });
+                        barcodeInput.dispatchEvent(enterEvent);
+                        console.log('Barcode sent via input element:', barcode);
+                    }
+                }, 300);
             }
-        });
-    })();
+
+            // Modal event handlers
+            document.addEventListener('DOMContentLoaded', function () {
+                const modalEl = document.getElementById('barcodeCaptureModal');
+
+                if (modalEl) {
+                    // Start scanner when modal opens
+                    modalEl.addEventListener('shown.bs.modal', function () {
+                        startScanner();
+                    });
+
+                    // Stop scanner when modal closes
+                    modalEl.addEventListener('hidden.bs.modal', function () {
+                        stopScanner();
+                    });
+                }
+
+                // Rescan button
+                const rescanBtn = document.getElementById('rescan-barcode-btn');
+                if (rescanBtn) {
+                    rescanBtn.addEventListener('click', handleRescan);
+                }
+
+                // Use barcode button
+                const useBtn = document.getElementById('use-decoded-barcode');
+                if (useBtn) {
+                    useBtn.addEventListener('click', handleUseBarcode);
+                }
+            });
+        })();
     </script>
-    
+
     <style>
-    /* Barcode Scanner Styles */
-    #barcode-reader {
-        width: 100%;
-        min-height: 250px;
-        background: #000;
-    }
-    
-    #barcode-reader video {
-        width: 100% !important;
-        height: auto !important;
-        object-fit: cover;
-    }
-    
-    /* Scan line animation */
-    @keyframes scanLine {
-        0%, 100% { transform: translateY(0); opacity: 1; }
-        50% { transform: translateY(56px); opacity: 0.5; }
-    }
-    
-    /* Hide html5-qrcode default UI elements we don't need */
-    #barcode-reader__scan_region {
-        background: transparent !important;
-    }
-    
-    #barcode-reader__dashboard_section_swaplink,
-    #barcode-reader__dashboard_section_csr span:first-child {
-        display: none !important;
-    }
-    
-    #barcode-reader__dashboard {
-        padding: 8px !important;
-        background: #f8f9fa !important;
-    }
-    
-    #barcode-reader button {
-        background: #0891b2 !important;
-        color: white !important;
-        border: none !important;
-        border-radius: 4px !important;
-        padding: 6px 12px !important;
-        font-size: 14px !important;
-    }
-    
-    #barcode-reader select {
-        border-radius: 4px !important;
-        padding: 6px !important;
-        border: 1px solid #ddd !important;
-    }
-    
-    /* Mobile optimizations */
-    @media (max-width: 576px) {
-        #barcodeCaptureModal .modal-dialog {
-            margin: 0.5rem;
-            max-width: calc(100% - 1rem);
-        }
-        
+        /* Barcode Scanner Styles */
         #barcode-reader {
-            min-height: 200px;
+            width: 100%;
+            min-height: 250px;
+            background: #000;
         }
-    }
+
+        #barcode-reader video {
+            width: 100% !important;
+            height: auto !important;
+            object-fit: cover;
+        }
+
+        /* Scan line animation */
+        @keyframes scanLine {
+
+            0%,
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+
+            50% {
+                transform: translateY(56px);
+                opacity: 0.5;
+            }
+        }
+
+        /* Hide html5-qrcode default UI elements we don't need */
+        #barcode-reader__scan_region {
+            background: transparent !important;
+        }
+
+        #barcode-reader__dashboard_section_swaplink,
+        #barcode-reader__dashboard_section_csr span:first-child {
+            display: none !important;
+        }
+
+        #barcode-reader__dashboard {
+            padding: 8px !important;
+            background: #f8f9fa !important;
+        }
+
+        #barcode-reader button {
+            background: #0891b2 !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 4px !important;
+            padding: 6px 12px !important;
+            font-size: 14px !important;
+        }
+
+        #barcode-reader select {
+            border-radius: 4px !important;
+            padding: 6px !important;
+            border: 1px solid #ddd !important;
+        }
+
+        /* Mobile optimizations */
+        @media (max-width: 576px) {
+            #barcodeCaptureModal .modal-dialog {
+                margin: 0.5rem;
+                max-width: calc(100% - 1rem);
+            }
+
+            #barcode-reader {
+                min-height: 200px;
+            }
+        }
     </style>
 
     <!-- Toast Container (Bootstrap) -->
