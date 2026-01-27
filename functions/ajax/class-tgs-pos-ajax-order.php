@@ -434,7 +434,7 @@ class TGS_POS_Ajax_Order
                     }
                 }
             }
-        } catch (Exception $e) {0
+        } catch (Exception $e) {
             // error_log('[TGS POS] Loyalty Point Error: ' . $e->getMessage());
         }
 
