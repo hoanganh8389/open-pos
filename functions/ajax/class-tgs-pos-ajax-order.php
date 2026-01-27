@@ -305,7 +305,6 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'TGS không trả về mã phiếu bán hàng. Vui lòng kiểm tra log API.']);
         }
 
-        // Không log đơn riêng trong bảng POS nữa, chỉ dùng hệ thống ledger của TGS
         $response_data = [
             'order_id' => $sale_ledger_id,
             'sale_code' => $sale_code_res,

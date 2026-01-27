@@ -800,9 +800,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             </p>
                                         </div>
                                     </div>
-                                    <button
-                                        x-show="availableRewards.length > 0 || appliedPromotions.some(p => p.type === 'points_redemption')"
-                                        @click="openRewardsModal()"
+                                    <button @click="openRewardsModal()"
                                         class="px-3 py-1.5 bg-yellow-500 text-white text-xs font-medium rounded-lg hover:bg-yellow-600 transition-colors">
                                         Đổi quà
                                     </button>
@@ -2463,6 +2461,176 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <button x-on:click="confirmAction()"
                     class="flex-1 py-3 h-12 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Xác
                     nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Rewards Modal -->
+    <div x-show="showRewardsModal" class="fixed inset-0 z-[1001] flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showRewardsModal = false"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+            <!-- Modal Header -->
+            <div
+                class="sticky top-0 bg-yellow-50 border-b border-yellow-200 px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-yellow-800 mb-1">🎁 Đổi điểm lấy quà</h2>
+                    <p class="text-sm text-yellow-700 mb-0">
+                        Khách hàng: <span class="font-bold"
+                            x-text="selectedCustomer ? selectedCustomer.local_ledger_person_name : ''"></span>
+                        | Điểm khả dụng: <span class="font-bold text-yellow-900"
+                            x-text="formatNumber(getRemainingPoints())"></span>
+                    </p>
+                </div>
+                <button x-on:click="showRewardsModal = false"
+                    class="text-yellow-600 hover:text-yellow-800 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="flex-grow overflow-y-auto p-4 bg-gray-50">
+                <!-- Loading State -->
+                <div x-show="loadingRewards" class="py-10 text-center text-gray-500">
+                    <div class="spinner-border w-8 h-8 text-yellow-500 mb-2" role="status"></div>
+                    <p>Đang tải danh sách quà...</p>
+                </div>
+
+                <!-- Empty State -->
+                <div x-show="!loadingRewards && availableRewards.length === 0" class="py-10 text-center text-gray-500">
+                    <p class="text-4xl mb-2">🎁</p>
+                    <p>Không có quà tặng khả dụng hoặc khách hàng chưa đủ điểm.</p>
+                </div>
+
+                <!-- Rewards Grid -->
+                <div x-show="!loadingRewards && availableRewards.length > 0"
+                    class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <template x-for="reward in availableRewards" :key="reward.index">
+                        <div class="bg-white rounded-xl border p-3 flex flex-col relative transition-all" :class="{
+                                 'border-yellow-400 shadow-md ring-1 ring-yellow-400': isRewardSelected(reward),
+                                 'border-gray-200 hover:border-yellow-300': !isRewardSelected(reward),
+                                 'opacity-60 grayscale cursor-not-allowed': !reward.can_redeem && !isRewardSelected(reward)
+                             }">
+
+                            <!-- Tracking Badge -->
+                            <span x-show="reward.is_tracking"
+                                class="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded uppercase tracking-wider">
+                                TRACKING
+                            </span>
+
+                            <div class="flex items-start gap-3 mb-2">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                <div
+                                    class="w-12 h-12 rounded-lg bg-yellow-100 flex items-center justify-center flex-shrink-0 text-2xl">
+                                    🎁
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-gray-800 text-sm line-clamp-2"
+                                        x-text="reward.product_name || 'Quà tặng'"></h4>
+                                    <p class="text-xs text-gray-500 mt-1">Số lượng: <span class="font-medium"
+                                            x-text="reward.quantity"></span></p>
+                                </div>
+                            </div>
+
+                            <div class="mt-auto flex items-center justify-between pt-2 border-t border-gray-100">
+                                <span class="font-bold text-yellow-600 text-sm">
+                                    <span x-text="formatNumber(reward.points)"></span> điểm
+                                </span>
+
+                                <button x-show="!isRewardSelected(reward)" @click="toggleReward(reward)"
+                                    :disabled="!reward.can_redeem"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                                    :class="reward.can_redeem ? 'bg-yellow-500 text-white hover:bg-yellow-600 shadow-sm' : 'bg-gray-200 text-gray-400 cursor-not-allowed'">
+                                    <span x-text="reward.can_redeem ? 'Đổi ngay' : 'Thiếu điểm'"></span>
+                                </button>
+
+                                <button x-show="isRewardSelected(reward)" @click="toggleReward(reward)"
+                                    class="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-all">
+                                    Hủy đổi
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 bg-white border-t border-gray-200 flex justify-end gap-3 sticky bottom-0">
+                <div class="mr-auto flex items-center gap-2 text-sm">
+                    <span class="text-gray-500">Đã chọn:</span>
+                    <span class="font-bold text-gray-800" x-text="selectedRewards.length"></span>
+                    <span class="text-gray-300">|</span>
+                    <span class="text-gray-500">Tổng điểm trừ:</span>
+                    <span class="font-bold text-red-600"
+                        x-text="formatNumber(selectedRewards.reduce((sum, r) => sum + r.points, 0))"></span>
+                </div>
+                <button x-on:click="showRewardsModal = false"
+                    class="px-4 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                    Đóng
+                </button>
             </div>
         </div>
     </div>
