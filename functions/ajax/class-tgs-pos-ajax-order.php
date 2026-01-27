@@ -316,6 +316,150 @@ class TGS_POS_Ajax_Order
             'message' => 'Đã tạo đơn hàng thành công'
         ];
 
+        // =========================================================================
+        // WALLET INTEGRATION: Tích điểm (Loyalty Points)
+        // =========================================================================
+        try {
+            // 1. Chỉ tích điểm nếu có khách hàng hệ thống (có user_wp_id)
+            if ($tgs_person_id > 0) {
+                // Lấy user_wp_id từ bảng person nếu chưa có
+                $person_info = $wpdb->get_row($wpdb->prepare(
+                    "SELECT user_wp_id, local_ledger_person_name, local_ledger_person_phone FROM $person_table WHERE local_ledger_person_id = %d",
+                    $tgs_person_id
+                ));
+
+                if ($person_info && !empty($person_info->user_wp_id)) {
+                    $user_wp_id = intval($person_info->user_wp_id);
+
+                    // 2. Tính toán số điểm nhận được
+                    $points_earned = 0;
+                    $promo_rules_option = get_option('tgs_promotion_rules', []); // Lấy setting rules
+
+                    $promo_rules = $promo_rules_option;
+                    // Check if it's a JSON string and decode it
+                    if (is_string($promo_rules_option)) {
+                        $promo_rules = json_decode($promo_rules_option, true);
+                    }
+
+                    if (!empty($promo_rules) && is_array($promo_rules)) {
+                        error_log('[TGS POS] Promotion Rules Found: ' . print_r($promo_rules, true));
+                        foreach ($promo_rules as $rule) {
+                            // Tìm rule loại loyalty_points và đang active
+                            if (isset($rule['type']) && $rule['type'] === 'loyalty_points' && (!isset($rule['enabled']) || $rule['enabled'])) {
+                                $rule_config = $rule['rules'] ?? [];
+                                error_log('[TGS POS] Active Loyalty Rule Found: ' . print_r($rule, true));
+
+                                // Parse config
+                                $points_per = floatval($rule_config['points_per_amount'] ?? 1);
+                                $amount_unit = floatval($rule_config['amount_unit'] ?? 1000);
+                                $min_order_amount = floatval($rule_config['min_order_amount'] ?? 0);
+                                $multiplier = floatval($rule_config['multiplier'] ?? 1);
+                                $max_points = floatval($rule_config['max_points'] ?? 0);
+
+                                error_log("[TGS POS] Rule Config - Unit: $amount_unit, Min Order: $min_order_amount, Order Total: $total");
+
+                                // Check min order amount
+                                if ($min_order_amount > 0 && $total < $min_order_amount) {
+                                    error_log('[TGS POS] Order total below minimum required amount.');
+                                    continue;
+                                }
+
+                                // Calculate
+                                if ($amount_unit > 0) {
+                                    $calculated_points = floor($total / $amount_unit) * $points_per * $multiplier;
+
+                                    // Check max points
+                                    if ($max_points > 0 && $calculated_points > $max_points) {
+                                        $calculated_points = $max_points;
+                                    }
+
+                                    $points_earned = $calculated_points;
+                                    error_log('[TGS POS] Calculated Points: ' . $calculated_points);
+                                }
+                                break; // Chỉ áp dụng 1 rule tích điểm đầu tiên tìm thấy
+                            }
+                        }
+                    } else {
+                        error_log('[TGS POS] No Promotion Rules Found or Invalid Format');
+                    }
+
+                    // 3. Xử lý ví (Tạo ví & tích điểm)
+                    if (class_exists('User_Wallet_DB')) {
+                        $wallet_db = User_Wallet_DB::get_instance();
+
+                        // Đảm bảo ví tồn tại (Auto create if not exists)
+                        if (!$wallet_db->wallet_exists($user_wp_id)) {
+                            error_log('[TGS POS] Wallet not found for user ' . $user_wp_id . '. Creating new wallet.');
+                            $wallet_db->create_wallet($user_wp_id);
+                        } else {
+                            error_log('[TGS POS] Wallet exists for user ' . $user_wp_id);
+                        }
+
+                        // Nếu có điểm -> Hạch toán
+                        error_log('[TGS POS] Points earned: ' . $points_earned);
+                        if ($points_earned > 0) {
+                            $wallet = $wallet_db->get_wallet_by_user($user_wp_id);
+
+                            if ($wallet) {
+                                // a. Log giao dịch
+                                $log_id = $wallet_db->add_log([
+                                    'wallet_id' => $wallet->id,
+                                    'user_id' => $user_wp_id,
+                                    'transaction_type' => User_Wallet_DB::TRX_TYPE_SALE_REWARD, // 'sale_reward'
+                                    'amount' => $points_earned, // Cộng điểm
+                                    'reference_id' => '', // Yêu cầu để trống
+                                    'reference_type' => '', // Yêu cầu để trống
+                                    'wallet_log_meta' => [
+                                        'shop_id' => get_current_blog_id(),
+                                        'sale_code' => $sale_code_res,
+                                        'sale_ledger_id' => $sale_ledger_id,
+                                        'customer_name' => $person_info->local_ledger_person_name,
+                                        'customer_phone' => $person_info->local_ledger_person_phone
+                                    ]
+                                ]);
+
+                                if ($log_id) {
+                                    error_log('[TGS POS] Wallet log added successfully. Log ID: ' . $log_id);
+                                } else {
+                                    error_log('[TGS POS] Failed to add wallet log.');
+                                }
+
+                                // b. Update balance (Roll-up)
+                                // Lấy balance hiện tại + points_earned
+                                $new_balance = floatval($wallet->balance) + $points_earned;
+
+                                $update_result = $wallet_db->update_wallet($wallet->id, [
+                                    'balance' => $new_balance,
+                                    'total_earned' => floatval($wallet->total_earned) + $points_earned,
+                                    'last_transaction_at' => current_time('mysql')
+                                ]);
+
+                                if ($update_result !== false) {
+                                    error_log('[TGS POS] Wallet balance updated. New balance: ' . $new_balance);
+                                } else {
+                                    error_log('[TGS POS] Failed to update wallet balance.');
+                                }
+
+                                // Thêm thông tin vào response để frontend hiển thị (nếu cần)
+                                $response_data['points_earned'] = $points_earned;
+                            } else {
+                                error_log('[TGS POS] Could not retrieve wallet after check/create for user ' . $user_wp_id);
+                            }
+                        }
+                    } else {
+                        error_log('[TGS POS] User_Wallet_DB class not found.');
+                    }
+                } else {
+                    error_log('[TGS POS] No WP User linked for Person ID ' . $tgs_person_id);
+                }
+            } else {
+                error_log('[TGS POS] Invalid Person ID: ' . $tgs_person_id);
+            }
+        } catch (Exception $e) {
+            // Quietly fail for bonus points, don't block order
+            error_log('[TGS POS] Loyalty Point Error: ' . $e->getMessage());
+        }
+
         wp_send_json_success($response_data);
     }
 
@@ -1506,25 +1650,56 @@ class TGS_POS_Ajax_Order
                 return;
             }
 
-            $customer_id = intval($_POST['customer_id'] ?? 0);
+            global $wpdb;
 
-            if (empty($customer_id)) {
+            // Đây là local_ledger_person_id từ bảng tgs_local_ledger_person
+            $customer_tgs_id = intval($_POST['customer_id'] ?? 0);
+
+            if (empty($customer_tgs_id)) {
                 wp_send_json_success(['points' => 0]);
                 return;
             }
 
-            // Lấy điểm từ TGS system
+            $user_wp_id = 0;
+
+            // 1. Map từ TGS person ID sang WP user ID
+            $person_table = $wpdb->prefix . 'local_ledger_person';
+            if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
+                $user_id = $wpdb->get_var($wpdb->prepare(
+                    "SELECT user_wp_id FROM $person_table WHERE local_ledger_person_id = %d",
+                    $customer_tgs_id
+                ));
+                if ($user_id) {
+                    $user_wp_id = intval($user_id);
+                }
+            }
+
+            // Nếu không tìm thấy mapping hoặc người dùng chưa link tk
+            if (!$user_wp_id) {
+                wp_send_json_success(['points' => 0, 'message' => 'Customer not linked to WP user']);
+                return;
+            }
+
+            // 2. Lấy điểm từ ví (WP User ID)
             $points = 0;
-            if (function_exists('tgs_get_customer_points')) {
-                $points = tgs_get_customer_points($customer_id);
+
+            if (class_exists('User_Wallet_DB')) {
+                $wallet_db = User_Wallet_DB::get_instance();
+                if ($wallet_db->wallet_exists($user_wp_id)) {
+                    $wallet = $wallet_db->get_wallet_by_user($user_wp_id);
+                    if ($wallet) {
+                        $points = floatval($wallet->balance); // Số dư ví chính là điểm tích lũy
+                    }
+                }
             } else {
-                // Fallback: lấy từ user meta
-                $points = intval(get_user_meta($customer_id, 'tgs_loyalty_points', true));
+                // Fallback cũ (nếu không dùng ví)
+                $points = intval(get_user_meta($user_wp_id, 'tgs_loyalty_points', true));
             }
 
             wp_send_json_success([
                 'points' => $points,
-                'customer_id' => $customer_id
+                'customer_id' => $customer_tgs_id,
+                'user_wp_id' => $user_wp_id
             ]);
         } catch (Exception $e) {
             wp_send_json_error(['message' => 'Lỗi lấy điểm: ' . $e->getMessage()]);
