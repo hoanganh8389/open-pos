@@ -342,10 +342,13 @@ class TGS_POS_Ajax_Order
                     }
 
                     if (!empty($promo_rules) && is_array($promo_rules)) {
+                        $active_rule_priority = null;
+
                         foreach ($promo_rules as $rule) {
                             // Tìm rule loại loyalty_points và đang active
                             if (isset($rule['type']) && $rule['type'] === 'loyalty_points' && (!isset($rule['enabled']) || $rule['enabled'])) {
                                 $rule_config = $rule['rules'] ?? [];
+                                $current_priority = intval($rule['priority'] ?? 0);
 
                                 // Parse config
                                 $points_per = floatval($rule_config['points_per_amount'] ?? 1);
@@ -359,18 +362,27 @@ class TGS_POS_Ajax_Order
                                     continue;
                                 }
 
-                                // Calculate
-                                if ($amount_unit > 0) {
-                                    $calculated_points = floor($total / $amount_unit) * $points_per * $multiplier;
+                                // Logic ưu tiên:
+                                // 1. Priority cao hơn -> Lấy
+                                // 2. Priority bằng nhau -> Lấy rule sau cùng (ghi đè)
+                                if ($active_rule_priority === null || $current_priority >= $active_rule_priority) {
+                                    $active_rule_priority = $current_priority;
 
-                                    // Check max points
-                                    if ($max_points > 0 && $calculated_points > $max_points) {
-                                        $calculated_points = $max_points;
+                                    // Calculate
+                                    if ($amount_unit > 0) {
+                                        $calculated_points = floor($total / $amount_unit) * $points_per * $multiplier;
+
+                                        // Check max points
+                                        if ($max_points > 0 && $calculated_points > $max_points) {
+                                            $calculated_points = $max_points;
+                                        }
+
+                                        $points_earned = $calculated_points;
+                                    } else {
+                                        $points_earned = 0;
                                     }
-
-                                    $points_earned = $calculated_points;
                                 }
-                                break; // Chỉ áp dụng 1 rule tích điểm đầu tiên tìm thấy
+                                // Không break để tiếp tục tìm rule có priority cao hơn hoặc rule update mới hơn
                             }
                         }
                     }
@@ -393,10 +405,10 @@ class TGS_POS_Ajax_Order
                                 $log_id = $wallet_db->add_log([
                                     'wallet_id' => $wallet->id,
                                     'user_id' => $user_wp_id,
-                                    'transaction_type' => User_Wallet_DB::TRX_TYPE_SALE_REWARD, // 'sale_reward'
-                                    'amount' => $points_earned, // Cộng điểm
-                                    'reference_id' => '', // Yêu cầu để trống
-                                    'reference_type' => '', // Yêu cầu để trống
+                                    'transaction_type' => User_Wallet_DB::TRX_TYPE_SALE_REWARD,
+                                    'amount' => $points_earned,
+                                    'reference_id' => '',
+                                    'reference_type' => '',
                                     'wallet_log_meta' => [
                                         'shop_id' => get_current_blog_id(),
                                         'sale_code' => $sale_code_res,
@@ -422,7 +434,7 @@ class TGS_POS_Ajax_Order
                     }
                 }
             }
-        } catch (Exception $e) {
+        } catch (Exception $e) {0
             // error_log('[TGS POS] Loyalty Point Error: ' . $e->getMessage());
         }
 
