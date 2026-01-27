@@ -20,12 +20,12 @@ defined('ABSPATH') || exit;
 global $wpdb, $wp_session;
 
 // Get settings
-$pos_table = $wpdb->prefix . "tmd_pos";
-$general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
-$generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
+// $pos_table = $wpdb->base_prefix . "tmd_pos";
+// $general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
+// $generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
 
 // Get bank settings
-$bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
+// $bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
 $bank_settings = !empty($bank_data->tmd_option_value) ? json_decode($bank_data->tmd_option_value) : null;
 
 // Get current user
