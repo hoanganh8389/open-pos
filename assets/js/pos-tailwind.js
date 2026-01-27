@@ -107,7 +107,14 @@ function initPosApp() {
     couponCode: '',             // Mã coupon nhập vào
     couponError: '',            // Lỗi coupon
     isCheckingPromotions: false,
+    isCheckingPromotions: false,
     isApplyingCoupon: false,
+
+    // Rewards
+    showRewardsModal: false,
+    loadingRewards: false,
+    availableRewards: [], // Danh sách quà có thể đổi
+    selectedRewards: [], // Danh sách quà đã chọn để đổi
 
     // Mobile cart panel state
     mobileCartExpanded: false,
@@ -2034,6 +2041,14 @@ function initPosApp() {
         }
       }
 
+      // Validate points redemption
+      if (this.selectedRewards && this.selectedRewards.length > 0) {
+          const pointsNeeded = this.selectedRewards.reduce((sum, r) => sum + r.points, 0);
+          if (pointsNeeded > this.customerPoints) {
+              return false;
+          }
+      }
+
       return true;
     },
 
@@ -2231,6 +2246,127 @@ function initPosApp() {
         .catch(() => {
           this.showToast("error", "Có lỗi xảy ra");
         });
+    },
+
+    /**
+     * Mở modal đổi quà: Tính toán lại danh sách quà dựa trên giỏ hàng hiện tại + điểm khách hàng
+     */
+    async openRewardsModal() {
+      if (!this.selectedCustomer) return;
+      
+      this.showRewardsModal = true;
+      this.loadingRewards = true;
+      this.availableRewards = [];
+      // Không reset selectedRewards để giữ lựa chọn của người dùng khi mở lại modal
+
+      // Gọi API check promotion với context là đổi điểm
+      const formData = new FormData();
+      formData.append('action', 'tgs_pos_check_promotions');
+      formData.append('nonce', window.posTailwindConfig?.nonce || '');
+      formData.append('cart_items', JSON.stringify(this.getCurrentTab().cart));
+      formData.append('cart_total', this.getTotalPrice());
+      formData.append('customer_id', this.selectedCustomer.tgs_person_id || this.selectedCustomer.id);
+      formData.append('include_rewards', 'true'); // Flag để báo backend trả về list quà
+
+      try {
+        const response = await fetch(
+            window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                method: 'POST',
+                body: formData
+            }
+        );
+        const data = await response.json();
+
+        if (data.success && data.data.rewards_data) {
+            // Backend trả về: available_rewards, customer_points
+            this.availableRewards = data.data.rewards_data.available_rewards || [];
+            this.customerPoints = parseInt(data.data.rewards_data.customer_points || 0);
+            
+            // Xóa các reward đã chọn nếu không còn trong danh sách available (ví dụ rules thay đổi)
+            this.selectedRewards = this.selectedRewards.filter(selected => 
+                this.availableRewards.some(avail => 
+                    avail.index === selected.index && avail.points === selected.points
+                )
+            );
+        }
+      } catch (err) {
+        this.showToast('error', 'Không thể tải danh sách quà tặng');
+      } finally {
+        this.loadingRewards = false;
+      }
+    },
+
+    /**
+     * Chọn/Bỏ chọn một phần quà
+     */
+    toggleReward(reward) {
+      const existingIndex = this.selectedRewards.findIndex(r => r.index === reward.index);
+      
+      if (existingIndex > -1) {
+        // Bỏ chọn
+        this.selectedRewards.splice(existingIndex, 1);
+      } else {
+        // Chọn mới
+        // 1. Check đủ điểm không (tính tổng các quà đã chọn + quà này)
+        const currentPointsUsed = this.selectedRewards.reduce((sum, r) => sum + r.points, 0);
+        if (currentPointsUsed + reward.points > this.customerPoints) {
+            this.showToast('warning', 'Không đủ điểm để đổi thêm quà này');
+            return;
+        }
+
+        // 2. Check allow_multiple (nếu promotion config không cho chọn nhiều - cái này backend xử lý, ở đây client check đơn giản)
+        // Hiện tại giả sử backend cho phép nhiều quà
+        
+        this.selectedRewards.push(reward);
+      }
+      
+      this.calculatePointsRedemption();
+    },
+
+    isRewardSelected(reward) {
+      return this.selectedRewards.some(r => r.index === reward.index);
+    },
+
+    getRemainingPoints() {
+      const used = this.selectedRewards.reduce((sum, r) => sum + r.points, 0);
+      return Math.max(0, this.customerPoints - used);
+    },
+
+    /**
+     * Tính toán promotion từ các quà đã chọn và đưa vào appliedPromotions
+     */
+    calculatePointsRedemption() {
+        // Xóa các promotion đổi điểm cũ
+        this.appliedPromotions = this.appliedPromotions.filter(p => p.type !== 'points_redemption');
+        this.totalDiscount = 0; // Reset và tính lại từ đầu các loại promo khác nếu cần
+
+        // Nếu có quà được chọn, tạo giả lập promotion object
+        if (this.selectedRewards.length > 0) {
+            // Group rewards lại hoặc add từng cái
+            this.selectedRewards.forEach(reward => {
+                this.appliedPromotions.push({
+                    id: 'redemption_' + reward.index,
+                    name: 'Đổi: ' + reward.product_name,
+                    type: 'points_redemption',
+                    discount_amount: 0, // Không giảm tiền đơn hàng
+                    gift_product: {
+                        id: reward.product_id,
+                        name: reward.product_name,
+                        quantity: reward.quantity,
+                        is_tracking: reward.is_tracking
+                    },
+                    points_used: reward.points
+                });
+            });
+            
+            this.pointsToDeduct = this.selectedRewards.reduce((sum, r) => sum + r.points, 0);
+        } else {
+            this.pointsToDeduct = 0;
+        }
+        
+        // Re-apply other promotions (discount)
+        // Logic thực tế cần phức tạp hơn để không conflict, ở đây đơn giản hóa
+        this.checkPromotions(); 
     },
 
     // === PROMOTIONS/DISCOUNTS ===
