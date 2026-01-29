@@ -424,6 +424,7 @@ class TGS_POS_Ajax_Order
                                 $update_result = $wallet_db->update_wallet($wallet->id, [
                                     'balance' => $new_balance,
                                     'total_earned' => floatval($wallet->total_earned) + $points_earned,
+                                    'transaction_count' => intval($wallet->transaction_count) + 1,
                                     'last_transaction_at' => current_time('mysql')
                                 ]);
 
