@@ -1,6 +1,7 @@
 /**
  * TGS Barcode Scanner - Hybrid Engine
- * Optimized for EAN-13 scanning on iOS and Android
+ * Optimized for EAN-13 and Code 128 scanning on iOS and Android
+ * iOS: Force ZXing for better Code 128 support
  */
 
 class TGSBarcodeScanner {
@@ -17,6 +18,7 @@ class TGSBarcodeScanner {
         this.videoElement = null;
         this.stream = null;
         this.isScanning = false;
+        this.isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
     }
 
     updateStatus(status, message) {
@@ -28,9 +30,11 @@ class TGSBarcodeScanner {
     async start() {
         if (this.isScanning) return;
 
+        // iOS: Luôn dùng ZXing vì BarcodeDetector native không đọc tốt Code 128
+        // Android: Dùng native BarcodeDetector nếu có (nhanh hơn)
         const hasNative = 'BarcodeDetector' in window;
         
-        if (hasNative) {
+        if (hasNative && !this.isIOS) {
             await this.startNative();
         } else {
             await this.startZXing();
@@ -38,14 +42,15 @@ class TGSBarcodeScanner {
     }
 
     async startNative() {
-        const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
         this.updateStatus('starting', 'Đang khởi động scanner...');
         
         try {
             const formats = await BarcodeDetector.getSupportedFormats();
             if (formats.length === 0) throw new Error('No formats available');
             
-            this.detector = new BarcodeDetector({ formats: ['ean_13'] });
+            // Hỗ trợ nhiều format barcode hơn
+            const supportedFormats = ['ean_13', 'ean_8', 'code_128', 'code_39', 'qr_code'].filter(f => formats.includes(f));
+            this.detector = new BarcodeDetector({ formats: supportedFormats.length > 0 ? supportedFormats : formats });
 
             const container = document.getElementById(this.options.containerId);
             container.innerHTML = '';
@@ -66,8 +71,8 @@ class TGSBarcodeScanner {
             const constraints = {
                 video: {
                     facingMode: { ideal: 'environment' },
-                    width: { ideal: isIOS ? 1080 : 1920 }, 
-                    height: { ideal: isIOS ? 1080 : 1080 }
+                    width: { ideal: 1920 }, 
+                    height: { ideal: 1080 }
                 }
             };
 
@@ -93,7 +98,8 @@ class TGSBarcodeScanner {
                 const barcodes = await this.detector.detect(this.videoElement);
                 if (barcodes.length > 0) {
                     const code = barcodes[0].rawValue;
-                    if (code.length === 13) {
+                    // Chấp nhận mọi mã có độ dài >= 3
+                    if (code && code.length >= 3) {
                          this.handleSuccess(code, barcodes[0].format);
                     }
                 }
@@ -116,8 +122,20 @@ class TGSBarcodeScanner {
             }
 
             const hints = new Map();
-            hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+            // Hỗ trợ nhiều loại barcode cho mã định danh
+            // Ưu tiên CODE_128 lên đầu cho mã kiểu tgs_975230276
+            hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+                ZXing.BarcodeFormat.CODE_128,  // Ưu tiên Code 128 cho mã TGS
+                ZXing.BarcodeFormat.EAN_13,
+                ZXing.BarcodeFormat.EAN_8,
+                ZXing.BarcodeFormat.CODE_39,
+                ZXing.BarcodeFormat.QR_CODE,
+                ZXing.BarcodeFormat.DATA_MATRIX,
+                ZXing.BarcodeFormat.ITF,
+                ZXing.BarcodeFormat.CODABAR
+            ]);
             hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+            hints.set(ZXing.DecodeHintType.CHARACTER_SET, 'UTF-8');
 
             this.codeReader = new ZXing.BrowserMultiFormatReader(hints);
             
@@ -130,40 +148,101 @@ class TGSBarcodeScanner {
             video.style.width = '100%';
             video.style.height = '100%';
             video.style.objectFit = 'cover';
+            video.setAttribute('playsinline', 'true');
+            video.setAttribute('autoplay', 'true');
+            video.muted = true;
             container.appendChild(video);
             
             this.addScanOverlay(container);
 
-            const videoInputDevices = await this.codeReader.listVideoInputDevices();
-            let selectedDeviceId = videoInputDevices[0].deviceId;
-            const backCamera = videoInputDevices.find(device => 
-                device.label.toLowerCase().includes('back') || 
-                device.label.toLowerCase().includes('sau') ||
-                device.label.toLowerCase().includes('environment')
-            );
-            if (backCamera) selectedDeviceId = backCamera.deviceId;
-            else if (videoInputDevices.length > 1) selectedDeviceId = videoInputDevices[videoInputDevices.length - 1].deviceId;
-
             this.isScanning = true;
             this.updateStatus('starting', 'Đang mở camera...');
 
-            await this.codeReader.decodeFromVideoDevice(
-                selectedDeviceId, 
-                videoId, 
-                (result, err) => {
-                    if (result) {
-                        const text = result.getText();
-                        if (text.length === 13 && /^\d+$/.test(text)) {
-                            this.handleSuccess(text, 'EAN_13');
+            // iOS cần resolution cao hơn để đọc Code 128 chính xác
+            const videoConstraints = this.isIOS ? {
+                facingMode: { exact: 'environment' },
+                width: { ideal: 1920, min: 1280 },
+                height: { ideal: 1080, min: 720 },
+                focusMode: { ideal: 'continuous' },
+                exposureMode: { ideal: 'continuous' }
+            } : {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            };
+
+            // Thử dùng getUserMedia trực tiếp thay vì listVideoInputDevices (fix lỗi HTTP/IP)
+            let selectedDeviceId = undefined;
+            
+            try {
+                // Thử enumerate devices nếu được hỗ trợ (không bắt buộc)
+                if (navigator.mediaDevices && navigator.mediaDevices.enumerateDevices && !this.isIOS) {
+                    const devices = await navigator.mediaDevices.enumerateDevices();
+                    const videoDevices = devices.filter(d => d.kind === 'videoinput');
+                    
+                    if (videoDevices.length > 0) {
+                        // Tìm camera sau
+                        const backCamera = videoDevices.find(device => 
+                            device.label.toLowerCase().includes('back') || 
+                            device.label.toLowerCase().includes('sau') ||
+                            device.label.toLowerCase().includes('environment') ||
+                            device.label.toLowerCase().includes('rear')
+                        );
+                        if (backCamera) {
+                            selectedDeviceId = backCamera.deviceId;
+                        } else if (videoDevices.length > 1) {
+                            // Thường camera sau là cái cuối
+                            selectedDeviceId = videoDevices[videoDevices.length - 1].deviceId;
+                        } else {
+                            selectedDeviceId = videoDevices[0].deviceId;
                         }
                     }
                 }
-            );
+            } catch (enumErr) {
+                console.warn('Cannot enumerate devices, will use facingMode instead:', enumErr);
+                // Không sao, sẽ dùng constraints thay thế
+            }
+
+            // Nếu không lấy được deviceId hoặc là iOS, dùng decodeFromConstraints với facingMode
+            if (!selectedDeviceId || this.isIOS) {
+                const constraints = {
+                    video: videoConstraints
+                };
+                
+                await this.codeReader.decodeFromConstraints(
+                    constraints,
+                    videoId,
+                    (result, err) => {
+                        if (result) {
+                            const text = result.getText();
+                            // Chấp nhận nhiều loại barcode hơn (không chỉ EAN-13)
+                            if (text && text.length >= 3) {
+                                this.handleSuccess(text, result.getBarcodeFormat ? result.getBarcodeFormat().toString() : 'BARCODE');
+                            }
+                        }
+                    }
+                );
+            } else {
+                await this.codeReader.decodeFromVideoDevice(
+                    selectedDeviceId, 
+                    videoId, 
+                    (result, err) => {
+                        if (result) {
+                            const text = result.getText();
+                            // Chấp nhận nhiều loại barcode hơn
+                            if (text && text.length >= 3) {
+                                this.handleSuccess(text, result.getBarcodeFormat ? result.getBarcodeFormat().toString() : 'BARCODE');
+                            }
+                        }
+                    }
+                );
+            }
              
             this.updateStatus('scanning', 'Đang quét...');
 
         } catch (err) {
-            this.updateStatus('error', err.message);
+            console.error('Scanner error:', err);
+            this.updateStatus('error', err.message || 'Không thể mở camera. Vui lòng cấp quyền camera.');
             this.options.onError(err.message);
             this.isScanning = false;
         }
@@ -196,8 +275,19 @@ class TGSBarcodeScanner {
             if (typeof ZXing === 'undefined') throw new Error('ZXing not loaded');
 
             const hints = new Map();
-            hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [ZXing.BarcodeFormat.EAN_13]);
+            // Ưu tiên Code 128 cho mã TGS
+            hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS, [
+                ZXing.BarcodeFormat.CODE_128,
+                ZXing.BarcodeFormat.EAN_13,
+                ZXing.BarcodeFormat.EAN_8,
+                ZXing.BarcodeFormat.CODE_39,
+                ZXing.BarcodeFormat.QR_CODE,
+                ZXing.BarcodeFormat.DATA_MATRIX,
+                ZXing.BarcodeFormat.ITF,
+                ZXing.BarcodeFormat.CODABAR
+            ]);
             hints.set(ZXing.DecodeHintType.TRY_HARDER, true);
+            hints.set(ZXing.DecodeHintType.CHARACTER_SET, 'UTF-8');
             
             const reader = new ZXing.BrowserMultiFormatReader(hints);
             const imageUrl = URL.createObjectURL(file);
