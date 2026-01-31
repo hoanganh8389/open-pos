@@ -315,6 +315,7 @@ function initPosApp() {
     isBarcodeScan: false,
     decodedBarcode: "",
     isDecodingBarcode: false,
+    isProcessingScannedBarcode: false, // Flag to prevent duplicate processing from camera scanner
 
     // Mobile/Responsive
     isMobile: window.innerWidth < 1025,
@@ -678,21 +679,24 @@ function initPosApp() {
      * Process scanned barcode from camera scanner
      * Called from html5-qrcode scanner in template
      */
-    handleScannedBarcode(barcode) {
+    async handleScannedBarcode(barcode) {
       if (!barcode) return;
       
-      // Set keyword and process
+      // Set flag to prevent handleSearchInput from processing
+      this.isProcessingScannedBarcode = true;
+      
+      // Set keyword and input value
       this.keyword = barcode;
       const barcodeInput = document.getElementById("barcode-search-input");
       if (barcodeInput) {
         barcodeInput.value = barcode;
       }
       
-      // Process the barcode
-      this.processBarcodeInput(barcode);
+      // Process the barcode (will show appropriate toast)
+      await this.processBarcodeInput(barcode);
       
-      // Show success toast
-      this.showToast("success", "Đã quét: " + barcode);
+      // Reset flag after processing is complete
+      this.isProcessingScannedBarcode = false;
     },
 
 
@@ -727,6 +731,11 @@ function initPosApp() {
      * Handle search input changes
      */
     handleSearchInput(e) {
+      // Skip if barcode is being processed from camera scanner
+      if (this.isProcessingScannedBarcode) {
+        return;
+      }
+      
       if (e.inputType === "insertText" && e.data) {
         this.barcodeBuffer += e.data;
       } else {
@@ -761,11 +770,6 @@ function initPosApp() {
     async processBarcodeInput(barcode) {
       if (!barcode) return;
 
-      // Collapse cart panel trên mobile khi có barcode input
-      if (this.isMobile && this.mobileCartExpanded) {
-        this.collapseMobileCart();
-      }
-
       // Ưu tiên tìm theo lot barcode trước
       try {
         const formData = new FormData();
@@ -784,8 +788,33 @@ function initPosApp() {
         const data = await response.json();
 
         if (data.success) {
-          // Tìm thấy lot barcode → hiển thị duy nhất 1 kết quả, yêu cầu nhân viên chọn
+          // Tìm thấy lot barcode
           const p = data.data;
+          const tab = this.getCurrentTab();
+          
+          // Kiểm tra xem lot barcode này đã tồn tại trong giỏ chưa
+          const existingItem = tab.cart.find(item => item.productId === p.tgs_product_id);
+          if (existingItem && existingItem.lotBarcodes.includes(p.lot_barcode)) {
+            // Lot đã có trong giỏ → chỉ hiển thị cảnh báo, không thêm
+            this.showToast("warning", "Mã này đã có trong giỏ");
+            this.barcodeBuffer = "";
+            this.isBarcodeScan = false;
+            this.keyword = "";
+            this.searchResults = [];
+            return;
+          }
+          
+          // Kiểm tra lot có đang ở tab khác không
+          if (this.isLotUsedInOtherTabs(p.lot_barcode, tab.id)) {
+            this.showToast("warning", "Mã này đang ở hóa đơn khác, không thể thêm.");
+            this.barcodeBuffer = "";
+            this.isBarcodeScan = false;
+            this.keyword = "";
+            this.searchResults = [];
+            return;
+          }
+          
+          // Lot chưa có → thêm vào giỏ
           const productObj = {
             id: p.tgs_product_id,
             tgs_product_id: p.tgs_product_id,
@@ -800,9 +829,7 @@ function initPosApp() {
             stock_qty: p.stock_qty || 1,
             lot_barcode: p.lot_barcode,
           };
-          this.searchResults = [productObj];
-          this.keyword = p.lot_barcode || barcode;
-          // Auto-add to cart instead of opening modal
+          
           const lotDetail = {
             lot_id: p.lot_id || 0,
             barcode: p.lot_barcode,
@@ -1632,7 +1659,7 @@ function initPosApp() {
         (item) => item.productId === product.id
       );
 
-      // Chặn trùng lot giữa các tab
+      // Chặn trùng lot giữa các tab (chỉ kiểm tra nếu có lotBarcode)
       if (lotBarcode && this.isLotUsedInOtherTabs(lotBarcode, tab.id)) {
         this.showToast(
           "warning",
@@ -1642,12 +1669,10 @@ function initPosApp() {
       }
 
       if (existingIndex !== -1) {
-        // Đã có → tăng số lượng và thêm lot barcode (nếu có)
+        // Đã có sản phẩm → thêm lot barcode (nếu có)
         const existingItem = tab.cart[existingIndex];
-        if (lotBarcode && existingItem.lotBarcodes.includes(lotBarcode)) {
-          this.showToast("warning", "Mã này đã có trong giỏ");
-          return;
-        }
+        
+        // Thêm lot barcode nếu chưa có
         if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {
           existingItem.lotBarcodes.push(lotBarcode);
           // Thêm lot detail nếu có
@@ -1657,8 +1682,13 @@ function initPosApp() {
             }
             existingItem.lotDetails.push(lotDetail);
           }
+          existingItem.qty = existingItem.lotBarcodes.length;
+          
+          // Auto-expand mobile cart khi thêm lot thành công
+          if (this.isMobile && !this.mobileCartExpanded) {
+            this.expandMobileCart();
+          }
         }
-        existingItem.qty = existingItem.lotBarcodes.length;
 
         // Cập nhật tồn kho (nếu có)
         if (product.stockQty !== undefined) {
@@ -1687,11 +1717,11 @@ function initPosApp() {
           stockQty: product.stockQty ?? product.stock_qty ?? 0,
           isTracking: product.isTracking || false,
         });
-      }
-
-      // Auto-expand mobile cart when adding products
-      if (this.isMobile && !this.mobileCartExpanded) {
-        this.expandMobileCart();
+        
+        // Auto-expand mobile cart khi thêm sản phẩm mới
+        if (this.isMobile && !this.mobileCartExpanded) {
+          this.expandMobileCart();
+        }
       }
 
       this.updateChange();
