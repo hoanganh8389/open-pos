@@ -29,47 +29,136 @@ tgs_pos_layout_header('POS Customers', 'customers');
             POS</a>
     </div>
 
-    <div class="bg-white rounded-xl shadow p-4 mb-4 flex flex-col gap-3">
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-            <input id="cus-search" type="text" placeholder="Tìm theo tên hoặc SĐT"
-                class="border rounded-lg px-3 py-2 text-base">
-            <button id="cus-search-btn"
-                class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm text-base">Tìm</button>
-
+    <!-- Search Bar -->
+    <div class="bg-white rounded-xl shadow p-4 mb-4">
+        <div class="flex items-center gap-3 mb-3">
+            <div class="relative flex-1">
+                <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </div>
+                <input type="text" id="cus-search" placeholder="Tìm kiếm theo tên hoặc SĐT..."
+                    class="w-full bg-gray-50 rounded-lg text-sm h-10 pl-10 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400 border border-gray-200">
+            </div>
         </div>
-        <button id="cus-new-btn" class="border rounded-lg px-4 py-2 text-gray-700 text-base">Thêm khách</button>
-        <div id="cus-form" class="hidden border-t pt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input id="cus-name" class="border rounded-lg px-3 py-2" placeholder="Tên khách">
-            <input id="cus-phone" class="border rounded-lg px-3 py-2" placeholder="Điện thoại *">
-            <input id="cus-email" class="border rounded-lg px-3 py-2" placeholder="Email">
-            <input id="cus-address" class="border rounded-lg px-3 py-2" placeholder="Địa chỉ">
-            <input id="cus-note" class="border rounded-lg px-3 py-2 md:col-span-2" placeholder="Ghi chú">
+        <button id="cus-new-btn"
+            class="w-full border border-gray-300 rounded-lg px-4 py-2 text-gray-700 text-sm hover:bg-gray-50">
+            + Thêm khách hàng mới
+        </button>
+
+        <!-- Add Customer Form -->
+        <div id="cus-form" class="hidden border-t mt-3 pt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
+            <input id="cus-name" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Tên khách">
+            <input id="cus-phone" class="border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                placeholder="Điện thoại *">
+            <input id="cus-email" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Email">
+            <input id="cus-address" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Địa chỉ">
+            <input id="cus-note" class="border border-gray-200 rounded-lg px-3 py-2 md:col-span-2 text-sm"
+                placeholder="Ghi chú">
             <div class="md:col-span-2 flex gap-2">
                 <button id="cus-save-btn"
-                    class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm w-full">Lưu</button>
+                    class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm w-full hover:opacity-90">Lưu</button>
                 <button id="cus-cancel-btn"
-                    class="border rounded-lg px-4 py-2 text-gray-700 text-sm w-full">Hủy</button>
+                    class="border border-gray-300 rounded-lg px-4 py-2 text-gray-700 text-sm w-full hover:bg-gray-50">Hủy</button>
             </div>
+        </div>
+
+        <div id="cus-loading" class="text-gray-500 text-sm mt-2 hidden flex items-center gap-2">
+            <div class="spinner"></div>
+            <span>Đang tải...</span>
         </div>
     </div>
 
-    <div class="bg-white rounded-xl shadow overflow-auto">
-        <table class="min-w-full text-sm overflow-x-scroll">
-            <thead class="bg-gray-100">
-                <tr>
-                    <th class="px-3 py-2 text-left whitespace-nowrap">Tên</th>
-                    <th class="px-3 py-2 text-left whitespace-nowrap">SĐT</th>
-                    <th class="px-3 py-2 text-left whitespace-nowrap">Email</th>
-                    <th class="px-3 py-2 text-left whitespace-nowrap">Địa chỉ</th>
-                </tr>
-            </thead>
-            <tbody id="cus-table"></tbody>
-        </table>
-        <div id="cus-empty" class="text-center text-gray-400 py-4 hidden">Không có dữ liệu</div>
+    <!-- Note -->
+    <div class="text-xs text-gray-500 mb-3 text-center">
+        💡 Bấm vào khách hàng để xem lịch sử đơn hàng
+    </div>
+
+    <!-- Customers Grid -->
+    <div id="customer-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Cards will be rendered here -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="cus-empty" class="hidden text-center py-12">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-300 mb-3" fill="none"
+            viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
+        </svg>
+        <p class="text-gray-400">Chưa có khách hàng nào</p>
+    </div>
+</div>
+
+<!-- Customer Orders History Modal -->
+<div id="customer-orders-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
+    <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeCustomerOrders()"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+        <div class="p-6 border-b">
+            <h3 class="text-lg font-bold" id="customer-orders-title">Lịch sử đơn hàng</h3>
+            <p class="text-sm text-gray-500 mt-1" id="customer-orders-subtitle"></p>
+        </div>
+
+        <div id="customer-orders-content" class="p-6 overflow-y-auto flex-1" style="max-height: 70vh;">
+            <!-- Loading -->
+            <div id="customer-orders-loading" class="text-center text-gray-500 py-8">
+                <div class="spinner mx-auto mb-2"></div>
+                <span>Đang tải lịch sử...</span>
+            </div>
+
+            <!-- Orders List -->
+            <div id="customer-orders-list" class="hidden space-y-3">
+                <!-- Will be populated by JavaScript -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="customer-orders-empty" class="hidden text-center py-8 text-gray-400">
+                Chưa có đơn hàng nào
+            </div>
+        </div>
+
+        <div class="p-4 bg-gray-50 border-t">
+            <button onclick="closeCustomerOrders()"
+                class="w-full py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
+                Đóng
+            </button>
+        </div>
     </div>
 </div>
 
 <style>
+    .spinner {
+        width: 20px;
+        height: 20px;
+        border: 2px solid #e5e7eb;
+        border-top-color: #06b6d4;
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    /* Customer Card Styles */
+    .customer-card {
+        transition: all 0.2s ease;
+    }
+
+    .customer-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    }
+
+    .customer-card:active {
+        transform: translateY(0);
+    }
+
     /* Mobile Menu Overlay */
     .mobile-menu-overlay {
         display: none;
@@ -118,52 +207,167 @@ tgs_pos_layout_header('POS Customers', 'customers');
 <script>
     const nonce = '<?php echo esc_js($nonce); ?>';
     const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
-    let results = [];
+    let customers = [];
+    let searchQuery = '';
+    let currentCustomer = null;
 
-    function renderTable() {
-        const tbody = document.getElementById('cus-table');
+    function formatNumber(num) {
+        return Number(num || 0).toLocaleString('vi-VN');
+    }
+
+    function renderCustomers() {
+        const grid = document.getElementById('customer-grid');
         const empty = document.getElementById('cus-empty');
-        tbody.innerHTML = '';
-        if (!results.length) { empty.classList.remove('hidden'); return; }
+        grid.innerHTML = '';
+
+        const filtered = customers.filter(c => {
+            if (!searchQuery) return true;
+            const query = searchQuery.toLowerCase();
+            return (c.name || '').toLowerCase().includes(query) ||
+                (c.phone || '').toLowerCase().includes(query);
+        });
+
+        if (!filtered.length) {
+            empty.classList.remove('hidden');
+            return;
+        }
+
         empty.classList.add('hidden');
-        results.forEach(r => {
-            const tr = document.createElement('tr');
-            tr.className = 'border-b hover:bg-gray-50';
-            tr.innerHTML = `<td class="px-3 py-2 font-medium whitespace-nowrap">${r.name || ''}</td>
-                                <td class="px-3 py-2 whitespace-nowrap">${r.phone || ''}</td>
-                                <td class="px-3 py-2 whitespace-nowrap">${r.email || ''}</td>
-                                <td class="px-3 py-2 whitespace-nowrap">${r.address || ''}</td>`;
-            tbody.appendChild(tr);
+
+        filtered.forEach(c => {
+            const card = document.createElement('div');
+            card.className = 'customer-card bg-white rounded-xl shadow-sm border border-gray-200 p-4 cursor-pointer hover:border-cyan-400';
+            card.onclick = () => viewCustomerOrders(c);
+
+            const points = parseInt(c.loyalty_points || 0);
+            const orderCount = parseInt(c.order_count || 0);
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between mb-3">
+                    <div class="flex-1">
+                        <div class="text-base font-bold text-gray-900 mb-1">${c.name || 'Khách hàng'}</div>
+                        <div class="text-sm text-gray-600">${c.phone || ''}</div>
+                        ${c.email ? `<div class="text-xs text-gray-500 mt-1">${c.email}</div>` : ''}
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-gray-500">Điểm tích lũy</div>
+                        <div class="text-base font-bold text-yellow-600">${formatNumber(points)}</div>
+                    </div>
+                </div>
+                
+                <div class="flex items-center justify-between pt-3 border-t border-gray-100">
+                    <div>
+                        <div class="text-xs text-gray-500">Tổng đơn hàng</div>
+                        <div class="text-sm font-medium text-gray-700">${orderCount} đơn</div>
+                    </div>
+                    <button class="text-xs text-cyan-600 hover:text-cyan-700 font-medium">
+                        Xem tất cả →
+                    </button>
+                </div>
+            `;
+
+            grid.appendChild(card);
         });
     }
 
     function loadAllCustomers() {
+        document.getElementById('cus-loading').classList.remove('hidden');
         const fd = new FormData();
         fd.append('action', 'tgs_pos_search_customer');
-        fd.append('query', ''); // Empty query to get all
+        fd.append('query', '');
         fd.append('nonce', nonce);
-        fd.append('get_all', '1'); // Flag to get all customers
+        fd.append('get_all', '1');
         fetch(ajaxUrl, { method: 'POST', body: fd }).then(r => r.json()).then(data => {
-            results = (data.success && Array.isArray(data.data)) ? data.data : [];
-            renderTable();
-        }).catch(() => { results = []; renderTable(); });
+            document.getElementById('cus-loading').classList.add('hidden');
+            customers = (data.success && Array.isArray(data.data)) ? data.data : [];
+            renderCustomers();
+        }).catch(() => {
+            document.getElementById('cus-loading').classList.add('hidden');
+            customers = [];
+            renderCustomers();
+        });
     }
 
-    function searchCustomers() {
-        const q = document.getElementById('cus-search').value.trim();
-        if (q.length < 2) {
-            // Nếu không có query, load lại tất cả
-            loadAllCustomers();
-            return;
+    function viewCustomerOrders(customer) {
+        currentCustomer = customer;
+        const modal = document.getElementById('customer-orders-modal');
+        modal.classList.remove('hidden');
+
+        // Update modal title
+        document.getElementById('customer-orders-title').textContent = `Lịch sử đơn hàng - ${customer.name || 'Khách hàng'}`;
+        document.getElementById('customer-orders-subtitle').textContent = customer.phone || '';
+
+        // Show loading
+        document.getElementById('customer-orders-loading').classList.remove('hidden');
+        document.getElementById('customer-orders-list').classList.add('hidden');
+        document.getElementById('customer-orders-empty').classList.add('hidden');
+
+        // Parse customer ID (remove 'tgs_' prefix)
+        let customerId = customer.id;
+        if (typeof customerId === 'string' && customerId.startsWith('tgs_')) {
+            customerId = parseInt(customerId.replace('tgs_', ''));
+        } else if (customer.tgs_person_id) {
+            customerId = parseInt(customer.tgs_person_id);
         }
+
+        // Fetch orders
         const fd = new FormData();
-        fd.append('action', 'tgs_pos_search_customer');
-        fd.append('query', q);
+        fd.append('action', 'tgs_pos_get_customer_orders');
+        fd.append('customer_id', customerId);
         fd.append('nonce', nonce);
+
         fetch(ajaxUrl, { method: 'POST', body: fd }).then(r => r.json()).then(data => {
-            results = (data.success && Array.isArray(data.data)) ? data.data : [];
-            renderTable();
-        }).catch(() => { results = []; renderTable(); });
+            console.log('[Customer Orders] Response:', data);
+            document.getElementById('customer-orders-loading').classList.add('hidden');
+
+            if (data.success && data.data && data.data.data && data.data.data.length > 0) {
+                console.log('[Customer Orders] Found orders:', data.data.data.length);
+                renderCustomerOrders(data.data.data);
+            } else {
+                console.log('[Customer Orders] No orders found. Debug:', data.debug || data.data?.debug);
+                document.getElementById('customer-orders-empty').classList.remove('hidden');
+            }
+        }).catch((err) => {
+            document.getElementById('customer-orders-loading').classList.add('hidden');
+            console.error('[Customer Orders] Fetch error:', err);
+            alert('Lỗi kết nối: ' + (err.message || err));
+        });
+    }
+
+    function renderCustomerOrders(orders) {
+        const list = document.getElementById('customer-orders-list');
+        list.innerHTML = '';
+        list.classList.remove('hidden');
+
+        orders.forEach(order => {
+            const orderCard = document.createElement('div');
+            orderCard.className = 'border border-gray-200 rounded-lg p-3 hover:border-cyan-400 transition-colors';
+
+            const isPrinted = order.printed === 1;
+            const statusClass = isPrinted ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
+            const statusText = isPrinted ? 'Đã in' : 'Chưa in';
+
+            orderCard.innerHTML = `
+                <div class="flex items-start justify-between mb-2">
+                    <div>
+                        <div class="text-sm font-bold text-gray-900">${order.code || ''}</div>
+                        <div class="text-xs text-gray-500 mt-1">${order.created_at || ''}</div>
+                    </div>
+                    <span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${statusClass}">${statusText}</span>
+                </div>
+                <div class="flex items-center justify-between">
+                    <div class="text-xs text-gray-500">Tổng tiền</div>
+                    <div class="text-sm font-bold text-cyan-600">${formatNumber(order.total)}</div>
+                </div>
+            `;
+
+            list.appendChild(orderCard);
+        });
+    }
+
+    function closeCustomerOrders() {
+        document.getElementById('customer-orders-modal').classList.add('hidden');
+        currentCustomer = null;
     }
 
     function saveCustomer() {
@@ -178,8 +382,19 @@ tgs_pos_layout_header('POS Customers', 'customers');
         fd.append('email', document.getElementById('cus-email').value);
         fd.append('note', document.getElementById('cus-note').value);
         fetch(ajaxUrl, { method: 'POST', body: fd }).then(r => r.json()).then(data => {
-            if (data.success) { alert('Đã lưu'); loadAllCustomers(); toggleForm(false); }
-            else { alert(data.data?.message || 'Lỗi'); }
+            if (data.success) {
+                alert('Đã lưu');
+                loadAllCustomers();
+                toggleForm(false);
+                // Clear form
+                document.getElementById('cus-name').value = '';
+                document.getElementById('cus-phone').value = '';
+                document.getElementById('cus-email').value = '';
+                document.getElementById('cus-address').value = '';
+                document.getElementById('cus-note').value = '';
+            } else {
+                alert(data.data?.message || 'Lỗi');
+            }
         }).catch(() => alert('Lỗi kết nối'));
     }
 
@@ -187,17 +402,22 @@ tgs_pos_layout_header('POS Customers', 'customers');
         document.getElementById('cus-form').classList.toggle('hidden', !show);
     }
 
-    // Load tất cả khách hàng khi trang mở
-    document.addEventListener('DOMContentLoaded', loadAllCustomers);
+    // Event listeners
+    document.getElementById('cus-search').addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim();
+        renderCustomers();
+    });
 
-    document.getElementById('cus-search-btn').onclick = searchCustomers;
-    document.getElementById('cus-search').onkeydown = (e) => { if (e.key === 'Enter') searchCustomers(); };
     document.getElementById('cus-new-btn').onclick = () => {
         const form = document.getElementById('cus-form');
         form.classList.toggle('hidden');
     };
+
     document.getElementById('cus-cancel-btn').onclick = () => { toggleForm(false); };
     document.getElementById('cus-save-btn').onclick = saveCustomer;
+
+    // Load customers on page load
+    document.addEventListener('DOMContentLoaded', loadAllCustomers);
 
     // Mobile menu functions
     function toggleMobileMenu() {
