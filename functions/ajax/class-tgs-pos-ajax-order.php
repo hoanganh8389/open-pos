@@ -64,6 +64,10 @@ class TGS_POS_Ajax_Order
         // Points redemption handlers
         add_action('wp_ajax_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
         add_action('wp_ajax_nopriv_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
+
+        // Customer orders history
+        add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
+        add_action('wp_ajax_nopriv_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
     }
 
     /**
@@ -551,6 +555,36 @@ class TGS_POS_Ajax_Order
                 }
 
                 if (!$exists) {
+                    // Lấy điểm tích lũy nếu có user_wp_id
+                    $loyalty_points = 0;
+                    if ($person->user_wp_id) {
+                        if (class_exists('User_Wallet_DB')) {
+                            $wallet_db = User_Wallet_DB::get_instance();
+                            $wallet = $wallet_db->get_wallet_by_user($person->user_wp_id);
+                            if ($wallet) {
+                                $loyalty_points = intval($wallet->balance);
+                            }
+                        }
+                    }
+
+                    // Đếm số đơn hàng
+                    $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+                    $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+                    $ledger_table = $wpdb->prefix . 'local_ledger';
+
+                    $order_count = 0;
+                    if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
+                        $order_count = intval($wpdb->get_var($wpdb->prepare(
+                            "SELECT COUNT(*) FROM $ledger_table
+                             WHERE local_ledger_type = %d
+                               AND local_ledger_source = %d
+                               AND local_ledger_person_id = %d",
+                            $type_sale_order,
+                            $source_pos,
+                            $person->local_ledger_person_id
+                        )));
+                    }
+
                     $results[] = [
                         'id' => 'tgs_' . $person->local_ledger_person_id,
                         'name' => $person->local_ledger_person_name ?: 'Khách hàng',
@@ -560,7 +594,9 @@ class TGS_POS_Ajax_Order
                         'is_tgs_customer' => true,
                         'tgs_person_id' => $person->local_ledger_person_id,
                         'user_wp_id' => $person->user_wp_id ?? null,
-                        'user_login' => $person->user_login ?? ''
+                        'user_login' => $person->user_login ?? '',
+                        'loyalty_points' => $loyalty_points,
+                        'order_count' => $order_count
                     ];
                 }
             }
@@ -1682,6 +1718,117 @@ class TGS_POS_Ajax_Order
         } catch (Exception $e) {
             wp_send_json_error(['message' => 'Lỗi lấy điểm: ' . $e->getMessage()]);
         }
+    }
+
+    /**
+     * Lấy lịch sử đơn hàng của khách hàng
+     */
+    public static function get_customer_orders()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+        $customer_id = intval($_POST['customer_id'] ?? 0);
+
+        if ($customer_id <= 0) {
+            wp_send_json_error(['message' => 'ID khách hàng không hợp lệ']);
+        }
+
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
+        }
+
+        // Lấy thông tin khách hàng
+        $customer = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone, user_wp_id
+             FROM $person_table
+             WHERE local_ledger_person_id = %d
+               AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $customer_id
+        ));
+
+        if (!$customer) {
+            wp_send_json_error(['message' => 'Không tìm thấy khách hàng']);
+        }
+
+        // Lấy điểm tích lũy nếu có user_wp_id
+        $loyalty_points = 0;
+        if ($customer->user_wp_id) {
+            if (class_exists('User_Wallet_DB')) {
+                $wallet_db = User_Wallet_DB::get_instance();
+                $wallet = $wallet_db->get_wallet_by_user($customer->user_wp_id);
+                if ($wallet) {
+                    $loyalty_points = intval($wallet->balance);
+                }
+            }
+        }
+
+        // Lấy danh sách đơn hàng
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        // Thử query theo person_id trước
+        $orders = $wpdb->get_results($wpdb->prepare(
+            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, 
+                    l.local_ledger_total_amount, l.created_at, l.local_ledger_person_id,
+                    m.local_ledger_meta_value
+             FROM $ledger_table l
+             LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
+             WHERE l.local_ledger_type = %d
+               AND l.local_ledger_source = %d
+               AND l.local_ledger_person_id = %d
+             ORDER BY l.local_ledger_id DESC
+             LIMIT 50",
+            $type_sale_order,
+            $source_pos,
+            $customer_id
+        ), ARRAY_A);
+
+        // Debug: Log query info
+        error_log('[TGS POS] get_customer_orders - customer_id: ' . $customer_id);
+        error_log('[TGS POS] get_customer_orders - type_sale_order: ' . $type_sale_order);
+        error_log('[TGS POS] get_customer_orders - source_pos: ' . $source_pos);
+        error_log('[TGS POS] get_customer_orders - orders found: ' . count($orders));
+
+        $data = [];
+        foreach ($orders as $order) {
+            $printed = false;
+            if (!empty($order['local_ledger_meta_value'])) {
+                $meta = json_decode($order['local_ledger_meta_value'], true);
+                if (is_array($meta) && !empty($meta['pos_printed'])) {
+                    $printed = true;
+                }
+            }
+
+            $data[] = [
+                'id' => intval($order['local_ledger_id']),
+                'code' => $order['local_ledger_code'],
+                'total' => floatval($order['local_ledger_total_amount']),
+                'created_at' => $order['created_at'],
+                'printed' => $printed ? 1 : 0,
+            ];
+        }
+
+        wp_send_json_success([
+            'data' => $data,
+            'customer' => [
+                'id' => $customer->local_ledger_person_id,
+                'name' => $customer->local_ledger_person_name,
+                'phone' => $customer->local_ledger_person_phone,
+                'loyalty_points' => $loyalty_points,
+                'order_count' => count($data)
+            ],
+            'debug' => [
+                'customer_id' => $customer_id,
+                'type_sale_order' => $type_sale_order,
+                'source_pos' => $source_pos,
+                'query_result_count' => count($orders)
+            ]
+        ]);
     }
 }
 
