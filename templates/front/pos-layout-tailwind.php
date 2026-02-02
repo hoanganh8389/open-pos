@@ -202,9 +202,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                             class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                             placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
                             x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
-                        <!-- Barcode camera scanner button (desktop only) -->
+                        <!-- Barcode camera scanner button -->
                         <button type="button"
-                            class="scanner-desktop-only absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
+                            class="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
                             x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
@@ -223,6 +223,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                     </button>
+
                 </div>
 
                 <!-- Order Tabs -->
