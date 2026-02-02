@@ -9,7 +9,7 @@ if (!defined('ABSPATH'))
     exit;
 ?>
 
-<div id="receipt-content" class="p-6 text-sm font-mono">
+<div id="receipt-content" class="p-6 text-sm">
 
     <!-- 1. Logo -->
     <div class="text-center mb-2">
@@ -99,7 +99,7 @@ if (!defined('ABSPATH'))
                 <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">
                     <div class="mt-1 pl-2 border-l border-gray-300">
                         <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
-                            <div class="text-xs text-gray-500 font-mono">
+                            <div class="text-xs text-gray-500">
                                 <span x-text="lot.barcode"></span>
                                 <span x-show="lot.exp_date" class="ml-1">- HSD: <span
                                         x-text="lot.exp_date"></span></span>
@@ -112,7 +112,7 @@ if (!defined('ABSPATH'))
                     x-if="item.isTracking && (!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
                     <div class="mt-1 pl-2 border-l border-gray-300">
                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
-                            <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
+                            <div class="text-xs text-gray-500" x-text="code"></div>
                         </template>
                     </div>
                 </template>
@@ -137,7 +137,7 @@ if (!defined('ABSPATH'))
                         <div class="mt-1 pl-2 border-l border-purple-300">
                             <template x-for="(lot, idx) in gift.lotDetails"
                                 :key="(lot.barcode || lot.lot_code || idx) + '_gift_' + idx">
-                                <div class="text-xs text-gray-500 font-mono">
+                                <div class="text-xs text-gray-500">
                                     <span x-text="lot.barcode || lot.lot_code"></span>
                                     <span x-show="lot.exp_date" class="ml-1">- HSD: <span
                                             x-text="lot.exp_date"></span></span>
@@ -231,7 +231,7 @@ if (!defined('ABSPATH'))
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 9. VAT Note -->
-    <div class="text-xs text-center font-bold mb-2">
+    <div class="text-xs text-center font-bold mb-2 font-mono">
         GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
     </div>
 
@@ -251,7 +251,7 @@ if (!defined('ABSPATH'))
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 12. Return Policy -->
-    <div class="text-xs text-center mb-3 leading-tight">
+    <div class="text-xs text-center mb-3 leading-tight font-mono">
         VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH
         VỤ KHÁCH HÀNG
     </div>
@@ -259,7 +259,7 @@ if (!defined('ABSPATH'))
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 13. Thank You -->
-    <div class="text-center text-sm font-bold">
+    <div class="text-center text-sm font-bold font-mono">
         Cảm ơn Quý Khách!
     </div>
 

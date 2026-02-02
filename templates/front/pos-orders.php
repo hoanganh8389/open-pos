@@ -89,7 +89,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <span>Đang tải chi tiết...</span>
             </div>
             <!-- Receipt Content - rendered by JavaScript -->
-            <div id="order-detail-body" class="hidden font-mono">
+            <div id="order-detail-body" class="hidden">
                 <!-- Will be populated by renderReceiptContent() -->
             </div>
         </div>
@@ -212,6 +212,20 @@ tgs_pos_layout_header('POS Orders', 'orders');
         return `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${statusClass}">${statusText}</span>`;
     }
 
+    function formatDateTime(dateStr) {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return dateStr;
+        const d = date.getDate().toString().padStart(2, '0');
+        const m = (date.getMonth() + 1).toString().padStart(2, '0');
+        const y = date.getFullYear();
+        const h = date.getHours().toString().padStart(2, '0');
+        const min = date.getMinutes().toString().padStart(2, '0');
+        const sec = date.getSeconds().toString().padStart(2, '0');
+        return `${d}/${m}/${y} ${h}:${min}:${sec}`;
+    }
+
+
     function renderReceiptContent(order) {
         const items = order.items || [];
         const totalItemCount = items.reduce((sum, item) => sum + (parseInt(item.qty) || 0), 0);
@@ -232,7 +246,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             if (item.lot_details && item.lot_details.length > 0) {
                 lotDetailsHtml = `<div class="mt-1 pl-2 border-l border-gray-300">
                     ${item.lot_details.map(lot => `
-                        <div class="text-xs text-gray-500 font-mono">
+                        <div class="text-xs text-gray-500">
                             ${lot.barcode || ''}${lot.exp_date ? ` - HSD: ${lot.exp_date}` : ''}
                         </div>
                     `).join('')}
@@ -240,7 +254,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
                 lotDetailsHtml = `<div class="mt-1 pl-2 border-l border-gray-300">
                     ${item.lot_barcodes.map(code => `
-                        <div class="text-xs text-gray-500 font-mono">${code}</div>
+                        <div class="text-xs text-gray-500">${code}</div>
                     `).join('')}
                 </div>`;
             }
@@ -272,7 +286,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 if (lotDetails && lotDetails.length > 0) {
                     lotDetailsHtml = `<div class="mt-1 pl-2 border-l border-purple-300">
                                 ${lotDetails.map(lot => `
-                                    <div class="text-xs text-gray-500 font-mono">
+                                    <div class="text-xs text-gray-500">
                                         ${lot.barcode || lot.lot_code || ''}${lot.exp_date ? ` - HSD: ${lot.exp_date}` : ''}
                                     </div>
                                 `).join('')}
@@ -368,7 +382,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <div class="text-xs text-center font-bold mb-2">GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT</div>
+                <div class="text-xs text-center font-bold mb-2 font-mono">GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT</div>
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
@@ -378,18 +392,18 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <div class="text-xs mb-2">
                     <span class="font-bold">Số HĐ:</span> ${order.code || ''}
-                    <span class="ml-4" style="float: right;">${order.created_at || ''}</span>
+                    <span class="ml-4" style="float: right;">${formatDateTime(order.created_at)}</span>
                 </div>
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <div class="text-xs text-center mb-3 leading-tight">
+                <div class="text-xs text-center mb-3 leading-tight font-mono">
                     VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
                 </div>
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <div class="text-center text-sm font-bold">Cảm ơn Quý Khách!</div>
+                <div class="text-center text-sm font-bold font-mono">Cảm ơn Quý Khách!</div>
             </div>
         `;
     }
@@ -440,7 +454,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     </div>
                     <div class="text-right">
                         <div class="text-xs text-gray-500 mb-1">Tạo lúc</div>
-                        <div class="text-sm text-gray-700">${o.created_at || ''}</div>
+                        <div class="text-sm text-gray-700">${formatDateTime(o.created_at)}</div>
                     </div>
 
                 </div>
