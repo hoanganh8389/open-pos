@@ -1483,6 +1483,7 @@ class TGS_POS_Ajax_Order
             $cart_total = floatval($_POST['cart_total'] ?? 0);
             $customer_id = intval($_POST['customer_id'] ?? 0);
             $store_id = get_current_blog_id();
+            $include_rewards = isset($_POST['include_rewards']) && $_POST['include_rewards'] === 'true';
 
             // Tính tổng số lượng sản phẩm trong cart
             $total_quantity = 0;
@@ -1519,6 +1520,13 @@ class TGS_POS_Ajax_Order
                 'customer_id' => $customer_id,
                 'cart_items' => $cart_items,
             ];
+
+            // Nếu yêu cầu include_rewards, trả về danh sách quà đổi điểm
+            if ($include_rewards) {
+                $rewards_data = self::get_rewards_for_customer($customer_id, $cart_total, $cart_items);
+                wp_send_json_success(['rewards_data' => $rewards_data]);
+                return;
+            }
 
             // Gọi helper function từ tgs_rule_promotion plugin
             if (function_exists('tgs_get_applicable_promotions')) {
@@ -1829,6 +1837,94 @@ class TGS_POS_Ajax_Order
                 'query_result_count' => count($orders)
             ]
         ]);
+    }
+
+    /**
+     * Lấy danh sách quà đổi điểm cho khách hàng
+     * 
+     * @param int $customer_id ID của khách hàng
+     * @param float $cart_total Tổng giá trị giỏ hàng
+     * @param array $cart_items Danh sách sản phẩm trong giỏ
+     * @return array ['available_rewards' => array, 'customer_points' => int]
+     */
+    private static function get_rewards_for_customer($customer_id, $cart_total, $cart_items)
+    {
+        $result = [
+            'available_rewards' => [],
+            'customer_points' => 0
+        ];
+
+        // Kiểm tra plugin promotion có được kích hoạt không
+        if (!function_exists('tgs_get_active_promotions')) {
+            return $result;
+        }
+
+        // Lấy điểm tích lũy của khách hàng
+        global $wpdb;
+        $customer_points = 0;
+
+        if ($customer_id > 0) {
+            // Query từ bảng local_ledger_person để lấy điểm
+            $person_table = $wpdb->prefix . 'local_ledger_person';
+            $person_data = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_person_loyalty_points FROM {$person_table} WHERE local_ledger_person_id = %d",
+                $customer_id
+            ), ARRAY_A);
+
+            if ($person_data) {
+                $customer_points = intval($person_data['local_ledger_person_loyalty_points'] ?? 0);
+            }
+        }
+
+        $result['customer_points'] = $customer_points;
+
+        // Lấy tất cả promotions đang hoạt động
+        $active_promotions = tgs_get_active_promotions();
+
+        // Lọc ra các promotion loại "points_redemption"
+        $rewards_promotions = array_filter($active_promotions, function ($promo) {
+            return isset($promo['type']) && $promo['type'] === 'points_redemption';
+        });
+
+        // Duyệt qua từng promotion để lấy danh sách quà
+        foreach ($rewards_promotions as $promo) {
+            $rules = $promo['rules'] ?? [];
+            $rewards_json = $rules['rewards'] ?? '[]';
+
+            // Parse JSON rewards
+            try {
+                $rewards = json_decode($rewards_json, true);
+                if (!is_array($rewards)) {
+                    continue;
+                }
+
+                // Thêm từng quà vào danh sách available_rewards
+                foreach ($rewards as $index => $reward) {
+                    $points_required = intval($reward['points'] ?? 0);
+                    $product_id = $reward['product_id'] ?? '';
+                    $product_name = $reward['product_name'] ?? '';
+                    $quantity = intval($reward['quantity'] ?? 1);
+
+                    // Kiểm tra khách hàng có đủ điểm không
+                    $can_redeem = $customer_points >= $points_required;
+
+                    $result['available_rewards'][] = [
+                        'promoId' => $promo['id'],
+                        'index' => $index,
+                        'points' => $points_required,
+                        'product_id' => $product_id,
+                        'product_name' => $product_name,
+                        'quantity' => $quantity,
+                        'canRedeem' => $can_redeem
+                    ];
+                }
+            } catch (Exception $e) {
+                // Skip invalid JSON
+                continue;
+            }
+        }
+
+        return $result;
     }
 }
 
