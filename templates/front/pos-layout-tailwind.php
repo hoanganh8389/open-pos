@@ -239,7 +239,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <button x-show="orderTabs.length > 1" x-on:click.stop="requestCloseTab(tab.id)"
                                 style="width: fit-content"
                                 class="ml-2 w-5 h-5 flex items-center tab-close-btn justify-center rounded-full hover:bg-black hover:bg-opacity-20 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24"
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                                     stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M6 18L18 6M6 6l12 12" />
@@ -287,7 +287,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         </p>
                                         <p class="text-xs"
                                             :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                            Hiện có: <span x-text="product.stock_qty"></span> mã
+                                            Hiện có: <span x-text="product.stock_qty"></span> đơn vị
                                         </p>
                                     </div>
                                 </div>
@@ -451,7 +451,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     </div>
                                                     <div class="text-xs"
                                                         :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                        Hiện có: <span x-text="product.stock_qty"></span> mã
+                                                        Hiện có: <span x-text="product.stock_qty"></span> đơn vị
                                                     </div>
                                                 </div>
                                             </div>
@@ -576,7 +576,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                                 :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                                 Hiện có: <span x-text="item.stockQty"
                                                                     class="font-semibold"></span>
-                                                                mã
+                                                                đơn vị
                                                             </p>
                                                             <span class="text-sm text-gray-400 mb-1">||</span>
                                                             <p class="text-xs text-gray-700 mb-0">
@@ -1140,7 +1140,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
             </div>
 
-            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100">
+            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100" style="max-height: 100%; overflow: auto">
                 <!-- Customer Section -->
                 <div class="py-6 border-b border-gray-100 cart-content-section-inner m-2">
                     <div class="flex items-center gap-2 customer-search-container">
@@ -1281,7 +1281,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     <p class="text-xs mb-0"
                                                         :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                         Hiện có: <span x-text="item.stockQty" class="font-semibold"></span>
-                                                        mã
+                                                        đơn vị
                                                     </p>
                                                     <span class="text-sm text-gray-400 mb-1">||</span>
                                                     <p class="text-xs text-gray-700 mb-0">
@@ -1345,7 +1345,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 </div>
 
                                 <!-- Controls for Tracking Products (lot selection button + lot list) -->
-                                <div class="mt-2">
+                                <div x-show="item.isTracking" class="mt-2">
                                     <p class="text-xs font-semibold text-gray-700 mb-1">Mã định danh:</p>
                                     <div class="space-y-1 max-h-40 overflow-y-auto">
                                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
@@ -1477,7 +1477,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         x-text="productDetail?.barcodeMain"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
-                <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> mã</p>
+                <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> đơn vị</p>
                 <div>
                     <p class="font-semibold">Mã định danh:</p>
                     <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
@@ -2545,7 +2545,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForLot?.barcode_main">||</span>
                             <p class="text-sm text-gray-500 mb-0">Hiện có: <span
-                                    x-text="selectedProductForLot?.stock_qty || 0" class="font-bold"></span> mã</p>
+                                    x-text="selectedProductForLot?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
                     </div>
                 </div>
@@ -2666,7 +2666,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForQty?.barcode_main">||</span>
                             <p class="text-sm text-gray-500 mb-0">Hiện có: <span
-                                    x-text="selectedProductForQty?.stock_qty || 0" class="font-bold"></span> mã</p>
+                                    x-text="selectedProductForQty?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
                     </div>
                 </div>
