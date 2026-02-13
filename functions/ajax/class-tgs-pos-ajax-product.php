@@ -472,12 +472,43 @@ class TGS_POS_Ajax_Product
             wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ'], 403);
         }
 
+        global $wpdb;
+        $product_table = $wpdb->prefix . 'local_product_name';
+
+        // Tính toán danh mục nào có sản phẩm (trực tiếp hoặc qua danh mục con)
+        $categories_with_products = [];
+        if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") === $product_table) {
+            $product_paths = $wpdb->get_col(
+                "SELECT DISTINCT local_product_category_path 
+                 FROM `$product_table` 
+                 WHERE (is_deleted = 0 OR is_deleted IS NULL) 
+                 AND local_product_category_path IS NOT NULL 
+                 AND local_product_category_path != ''"
+            );
+
+            foreach ($product_paths as $product_path) {
+                $individual_paths = explode('|', $product_path);
+                foreach ($individual_paths as $p) {
+                    $p = trim($p);
+                    if (empty($p)) continue;
+                    $categories_with_products[$p] = true;
+                    // Đánh dấu tất cả danh mục cha
+                    $parts = explode('\\', $p);
+                    $current = '';
+                    foreach ($parts as $part) {
+                        $current = $current === '' ? $part : $current . '\\' . $part;
+                        $categories_with_products[$current] = true;
+                    }
+                }
+            }
+        }
+
         // Thử sử dụng TGS_Global_Category_Helper nếu có
         if (class_exists('TGS_Global_Category_Helper')) {
             try {
                 $tree = TGS_Global_Category_Helper::build_category_tree(false);
                 // Chuyển đổi tree sang format phù hợp cho POS
-                $formatted_tree = self::format_category_tree_for_pos($tree);
+                $formatted_tree = self::format_category_tree_for_pos($tree, $categories_with_products);
                 wp_send_json_success($formatted_tree);
                 return;
             } catch (Exception $e) {
@@ -486,12 +517,47 @@ class TGS_POS_Ajax_Product
         }
 
         // Fallback: sử dụng bảng local_product_cat như cũ
-        global $wpdb;
         $cat_table = $wpdb->prefix . 'local_product_cat';
         if ($wpdb->get_var("SHOW TABLES LIKE '$cat_table'") !== $cat_table) {
             wp_send_json_success([]);
         }
         $rows = $wpdb->get_results("SELECT local_product_cat_id AS id, local_product_cat_name AS name, local_cat_parent_id AS parent_id FROM $cat_table WHERE (local_product_cat_status != 0 OR local_product_cat_status IS NULL) ORDER BY local_cat_parent_id ASC, local_product_cat_name ASC", ARRAY_A);
+
+        // Đánh dấu danh mục có sản phẩm cho fallback (dùng cat_id)
+        if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") === $product_table) {
+            $cat_ids_with_products = [];
+            $cat_ids = $wpdb->get_col(
+                "SELECT DISTINCT local_product_cat_id 
+                 FROM `$product_table` 
+                 WHERE (is_deleted = 0 OR is_deleted IS NULL) 
+                 AND local_product_cat_id IS NOT NULL 
+                 AND local_product_cat_id > 0"
+            );
+            foreach ($cat_ids as $cid) {
+                $cat_ids_with_products[intval($cid)] = true;
+            }
+
+            // Đánh dấu danh mục cha (nếu con có sản phẩm)
+            $parent_of = [];
+            foreach ($rows as $row) {
+                $parent_of[intval($row['id'])] = intval($row['parent_id'] ?? 0);
+            }
+            $cats_with_products_subtree = $cat_ids_with_products;
+            foreach ($cat_ids_with_products as $cat_id => $_) {
+                $current_id = $cat_id;
+                while (isset($parent_of[$current_id]) && $parent_of[$current_id] > 0) {
+                    $current_id = $parent_of[$current_id];
+                    if (isset($cats_with_products_subtree[$current_id])) break;
+                    $cats_with_products_subtree[$current_id] = true;
+                }
+            }
+
+            foreach ($rows as &$row) {
+                $row['has_products_in_subtree'] = isset($cats_with_products_subtree[intval($row['id'])]);
+            }
+            unset($row);
+        }
+
         wp_send_json_success($rows);
     }
 
@@ -501,22 +567,35 @@ class TGS_POS_Ajax_Product
      * @param array $tree Cây từ build_category_tree()
      * @return array Cây đã format
      */
-    private static function format_category_tree_for_pos($tree)
+    private static function format_category_tree_for_pos($tree, $categories_with_products = [])
     {
         $result = [];
         foreach ($tree as $node) {
+            $cat_path = $node['path'] ?? '';
+            $has_products = empty($categories_with_products) ? true : isset($categories_with_products[$cat_path]);
+
             $formatted_node = [
                 'id' => intval($node['id']),
                 'code' => $node['code'],
                 'name' => $node['code'], // Sử dụng code làm tên hiển thị
-                'path' => $node['path'],
+                'path' => $cat_path,
                 'is_virtual' => $node['is_virtual'] ?? false,
                 'has_children' => !empty($node['children']),
-                'children' => []
+                'children' => [],
+                'has_products_in_subtree' => $has_products
             ];
 
             if (!empty($node['children'])) {
-                $formatted_node['children'] = self::format_category_tree_for_pos($node['children']);
+                $formatted_node['children'] = self::format_category_tree_for_pos($node['children'], $categories_with_products);
+                // Nếu bất kỳ danh mục con nào có sản phẩm, đánh dấu cha cũng có
+                if (!$has_products) {
+                    foreach ($formatted_node['children'] as $child) {
+                        if (!empty($child['has_products_in_subtree'])) {
+                            $formatted_node['has_products_in_subtree'] = true;
+                            break;
+                        }
+                    }
+                }
             }
 
             $result[] = $formatted_node;

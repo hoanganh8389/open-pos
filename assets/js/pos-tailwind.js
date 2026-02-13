@@ -69,7 +69,7 @@ function initPosApp() {
     productQuickResults: [],
     isSearchingQuickProducts: false,
     productPage: 1,
-    productPageSize: 18,
+    productPageSize: 24,
     allProductsLoaded: false,
     showCategoryModal: false, 
 
@@ -1048,6 +1048,9 @@ function initPosApp() {
         for (const node of nodes) {
           const isAllowed = this.isCategoryAllowed(node.path, depth);
           if (!isAllowed) continue; 
+
+          // Chỉ hiển thị danh mục có sản phẩm (trực tiếp hoặc qua danh mục con)
+          if (node.has_products_in_subtree === false) continue;
           
           const nameMatch = !term || (node.name || node.code || "").toLowerCase().includes(term);
           const hasMatchingChildren = term && node.children && this.hasMatchingDescendant(node.children, term);
@@ -1078,6 +1081,8 @@ function initPosApp() {
     hasMatchingDescendant(nodes, term) {
       if (!nodes) return false;
       for (const node of nodes) {
+        // Bỏ qua danh mục không có sản phẩm
+        if (node.has_products_in_subtree === false) continue;
         if ((node.name || node.code || "").toLowerCase().includes(term)) {
           return true;
         }
