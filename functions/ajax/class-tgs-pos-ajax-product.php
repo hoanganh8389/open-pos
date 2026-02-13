@@ -507,6 +507,26 @@ class TGS_POS_Ajax_Product
                     }
                 }
             }
+
+            // Tính total counts (bao gồm tất cả descendants) bằng cách cộng dồn lên cha
+            $category_total_counts = [];
+            foreach ($category_product_counts as $path => $count) {
+                // Cộng cho chính path này
+                if (!isset($category_total_counts[$path])) {
+                    $category_total_counts[$path] = 0;
+                }
+                $category_total_counts[$path] += $count;
+                // Cộng dồn cho tất cả path cha
+                $parts = explode('\\', $path);
+                $current = '';
+                for ($i = 0; $i < count($parts) - 1; $i++) {
+                    $current = $current === '' ? $parts[$i] : $current . '\\' . $parts[$i];
+                    if (!isset($category_total_counts[$current])) {
+                        $category_total_counts[$current] = 0;
+                    }
+                    $category_total_counts[$current] += $count;
+                }
+            }
         }
 
         // Thử sử dụng TGS_Global_Category_Helper nếu có
@@ -514,7 +534,7 @@ class TGS_POS_Ajax_Product
             try {
                 $tree = TGS_Global_Category_Helper::build_category_tree(false);
                 // Chuyển đổi tree sang format phù hợp cho POS
-                $formatted_tree = self::format_category_tree_for_pos($tree, $categories_with_products, $category_product_counts);
+                $formatted_tree = self::format_category_tree_for_pos($tree, $categories_with_products, $category_product_counts, $category_total_counts);
                 wp_send_json_success($formatted_tree);
                 return;
             } catch (Exception $e) {
@@ -573,7 +593,7 @@ class TGS_POS_Ajax_Product
      * @param array $tree Cây từ build_category_tree()
      * @return array Cây đã format
      */
-    private static function format_category_tree_for_pos($tree, $categories_with_products = [], $category_product_counts = [])
+    private static function format_category_tree_for_pos($tree, $categories_with_products = [], $category_product_counts = [], $category_total_counts = [])
     {
         $result = [];
         foreach ($tree as $node) {
@@ -591,12 +611,12 @@ class TGS_POS_Ajax_Product
                 'children' => [],
                 'has_products_in_subtree' => $has_products,
                 'product_count' => $direct_count, // SP trực tiếp
-                'total_product_count' => $direct_count // SP bao gồm cả con (sẽ cộng dồn bên dưới)
+                'total_product_count' => $direct_count // SP bao gồm cả con cháu (sẽ cộng dồn bên dưới)
             ];
 
             if (!empty($node['children'])) {
-                $formatted_node['children'] = self::format_category_tree_for_pos($node['children'], $categories_with_products, $category_product_counts);
-                // Cộng dồn product count từ children
+                $formatted_node['children'] = self::format_category_tree_for_pos($node['children'], $categories_with_products, $category_product_counts, $category_total_counts);
+                // Cộng dồn total_product_count từ children (bao gồm tất cả cháu chắt)
                 $children_total = 0;
                 foreach ($formatted_node['children'] as $child) {
                     $children_total += ($child['total_product_count'] ?? 0);

@@ -179,7 +179,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Top Bar: Search + Order Tabs -->
             <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5">
 
-                <div class="flex flex-row gap-1.5">
+                <div class="flex flex-row gap-1.5 w-96">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -308,9 +308,8 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
                     <div x-show="keyword.length === 0" class="cate-pc flex gap-4 h-full min-h-[420px]">
-                        <!-- Category list - Collapsible Tree -->
-                        <div
-                            class="w-72 bg-white rounded-xl p-3 cate-col border border-gray-200 flex-shrink-0 overflow-y-auto h-full shadow-sm">
+                        <!-- Category list - Slide Navigation -->
+                        <div class="w-72 bg-white rounded-xl p-3 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col">
                             <div class="flex items-center justify-between mb-3 gap-2">
                                 <h3 class="text-sm font-bold text-gray-800 mb-0 flex items-center gap-1.5">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -336,101 +335,96 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     </svg>
                                 </button>
                             </div>
-                            <div class="space-y-0.5 overflow-y-auto category-tree">
-                                <!-- Tất cả danh mục -->
-                                <div class="cat-item-all px-3 py-2 rounded-lg cursor-pointer flex items-center gap-2 transition-all duration-200"
-                                    :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-500 text-white shadow-sm' : 'hover:bg-gray-50 text-gray-700'"
-                                    x-on:click="loadCategoryProducts(0, '')">
+
+                            <!-- Back button - shown when drilled into children -->
+                            <div x-show="categoryStack.length > 0" class="mb-2">
+                                <button x-on:click="navigateBack()"
+                                    class="cat-slide-back w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 transition-all duration-200">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                                     </svg>
-                                    <span class="text-sm font-medium">Tất cả danh mục</span>
-                                </div>
+                                    <span class="truncate" x-text="'← ' + getBackLabel()"></span>
+                                </button>
+                            </div>
 
-                                <!-- Recursive category tree -->
-                                <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
-                                    <div class="cat-tree-node rounded-lg cursor-pointer transition-all duration-200"
-                                        :class="{
-                                            'cat-depth-0': cat.depth === 0,
-                                            'cat-depth-1 ml-3': cat.depth === 1,
-                                            'cat-depth-2 ml-6': cat.depth === 2,
-                                            'cat-depth-3 ml-9': cat.depth >= 3,
-                                            'cat-active': selectedCategoryPath === cat.path,
-                                            'hover:bg-gray-50': selectedCategoryPath !== cat.path
-                                        }" :style="{ 
-                                            paddingLeft: '10px',
-                                            paddingTop: cat.depth === 0 ? '8px' : '5px',
-                                            paddingBottom: cat.depth === 0 ? '8px' : '5px',
-                                            paddingRight: '8px',
-                                            marginBottom: cat.depth === 0 ? '2px' : '1px'
-                                        }">
-                                        <div class="flex items-center gap-1.5">
-                                            <!-- Expand/Collapse toggle -->
-                                            <button x-show="cat.has_children && cat.children && cat.children.length > 0"
-                                                x-on:click.stop="toggleCategory(cat.path)"
-                                                class="cat-toggle w-5 h-5 flex items-center justify-center rounded-md transition-all duration-200 flex-shrink-0"
-                                                :class="selectedCategoryPath === cat.path ? 'text-white hover:bg-white/20' : (cat.depth === 0 ? 'text-cyan-600 hover:bg-cyan-50' : 'text-gray-400 hover:bg-gray-100')"
-                                                :title="isCategoryExpanded(cat.path) ? 'Thu gọn' : 'Mở rộng'">
-                                                <svg xmlns="http://www.w3.org/2000/svg"
-                                                    class="h-3 w-3 transition-transform duration-300 ease-out"
-                                                    :class="isCategoryExpanded(cat.path) ? 'rotate-90' : ''"
-                                                    fill="currentColor" viewBox="0 0 20 20">
-                                                    <path fill-rule="evenodd"
-                                                        d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
-                                                        clip-rule="evenodd" />
-                                                </svg>
-                                            </button>
-                                            <!-- Spacer for leaf nodes -->
-                                            <span
-                                                x-show="!cat.has_children || !cat.children || cat.children.length === 0"
-                                                class="w-5 flex-shrink-0"></span>
+                            <!-- Slide container -->
+                            <div class="cat-slide-container flex-1 overflow-hidden relative">
+                                <div class="cat-slide-panel overflow-y-auto h-full space-y-0.5"
+                                    :key="slideKey"
+                                    :class="slideDirection === 'left' ? 'cat-slide-enter-left' : 'cat-slide-enter-right'">
 
-                                            <!-- SVG Category icon -->
-                                            <template x-if="cat.has_children && cat.children && cat.children.length > 0">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0 transition-colors"
-                                                    :class="selectedCategoryPath === cat.path ? 'text-white' : (cat.depth === 0 ? 'text-cyan-500' : 'text-gray-400')"
-                                                    fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                                </svg>
-                                            </template>
-                                            <template x-if="!cat.has_children || !cat.children || cat.children.length === 0">
-                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0 transition-colors"
-                                                    :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-gray-400'"
-                                                    fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
-                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                                                </svg>
-                                            </template>
-
-                                            <!-- Category name - click to load products -->
-                                            <span class="flex-grow truncate transition-colors" :class="{
-                                                    'text-sm font-semibold': cat.depth === 0,
-                                                    'text-sm font-medium': cat.depth === 1,
-                                                    'text-xs': cat.depth >= 2,
-                                                    'italic opacity-60': cat.is_virtual,
-                                                    'text-white font-bold': selectedCategoryPath === cat.path,
-                                                    'text-gray-800': selectedCategoryPath !== cat.path && cat.depth === 0,
-                                                    'text-gray-700': selectedCategoryPath !== cat.path && cat.depth === 1,
-                                                    'text-gray-600': selectedCategoryPath !== cat.path && cat.depth >= 2
-                                                }" x-on:click.stop="loadCategoryProducts(cat.id, cat.path)"
-                                                x-text="cat.name || cat.code">
-                                            </span>
-
-                                            <!-- Product count badge -->
-                                            <span x-show="cat.total_product_count > 0"
-                                                class="cat-badge flex-shrink-0 text-xs leading-none rounded-full px-1.5 py-0.5 font-medium transition-colors"
-                                                :class="selectedCategoryPath === cat.path ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-500'"
-                                                x-text="cat.total_product_count">
-                                            </span>
-                                        </div>
+                                    <!-- "Tất cả danh mục" - chỉ hiện ở root -->
+                                    <div x-show="categoryStack.length === 0"
+                                        class="cat-slide-item px-3 py-2 rounded-lg cursor-pointer flex items-center gap-2 transition-all duration-200"
+                                        :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'cat-active' : 'hover:bg-gray-50 text-gray-700'"
+                                        x-on:click="categoryStack = []; loadCategoryProducts(0, '')">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+                                        </svg>
+                                        <span class="text-sm font-medium flex-grow">Tất cả danh mục</span>
                                     </div>
-                                </template>
+
+                                    <!-- Category items for current level -->
+                                    <template x-for="cat in getCurrentSlideCategories()" :key="cat.path || cat.id">
+                                        <div class="cat-slide-item rounded-lg cursor-pointer transition-all duration-200 px-3 py-2"
+                                            :class="{
+                                                'cat-active': selectedCategoryPath === cat.path,
+                                                'hover:bg-gray-50': selectedCategoryPath !== cat.path
+                                            }"
+                                            x-on:click="navigateToChildren(cat)">
+                                            <div class="flex items-center gap-2">
+                                                <!-- Category icon -->
+                                                <template x-if="cat.children && cat.children.length > 0">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0 transition-colors"
+                                                        :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-cyan-500'"
+                                                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                                    </svg>
+                                                </template>
+                                                <template x-if="!cat.children || cat.children.length === 0">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0 transition-colors"
+                                                        :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-gray-400'"
+                                                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                                                    </svg>
+                                                </template>
+
+                                                <!-- Category name -->
+                                                <span class="flex-grow truncate text-sm font-medium transition-colors"
+                                                    :class="{
+                                                        'text-white font-bold': selectedCategoryPath === cat.path,
+                                                        'text-gray-800': selectedCategoryPath !== cat.path
+                                                    }"
+                                                    x-text="cat.name || cat.code">
+                                                </span>
+
+                                                <!-- Product count badge -->
+                                                <span x-show="cat.total_product_count > 0"
+                                                    class="cat-badge flex-shrink-0 text-xs leading-none rounded-full px-1.5 py-0.5 font-medium transition-colors"
+                                                    :class="selectedCategoryPath === cat.path ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-500'"
+                                                    x-text="cat.total_product_count">
+                                                </span>
+
+                                                <!-- Arrow indicator if has children -->
+                                                <svg x-show="cat.children && cat.children.length > 0"
+                                                    xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 flex-shrink-0 transition-colors"
+                                                    :class="selectedCategoryPath === cat.path ? 'text-white/70' : 'text-gray-300'"
+                                                    fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
                             </div>
                         </div>
                         <!-- Products by category -->
                         <div class="flex-1 bg-white rounded-lg p-4 border border-gray-200 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-2 gap-2">
-                                <div class="flex items-center gap-2">
-                                    <h3 class="text-sm font-semibold text-gray-700 mb-0">Sản phẩm</h3>
+                                <div class="flex items-center gap-2 flex-1 min-w-0">
+                                    <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words" 
+                                        x-text="getProductHeading()" 
+                                        :title="getProductHeading()">Sản phẩm</h3>
                                     <div x-show="isLoadingCategoryProducts || isSearchingQuickProducts" class="spinner">
                                     </div>
                                 </div>

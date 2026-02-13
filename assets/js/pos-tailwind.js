@@ -914,6 +914,12 @@ function initPosApp() {
     expandedCategories: {},
     // Danh mục đang chọn (lưu path thay vì id)
     selectedCategoryPath: '',
+    // Slide navigation stack: [{parentPath, parentName, categories}]
+    categoryStack: [],
+    // Hướng slide animation: 'left' khi đi sâu, 'right' khi back
+    slideDirection: 'left',
+    // Key để force re-render khi slide
+    slideKey: 0,
 
     loadCategories() {
       this.isLoadingCategories = true;
@@ -1136,6 +1142,90 @@ function initPosApp() {
       this.loadCategoryProducts(catId, catPath);
       this.showCategoryModal = false;
       this.categorySearch = "";
+    },
+
+    /**
+     * Lấy danh sách danh mục hiện tại hiển thị trên slide (desktop)
+     * Nếu stack rỗng => root categories, ngược lại lấy từ stack top
+     */
+    getCurrentSlideCategories() {
+      const term = (this.categorySearch || '').toLowerCase();
+      let cats;
+      if (this.categoryStack.length === 0) {
+        // Root level - lọc theo has_products_in_subtree
+        cats = (this.categoryTree || []).filter(c => {
+          if (c.has_products_in_subtree === false) return false;
+          return this.isCategoryAllowed(c.path, 0);
+        });
+      } else {
+        cats = this.categoryStack[this.categoryStack.length - 1].categories || [];
+      }
+      // Filter by search term
+      if (term) {
+        cats = cats.filter(c => (c.name || c.code || '').toLowerCase().includes(term));
+      }
+      return cats;
+    },
+
+    /**
+     * Click vào một danh mục cha => slide sang children
+     */
+    navigateToChildren(cat) {
+      // Load products cho danh mục này
+      this.loadCategoryProducts(cat.id, cat.path);
+      
+      // Nếu có children thì slide sang
+      const children = (cat.children || []).filter(c => {
+        if (c.has_products_in_subtree === false) return false;
+        return this.isCategoryAllowed(c.path, this.categoryStack.length + 1);
+      });
+      if (children.length > 0) {
+        this.slideDirection = 'left';
+        this.slideKey++;
+        this.categoryStack.push({
+          parentPath: cat.path,
+          parentName: cat.name || cat.code,
+          parentId: cat.id,
+          categories: children
+        });
+      }
+    },
+
+    /**
+     * Nút back => slide về mục cha gần nhất
+     */
+    navigateBack() {
+      if (this.categoryStack.length === 0) return;
+      this.slideDirection = 'right';
+      this.slideKey++;
+      this.categoryStack.pop();
+      
+      // Load products cho level cha
+      if (this.categoryStack.length > 0) {
+        const parent = this.categoryStack[this.categoryStack.length - 1];
+        this.loadCategoryProducts(parent.parentId, parent.parentPath);
+      } else {
+        // Quay về root => load tất cả
+        this.loadCategoryProducts(0, '');
+      }
+    },
+
+    /**
+     * Lấy tên heading cho cột sản phẩm (dynamic)
+     */
+    getProductHeading() {
+      if (this.selectedCategoryPath) {
+        return this.getCategoryName(this.selectedCategoryPath);
+      }
+      return 'Tất cả sản phẩm';
+    },
+
+    /**
+     * Lấy breadcrumb text cho nút back
+     */
+    getBackLabel() {
+      if (this.categoryStack.length === 0) return 'Tất cả danh mục';
+      return this.categoryStack[this.categoryStack.length - 1].parentName;
     },
 
     /**
