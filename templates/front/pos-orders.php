@@ -522,25 +522,53 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <html>
                 <head>
                     <title>${currentOrderDetail.code || 'Hóa đơn'}</title>
-                    <link href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css'); ?>" rel="stylesheet">
                     <link href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>" rel="stylesheet">
                     <style>
-                        body { 
-                            padding: 15px; 
-                            font-size: 12px;
-                            max-width: 80mm;
-                            margin: 0 auto;
+                        @page {
+                            size: 80mm auto;
+                            margin: 5mm 0;
                         }
+                        
+                        html, body {
+                            margin: 0;
+                            padding: 5mm;
+                            font-family: Arial, sans-serif;
+                            font-size: 12px;
+                            background: white;
+                        }
+                        html {
+                            display: flex;
+                            margin: 0 auto;
+                            justify-content: center;
+                            width: 100%;
+                        }
+                        body {
+                            width: 80mm;
+                        }
+                        
+                        * {
+                            box-sizing: border-box;
+                        }
+                        
+                        /* Layout classes */
                         .flex { display: flex; }
                         .justify-between { justify-content: space-between; }
                         .text-center { text-align: center; }
                         .text-right { text-align: right; }
+                        .text-left { text-align: left; }
+                        
+                        /* Typography */
                         .text-xs { font-size: 10px; }
                         .text-sm { font-size: 12px; }
                         .text-base { font-size: 14px; }
+                        .text-lg { font-size: 16px; }
+                        .text-xl { font-size: 18px; }
                         .font-bold { font-weight: bold; }
                         .font-medium { font-weight: 500; }
                         .uppercase { text-transform: uppercase; }
+                        .leading-tight { line-height: 1.25; }
+                        
+                        /* Spacing */
                         .mb-0 { margin-bottom: 0; }
                         .mb-1 { margin-bottom: 4px; }
                         .mb-2 { margin-bottom: 8px; }
@@ -550,29 +578,47 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         .mt-1 { margin-top: 4px; }
                         .ml-4 { margin-left: 16px; }
                         .pl-2 { padding-left: 8px; }
+                        .mx-auto { margin-left: auto; margin-right: auto; }
+                        
+                        /* Width */
                         .w-1\\/3 { width: 33.333%; }
+                        
+                        /* Spacing utilities */
                         .space-y-2 > * + * { margin-top: 8px; }
+                        
+                        /* Borders */
+                        hr { 
+                            border: none; 
+                            border-top: 1px dashed #000; 
+                            margin: 8px 0; 
+                        }
                         .border-dashed { border-style: dashed; }
                         .border-double { border-style: double; }
-                        .border-gray-400 { border-color: #9ca3af; }
-                        .border-gray-600 { border-color: #4b5556; }
-                        .border-gray-300 { border-color: #d1d5db; }
-                        .border-l { border-left-width: 1px; border-left-style: solid; }
-                        .text-gray-500 { color: #6b7280; }
-                        .text-gray-600 { color: #4b5556; }
-                        .leading-tight { line-height: 1.25; }
-                        .mx-auto { margin-left: auto; margin-right: auto; }
+                        .border-l { border-left: 1px solid #000; }
+                        
+                        /* Images */
+                        img { 
+                            max-width: 100%; 
+                            height: auto; 
+                            display: block;
+                        }
                         .h-12 { height: 48px; }
-                        hr { border: none; border-top: 1px dashed #9ca3af; margin: 8px 0; }
-                        img { max-width: 100%; height: auto; }
+                        
                         @media print { 
-                            body { padding: 0; margin: 0; }
-                            @page { margin: 5mm; }
+                            html, body { 
+                                padding: 0; 
+                                margin: 0; 
+                            }
+                            @page { 
+                                margin: 5mm 0; 
+                            }
                         }
                     </style>
                 </head>
                 <body>
-                    ${printContent}
+                    <div id="order-detail-body">
+                        ${printContent}
+                    </div>
                 </body>
                 </html>
             `);
