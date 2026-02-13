@@ -475,11 +475,12 @@ class TGS_POS_Ajax_Product
         global $wpdb;
         $product_table = $wpdb->prefix . 'local_product_name';
 
-        // Tính toán danh mục nào có sản phẩm (trực tiếp hoặc qua danh mục con)
+        // Tính toán danh mục nào có sản phẩm + đếm số lượng SP mỗi danh mục
         $categories_with_products = [];
+        $category_product_counts = []; // Đếm SP trực tiếp cho mỗi category path
         if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") === $product_table) {
             $product_paths = $wpdb->get_col(
-                "SELECT DISTINCT local_product_category_path 
+                "SELECT local_product_category_path 
                  FROM `$product_table` 
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) 
                  AND local_product_category_path IS NOT NULL 
@@ -492,6 +493,11 @@ class TGS_POS_Ajax_Product
                     $p = trim($p);
                     if (empty($p)) continue;
                     $categories_with_products[$p] = true;
+                    // Đếm SP trực tiếp cho path này
+                    if (!isset($category_product_counts[$p])) {
+                        $category_product_counts[$p] = 0;
+                    }
+                    $category_product_counts[$p]++;
                     // Đánh dấu tất cả danh mục cha
                     $parts = explode('\\', $p);
                     $current = '';
@@ -508,7 +514,7 @@ class TGS_POS_Ajax_Product
             try {
                 $tree = TGS_Global_Category_Helper::build_category_tree(false);
                 // Chuyển đổi tree sang format phù hợp cho POS
-                $formatted_tree = self::format_category_tree_for_pos($tree, $categories_with_products);
+                $formatted_tree = self::format_category_tree_for_pos($tree, $categories_with_products, $category_product_counts);
                 wp_send_json_success($formatted_tree);
                 return;
             } catch (Exception $e) {
@@ -567,12 +573,13 @@ class TGS_POS_Ajax_Product
      * @param array $tree Cây từ build_category_tree()
      * @return array Cây đã format
      */
-    private static function format_category_tree_for_pos($tree, $categories_with_products = [])
+    private static function format_category_tree_for_pos($tree, $categories_with_products = [], $category_product_counts = [])
     {
         $result = [];
         foreach ($tree as $node) {
             $cat_path = $node['path'] ?? '';
             $has_products = empty($categories_with_products) ? true : isset($categories_with_products[$cat_path]);
+            $direct_count = $category_product_counts[$cat_path] ?? 0;
 
             $formatted_node = [
                 'id' => intval($node['id']),
@@ -582,20 +589,22 @@ class TGS_POS_Ajax_Product
                 'is_virtual' => $node['is_virtual'] ?? false,
                 'has_children' => !empty($node['children']),
                 'children' => [],
-                'has_products_in_subtree' => $has_products
+                'has_products_in_subtree' => $has_products,
+                'product_count' => $direct_count, // SP trực tiếp
+                'total_product_count' => $direct_count // SP bao gồm cả con (sẽ cộng dồn bên dưới)
             ];
 
             if (!empty($node['children'])) {
-                $formatted_node['children'] = self::format_category_tree_for_pos($node['children'], $categories_with_products);
-                // Nếu bất kỳ danh mục con nào có sản phẩm, đánh dấu cha cũng có
-                if (!$has_products) {
-                    foreach ($formatted_node['children'] as $child) {
-                        if (!empty($child['has_products_in_subtree'])) {
-                            $formatted_node['has_products_in_subtree'] = true;
-                            break;
-                        }
+                $formatted_node['children'] = self::format_category_tree_for_pos($node['children'], $categories_with_products, $category_product_counts);
+                // Cộng dồn product count từ children
+                $children_total = 0;
+                foreach ($formatted_node['children'] as $child) {
+                    $children_total += ($child['total_product_count'] ?? 0);
+                    if (!$has_products && !empty($child['has_products_in_subtree'])) {
+                        $formatted_node['has_products_in_subtree'] = true;
                     }
                 }
+                $formatted_node['total_product_count'] = $direct_count + $children_total;
             }
 
             $result[] = $formatted_node;
