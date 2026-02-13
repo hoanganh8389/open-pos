@@ -9,7 +9,7 @@ if (!defined('ABSPATH'))
     exit;
 ?>
 
-<div id="receipt-content" class="p-6 text-sm font-mono">
+<div id="receipt-content" class="p-6 text-sm">
 
     <!-- 1. Logo -->
     <div class="text-center mb-2">
@@ -99,7 +99,7 @@ if (!defined('ABSPATH'))
                 <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">
                     <div class="mt-1 pl-2 border-l border-gray-300">
                         <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
-                            <div class="text-xs text-gray-500 font-mono">
+                            <div class="text-xs text-gray-500">
                                 <span x-text="lot.barcode"></span>
                                 <span x-show="lot.exp_date" class="ml-1">- HSD: <span
                                         x-text="lot.exp_date"></span></span>
@@ -112,13 +112,43 @@ if (!defined('ABSPATH'))
                     x-if="item.isTracking && (!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
                     <div class="mt-1 pl-2 border-l border-gray-300">
                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
-                            <div class="text-xs text-gray-500 font-mono" x-text="code"></div>
+                            <div class="text-xs text-gray-500" x-text="code"></div>
                         </template>
                     </div>
                 </template>
             </div>
         </template>
     </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
+    <!-- Gift Products -->
+    <template x-if="getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
+        <div class="text-xs mb-2">
+            <div class="font-bold mb-1">Quà tặng kèm:</div>
+            <template x-for="gift in getReceiptGiftProducts()" :key="gift.productId + '_' + gift.promoId">
+                <div>
+                    <div class="flex justify-between">
+                        <span x-text="gift.productName + ' x' + gift.quantity"></span>
+                        <span class="text-purple-600">Tặng</span>
+                    </div>
+                    <!-- Lot Details for Tracking Gift Products -->
+                    <template x-if="gift.isTracking && gift.lotDetails && gift.lotDetails.length > 0">
+                        <div class="mt-1 pl-2 border-l border-purple-300">
+                            <template x-for="(lot, idx) in gift.lotDetails"
+                                :key="(lot.barcode || lot.lot_code || idx) + '_gift_' + idx">
+                                <div class="text-xs text-gray-500">
+                                    <span x-text="lot.barcode || lot.lot_code"></span>
+                                    <span x-show="lot.exp_date" class="ml-1">- HSD: <span
+                                            x-text="lot.exp_date"></span></span>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </template>
+        </div>
+    </template>
 
     <hr class="border-dashed border-gray-400 my-2">
 
@@ -133,20 +163,24 @@ if (!defined('ABSPATH'))
         <div class="font-bold">Phương thức thanh toán:</div>
         <div class="flex justify-between">
             <span x-text="getPaymentMethodText()"></span>
-            <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+            <span x-text="formatNumber(getReceiptTotalPrice())"></span>
         </div>
     </div>
 
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- Applied Promotions (Discount only, not loyalty points) -->
-    <template x-if="getReceiptPromotions() && getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0).length > 0">
+    <template
+        x-if="getReceiptPromotions() && getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0).length > 0">
         <div class="text-xs mb-2">
             <div class="font-bold mb-1">Khuyến mãi đã áp dụng:</div>
-            <template x-for="promo in getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0)" :key="promo.id">
+            <template
+                x-for="promo in getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0)"
+                :key="promo.id">
                 <div class="flex justify-between">
                     <span x-text="promo.name"></span>
-                    <span class="text-green-600">-<span x-text="formatNumber(promo.calculated_result?.discount_amount || promo.discount_amount || 0)"></span></span>
+                    <span class="text-green-600">-<span
+                            x-text="formatNumber(promo.calculated_result?.discount_amount || promo.discount_amount || 0)"></span></span>
                 </div>
             </template>
         </div>
@@ -163,33 +197,13 @@ if (!defined('ABSPATH'))
         <div class="text-xs mb-2 p-2 border border-dashed border-orange-400 bg-orange-50 rounded">
             <div class="flex justify-between items-center">
                 <span class="font-bold text-orange-700">Điểm đã dùng:</span>
-                <span class="font-bold text-orange-600">-<span x-text="formatNumber(getReceiptPointsUsed())"></span> điểm</span>
+                <span class="font-bold text-orange-600">-<span x-text="formatNumber(getReceiptPointsUsed())"></span>
+                    điểm</span>
             </div>
         </div>
     </template>
 
-    <!-- Loyalty Points Earned -->
-    <template x-if="getReceiptLoyaltyPoints() > 0">
-        <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
-            <div class="flex justify-between items-center">
-                <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
-                <span class="font-bold text-yellow-600">+<span x-text="formatNumber(getReceiptLoyaltyPoints())"></span> điểm</span>
-            </div>
-        </div>
-    </template>
-
-    <!-- Gift Products -->
-    <template x-if="getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
-        <div class="text-xs mb-2">
-            <div class="font-bold mb-1">Quà tặng kèm:</div>
-            <template x-for="gift in getReceiptGiftProducts()" :key="gift.productId + '_' + gift.promoId">
-                <div class="flex justify-between">
-                    <span x-text="gift.productName + ' x' + gift.quantity"></span>
-                    <span class="text-purple-600">Tặng</span>
-                </div>
-            </template>
-        </div>
-    </template>
+    <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 8. Total -->
     <div class="flex justify-between text-sm font-bold mb-1">
@@ -203,10 +217,21 @@ if (!defined('ABSPATH'))
         <span x-text="formatNumber(getReceiptChange() > 0 ? getReceiptChange() : 0)"></span>
     </div>
 
+    <!-- Loyalty Points Earned -->
+    <template x-if="getReceiptLoyaltyPoints() > 0">
+        <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
+            <div class="flex justify-between items-center">
+                <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
+                <span class="font-bold text-yellow-600">+<span x-text="formatNumber(getReceiptLoyaltyPoints())"></span>
+                    điểm</span>
+            </div>
+        </div>
+    </template>
+
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 9. VAT Note -->
-    <div class="text-xs text-center font-bold mb-2">
+    <div class="text-xs text-center font-bold mb-2 font-mono">
         GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
     </div>
 
@@ -226,7 +251,7 @@ if (!defined('ABSPATH'))
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 12. Return Policy -->
-    <div class="text-xs text-center mb-3 leading-tight">
+    <div class="text-xs text-center mb-3 leading-tight font-mono">
         VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH
         VỤ KHÁCH HÀNG
     </div>
@@ -234,7 +259,7 @@ if (!defined('ABSPATH'))
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 13. Thank You -->
-    <div class="text-center text-sm font-bold">
+    <div class="text-center text-sm font-bold font-mono">
         Cảm ơn Quý Khách!
     </div>
 

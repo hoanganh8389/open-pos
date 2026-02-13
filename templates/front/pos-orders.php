@@ -29,54 +29,56 @@ tgs_pos_layout_header('POS Orders', 'orders');
             POS</a>
     </div>
 
-    <div class="bg-white rounded-xl shadow p-4 mb-4 flex items-center gap-3 justify-between">
-        <button id="order-refresh"
-            class="flex items-center gap-1 justify-between pos-accent-bg text-white rounded-lg px-3 py-2 text-sm"> <svg
-                fill="#fff" version="1.1" id="Capa_1" class="w-2 h-2" xmlns="http://www.w3.org/2000/svg"
-                xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229" xml:space="preserve">
-                <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
-                <g id="SVGRepo_tracerCarrier" stroke-linecap="round" stroke-linejoin="round"></g>
-                <g id="SVGRepo_iconCarrier">
-                    <g>
-                        <path
-                            d="M405.958,81.303c-15.021-17.78-32.731-33.265-52.6-45.852C316.754,12.259,274.402,0,230.884,0 C169.685,0,112.149,23.832,68.875,67.106C25.601,110.38,1.769,167.916,1.769,229.114S25.601,347.85,68.875,391.123 c43.274,43.273,100.81,67.105,162.009,67.105c47.021,0,92.212-14.145,130.688-40.906c37.567-26.131,66.195-62.395,82.788-104.87 l-52.094-20.351c-26.149,66.943-89.498,110.199-161.384,110.199c-95.496,0-173.188-77.691-173.188-173.188 S135.387,55.925,230.883,55.925c48.337,0,93.034,19.639,125.137,53.303l-60.872,34.043l79.391,47.296l79.392,47.299l1.263-92.403 l1.267-92.403L405.958,81.303z">
-                        </path>
-                    </g>
-                </g>
-            </svg>Tải danh sách</button>
-        <div class="flex items-center gap-2 text-sm">
-            <span>Lọc:</span>
-            <select id="order-filter" class="border rounded px-2 py-1 text-sm">
+    <!-- Search Bar -->
+    <div class="bg-white rounded-xl shadow p-4 mb-4">
+        <div class="flex items-center gap-3">
+            <div class="relative flex-1">
+                <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                </div>
+                <input type="text" id="order-search" placeholder="Tìm kiếm theo mã hóa đơn..."
+                    class="w-full bg-gray-50 rounded-lg text-sm h-10 pl-10 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400 border border-gray-200">
+            </div>
+            <select id="order-filter"
+                class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
                 <option value="all">Tất cả</option>
                 <option value="printed">Đã in</option>
                 <option value="unprinted">Chưa in</option>
             </select>
         </div>
-        <div id="order-loading" class="text-gray-500 hidden">Đang tải...</div>
-    </div>
-
-    <!-- Scrollable table wrapper -->
-    <div class="bg-white rounded-xl shadow overflow-hidden">
-        <div class="overflow-x-auto orders-table-wrapper">
-            <table class="min-w-full text-sm">
-                <thead class="bg-gray-100">
-                    <tr>
-                        <th class="px-3 py-2 text-left whitespace-nowrap">Mã HĐ</th>
-                        <th class="px-3 py-2 text-center whitespace-nowrap">Trạng thái</th>
-                        <th class="px-3 py-2 text-right whitespace-nowrap">Tổng tiền</th>
-                        <th class="px-3 py-2 text-left whitespace-nowrap">Tạo lúc</th>
-                        <th class="px-3 py-2 text-center whitespace-nowrap">Thao tác</th>
-                    </tr>
-                </thead>
-                <tbody id="order-table"></tbody>
-            </table>
+        <div id="order-loading" class="text-gray-500 text-sm mt-2 hidden flex items-center gap-2">
+            <div class="spinner"></div>
+            <span>Đang tải...</span>
         </div>
-        <div id="order-empty" class="text-center text-gray-400 py-4 hidden">Chưa có đơn nào</div>
+    </div>
+
+    <!-- Note -->
+    <div class="text-xs text-gray-500 mb-3 text-center">
+        💡 Bấm vào hóa đơn để xem chi tiết
+    </div>
+
+    <!-- Orders Grid -->
+    <div id="order-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <!-- Cards will be rendered here -->
+    </div>
+
+    <!-- Empty State -->
+    <div id="order-empty" class="hidden text-center py-12">
+        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mx-auto text-gray-300 mb-3" fill="none"
+            viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+        </svg>
+        <p class="text-gray-400">Chưa có đơn hàng nào</p>
     </div>
 </div>
 </div>
 
-<!-- Order Detail Modal - No Alpine.js, using JavaScript rendering -->
+<!-- Order Detail Modal -->
 <div id="order-detail-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
     <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeOrderDetail()"></div>
     <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
@@ -87,7 +89,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <span>Đang tải chi tiết...</span>
             </div>
             <!-- Receipt Content - rendered by JavaScript -->
-            <div id="order-detail-body" class="hidden font-mono">
+            <div id="order-detail-body" class="hidden">
                 <!-- Will be populated by renderReceiptContent() -->
             </div>
         </div>
@@ -106,17 +108,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
 </div>
 
 <style>
-    @media (max-width: 1024px) {
-        .orders-table-wrapper {
-            overflow-x: auto;
-            -webkit-overflow-scrolling: touch;
-        }
-
-        .orders-table-wrapper table {
-            min-width: 600px;
-        }
-    }
-
     .spinner {
         width: 20px;
         height: 20px;
@@ -130,6 +121,20 @@ tgs_pos_layout_header('POS Orders', 'orders');
         to {
             transform: rotate(360deg);
         }
+    }
+
+    /* Order Card Styles */
+    .order-card {
+        transition: all 0.2s ease;
+    }
+
+    .order-card:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1);
+    }
+
+    .order-card:active {
+        transform: translateY(0);
     }
 
     /* Mobile Menu Overlay */
@@ -188,6 +193,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
     };
     let orders = [];
     let filter = 'all';
+    let searchQuery = '';
     let currentOrderDetail = null;
 
     function formatNumber(num) {
@@ -199,10 +205,30 @@ tgs_pos_layout_header('POS Orders', 'orders');
         return methods[method] || 'Tiền mặt';
     }
 
+    function getStatusBadge(order) {
+        const isPrinted = order.printed === 1;
+        const statusClass = isPrinted ? 'bg-green-100 text-green-700' : 'bg-gray-100 text-gray-600';
+        const statusText = isPrinted ? 'Đã in' : 'Chưa in';
+        return `<span class="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${statusClass}">${statusText}</span>`;
+    }
+
+    function formatDateTime(dateStr) {
+        if (!dateStr) return '';
+        const date = new Date(dateStr);
+        if (isNaN(date.getTime())) return dateStr;
+        const d = date.getDate().toString().padStart(2, '0');
+        const m = (date.getMonth() + 1).toString().padStart(2, '0');
+        const y = date.getFullYear();
+        const h = date.getHours().toString().padStart(2, '0');
+        const min = date.getMinutes().toString().padStart(2, '0');
+        const sec = date.getSeconds().toString().padStart(2, '0');
+        return `${d}/${m}/${y} ${h}:${min}:${sec}`;
+    }
+
+
     function renderReceiptContent(order) {
         const items = order.items || [];
         const totalItemCount = items.reduce((sum, item) => sum + (parseInt(item.qty) || 0), 0);
-        // Tính tổng tiền: price đã bao gồm thuế
         const totalAmount = items.reduce((sum, item) => {
             const qty = parseInt(item.qty) || 0;
             const price = parseFloat(item.price) || 0;
@@ -211,16 +237,16 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
         let itemsHtml = items.map(item => {
             const qty = parseInt(item.qty) || 0;
-            const price = parseFloat(item.price) || 0; // Giá sau thuế
-            const priceBeforeTax = parseFloat(item.price_before_tax || item.priceBeforeTax || price); // Giá trước thuế
+            const price = parseFloat(item.price) || 0;
+            const priceBeforeTax = parseFloat(item.price_before_tax || item.priceBeforeTax || price);
             const tax = parseFloat(item.tax) || 0;
-            const lineTotal = qty * price; // Thành tiền = qty × price (đã bao gồm thuế)
+            const lineTotal = qty * price;
 
             let lotDetailsHtml = '';
             if (item.lot_details && item.lot_details.length > 0) {
                 lotDetailsHtml = `<div class="mt-1 pl-2 border-l border-gray-300">
                     ${item.lot_details.map(lot => `
-                        <div class="text-xs text-gray-500 font-mono">
+                        <div class="text-xs text-gray-500">
                             ${lot.barcode || ''}${lot.exp_date ? ` - HSD: ${lot.exp_date}` : ''}
                         </div>
                     `).join('')}
@@ -228,7 +254,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
                 lotDetailsHtml = `<div class="mt-1 pl-2 border-l border-gray-300">
                     ${item.lot_barcodes.map(code => `
-                        <div class="text-xs text-gray-500 font-mono">${code}</div>
+                        <div class="text-xs text-gray-500">${code}</div>
                     `).join('')}
                 </div>`;
             }
@@ -248,28 +274,52 @@ tgs_pos_layout_header('POS Orders', 'orders');
             </div>`;
         }).join('');
 
+        const giftProducts = order.gift_products || [];
+        let giftProductsHtml = '';
+        if (giftProducts && giftProducts.length > 0) {
+            giftProductsHtml = `
+                <div class="text-xs mb-2">
+                    <div class="font-bold mb-1">Quà tặng kèm:</div>
+                    ${giftProducts.map(gift => {
+                const lotDetails = gift.lotDetails || gift.lot_details || [];
+                let lotDetailsHtml = '';
+                if (lotDetails && lotDetails.length > 0) {
+                    lotDetailsHtml = `<div class="mt-1 pl-2 border-l border-purple-300">
+                                ${lotDetails.map(lot => `
+                                    <div class="text-xs text-gray-500">
+                                        ${lot.barcode || lot.lot_code || ''}${lot.exp_date ? ` - HSD: ${lot.exp_date}` : ''}
+                                    </div>
+                                `).join('')}
+                            </div>`;
+                }
+                return `<div>
+                            <div class="flex justify-between">
+                                <span>${gift.productName || gift.product_name || ''} x${gift.quantity || 1}</span>
+                                <span class="text-purple-600">Tặng</span>
+                            </div>
+                            ${lotDetailsHtml}
+                        </div>`;
+            }).join('')}
+                </div>`;
+        }
+
         return `
             <div id="receipt-content" class="text-sm">
-                <!-- Logo -->
                 <div class="text-center mb-2">
                     ${storeConfig.logo ? `<img src="${storeConfig.logo}" alt="Logo" class="mx-auto h-12 mb-2" style="object-fit: contain" onerror="this.style.display='none'" />` : ''}
                 </div>
                 
-                <!-- Store Name -->
                 <div class="text-center">
                     <h2 class="text-xl font-bold uppercase mb-0">${storeConfig.name}</h2>
                 </div>
                 
-                <!-- Phone & Website -->
                 ${(storeConfig.phone || storeConfig.website) ? `
                 <div class="text-center text-xs mb-1">
                     <p class="mb-1">${storeConfig.phone}${storeConfig.phone && storeConfig.website ? ' - ' : ''}${storeConfig.website}</p>
                 </div>` : ''}
                 
-                <!-- Opening Hours -->
                 ${storeConfig.hours ? `<div class="text-center text-xs mb-3"><p>Giờ mở cửa: ${storeConfig.hours}</p></div>` : ''}
                 
-                <!-- Customer Info -->
                 ${(order.customer_name || order.customer_phone || order.user_login) ? `
                 <div class="text-left text-xs mb-2">
                     ${order.customer_name ? `<div><span class="font-bold">Khách hàng:</span> ${order.customer_name}</div>` : ''}
@@ -280,7 +330,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <!-- Product List Header -->
                 <div class="text-xs mb-1">
                     <div class="flex"><span class="w-1/3">Sản phẩm</span></div>
                     <div class="flex justify-between">
@@ -296,18 +345,17 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <hr class="border-double border-gray-600 my-1">
                 
-                <!-- Products -->
                 <div class="space-y-2 mb-2">${itemsHtml}</div>
+                
+                ${giftProductsHtml}
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <!-- Total Items -->
                 <div class="flex justify-between text-xs mb-1">
                     <span class="font-bold">Số lượng mặt hàng:</span>
                     <span class="font-bold">${totalItemCount}</span>
                 </div>
                 
-                <!-- Payment Method -->
                 <div class="text-xs mb-1">
                     <div class="font-bold">Phương thức thanh toán:</div>
                     <div class="flex justify-between">
@@ -318,67 +366,101 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <!-- Total -->
                 <div class="flex justify-between text-sm font-bold mb-1">
                     <span>Tổng thanh toán:</span>
                     <span>${formatNumber(totalAmount)}</span>
                 </div>
                 
+                ${order.loyalty_points_earned > 0 ? `
+                <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
+                        <span class="font-bold text-yellow-600">+${formatNumber(order.loyalty_points_earned)} điểm</span>
+                    </div>
+                </div>
+                ` : ''}
+                
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <!-- VAT Note -->
-                <div class="text-xs text-center font-bold mb-2">GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT</div>
+                <div class="text-xs text-center font-bold mb-2 font-mono">GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT</div>
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <!-- Cashier -->
                 <div class="text-xs mb-1">
                     <span class="font-bold">Thu ngân:</span> ${order.cashier_name || ''}
                 </div>
                 
-                <!-- Receipt No + Date -->
                 <div class="text-xs mb-2">
                     <span class="font-bold">Số HĐ:</span> ${order.code || ''}
-                    <span class="ml-4" style="float: right;">${order.created_at || ''}</span>
+                    <span class="ml-4" style="float: right;">${formatDateTime(order.created_at)}</span>
                 </div>
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <!-- Return Policy -->
-                <div class="text-xs text-center mb-3 leading-tight">
+                <div class="text-xs text-center mb-3 leading-tight font-mono">
                     VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
                 </div>
                 
                 <hr class="border-dashed border-gray-400 my-2">
                 
-                <!-- Thank You -->
-                <div class="text-center text-sm font-bold">Cảm ơn Quý Khách!</div>
+                <div class="text-center text-sm font-bold font-mono">Cảm ơn Quý Khách!</div>
             </div>
         `;
     }
 
     function renderOrders() {
-        const tbody = document.getElementById('order-table');
+        const grid = document.getElementById('order-grid');
         const empty = document.getElementById('order-empty');
-        tbody.innerHTML = '';
+        grid.innerHTML = '';
+
         const filtered = orders.filter(o => {
-            if (filter === 'printed') return o.printed === 1;
-            if (filter === 'unprinted') return o.printed !== 1;
+            // Filter by status
+            if (filter === 'printed' && o.printed !== 1) return false;
+            if (filter === 'unprinted' && o.printed === 1) return false;
+
+            // Filter by search query
+            if (searchQuery && !o.code.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+
             return true;
         });
-        if (!filtered.length) { empty.classList.remove('hidden'); return; }
+
+        if (!filtered.length) {
+            empty.classList.remove('hidden');
+            return;
+        }
+
         empty.classList.add('hidden');
+
         filtered.forEach(o => {
-            const tr = document.createElement('tr');
-            tr.className = 'border-b';
-            tr.innerHTML = `<td class="px-3 py-2 font-medium whitespace-nowrap">${o.code || ''}</td>
-                                <td class="px-3 py-2 text-center whitespace-nowrap">${o.status || ''}${o.printed === 1 ? ' · Đã in' : ''}</td>
-                                <td class="px-3 py-2 text-right whitespace-nowrap">${formatNumber(o.total)}</td>
-                                <td class="px-3 py-2 whitespace-nowrap">${o.created_at || ''}</td>
-                                <td class="px-3 py-2 text-center whitespace-nowrap">
-                                    <button onclick="viewOrderDetail(${o.id})" class="text-cyan-600 hover:text-cyan-800 font-medium text-sm">Chi tiết</button>
-                                </td>`;
-            tbody.appendChild(tr);
+            const card = document.createElement('div');
+            card.className = 'order-card bg-white rounded-xl shadow-sm border border-gray-200 p-4 cursor-pointer hover:border-cyan-400';
+            card.onclick = () => viewOrderDetail(o.id);
+
+            card.innerHTML = `
+                <div class="flex items-start justify-between mb-3">
+                    <div>
+                        <div class="text-xs text-gray-500 mb-1">Mã hóa đơn</div>
+                        <div class="text-base font-bold text-gray-900">${o.code || ''}</div>
+                    </div>
+                    <div class="text-right">
+                        ${getStatusBadge(o)}
+                    </div>
+                </div>
+                
+                <div class="flex items-end justify-between">
+                    <div>
+                        <div class="text-xs text-gray-500 mb-1">Tổng tiền</div>
+                        <div class="text-sm font-bold text-cyan-600">${formatNumber(o.total)}</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-xs text-gray-500 mb-1">Tạo lúc</div>
+                        <div class="text-sm text-gray-700">${formatDateTime(o.created_at)}</div>
+                    </div>
+
+                </div>
+            `;
+
+            grid.appendChild(card);
         });
     }
 
@@ -413,7 +495,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
             if (data.success && data.data) {
                 currentOrderDetail = data.data;
-                // Render receipt content using JavaScript
                 document.getElementById('order-detail-body').innerHTML = renderReceiptContent(data.data);
                 document.getElementById('order-detail-body').classList.remove('hidden');
             } else {
@@ -496,14 +577,23 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </html>
             `);
         printWindow.document.close();
-        // Wait for CSS to load before printing
         setTimeout(() => {
             printWindow.print();
         }, 300);
     }
 
-    document.getElementById('order-refresh').onclick = loadOrders;
-    document.getElementById('order-filter').onchange = (e) => { filter = e.target.value; renderOrders(); };
+    // Event listeners
+    document.getElementById('order-search').addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim();
+        renderOrders();
+    });
+
+    document.getElementById('order-filter').onchange = (e) => {
+        filter = e.target.value;
+        renderOrders();
+    };
+
+    // Load orders on page load
     loadOrders();
 
     // Mobile menu functions

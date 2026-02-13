@@ -20,12 +20,12 @@ defined('ABSPATH') || exit;
 global $wpdb, $wp_session;
 
 // Get settings
-$pos_table = $wpdb->prefix . "tmd_pos";
-$general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
-$generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
+// $pos_table = $wpdb->base_prefix . "tmd_pos";
+// $general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
+// $generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
 
 // Get bank settings
-$bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
+// $bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
 $bank_settings = !empty($bank_data->tmd_option_value) ? json_decode($bank_data->tmd_option_value) : null;
 
 // Get current user
@@ -56,8 +56,8 @@ $store_logo = get_option('tgs_shop_logo', '');
 
     <!-- Alpine.js (local) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
-    <!-- html5-qrcode library for barcode scanning -->
-    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <!-- BarcodeDetector polyfill (uses native API when available, ZXing otherwise) -->
+    <script src="https://unpkg.com/barcode-detector@2.2.7/dist/cjs/index.min.js"></script>
     <!-- Bootstrap JS Bundle (includes Popper) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -78,12 +78,15 @@ $store_logo = get_option('tgs_shop_logo', '');
                 'bankId' => $bank_settings->bank_id ?? '',
                 'accountNo' => $bank_settings->account_no ?? '',
                 'accountName' => $bank_settings->account_name ?? ''
-            ]) : 'null'; ?>
+            ]) : 'null'; ?>,
+            selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>
         };
     </script>
 
     <!-- POS App Script -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>"></script>
+    <!-- Gift Lot Selection Script -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>"></script>
     <style>
         :root {
             --pos-accent: #0891b2;
@@ -176,7 +179,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Top Bar: Search + Order Tabs -->
             <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5">
 
-                <div class="flex flex-row gap-1.5 w-full">
+                <div class="flex flex-row gap-1.5">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -199,10 +202,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                             class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                             placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
                             x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
-                        <!-- Barcode camera scanner button (desktop only) -->
+                        <!-- Barcode camera scanner button -->
                         <button type="button"
-                            class="scanner-desktop-only absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
-                            x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                            class="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
+                            x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -220,6 +223,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
                         </svg>
                     </button>
+
                 </div>
 
                 <!-- Order Tabs -->
@@ -235,7 +239,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <button x-show="orderTabs.length > 1" x-on:click.stop="requestCloseTab(tab.id)"
                                 style="width: fit-content"
                                 class="ml-2 w-5 h-5 flex items-center tab-close-btn justify-center rounded-full hover:bg-black hover:bg-opacity-20 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24"
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                                     stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M6 18L18 6M6 6l12 12" />
@@ -283,7 +287,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         </p>
                                         <p class="text-xs"
                                             :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                            Hiện có: <span x-text="product.stock_qty"></span> mã
+                                            Hiện có: <span x-text="product.stock_qty"></span> đơn vị
                                         </p>
                                     </div>
                                 </div>
@@ -304,7 +308,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
                     <div x-show="keyword.length === 0" class="cate-pc flex gap-4 h-full min-h-[420px]">
-                        <!-- Category list -->
+                        <!-- Category list - Collapsible Tree -->
                         <div
                             class="w-72 bg-white rounded-lg p-3 cate-col border border-gray-200 flex-shrink-0 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-2 gap-2">
@@ -313,22 +317,70 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </div>
                             <input type="text" class="w-full border rounded px-2 py-1 text-sm mb-2"
                                 placeholder="Tìm danh mục..." x-model="categorySearch">
-                            <div class="space-y-1 h-full overflow-y-auto">
-                                <div class="px-2 py-1 rounded cursor-pointer hover:bg-cyan-50 text-base"
-                                    :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
-                                    x-on:click="loadCategoryProducts(0)">
-                                    Tất cả danh mục
+                            <div class="space-y-0.5 overflow-y-auto category-tree">
+                                <!-- Tất cả danh mục -->
+                                <div class="px-2 py-1.5 rounded cursor-pointer hover:bg-cyan-50 text-base flex items-center"
+                                    :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-100 border border-cyan-300' : ''"
+                                    x-on:click="loadCategoryProducts(0, '')">
+                                    <span>📁 Tất cả danh mục</span>
                                 </div>
-                                <template x-for="cat in filteredCategoryTree()" :key="cat.id">
-                                    <div class="rounded cursor-pointer hover:bg-cyan-50 flex items-center" :class="[
-                                            selectedCategoryId === cat.id ? 'bg-cyan-100 border border-cyan-300' : '',
-                                            cat.depth === 0 ? 'text-base font-medium py-1.5 px-2' : 'text-sm text-gray-600 py-1 border-l-2 border-gray-300'
-                                        ]" :style="{ 
-                                            marginLeft: cat.depth > 0 ? (cat.depth * 12) + 'px' : '0',
-                                            paddingLeft: '12px'
-                                        }" x-on:click="loadCategoryProducts(cat.id)">
-                                        <span x-show="cat.depth > 0" class="text-gray-400 mr-1" x-text="'↳'"></span>
-                                        <span x-text="cat.name"></span>
+
+                                <!-- Recursive category tree -->
+                                <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
+                                    <div class="category-node cursor-pointer transition-all duration-150" :class="{
+                                            'bg-gradient-to-r from-cyan-50 to-transparent border-l-4 border-l-cyan-500 font-bold text-gray-900': cat.depth === 0,
+                                            'border-l-2 border-l-cyan-300 ml-4': cat.depth === 1,
+                                            'border-l-2 border-l-cyan-200 ml-8': cat.depth === 2,
+                                            'border-l border-l-gray-200 ml-12': cat.depth >= 3,
+                                            'bg-cyan-100 !border-l-cyan-600': selectedCategoryPath === cat.path,
+                                            'hover:bg-gray-50': selectedCategoryPath !== cat.path
+                                        }" :style="{ 
+                                            paddingLeft: cat.depth === 0 ? '12px' : '16px',
+                                            paddingTop: cat.depth === 0 ? '10px' : '6px',
+                                            paddingBottom: cat.depth === 0 ? '10px' : '6px',
+                                            paddingRight: '8px',
+                                            marginBottom: cat.depth === 0 ? '4px' : '1px'
+                                        }">
+                                        <div class="flex items-center gap-2 p-1">
+                                            <!-- Expand/Collapse toggle -->
+                                            <button x-show="cat.has_children && cat.children && cat.children.length > 0"
+                                                x-on:click.stop="toggleCategory(cat.path)"
+                                                class="w-5 h-5 flex items-center justify-center rounded transition-colors flex-shrink-0"
+                                                :class="cat.depth === 0 ? 'text-cyan-600 hover:bg-cyan-100' : 'text-gray-400 hover:bg-gray-200'"
+                                                :title="isCategoryExpanded(cat.path) ? 'Thu gọn' : 'Mở rộng'">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                    class="h-3.5 w-3.5 transition-transform duration-200"
+                                                    :class="isCategoryExpanded(cat.path) ? 'rotate-90' : ''"
+                                                    fill="currentColor" viewBox="0 0 20 20">
+                                                    <path fill-rule="evenodd"
+                                                        d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                                                        clip-rule="evenodd" />
+                                                </svg>
+                                            </button>
+                                            <!-- Spacer for leaf nodes -->
+                                            <span
+                                                x-show="!cat.has_children || !cat.children || cat.children.length === 0"
+                                                class="w-5 flex-shrink-0"></span>
+
+                                            <!-- Category icon - size varies by depth -->
+                                            <span class="flex-shrink-0" :class="{
+                                                    'text-base': cat.depth === 0,
+                                                    'text-sm': cat.depth >= 1
+                                                }"
+                                                x-text="(cat.has_children && cat.children && cat.children.length > 0) ? '📁' : '📄'"></span>
+
+                                            <!-- Category name - click to load products -->
+                                            <span class="flex-grow truncate text-base" :class="{
+                                                    'text-sm font-semibold text-gray-900': cat.depth === 0,
+                                                    'text-sm font-medium text-gray-700': cat.depth === 1,
+                                                    'text-xs text-gray-600': cat.depth >= 2,
+                                                    'italic opacity-60': cat.is_virtual,
+                                                    '!text-cyan-700 !font-bold': selectedCategoryPath === cat.path
+                                                }" x-on:click.stop="loadCategoryProducts(cat.id, cat.path)"
+                                                x-text="cat.name || cat.code">
+                                            </span>
+
+                                        </div>
                                     </div>
                                 </template>
                             </div>
@@ -371,7 +423,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 d="M4 6h16M4 10h16M4 14h16M4 18h16" />
                                         </svg>
                                         <span
-                                            x-text="selectedCategoryId === 0 || selectedCategoryId === null ? 'Danh mục' : getCategoryName(selectedCategoryId)"></span>
+                                            x-text="(selectedCategoryPath === '' && (selectedCategoryId === 0 || selectedCategoryId === null)) ? 'Danh mục' : getCategoryName(selectedCategoryPath || selectedCategoryId)"></span>
                                     </button>
                                 </div>
                             </div>
@@ -399,7 +451,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     </div>
                                                     <div class="text-xs"
                                                         :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                        Hiện có: <span x-text="product.stock_qty"></span> mã
+                                                        Hiện có: <span x-text="product.stock_qty"></span> đơn vị
                                                     </div>
                                                 </div>
                                             </div>
@@ -448,7 +500,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="scanner-mobile-only hidden absolute z-10">
                 <button type="button"
                     class="w-16 h-16 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
-                    x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                    x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -524,7 +576,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                                 :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                                 Hiện có: <span x-text="item.stockQty"
                                                                     class="font-semibold"></span>
-                                                                mã
+                                                                đơn vị
                                                             </p>
                                                             <span class="text-sm text-gray-400 mb-1">||</span>
                                                             <p class="text-xs text-gray-700 mb-0">
@@ -749,9 +801,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             </p>
                                         </div>
                                     </div>
-                                    <button
-                                        x-show="availableRewards.length > 0 || appliedPromotions.some(p => p.type === 'points_redemption')"
-                                        @click="openRewardsModal()"
+                                    <button @click="openRewardsModal()"
                                         class="px-3 py-1.5 bg-yellow-500 text-white text-xs font-medium rounded-lg hover:bg-yellow-600 transition-colors">
                                         Đổi quà
                                     </button>
@@ -943,11 +993,56 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div class="mt-2 pt-2 border-t border-green-200">
                                     <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
                                     <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + gift.productId">
-                                        <div class="flex justify-between items-center text-xs py-0.5">
-                                            <span class="text-purple-600"
-                                                x-text="gift.productName + ' x' + gift.quantity"></span>
-                                            <span class="text-purple-500 text-[10px]"
-                                                x-text="'(' + gift.promoName + ')'"></span>
+                                        <div class="bg-purple-50 rounded-lg p-2 mb-1.5 border border-purple-100">
+                                            <div class="flex justify-between items-start">
+                                                <div class="flex-1">
+                                                    <span class="text-purple-700 text-xs font-medium"
+                                                        x-text="gift.productName"></span>
+                                                    <p class="text-[10px] text-purple-600">
+                                                        SL: <span class="font-bold" x-text="gift.quantity"></span> -
+                                                        <span class="text-green-600">Miễn phí</span>
+                                                    </p>
+                                                    <p class="text-[10px] text-gray-500"
+                                                        x-text="'(' + gift.promoName + ')'"></p>
+                                                </div>
+                                                <!-- Lot Selection Button for Tracking Products -->
+                                                <template x-if="checkIfGiftHasTracking(gift)">
+                                                    <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
+                                                            ? 'bg-green-100 text-green-700 border-green-300' 
+                                                            : 'bg-purple-100 text-purple-700 border-purple-300'"
+                                                        class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
+                                                        <span
+                                                            x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
+                                                        Chọn Mã (<span
+                                                            x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
+                                                    </button>
+                                                </template>
+                                                <!-- Auto badge for non-tracking products -->
+                                                <template x-if="!checkIfGiftHasTracking(gift)">
+                                                    <span
+                                                        class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
+                                                        Auto</span>
+                                                </template>
+                                            </div>
+                                            <!-- Selected Lots Preview -->
+                                            <template
+                                                x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                <div class="mt-1.5 space-y-0.5">
+                                                    <template x-for="(lot, idx) in getGiftProductLots(gift)"
+                                                        :key="(lot.barcode || lot) + '_' + idx">
+                                                        <div
+                                                            class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
+                                                            <span class="text-gray-600 font-mono">
+                                                                <span x-text="lot.barcode || lot"></span>
+                                                                <span x-show="lot.exp_date" class="text-orange-500 ml-1">-
+                                                                    HSD: <span x-text="lot.exp_date"></span></span>
+                                                            </span>
+                                                            <button @click="removeGiftLot(gift, lot)"
+                                                                class="text-red-500 hover:text-red-700 ml-1">×</button>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
                                         </div>
                                     </template>
                                 </div>
@@ -1029,7 +1124,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="scanner-mobile-only hidden absolute z-10">
                 <button type="button"
                     class="w-12 h-12 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
-                    x-on:click="openBarcodeScanner()" title="Quét barcode bằng camera">
+                    x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1045,7 +1140,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
             </div>
 
-            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100">
+            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100" style="max-height: 100%; overflow: auto">
                 <!-- Customer Section -->
                 <div class="py-6 border-b border-gray-100 cart-content-section-inner m-2">
                     <div class="flex items-center gap-2 customer-search-container">
@@ -1186,7 +1281,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     <p class="text-xs mb-0"
                                                         :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                         Hiện có: <span x-text="item.stockQty" class="font-semibold"></span>
-                                                        mã
+                                                        đơn vị
                                                     </p>
                                                     <span class="text-sm text-gray-400 mb-1">||</span>
                                                     <p class="text-xs text-gray-700 mb-0">
@@ -1250,7 +1345,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 </div>
 
                                 <!-- Controls for Tracking Products (lot selection button + lot list) -->
-                                <div class="mt-2">
+                                <div x-show="item.isTracking" class="mt-2">
                                     <p class="text-xs font-semibold text-gray-700 mb-1">Mã định danh:</p>
                                     <div class="space-y-1 max-h-40 overflow-y-auto">
                                         <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
@@ -1382,7 +1477,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         x-text="productDetail?.barcodeMain"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
-                <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> mã</p>
+                <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> đơn vị</p>
                 <div>
                     <p class="font-semibold">Mã định danh:</p>
                     <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
@@ -1801,50 +1896,358 @@ $store_logo = get_option('tgs_shop_logo', '');
         </div>
     </div>
 
-    <!-- Barcode Scanner Modal (Bootstrap) -->
-    <div class="modal fade" id="barcodeScannerModal" tabindex="-1" aria-labelledby="barcodeScannerModalLabel"
+    <!-- HTML5 Live Barcode Scanner Modal -->
+    <div class="modal fade" id="barcodeCaptureModal" tabindex="-1" aria-labelledby="barcodeCaptureModalLabel"
         aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-dialog modal-dialog-centered modal-lg">
             <div class="modal-content">
-                <div class="modal-header bg-cyan-500 text-white">
-                    <h5 class="modal-title" id="barcodeScannerModalLabel">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="d-inline-block me-2"
-                            style="width: 24px; height: 24px;" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <div class="modal-header bg-cyan-500 text-white py-2">
+                    <h5 class="modal-title d-flex align-items-center" id="barcodeCaptureModalLabel">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="me-2" style="width: 24px; height: 24px;"
+                            fill="none" viewBox="0 0 24 24" stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
                         </svg>
                         Quét Barcode
                     </h5>
-                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"
-                        aria-label="Close"></button>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"
+                        id="closeBarcodeModalBtn"></button>
                 </div>
                 <div class="modal-body p-0">
-                    <!-- Camera preview area -->
-                    <div id="barcode-reader" style="width: 100%; aspect-ratio: 16/9;"></div>
-                    <!-- Scanned result display -->
-                    <div id="barcode-result" class="p-3 bg-light border-top" style="display: none;">
+                    <!-- Scanner Container - Optimized for horizontal barcode scanning -->
+                    <div id="barcode-scanner-container" style="position: relative; width: 100%; background: #000;">
+                        <!-- Video element will be inserted here by html5-qrcode -->
+                        <div id="barcode-reader" style="width: 100%;"></div>
+
+                        <!-- Scanning overlay with horizontal guide for barcode -->
+                        <div id="barcode-scan-overlay"
+                            style="position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; display: none;">
+                            <!-- Horizontal scanning guide line - optimized for Code 128 barcode -->
+                            <div
+                                style="position: absolute; top: 50%; left: 10%; right: 10%; height: 60px; transform: translateY(-50%); 
+                                        border: 3px solid #00ff00; border-radius: 4px; box-shadow: 0 0 0 9999px rgba(0,0,0,0.5);">
+                                <!-- Animated scan line -->
+                                <div
+                                    style="position: absolute; top: 0; left: 0; right: 0; height: 2px; background: linear-gradient(90deg, transparent, #00ff00, transparent); animation: scanLine 1.5s ease-in-out infinite;">
+                                </div>
+                            </div>
+                            <!-- Corner indicators -->
+                            <div
+                                style="position: absolute; top: calc(50% - 30px); left: 10%; width: 20px; height: 20px; border-left: 4px solid #00ff00; border-top: 4px solid #00ff00;">
+                            </div>
+                            <div
+                                style="position: absolute; top: calc(50% - 30px); right: 10%; width: 20px; height: 20px; border-right: 4px solid #00ff00; border-top: 4px solid #00ff00;">
+                            </div>
+                            <div
+                                style="position: absolute; bottom: calc(50% - 30px); left: 10%; width: 20px; height: 20px; border-left: 4px solid #00ff00; border-bottom: 4px solid #00ff00;">
+                            </div>
+                            <div
+                                style="position: absolute; bottom: calc(50% - 30px); right: 10%; width: 20px; height: 20px; border-right: 4px solid #00ff00; border-bottom: 4px solid #00ff00;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Status Messages -->
+                    <div id="barcode-status" class="p-3 text-center">
+                        <div id="barcode-initializing" class="text-muted">
+                            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+                            Đang khởi động camera...
+                        </div>
+                        <div id="barcode-ready" class="text-success" style="display: none;">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="me-2"
+                                style="width: 20px; height: 20px; display: inline-block;" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                            </svg>
+                            Đưa barcode vào khung hình ngang để quét tự động
+                        </div>
+                        <div id="barcode-error" class="text-danger" style="display: none;">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="me-2"
+                                style="width: 20px; height: 20px; display: inline-block;" fill="none"
+                                viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                            </svg>
+                            <span id="barcode-error-msg">Không thể truy cập camera. Vui lòng cấp quyền.</span>
+                        </div>
+                    </div>
+
+                    <!-- Result Display -->
+                    <div id="barcode-result-display" class="p-3 bg-success bg-opacity-10 border-top"
+                        style="display: none;">
                         <div class="d-flex align-items-center justify-content-between">
                             <div>
                                 <small class="text-muted">Mã đã quét:</small>
-                                <p class="mb-0 fw-bold" id="scanned-barcode-text"></p>
+                                <p class="mb-0 fw-bold text-success fs-5" id="decoded-barcode-text"></p>
                             </div>
-                            <button type="button" class="btn btn-success btn-sm" id="use-scanned-barcode">
-                                <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1"
-                                    fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M5 13l4 4L19 7" />
-                                </svg>
-                                Sử dụng
-                            </button>
+                            <div>
+                                <button type="button" class="btn btn-outline-secondary btn-sm me-2"
+                                    id="rescan-barcode-btn">
+                                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;"
+                                        class="me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                                    </svg>
+                                    Quét lại
+                                </button>
+                                <button type="button" class="btn btn-success btn-sm" id="use-decoded-barcode">
+                                    <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;"
+                                        class="me-1" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M5 13l4 4L19 7" />
+                                    </svg>
+                                    Sử dụng
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Đóng</button>
+                <div class="modal-footer py-2">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+                        <svg xmlns="http://www.w3.org/2000/svg" style="width: 16px; height: 16px;" class="me-1"
+                            fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                        Đóng
+                    </button>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- ZXing Library (Industry Standard for JS Scanning) -->
+    <script src="https://unpkg.com/@zxing/library@0.21.3"></script>
+    <!-- TGS Custom Barcode Scanner -->
+    <script src="<?php echo content_url(); ?>/plugins/tgs_pos/assets/js/tgs-barcode-scanner.js"></script>
+
+    <!-- Barcode Scanner Integration Script -->
+    <script>
+        (function () {
+            let scanner = null;
+
+            // Initialize scanner when modal opens
+            document.addEventListener('DOMContentLoaded', function () {
+                const modal = document.getElementById('barcodeCaptureModal');
+                if (!modal) return;
+
+                modal.addEventListener('shown.bs.modal', async function () {
+                    await startScanner();
+                });
+
+                modal.addEventListener('hidden.bs.modal', function () {
+                    stopScanner();
+                });
+            });
+
+            // Start Scanner with new TGSBarcodeScanner
+            async function startScanner() {
+                const readerElement = document.getElementById('barcode-reader');
+                if (!readerElement) return;
+
+                showStatus('initializing');
+
+                try {
+                    scanner = new TGSBarcodeScanner({
+                        containerId: 'barcode-reader',
+                        scanInterval: 80, // Fast scanning for iOS
+                        onSuccess: onScanSuccess,
+                        onError: (msg) => showStatus('error', msg),
+                        onStatusChange: (status, msg) => {
+                            if (status === 'scanning') showStatus('ready');
+                            else if (status === 'error') showStatus('error', msg);
+                            else if (status === 'starting' || status === 'initializing') showStatus('initializing', msg);
+                        }
+                    });
+
+                    await scanner.start();
+
+                } catch (err) {
+                    showStatus('error', err.message || 'Không thể khởi động camera');
+                }
+            }
+
+            // Stop Scanner
+            function stopScanner() {
+                if (scanner) {
+                    scanner.stop();
+                    scanner = null;
+                }
+
+                // Hide overlay
+                const overlay = document.getElementById('barcode-scan-overlay');
+                if (overlay) overlay.style.display = 'none';
+
+                // Reset UI
+                hideResult();
+                showStatus('initializing');
+            }
+
+            // On successful scan - AUTO SUBMIT
+            function onScanSuccess(result) {
+                // Handle both object (new scanner) and direct text (legacy)
+                const decodedText = (typeof result === 'object' && result.text) ? result.text : result;
+                const format = (typeof result === 'object' && result.format) ? result.format : 'UNKNOWN';
+
+                console.log("Barcode scanned:", decodedText, format);
+                // Close modal
+                const modal = bootstrap.Modal.getInstance(document.getElementById('barcodeCaptureModal'));
+                if (modal) modal.hide();
+
+                // Send barcode to search input directly
+                setTimeout(() => {
+                    // Find the search input
+                    const searchInput = document.querySelector('input[x-model="keyword"]') ||
+                        document.getElementById('barcode-search-input') ||
+                        document.querySelector('.search-input');
+
+                    if (searchInput) {
+                        // Set value and trigger events
+                        searchInput.value = decodedText;
+                        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+
+                        // Trigger Enter key to search
+                        searchInput.dispatchEvent(new KeyboardEvent('keydown', {
+                            key: 'Enter',
+                            keyCode: 13,
+                            bubbles: true
+                        }));
+                    }
+
+                    // Also try Alpine.js directly
+                    if (typeof Alpine !== 'undefined') {
+                        const alpineRoot = document.querySelector('[x-data]');
+                        if (alpineRoot) {
+                            const data = Alpine.$data(alpineRoot);
+                            if (data) {
+                                data.keyword = decodedText;
+                                if (typeof data.processBarcodeInput === 'function') {
+                                    data.processBarcodeInput(decodedText);
+                                } else if (typeof data.searchProducts === 'function') {
+                                    data.searchProducts();
+                                }
+                            }
+                        }
+                    }
+                }, 150);
+            }
+
+            // Show status message
+            function showStatus(status, message) {
+                const initEl = document.getElementById('barcode-initializing');
+                const readyEl = document.getElementById('barcode-ready');
+                const errorEl = document.getElementById('barcode-error');
+                const errorMsgEl = document.getElementById('barcode-error-msg');
+
+                if (initEl) {
+                    initEl.style.display = status === 'initializing' ? 'block' : 'none';
+                    if (status === 'initializing' && message) {
+                        // Update text but keep spinner
+                        initEl.innerHTML = '<div class="spinner-border spinner-border-sm me-2" role="status"></div> ' + message;
+                    } else if (status === 'initializing' && !message) {
+                        // Default message
+                        initEl.innerHTML = '<div class="spinner-border spinner-border-sm me-2" role="status"></div> Đang khởi động camera...';
+                    }
+                }
+
+                if (readyEl) readyEl.style.display = status === 'ready' ? 'block' : 'none';
+                if (errorEl) {
+                    errorEl.style.display = status === 'error' ? 'block' : 'none';
+                    if (errorMsgEl && message) errorMsgEl.textContent = message;
+                }
+            }
+
+            // Show scan result
+            function showResult(barcode) {
+                const resultEl = document.getElementById('barcode-result-display');
+                const textEl = document.getElementById('decoded-barcode-text');
+
+                if (textEl) textEl.textContent = barcode;
+                if (resultEl) resultEl.style.display = 'block';
+            }
+
+            // Hide result
+            function hideResult() {
+                const resultEl = document.getElementById('barcode-result-display');
+                if (resultEl) resultEl.style.display = 'none';
+            }
+        })();
+    </script>
+
+    <style>
+        /* Barcode Scanner Styles */
+        #barcode-reader {
+            width: 100%;
+            min-height: 250px;
+            background: #000;
+        }
+
+        #barcode-reader video {
+            width: 100% !important;
+            height: auto !important;
+            object-fit: cover;
+        }
+
+        /* Scan line animation */
+        @keyframes scanLine {
+
+            0%,
+            100% {
+                transform: translateY(0);
+                opacity: 1;
+            }
+
+            50% {
+                transform: translateY(56px);
+                opacity: 0.5;
+            }
+        }
+
+        /* Hide html5-qrcode default UI elements we don't need */
+        #barcode-reader__scan_region {
+            background: transparent !important;
+        }
+
+        #barcode-reader__dashboard_section_swaplink,
+        #barcode-reader__dashboard_section_csr span:first-child {
+            display: none !important;
+        }
+
+        #barcode-reader__dashboard {
+            padding: 8px !important;
+            background: #f8f9fa !important;
+        }
+
+        #barcode-reader button {
+            background: #0891b2 !important;
+            color: white !important;
+            border: none !important;
+            border-radius: 4px !important;
+            padding: 6px 12px !important;
+            font-size: 14px !important;
+        }
+
+        #barcode-reader select {
+            border-radius: 4px !important;
+            padding: 6px !important;
+            border: 1px solid #ddd !important;
+        }
+
+        /* Mobile optimizations */
+        @media (max-width: 576px) {
+            #barcodeCaptureModal .modal-dialog {
+                margin: 0.5rem;
+                max-width: calc(100% - 1rem);
+            }
+
+            #barcode-reader {
+                min-height: 200px;
+            }
+        }
+    </style>
 
     <!-- Toast Container (Bootstrap) -->
     <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1100;">
@@ -1940,6 +2343,176 @@ $store_logo = get_option('tgs_shop_logo', '');
         </div>
     </div>
 
+    <!-- Rewards Modal -->
+    <div x-show="showRewardsModal" class="fixed inset-0 z-[1001] flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showRewardsModal = false"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
+            <!-- Modal Header -->
+            <div
+                class="sticky top-0 bg-yellow-50 border-b border-yellow-200 px-6 py-4 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-yellow-800 mb-1">🎁 Đổi điểm lấy quà</h2>
+                    <p class="text-sm text-yellow-700 mb-0">
+                        Khách hàng: <span class="font-bold"
+                            x-text="selectedCustomer ? selectedCustomer.local_ledger_person_name : ''"></span>
+                        | Điểm khả dụng: <span class="font-bold text-yellow-900"
+                            x-text="formatNumber(getRemainingPoints())"></span>
+                    </p>
+                </div>
+                <button x-on:click="showRewardsModal = false"
+                    class="text-yellow-600 hover:text-yellow-800 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Modal Content -->
+            <div class="flex-grow overflow-y-auto p-4 bg-gray-50">
+                <!-- Loading State -->
+                <div x-show="loadingRewards" class="py-10 text-center text-gray-500">
+                    <div class="spinner-border w-8 h-8 text-yellow-500 mb-2" role="status"></div>
+                    <p>Đang tải danh sách quà...</p>
+                </div>
+
+                <!-- Empty State -->
+                <div x-show="!loadingRewards && availableRewards.length === 0" class="py-10 text-center text-gray-500">
+                    <p class="text-4xl mb-2">🎁</p>
+                    <p>Không có quà tặng khả dụng hoặc khách hàng chưa đủ điểm.</p>
+                </div>
+
+                <!-- Rewards Grid -->
+                <div x-show="!loadingRewards && availableRewards.length > 0"
+                    class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <template x-for="reward in availableRewards" :key="reward.index">
+                        <div class="bg-white rounded-xl border p-3 flex flex-col relative transition-all" :class="{
+                                 'border-yellow-400 shadow-md ring-1 ring-yellow-400': isRewardSelected(reward),
+                                 'border-gray-200 hover:border-yellow-300': !isRewardSelected(reward),
+                                 'opacity-60 grayscale cursor-not-allowed': !reward.can_redeem && !isRewardSelected(reward)
+                             }">
+
+                            <!-- Tracking Badge -->
+                            <span x-show="reward.is_tracking"
+                                class="absolute top-2 right-2 px-1.5 py-0.5 bg-blue-100 text-blue-700 text-[10px] font-bold rounded uppercase tracking-wider">
+                                TRACKING
+                            </span>
+
+                            <div class="flex items-start gap-3 mb-2">
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+                                <div
+                                    class="w-12 h-12 rounded-lg bg-yellow-100 flex items-center justify-center flex-shrink-0 text-2xl">
+                                    🎁
+                                </div>
+                                <div>
+                                    <h4 class="font-bold text-gray-800 text-sm line-clamp-2"
+                                        x-text="reward.product_name || 'Quà tặng'"></h4>
+                                    <p class="text-xs text-gray-500 mt-1">Số lượng: <span class="font-medium"
+                                            x-text="reward.quantity"></span></p>
+                                </div>
+                            </div>
+
+                            <div class="mt-auto flex items-center justify-between pt-2 border-t border-gray-100">
+                                <span class="font-bold text-yellow-600 text-sm">
+                                    <span x-text="formatNumber(reward.points)"></span> điểm
+                                </span>
+
+                                <button x-show="!isRewardSelected(reward)" @click="toggleReward(reward)"
+                                    :disabled="!reward.can_redeem"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all"
+                                    :class="reward.can_redeem ? 'bg-yellow-500 text-white hover:bg-yellow-600 shadow-sm' : 'bg-gray-200 text-gray-400 cursor-not-allowed'">
+                                    <span x-text="reward.can_redeem ? 'Đổi ngay' : 'Thiếu điểm'"></span>
+                                </button>
+
+                                <button x-show="isRewardSelected(reward)" @click="toggleReward(reward)"
+                                    class="px-3 py-1.5 bg-red-100 text-red-600 rounded-lg text-xs font-bold hover:bg-red-200 transition-all">
+                                    Hủy đổi
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Modal Footer -->
+            <div class="p-4 bg-white border-t border-gray-200 flex justify-end gap-3 sticky bottom-0">
+                <div class="mr-auto flex items-center gap-2 text-sm">
+                    <span class="text-gray-500">Đã chọn:</span>
+                    <span class="font-bold text-gray-800" x-text="selectedRewards.length"></span>
+                    <span class="text-gray-300">|</span>
+                    <span class="text-gray-500">Tổng điểm trừ:</span>
+                    <span class="font-bold text-red-600"
+                        x-text="formatNumber(selectedRewards.reduce((sum, r) => sum + r.points, 0))"></span>
+                </div>
+                <button x-on:click="showRewardsModal = false"
+                    class="px-4 py-2 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors">
+                    Đóng
+                </button>
+            </div>
+        </div>
+    </div>
+
     <!-- Lot Selection Modal -->
     <div x-show="showLotSelectionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showLotSelectionModal = false"></div>
@@ -1972,7 +2545,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForLot?.barcode_main">||</span>
                             <p class="text-sm text-gray-500 mb-0">Hiện có: <span
-                                    x-text="selectedProductForLot?.stock_qty || 0" class="font-bold"></span> mã</p>
+                                    x-text="selectedProductForLot?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
                     </div>
                 </div>
@@ -2093,7 +2666,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForQty?.barcode_main">||</span>
                             <p class="text-sm text-gray-500 mb-0">Hiện có: <span
-                                    x-text="selectedProductForQty?.stock_qty || 0" class="font-bold"></span> mã</p>
+                                    x-text="selectedProductForQty?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
                     </div>
                 </div>
@@ -2158,31 +2731,197 @@ $store_logo = get_option('tgs_shop_logo', '');
                     placeholder="Tìm danh mục..." x-model="categorySearch">
             </div>
 
-            <!-- Category List -->
+            <!-- Category List - Collapsible Tree -->
             <div class="flex-1 overflow-y-auto p-4">
                 <div x-show="isLoadingCategories" class="text-center text-gray-500 py-6">Đang tải...</div>
 
-                <div class="space-y-1" x-show="!isLoadingCategories">
+                <div class="space-y-0.5 overflow-y-scroll" x-show="!isLoadingCategories" style="max-height: 60vh;">
                     <!-- All categories option -->
-                    <div class="px-1 py-1 rounded-lg cursor-pointer hover:bg-cyan-50 text-base"
-                        :class="selectedCategoryId === 0 ? 'bg-cyan-100 border border-cyan-300' : ''"
-                        x-on:click="selectCategoryFromModal(0)">
-                        Tất cả danh mục
+                    <div class="px-3 py-2 rounded-lg cursor-pointer hover:bg-cyan-50 text-base flex items-center"
+                        :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-100 border border-cyan-300' : ''"
+                        x-on:click="selectCategoryFromModal(0, '')">
+                        <span>📁 Tất cả danh mục</span>
                     </div>
 
-                    <!-- Category tree -->
-                    <template x-for="cat in filteredCategoryTree()" :key="cat.id">
-                        <div class="rounded-lg cursor-pointer hover:bg-cyan-50 flex items-center" :class="[
-                                selectedCategoryId === cat.id ? 'bg-cyan-100' : '',
-                                cat.depth === 0 ? 'text-base font-medium p-3 cate-big' : 'text-sm text-gray-600 py-1.5 cate-child'
-                            ]" :style="{ 
-                                marginLeft: cat.depth > 0 ? (cat.depth * 12) + 'px' : '0',
-                                paddingLeft: '12px'
-                            }" x-on:click="selectCategoryFromModal(cat.id)">
-                            <span x-show="cat.depth > 0" class="text-gray-400 mr-1" x-text="'↳'"></span>
-                            <span x-text="cat.name"></span>
+                    <!-- Category tree with visual hierarchy -->
+                    <template x-for="cat in getFlattenedCategories()" :key="cat.path || cat.id">
+                        <div class="category-modal-node cursor-pointer transition-all duration-150" :class="{
+                                'bg-gradient-to-r from-cyan-50 to-transparent border-l-2 border-l-cyan-500': cat.depth === 0,
+                                'border-l-2 border-l-cyan-300 ml-4': cat.depth === 1,
+                                'border-l-2 border-l-cyan-200 ml-8': cat.depth === 2,
+                                'border-l border-l-gray-200 ml-12': cat.depth >= 3,
+                                'bg-cyan-100 !border-l-cyan-600': selectedCategoryPath === cat.path,
+                                'hover:bg-gray-50': selectedCategoryPath !== cat.path
+                            }" :style="{ 
+                                paddingLeft: cat.depth === 0 ? '12px' : '16px',
+                                paddingTop: cat.depth === 0 ? '12px' : '8px',
+                                paddingBottom: cat.depth === 0 ? '12px' : '8px',
+                                paddingRight: '12px',
+                                marginBottom: cat.depth === 0 ? '6px' : '2px'
+                            }">
+                            <div class="flex items-center gap-2">
+                                <!-- Expand/Collapse toggle -->
+                                <button x-show="cat.has_children && cat.children && cat.children.length > 0"
+                                    x-on:click.stop="toggleCategory(cat.path)"
+                                    class="w-6 h-6 flex items-center justify-center rounded transition-colors flex-shrink-0"
+                                    :class="cat.depth === 0 ? 'text-cyan-600 hover:bg-cyan-100' : 'text-gray-400 hover:bg-gray-200'"
+                                    :title="isCategoryExpanded(cat.path) ? 'Thu gọn' : 'Mở rộng'">
+                                    <svg xmlns="http://www.w3.org/2000/svg"
+                                        class="h-4 w-4 transition-transform duration-200"
+                                        :class="isCategoryExpanded(cat.path) ? 'rotate-90' : ''" fill="currentColor"
+                                        viewBox="0 0 20 20">
+                                        <path fill-rule="evenodd"
+                                            d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z"
+                                            clip-rule="evenodd" />
+                                    </svg>
+                                </button>
+                                <!-- Spacer for leaf nodes -->
+                                <span x-show="!cat.has_children || !cat.children || cat.children.length === 0"
+                                    class="w-6 flex-shrink-0"></span>
+
+                                <!-- Category icon -->
+                                <span class="flex-shrink-0" :class="cat.depth === 0 ? 'text-lg' : 'text-base'"
+                                    x-text="(cat.has_children && cat.children && cat.children.length > 0) ? '📁' : '📄'"></span>
+
+                                <!-- Category name -->
+                                <span class="flex-grow truncate" :class="{
+                                        'font-bold text-gray-900': cat.depth === 0,
+                                        'font-medium text-gray-700': cat.depth === 1,
+                                        'text-sm text-gray-600': cat.depth >= 2,
+                                        'italic opacity-60': cat.is_virtual,
+                                        '!text-cyan-700 !font-bold': selectedCategoryPath === cat.path
+                                    }" x-on:click.stop="selectCategoryFromModal(cat.id, cat.path)"
+                                    x-text="cat.name || cat.code">
+                                </span>
+                            </div>
                         </div>
                     </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gift Lot Selection Modal (z-50, Purple Theme) -->
+    <div x-show="showGiftLotModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showGiftLotModal = false"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-3xl overflow-hidden flex flex-col shadow-2xl"
+            style="max-height: 60vh;">
+
+            <!-- Header -->
+            <div class="sticky top-0 bg-purple-50 border-b border-purple-200 px-6 py-4">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold text-purple-800 mb-1">🎁 Chọn Mã Định Danh - Sản Phẩm Tặng</h2>
+                        <p class="text-xs text-purple-600" x-show="selectedGiftForLotSelection">
+                            <span x-text="selectedGiftForLotSelection?.productName || ''"></span>
+                            <span class="ml-2">
+                                (Cần chọn <span x-text="selectedGiftForLotSelection?.quantity || 0"></span> mã)
+                            </span>
+                        </p>
+                    </div>
+                    <button x-on:click="showGiftLotModal = false" class="text-purple-400 hover:text-purple-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <!-- Search -->
+                <div class="mb-4">
+                    <input type="text" x-model="giftLotSearch" placeholder="Tìm theo barcode hoặc mã lô..."
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent" />
+                </div>
+
+                <!-- Lots List -->
+                <div class="space-y-2">
+                    <template x-if="filteredGiftLots() && filteredGiftLots().length > 0">
+                        <div>
+                            <template x-for="lot in filteredGiftLots()" :key="lot.barcode">
+                                <div class="border rounded-lg p-3 transition-all" :class="{
+                                        'bg-purple-50 border-purple-500 ring-2 ring-purple-200': selectedGiftLots.includes(lot.barcode),
+                                        'bg-gray-100 border-gray-300 opacity-50 cursor-not-allowed': isLotInCart(lot.barcode),
+                                        'bg-white border-gray-200 hover:border-purple-300 cursor-pointer': !isLotInCart(lot.barcode) && !selectedGiftLots.includes(lot.barcode)
+                                    }" x-on:click="!isLotInCart(lot.barcode) && toggleGiftLotSelection(lot.barcode)">
+                                    <div class="flex items-center justify-between">
+                                        <div class="flex-1">
+                                            <div class="flex items-center gap-2">
+                                                <span class="font-mono text-sm font-bold" x-text="lot.barcode"></span>
+                                                <span x-show="lot.lot_code" class="text-xs text-gray-500"
+                                                    x-text="'(' + lot.lot_code + ')'"></span>
+                                                <span x-show="isLotInCart(lot.barcode)"
+                                                    class="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full">
+                                                    Đã trong giỏ
+                                                </span>
+                                            </div>
+                                            <div class="flex gap-4 mt-1 text-xs text-gray-600">
+                                                <span x-show="lot.exp_date">
+                                                    HSD: <span x-text="lot.exp_date"></span>
+                                                    <span x-show="lot.days_remaining !== null"
+                                                        :class="lot.days_remaining < 30 ? 'text-red-600 font-bold' : lot.days_remaining < 90 ? 'text-orange-600' : 'text-green-600'">
+                                                        (còn <span x-text="lot.days_remaining"></span> ngày)
+                                                    </span>
+                                                </span>
+                                                <span x-show="lot.mfg_date">NSX: <span
+                                                        x-text="lot.mfg_date"></span></span>
+                                            </div>
+                                        </div>
+                                        <div x-show="selectedGiftLots.includes(lot.barcode)" class="text-purple-600">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M5 13l4 4L19 7" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+
+                    <template x-if="!filteredGiftLots() || filteredGiftLots().length === 0">
+                        <div class="text-center py-8 text-gray-500">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto mb-2 text-gray-400"
+                                fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                            </svg>
+                            <p>Không có mã định danh khả dụng</p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4">
+                <div class="flex items-center justify-between mb-3">
+                    <div>
+                        <span class="text-sm text-gray-600">
+                            Đã chọn: <span class="font-bold text-purple-600" x-text="selectedGiftLots.length"></span>
+                            / <span x-text="selectedGiftForLotSelection?.quantity || 0"></span> mã
+                        </span>
+                        <p class="text-xs text-gray-500 mt-1"
+                            x-show="selectedGiftLots.length < (selectedGiftForLotSelection?.quantity || 0)">
+                            Vui lòng chọn đủ <span x-text="selectedGiftForLotSelection?.quantity || 0"></span> mã định
+                            danh
+                        </p>
+                    </div>
+                </div>
+                <div class="flex gap-3">
+                    <button x-on:click="showGiftLotModal = false"
+                        class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                        Hủy
+                    </button>
+                    <button x-on:click="confirmGiftLotSelection()"
+                        :disabled="selectedGiftLots.length < (selectedGiftForLotSelection?.quantity || 0)"
+                        :class="selectedGiftLots.length < (selectedGiftForLotSelection?.quantity || 0) ? 'bg-gray-300 cursor-not-allowed' : 'bg-purple-600 hover:bg-purple-700'"
+                        class="flex-1 px-4 py-2 text-white rounded-lg transition-colors font-semibold">
+                        Xác Nhận
+                    </button>
                 </div>
             </div>
         </div>
