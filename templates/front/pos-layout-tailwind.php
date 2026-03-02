@@ -1139,11 +1139,7 @@ $store_logo = get_option('tgs_shop_logo', '');
         </div>
         </div>
     <?php } else { ?>
-        <div class="cart-panel w-[420px] flex flex-col flex-shrink-0" :class="[
-                isMobile ? 'fixed inset-x-0 bottom-0 z-40 rounded-t-2xl' : '',
-                mobileCartExpanded ? 'mobile-cart-expanded' : 'mobile-cart-collapsed'
-            ]" :style="isMobile ? 'height: ' + cartPanelHeight + 'vh' : ''" x-ref="cartPanel"
-            x-on:click="!mobileCartExpanded && expandMobileCart()">
+        <div class="cart-panel w-[420px] flex flex-col flex-shrink-0">
 
             <!-- Mobile Collapse/Expand Button -->
             <button type="button"
@@ -1175,7 +1171,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
             </div>
 
-            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100" style="max-height: 100%; overflow: auto">
+            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100" style="max-height: 100%; overflow: auto; display: flex;
+    flex-direction: column;">
                 <!-- Customer Section -->
                 <div class="py-6 border-b border-gray-100 cart-content-section-inner m-2">
                     <div class="flex items-center gap-2 customer-search-container">
@@ -1398,7 +1395,16 @@ $store_logo = get_option('tgs_shop_logo', '');
                     </div>
                 </div>
 
-                <!-- Payment Method -->
+
+
+            </div>
+
+
+
+            <!-- Payment Section -->
+            <div class=" payment-section p-3 border-gray-100 z-10 bg-blue-gray-50">
+
+                                <!-- Payment Method -->
                 <div class="cart-content-section-inner cart-payment-block p-2">
                     <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
 
@@ -1441,15 +1447,6 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </div>
                     </template>
                 </div>
-
-            </div>
-
-
-
-            <!-- Payment Section -->
-            <div class=" payment-section p-3 border-gray-100 z-10 bg-blue-gray-50">
-
-
                 <!-- Totals -->
                 <div class="space-y-1 mb-2 cart-content-section-inner p-2">
                     <div class="flex justify-between text-sm">
