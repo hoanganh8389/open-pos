@@ -334,58 +334,20 @@ class TGS_POS_Ajax_Order
                 if ($person_info && !empty($person_info->user_wp_id)) {
                     $user_wp_id = intval($person_info->user_wp_id);
 
-                    // 2. Tính toán số điểm nhận được
+                    // 2. Tính toán số điểm nhận được từ promotions đã áp dụng
+                    // Không phụ thuộc vào option của plugin promotion cũ
                     $points_earned = 0;
-                    $promo_rules_option = get_option('tgs_promotion_rules', []); // Lấy setting rules
+                    if (!empty($applied_promotions) && is_array($applied_promotions)) {
+                        foreach ($applied_promotions as $promo) {
+                            $promo_points = 0;
+                            if (isset($promo['points_earned'])) {
+                                $promo_points = intval($promo['points_earned']);
+                            } elseif (!empty($promo['calculated_result']) && is_array($promo['calculated_result'])) {
+                                $promo_points = intval($promo['calculated_result']['points_earned'] ?? 0);
+                            }
 
-                    $promo_rules = $promo_rules_option;
-                    // Check if it's a JSON string and decode it
-                    if (is_string($promo_rules_option)) {
-                        $promo_rules = json_decode($promo_rules_option, true);
-                    }
-
-                    if (!empty($promo_rules) && is_array($promo_rules)) {
-                        $active_rule_priority = null;
-
-                        foreach ($promo_rules as $rule) {
-                            // Tìm rule loại loyalty_points và đang active
-                            if (isset($rule['type']) && $rule['type'] === 'loyalty_points' && (!isset($rule['enabled']) || $rule['enabled'])) {
-                                $rule_config = $rule['rules'] ?? [];
-                                $current_priority = intval($rule['priority'] ?? 0);
-
-                                // Parse config
-                                $points_per = floatval($rule_config['points_per_amount'] ?? 1);
-                                $amount_unit = floatval($rule_config['amount_unit'] ?? 1000);
-                                $min_order_amount = floatval($rule_config['min_order_amount'] ?? 0);
-                                $multiplier = floatval($rule_config['multiplier'] ?? 1);
-                                $max_points = floatval($rule_config['max_points'] ?? 0);
-
-                                // Check min order amount
-                                if ($min_order_amount > 0 && $total < $min_order_amount) {
-                                    continue;
-                                }
-
-                                // Logic ưu tiên:
-                                // 1. Priority cao hơn -> Lấy
-                                // 2. Priority bằng nhau -> Lấy rule sau cùng (ghi đè)
-                                if ($active_rule_priority === null || $current_priority >= $active_rule_priority) {
-                                    $active_rule_priority = $current_priority;
-
-                                    // Calculate
-                                    if ($amount_unit > 0) {
-                                        $calculated_points = floor($total / $amount_unit) * $points_per * $multiplier;
-
-                                        // Check max points
-                                        if ($max_points > 0 && $calculated_points > $max_points) {
-                                            $calculated_points = $max_points;
-                                        }
-
-                                        $points_earned = $calculated_points;
-                                    } else {
-                                        $points_earned = 0;
-                                    }
-                                }
-                                // Không break để tiếp tục tìm rule có priority cao hơn hoặc rule update mới hơn
+                            if ($promo_points > 0) {
+                                $points_earned += $promo_points;
                             }
                         }
                     }
@@ -1467,8 +1429,7 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * Kiểm tra các chương trình khuyến mãi áp dụng được cho cart hiện tại
-     * Sử dụng plugin tgs_rule_promotion
+     * Kiểm tra các chính sách bán áp dụng được cho cart hiện tại
      */
     public static function check_promotions()
     {
@@ -1510,7 +1471,7 @@ class TGS_POS_Ajax_Order
                 }
             }
 
-            // Chuẩn bị context cho promotion check
+            // Chuẩn bị context cho policy check
             $context = [
                 'store_id' => $store_id,
                 'cart_total' => $cart_total,
@@ -1528,13 +1489,13 @@ class TGS_POS_Ajax_Order
                 return;
             }
 
-            // Gọi helper function từ tgs_rule_promotion plugin
-            if (function_exists('tgs_get_applicable_promotions')) {
-                $promotions = tgs_get_applicable_promotions($context);
+            // Gọi helper từ plugin tgs_selling_policy
+            if (function_exists('tgs_selling_policy_get_applicable_promotions')) {
+                $promotions = tgs_selling_policy_get_applicable_promotions($context);
+                $promotions = is_array($promotions) ? $promotions : [];
                 wp_send_json_success(['promotions' => array_values($promotions)]);
             } else {
-                // Plugin tgs_rule_promotion chưa được kích hoạt
-                wp_send_json_success(['promotions' => [], 'message' => 'Plugin khuyến mãi chưa được kích hoạt']);
+                wp_send_json_success(['promotions' => [], 'message' => 'Plugin chính sách bán chưa được kích hoạt']);
             }
         } catch (Exception $e) {
             wp_send_json_error(['message' => 'Lỗi kiểm tra khuyến mãi: ' . $e->getMessage()]);
@@ -1542,9 +1503,7 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * Áp dụng mã coupon/voucher
-     * Tìm promotion theo coupon code trong rules
-     * Hỗ trợ cả coupon_discount type và các type khác có coupon_code trong rules
+     * Áp dụng mã coupon/voucher theo chính sách bán
      */
     public static function apply_coupon()
     {
@@ -1564,9 +1523,8 @@ class TGS_POS_Ajax_Order
                 return;
             }
 
-            // Kiểm tra plugin tgs_rule_promotion có được kích hoạt không
-            if (!function_exists('tgs_get_active_promotions')) {
-                wp_send_json_error(['message' => 'Plugin khuyến mãi chưa được kích hoạt']);
+            if (!function_exists('tgs_selling_policy_apply_coupon')) {
+                wp_send_json_error(['message' => 'Plugin chính sách bán chưa được kích hoạt']);
                 return;
             }
 
@@ -1588,67 +1546,24 @@ class TGS_POS_Ajax_Order
                 }
             }
 
-            // Lấy tất cả promotions đang hoạt động
-            $active_promotions = tgs_get_active_promotions();
-            $matched_promotion = null;
+            $context = [
+                'cart_total' => $cart_total,
+                'cart_items' => $cart_items,
+                'quantity' => $total_quantity,
+                'product_ids' => array_unique($product_ids),
+                'store_id' => get_current_blog_id(),
+            ];
 
-            // Tìm promotion có coupon_code khớp
-            foreach ($active_promotions as $promo) {
-                $rules = $promo['rules'] ?? [];
+            $matched_promotion = tgs_selling_policy_apply_coupon($coupon_code, $context);
 
-                // Kiểm tra coupon_code trong rules
-                $promo_coupon = $rules['coupon_code'] ?? '';
-
-                if (!empty($promo_coupon) && strtoupper(trim($promo_coupon)) === strtoupper(trim($coupon_code))) {
-                    // Tìm thấy promotion với coupon code khớp
-                    $conditions = $promo['conditions'] ?? [];
-
-                    // Kiểm tra điều kiện từ conditions (áp dụng cho mọi loại promotion)
-                    $min_amount_condition = floatval($conditions['min_amount'] ?? 0);
-                    if ($min_amount_condition > 0 && $cart_total < $min_amount_condition) {
-                        wp_send_json_error([
-                            'message' => 'Đơn hàng tối thiểu ' . number_format($min_amount_condition) . 'đ để áp dụng mã này'
-                        ]);
-                        return;
-                    }
-
-                    $min_quantity_condition = intval($conditions['min_quantity'] ?? 0);
-                    if ($min_quantity_condition > 0 && $total_quantity < $min_quantity_condition) {
-                        wp_send_json_error([
-                            'message' => 'Cần tối thiểu ' . $min_quantity_condition . ' sản phẩm để áp dụng mã này'
-                        ]);
-                        return;
-                    }
-
-                    // Tính toán kết quả promotion
-                    $context = [
-                        'cart_total' => $cart_total,
-                        'cart_items' => $cart_items,
-                        'quantity' => $total_quantity,
-                        'product_ids' => array_unique($product_ids),
-                        'store_id' => get_current_blog_id(),
-                    ];
-
-                    if (function_exists('tgs_calculate_promotion')) {
-                        $result = tgs_calculate_promotion($promo['id'], $context);
-
-                        // Kiểm tra nếu calculator trả về lỗi hoặc null (không đủ điều kiện)
-                        if ($result === null || (is_array($result) && !empty($result['error']))) {
-                            wp_send_json_error([
-                                'message' => $result['message'] ?? 'Đơn hàng chưa đủ điều kiện để áp dụng mã này'
-                            ]);
-                            return;
-                        }
-
-                        $promo['calculated_result'] = $result;
-                    }
-
-                    $matched_promotion = $promo;
-                    break;
-                }
+            if (is_wp_error($matched_promotion)) {
+                wp_send_json_error([
+                    'message' => $matched_promotion->get_error_message()
+                ]);
+                return;
             }
 
-            if ($matched_promotion) {
+            if (!empty($matched_promotion) && is_array($matched_promotion)) {
                 wp_send_json_success([
                     'promotion' => $matched_promotion,
                     'message' => 'Đã áp dụng mã giảm giá thành công'
@@ -1849,82 +1764,19 @@ class TGS_POS_Ajax_Order
      */
     private static function get_rewards_for_customer($customer_id, $cart_total, $cart_items)
     {
-        $result = [
+        if (function_exists('tgs_selling_policy_get_rewards_for_customer')) {
+            $rewards = tgs_selling_policy_get_rewards_for_customer($customer_id, $cart_total, $cart_items);
+            if (is_array($rewards)) {
+                $rewards['available_rewards'] = is_array($rewards['available_rewards'] ?? null) ? $rewards['available_rewards'] : [];
+                $rewards['customer_points'] = intval($rewards['customer_points'] ?? 0);
+                return $rewards;
+            }
+        }
+
+        return [
             'available_rewards' => [],
-            'customer_points' => 0
+            'customer_points' => 0,
         ];
-
-        // Kiểm tra plugin promotion có được kích hoạt không
-        if (!function_exists('tgs_get_active_promotions')) {
-            return $result;
-        }
-
-        // Lấy điểm tích lũy của khách hàng
-        global $wpdb;
-        $customer_points = 0;
-
-        if ($customer_id > 0) {
-            // Query từ bảng local_ledger_person để lấy điểm
-            $person_table = $wpdb->prefix . 'local_ledger_person';
-            $person_data = $wpdb->get_row($wpdb->prepare(
-                "SELECT local_ledger_person_loyalty_points FROM {$person_table} WHERE local_ledger_person_id = %d",
-                $customer_id
-            ), ARRAY_A);
-
-            if ($person_data) {
-                $customer_points = intval($person_data['local_ledger_person_loyalty_points'] ?? 0);
-            }
-        }
-
-        $result['customer_points'] = $customer_points;
-
-        // Lấy tất cả promotions đang hoạt động
-        $active_promotions = tgs_get_active_promotions();
-
-        // Lọc ra các promotion loại "points_redemption"
-        $rewards_promotions = array_filter($active_promotions, function ($promo) {
-            return isset($promo['type']) && $promo['type'] === 'points_redemption';
-        });
-
-        // Duyệt qua từng promotion để lấy danh sách quà
-        foreach ($rewards_promotions as $promo) {
-            $rules = $promo['rules'] ?? [];
-            $rewards_json = $rules['rewards'] ?? '[]';
-
-            // Parse JSON rewards
-            try {
-                $rewards = json_decode($rewards_json, true);
-                if (!is_array($rewards)) {
-                    continue;
-                }
-
-                // Thêm từng quà vào danh sách available_rewards
-                foreach ($rewards as $index => $reward) {
-                    $points_required = intval($reward['points'] ?? 0);
-                    $product_id = $reward['product_id'] ?? '';
-                    $product_name = $reward['product_name'] ?? '';
-                    $quantity = intval($reward['quantity'] ?? 1);
-
-                    // Kiểm tra khách hàng có đủ điểm không
-                    $can_redeem = $customer_points >= $points_required;
-
-                    $result['available_rewards'][] = [
-                        'promoId' => $promo['id'],
-                        'index' => $index,
-                        'points' => $points_required,
-                        'product_id' => $product_id,
-                        'product_name' => $product_name,
-                        'quantity' => $quantity,
-                        'canRedeem' => $can_redeem
-                    ];
-                }
-            } catch (Exception $e) {
-                // Skip invalid JSON
-                continue;
-            }
-        }
-
-        return $result;
     }
 }
 
