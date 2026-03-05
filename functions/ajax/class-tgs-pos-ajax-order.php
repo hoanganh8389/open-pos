@@ -1,4 +1,5 @@
 <?php
+
 /**
  * TGS POS AJAX Order Handler
  * 
@@ -1232,7 +1233,6 @@ class TGS_POS_Ajax_Order
             $order->save();
 
             return $order->get_id();
-
         } catch (Exception $e) {
             return new WP_Error('wc_order_error', $e->getMessage());
         }
@@ -1271,7 +1271,6 @@ class TGS_POS_Ajax_Order
             update_post_meta($product->get_id(), '_tgs_product_id', $product_data['product_id']);
 
             return $product->get_id();
-
         } catch (Exception $e) {
             return new WP_Error('product_create_error', $e->getMessage());
         }
@@ -1517,6 +1516,7 @@ class TGS_POS_Ajax_Order
             $coupon_code = sanitize_text_field($_POST['coupon_code'] ?? '');
             $cart_total = floatval($_POST['cart_total'] ?? 0);
             $cart_items = json_decode(stripslashes($_POST['cart_items'] ?? '[]'), true);
+            $customer_id = intval($_POST['customer_id'] ?? 0);
 
             if (empty($coupon_code)) {
                 wp_send_json_error(['message' => 'Vui lòng nhập mã giảm giá']);
@@ -1552,6 +1552,7 @@ class TGS_POS_Ajax_Order
                 'quantity' => $total_quantity,
                 'product_ids' => array_unique($product_ids),
                 'store_id' => get_current_blog_id(),
+                'customer_id' => $customer_id,
             ];
 
             $matched_promotion = tgs_selling_policy_apply_coupon($coupon_code, $context);
@@ -1782,4 +1783,3 @@ class TGS_POS_Ajax_Order
 
 // Initialize
 TGS_POS_Ajax_Order::init();
-
