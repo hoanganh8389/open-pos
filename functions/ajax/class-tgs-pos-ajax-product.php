@@ -1,4 +1,5 @@
 <?php
+
 /**
  * TGS POS AJAX Product Handler
  * 
@@ -21,25 +22,19 @@ class TGS_POS_Ajax_Product
     {
         // Tìm sản phẩm từ barcode lot
         add_action('wp_ajax_tgs_pos_search_by_lot_barcode', [__CLASS__, 'search_by_lot_barcode']);
-        add_action('wp_ajax_nopriv_tgs_pos_search_by_lot_barcode', [__CLASS__, 'search_by_lot_barcode']);
 
         // Tìm sản phẩm từ barcode chính, tên, hoặc SKU
         add_action('wp_ajax_tgs_pos_search_products', [__CLASS__, 'search_products']);
-        add_action('wp_ajax_nopriv_tgs_pos_search_products', [__CLASS__, 'search_products']);
 
         // Lấy thông tin sản phẩm
         add_action('wp_ajax_tgs_pos_get_product_info', [__CLASS__, 'get_product_info']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_product_info', [__CLASS__, 'get_product_info']);
 
         // Lấy danh sách lot của sản phẩm
         add_action('wp_ajax_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
 
         // Danh mục & sản phẩm theo danh mục
         add_action('wp_ajax_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
         add_action('wp_ajax_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
     }
 
     /**
@@ -753,4 +748,3 @@ class TGS_POS_Ajax_Product
 
 // Initialize
 TGS_POS_Ajax_Product::init();
-

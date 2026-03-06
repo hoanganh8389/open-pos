@@ -1,0 +1,509 @@
+/**
+ * POS Category Module - Category browsing, tree navigation, product listing by category
+ */
+window.posCategoryMethods = {
+  // Category state
+  expandedCategories: {},
+  selectedCategoryPath: "",
+  categoryStack: [],
+  slideDirection: "left",
+  slideKey: 0,
+
+  async quickSearchProducts() {
+    const term = this.productQuickSearch.trim();
+    if (term.length < 2) {
+      this.productQuickResults = [];
+      this.productPage = 1;
+      return;
+    }
+    this.isSearchingQuickProducts = true;
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_search_products");
+      formData.append("query", term);
+      formData.append(
+        "nonce",
+        window.posTailwindConfig?.tgsNonce ||
+          window.posTailwindConfig?.nonce ||
+          "",
+      );
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      const data = await response.json();
+      if (data.success) {
+        this.productQuickResults = (data.data.products || []).map((p) => ({
+          ...p,
+          id: p.tgs_product_id || p.id,
+          stock_qty: p.stock_qty || 0,
+        }));
+      } else {
+        this.productQuickResults = [];
+      }
+    } catch (err) {
+      this.productQuickResults = [];
+    } finally {
+      this.isSearchingQuickProducts = false;
+      this.productPage = 1;
+    }
+  },
+
+  getVisibleProducts() {
+    const list =
+      this.productQuickSearch.trim().length >= 2
+        ? this.productQuickResults
+        : this.categoryProducts;
+    const start = (this.productPage - 1) * this.productPageSize;
+    return list.slice(start, start + this.productPageSize);
+  },
+
+  totalProductPages() {
+    const list =
+      this.productQuickSearch.trim().length >= 2
+        ? this.productQuickResults
+        : this.categoryProducts;
+    return Math.max(1, Math.ceil(list.length / this.productPageSize));
+  },
+
+  goProductPage(page) {
+    const total = this.totalProductPages();
+    if (page < 1 || page > total) return;
+    this.productPage = page;
+  },
+
+  loadCategories() {
+    this.isLoadingCategories = true;
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_categories");
+    formData.append(
+      "nonce",
+      window.posTailwindConfig?.nonce ||
+        window.posTailwindConfig?.tgsNonce ||
+        "",
+    );
+    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        this.isLoadingCategories = false;
+        if (data.success && Array.isArray(data.data)) {
+          if (data.data.length > 0 && "children" in data.data[0]) {
+            this.categories = data.data;
+            this.categoryTree = data.data;
+          } else {
+            this.categories = data.data;
+            this.categoryTree = this.buildCategoryTreeFlat(data.data);
+          }
+          this.selectedCategoryId = 0;
+          this.selectedCategoryPath = "";
+          this.loadCategoryProducts(0, "");
+        }
+      })
+      .catch(() => {
+        this.isLoadingCategories = false;
+      });
+  },
+
+  buildCategoryTreeFlat(categories) {
+    const byParent = {};
+    categories.forEach((c) => {
+      const p = c.parent_id || 0;
+      if (!byParent[p]) byParent[p] = [];
+      byParent[p].push({ ...c });
+    });
+    const result = [];
+    const dfs = (pid, depth) => {
+      (byParent[pid] || []).forEach((cat) => {
+        result.push({ ...cat, depth });
+        dfs(cat.id, depth + 1);
+      });
+    };
+    dfs(0, 0);
+    return result;
+  },
+
+  buildCategoryTree(categories) {
+    if (categories.length > 0 && "children" in categories[0]) {
+      return categories;
+    }
+    return this.buildCategoryTreeFlat(categories);
+  },
+
+  toggleCategory(path) {
+    if (this.expandedCategories[path]) {
+      delete this.expandedCategories[path];
+    } else {
+      this.expandedCategories[path] = true;
+    }
+    this.expandedCategories = { ...this.expandedCategories };
+  },
+
+  isCategoryExpanded(path) {
+    return !!this.expandedCategories[path];
+  },
+
+  filteredCategoryTree() {
+    const term = (this.categorySearch || "").toLowerCase();
+    if (!term) return this.categoryTree;
+
+    const filterTree = (nodes) => {
+      const result = [];
+      for (const node of nodes) {
+        const nameMatch = (node.name || node.code || "")
+          .toLowerCase()
+          .includes(term);
+        const filteredChildren = node.children ? filterTree(node.children) : [];
+
+        if (nameMatch || filteredChildren.length > 0) {
+          result.push({
+            ...node,
+            children: nameMatch ? node.children : filteredChildren,
+          });
+        }
+      }
+      return result;
+    };
+
+    return filterTree(this.categoryTree);
+  },
+
+  getFlattenedCategories() {
+    const result = [];
+    const term = (this.categorySearch || "").toLowerCase();
+
+    const flatten = (nodes, depth, parentExpanded = true) => {
+      if (!nodes) return;
+      for (const node of nodes) {
+        const isAllowed = this.isCategoryAllowed(node.path, depth);
+        if (!isAllowed) continue;
+
+        if (node.has_products_in_subtree === false) continue;
+
+        const nameMatch =
+          !term || (node.name || node.code || "").toLowerCase().includes(term);
+        const hasMatchingChildren =
+          term &&
+          node.children &&
+          this.hasMatchingDescendant(node.children, term);
+
+        if (nameMatch || hasMatchingChildren) {
+          result.push({
+            ...node,
+            depth,
+            visible: parentExpanded,
+          });
+
+          if (node.children && node.children.length > 0) {
+            const isExpanded = this.isCategoryExpanded(node.path) || !!term;
+            flatten(node.children, depth + 1, parentExpanded && isExpanded);
+          }
+        }
+      }
+    };
+
+    flatten(this.categoryTree, 0, true);
+    return result.filter((n) => n.visible);
+  },
+
+  hasMatchingDescendant(nodes, term) {
+    if (!nodes) return false;
+    for (const node of nodes) {
+      if (node.has_products_in_subtree === false) continue;
+      if ((node.name || node.code || "").toLowerCase().includes(term)) {
+        return true;
+      }
+      if (node.children && this.hasMatchingDescendant(node.children, term)) {
+        return true;
+      }
+    }
+    return false;
+  },
+
+  isCategoryAllowed(categoryPath, depth) {
+    if (
+      !this.selectedCategoryPaths ||
+      this.selectedCategoryPaths.length === 0
+    ) {
+      return true;
+    }
+
+    if (this.selectedCategoryPaths.includes(categoryPath)) {
+      return true;
+    }
+
+    for (const selectedPath of this.selectedCategoryPaths) {
+      if (selectedPath.startsWith(categoryPath + "\\")) {
+        return true;
+      }
+    }
+
+    for (const selectedPath of this.selectedCategoryPaths) {
+      if (categoryPath.startsWith(selectedPath + "\\")) {
+        return true;
+      }
+    }
+
+    return false;
+  },
+
+  selectCategoryFromModal(catId, catPath = "") {
+    this.loadCategoryProducts(catId, catPath);
+    this.showCategoryModal = false;
+    this.categorySearch = "";
+  },
+
+  getCurrentSlideCategories() {
+    const term = (this.categorySearch || "").toLowerCase();
+    let cats;
+    if (this.categoryStack.length === 0) {
+      cats = (this.categoryTree || []).filter((c) => {
+        if (c.has_products_in_subtree === false) return false;
+        return this.isCategoryAllowed(c.path, 0);
+      });
+    } else {
+      cats = this.categoryStack[this.categoryStack.length - 1].categories || [];
+    }
+    if (term) {
+      cats = cats.filter((c) =>
+        (c.name || c.code || "").toLowerCase().includes(term),
+      );
+    }
+    return cats;
+  },
+
+  navigateToChildren(cat) {
+    this.loadCategoryProducts(cat.id, cat.path);
+
+    const children = (cat.children || []).filter((c) => {
+      if (c.has_products_in_subtree === false) return false;
+      return this.isCategoryAllowed(c.path, this.categoryStack.length + 1);
+    });
+    if (children.length > 0) {
+      this.slideDirection = "left";
+      this.slideKey++;
+      this.categoryStack.push({
+        parentPath: cat.path,
+        parentName: cat.name || cat.code,
+        parentId: cat.id,
+        categories: children,
+      });
+    }
+  },
+
+  navigateBack() {
+    if (this.categoryStack.length === 0) return;
+    this.slideDirection = "right";
+    this.slideKey++;
+    this.categoryStack.pop();
+
+    if (this.categoryStack.length > 0) {
+      const parent = this.categoryStack[this.categoryStack.length - 1];
+      this.loadCategoryProducts(parent.parentId, parent.parentPath);
+    } else {
+      this.loadCategoryProducts(0, "");
+    }
+  },
+
+  getProductHeading() {
+    if (this.selectedCategoryPath) {
+      return this.getCategoryName(this.selectedCategoryPath);
+    }
+    return "Tất cả sản phẩm";
+  },
+
+  getBackLabel() {
+    if (this.categoryStack.length === 0) return "Tất cả danh mục";
+    return this.categoryStack[this.categoryStack.length - 1].parentName;
+  },
+
+  getCategoryName(catIdOrPath) {
+    if (!catIdOrPath || catIdOrPath === 0) return "Tất cả";
+
+    if (typeof catIdOrPath === "string" && catIdOrPath !== "") {
+      const findInTree = (nodes) => {
+        for (const node of nodes) {
+          if (node.path === catIdOrPath) return node.name || node.code;
+          if (node.children) {
+            const found = findInTree(node.children);
+            if (found) return found;
+          }
+        }
+        return null;
+      };
+      const name = findInTree(this.categoryTree);
+      if (name) return name;
+    }
+
+    const cat = this.categoryTree.find((c) => c.id === catIdOrPath);
+    return cat ? cat.name : "Danh mục";
+  },
+
+  loadCategoryProducts(catId, catPath = "") {
+    this.selectedCategoryId = catId;
+    this.selectedCategoryPath = catPath || "";
+    this.productPage = 1;
+    this.productQuickSearch = "";
+    this.productQuickResults = [];
+    this.isLoadingCategoryProducts = true;
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_products_by_category");
+    formData.append(
+      "nonce",
+      window.posTailwindConfig?.nonce ||
+        window.posTailwindConfig?.tgsNonce ||
+        "",
+    );
+
+    if (catPath) {
+      formData.append("category_path", catPath);
+    } else {
+      formData.append("cat_id", catId);
+    }
+
+    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        this.isLoadingCategoryProducts = false;
+        if (data.success && Array.isArray(data.data)) {
+          this.categoryProducts = data.data.map((p) => ({
+            ...p,
+            id: p.tgs_product_id || p.id,
+            stock_qty: p.stock_qty || 0,
+            barcodeMain: p.barcode_main || p.barcodeMain || "",
+            tax: p.tax || 0,
+            priceBeforeTax: p.price_before_tax || p.price || 0,
+            image: p.image || window.posTailwindConfig?.placeholderImage || "",
+          }));
+          if (catId === 0 && !catPath) this.allProductsLoaded = true;
+        } else {
+          this.categoryProducts = [];
+        }
+      })
+      .catch(() => {
+        this.isLoadingCategoryProducts = false;
+        this.categoryProducts = [];
+      });
+  },
+
+  /**
+   * Chọn sản phẩm từ kết quả tìm kiếm
+   */
+  async selectProductFromSearch(product) {
+    if (product.stock_qty <= 0) {
+      this.showToast("warning", "Sản phẩm đã hết hàng");
+      return;
+    }
+
+    if (!product.is_tracking) {
+      product.isTracking = false;
+      this.selectedProductForQty = product;
+      this.quantityToAdd = 1;
+      this.showQuantityModal = true;
+    } else {
+      product.isTracking = true;
+      this.selectedProductForLot = product;
+      this.selectedLots = [];
+      this.availableLots = [];
+      this.lotSearch = "";
+      await this.loadProductLots(product.id);
+      if (this.availableLots.length > 0) {
+        this.showLotSelectionModal = true;
+      } else {
+        this.showLotSelectionModal = false;
+        this.showToast("warning", "Không còn mã nào khả dụng");
+      }
+    }
+  },
+
+  /**
+   * Thêm sản phẩm với lot gần nhất (cho sản phẩm không tracking)
+   */
+  async addProductWithNearestLot(product) {
+    const tgs_product_id = product.tgs_product_id || product.id;
+    product.tgsProductId = tgs_product_id;
+    product.id = tgs_product_id;
+    product.isTracking = false;
+    product.stockQty = product.stock_qty ?? product.stockQty ?? 0;
+
+    if (product.stockQty <= 0) {
+      this.showToast("warning", "Sản phẩm đã hết hàng");
+      return;
+    }
+
+    const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random()
+      .toString(36)
+      .substr(2, 9)}`;
+
+    this.addToCartWithLot(product, dummyBarcode);
+    this.showToast("success", "Đã thêm sp vào giỏ hàng");
+    this.keyword = "";
+    this.searchResults = [];
+  },
+
+  getMaxQuantityToAdd() {
+    if (!this.selectedProductForQty) return 0;
+
+    const productId =
+      this.selectedProductForQty.tgs_product_id ||
+      this.selectedProductForQty.id;
+    const stockQty = this.selectedProductForQty.stock_qty || 0;
+    const usedQty = this.getUsedQuantityForProduct(productId);
+    return Math.max(0, stockQty - usedQty);
+  },
+
+  async confirmQuantitySelection() {
+    if (!this.selectedProductForQty || this.quantityToAdd <= 0) {
+      this.showQuantityModal = false;
+      return;
+    }
+
+    const product = this.selectedProductForQty;
+    const quantity = parseInt(this.quantityToAdd) || 1;
+    const tgs_product_id = product.tgs_product_id || product.id;
+
+    this.showQuantityModal = false;
+    this.keyword = "";
+    this.searchResults = [];
+
+    product.tgsProductId = tgs_product_id;
+    product.id = tgs_product_id;
+    product.isTracking = false;
+    product.is_tracking = false;
+    product.stockQty = product.stock_qty ?? product.stockQty ?? 0;
+
+    const usedQty = this.getUsedQuantityForProduct(tgs_product_id);
+    const maxAvailable = product.stockQty - usedQty;
+
+    if (quantity > maxAvailable) {
+      this.showToast(
+        "warning",
+        `Chỉ còn ${maxAvailable} sản phẩm khả dụng (${usedQty} đang ở các tab khác)`,
+      );
+      this.selectedProductForQty = null;
+      this.quantityToAdd = 1;
+      return;
+    }
+
+    for (let i = 0; i < quantity; i++) {
+      const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random()
+        .toString(36)
+        .substr(2, 9)}`;
+      this.addToCartWithLot(product, dummyBarcode);
+    }
+
+    this.showToast("success", `Đã thêm ${quantity} sp vào giỏ hàng`);
+    this.selectedProductForQty = null;
+    this.quantityToAdd = 1;
+  },
+};

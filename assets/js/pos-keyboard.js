@@ -1,0 +1,173 @@
+/**
+ * POS Keyboard Shortcuts Module
+ * Phím tắt bàn phím cho POS để thao tác nhanh
+ *
+ * F1  = Focus ô tìm sản phẩm
+ * F2  = Focus ô tìm khách hàng (chuyển sang step 2 nếu cần)
+ * F3  = Thanh toán (submit order)
+ * F4  = Tạo hóa đơn mới (tab mới)
+ * F8  = In hóa đơn (nếu đang mở receipt modal)
+ * F9  = Xóa giỏ hàng
+ * Esc = Đóng modal đang mở
+ * F10 = Mở mini dashboard
+ */
+window.posKeyboardMethods = {
+  _shortcutsEnabled: true,
+
+  initKeyboardShortcuts() {
+    document.addEventListener("keydown", (e) => {
+      if (!this._shortcutsEnabled) return;
+
+      // Bỏ qua nếu đang gõ trong input/textarea (trừ phím F)
+      const tag = e.target.tagName;
+      const isInput = tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+      const isFKey = e.key.startsWith("F") && e.key.length <= 3;
+
+      if (isInput && !isFKey) return;
+
+      switch (e.key) {
+        case "F1":
+          e.preventDefault();
+          this._focusProductSearch();
+          break;
+
+        case "F2":
+          e.preventDefault();
+          this._focusCustomerSearch();
+          break;
+
+        case "F3":
+          e.preventDefault();
+          this._quickSubmit();
+          break;
+
+        case "F4":
+          e.preventDefault();
+          this.addNewTab();
+          this.showToast("info", "Đã tạo hóa đơn mới (F4)");
+          break;
+
+        case "F8":
+          e.preventDefault();
+          if (this.showReceiptModal) {
+            this.printReceipt();
+          }
+          break;
+
+        case "F9":
+          e.preventDefault();
+          if (this.getCurrentTab().cart.length > 0) {
+            this.showConfirm(
+              "Xóa giỏ hàng",
+              "Bạn có chắc muốn xóa toàn bộ giỏ hàng?",
+              () => {
+                this.clearCart();
+                this.showToast("info", "Đã xóa giỏ hàng (F9)");
+              },
+            );
+          }
+          break;
+
+        case "F10":
+          e.preventDefault();
+          this.toggleMiniDashboard();
+          break;
+
+        case "Escape":
+          this._closeTopModal();
+          break;
+      }
+    });
+  },
+
+  _focusProductSearch() {
+    // Chuyển sang step 1 nếu đang ở step 2 (mobile)
+    if (this.checkoutStep === 2) {
+      this.goToCheckoutStep1();
+    }
+    const input = document.getElementById("barcode-search-input");
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  },
+
+  _focusCustomerSearch() {
+    // Chuyển sang step 2 để tìm khách hàng
+    if (this.checkoutStep === 1 && this.getCurrentTab().cart.length > 0) {
+      this.goToCheckoutStep2();
+    }
+    this.$nextTick(() => {
+      const input = document.querySelector(".customer-search-container input");
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+  },
+
+  _quickSubmit() {
+    if (this.canSubmit()) {
+      this.submitOrder();
+    } else if (!this.selectedCustomer) {
+      this.showToast("warning", "Vui lòng chọn khách hàng trước (F2)");
+    } else if (this.getCurrentTab().cart.length === 0) {
+      this.showToast("warning", "Giỏ hàng trống");
+    }
+  },
+
+  _closeTopModal() {
+    // Đóng modal theo thứ tự ưu tiên (modal trên cùng đóng trước)
+    if (this.showConfirmModal) {
+      this.cancelConfirm();
+      return;
+    }
+    if (this.showReceiptModal) {
+      /* Không đóng receipt bằng Esc */ return;
+    }
+    if (this.showQRModal) {
+      this.closeQRModal();
+      return;
+    }
+    if (this.showLotSelectionModal) {
+      this.showLotSelectionModal = false;
+      return;
+    }
+    if (this.showQuantityModal) {
+      this.showQuantityModal = false;
+      return;
+    }
+    if (this.showCustomerModal) {
+      this.closeCustomerModal();
+      return;
+    }
+    if (this.showRewardsModal) {
+      this.closeRewardsModal();
+      return;
+    }
+    if (this.showProductDetailModal) {
+      this.closeProductDetail();
+      return;
+    }
+    if (this.showThemeModal) {
+      this.showThemeModal = false;
+      return;
+    }
+    if (this.showOrderHistoryModal) {
+      this.showOrderHistoryModal = false;
+      return;
+    }
+    if (this.showCloseTabModal) {
+      this.cancelCloseTab();
+      return;
+    }
+    if (this.showCategoryModal) {
+      this.showCategoryModal = false;
+      return;
+    }
+    if (this.showMiniDashboard) {
+      this.showMiniDashboard = false;
+      return;
+    }
+  },
+};

@@ -1,4 +1,5 @@
 <?php
+
 /**
  * POS Layout Tailwind - Enhanced Modern POS Interface v2
  * 
@@ -47,6 +48,12 @@ $store_logo = get_option('tgs_shop_logo', '');
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title><?php esc_html_e('POS - Point of Sale', 'tmdpos'); ?></title>
 
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'manifest.json'); ?>">
+    <meta name="theme-color" content="#0891b2">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
     <!-- Tailwind CSS (local) -->
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css'); ?>">
     <!-- Bootstrap CSS -->
@@ -75,18 +82,31 @@ $store_logo = get_option('tgs_shop_logo', '');
             storeLogo: '<?php echo esc_js($store_logo); ?>',
             cashierName: '<?php echo esc_js($current_user->display_name); ?>',
             bankInfo: <?php echo $bank_settings ? json_encode([
-                'bankId' => $bank_settings->bank_id ?? '',
-                'accountNo' => $bank_settings->account_no ?? '',
-                'accountName' => $bank_settings->account_name ?? ''
-            ]) : 'null'; ?>,
+                            'bankId' => $bank_settings->bank_id ?? '',
+                            'accountNo' => $bank_settings->account_no ?? '',
+                            'accountName' => $bank_settings->account_name ?? ''
+                        ]) : 'null'; ?>,
             selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>
         };
     </script>
 
-    <!-- POS App Script -->
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>"></script>
-    <!-- Gift Lot Selection Script -->
+    <!-- POS Module Scripts (load before main app) -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-keyboard.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-notes.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-split-payment.js'); ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-barcode.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-category.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-cart.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-promotion.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>"></script>
+    <!-- POS App Script (main - must load after modules) -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>"></script>
     <style>
         :root {
             --pos-accent: #0891b2;
@@ -422,8 +442,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <div class="flex-1 bg-white rounded-lg p-4 border border-gray-200 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-2 gap-2">
                                 <div class="flex items-center gap-2 flex-1 min-w-0">
-                                    <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words" 
-                                        x-text="getProductHeading()" 
+                                    <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
+                                        x-text="getProductHeading()"
                                         :title="getProductHeading()">Sản phẩm</h3>
                                     <div x-show="isLoadingCategoryProducts || isSearchingQuickProducts" class="spinner">
                                     </div>
@@ -689,6 +709,13 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 </template>
                                             </div>
                                         </div>
+                                        <!-- Item Note -->
+                                        <div class="mt-1">
+                                            <input type="text" :value="item.note || ''"
+                                                @input="setItemNote(item.cartKey, $event.target.value)"
+                                                class="w-full px-2 py-1 text-[11px] border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                                                placeholder="Ghi chú SP...">
+                                        </div>
                                     </div>
                                 </template>
                             </div>
@@ -764,10 +791,17 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
                                                 :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
                                                 x-on:click="selectCustomer(customer)">
-                                                <p class="text-sm font-medium text-gray-800 mb-2"
-                                                    x-text="customer.name || 'Khách hàng'">
-                                                </p>
+                                                <div class="flex items-center justify-between">
+                                                    <p class="text-sm font-medium text-gray-800 mb-0"
+                                                        x-text="customer.name || 'Khách hàng'">
+                                                    </p>
+                                                    <span x-show="customer.order_count"
+                                                        class="text-[10px] bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded-full"
+                                                        x-text="customer.order_count + ' đơn'"></span>
+                                                </div>
                                                 <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
+                                                <p x-show="customer.last_purchase" class="text-[10px] text-gray-400 mb-0"
+                                                    x-text="'Mua gần nhất: ' + customer.last_purchase"></p>
                                             </div>
                                         </template>
                                     </div>
@@ -915,47 +949,103 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </template>
                         </div>
 
+                        <!-- Order Note -->
+                        <div class="cart-content-section-inner p-2 mb-2">
+                            <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
+                            <textarea x-model="orderNote" rows="2"
+                                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                                placeholder="Ghi chú cho đơn hàng..."></textarea>
+                        </div>
+
                         <!-- Payment Method -->
                         <div class="cart-content-section-inner cart-payment-block p-2">
-                            <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
-
-                            <!-- Row 1: Existing payment methods -->
-                            <div class="flex gap-2 mb-2">
-                                <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
-                                    :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
-                                    mặt</button>
-                                <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
-                                    :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors"
-                                    x-show="false">QR
-                                    (Auto)</button>
-                                <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
-                                    :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                            <div class="flex items-center justify-between mb-2">
+                                <p class="text-xs text-gray-500 mb-0">Phương thức thanh toán</p>
+                                <button @click="toggleSplitPayment()"
+                                    :class="isSplitPayment ? 'text-cyan-600 font-medium' : 'text-gray-400'"
+                                    class="text-[10px] hover:text-cyan-600 transition-colors">
+                                    <span x-text="isSplitPayment ? '✓ Kết hợp' : 'Kết hợp'"></span>
+                                </button>
                             </div>
 
-                            <!-- Row 2: WooCommerce Gateways (Dynamic) -->
-                            <template x-if="wooGateways && wooGateways.length > 0">
-                                <div>
-                                    <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
-                                    <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
-                                        <template x-for="gateway in wooGateways" :key="gateway.id">
-                                            <button x-on:click="selectWooGateway(gateway)"
-                                                :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                                class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
-                                                :title="gateway.title">
-                                                <!-- Icon -->
-                                                <template x-if="gateway.icon">
-                                                    <img :src="gateway.icon" :alt="gateway.name"
-                                                        class="h-10 mb-2 object-contain" />
+                            <!-- Split Payment Mode -->
+                            <template x-if="isSplitPayment">
+                                <div class="space-y-2 mb-2">
+                                    <template x-for="(row, idx) in splitPayments" :key="idx">
+                                        <div class="flex items-center gap-1">
+                                            <select x-model="row.method" @change="updateSplitLabel(idx)"
+                                                class="text-xs border border-gray-300 rounded px-1 py-1.5 w-24">
+                                                <option value="cash">Tiền mặt</option>
+                                                <option value="transfer">CK</option>
+                                                <option value="card">Thẻ</option>
+                                                <template x-for="gw in (wooGateways || [])" :key="gw.id">
+                                                    <option :value="gw.id" x-text="gw.name"></option>
                                                 </template>
-                                                <!-- Name -->
-                                                <span class="text-[10px] leading-tight text-center"
-                                                    x-text="gateway.name"></span>
-                                            </button>
-                                        </template>
+                                            </select>
+                                            <input type="text" :value="formatNumber(row.amount)"
+                                                @input="updateSplitAmount(idx, $event.target.value)"
+                                                class="flex-1 px-2 py-1.5 text-sm border border-gray-300 rounded text-right"
+                                                placeholder="Số tiền">
+                                            <button x-show="splitPayments.length > 2" @click="removeSplitRow(idx)"
+                                                class="text-red-400 hover:text-red-600 text-xs px-1">✕</button>
+                                        </div>
+                                    </template>
+                                    <div class="flex items-center justify-between">
+                                        <button @click="addSplitRow()" class="text-[10px] text-cyan-600 hover:underline">+ Thêm</button>
+                                        <button @click="autoFillFirstSplit()" class="text-[10px] text-gray-500 hover:text-cyan-600">Auto-fill</button>
                                     </div>
+                                    <div class="text-xs text-right" :class="Math.abs(getSplitRemaining()) < 1 ? 'text-green-600' : 'text-red-500'">
+                                        <span x-show="Math.abs(getSplitRemaining()) < 1">✓ Đủ tiền</span>
+                                        <span x-show="getSplitRemaining() > 1" x-text="'Còn thiếu: ' + formatPrice(getSplitRemaining())"></span>
+                                        <span x-show="getSplitRemaining() < -1" x-text="'Thừa: ' + formatPrice(Math.abs(getSplitRemaining()))"></span>
+                                    </div>
+                                </div>
+                            </template>
+
+                            <!-- Single Payment Mode (existing) -->
+                            <template x-if="!isSplitPayment">
+                                <div>
+
+                                    <!-- Row 1: Existing payment methods -->
+                                    <div class="flex gap-2 mb-2">
+                                        <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
+                                            :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
+                                            mặt</button>
+                                        <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
+                                            :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors"
+                                            x-show="false">QR
+                                            (Auto)</button>
+                                        <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
+                                            :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                                    </div>
+
+                                    <!-- Row 2: WooCommerce Gateways (Dynamic) -->
+                                    <template x-if="wooGateways && wooGateways.length > 0">
+                                        <div>
+                                            <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
+                                            <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
+                                                <template x-for="gateway in wooGateways" :key="gateway.id">
+                                                    <button x-on:click="selectWooGateway(gateway)"
+                                                        :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
+                                                        class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                                        :title="gateway.title">
+                                                        <!-- Icon -->
+                                                        <template x-if="gateway.icon">
+                                                            <img :src="gateway.icon" :alt="gateway.name"
+                                                                class="h-10 mb-2 object-contain" />
+                                                        </template>
+                                                        <!-- Name -->
+                                                        <span class="text-[10px] leading-tight text-center"
+                                                            x-text="gateway.name"></span>
+                                                    </button>
+                                                </template>
+                                            </div>
+                                        </div>
+                                    </template>
+
                                 </div>
                             </template>
                         </div>
@@ -1208,10 +1298,17 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
                                         :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
                                         x-on:click="selectCustomer(customer)">
-                                        <p class="text-sm font-medium text-gray-800 mb-2"
-                                            x-text="customer.name || 'Khách hàng'">
-                                        </p>
+                                        <div class="flex items-center justify-between">
+                                            <p class="text-sm font-medium text-gray-800 mb-0"
+                                                x-text="customer.name || 'Khách hàng'">
+                                            </p>
+                                            <span x-show="customer.order_count"
+                                                class="text-[10px] bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded-full"
+                                                x-text="customer.order_count + ' đơn'"></span>
+                                        </div>
                                         <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
+                                        <p x-show="customer.last_purchase" class="text-[10px] text-gray-400 mb-0"
+                                            x-text="'Mua gần nhất: ' + customer.last_purchase"></p>
                                     </div>
                                 </template>
                             </div>
@@ -1390,6 +1487,13 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         </template>
                                     </div>
                                 </div>
+                                <!-- Item Note (Desktop) -->
+                                <div class="mt-1">
+                                    <input type="text" :value="item.note || ''"
+                                        @input="setItemNote(item.cartKey, $event.target.value)"
+                                        class="w-full px-2 py-1 text-[11px] border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-cyan-400"
+                                        placeholder="Ghi chú SP...">
+                                </div>
                             </div>
                         </template>
                     </div>
@@ -1404,46 +1508,102 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Payment Section -->
             <div class=" payment-section p-3 border-gray-100 z-10 bg-blue-gray-50">
 
-                                <!-- Payment Method -->
-                <div class="cart-content-section-inner cart-payment-block p-2">
-                    <p class="text-xs text-gray-500 mb-2">Phương thức thanh toán</p>
+                <!-- Order Note (Desktop) -->
+                <div class="cart-content-section-inner p-2 mb-2">
+                    <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
+                    <textarea x-model="orderNote" rows="2"
+                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                        placeholder="Ghi chú cho đơn hàng..."></textarea>
+                </div>
 
-                    <!-- Row 1: Existing payment methods -->
-                    <div class="flex gap-2 mb-2">
-                        <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
-                            :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
-                            mặt</button>
-                        <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
-                            :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors"
-                            x-show="false">QR
-                            (Auto)</button>
-                        <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
-                            :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                <!-- Payment Method -->
+                <div class="cart-content-section-inner cart-payment-block p-2">
+                    <div class="flex items-center justify-between mb-2">
+                        <p class="text-xs text-gray-500 mb-0">Phương thức thanh toán</p>
+                        <button @click="toggleSplitPayment()"
+                            :class="isSplitPayment ? 'text-cyan-600 font-medium' : 'text-gray-400'"
+                            class="text-[10px] hover:text-cyan-600 transition-colors">
+                            <span x-text="isSplitPayment ? '✓ Kết hợp' : 'Kết hợp'"></span>
+                        </button>
                     </div>
 
-                    <!-- Row 2: WooCommerce Gateways (Dynamic) -->
-                    <template x-if="wooGateways && wooGateways.length > 0">
-                        <div>
-                            <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
-                            <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
-                                <template x-for="gateway in wooGateways" :key="gateway.id">
-                                    <button x-on:click="selectWooGateway(gateway)"
-                                        :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                        class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
-                                        :title="gateway.title">
-                                        <!-- Icon -->
-                                        <template x-if="gateway.icon">
-                                            <img :src="gateway.icon" :alt="gateway.name" class="h-10 mb-2 object-contain" />
+                    <!-- Split Payment Mode (Desktop) -->
+                    <template x-if="isSplitPayment">
+                        <div class="space-y-2 mb-2">
+                            <template x-for="(row, idx) in splitPayments" :key="idx">
+                                <div class="flex items-center gap-1">
+                                    <select x-model="row.method" @change="updateSplitLabel(idx)"
+                                        class="text-xs border border-gray-300 rounded px-1 py-1.5 w-24">
+                                        <option value="cash">Tiền mặt</option>
+                                        <option value="transfer">CK</option>
+                                        <option value="card">Thẻ</option>
+                                        <template x-for="gw in (wooGateways || [])" :key="gw.id">
+                                            <option :value="gw.id" x-text="gw.name"></option>
                                         </template>
-                                        <!-- Name -->
-                                        <span class="text-[10px] leading-tight text-center"
-                                            x-text="gateway.name.substring(0, 8)"></span>
-                                    </button>
-                                </template>
+                                    </select>
+                                    <input type="text" :value="formatNumber(row.amount)"
+                                        @input="updateSplitAmount(idx, $event.target.value)"
+                                        class="flex-1 px-2 py-1.5 text-sm border border-gray-300 rounded text-right"
+                                        placeholder="Số tiền">
+                                    <button x-show="splitPayments.length > 2" @click="removeSplitRow(idx)"
+                                        class="text-red-400 hover:text-red-600 text-xs px-1">✕</button>
+                                </div>
+                            </template>
+                            <div class="flex items-center justify-between">
+                                <button @click="addSplitRow()" class="text-[10px] text-cyan-600 hover:underline">+ Thêm</button>
+                                <button @click="autoFillFirstSplit()" class="text-[10px] text-gray-500 hover:text-cyan-600">Auto-fill</button>
                             </div>
+                            <div class="text-xs text-right" :class="Math.abs(getSplitRemaining()) < 1 ? 'text-green-600' : 'text-red-500'">
+                                <span x-show="Math.abs(getSplitRemaining()) < 1">✓ Đủ tiền</span>
+                                <span x-show="getSplitRemaining() > 1" x-text="'Còn thiếu: ' + formatPrice(getSplitRemaining())"></span>
+                                <span x-show="getSplitRemaining() < -1" x-text="'Thừa: ' + formatPrice(Math.abs(getSplitRemaining()))"></span>
+                            </div>
+                        </div>
+                    </template>
+
+                    <!-- Single Payment Mode (Desktop) -->
+                    <template x-if="!isSplitPayment">
+                        <div>
+
+                            <!-- Row 1: Existing payment methods -->
+                            <div class="flex gap-2 mb-2">
+                                <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
+                                    :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
+                                    mặt</button>
+                                <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
+                                    :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors"
+                                    x-show="false">QR
+                                    (Auto)</button>
+                                <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
+                                    :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
+                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                            </div>
+
+                            <!-- Row 2: WooCommerce Gateways (Dynamic) -->
+                            <template x-if="wooGateways && wooGateways.length > 0">
+                                <div>
+                                    <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
+                                    <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
+                                        <template x-for="gateway in wooGateways" :key="gateway.id">
+                                            <button x-on:click="selectWooGateway(gateway)"
+                                                :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
+                                                class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                                :title="gateway.title">
+                                                <!-- Icon -->
+                                                <template x-if="gateway.icon">
+                                                    <img :src="gateway.icon" :alt="gateway.name" class="h-10 mb-2 object-contain" />
+                                                </template>
+                                                <!-- Name -->
+                                                <span class="text-[10px] leading-tight text-center"
+                                                    x-text="gateway.name.substring(0, 8)"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </div>
+                            </template>
+
                         </div>
                     </template>
                 </div>
@@ -2058,19 +2218,19 @@ $store_logo = get_option('tgs_shop_logo', '');
 
     <!-- Barcode Scanner Integration Script -->
     <script>
-        (function () {
+        (function() {
             let scanner = null;
 
             // Initialize scanner when modal opens
-            document.addEventListener('DOMContentLoaded', function () {
+            document.addEventListener('DOMContentLoaded', function() {
                 const modal = document.getElementById('barcodeCaptureModal');
                 if (!modal) return;
 
-                modal.addEventListener('shown.bs.modal', async function () {
+                modal.addEventListener('shown.bs.modal', async function() {
                     await startScanner();
                 });
 
-                modal.addEventListener('hidden.bs.modal', function () {
+                modal.addEventListener('hidden.bs.modal', function() {
                     stopScanner();
                 });
             });
@@ -2139,7 +2299,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                     if (searchInput) {
                         // Set value and trigger events
                         searchInput.value = decodedText;
-                        searchInput.dispatchEvent(new Event('input', { bubbles: true }));
+                        searchInput.dispatchEvent(new Event('input', {
+                            bubbles: true
+                        }));
 
                         // Trigger Enter key to search
                         searchInput.dispatchEvent(new KeyboardEvent('keydown', {
@@ -3003,6 +3165,71 @@ $store_logo = get_option('tgs_shop_logo', '');
         </div>
     </div>
 
+    <!-- Mini Dashboard Slide Panel -->
+    <div x-show="showMiniDashboard" x-cloak
+        x-transition:enter="transition ease-out duration-300"
+        x-transition:enter-start="translate-x-full"
+        x-transition:enter-end="translate-x-0"
+        x-transition:leave="transition ease-in duration-200"
+        x-transition:leave-start="translate-x-0"
+        x-transition:leave-end="translate-x-full"
+        class="fixed top-0 right-0 w-80 h-full bg-white shadow-2xl z-50 flex flex-col"
+        @click.outside="showMiniDashboard = false">
+        <div class="flex items-center justify-between p-4 border-b">
+            <h3 class="text-lg font-bold text-gray-800">📊 Dashboard</h3>
+            <button @click="showMiniDashboard = false" class="text-gray-400 hover:text-gray-600">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                </svg>
+            </button>
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-4">
+            <div x-show="isDashboardLoading" class="flex items-center justify-center py-8">
+                <div class="spinner"></div>
+            </div>
+            <template x-if="!isDashboardLoading">
+                <div class="space-y-3">
+                    <div class="bg-cyan-50 rounded-xl p-4 border border-cyan-100">
+                        <p class="text-xs text-cyan-600 mb-1">Doanh thu hôm nay</p>
+                        <p class="text-2xl font-bold text-cyan-700" x-text="formatPrice(dashboardData.todaySales)"></p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div class="bg-blue-50 rounded-xl p-3 border border-blue-100">
+                            <p class="text-xs text-blue-600 mb-1">Số đơn</p>
+                            <p class="text-xl font-bold text-blue-700" x-text="dashboardData.todayOrders"></p>
+                        </div>
+                        <div class="bg-green-50 rounded-xl p-3 border border-green-100">
+                            <p class="text-xs text-green-600 mb-1">TB/đơn</p>
+                            <p class="text-xl font-bold text-green-700" x-text="formatPrice(dashboardData.avgOrderValue)"></p>
+                        </div>
+                    </div>
+                    <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
+                        <p class="text-xs text-gray-500 mb-1">Tổng SP bán</p>
+                        <p class="text-xl font-bold text-gray-700" x-text="dashboardData.todayItems"></p>
+                    </div>
+                    <button @click="loadDashboardData()"
+                        class="w-full py-2 text-sm text-cyan-600 bg-cyan-50 rounded-lg hover:bg-cyan-100 transition-colors">
+                        🔄 Làm mới dữ liệu
+                    </button>
+                </div>
+            </template>
+        </div>
+        <!-- Keyboard Shortcuts Reference -->
+        <div class="p-3 border-t bg-gray-50">
+            <p class="text-[10px] text-gray-400 mb-1 font-medium">Phím tắt</p>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-gray-500">
+                <span><kbd class="bg-gray-200 px-1 rounded">F1</kbd> Tìm SP</span>
+                <span><kbd class="bg-gray-200 px-1 rounded">F2</kbd> Khách hàng</span>
+                <span><kbd class="bg-gray-200 px-1 rounded">F3</kbd> Thanh toán</span>
+                <span><kbd class="bg-gray-200 px-1 rounded">F4</kbd> Hóa đơn mới</span>
+                <span><kbd class="bg-gray-200 px-1 rounded">F8</kbd> In hóa đơn</span>
+                <span><kbd class="bg-gray-200 px-1 rounded">F9</kbd> Xóa giỏ</span>
+                <span><kbd class="bg-gray-200 px-1 rounded">F10</kbd> Dashboard</span>
+                <span><kbd class="bg-gray-200 px-1 rounded">Esc</kbd> Đóng modal</span>
+            </div>
+        </div>
+    </div>
+
     <!-- Print Area -->
     <div id="print-area" class="print-area hidden"></div>
 
@@ -3028,6 +3255,16 @@ $store_logo = get_option('tgs_shop_logo', '');
     </style>
 
     <?php wp_footer(); ?>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('<?php echo esc_url(TMDPOS_PLUGIN_URL . 'pos-sw.js'); ?>')
+                .catch(function(err) {
+                    console.log('SW registration failed:', err);
+                });
+        }
+    </script>
 </body>
 
 </html>

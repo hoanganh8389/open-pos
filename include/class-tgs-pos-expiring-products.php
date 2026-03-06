@@ -1,4 +1,5 @@
 <?php
+
 /**
  * TGS POS Expiring Products Handler
  * 
@@ -21,7 +22,6 @@ class TGS_POS_Expiring_Products
     {
         // AJAX endpoint để lấy danh sách sản phẩm sắp hết hạn
         add_action('wp_ajax_tgs_pos_get_expiring_products', [__CLASS__, 'ajax_get_expiring_products']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_expiring_products', [__CLASS__, 'ajax_get_expiring_products']);
     }
 
     /**

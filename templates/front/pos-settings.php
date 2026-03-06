@@ -1,4 +1,5 @@
 <?php
+
 /**
  * POS Settings Page - đổi màu, bật/tắt âm thanh, bật/tắt quét camera
  */
@@ -81,38 +82,9 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <input type="text" id="store-logo"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                 placeholder="https://example.com/logo.png"
-                value="<?php echo esc_attr(get_option('tgs_shop_logo', 'https://quantri.thegioisua.com/wp-content/uploads/2026/01/logo.png')); ?>">
+                value="<?php echo esc_attr(get_option('tgs_shop_logo', TMDPOS_PLUGIN_URL . 'assets/images/logo.webp')); ?>">
         </div>
     </div>
-
-    <!-- Bank Settings Section -->
-    <!-- <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
-        <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Cấu hình thanh toán QR (VietQR)</h2>
-        <p class="text-sm text-gray-500">Nhập thông tin tài khoản ngân hàng để tạo mã QR thanh toán</p>
-
-        <div>
-            <h3 class="font-semibold text-gray-800 mb-2">Mã ngân hàng (Bank ID)</h3>
-            <p class="text-xs text-gray-500 mb-2">VD: vcb, tcb, mb, acb, bidv, vietinbank, agribank...</p>
-            <input type="text" id="bank-id"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: vcb" value="<php echo esc_attr(get_option('tgs_bank_id', '')); ?>">
-        </div>
-
-        <div>
-            <h3 class="font-semibold text-gray-800 mb-2">Số tài khoản</h3>
-            <input type="text" id="bank-account-no"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: 1234567890" value="<php echo esc_attr(get_option('tgs_bank_account_no', '')); ?>">
-        </div>
-
-        <div>
-            <h3 class="font-semibold text-gray-800 mb-2">Tên chủ tài khoản</h3>
-            <input type="text" id="bank-account-name"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: NGUYEN VAN A" value="<php echo esc_attr(get_option('tgs_bank_account_name', '')); ?>">
-        </div>
-    </div> -->
-
 
     <!-- Category Filter Settings Section -->
     <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6" x-data="categoryFilterSettings()"

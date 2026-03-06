@@ -1,4 +1,5 @@
 <?php
+
 /**
  * TGS POS AJAX Customer Handler
  * 
@@ -21,19 +22,15 @@ class TGS_POS_Ajax_Customer
     {
         // Tìm kiếm khách hàng
         add_action('wp_ajax_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
-        add_action('wp_ajax_nopriv_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
 
         // Lưu khách hàng mới
         add_action('wp_ajax_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
-        add_action('wp_ajax_nopriv_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
 
         // Lấy điểm tích lũy của khách hàng
         add_action('wp_ajax_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
 
         // Lấy lịch sử đơn hàng của khách hàng
         add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
     }
 
     /**

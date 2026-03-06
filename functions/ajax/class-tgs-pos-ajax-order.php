@@ -22,27 +22,21 @@ class TGS_POS_Ajax_Order
     {
         // Lưu đơn hàng từ POS
         add_action('wp_ajax_tgs_pos_save_order', [__CLASS__, 'save_order']);
-        add_action('wp_ajax_nopriv_tgs_pos_save_order', [__CLASS__, 'save_order']);
 
         // Tìm kiếm khách hàng
         add_action('wp_ajax_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
-        add_action('wp_ajax_nopriv_tgs_pos_search_customer', [__CLASS__, 'search_customer']);
 
         // Lưu khách hàng mới
         add_action('wp_ajax_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
-        add_action('wp_ajax_nopriv_tgs_pos_save_customer', [__CLASS__, 'save_customer']);
 
         // Đánh dấu đã in hóa đơn
         add_action('wp_ajax_tgs_pos_mark_order_printed', [__CLASS__, 'mark_order_printed']);
-        add_action('wp_ajax_nopriv_tgs_pos_mark_order_printed', [__CLASS__, 'mark_order_printed']);
 
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
-        add_action('wp_ajax_nopriv_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
 
         // Chi tiết đơn hàng
         add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
 
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
@@ -52,23 +46,17 @@ class TGS_POS_Ajax_Order
 
         // WooCommerce payment gateways
         add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
         add_action('wp_ajax_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
-        add_action('wp_ajax_nopriv_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
 
         // Promotion/Discount handlers
         add_action('wp_ajax_tgs_pos_check_promotions', [__CLASS__, 'check_promotions']);
-        add_action('wp_ajax_nopriv_tgs_pos_check_promotions', [__CLASS__, 'check_promotions']);
         add_action('wp_ajax_tgs_pos_apply_coupon', [__CLASS__, 'apply_coupon']);
-        add_action('wp_ajax_nopriv_tgs_pos_apply_coupon', [__CLASS__, 'apply_coupon']);
 
         // Points redemption handlers
         add_action('wp_ajax_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_customer_points', [__CLASS__, 'get_customer_points']);
 
         // Customer orders history
         add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
-        add_action('wp_ajax_nopriv_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
     }
 
     /**

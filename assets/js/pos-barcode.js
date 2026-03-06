@@ -1,0 +1,267 @@
+/**
+ * POS Barcode Module - Barcode scanning (camera + manual input) & product search
+ */
+window.posBarcodeMethods = {
+  // Barcode state
+  lastInputTime: 0,
+  barcodeBuffer: "",
+  isBarcodeScan: false,
+  decodedBarcode: "",
+  isDecodingBarcode: false,
+  isProcessingScannedBarcode: false,
+  _searchAbortController: null,
+  _barcodeAbortController: null,
+
+  // Search state
+  keyword: "",
+  searchResults: [],
+  isSearching: false,
+
+  /**
+   * Initialize barcode scanner modal
+   */
+  initBarcodeCaptureModal() {
+    // Modal initialization is handled in HTML template via html5-qrcode library
+  },
+
+  /**
+   * Open barcode scanner modal
+   */
+  openBarcodeCapture() {
+    if (!this.cameraEnabled) {
+      this.showToast("warning", "Quét camera đang tắt trong Cấu hình POS");
+      return;
+    }
+    const modalEl = document.getElementById("barcodeCaptureModal");
+    if (modalEl) {
+      const modal = new bootstrap.Modal(modalEl);
+      modal.show();
+    }
+  },
+
+  /**
+   * Process scanned barcode from camera scanner
+   */
+  async handleScannedBarcode(barcode) {
+    if (!barcode) return;
+    this.isProcessingScannedBarcode = true;
+    this.keyword = barcode;
+    const barcodeInput = document.getElementById("barcode-search-input");
+    if (barcodeInput) {
+      barcodeInput.value = barcode;
+    }
+    await this.processBarcodeInput(barcode);
+    this.isProcessingScannedBarcode = false;
+  },
+
+  /**
+   * Handle barcode keydown for detecting scan patterns
+   */
+  handleBarcodeKeydown(e) {
+    const now = Date.now();
+    const timeDiff = now - this.lastInputTime;
+
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (this.keyword.trim()) {
+        this.processBarcodeInput(this.keyword.trim());
+      }
+      this.barcodeBuffer = "";
+      this.isBarcodeScan = false;
+      return;
+    }
+
+    if (timeDiff < 50) {
+      this.isBarcodeScan = true;
+    }
+    this.lastInputTime = now;
+  },
+
+  /**
+   * Handle search input changes
+   */
+  handleSearchInput(e) {
+    if (this.isProcessingScannedBarcode) {
+      return;
+    }
+
+    if (e.inputType === "insertText" && e.data) {
+      this.barcodeBuffer += e.data;
+    } else {
+      this.barcodeBuffer = "";
+      this.isBarcodeScan = false;
+    }
+
+    clearTimeout(this.searchTimeout);
+    const delay = this.isBarcodeScan ? 80 : 300;
+    this.searchTimeout = setTimeout(() => {
+      this.keyword = e.target.value.trim();
+      if (this.keyword.length >= 4) {
+        this.processBarcodeInput(this.keyword);
+        this.barcodeBuffer = "";
+        this.isBarcodeScan = false;
+        return;
+      }
+      if (this.keyword.length >= 2) {
+        this.searchProducts();
+      } else {
+        this.searchResults = [];
+      }
+    }, delay);
+  },
+
+  /**
+   * Xử lý input barcode (lot barcode hoặc main barcode)
+   */
+  async processBarcodeInput(barcode) {
+    if (!barcode) return;
+
+    if (this._barcodeAbortController) {
+      this._barcodeAbortController.abort();
+    }
+    this._barcodeAbortController = new AbortController();
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_search_by_lot_barcode");
+      formData.append("barcode", barcode);
+      formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+          signal: this._barcodeAbortController.signal,
+        },
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        const p = data.data;
+        const tab = this.getCurrentTab();
+
+        const existingItem = tab.cart.find(
+          (item) => item.productId === p.tgs_product_id,
+        );
+        if (existingItem && existingItem.lotBarcodes.includes(p.lot_barcode)) {
+          this.showToast("warning", "Mã này đã có trong giỏ");
+          this.barcodeBuffer = "";
+          this.isBarcodeScan = false;
+          this.keyword = "";
+          this.searchResults = [];
+          return;
+        }
+
+        if (this.isLotUsedInOtherTabs(p.lot_barcode, tab.id)) {
+          this.showToast(
+            "warning",
+            "Mã này đang ở hóa đơn khác, không thể thêm.",
+          );
+          this.barcodeBuffer = "";
+          this.isBarcodeScan = false;
+          this.keyword = "";
+          this.searchResults = [];
+          return;
+        }
+
+        const productObj = {
+          id: p.tgs_product_id,
+          tgs_product_id: p.tgs_product_id,
+          name: p.product_name,
+          price: p.price,
+          image: p.image,
+          barcode_main: p.barcode_main,
+          barcodeMain: p.barcode_main || "",
+          tax: p.tax || 0,
+          is_tracking: p.is_tracking,
+          isTracking: !!p.is_tracking,
+          stock_qty: p.stock_qty || 1,
+          lot_barcode: p.lot_barcode,
+        };
+
+        const lotDetail = {
+          lot_id: p.lot_id || 0,
+          barcode: p.lot_barcode,
+          lot_code: p.lot_barcode,
+          mfg_date: p.mfg_date || "",
+          exp_date: p.exp_date || "",
+          days_remaining: p.days_remaining || null,
+          is_active: true,
+        };
+
+        this.addToCartWithLot(productObj, p.lot_barcode, lotDetail);
+        this.showToast(
+          "success",
+          "Đã thêm sản phẩm vào giỏ hàng: " + p.lot_barcode,
+        );
+
+        this.barcodeBuffer = "";
+        this.isBarcodeScan = false;
+        this.keyword = "";
+        this.searchResults = [];
+        return;
+      }
+    } catch (error) {
+      console.error("Error searching lot barcode:", error);
+    }
+
+    this.searchProducts();
+  },
+
+  /**
+   * Tìm kiếm sản phẩm theo barcode chính, tên, hoặc SKU
+   */
+  async searchProducts() {
+    if (!this.keyword || this.keyword.length < 2) {
+      this.searchResults = [];
+      return;
+    }
+
+    if (this._searchAbortController) {
+      this._searchAbortController.abort();
+    }
+    this._searchAbortController = new AbortController();
+
+    this.isSearching = true;
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_search_products");
+      formData.append("query", this.keyword);
+      formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+          signal: this._searchAbortController.signal,
+        },
+      );
+
+      const data = await response.json();
+
+      if (data.success) {
+        this.searchResults = (data.data.products || []).map((p) => ({
+          ...p,
+          id: p.tgs_product_id || p.id,
+          inStock: p.stock_qty > 0,
+          stockQty: p.stock_qty || 0,
+          stock_qty: p.stock_qty || 0,
+          barcodeMain: p.barcode_main || p.barcodeMain || "",
+          tax: p.tax || 0,
+          priceBeforeTax: p.price_before_tax || p.price || 0,
+        }));
+      } else {
+        this.searchResults = [];
+      }
+    } catch (error) {
+      console.error("Error searching products:", error);
+      this.searchResults = [];
+    } finally {
+      this.isSearching = false;
+    }
+  },
+};
