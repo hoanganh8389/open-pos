@@ -1,4 +1,5 @@
 <?php
+
 /**
  * POS Receipt Template - Reusable receipt layout
  * Used by: pos-layout-tailwind.php (Receipt Modal) and pos-orders.php (Order Detail)
@@ -13,7 +14,7 @@ if (!defined('ABSPATH'))
 
     <!-- 1. Logo -->
     <div class="text-center mb-2">
-        <img :src="storeLogo || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.png'); ?>'" alt="Logo"
+        <img :src="storeLogo || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>'" alt="Logo"
             class="mx-auto h-12 mb-2" onerror="this.style.display='none'" style="object-fit" />
     </div>
 
@@ -130,7 +131,7 @@ if (!defined('ABSPATH'))
                 <div>
                     <div class="flex justify-between">
                         <span x-text="gift.productName + ' x' + gift.quantity"></span>
-                        <span class="text-purple-600">Tặng</span>
+                        <span class="">Tặng</span>
                     </div>
                     <!-- Lot Details for Tracking Gift Products -->
                     <template x-if="gift.isTracking && gift.lotDetails && gift.lotDetails.length > 0">
@@ -179,7 +180,7 @@ if (!defined('ABSPATH'))
                 :key="promo.id">
                 <div class="flex justify-between">
                     <span x-text="promo.name"></span>
-                    <span class="text-green-600">-<span
+                    <span class="">-<span
                             x-text="formatNumber(promo.calculated_result?.discount_amount || promo.discount_amount || 0)"></span></span>
                 </div>
             </template>
@@ -187,7 +188,7 @@ if (!defined('ABSPATH'))
     </template>
 
     <!-- Discount Summary -->
-    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1 text-green-600">
+    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1 ">
         <span class="font-bold">Tổng giảm giá:</span>
         <span class="font-bold">-<span x-text="formatNumber(getReceiptDiscount())"></span></span>
     </div>

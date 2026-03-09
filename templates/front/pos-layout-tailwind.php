@@ -199,7 +199,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Top Bar: Search + Order Tabs -->
             <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5">
 
-                <div class="flex flex-row gap-1.5 w-96">
+                <div class="flex flex-row gap-1.5 w-full">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -498,7 +498,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <div class="font-normal text-gray-800 text-xl" x-text="product.name">
                                                 </div>
                                                 <div class="text-sm text-cyan-600 font-bold"
-                                                    x-text="formatPrice(Math.round(product.price*(product.tax/100 + 1)))">
+                                                    x-text="formatPrice(Math.round(product.price))">
                                                 </div>
                                                 <div class="flex items-center gap-2">
                                                     <div class="text-xs text-gray-500" x-show="product.barcode_main">
@@ -2725,9 +2725,9 @@ $store_logo = get_option('tgs_shop_logo', '');
 
             <div x-show="selectedProductForLot" class="px-6 py-4 bg-gray-50 border-b">
                 <div class="flex flex-row-reverse items-start gap-4">
-                    <img :src="selectedProductForLot?.image || '<?php echo esc_url(plugins_url('assets/images/no-image.svg', dirname(dirname(__FILE__)))); ?>'"
+                    <img :src="selectedProductForLot?.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
                         class="w-16 h-16 rounded-lg object-cover bg-white flex-shrink-0 border border-gray-200 product-image"
-                        onerror="this.src='<?php echo esc_url(plugins_url('assets/images/no-image.svg', dirname(dirname(__FILE__)))); ?>'" />
+                        onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'" />
                     <div class="flex-grow">
                         <p class="font-medium text-gray-800 mb-1 lot-modal-product-name"
                             x-text="selectedProductForLot?.name"></p>
@@ -2846,9 +2846,9 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Product Info -->
             <div x-show="selectedProductForQty" class="px-6 py-4 bg-gray-50 border-b">
                 <div class="flex flex-row-reverse items-start gap-4">
-                    <img :src="selectedProductForQty?.image || '<?php echo esc_url(plugins_url('assets/images/no-image.svg', dirname(dirname(__FILE__)))); ?>'"
+                    <img :src="selectedProductForQty?.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
                         class="w-16 h-16 rounded-lg object-cover bg-white flex-shrink-0 border border-gray-200 product-image"
-                        onerror="this.src='<?php echo esc_url(plugins_url('assets/images/no-image.svg', dirname(dirname(__FILE__)))); ?>'" />
+                        onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'" />
                     <div class="flex-grow">
                         <p class="font-medium text-gray-800 mb-1 lot-modal-product-name"
                             x-text="selectedProductForQty?.name"></p>
