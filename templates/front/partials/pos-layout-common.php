@@ -45,6 +45,13 @@ if (!function_exists('tgs_pos_layout_header')) {
                 }
             </style>
             <?php wp_head(); ?>
+            <script>
+                window.posCommonConfig = {
+                    ajaxUrl: '<?php echo esc_js(admin_url('admin-ajax.php')); ?>',
+                    nonce: '<?php echo esc_js(wp_create_nonce('tmd_pos_nonce')); ?>',
+                };
+            </script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>"></script>
         </head>
 
         <body class="bg-blue-gray-50">
@@ -67,6 +74,7 @@ if (!function_exists('tgs_pos_layout_footer')) {
         ?>
                 </div>
             </div>
+            <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-mini-dashboard.php'; ?>
             <?php wp_footer(); ?>
         </body>
 

@@ -39,7 +39,9 @@ if (!function_exists('tgs_pos_render_sidebar')) {
             <nav class="flex-1 flex flex-col items-center space-y-2">
                 <?php foreach ($links as $key => $link):
                     $activeClass = $key === $active ? 'border-white/40' : 'border-white/20';
-                    $alpineClick = !empty($link['alpine_click']) && $useAlpine ? 'x-on:click.prevent="' . esc_attr($link['alpine_click']) . '"' : '';
+                    $alpineClick = !empty($link['alpine_click']) && $useAlpine
+                        ? 'x-on:click.prevent="' . esc_attr($link['alpine_click']) . '"'
+                        : (!empty($link['alpine_click']) ? 'onclick="event.preventDefault();window.tgsToggleMiniDashboard&&window.tgsToggleMiniDashboard();"' : '');
                 ?>
                     <a href="<?php echo esc_url($link['slug'] === '#' ? '#' : home_url($link['slug'])); ?>"
                         <?php echo $alpineClick; ?>

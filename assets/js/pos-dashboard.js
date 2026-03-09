@@ -11,7 +11,6 @@ window.posDashboardMethods = {
   dashboardData: {
     todaySales: 0,
     todayOrders: 0,
-    todayItems: 0,
     avgOrderValue: 0,
   },
   isDashboardLoading: false,
@@ -61,10 +60,6 @@ window.posDashboardMethods = {
         this.dashboardData = {
           todaySales: totalSales,
           todayOrders: todayOrders.length,
-          todayItems: todayOrders.reduce(
-            (s, o) => s + parseInt(o.item_count || o.items?.length || 0),
-            0,
-          ),
           avgOrderValue:
             todayOrders.length > 0
               ? Math.round(totalSales / todayOrders.length)
@@ -80,6 +75,7 @@ window.posDashboardMethods = {
 
   /**
    * Bắt đầu polling cập nhật tồn kho (30s)
+   * Chú ý: hàm này chỉ dùng trong main POS app (có selectedCategoryPath, categoryProducts, ...)
    * Cập nhật stock_qty cho categoryProducts + productQuickResults
    */
   startStockPolling() {
@@ -149,4 +145,61 @@ window.posDashboardMethods = {
       // Silent – không show toast
     }
   },
+};
+
+/**
+ * Standalone Alpine component factory cho Mini Dashboard widget
+ * Dùng trên tất cả các trang POS (orders, customers, expiring, settings)
+ * không phụ thuộc vào main POS app.
+ */
+window.miniDashboard = function () {
+  return {
+    show: false,
+    loading: false,
+    data: { todaySales: 0, todayOrders: 0, avgOrderValue: 0 },
+
+    init() {
+      // Expose global toggle để sidebar và phím tắt F10 có thể gọi
+      window.tgsToggleMiniDashboard = () => this.toggle();
+    },
+
+    toggle() {
+      this.show = !this.show;
+      if (this.show) this.load();
+    },
+
+    close() {
+      this.show = false;
+    },
+
+    async load() {
+      this.loading = true;
+      try {
+        const cfg = window.posTailwindConfig || window.posCommonConfig || {};
+        const fd = new FormData();
+        fd.append('action', 'tgs_pos_list_orders');
+        fd.append('nonce', cfg.nonce || '');
+        const res = await fetch(cfg.ajaxUrl || '/wp-admin/admin-ajax.php', { method: 'POST', body: fd });
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          const today = new Date().toISOString().slice(0, 10);
+          const todayOrders = json.data.filter(o => (o.created_at || '').slice(0, 10) === today);
+          const totalSales = todayOrders.reduce((s, o) => s + parseFloat(o.total || 0), 0);
+          this.data = {
+            todaySales: totalSales,
+            todayOrders: todayOrders.length,
+            avgOrderValue: todayOrders.length > 0 ? Math.round(totalSales / todayOrders.length) : 0,
+          };
+        }
+      } catch (e) {
+        console.error('Dashboard load error:', e);
+      } finally {
+        this.loading = false;
+      }
+    },
+
+    formatPrice(v) {
+      return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v || 0);
+    },
+  };
 };

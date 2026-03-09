@@ -3210,10 +3210,6 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <p class="text-xl font-bold text-green-700" x-text="formatPrice(dashboardData.avgOrderValue)"></p>
                         </div>
                     </div>
-                    <div class="bg-gray-50 rounded-xl p-3 border border-gray-200">
-                        <p class="text-xs text-gray-500 mb-1">Tổng SP bán</p>
-                        <p class="text-xl font-bold text-gray-700" x-text="dashboardData.todayItems"></p>
-                    </div>
                     <button @click="loadDashboardData()"
                         class="w-full py-2 text-sm text-cyan-600 bg-cyan-50 rounded-lg hover:bg-cyan-100 transition-colors">
                         🔄 Làm mới dữ liệu

@@ -755,15 +755,17 @@ class TGS_POS_Ajax_Order
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
+        $item_table_li = $wpdb->prefix . 'local_ledger_item';
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
-                    m.local_ledger_meta_value
+                    m.local_ledger_meta_value,
+                    (SELECT COALESCE(SUM(li.quantity), 0) FROM $item_table_li li WHERE li.local_ledger_id = l.local_ledger_id AND (li.is_deleted = 0 OR li.is_deleted IS NULL)) AS item_count
              FROM $ledger_table l
              LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
              WHERE l.local_ledger_type = %d
                AND l.local_ledger_source = %d
              ORDER BY l.local_ledger_id DESC
-             LIMIT 20",
+             LIMIT 200",
             $type_sale_order,
             $source_pos
         ), ARRAY_A);
@@ -791,6 +793,7 @@ class TGS_POS_Ajax_Order
                 'code' => $row['local_ledger_code'],
                 'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
                 'total' => floatval($row['local_ledger_total_amount']),
+                'item_count' => intval($row['item_count']),
                 'created_at' => $row['created_at'],
                 'updated_at' => $row['updated_at'],
                 'printed' => $printed ? 1 : 0,
