@@ -170,6 +170,13 @@ $store_logo = get_option('tgs_shop_logo', '');
     </style>
 
     <?php wp_head(); ?>
+    <style>
+        /* Override WordPress block theme font-size injection (Twenty Twenty-Five sets body to ~22px via theme.json) */
+        /* html { font-size: 16px !important; } */
+        body {
+            font-size: 1rem !important;
+        }
+    </style>
 </head>
 
 <body class="bg-blue-gray-50" x-data="initPosApp()" x-init="init()">
