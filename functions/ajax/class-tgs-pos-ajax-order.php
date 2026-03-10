@@ -261,18 +261,6 @@ class TGS_POS_Ajax_Order
         $result = null;
         do_action_ref_array('tgs_shop_create_sale_from_pos', [&$payload, &$result]);
 
-        // Trừ điểm khách hàng nếu có sử dụng điểm đổi quà
-        if ($points_used > 0 && $tgs_person_id > 0) {
-            if (function_exists('tgs_deduct_customer_points')) {
-                tgs_deduct_customer_points($tgs_person_id, $points_used, 'Đổi quà từ POS - ' . $sale_code);
-            } else {
-                // Fallback: trừ điểm qua user meta
-                $current_points = intval(get_user_meta($tgs_person_id, 'tgs_loyalty_points', true));
-                $new_points = max(0, $current_points - $points_used);
-                update_user_meta($tgs_person_id, 'tgs_loyalty_points', $new_points);
-            }
-        }
-
         // Kiểm tra lỗi trả về
         if (!$result) {
             wp_send_json_error(['message' => 'Không nhận được phản hồi từ hệ thống TGS']);
@@ -309,12 +297,10 @@ class TGS_POS_Ajax_Order
         ];
 
         // =========================================================================
-        // WALLET INTEGRATION: Tích điểm (Loyalty Points)
+        // LOYALTY INTEGRATION: earn/redeem via tgs_loyalty_points
         // =========================================================================
         try {
-            // 1. Chỉ tích điểm nếu có khách hàng hệ thống (có user_wp_id)
             if ($tgs_person_id > 0) {
-                // Lấy user_wp_id từ bảng person nếu chưa có
                 $person_info = $wpdb->get_row($wpdb->prepare(
                     "SELECT user_wp_id, local_ledger_person_name, local_ledger_person_phone FROM $person_table WHERE local_ledger_person_id = %d",
                     $tgs_person_id
@@ -322,70 +308,76 @@ class TGS_POS_Ajax_Order
 
                 if ($person_info && !empty($person_info->user_wp_id)) {
                     $user_wp_id = intval($person_info->user_wp_id);
+                    $loyalty_warnings = [];
+                    $loyalty_settings = class_exists('TGS_Loyalty_DB') ? TGS_Loyalty_DB::get_settings() : [];
 
-                    // 2. Tính toán số điểm nhận được từ promotions đã áp dụng
-                    // Không phụ thuộc vào option của plugin promotion cũ
-                    $points_earned = 0;
-                    if (!empty($applied_promotions) && is_array($applied_promotions)) {
-                        foreach ($applied_promotions as $promo) {
-                            $promo_points = 0;
-                            if (isset($promo['points_earned'])) {
-                                $promo_points = intval($promo['points_earned']);
-                            } elseif (!empty($promo['calculated_result']) && is_array($promo['calculated_result'])) {
-                                $promo_points = intval($promo['calculated_result']['points_earned'] ?? 0);
-                            }
+                    if (class_exists('TGS_Loyalty_DB')) {
+                        TGS_Loyalty_DB::ensure_wallet($user_wp_id);
+                    }
 
-                            if ($promo_points > 0) {
-                                $points_earned += $promo_points;
+                    if ($points_used > 0) {
+                        if (empty($loyalty_settings['enable_pos_redeem'])) {
+                            $loyalty_warnings[] = 'POS redeem loyalty đang bị tắt trong cài đặt.';
+                        } elseif (function_exists('tgs_loyalty_redeem_points')) {
+                            $redeem_result = tgs_loyalty_redeem_points($user_wp_id, $points_used, [
+                                'reference_id' => (string) $sale_ledger_id,
+                                'reference_type' => 'sale_order',
+                                'description' => 'Đổi quà từ POS - ' . $sale_code_res,
+                            ]);
+
+                            if (!empty($redeem_result['success'])) {
+                                $response_data['points_redeemed'] = $redeem_result['points_redeemed'] ?? $points_used;
+                            } else {
+                                $loyalty_warnings[] = $redeem_result['message'] ?? 'Không thể trừ điểm loyalty.';
                             }
+                        } else {
+                            $loyalty_warnings[] = 'Plugin loyalty chưa sẵn sàng để trừ điểm.';
                         }
                     }
 
-                    // 3. Xử lý ví (Tạo ví & tích điểm)
-                    if (class_exists('User_Wallet_DB')) {
-                        $wallet_db = User_Wallet_DB::get_instance();
+                    $cart_items = [];
+                    if (!empty($items) && is_array($items)) {
+                        foreach ($items as $item) {
+                            $qty = intval($item['qty'] ?? $item['quantity'] ?? 1);
+                            $price = floatval($item['price'] ?? 0);
+                            $is_gift = !empty($item['isGift']) || !empty($item['is_gift']) || !empty($item['gift']) || !empty($item['reward']);
 
-                        // Đảm bảo ví tồn tại (Auto create if not exists)
-                        if (!$wallet_db->wallet_exists($user_wp_id)) {
-                            $wallet_db->create_wallet($user_wp_id);
-                        }
-
-                        // Nếu có điểm -> Hạch toán
-                        if ($points_earned > 0) {
-                            $wallet = $wallet_db->get_wallet_by_user($user_wp_id);
-
-                            if ($wallet) {
-                                // a. Log giao dịch
-                                $log_id = $wallet_db->add_log([
-                                    'wallet_id' => $wallet->id,
-                                    'user_id' => $user_wp_id,
-                                    'transaction_type' => User_Wallet_DB::TRX_TYPE_SALE_REWARD,
-                                    'amount' => $points_earned,
-                                    'reference_id' => '',
-                                    'reference_type' => '',
-                                    'wallet_log_meta' => [
-                                        'shop_id' => get_current_blog_id(),
-                                        'sale_code' => $sale_code_res,
-                                        'sale_ledger_id' => $sale_ledger_id,
-                                        'customer_name' => $person_info->local_ledger_person_name,
-                                        'customer_phone' => $person_info->local_ledger_person_phone
-                                    ]
-                                ]);
-
-                                // b. Update balance (Roll-up)
-                                // Lấy balance hiện tại + points_earned
-                                $new_balance = floatval($wallet->balance) + $points_earned;
-
-                                $update_result = $wallet_db->update_wallet($wallet->id, [
-                                    'balance' => $new_balance,
-                                    'total_earned' => floatval($wallet->total_earned) + $points_earned,
-                                    'transaction_count' => intval($wallet->transaction_count) + 1,
-                                    'last_transaction_at' => current_time('mysql')
-                                ]);
-
-                                $response_data['points_earned'] = $points_earned;
+                            if ($qty <= 0 || $is_gift) {
+                                continue;
                             }
+
+                            $cart_items[] = [
+                                'sku' => sanitize_text_field($item['sku'] ?? $item['product_sku'] ?? ''),
+                                'qty' => $qty,
+                                'price' => $price,
+                            ];
                         }
+                    }
+
+                    if (empty($loyalty_settings['enable_pos_earn'])) {
+                        $loyalty_warnings[] = 'POS earn loyalty đang bị tắt trong cài đặt.';
+                    } elseif (function_exists('tgs_loyalty_earn_points')) {
+                        $earn_result = tgs_loyalty_earn_points($user_wp_id, $total, [
+                            'store_id' => get_current_blog_id(),
+                            'reference_id' => (string) $sale_ledger_id,
+                            'reference_type' => 'sale_order',
+                            'cart_items' => $cart_items,
+                            'customer_name' => $person_info->local_ledger_person_name,
+                            'customer_phone' => $person_info->local_ledger_person_phone,
+                        ]);
+
+                        if (!empty($earn_result['success'])) {
+                            $response_data['points_earned'] = $earn_result['points_earned'] ?? 0;
+                            $response_data['loyalty_tier'] = $earn_result['tier'] ?? '';
+                        } elseif (!empty($earn_result['message']) && $earn_result['message'] !== 'Không có chính sách tích điểm phù hợp.') {
+                            $loyalty_warnings[] = $earn_result['message'];
+                        }
+                    } else {
+                        $loyalty_warnings[] = 'Plugin loyalty chưa sẵn sàng để tích điểm.';
+                    }
+
+                    if (!empty($loyalty_warnings)) {
+                        $response_data['loyalty_warnings'] = $loyalty_warnings;
                     }
                 }
             }
@@ -509,12 +501,8 @@ class TGS_POS_Ajax_Order
                     // Lấy điểm tích lũy nếu có user_wp_id
                     $loyalty_points = 0;
                     if ($person->user_wp_id) {
-                        if (class_exists('User_Wallet_DB')) {
-                            $wallet_db = User_Wallet_DB::get_instance();
-                            $wallet = $wallet_db->get_wallet_by_user($person->user_wp_id);
-                            if ($wallet) {
-                                $loyalty_points = intval($wallet->balance);
-                            }
+                        if (class_exists('TGS_Loyalty_DB')) {
+                            $loyalty_points = intval(TGS_Loyalty_DB::get_balance($person->user_wp_id));
                         }
                     }
 
@@ -1612,16 +1600,9 @@ class TGS_POS_Ajax_Order
             // 2. Lấy điểm từ ví (WP User ID)
             $points = 0;
 
-            if (class_exists('User_Wallet_DB')) {
-                $wallet_db = User_Wallet_DB::get_instance();
-                if ($wallet_db->wallet_exists($user_wp_id)) {
-                    $wallet = $wallet_db->get_wallet_by_user($user_wp_id);
-                    if ($wallet) {
-                        $points = floatval($wallet->balance); // Số dư ví chính là điểm tích lũy
-                    }
-                }
+            if (class_exists('TGS_Loyalty_DB')) {
+                $points = floatval(TGS_Loyalty_DB::get_balance($user_wp_id));
             } else {
-                // Fallback cũ (nếu không dùng ví)
                 $points = intval(get_user_meta($user_wp_id, 'tgs_loyalty_points', true));
             }
 
@@ -1673,12 +1654,8 @@ class TGS_POS_Ajax_Order
         // Lấy điểm tích lũy nếu có user_wp_id
         $loyalty_points = 0;
         if ($customer->user_wp_id) {
-            if (class_exists('User_Wallet_DB')) {
-                $wallet_db = User_Wallet_DB::get_instance();
-                $wallet = $wallet_db->get_wallet_by_user($customer->user_wp_id);
-                if ($wallet) {
-                    $loyalty_points = intval($wallet->balance);
-                }
+            if (class_exists('TGS_Loyalty_DB')) {
+                $loyalty_points = intval(TGS_Loyalty_DB::get_balance($customer->user_wp_id));
             }
         }
 

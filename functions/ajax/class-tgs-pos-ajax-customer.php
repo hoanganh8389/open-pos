@@ -84,12 +84,8 @@ class TGS_POS_Ajax_Customer
                     // Lấy điểm tích lũy nếu có user_wp_id
                     $loyalty_points = 0;
                     if ($person->user_wp_id) {
-                        if (class_exists('User_Wallet_DB')) {
-                            $wallet_db = User_Wallet_DB::get_instance();
-                            $wallet = $wallet_db->get_wallet_by_user($person->user_wp_id);
-                            if ($wallet) {
-                                $loyalty_points = intval($wallet->balance);
-                            }
+                        if (class_exists('TGS_Loyalty_DB')) {
+                            $loyalty_points = intval(TGS_Loyalty_DB::get_balance($person->user_wp_id));
                         }
                     }
 
@@ -296,16 +292,9 @@ class TGS_POS_Ajax_Customer
             // 2. Lấy điểm từ ví (WP User ID)
             $points = 0;
 
-            if (class_exists('User_Wallet_DB')) {
-                $wallet_db = User_Wallet_DB::get_instance();
-                if ($wallet_db->wallet_exists($user_wp_id)) {
-                    $wallet = $wallet_db->get_wallet_by_user($user_wp_id);
-                    if ($wallet) {
-                        $points = floatval($wallet->balance); // Số dư ví chính là điểm tích lũy
-                    }
-                }
+            if (class_exists('TGS_Loyalty_DB')) {
+                $points = floatval(TGS_Loyalty_DB::get_balance($user_wp_id));
             } else {
-                // Fallback cũ (nếu không dùng ví)
                 $points = intval(get_user_meta($user_wp_id, 'tgs_loyalty_points', true));
             }
 
@@ -357,12 +346,8 @@ class TGS_POS_Ajax_Customer
         // Lấy điểm tích lũy nếu có user_wp_id
         $loyalty_points = 0;
         if ($customer->user_wp_id) {
-            if (class_exists('User_Wallet_DB')) {
-                $wallet_db = User_Wallet_DB::get_instance();
-                $wallet = $wallet_db->get_wallet_by_user($customer->user_wp_id);
-                if ($wallet) {
-                    $loyalty_points = intval($wallet->balance);
-                }
+            if (class_exists('TGS_Loyalty_DB')) {
+                $loyalty_points = intval(TGS_Loyalty_DB::get_balance($customer->user_wp_id));
             }
         }
 
