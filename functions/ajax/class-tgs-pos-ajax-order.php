@@ -403,6 +403,33 @@ class TGS_POS_Ajax_Order
     }
 
     /**
+     * Convert payment method id into the label shown on receipts.
+     */
+    private static function get_payment_method_label($method, $note = '')
+    {
+        $method = sanitize_text_field((string) $method);
+        $note = sanitize_text_field((string) $note);
+
+        if (!empty($note) && preg_match('/QR Payment \((.*?)\)/', $note, $matches)) {
+            return strtoupper(trim($matches[1]));
+        }
+
+        if (strpos($method, 'ttck_up_') === 0) {
+            return strtoupper(self::get_gateway_title($method));
+        }
+
+        $labels = [
+            'cash' => 'Tiền mặt',
+            'transfer' => 'Chuyển khoản',
+            'bank_transfer' => 'Chuyển khoản',
+            'card' => 'Thẻ',
+            'qr' => 'QR CODE',
+        ];
+
+        return $labels[$method] ?? strtoupper($method);
+    }
+
+    /**
      * Tìm kiếm khách hàng
      */
     public static function search_customer()
@@ -969,6 +996,11 @@ class TGS_POS_Ajax_Order
         $applied_promotions = [];
         $loyalty_points_earned = 0;
         $discount = 0;
+        $points_used = 0;
+        $selected_rewards = [];
+        $payment_method = 'cash';
+        $payment_method_label = self::get_payment_method_label($payment_method);
+        $payment_receipts = [];
 
         if (!empty($order->local_ledger_meta_id)) {
             $meta_value = $wpdb->get_var($wpdb->prepare(
@@ -981,11 +1013,71 @@ class TGS_POS_Ajax_Order
                 if (is_array($meta_data)) {
                     $applied_promotions = $meta_data['applied_promotions'] ?? [];
                     $discount = floatval($meta_data['discount'] ?? 0);
+                    $points_used = intval($meta_data['points_used'] ?? 0);
+                    $selected_rewards = is_array($meta_data['selected_rewards'] ?? null)
+                        ? $meta_data['selected_rewards']
+                        : [];
+                    $payment_method = sanitize_text_field($meta_data['payment_method'] ?? 'cash');
+                    $payment_method_label = self::get_payment_method_label($payment_method);
+
+                    if (!empty($meta_data['payment_receipts']) && is_array($meta_data['payment_receipts'])) {
+                        foreach ($meta_data['payment_receipts'] as $receipt) {
+                            $receipt_method = sanitize_text_field($receipt['method'] ?? 'cash');
+                            $receipt_note = sanitize_text_field($receipt['note'] ?? '');
+                            $payment_receipts[] = [
+                                'method' => $receipt_method,
+                                'label' => self::get_payment_method_label($receipt_method, $receipt_note),
+                                'amount' => floatval($receipt['amount'] ?? 0),
+                                'note' => $receipt_note,
+                            ];
+                        }
+                    }
 
                     // Tính tổng điểm tích lũy từ applied_promotions
                     foreach ($applied_promotions as $promo) {
                         if (($promo['type'] ?? '') === 'loyalty_points') {
-                            $loyalty_points_earned += intval($promo['points_earned'] ?? 0);
+                            $loyalty_points_earned += intval(
+                                $promo['points_earned']
+                                    ?? ($promo['calculated_result']['points_earned'] ?? 0)
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        // Fallback cho pos-orders: nhiều đơn POS cũ/chuẩn hiện tại không giữ applied_promotions
+        // trong local_ledger_meta vì meta này bị ghi đè ở bước đóng phiếu. Tuy nhiên tên chính sách
+        // vẫn được append vào local_ledger_note theo dạng "| KM: A, B, C" khi tạo đơn.
+        if (!empty($order->local_ledger_note) && strpos($order->local_ledger_note, 'KM:') !== false) {
+            $note_promotions = [];
+            if (preg_match('/\|\s*KM:\s*(.+)$/u', $order->local_ledger_note, $matches)) {
+                $promo_names = array_filter(array_map('trim', preg_split('/\s*,\s*/u', $matches[1])));
+                foreach ($promo_names as $index => $promo_name) {
+                    if ($promo_name === '') {
+                        continue;
+                    }
+
+                    $note_promotions[] = [
+                        'id' => 'note_promo_' . $index,
+                        'name' => $promo_name,
+                        'source' => 'sale_note',
+                    ];
+                }
+            }
+
+            if (!empty($note_promotions)) {
+                if (empty($applied_promotions)) {
+                    $applied_promotions = $note_promotions;
+                } else {
+                    $existing_names = array_map(static function ($promo) {
+                        return mb_strtolower(trim((string) ($promo['name'] ?? '')));
+                    }, $applied_promotions);
+
+                    foreach ($note_promotions as $note_promo) {
+                        $normalized_name = mb_strtolower(trim((string) $note_promo['name']));
+                        if (!in_array($normalized_name, $existing_names, true)) {
+                            $applied_promotions[] = $note_promo;
                         }
                     }
                 }
@@ -1005,8 +1097,12 @@ class TGS_POS_Ajax_Order
             'gift_products' => $gift_products,
             'applied_promotions' => $applied_promotions,
             'loyalty_points_earned' => $loyalty_points_earned,
+            'points_used' => $points_used,
+            'selected_rewards' => $selected_rewards,
             'cashier_name' => $cashier_name,
-            'payment_method' => 'cash', // Default
+            'payment_method' => $payment_method,
+            'payment_method_label' => $payment_method_label,
+            'payment_receipts' => $payment_receipts,
             'sale_ledger_id' => $items_ledger_id,
         ]);
     }

@@ -1,151 +1,351 @@
 /**
  * POS Receipt HTML Generator
  * Shared receipt template for pos-layout-tailwind.php and pos-orders.php
- * 
- * Usage: 
+ *
+ * Usage:
  *   const html = window.TGSReceiptTemplate.generate(orderData, storeConfig);
  */
 
 window.TGSReceiptTemplate = {
-    /**
-     * Format number to Vietnamese locale
-     */
-    formatNumber: function(num) {
-        return Number(num || 0).toLocaleString('vi-VN');
-    },
+  /**
+   * Format number to Vietnamese locale
+   */
+  formatNumber: function (num) {
+    return Number(num || 0).toLocaleString("vi-VN");
+  },
 
-    /**
-     * Generate receipt HTML
-     * @param {Object} order - Order data
-     * @param {Object} store - Store configuration
-     * @returns {string} HTML string
-     */
-    generate: function(order, store) {
-        const {
-            code = '',
-            created_at = '',
-            customer_name = 'Khách lẻ',
-            customer_phone = '',
-            items = [],
-            total = 0,
-            payment_method = 'cash',
-            cashier_name = '',
-            change_amount = 0
-        } = order;
+  formatDateTime: function (dateStr) {
+    if (!dateStr) return "";
+    const date = new Date(dateStr);
+    if (Number.isNaN(date.getTime())) return dateStr;
 
-        const {
-            name: storeName = '',
-            phone: storePhone = '',
-            website: storeWebsite = '',
-            hours: storeHours = '',
-            logo: storeLogo = ''
-        } = store || {};
+    const d = String(date.getDate()).padStart(2, "0");
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const y = date.getFullYear();
+    const h = String(date.getHours()).padStart(2, "0");
+    const min = String(date.getMinutes()).padStart(2, "0");
+    const sec = String(date.getSeconds()).padStart(2, "0");
 
-        // Generate items HTML
-        let itemsHtml = '';
-        let totalQty = 0;
-        let totalAmount = 0; // Tổng tiền (price đã bao gồm VAT)
-        
-        items.forEach(item => {
-            const qty = item.qty || 0;
-            const price = item.price || 0; // Giá sau thuế
-            const priceBeforeTax = item.price_before_tax || item.priceBeforeTax || price; // Giá trước thuế
-            const tax = item.tax || 0;
-            const itemTotal = qty * price; // Thành tiền = qty × price (đã bao gồm thuế)
-            totalQty += qty;
-            totalAmount += itemTotal;
+    return `${d}/${m}/${y} ${h}:${min}:${sec}`;
+  },
 
-            // Lot details
-            let lotDetailsHtml = '';
-            if (item.lot_details && item.lot_details.length > 0) {
-                item.lot_details.forEach(lot => {
-                    lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ''}${lot.exp_date ? ' - HSD: ' + lot.exp_date : ''}</div>`;
-                });
-            } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
-                item.lot_barcodes.forEach(code => {
-                    lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${code}</div>`;
-                });
-            }
+  getPaymentMethodText: function (method, label) {
+    if (label) return String(label).toUpperCase();
 
-            itemsHtml += `
+    const methodMap = {
+      cash: "TIỀN MẶT",
+      transfer: "CHUYỂN KHOẢN",
+      bank_transfer: "CHUYỂN KHOẢN",
+      card: "THẺ",
+      qr: "QR CODE",
+    };
+
+    return methodMap[method] || String(method || "cash").toUpperCase();
+  },
+
+  getPromotionDiscount: function (promo) {
+    return Number(
+      promo?.calculated_result?.discount_amount || promo?.discount_amount || 0,
+    );
+  },
+
+  getPromotionPointsEarned: function (promo) {
+    return Number(
+      promo?.points_earned || promo?.calculated_result?.points_earned || 0,
+    );
+  },
+
+  getPromotionLabel: function (promo) {
+    const discount = this.getPromotionDiscount(promo);
+    const pointsEarned = this.getPromotionPointsEarned(promo);
+    const giftQuantity = Number(
+      promo?.calculated_result?.gift_quantity || promo?.gift_quantity || 0,
+    );
+    const pointsUsed = Number(
+      promo?.calculated_result?.points_used || promo?.points_used || 0,
+    );
+
+    if (discount > 0) {
+      return `-${this.formatNumber(discount)}`;
+    }
+
+    if (giftQuantity > 0) {
+      return `Tặng ${giftQuantity}`;
+    }
+
+    if (pointsUsed > 0) {
+      return `-${this.formatNumber(pointsUsed)} điểm`;
+    }
+
+    if (pointsEarned > 0) {
+      return `+${this.formatNumber(pointsEarned)} điểm`;
+    }
+
+    if (promo?.appliedViaCoupon) {
+      return "Mã KM";
+    }
+
+    return "Đã áp dụng";
+  },
+
+  /**
+   * Generate receipt HTML
+   * @param {Object} order - Order data
+   * @param {Object} store - Store configuration
+   * @returns {string} HTML string
+   */
+  generate: function (order, store) {
+    const {
+      code = "",
+      created_at = "",
+      customer_name = "Khách lẻ",
+      customer_phone = "",
+      user_login = "",
+      items = [],
+      total = 0,
+      payment_method = "cash",
+      payment_method_label = "",
+      payment_receipts = [],
+      cashier_name = "",
+      change_amount = 0,
+      gift_products = [],
+      applied_promotions = [],
+      discount = 0,
+      points_used = 0,
+      loyalty_points_earned = 0,
+    } = order;
+
+    const {
+      name: storeName = "",
+      phone: storePhone = "",
+      website: storeWebsite = "",
+      hours: storeHours = "",
+      logo: storeLogo = "",
+      defaultLogo = "",
+    } = store || {};
+
+    const receiptDate = this.formatDateTime(created_at);
+    const normalizedStoreLogo = storeLogo || defaultLogo || "";
+
+    let itemsHtml = "";
+    let totalQty = 0;
+    let subtotalAmount = 0;
+
+    items.forEach((item) => {
+      const qty = Number(
+        item.qty ||
+          item.quantity ||
+          item.lot_barcodes?.length ||
+          item.lotBarcodes?.length ||
+          0,
+      );
+      const price = Number(item.price || 0);
+      const priceBeforeTax = Number(
+        item.price_before_tax || item.priceBeforeTax || price,
+      );
+      const tax = Number(item.tax || 0);
+      const itemTotal = qty * price;
+      totalQty += qty;
+      subtotalAmount += itemTotal;
+
+      let lotDetailsHtml = "";
+      if (item.lot_details && item.lot_details.length > 0) {
+        item.lot_details.forEach((lot) => {
+          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}</div>`;
+        });
+      } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
+        item.lot_barcodes.forEach((code) => {
+          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${code}</div>`;
+        });
+      }
+
+      itemsHtml += `
                 <div class="text-xs">
-                    <div class="font-medium uppercase">${item.name || ''}</div>
+                    <div class="font-medium uppercase">${item.name || ""}</div>
                     <div class="flex justify-between text-gray-600">
-                        <span>${item.barcode_main || item.barcodeMain || '—'}</span>
-                        ${tax > 0 ? `<span>VAT ${tax}%</span>` : '<span></span>'}
+                        <span>${item.barcode_main || item.barcodeMain || "—"}</span>
+                        ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
                     </div>
                     <div class="flex">
                         <span class="w-1/3">${qty}</span>
                         <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
                         <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
                     </div>
-                    ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ''}
+                    ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ""}
                 </div>
             `;
-        });
+    });
 
-        // Dùng totalAmount được tính từ items (đã bao gồm thuế)
-        const finalTotal = totalAmount > 0 ? totalAmount : total;
+    let giftProductsHtml = "";
+    if (gift_products && gift_products.length > 0) {
+      giftProductsHtml = `
+                <div class="text-xs mb-2">
+                    <div class="font-bold mb-1">Quà tặng kèm:</div>
+                    ${gift_products
+                      .map((gift) => {
+                        const lotDetails =
+                          gift.lotDetails || gift.lot_details || [];
+                        const lotDetailsHtml =
+                          Array.isArray(lotDetails) && lotDetails.length > 0
+                            ? `<div class="mt-1 pl-2 border-l border-purple-300">
+                                ${lotDetails
+                                  .map(
+                                    (lot) => `
+                                    <div class="text-xs text-gray-500 font-mono">
+                                        ${lot.barcode || lot.lot_code || ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}
+                                    </div>
+                                `,
+                                  )
+                                  .join("")}
+                            </div>`
+                            : "";
 
-        // Payment method text
-        const paymentMethodText = {
-            'cash': 'Tiền mặt',
-            'transfer': 'Chuyển khoản',
-            'qr': 'QR Code'
-        }[payment_method] || 'Tiền mặt';
-
-        return `
-            <div class="p-4 text-sm font-mono">
-                <!-- 1. Logo -->
-                ${storeLogo ? `
-                <div class="text-center mb-2">
-                    <img src="${storeLogo}" alt="Logo" class="mx-auto h-12 mb-2" onerror="this.style.display='none'" />
+                        return `
+                            <div>
+                                <div class="flex justify-between">
+                                    <span>${gift.productName || gift.product_name || ""} x${gift.quantity || 1}</span>
+                                    <span>Tặng</span>
+                                </div>
+                                ${lotDetailsHtml}
+                            </div>
+                        `;
+                      })
+                      .join("")}
                 </div>
-                ` : ''}
+            `;
+    }
+
+    const displayPromotions = (applied_promotions || []).filter(
+      (promo) => !!(promo?.name || promo?.id),
+    );
+
+    const promotionHtml =
+      displayPromotions.length > 0
+        ? `
+                <div class="text-xs mb-2">
+                    <div class="font-bold mb-1">Khuyến mãi đã áp dụng:</div>
+                    ${displayPromotions
+                      .map(
+                        (promo) => `
+                        <div class="flex justify-between">
+                            <span>${promo.name || ""}</span>
+                            <span>${this.getPromotionLabel(promo)}</span>
+                        </div>
+                    `,
+                      )
+                      .join("")}
+                </div>
+            `
+        : "";
+
+    const computedTotal = Math.max(0, subtotalAmount - Number(discount || 0));
+    const finalTotal = Number(total || 0) > 0 ? Number(total) : computedTotal;
+    const paymentLines =
+      Array.isArray(payment_receipts) && payment_receipts.length > 0
+        ? payment_receipts
+        : [
+            {
+              method: payment_method,
+              label: this.getPaymentMethodText(
+                payment_method,
+                payment_method_label,
+              ),
+              amount: finalTotal,
+            },
+          ];
+
+    return `
+            <div id="receipt-content" class="p-4 text-sm font-mono">
+                <!-- 1. Logo -->
+                ${
+                  normalizedStoreLogo
+                    ? `
+                <div class="text-center mb-2">
+                    <img src="${normalizedStoreLogo}" alt="Logo" class="mx-auto h-12 mb-2" style="object-fit: contain" onerror="this.style.display='none'" />
+                </div>
+                `
+                    : ""
+                }
 
                 <!-- 2. Store Name -->
-                ${storeName ? `
+                ${
+                  storeName
+                    ? `
                 <div class="text-center">
                     <h2 class="text-xl font-bold uppercase mb-0">${storeName}</h2>
                 </div>
-                ` : ''}
+                `
+                    : ""
+                }
 
                 <!-- 3. Phone & Website -->
-                ${(storePhone || storeWebsite) ? `
+                ${
+                  storePhone || storeWebsite
+                    ? `
                 <div class="text-center text-xs mb-1">
                     <p class="mb-1">
-                        ${storePhone || ''}${storePhone && storeWebsite ? ' - ' : ''}${storeWebsite || ''}
+                        ${storePhone || ""}${storePhone && storeWebsite ? " - " : ""}${storeWebsite || ""}
                     </p>
                 </div>
-                ` : ''}
+                `
+                    : ""
+                }
 
                 <!-- 4. Opening Hours -->
-                ${storeHours ? `
+                ${
+                  storeHours
+                    ? `
                 <div class="text-center text-xs mb-3">
                     <p>Giờ mở cửa: ${storeHours}</p>
                 </div>
-                ` : ''}
+                `
+                    : ""
+                }
 
                 <hr class="border-dashed border-gray-400 my-2">
 
                 <!-- Customer Information -->
-                ${(customer_name && customer_name !== 'Khách lẻ') || customer_phone ? `
+                ${
+                  (customer_name && customer_name !== "Khách lẻ") ||
+                  customer_phone ||
+                  user_login
+                    ? `
                 <div class="text-xs mb-2">
-                    ${customer_name && customer_name !== 'Khách lẻ' ? `
-                    <div class="flex justify-between">
+                    ${
+                      customer_name && customer_name !== "Khách lẻ"
+                        ? `
+                    <div class="flex justify-start gap-2">
                         <span class="font-bold">Khách hàng:</span>
                         <span>${customer_name}</span>
                     </div>
-                    ` : ''}
-                    ${customer_phone ? `
-                    <div class="flex justify-between">
+                    `
+                        : ""
+                    }
+                    ${
+                      customer_phone
+                        ? `
+                    <div class="flex justify-start gap-2">
                         <span class="font-bold">SĐT:</span>
                         <span>${customer_phone}</span>
                     </div>
-                    ` : ''}
+                    `
+                        : ""
+                    }
+                    ${
+                      user_login
+                        ? `
+                    <div class="flex justify-start gap-2">
+                        <span class="font-bold">Mã KH:</span>
+                        <span>${user_login}</span>
+                    </div>
+                    `
+                        : ""
+                    }
                 </div>
                 <hr class="border-dashed border-gray-400 my-2">
-                ` : ''}
+                `
+                    : ""
+                }
 
                 <!-- 5. Product List Header -->
                 <div class="text-xs mb-1">
@@ -170,6 +370,8 @@ window.TGSReceiptTemplate = {
                     ${itemsHtml}
                 </div>
 
+                ${giftProductsHtml ? `<hr class="border-dashed border-gray-400 my-2">${giftProductsHtml}` : ""}
+
                 <hr class="border-dashed border-gray-400 my-2">
 
                 <!-- 6. Total Items Count -->
@@ -181,11 +383,45 @@ window.TGSReceiptTemplate = {
                 <!-- 7. Payment Method -->
                 <div class="text-xs mb-1">
                     <div class="font-bold">Phương thức thanh toán:</div>
-                    <div class="flex justify-between">
-                        <span>${paymentMethodText}</span>
-                        <span>${this.formatNumber(finalTotal)}</span>
+                    ${paymentLines
+                      .map(
+                        (line) => `
+                        <div class="flex justify-between">
+                            <span>${this.getPaymentMethodText(line.method, line.label)}</span>
+                            <span>${this.formatNumber(line.amount || 0)}</span>
+                        </div>
+                    `,
+                      )
+                      .join("")}
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+
+                ${promotionHtml}
+
+                ${
+                  Number(discount || 0) > 0
+                    ? `
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="font-bold">Tổng giảm giá:</span>
+                    <span class="font-bold">-${this.formatNumber(discount)}</span>
+                </div>
+                `
+                    : ""
+                }
+
+                ${
+                  Number(points_used || 0) > 0
+                    ? `
+                <div class="text-xs mb-2 p-2 border border-dashed border-orange-400 bg-orange-50 rounded">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-orange-700">Điểm đã dùng:</span>
+                        <span class="font-bold text-orange-600">-${this.formatNumber(points_used)} điểm</span>
                     </div>
                 </div>
+                `
+                    : ""
+                }
 
                 <hr class="border-dashed border-gray-400 my-2">
 
@@ -196,12 +432,30 @@ window.TGSReceiptTemplate = {
                 </div>
 
                 <!-- Change (if cash payment) -->
-                ${payment_method === 'cash' && change_amount > 0 ? `
+                ${
+                  (payment_method === "cash" || payment_method === "card") &&
+                  change_amount > 0
+                    ? `
                 <div class="flex justify-between text-xs mb-1">
                     <span>Tiền thối lại:</span>
                     <span>${this.formatNumber(change_amount)}</span>
                 </div>
-                ` : ''}
+                `
+                    : ""
+                }
+
+                ${
+                  Number(loyalty_points_earned || 0) > 0
+                    ? `
+                <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
+                        <span class="font-bold text-yellow-600">+${this.formatNumber(loyalty_points_earned)} điểm</span>
+                    </div>
+                </div>
+                `
+                    : ""
+                }
 
                 <hr class="border-dashed border-gray-400 my-2">
 
@@ -213,16 +467,20 @@ window.TGSReceiptTemplate = {
                 <hr class="border-dashed border-gray-400 my-2">
 
                 <!-- 10. Cashier Name -->
-                ${cashier_name ? `
+                ${
+                  cashier_name
+                    ? `
                 <div class="text-xs mb-1">
                     <span class="font-bold">Thu ngân:</span> <span>${cashier_name}</span>
                 </div>
-                ` : ''}
+                `
+                    : ""
+                }
 
                 <!-- 11. Receipt No + DateTime -->
                 <div class="text-xs mb-2">
                     <span class="font-bold">Số HĐ:</span> <span>${code}</span>
-                    <span class="ml-4" style="float: right;">${created_at}</span>
+                    <span class="ml-4" style="float: right;">${receiptDate}</span>
                 </div>
 
                 <hr class="border-dashed border-gray-400 my-2">
@@ -240,13 +498,13 @@ window.TGSReceiptTemplate = {
                 </div>
             </div>
         `;
-    },
+  },
 
-    /**
-     * Get print CSS styles
-     */
-    getPrintStyles: function() {
-        return `
+  /**
+   * Get print CSS styles
+   */
+  getPrintStyles: function () {
+    return `
             * { margin: 0; padding: 0; box-sizing: border-box; }
             body { 
                 padding: 15px; 
@@ -297,15 +555,10 @@ window.TGSReceiptTemplate = {
             
             /* Space between items */
             .space-y-2 > * + * { margin-top: 8px; }
-            
-            // /* Borders */
-            // hr { border: none; border-top: 1px dashed #ccc; margin: 8px 0; }
-            // hr.border-double { border-top: 3px double #333; }
-            // hr.border-dashed { border-style: dashed; }
-            // hr.border-gray-400 { border-color: #999; }
-            // hr.border-gray-600 { border-color: #666; }
-            // .border-l { border-left: 1px solid #ddd; }
-            // .border-gray-300 { border-color: #ccc; }
+
+            /* Borders */
+            hr { border: none; border-top: 1px dashed #ccc; margin: 8px 0; }
+            .border-l { border-left: 1px solid #ddd; }
             
             /* Images */
             img { max-width: 100px; height: auto; display: block; margin: 0 auto; }
@@ -321,5 +574,5 @@ window.TGSReceiptTemplate = {
                 .w-1\\/3 { width: 33.333% !important; }
             }
         `;
-    }
+  },
 };
