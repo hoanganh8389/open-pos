@@ -1077,7 +1077,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                         <!-- Applied Promotions -->
                         <div x-show="appliedPromotions.length > 0"
-                            class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200 h-48" style="overflow-y: ;">
+                            class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200">
                             <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
                             <template x-for="promo in appliedPromotions" :key="promo.id">
                                 <div
@@ -1579,7 +1579,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                 <!-- Applied Promotions -->
                 <div x-show="appliedPromotions.length > 0"
-                    class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200">
+                    class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200 h-48" style="overflow-y: auto;">
                     <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
                     <template x-for="promo in appliedPromotions" :key="promo.id">
                         <div
