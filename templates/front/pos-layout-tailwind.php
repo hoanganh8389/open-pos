@@ -174,7 +174,7 @@ $store_logo = get_option('tgs_shop_logo', '');
         /* Override WordPress block theme font-size injection (Twenty Twenty-Five sets body to ~22px via theme.json) */
         /* html { font-size: 16px !important; } */
         body {
-            font-size: 1rem !important;
+            font-size: 0.75rem !important;
         }
     </style>
 </head>
@@ -1077,7 +1077,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                         <!-- Applied Promotions -->
                         <div x-show="appliedPromotions.length > 0"
-                            class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200">
+                            class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200 h-48" style="overflow-y: ;">
                             <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
                             <template x-for="promo in appliedPromotions" :key="promo.id">
                                 <div
@@ -1103,7 +1103,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             <span class="text-green-600 text-xs font-medium">-<span
                                                     x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
                                         </template>
-                                        <button @click="removePromotion(promo.id)"
+                                        <button x-show="canRemovePromotion(promo)" @click="removePromotion(promo.id)"
                                             class="text-gray-400 hover:text-red-500 p-0.5" title="Xóa khuyến mãi">
                                             <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1605,7 +1605,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <span class="text-green-600 text-xs font-medium">-<span
                                             x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
                                 </template>
-                                <button @click="removePromotion(promo.id)"
+                                <button x-show="canRemovePromotion(promo)" @click="removePromotion(promo.id)"
                                     class="text-gray-400 hover:text-red-500 p-0.5" title="Xóa khuyến mãi">
                                     <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"

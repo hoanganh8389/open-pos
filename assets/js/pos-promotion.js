@@ -132,10 +132,25 @@ window.posPromotionMethods = {
   },
 
   removePromotion(promoId) {
+    const targetPromotion = this.appliedPromotions.find(
+      (p) => p.id === promoId,
+    );
+    if (targetPromotion && !this.canRemovePromotion(targetPromotion)) {
+      return;
+    }
+
     this.appliedPromotions = this.appliedPromotions.filter(
       (p) => p.id !== promoId,
     );
     this.calculateTotalDiscount();
+  },
+
+  canRemovePromotion(promo) {
+    if (!promo) {
+      return false;
+    }
+
+    return false;
   },
 
   resetPromotions() {
