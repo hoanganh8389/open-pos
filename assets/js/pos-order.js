@@ -73,6 +73,16 @@ window.posOrderMethods = {
         }
         this.lastOrderInfo = result.data || {};
 
+        if (
+          Array.isArray(this.lastOrderInfo?.issued_vouchers) &&
+          this.lastOrderInfo.issued_vouchers.length > 0
+        ) {
+          this.showToast(
+            "success",
+            `Đã phát ${this.lastOrderInfo.issued_vouchers.length} voucher đổi điểm`,
+          );
+        }
+
         const isWooGateway = this.paymentMethod.startsWith("ttck_up_");
 
         if (isWooGateway || this.paymentMethod === "transfer") {

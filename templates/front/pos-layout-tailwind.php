@@ -2188,6 +2188,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div class="flex-1 min-w-0">
                                     <p class="font-medium text-gray-800 truncate" x-text="reward.product_name"></p>
                                     <div class="flex items-center gap-2 text-xs">
+                                        <span class="text-cyan-600" x-text="reward.reward_type === 'voucher' ? 'Voucher' : 'Quà vật lý'"></span>
                                         <span class="text-gray-500">Số lượng: <span
                                                 x-text="reward.quantity || 1"></span></span>
                                         <span x-show="!reward.canRedeem" class="text-red-500">Không đủ điểm</span>

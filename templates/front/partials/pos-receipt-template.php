@@ -204,6 +204,33 @@ if (!defined('ABSPATH'))
         </div>
     </template>
 
+    <template x-if="getReceiptSelectedRewards() && getReceiptSelectedRewards().length > 0">
+        <div class="text-xs mb-2">
+            <div class="font-bold mb-1">Quà/Voucher đã đổi điểm:</div>
+            <template x-for="reward in getReceiptSelectedRewards()" :key="reward.index || reward.reward_code">
+                <div class="flex justify-between gap-2">
+                    <span>
+                        <span x-text="reward.product_name || reward.name || 'Quà đổi điểm'"></span>
+                        <span x-show="reward.reward_type === 'voucher'">(Voucher)</span>
+                    </span>
+                    <span><span x-text="formatNumber(reward.points || 0)"></span> điểm</span>
+                </div>
+            </template>
+        </div>
+    </template>
+
+    <template x-if="getReceiptIssuedVouchers() && getReceiptIssuedVouchers().length > 0">
+        <div class="text-xs mb-2 p-2 border border-dashed border-cyan-400 bg-cyan-50 rounded">
+            <div class="font-bold text-cyan-700 mb-1">Voucher đã phát:</div>
+            <template x-for="voucher in getReceiptIssuedVouchers()" :key="voucher.code">
+                <div class="flex justify-between gap-2">
+                    <span x-text="voucher.reward_name || 'Voucher đổi điểm'"></span>
+                    <span class="font-bold" x-text="voucher.code"></span>
+                </div>
+            </template>
+        </div>
+    </template>
+
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 8. Total -->
@@ -224,6 +251,16 @@ if (!defined('ABSPATH'))
             <div class="flex justify-between items-center">
                 <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
                 <span class="font-bold text-yellow-600">+<span x-text="formatNumber(getReceiptLoyaltyPoints())"></span>
+                    điểm</span>
+            </div>
+        </div>
+    </template>
+
+    <template x-if="getReceiptLoyaltyPointsAfter() > 0">
+        <div class="text-xs mb-2 p-2 border border-dashed border-emerald-400 bg-emerald-50 rounded">
+            <div class="flex justify-between items-center">
+                <span class="font-bold text-emerald-700">Điểm còn lại sau đơn:</span>
+                <span class="font-bold text-emerald-600"><span x-text="formatNumber(getReceiptLoyaltyPointsAfter())"></span>
                     điểm</span>
             </div>
         </div>

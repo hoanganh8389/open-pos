@@ -199,6 +199,24 @@ window.posPromotionMethods = {
     return this.getTotalLoyaltyPoints();
   },
 
+  getReceiptSelectedRewards() {
+    if (Array.isArray(this.lastOrderInfo?.selected_rewards)) {
+      return this.lastOrderInfo.selected_rewards;
+    }
+    return this.selectedRewards || [];
+  },
+
+  getReceiptIssuedVouchers() {
+    if (Array.isArray(this.lastOrderInfo?.issued_vouchers)) {
+      return this.lastOrderInfo.issued_vouchers;
+    }
+    return [];
+  },
+
+  getReceiptLoyaltyPointsAfter() {
+    return Number(this.lastOrderInfo?.loyalty_points_after || 0);
+  },
+
   /**
    * Lấy danh sách sản phẩm tặng từ các promotions
    */
@@ -492,6 +510,18 @@ window.posPromotionMethods = {
           data.data.rewards_data.customer_points || 0,
         );
 
+        this.availableRewards = this.availableRewards.map((reward) => ({
+          ...reward,
+          canRedeem:
+            reward.canRedeem !== undefined
+              ? reward.canRedeem
+              : reward.can_redeem,
+          can_redeem:
+            reward.can_redeem !== undefined
+              ? reward.can_redeem
+              : reward.canRedeem,
+        }));
+
         this.selectedRewards = this.selectedRewards.filter((selected) =>
           this.availableRewards.some(
             (avail) =>
@@ -617,6 +647,44 @@ window.posPromotionMethods = {
       return;
     }
 
+    this.appliedPromotions = this.appliedPromotions.filter(
+      (promo) => promo.type !== "points_redemption",
+    );
+
+    for (const reward of this.selectedRewards) {
+      const calculatedResult = {
+        redeemed: true,
+        points_used: reward.points,
+        selected_reward_index: reward.index,
+        reward_type: reward.reward_type || "product",
+        reward_code: reward.reward_code || "",
+      };
+
+      if ((reward.reward_type || "product") === "voucher") {
+        calculatedResult.voucher_prefix = reward.voucher_prefix || "";
+        calculatedResult.discount_type = reward.discount_type || "fixed";
+        calculatedResult.discount_value = reward.discount_value || 0;
+        calculatedResult.max_discount = reward.max_discount || 0;
+        calculatedResult.min_order_amount = reward.min_order_amount || 0;
+        calculatedResult.voucher_quantity =
+          reward.voucher_quantity || reward.quantity || 1;
+      } else {
+        calculatedResult.gift_product_id = reward.product_id;
+        calculatedResult.gift_product_name = reward.product_name;
+        calculatedResult.gift_quantity = reward.quantity || 1;
+        calculatedResult.is_tracking = reward.is_tracking || 0;
+      }
+
+      this.appliedPromotions.push({
+        id: reward.promoId || "redemption_" + reward.index,
+        name: "Đổi: " + (reward.product_name || "Quà tặng"),
+        type: "points_redemption",
+        calculated_result: calculatedResult,
+      });
+    }
+
+    this.calculatePointsToDeduct();
+
     for (const reward of this.selectedRewards) {
       const promo = this.appliedPromotions.find((p) => p.id === reward.promoId);
       if (promo) {
@@ -624,11 +692,29 @@ window.posPromotionMethods = {
           ...promo.calculated_result,
           redeemed: true,
           points_used: reward.points,
-          gift_product_id: reward.product_id,
-          gift_product_name: reward.product_name,
-          gift_quantity: reward.quantity || 1,
           selected_reward_index: reward.index,
+          reward_type: reward.reward_type || "product",
+          reward_code: reward.reward_code || "",
         };
+
+        if ((reward.reward_type || "product") === "voucher") {
+          promo.calculated_result.voucher_prefix = reward.voucher_prefix || "";
+          promo.calculated_result.discount_type =
+            reward.discount_type || "fixed";
+          promo.calculated_result.discount_value = reward.discount_value || 0;
+          promo.calculated_result.max_discount = reward.max_discount || 0;
+          promo.calculated_result.min_order_amount =
+            reward.min_order_amount || 0;
+          promo.calculated_result.voucher_quantity =
+            reward.voucher_quantity || reward.quantity || 1;
+          delete promo.calculated_result.gift_product_id;
+          delete promo.calculated_result.gift_product_name;
+          delete promo.calculated_result.gift_quantity;
+        } else {
+          promo.calculated_result.gift_product_id = reward.product_id;
+          promo.calculated_result.gift_product_name = reward.product_name;
+          promo.calculated_result.gift_quantity = reward.quantity || 1;
+        }
       }
     }
 
@@ -643,6 +729,10 @@ window.posPromotionMethods = {
     this.selectedRewards = [];
     this.pointsToDeduct = 0;
 
+    this.appliedPromotions = this.appliedPromotions.filter(
+      (promo) => promo.type !== "points_redemption",
+    );
+
     for (const promo of this.appliedPromotions) {
       if (
         promo.type === "points_redemption" &&
@@ -654,6 +744,14 @@ window.posPromotionMethods = {
         delete promo.calculated_result.gift_product_name;
         delete promo.calculated_result.gift_quantity;
         delete promo.calculated_result.selected_reward_index;
+        delete promo.calculated_result.reward_type;
+        delete promo.calculated_result.reward_code;
+        delete promo.calculated_result.voucher_prefix;
+        delete promo.calculated_result.discount_type;
+        delete promo.calculated_result.discount_value;
+        delete promo.calculated_result.max_discount;
+        delete promo.calculated_result.min_order_amount;
+        delete promo.calculated_result.voucher_quantity;
       }
     }
   },

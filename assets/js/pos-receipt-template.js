@@ -113,6 +113,9 @@ window.TGSReceiptTemplate = {
       discount = 0,
       points_used = 0,
       loyalty_points_earned = 0,
+      selected_rewards = [],
+      issued_vouchers = [],
+      loyalty_points_after = 0,
     } = order;
 
     const {
@@ -230,6 +233,48 @@ window.TGSReceiptTemplate = {
                         <div class="flex justify-between">
                             <span>${promo.name || ""}</span>
                             <span>${this.getPromotionLabel(promo)}</span>
+                        </div>
+                    `,
+                      )
+                      .join("")}
+                </div>
+            `
+        : "";
+
+    const redeemedRewards = Array.isArray(selected_rewards)
+      ? selected_rewards.filter((reward) => !!reward)
+      : [];
+
+    const redeemedRewardsHtml =
+      redeemedRewards.length > 0
+        ? `
+                <div class="text-xs mb-2">
+                    <div class="font-bold mb-1">Quà/Voucher đã đổi điểm:</div>
+                    ${redeemedRewards
+                      .map(
+                        (reward) => `
+                        <div class="flex justify-between gap-2">
+                            <span>${reward.product_name || reward.name || "Quà đổi điểm"}${reward.reward_type === "voucher" ? " (Voucher)" : ""}</span>
+                            <span>${this.formatNumber(reward.points || 0)} điểm</span>
+                        </div>
+                    `,
+                      )
+                      .join("")}
+                </div>
+            `
+        : "";
+
+    const issuedVouchersHtml =
+      Array.isArray(issued_vouchers) && issued_vouchers.length > 0
+        ? `
+                <div class="text-xs mb-2 p-2 border border-dashed border-cyan-400 bg-cyan-50 rounded">
+                    <div class="font-bold text-cyan-700 mb-1">Voucher đã phát:</div>
+                    ${issued_vouchers
+                      .map(
+                        (voucher) => `
+                        <div class="flex justify-between gap-2">
+                            <span>${voucher.reward_name || "Voucher đổi điểm"}</span>
+                            <span class="font-bold">${voucher.code || ""}</span>
                         </div>
                     `,
                       )
@@ -423,6 +468,10 @@ window.TGSReceiptTemplate = {
                     : ""
                 }
 
+                ${redeemedRewardsHtml}
+
+                ${issuedVouchersHtml}
+
                 <hr class="border-dashed border-gray-400 my-2">
 
                 <!-- 8. Total -->
@@ -452,6 +501,19 @@ window.TGSReceiptTemplate = {
                         <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
                         <span class="font-bold text-yellow-600">+${this.formatNumber(loyalty_points_earned)} điểm</span>
                     </div>
+                </div>
+                `
+                    : ""
+                }
+
+                ${
+                  Number(loyalty_points_after || 0) > 0
+                    ? `
+                <div class="text-xs mb-2 p-2 border border-dashed border-emerald-400 bg-emerald-50 rounded">
+                  <div class="flex justify-between items-center">
+                    <span class="font-bold text-emerald-700">Điểm còn lại sau đơn:</span>
+                    <span class="font-bold text-emerald-600">${this.formatNumber(loyalty_points_after)} điểm</span>
+                  </div>
                 </div>
                 `
                     : ""

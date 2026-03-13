@@ -293,6 +293,9 @@ class TGS_POS_Ajax_Order
             'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
             'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
             'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
+            'selected_rewards' => is_array($selected_rewards) ? array_values($selected_rewards) : [],
+            'points_used' => $points_used,
+            'issued_vouchers' => [],
             'message' => 'Đã tạo đơn hàng thành công'
         ];
 
@@ -327,6 +330,20 @@ class TGS_POS_Ajax_Order
 
                             if (!empty($redeem_result['success'])) {
                                 $response_data['points_redeemed'] = $redeem_result['points_redeemed'] ?? $points_used;
+                                $response_data['loyalty_points_before'] = $redeem_result['points_before'] ?? 0;
+                                $response_data['loyalty_points_after'] = $redeem_result['points_after'] ?? 0;
+
+                                if (function_exists('tgs_loyalty_issue_reward_vouchers') && !empty($selected_rewards)) {
+                                    $issued_vouchers = tgs_loyalty_issue_reward_vouchers($user_wp_id, $selected_rewards, [
+                                        'customer_id' => $tgs_person_id,
+                                        'sale_ledger_id' => $sale_ledger_id,
+                                        'sale_code' => $sale_code_res,
+                                        'store_id' => get_current_blog_id(),
+                                    ]);
+                                    if (!empty($issued_vouchers)) {
+                                        $response_data['issued_vouchers'] = array_values($issued_vouchers);
+                                    }
+                                }
                             } else {
                                 $loyalty_warnings[] = $redeem_result['message'] ?? 'Không thể trừ điểm loyalty.';
                             }
@@ -369,11 +386,22 @@ class TGS_POS_Ajax_Order
                         if (!empty($earn_result['success'])) {
                             $response_data['points_earned'] = $earn_result['points_earned'] ?? 0;
                             $response_data['loyalty_tier'] = $earn_result['tier'] ?? '';
+                            $response_data['loyalty_points_after'] = $earn_result['points_after'] ?? ($response_data['loyalty_points_after'] ?? 0);
                         } elseif (!empty($earn_result['message']) && $earn_result['message'] !== 'Không có chính sách tích điểm phù hợp.') {
                             $loyalty_warnings[] = $earn_result['message'];
                         }
                     } else {
                         $loyalty_warnings[] = 'Plugin loyalty chưa sẵn sàng để tích điểm.';
+                    }
+
+                    if (function_exists('tgs_loyalty_consume_issued_vouchers') && !empty($applied_promotions)) {
+                        $consumed_vouchers = tgs_loyalty_consume_issued_vouchers($applied_promotions, [
+                            'sale_ledger_id' => $sale_ledger_id,
+                            'sale_code' => $sale_code_res,
+                        ]);
+                        if (!empty($consumed_vouchers)) {
+                            $response_data['consumed_vouchers'] = array_values($consumed_vouchers);
+                        }
                     }
 
                     if (!empty($loyalty_warnings)) {
@@ -384,6 +412,19 @@ class TGS_POS_Ajax_Order
         } catch (Exception $e) {
             // error_log('[TGS POS] Loyalty Point Error: ' . $e->getMessage());
         }
+
+        self::merge_order_meta($sale_ledger_id, [
+            'selected_rewards' => $response_data['selected_rewards'] ?? [],
+            'points_used' => $points_used,
+            'points_redeemed' => $response_data['points_redeemed'] ?? 0,
+            'points_earned' => $response_data['points_earned'] ?? 0,
+            'issued_vouchers' => $response_data['issued_vouchers'] ?? [],
+            'consumed_vouchers' => $response_data['consumed_vouchers'] ?? [],
+            'loyalty_points_before' => $response_data['loyalty_points_before'] ?? 0,
+            'loyalty_points_after' => $response_data['loyalty_points_after'] ?? 0,
+            'loyalty_tier' => $response_data['loyalty_tier'] ?? '',
+            'loyalty_warnings' => $response_data['loyalty_warnings'] ?? [],
+        ]);
 
         wp_send_json_success($response_data);
     }
@@ -427,6 +468,75 @@ class TGS_POS_Ajax_Order
         ];
 
         return $labels[$method] ?? strtoupper($method);
+    }
+
+    private static function merge_order_meta($ledger_id, $meta_updates)
+    {
+        global $wpdb;
+
+        $ledger_id = intval($ledger_id);
+        $meta_updates = is_array($meta_updates) ? $meta_updates : [];
+        if ($ledger_id <= 0 || empty($meta_updates)) {
+            return false;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $ledger = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM $ledger_table WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $ledger_id
+        ));
+        if (!$ledger) {
+            return false;
+        }
+
+        $meta_id = intval($ledger->local_ledger_meta_id);
+        $meta_value = [];
+        if ($meta_id > 0) {
+            $raw = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_meta_value FROM $meta_table WHERE local_ledger_meta_id = %d",
+                $meta_id
+            ));
+            $decoded = json_decode($raw, true);
+            if (is_array($decoded)) {
+                $meta_value = $decoded;
+            }
+        }
+
+        foreach ($meta_updates as $key => $value) {
+            $meta_value[$key] = $value;
+        }
+
+        $now = current_time('mysql');
+        if ($meta_id > 0) {
+            $wpdb->update(
+                $meta_table,
+                ['local_ledger_meta_value' => wp_json_encode($meta_value), 'updated_at' => $now],
+                ['local_ledger_meta_id' => $meta_id]
+            );
+            return true;
+        }
+
+        $wpdb->insert($meta_table, [
+            'local_ledger_meta_value' => wp_json_encode($meta_value),
+            'user_id' => get_current_user_id(),
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $meta_id = intval($wpdb->insert_id);
+        if ($meta_id <= 0) {
+            return false;
+        }
+
+        $wpdb->update(
+            $ledger_table,
+            ['local_ledger_meta_id' => $meta_id],
+            ['local_ledger_id' => $ledger_id]
+        );
+
+        return true;
     }
 
     /**
@@ -998,6 +1108,8 @@ class TGS_POS_Ajax_Order
         $discount = 0;
         $points_used = 0;
         $selected_rewards = [];
+        $issued_vouchers = [];
+        $loyalty_points_after = 0;
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
@@ -1017,6 +1129,11 @@ class TGS_POS_Ajax_Order
                     $selected_rewards = is_array($meta_data['selected_rewards'] ?? null)
                         ? $meta_data['selected_rewards']
                         : [];
+                    $issued_vouchers = is_array($meta_data['issued_vouchers'] ?? null)
+                        ? $meta_data['issued_vouchers']
+                        : [];
+                    $loyalty_points_earned = intval($meta_data['points_earned'] ?? $loyalty_points_earned);
+                    $loyalty_points_after = floatval($meta_data['loyalty_points_after'] ?? 0);
                     $payment_method = sanitize_text_field($meta_data['payment_method'] ?? 'cash');
                     $payment_method_label = self::get_payment_method_label($payment_method);
 
@@ -1034,12 +1151,14 @@ class TGS_POS_Ajax_Order
                     }
 
                     // Tính tổng điểm tích lũy từ applied_promotions
-                    foreach ($applied_promotions as $promo) {
-                        if (($promo['type'] ?? '') === 'loyalty_points') {
-                            $loyalty_points_earned += intval(
-                                $promo['points_earned']
-                                    ?? ($promo['calculated_result']['points_earned'] ?? 0)
-                            );
+                    if ($loyalty_points_earned <= 0) {
+                        foreach ($applied_promotions as $promo) {
+                            if (($promo['type'] ?? '') === 'loyalty_points') {
+                                $loyalty_points_earned += intval(
+                                    $promo['points_earned']
+                                        ?? ($promo['calculated_result']['points_earned'] ?? 0)
+                                );
+                            }
                         }
                     }
                 }
@@ -1099,6 +1218,8 @@ class TGS_POS_Ajax_Order
             'loyalty_points_earned' => $loyalty_points_earned,
             'points_used' => $points_used,
             'selected_rewards' => $selected_rewards,
+            'issued_vouchers' => $issued_vouchers,
+            'loyalty_points_after' => $loyalty_points_after,
             'cashier_name' => $cashier_name,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
@@ -1514,6 +1635,8 @@ class TGS_POS_Ajax_Order
                 return;
             }
 
+            global $wpdb;
+
             $cart_items = json_decode(stripslashes($_POST['cart_items'] ?? '[]'), true);
             $cart_total = floatval($_POST['cart_total'] ?? 0);
             $customer_id = intval($_POST['customer_id'] ?? 0);
@@ -1567,10 +1690,65 @@ class TGS_POS_Ajax_Order
             if (function_exists('tgs_selling_policy_get_applicable_promotions')) {
                 $promotions = tgs_selling_policy_get_applicable_promotions($context);
                 $promotions = is_array($promotions) ? $promotions : [];
-                wp_send_json_success(['promotions' => array_values($promotions)]);
             } else {
-                wp_send_json_success(['promotions' => [], 'message' => 'Plugin chính sách bán chưa được kích hoạt']);
+                $promotions = [];
             }
+
+            // Loyalty points preview: tính điểm sẽ nhận được từ loyalty_points plugin
+            if (function_exists('tgs_loyalty_calculate_earn_points') && $customer_id > 0) {
+                $earn_ctx = [
+                    'store_id'    => $store_id,
+                    'order_total' => $cart_total,
+                    'wp_user_id'  => 0,
+                    'cart_items'  => [],
+                ];
+
+                // Map tgs_person_id → wp_user_id
+                $person_table = $wpdb->prefix . 'local_ledger_person';
+                if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
+                    $wp_uid = $wpdb->get_var($wpdb->prepare(
+                        "SELECT user_wp_id FROM $person_table WHERE local_ledger_person_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+                        $customer_id
+                    ));
+                    if ($wp_uid) {
+                        $earn_ctx['wp_user_id'] = intval($wp_uid);
+                    }
+                }
+
+                // Build cart_items cho loyalty engine
+                if (is_array($cart_items)) {
+                    foreach ($cart_items as $ci) {
+                        $earn_ctx['cart_items'][] = [
+                            'sku'   => sanitize_text_field($ci['sku'] ?? $ci['product_sku'] ?? ''),
+                            'qty'   => intval($ci['qty'] ?? 1),
+                            'price' => floatval($ci['price'] ?? 0),
+                        ];
+                    }
+                }
+
+                $earn_preview = tgs_loyalty_calculate_earn_points($earn_ctx);
+                if (!empty($earn_preview['total_points']) && $earn_preview['total_points'] > 0) {
+                    $details_text = [];
+                    foreach ($earn_preview['details'] as $d) {
+                        $details_text[] = $d['policy_title'] . ': +' . $d['points'];
+                    }
+
+                    $promotions[] = [
+                        'id'                => 'loyalty_earn_preview',
+                        'name'              => 'Tích điểm Loyalty',
+                        'type'              => 'loyalty_points',
+                        'priority'          => 999,
+                        'calculated_result' => [
+                            'points_earned' => $earn_preview['total_points'],
+                            'multiplier'    => $earn_preview['multiplier'] ?? 1,
+                            'point_type'    => 'loyalty',
+                            'details'       => implode('; ', $details_text),
+                        ],
+                    ];
+                }
+            }
+
+            wp_send_json_success(['promotions' => array_values($promotions)]);
         } catch (Exception $e) {
             wp_send_json_error(['message' => 'Lỗi kiểm tra khuyến mãi: ' . $e->getMessage()]);
         }
@@ -1630,7 +1808,18 @@ class TGS_POS_Ajax_Order
                 'customer_id' => $customer_id,
             ];
 
-            $matched_promotion = tgs_selling_policy_apply_coupon($coupon_code, $context);
+            $matched_promotion = null;
+
+            if (function_exists('tgs_loyalty_apply_issued_voucher')) {
+                $matched_promotion = tgs_loyalty_apply_issued_voucher($coupon_code, $context);
+                if (is_wp_error($matched_promotion) && $matched_promotion->get_error_code() === 'not_found') {
+                    $matched_promotion = null;
+                }
+            }
+
+            if (!$matched_promotion) {
+                $matched_promotion = tgs_selling_policy_apply_coupon($coupon_code, $context);
+            }
 
             if (is_wp_error($matched_promotion)) {
                 wp_send_json_error([
@@ -1829,11 +2018,24 @@ class TGS_POS_Ajax_Order
      */
     private static function get_rewards_for_customer($customer_id, $cart_total, $cart_items)
     {
+        if (function_exists('tgs_loyalty_get_rewards_for_customer')) {
+            $rewards = tgs_loyalty_get_rewards_for_customer($customer_id, [
+                'store_id' => get_current_blog_id(),
+                'order_total' => $cart_total,
+                'cart_items' => $cart_items,
+            ]);
+            if (is_array($rewards)) {
+                $rewards['available_rewards'] = is_array($rewards['available_rewards'] ?? null) ? $rewards['available_rewards'] : [];
+                $rewards['customer_points'] = floatval($rewards['customer_points'] ?? 0);
+                return $rewards;
+            }
+        }
+
         if (function_exists('tgs_selling_policy_get_rewards_for_customer')) {
             $rewards = tgs_selling_policy_get_rewards_for_customer($customer_id, $cart_total, $cart_items);
             if (is_array($rewards)) {
                 $rewards['available_rewards'] = is_array($rewards['available_rewards'] ?? null) ? $rewards['available_rewards'] : [];
-                $rewards['customer_points'] = intval($rewards['customer_points'] ?? 0);
+                $rewards['customer_points'] = floatval($rewards['customer_points'] ?? 0);
                 return $rewards;
             }
         }
