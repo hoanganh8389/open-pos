@@ -2,6 +2,299 @@
  * POS Cart Module - Cart operations, lot management, quantity management, totals
  */
 window.posCartMethods = {
+  normalizeVariantComboKey(comboHash) {
+    return comboHash === null || comboHash === undefined || comboHash === ""
+      ? "__NONE__"
+      : comboHash;
+  },
+
+  buildVariantSummary(variantInfo = [], fallbackSummary = "") {
+    if (fallbackSummary) {
+      return fallbackSummary;
+    }
+
+    if (!Array.isArray(variantInfo) || variantInfo.length === 0) {
+      return "Khong co bien the";
+    }
+
+    const parts = variantInfo
+      .map((variant) => {
+        const label = variant?.variant_label || "";
+        const value = variant?.variant_value || "";
+        if (label && value) {
+          return `${label}: ${value}`;
+        }
+        return value || label || "";
+      })
+      .filter(Boolean);
+
+    return parts.length > 0 ? parts.join(" | ") : "Khong co bien the";
+  },
+
+  getDisplayCartItems(cartItems = null) {
+    const sourceItems = Array.isArray(cartItems)
+      ? cartItems
+      : this.getCurrentTab()?.cart || [];
+    const groupedItems = [];
+    const groupMap = new Map();
+
+    sourceItems.forEach((item, itemIndex) => {
+      const groupKey = String(
+        item?.tgsProductId ||
+          item?.productId ||
+          item?.barcodeMain ||
+          item?.barcode_main ||
+          item?.name ||
+          itemIndex,
+      );
+      const effectiveLotBarcodes = Array.isArray(item?.lotBarcodes)
+        ? item.lotBarcodes
+        : [];
+      const effectiveLotDetails = Array.isArray(item?.lotDetails) && item.lotDetails.length > 0
+        ? item.lotDetails.map((lot) => ({ ...lot }))
+        : effectiveLotBarcodes.map((barcode) => ({ barcode }));
+
+      if (!groupMap.has(groupKey)) {
+        const initialLotBarcodes = [...effectiveLotBarcodes];
+
+        const groupedItem = {
+          ...item,
+          displayKey: `display_${groupKey}`,
+          sourceCartKeys: item?.cartKey ? [item.cartKey] : [],
+          sourceItems: [item],
+          lotDetails: effectiveLotDetails,
+          lotBarcodes: initialLotBarcodes,
+          qty: initialLotBarcodes.length || item?.qty || 0,
+          stockQty: Number(item?.stockQty || 0),
+        };
+
+        groupMap.set(groupKey, groupedItem);
+        groupedItems.push(groupedItem);
+        return;
+      }
+
+      const groupedItem = groupMap.get(groupKey);
+      groupedItem.sourceItems.push(item);
+      if (item?.cartKey) {
+        groupedItem.sourceCartKeys.push(item.cartKey);
+      }
+
+      groupedItem.lotBarcodes = groupedItem.lotBarcodes.concat(effectiveLotBarcodes);
+      groupedItem.lotDetails = groupedItem.lotDetails.concat(effectiveLotDetails);
+
+      groupedItem.qty += effectiveLotBarcodes.length || item?.qty || 0;
+      groupedItem.stockQty += Number(item?.stockQty || 0);
+    });
+
+    return groupedItems.map((groupedItem) => {
+      const variantSummaries = [
+        ...new Set(
+          groupedItem.sourceItems
+            .map((item) => item?.variantSummary || "")
+            .filter(
+              (summary) => summary && summary !== "Khong co bien the",
+            ),
+        ),
+      ];
+      const notes = [
+        ...new Set(
+          groupedItem.sourceItems
+            .map((item) => item?.note || "")
+            .filter(Boolean),
+        ),
+      ];
+      const variantComboHashes = [
+        ...new Set(
+          groupedItem.sourceItems
+            .map((item) => item?.variantComboHash ?? null)
+            .filter((value) => value !== null && value !== ""),
+        ),
+      ];
+
+      return {
+        ...groupedItem,
+        variantSummary:
+          variantSummaries.length > 0
+            ? variantSummaries.join(" | ")
+            : groupedItem.variantSummary || "Khong co bien the",
+        note: notes.length === 1 ? notes[0] : "",
+        variantComboHash:
+          variantComboHashes.length === 1 ? variantComboHashes[0] : null,
+        variantInfo:
+          variantComboHashes.length === 1
+            ? groupedItem.sourceItems[0]?.variantInfo || []
+            : [],
+      };
+    });
+  },
+
+  getRawCartItemsForDisplayItem(item) {
+    const tab = this.getCurrentTab();
+    if (!tab || !Array.isArray(tab.cart) || !item) {
+      return [];
+    }
+
+    if (Array.isArray(item.sourceCartKeys) && item.sourceCartKeys.length > 0) {
+      return tab.cart.filter((cartItem) => item.sourceCartKeys.includes(cartItem.cartKey));
+    }
+
+    if (item.cartKey) {
+      return tab.cart.filter((cartItem) => cartItem.cartKey === item.cartKey);
+    }
+
+    return [];
+  },
+
+  resetLotSelectionState() {
+    this.selectedLots = [];
+    this.availableLots = [];
+    this.availableVariantCombos = [];
+    this.selectedVariantComboHash = "";
+    this.lotSearch = "";
+  },
+
+  getSelectedVariantCombo() {
+    return (
+      this.availableVariantCombos.find(
+        (combo) => combo.variant_key === this.selectedVariantComboHash,
+      ) || null
+    );
+  },
+
+  async loadProductVariantCombos(product) {
+    this.isLoadingVariantCombos = true;
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_get_product_variant_combos");
+      formData.append(
+        "product_id",
+        product?.tgs_product_id || product?.tgsProductId || product?.id || 0,
+      );
+      formData.append("product_sku", product?.sku || "");
+      formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+
+      const data = await response.json();
+      if (!data.success) {
+        this.availableVariantCombos = [];
+        return [];
+      }
+
+      this.availableVariantCombos = (data.data?.combos || []).map((combo) => ({
+        ...combo,
+        variant_key: this.normalizeVariantComboKey(combo.variant_combo_hash),
+        variant_summary: this.buildVariantSummary(
+          combo.variant_info || [],
+          combo.variant_summary || "",
+        ),
+      }));
+
+      return this.availableVariantCombos;
+    } catch (error) {
+      console.error("Error loading product variant combos:", error);
+      this.availableVariantCombos = [];
+      return [];
+    } finally {
+      this.isLoadingVariantCombos = false;
+    }
+  },
+
+  async prepareTrackingProductSelection(product, preferredVariantComboHash = "") {
+    this.selectedProductForLot = {
+      ...product,
+      id: product?.tgs_product_id || product?.tgsProductId || product?.id,
+      tgs_product_id: product?.tgs_product_id || product?.tgsProductId || product?.id,
+      tgsProductId: product?.tgs_product_id || product?.tgsProductId || product?.id,
+      isTracking: true,
+      is_tracking: true,
+      stockQty: product?.stock_qty ?? product?.stockQty ?? 0,
+      stock_qty: product?.stock_qty ?? product?.stockQty ?? 0,
+      variantComboHash: product?.variantComboHash || product?.variant_combo_hash || null,
+      variantInfo: product?.variantInfo || product?.variant_info || [],
+      variantSummary: this.buildVariantSummary(
+        product?.variantInfo || product?.variant_info || [],
+        product?.variantSummary || product?.variant_summary || "",
+      ),
+    };
+    this.selectedLots = [];
+    this.availableLots = [];
+    this.lotSearch = "";
+
+    const combos = await this.loadProductVariantCombos(this.selectedProductForLot);
+    const activeCombos = combos.filter((combo) => (combo.available_count || 0) > 0);
+    const effectiveCombos = activeCombos.length > 0 ? activeCombos : combos;
+    const preferredKey = this.normalizeVariantComboKey(
+      preferredVariantComboHash || this.selectedProductForLot.variantComboHash,
+    );
+
+    if (effectiveCombos.length > 0) {
+      const chosenCombo =
+        effectiveCombos.find((combo) => combo.variant_key === preferredKey) ||
+        effectiveCombos[0];
+
+      this.selectedVariantComboHash = chosenCombo?.variant_key || "";
+      this.selectedProductForLot.variantComboHash =
+        chosenCombo?.variant_combo_hash ?? null;
+      this.selectedProductForLot.variantInfo = chosenCombo?.variant_info || [];
+      this.selectedProductForLot.variantSummary =
+        chosenCombo?.variant_summary || "Khong co bien the";
+    } else {
+      this.selectedVariantComboHash = "";
+      this.selectedProductForLot.variantComboHash = null;
+      this.selectedProductForLot.variantInfo = [];
+      this.selectedProductForLot.variantSummary = "Khong co bien the";
+    }
+
+    await this.loadProductLots(this.selectedProductForLot.id);
+
+    if (this.availableLots.length > 0) {
+      this.showLotSelectionModal = true;
+    } else {
+      this.showLotSelectionModal = false;
+      this.showToast("warning", "Khong con ma nao kha dung");
+    }
+  },
+
+  async handleVariantComboChange(comboKey) {
+    if (!this.selectedProductForLot) return;
+
+    this.selectedVariantComboHash = comboKey;
+    const selectedCombo = this.getSelectedVariantCombo();
+    this.selectedProductForLot.variantComboHash =
+      selectedCombo?.variant_combo_hash ?? null;
+    this.selectedProductForLot.variantInfo = selectedCombo?.variant_info || [];
+    this.selectedProductForLot.variantSummary =
+      selectedCombo?.variant_summary || "Khong co bien the";
+    this.selectedLots = [];
+    await this.loadProductLots(this.selectedProductForLot.id);
+  },
+
+  buildLotDetail(lotInfo = {}, product = {}) {
+    const variantInfo = lotInfo?.variant_info || product?.variantInfo || [];
+    return {
+      lot_id: lotInfo?.lot_id || 0,
+      barcode: lotInfo?.barcode || lotInfo?.lot_barcode || "",
+      lot_code: lotInfo?.lot_code || null,
+      mfg_date: lotInfo?.mfg_date || null,
+      exp_date: lotInfo?.exp_date || null,
+      days_remaining: lotInfo?.days_remaining ?? null,
+      variant_combo_hash:
+        lotInfo?.variant_combo_hash ?? product?.variantComboHash ?? null,
+      variant_info: variantInfo,
+      variant_summary: this.buildVariantSummary(
+        variantInfo,
+        lotInfo?.variant_summary || product?.variantSummary || "",
+      ),
+    };
+  },
+
   /**
    * Load danh sách lot của sản phẩm
    */
@@ -18,6 +311,12 @@ window.posCartMethods = {
       formData.append("action", "tgs_pos_get_product_lots");
       formData.append("product_id", tgs_product_id);
       formData.append("quantity", 1);
+      if (this.selectedVariantComboHash) {
+        formData.append("variant_combo_hash", this.selectedVariantComboHash);
+      }
+      if (this.lotSearch) {
+        formData.append("search", this.lotSearch);
+      }
       formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
 
       const response = await fetch(
@@ -31,17 +330,24 @@ window.posCartMethods = {
       const data = await response.json();
 
       if (data.success) {
-        this.availableLots = data.data.lots || [];
+        this.availableLots = (data.data.lots || []).map((lot) => ({
+          ...lot,
+          variant_info: lot.variant_info || [],
+          variant_summary: this.buildVariantSummary(
+            lot.variant_info || [],
+            lot.variant_summary || "",
+          ),
+        }));
         if (this.selectedProductForLot) {
-          this.selectedProductForLot.stock_qty = this.availableLots.length;
-          this.selectedProductForLot.stockQty = this.availableLots.length;
+          this.selectedProductForLot.stock_qty = data.data.total || this.availableLots.length;
+          this.selectedProductForLot.stockQty = data.data.total || this.availableLots.length;
         }
         if (this.availableLots.length === 0) {
-          this.showToast("warning", "Không còn mã nào khả dụng");
+          this.showToast("warning", "Khong con ma nao kha dung");
         }
       } else {
         this.availableLots = [];
-        this.showToast("error", "Không thể tải danh sách mã");
+        this.showToast("error", "Khong the tai danh sach ma");
       }
     } catch (error) {
       console.error("Error loading lots:", error);
@@ -55,7 +361,8 @@ window.posCartMethods = {
     return this.availableLots.filter(
       (lot) =>
         (lot.barcode || "").toLowerCase().includes(term) ||
-        (lot.lot_code || "").toLowerCase().includes(term),
+        (lot.lot_code || "").toLowerCase().includes(term) ||
+        (lot.variant_summary || "").toLowerCase().includes(term),
     );
   },
 
@@ -121,16 +428,17 @@ window.posCartMethods = {
       isTracking:
         !!this.selectedProductForLot.is_tracking ||
         !!this.selectedProductForLot.isTracking,
+      variantComboHash: this.selectedProductForLot.variantComboHash || null,
+      variantInfo: this.selectedProductForLot.variantInfo || [],
+      variantSummary: this.selectedProductForLot.variantSummary || "Khong co bien the",
     };
 
     this.selectedLots.forEach((lotBarcode) => {
       const lotInfo = this.availableLots.find((l) => l.barcode === lotBarcode);
-      const lotDetail = {
-        barcode: lotBarcode,
-        exp_date: lotInfo?.exp_date || null,
-        lot_code: lotInfo?.lot_code || null,
-        mfg_date: lotInfo?.mfg_date || null,
-      };
+      const lotDetail = this.buildLotDetail(
+        { ...lotInfo, barcode: lotBarcode },
+        product,
+      );
       this.addToCartWithLot(product, lotBarcode, lotDetail);
     });
 
@@ -138,6 +446,8 @@ window.posCartMethods = {
     this.selectedProductForLot = null;
     this.selectedLots = [];
     this.availableLots = [];
+    this.availableVariantCombos = [];
+    this.selectedVariantComboHash = "";
     this.keyword = "";
     this.searchResults = [];
 
@@ -156,8 +466,30 @@ window.posCartMethods = {
       tgsProductId: lotData.tgs_product_id,
       regularPrice: lotData.price,
       salePrice: null,
+      variantComboHash: lotData.variant_combo_hash || null,
+      variantInfo: lotData.variant_info || [],
+      variantSummary: this.buildVariantSummary(
+        lotData.variant_info || [],
+        lotData.variant_summary || "",
+      ),
     };
-    this.addToCartWithLot(product, lotData.lot_barcode);
+    this.addToCartWithLot(
+      product,
+      lotData.lot_barcode,
+      this.buildLotDetail(
+        {
+          lot_id: lotData.lot_id,
+          barcode: lotData.lot_barcode,
+          lot_code: lotData.lot_code,
+          mfg_date: lotData.mfg_date,
+          exp_date: lotData.exp_date,
+          variant_combo_hash: lotData.variant_combo_hash,
+          variant_info: lotData.variant_info,
+          variant_summary: lotData.variant_summary,
+        },
+        product,
+      ),
+    );
   },
 
   isLotUsedInOtherTabs(lotBarcode, excludeTabId) {
@@ -230,9 +562,14 @@ window.posCartMethods = {
 
   addToCartWithLot(product, lotBarcode, lotDetail = null) {
     const tab = this.getCurrentTab();
+    const effectiveVariantKey = this.normalizeVariantComboKey(
+      product?.variantComboHash ?? lotDetail?.variant_combo_hash ?? null,
+    );
 
     const existingIndex = tab.cart.findIndex(
-      (item) => item.productId === product.id,
+      (item) =>
+        item.productId === product.id &&
+        this.normalizeVariantComboKey(item.variantComboHash) === effectiveVariantKey,
     );
 
     if (lotBarcode && this.isLotUsedInOtherTabs(lotBarcode, tab.id)) {
@@ -252,6 +589,19 @@ window.posCartMethods = {
           existingItem.lotDetails.push(lotDetail);
         }
         existingItem.qty = existingItem.lotBarcodes.length;
+        existingItem.variantComboHash =
+          existingItem.variantComboHash ?? product.variantComboHash ?? null;
+        existingItem.variantInfo =
+          existingItem.variantInfo?.length > 0
+            ? existingItem.variantInfo
+            : product.variantInfo || lotDetail?.variant_info || [];
+        existingItem.variantSummary = this.buildVariantSummary(
+          existingItem.variantInfo || lotDetail?.variant_info || [],
+          existingItem.variantSummary ||
+            product.variantSummary ||
+            lotDetail?.variant_summary ||
+            "",
+        );
 
         if (this.isMobile && !this.mobileCartExpanded) {
           this.expandMobileCart();
@@ -283,6 +633,12 @@ window.posCartMethods = {
         lotDetails: lotDetail ? [lotDetail] : [],
         stockQty: product.stockQty ?? product.stock_qty ?? 0,
         isTracking: product.isTracking || false,
+        variantComboHash: product.variantComboHash ?? null,
+        variantInfo: product.variantInfo || lotDetail?.variant_info || [],
+        variantSummary: this.buildVariantSummary(
+          product.variantInfo || lotDetail?.variant_info || [],
+          product.variantSummary || lotDetail?.variant_summary || "",
+        ),
       });
 
       if (this.isMobile && !this.mobileCartExpanded) {
@@ -304,23 +660,36 @@ window.posCartMethods = {
   },
 
   getCartGroupCount() {
-    const tab = this.getCurrentTab();
-    return tab.cart.length;
+    return this.getDisplayCartItems().length;
   },
 
   removeLot(item, lotBarcode) {
     const tab = this.getCurrentTab();
-    const index = tab.cart.findIndex((i) => i.cartKey === item.cartKey);
-    if (index === -1) return;
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    const rawItem = rawItems.find(
+      (cartItem) =>
+        Array.isArray(cartItem.lotBarcodes) &&
+        cartItem.lotBarcodes.includes(lotBarcode),
+    );
 
-    const lotIndex = item.lotBarcodes.findIndex((code) => code === lotBarcode);
+    if (!rawItem) return;
+
+    const lotIndex = rawItem.lotBarcodes.findIndex((code) => code === lotBarcode);
     if (lotIndex > -1) {
-      item.lotBarcodes.splice(lotIndex, 1);
-      item.qty = item.lotBarcodes.length;
+      rawItem.lotBarcodes.splice(lotIndex, 1);
+      if (Array.isArray(rawItem.lotDetails) && rawItem.lotDetails.length > 0) {
+        rawItem.lotDetails = rawItem.lotDetails.filter(
+          (lot) => (lot?.barcode || "") !== lotBarcode,
+        );
+      }
+      rawItem.qty = rawItem.lotBarcodes.length;
     }
 
-    if (item.lotBarcodes.length === 0) {
-      tab.cart.splice(index, 1);
+    if (rawItem.lotBarcodes.length === 0) {
+      const index = tab.cart.findIndex((cartItem) => cartItem.cartKey === rawItem.cartKey);
+      if (index > -1) {
+        tab.cart.splice(index, 1);
+      }
     }
 
     this.updateChange();
@@ -335,7 +704,9 @@ window.posCartMethods = {
       barcodeMain: item.barcodeMain || "",
       price: item.price,
       stockQty: item.stockQty,
+      variantSummary: item.variantSummary || "",
       lotBarcodes: item.lotBarcodes || [],
+      lotDetails: item.lotDetails || [],
     };
     this.showProductDetailModal = true;
   },
@@ -346,6 +717,9 @@ window.posCartMethods = {
   },
 
   async openLotModalFromCart(item) {
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    const preferredVariantComboHash =
+      rawItems.length === 1 ? rawItems[0]?.variantComboHash || "" : "";
     const product = {
       id: item.productId,
       tgs_product_id: item.tgsProductId || item.productId,
@@ -355,21 +729,15 @@ window.posCartMethods = {
       barcode_main: item.barcodeMain,
       stock_qty: item.stockQty,
       is_tracking: true,
+      variantComboHash: preferredVariantComboHash || null,
+      variantInfo: rawItems.length === 1 ? rawItems[0]?.variantInfo || [] : [],
+      variantSummary:
+        rawItems.length === 1
+          ? rawItems[0]?.variantSummary || "Khong co bien the"
+          : "Khong co bien the",
     };
 
-    this.selectedProductForLot = product;
-    this.selectedLots = [];
-    this.availableLots = [];
-    this.lotSearch = "";
-
-    await this.loadProductLots(product.id);
-
-    if (this.availableLots.length > 0) {
-      this.showLotSelectionModal = true;
-    } else {
-      this.showLotSelectionModal = false;
-      this.showToast("warning", "Không còn mã nào khả dụng để thêm");
-    }
+    await this.prepareTrackingProductSelection(product, preferredVariantComboHash);
   },
 
   async addQtyNonTracking(item, qtyToAdd = 1) {
@@ -449,12 +817,14 @@ window.posCartMethods = {
 
   removeFromCart(item) {
     const tab = this.getCurrentTab();
-    const index = tab.cart.findIndex((i) => i.cartKey === item.cartKey);
-    if (index > -1) {
-      tab.cart.splice(index, 1);
-      this.updateChange();
-      this.checkPromotions();
-    }
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (rawItems.length === 0) return;
+
+    tab.cart = tab.cart.filter(
+      (cartItem) => !rawItems.some((rawItem) => rawItem.cartKey === cartItem.cartKey),
+    );
+    this.updateChange();
+    this.checkPromotions();
   },
 
   addQty(item, qty) {

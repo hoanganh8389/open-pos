@@ -78,7 +78,7 @@ if (!defined('ABSPATH'))
 
     <!-- Products -->
     <div class="space-y-2 mb-2">
-        <template x-for="item in getReceiptItems()" :key="item.productId">
+        <template x-for="item in getDisplayReceiptItems()" :key="item.displayKey || item.cartKey || ((item.productId || item.product_id || 'item') + '_' + (item.variantComboHash || item.variant_combo_hash || 'none') + '_' + (item.barcodeMain || item.barcode_main || ''))">
             <div class="text-xs">
                 <!-- Row 1: Product Name -->
                 <div class="font-medium uppercase" x-text="item.name"></div>
@@ -89,6 +89,9 @@ if (!defined('ABSPATH'))
                     <span x-show="item.tax > 0">VAT <span x-text="item.tax"></span>%</span>
                     <span x-show="!item.tax || item.tax == 0"></span>
                 </div>
+                <div class="text-[11px] text-gray-600"
+                    x-show="item.variantSummary && item.variantSummary !== 'Khong co bien the'"
+                    x-text="item.variantSummary"></div>
 
                 <!-- Row 3: Qty, Unit Price (before tax), Total (after tax) -->
                 <div class="flex">
@@ -102,8 +105,10 @@ if (!defined('ABSPATH'))
                         <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
                             <div class="text-xs text-gray-500">
                                 <span x-text="lot.barcode"></span>
+                                <span x-show="lot.lot_code" class="ml-1">- Lo: <span x-text="lot.lot_code"></span></span>
                                 <span x-show="lot.exp_date" class="ml-1">- HSD: <span
                                         x-text="lot.exp_date"></span></span>
+                                <span x-show="lot.variant_summary && lot.variant_summary !== 'Khong co bien the'" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
                             </div>
                         </template>
                     </div>
@@ -140,8 +145,10 @@ if (!defined('ABSPATH'))
                                 :key="(lot.barcode || lot.lot_code || idx) + '_gift_' + idx">
                                 <div class="text-xs text-gray-500">
                                     <span x-text="lot.barcode || lot.lot_code"></span>
+                                    <span x-show="lot.lot_code && lot.barcode" class="ml-1">- Lo: <span x-text="lot.lot_code"></span></span>
                                     <span x-show="lot.exp_date" class="ml-1">- HSD: <span
                                             x-text="lot.exp_date"></span></span>
+                                    <span x-show="lot.variant_summary && lot.variant_summary !== 'Khong co bien the'" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
                                 </div>
                             </template>
                         </div>

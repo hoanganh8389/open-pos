@@ -21,7 +21,7 @@ window.posPromotionMethods = {
     formData.append("action", "tgs_pos_check_promotions");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("cart_items", JSON.stringify(tab.cart));
-    formData.append("cart_total", this.getTotalPrice());
+    formData.append("cart_total", this.getTotalWithTax()); // dùng tổng sau giảm giá để preview điểm khớp với earn thực tế
     formData.append("customer_id", this.selectedCustomer?.tgs_person_id || 0);
 
     try {
@@ -487,7 +487,7 @@ window.posPromotionMethods = {
     formData.append("action", "tgs_pos_check_promotions");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("cart_items", JSON.stringify(this.getCurrentTab().cart));
-    formData.append("cart_total", this.getTotalPrice());
+    formData.append("cart_total", this.getTotalWithTax()); // dùng tổng sau giảm giá để check min_order_amount chính xác
     formData.append(
       "customer_id",
       this.selectedCustomer.tgs_person_id || this.selectedCustomer.id,

@@ -179,24 +179,52 @@ window.posBarcodeMethods = {
           isTracking: !!p.is_tracking,
           stock_qty: p.stock_qty || 1,
           lot_barcode: p.lot_barcode,
+          sku: p.sku || "",
+          variantComboHash: p.variant_combo_hash || null,
+          variantInfo: p.variant_info || [],
+          variantSummary: this.buildVariantSummary(
+            p.variant_info || [],
+            p.variant_summary || "",
+          ),
         };
 
-        const lotDetail = {
-          lot_id: p.lot_id || 0,
-          barcode: p.lot_barcode,
-          lot_code: p.lot_barcode,
-          mfg_date: p.mfg_date || "",
-          exp_date: p.exp_date || "",
-          days_remaining: p.days_remaining || null,
-          is_active: true,
-        };
+        const lotDetail = this.buildLotDetail(
+          {
+            lot_id: p.lot_id || 0,
+            barcode: p.lot_barcode,
+            lot_code: p.lot_code || "",
+            mfg_date: p.mfg_date || "",
+            exp_date: p.exp_date || "",
+            days_remaining: p.days_remaining || null,
+            is_active: true,
+            variant_combo_hash: p.variant_combo_hash || null,
+            variant_info: p.variant_info || [],
+            variant_summary: p.variant_summary || "",
+          },
+          productObj,
+        );
 
         this.addToCartWithLot(productObj, p.lot_barcode, lotDetail);
         this.showToast(
           "success",
-          "Đã thêm sản phẩm vào giỏ hàng: " + p.lot_barcode,
+          "Da them vao gio: " +
+            p.lot_barcode +
+            (productObj.variantSummary &&
+            productObj.variantSummary !== "Khong co bien the"
+              ? " | " + productObj.variantSummary
+              : ""),
         );
 
+        this.barcodeBuffer = "";
+        this.isBarcodeScan = false;
+        this.keyword = "";
+        this.searchResults = [];
+        return;
+      }
+
+      const errorCode = data?.data?.error_code || "";
+      if (errorCode && errorCode !== "lot_not_found") {
+        this.showToast("warning", data?.data?.message || "Ma khong hop le");
         this.barcodeBuffer = "";
         this.isBarcodeScan = false;
         this.keyword = "";

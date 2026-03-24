@@ -412,17 +412,7 @@ window.posCategoryMethods = {
       this.showQuantityModal = true;
     } else {
       product.isTracking = true;
-      this.selectedProductForLot = product;
-      this.selectedLots = [];
-      this.availableLots = [];
-      this.lotSearch = "";
-      await this.loadProductLots(product.id);
-      if (this.availableLots.length > 0) {
-        this.showLotSelectionModal = true;
-      } else {
-        this.showLotSelectionModal = false;
-        this.showToast("warning", "Không còn mã nào khả dụng");
-      }
+      await this.prepareTrackingProductSelection(product);
     }
   },
 

@@ -122,7 +122,12 @@ window.posOrderMethods = {
     const products = [];
     for (const item of tab.cart) {
       const tgs_product_id = item.tgsProductId || item.productId;
-      const existing = products.find((p) => p.product_id === tgs_product_id);
+      const itemVariantComboHash = item.variantComboHash || null;
+      const existing = products.find(
+        (p) =>
+          p.product_id === tgs_product_id &&
+          (p.variant_combo_hash || null) === itemVariantComboHash,
+      );
 
       if (existing) {
         existing.quantity += item.qty;
@@ -138,6 +143,9 @@ window.posOrderMethods = {
           quantity: item.qty,
           price: item.price,
           tax_percent: item.tax || 0,
+          variant_combo_hash: itemVariantComboHash,
+          variant_summary: item.variantSummary || "",
+          variant_info: item.variantInfo || [],
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "Bán lẻ theo đơn POS",
         });
@@ -425,6 +433,10 @@ window.posOrderMethods = {
     if (this.lastOrderCart && this.lastOrderCart.length > 0)
       return this.lastOrderCart;
     return this.getCurrentTab().cart;
+  },
+
+  getDisplayReceiptItems() {
+    return this.getDisplayCartItems(this.getReceiptItems());
   },
 
   getReceiptCustomer() {

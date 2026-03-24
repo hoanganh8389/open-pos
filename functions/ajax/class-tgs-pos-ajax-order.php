@@ -105,7 +105,7 @@ class TGS_POS_Ajax_Order
 
         // Lấy thông tin khách hàng từ TGS (ưu tiên) hoặc từ form gửi lên
         $person_table = $wpdb->prefix . 'local_ledger_person';
-        $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
+        $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
 
         $customer_name = $customer_name ?: 'Khách lẻ';
         $customer_email = $customer_email ?: '';
@@ -407,6 +407,9 @@ class TGS_POS_Ajax_Order
                     if (!empty($loyalty_warnings)) {
                         $response_data['loyalty_warnings'] = $loyalty_warnings;
                     }
+                } else {
+                    // Khách chưa liên kết tài khoản WP → điểm không được ghi nhận; báo về frontend
+                    $response_data['loyalty_warnings'] = ['Khách hàng chưa có tài khoản liên kết, điểm tích lũy chưa được ghi nhận.'];
                 }
             }
         } catch (Exception $e) {
@@ -720,7 +723,7 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Bảng khách hàng TGS không tồn tại']);
         }
 
-        $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 1;
+        $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
 
         // ========== CHECK LOCAL PHONE UNIQUENESS FIRST ==========
         $existing_local = $wpdb->get_row($wpdb->prepare(

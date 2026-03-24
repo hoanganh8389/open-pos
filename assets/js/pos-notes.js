@@ -19,6 +19,13 @@ window.posNotesMethods = {
     }
   },
 
+  setGroupedItemNote(displayItem, note) {
+    const rawItems = this.getRawCartItemsForDisplayItem(displayItem);
+    rawItems.forEach((item) => {
+      item.note = note;
+    });
+  },
+
   /**
    * Lấy note của item
    */
@@ -26,6 +33,12 @@ window.posNotesMethods = {
     const tab = this.getCurrentTab();
     const item = tab.cart.find((i) => i.cartKey === cartKey);
     return item?.note || "";
+  },
+
+  getGroupedItemNote(displayItem) {
+    const rawItems = this.getRawCartItemsForDisplayItem(displayItem);
+    const notes = [...new Set(rawItems.map((item) => item?.note || "").filter(Boolean))];
+    return notes.length === 1 ? notes[0] : "";
   },
 
   /**

@@ -88,6 +88,76 @@ window.TGSReceiptTemplate = {
     return "Đã áp dụng";
   },
 
+  groupItemsByProduct: function (items) {
+    const groupedItems = [];
+    const groupMap = new Map();
+
+    (Array.isArray(items) ? items : []).forEach((item, index) => {
+      const groupKey = String(
+        item?.tgsProductId ||
+          item?.tgs_product_id ||
+          item?.productId ||
+          item?.product_id ||
+          item?.barcode_main ||
+          item?.barcodeMain ||
+          item?.name ||
+          index,
+      );
+      const itemLotBarcodes = Array.isArray(item?.lot_barcodes)
+        ? item.lot_barcodes
+        : Array.isArray(item?.lotBarcodes)
+          ? item.lotBarcodes
+          : [];
+      const itemLotDetails = Array.isArray(item?.lot_details)
+        ? item.lot_details
+        : Array.isArray(item?.lotDetails)
+          ? item.lotDetails
+          : [];
+      const effectiveLotDetails = itemLotDetails.length > 0
+        ? itemLotDetails.map((lot) => ({ ...lot }))
+        : itemLotBarcodes.map((barcode) => ({ barcode }));
+
+      if (!groupMap.has(groupKey)) {
+        groupMap.set(groupKey, {
+          ...item,
+          displayKey: `display_${groupKey}`,
+          qty: Number(item?.qty || item?.quantity || itemLotBarcodes.length || 0),
+          lot_barcodes: [...itemLotBarcodes],
+          lot_details: effectiveLotDetails,
+          sourceItems: [item],
+        });
+        groupedItems.push(groupMap.get(groupKey));
+        return;
+      }
+
+      const groupedItem = groupMap.get(groupKey);
+      groupedItem.qty += Number(item?.qty || item?.quantity || itemLotBarcodes.length || 0);
+      groupedItem.lot_barcodes = groupedItem.lot_barcodes.concat(itemLotBarcodes);
+      groupedItem.lot_details = groupedItem.lot_details.concat(effectiveLotDetails);
+      groupedItem.sourceItems.push(item);
+    });
+
+    return groupedItems.map((item) => {
+      const variantSummaries = [
+        ...new Set(
+          item.sourceItems
+            .map((sourceItem) => sourceItem?.variantSummary || sourceItem?.variant_summary || "")
+            .filter(
+              (summary) => summary && summary !== "Khong co bien the",
+            ),
+        ),
+      ];
+
+      return {
+        ...item,
+        variant_summary:
+          variantSummaries.length > 0
+            ? variantSummaries.join(" | ")
+            : item.variant_summary || item.variantSummary || "Khong co bien the",
+      };
+    });
+  },
+
   /**
    * Generate receipt HTML
    * @param {Object} order - Order data
@@ -133,8 +203,9 @@ window.TGSReceiptTemplate = {
     let itemsHtml = "";
     let totalQty = 0;
     let subtotalAmount = 0;
+    const groupedItems = this.groupItemsByProduct(items);
 
-    items.forEach((item) => {
+    groupedItems.forEach((item) => {
       const qty = Number(
         item.qty ||
           item.quantity ||
@@ -152,9 +223,15 @@ window.TGSReceiptTemplate = {
       subtotalAmount += itemTotal;
 
       let lotDetailsHtml = "";
+      const itemVariantSummary =
+        item.variantSummary || item.variant_summary || "";
       if (item.lot_details && item.lot_details.length > 0) {
         item.lot_details.forEach((lot) => {
-          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}</div>`;
+          const lotVariantSummary =
+            lot.variant_summary && lot.variant_summary !== "Khong co bien the"
+              ? ` - ${lot.variant_summary}`
+              : "";
+          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lot.lot_code ? " - Lo: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lotVariantSummary}</div>`;
         });
       } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
         item.lot_barcodes.forEach((code) => {
@@ -169,6 +246,7 @@ window.TGSReceiptTemplate = {
                         <span>${item.barcode_main || item.barcodeMain || "—"}</span>
                         ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
                     </div>
+                    ${itemVariantSummary && itemVariantSummary !== "Khong co bien the" ? `<div class="text-[11px] text-gray-600">${itemVariantSummary}</div>` : ""}
                     <div class="flex">
                         <span class="w-1/3">${qty}</span>
                         <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
@@ -195,7 +273,7 @@ window.TGSReceiptTemplate = {
                                   .map(
                                     (lot) => `
                                     <div class="text-xs text-gray-500 font-mono">
-                                        ${lot.barcode || lot.lot_code || ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}
+                                        ${lot.barcode || lot.lot_code || ""}${lot.lot_code && lot.barcode ? " - Lo: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lot.variant_summary && lot.variant_summary !== "Khong co bien the" ? " - " + lot.variant_summary : ""}
                                     </div>
                                 `,
                                   )
