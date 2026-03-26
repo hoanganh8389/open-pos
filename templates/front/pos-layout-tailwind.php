@@ -717,10 +717,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                         <div class="min-w-0 pr-2">
                                                             <p class="text-xs text-gray-700 font-medium"
                                                                 x-text="lot.barcode || lot"></p>
-                                                            <p class="text-[11px] text-gray-500"
+                                                            <p class="text-[11px] text-gray-500 mb-0"
                                                                 x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
                                                                 x-text="lot.variant_summary"></p>
-                                                            <p class="text-[11px] text-gray-500"
+                                                            <p class="text-[11px] text-gray-500 mb-0"
                                                                 x-show="lot.lot_code || lot.exp_date">
                                                                 <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
                                                                 <span x-show="lot.lot_code && lot.exp_date"> | </span>
@@ -1546,10 +1546,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <div class="min-w-0 pr-2">
                                                     <p class="text-xs text-gray-700 font-medium"
                                                         x-text="lot.barcode || lot"></p>
-                                                    <p class="text-[11px] text-gray-500"
+                                                    <p class="text-[11px] text-gray-500 mb-0"
                                                         x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
                                                         x-text="lot.variant_summary"></p>
-                                                    <p class="text-[11px] text-gray-500"
+                                                    <p class="text-[11px] text-gray-500 mb-0"
                                                         x-show="lot.lot_code || lot.exp_date">
                                                         <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
                                                         <span x-show="lot.lot_code && lot.exp_date"> | </span>
@@ -2986,7 +2986,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             x-on:click="handleVariantComboChange(combo.variant_key)">
                             <div class="text-xs font-medium" x-text="combo.variant_summary"></div>
                             <div class="text-[11px] text-gray-500 mt-1">
-                                Con: <span x-text="combo.available_count"></span>
+                                Còn: <span x-text="combo.available_count"></span>
                                 <span x-show="combo.sold_count > 0"> | Đã bán: <span x-text="combo.sold_count"></span></span>
                             </div>
                         </button>

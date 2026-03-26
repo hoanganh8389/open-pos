@@ -160,6 +160,7 @@ window.posCartMethods = {
 
   resetLotSelectionState() {
     this.selectedLots = [];
+    this.selectedLotDetailsByBarcode = {};
     this.availableLots = [];
     this.availableVariantCombos = [];
     this.selectedVariantComboHash = "";
@@ -237,6 +238,7 @@ window.posCartMethods = {
       ),
     };
     this.selectedLots = [];
+    this.selectedLotDetailsByBarcode = {};
     this.availableLots = [];
     this.lotSearch = "";
 
@@ -285,8 +287,52 @@ window.posCartMethods = {
     this.selectedProductForLot.variantInfo = selectedCombo?.variant_info || [];
     this.selectedProductForLot.variantSummary =
       this.buildVariantSummary([], selectedCombo?.variant_summary || "");
-    this.selectedLots = [];
     await this.loadProductLots(this.selectedProductForLot.id);
+  },
+
+  getSelectedLotDetail(lotBarcode) {
+    if (!lotBarcode) return null;
+
+    const cachedLotDetail = this.selectedLotDetailsByBarcode?.[lotBarcode];
+    if (cachedLotDetail) {
+      return cachedLotDetail;
+    }
+
+    const availableLot = Array.isArray(this.availableLots)
+      ? this.availableLots.find((lot) => lot.barcode === lotBarcode)
+      : null;
+
+    if (!availableLot) {
+      return null;
+    }
+
+    const normalizedLotDetail = this.buildLotDetail(availableLot, this.selectedProductForLot || {});
+    if (!this.selectedLotDetailsByBarcode) {
+      this.selectedLotDetailsByBarcode = {};
+    }
+    this.selectedLotDetailsByBarcode[lotBarcode] = normalizedLotDetail;
+    return normalizedLotDetail;
+  },
+
+  buildProductForSelectedLot(lotDetail) {
+    return {
+      ...this.selectedProductForLot,
+      id:
+        this.selectedProductForLot?.tgs_product_id ||
+        this.selectedProductForLot?.id,
+      tgsProductId:
+        this.selectedProductForLot?.tgs_product_id ||
+        this.selectedProductForLot?.id,
+      isTracking:
+        !!this.selectedProductForLot?.is_tracking ||
+        !!this.selectedProductForLot?.isTracking,
+      variantComboHash: lotDetail?.variant_combo_hash ?? null,
+      variantInfo: lotDetail?.variant_info || [],
+      variantSummary: this.buildVariantSummary(
+        lotDetail?.variant_info || [],
+        lotDetail?.variant_summary || "",
+      ),
+    };
   },
 
   buildLotDetail(lotInfo = {}, product = {}) {
@@ -312,7 +358,6 @@ window.posCartMethods = {
    * Load danh sách lot của sản phẩm
    */
   async loadProductLots(productId) {
-    this.selectedLots = [];
     this.lotSearch = "";
     try {
       const tgs_product_id =
@@ -351,6 +396,14 @@ window.posCartMethods = {
             lot.variant_summary || "",
           ),
         }));
+        this.availableLots.forEach((lot) => {
+          if (Array.isArray(this.selectedLots) && this.selectedLots.includes(lot.barcode)) {
+            this.selectedLotDetailsByBarcode[lot.barcode] = this.buildLotDetail(
+              lot,
+              this.selectedProductForLot || {},
+            );
+          }
+        });
         if (this.selectedProductForLot) {
           this.selectedProductForLot.stock_qty = data.data.total || this.availableLots.length;
           this.selectedProductForLot.stockQty = data.data.total || this.availableLots.length;
@@ -383,8 +436,12 @@ window.posCartMethods = {
     const index = this.selectedLots.indexOf(lotBarcode);
     if (index > -1) {
       this.selectedLots.splice(index, 1);
+      if (this.selectedLotDetailsByBarcode?.[lotBarcode]) {
+        delete this.selectedLotDetailsByBarcode[lotBarcode];
+      }
     } else {
       this.selectedLots.push(lotBarcode);
+      this.getSelectedLotDetail(lotBarcode);
     }
   },
 
@@ -430,35 +487,16 @@ window.posCartMethods = {
 
     const lotCount = this.selectedLots.length;
 
-    const product = {
-      ...this.selectedProductForLot,
-      id:
-        this.selectedProductForLot.tgs_product_id ||
-        this.selectedProductForLot.id,
-      tgsProductId:
-        this.selectedProductForLot.tgs_product_id ||
-        this.selectedProductForLot.id,
-      isTracking:
-        !!this.selectedProductForLot.is_tracking ||
-        !!this.selectedProductForLot.isTracking,
-      variantComboHash: this.selectedProductForLot.variantComboHash || null,
-      variantInfo: this.selectedProductForLot.variantInfo || [],
-      variantSummary:
-        this.selectedProductForLot.variantSummary || this.getDefaultVariantSummary(),
-    };
-
     this.selectedLots.forEach((lotBarcode) => {
-      const lotInfo = this.availableLots.find((l) => l.barcode === lotBarcode);
-      const lotDetail = this.buildLotDetail(
-        { ...lotInfo, barcode: lotBarcode },
-        product,
-      );
+      const lotDetail = this.getSelectedLotDetail(lotBarcode);
+      const product = this.buildProductForSelectedLot(lotDetail);
       this.addToCartWithLot(product, lotBarcode, lotDetail);
     });
 
     this.showLotSelectionModal = false;
     this.selectedProductForLot = null;
     this.selectedLots = [];
+    this.selectedLotDetailsByBarcode = {};
     this.availableLots = [];
     this.availableVariantCombos = [];
     this.selectedVariantComboHash = "";

@@ -67,6 +67,7 @@ function initPosApp() {
     selectedVariantComboHash: "",
     isLoadingVariantCombos: false,
     selectedLots: [],
+    selectedLotDetailsByBarcode: {},
     lotSearch: "",
     showProductDetailModal: false,
     productDetail: null,
