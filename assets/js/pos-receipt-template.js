@@ -7,6 +7,19 @@
  */
 
 window.TGSReceiptTemplate = {
+  getDefaultVariantSummary: function () {
+    return "Không có biến thể";
+  },
+
+  isNoVariantSummary: function (summary) {
+    const normalized = String(summary || "").trim();
+    return (
+      normalized === "" ||
+      normalized === "Khong co bien the" ||
+      normalized === "Không có biến thể"
+    );
+  },
+
   /**
    * Format number to Vietnamese locale
    */
@@ -142,9 +155,7 @@ window.TGSReceiptTemplate = {
         ...new Set(
           item.sourceItems
             .map((sourceItem) => sourceItem?.variantSummary || sourceItem?.variant_summary || "")
-            .filter(
-              (summary) => summary && summary !== "Khong co bien the",
-            ),
+            .filter((summary) => summary && !this.isNoVariantSummary(summary)),
         ),
       ];
 
@@ -153,7 +164,9 @@ window.TGSReceiptTemplate = {
         variant_summary:
           variantSummaries.length > 0
             ? variantSummaries.join(" | ")
-            : item.variant_summary || item.variantSummary || "Khong co bien the",
+            : this.isNoVariantSummary(item.variant_summary || item.variantSummary)
+              ? this.getDefaultVariantSummary()
+              : item.variant_summary || item.variantSummary || this.getDefaultVariantSummary(),
       };
     });
   },
@@ -223,15 +236,18 @@ window.TGSReceiptTemplate = {
       subtotalAmount += itemTotal;
 
       let lotDetailsHtml = "";
-      const itemVariantSummary =
-        item.variantSummary || item.variant_summary || "";
+      const itemVariantSummary = this.isNoVariantSummary(
+        item.variantSummary || item.variant_summary,
+      )
+        ? ""
+        : item.variantSummary || item.variant_summary || "";
       if (item.lot_details && item.lot_details.length > 0) {
         item.lot_details.forEach((lot) => {
           const lotVariantSummary =
-            lot.variant_summary && lot.variant_summary !== "Khong co bien the"
+            lot.variant_summary && !this.isNoVariantSummary(lot.variant_summary)
               ? ` - ${lot.variant_summary}`
               : "";
-          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lot.lot_code ? " - Lo: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lotVariantSummary}</div>`;
+          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lot.lot_code ? " - Lô: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lotVariantSummary}</div>`;
         });
       } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
         item.lot_barcodes.forEach((code) => {
@@ -246,7 +262,7 @@ window.TGSReceiptTemplate = {
                         <span>${item.barcode_main || item.barcodeMain || "—"}</span>
                         ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
                     </div>
-                    ${itemVariantSummary && itemVariantSummary !== "Khong co bien the" ? `<div class="text-[11px] text-gray-600">${itemVariantSummary}</div>` : ""}
+                    ${itemVariantSummary ? `<div class="text-[11px] text-gray-600">${itemVariantSummary}</div>` : ""}
                     <div class="flex">
                         <span class="w-1/3">${qty}</span>
                         <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
@@ -273,7 +289,7 @@ window.TGSReceiptTemplate = {
                                   .map(
                                     (lot) => `
                                     <div class="text-xs text-gray-500 font-mono">
-                                        ${lot.barcode || lot.lot_code || ""}${lot.lot_code && lot.barcode ? " - Lo: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lot.variant_summary && lot.variant_summary !== "Khong co bien the" ? " - " + lot.variant_summary : ""}
+                                        ${lot.barcode || lot.lot_code || ""}${lot.lot_code && lot.barcode ? " - Lô: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lot.variant_summary && !this.isNoVariantSummary(lot.variant_summary) ? " - " + lot.variant_summary : ""}
                                     </div>
                                 `,
                                   )

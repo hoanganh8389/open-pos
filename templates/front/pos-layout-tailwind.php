@@ -631,13 +631,13 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                             style="width: calc(100% - 80px);" x-text="item.name">
                                                         </p>
                                                         <p class="text-xs text-amber-700 mb-2"
-                                                            x-show="item.variantSummary && item.variantSummary !== 'Khong co bien the'"
+                                                            x-show="item.variantSummary && !isNoVariantSummary(item.variantSummary)"
                                                             x-text="item.variantSummary"></p>
                                                         <p class="text-xs text-cyan-600 font-bold mb-2"
                                                             x-text="formatPrice(item.price)">
                                                         </p>
                                                         <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                            Barcode chính: <span class="" x-text="item.barcodeMain"></span>
+                                                            Mã vạch chính: <span class="" x-text="item.barcodeMain"></span>
                                                         </p>
                                                         <div class="flex align-center items-center gap-2 mb-2">
                                                             <p class="text-xs mb-0"
@@ -709,8 +709,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                                         <!-- Controls for Tracking Products (lot selection button + lot list) -->
                                         <div x-show="item.isTracking" class="mt-2">
-                                            <!-- Lot barcodes list -->
-                                            <p class="text-xs font-semibold text-gray-700 mb-1">Mã (barcode):</p>
+                                            <p class="text-xs font-semibold text-gray-700 mb-1">Mã định danh:</p>
                                             <div class="space-y-1 max-h-60 overflow-y-auto">
                                                 <template x-for="(lot, idx) in (item.lotDetails && item.lotDetails.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
                                                     <div
@@ -719,11 +718,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                             <p class="text-xs text-gray-700 font-medium"
                                                                 x-text="lot.barcode || lot"></p>
                                                             <p class="text-[11px] text-gray-500"
-                                                                x-show="lot.variant_summary && lot.variant_summary !== 'Khong co bien the'"
+                                                                x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
                                                                 x-text="lot.variant_summary"></p>
                                                             <p class="text-[11px] text-gray-500"
                                                                 x-show="lot.lot_code || lot.exp_date">
-                                                                <span x-show="lot.lot_code">Lo: <span x-text="lot.lot_code"></span></span>
+                                                                <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
                                                                 <span x-show="lot.lot_code && lot.exp_date"> | </span>
                                                                 <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
                                                             </p>
@@ -1462,13 +1461,13 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <p class="text-sm font-semibold text-gray-800 mb-2"
                                                     style="width: calc(100% - 80px);" x-text="item.name"></p>
                                                 <p class="text-xs text-amber-700 mb-2"
-                                                    x-show="item.variantSummary && item.variantSummary !== 'Khong co bien the'"
+                                                    x-show="item.variantSummary && !isNoVariantSummary(item.variantSummary)"
                                                     x-text="item.variantSummary"></p>
                                                 <p class="text-xs text-cyan-600 font-bold mb-2"
                                                     x-text="formatPrice(item.price)">
                                                 </p>
                                                 <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                    Barcode nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
+                                                    Mã vạch nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
                                                 </p>
                                                 <div class="flex align-center items-center gap-2 mb-2">
                                                     <p class="text-xs mb-0"
@@ -1548,11 +1547,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     <p class="text-xs text-gray-700 font-medium"
                                                         x-text="lot.barcode || lot"></p>
                                                     <p class="text-[11px] text-gray-500"
-                                                        x-show="lot.variant_summary && lot.variant_summary !== 'Khong co bien the'"
+                                                        x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
                                                         x-text="lot.variant_summary"></p>
                                                     <p class="text-[11px] text-gray-500"
                                                         x-show="lot.lot_code || lot.exp_date">
-                                                        <span x-show="lot.lot_code">Lo: <span x-text="lot.lot_code"></span></span>
+                                                        <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
                                                         <span x-show="lot.lot_code && lot.exp_date"> | </span>
                                                         <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
                                                     </p>
@@ -1879,12 +1878,12 @@ $store_logo = get_option('tgs_shop_logo', '');
             </div>
             <div x-show="productDetail" class="space-y-2 text-sm text-gray-700 max-h-80 overflow-y-auto">
                 <p><span class="font-semibold">Tên:</span> <span x-text="productDetail?.name"></span></p>
-                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Barcode chính:</span> <span class=""
+                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Mã vạch chính:</span> <span class=""
                         x-text="productDetail?.barcodeMain"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
                 <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> đơn vị</p>
-                <p x-show="productDetail?.variantSummary"><span class="font-semibold">Bien the:</span> <span
+                <p x-show="productDetail?.variantSummary && !isNoVariantSummary(productDetail?.variantSummary)"><span class="font-semibold">Biến thể:</span> <span
                         x-text="productDetail?.variantSummary"></span></p>
                 <div>
                     <p class="font-semibold">Mã định danh:</p>
@@ -1892,7 +1891,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <template x-for="(lot, idx) in productDetail?.lotDetails || []" :key="(lot.barcode || idx) + '_' + idx">
                             <li>
                                 <span x-text="lot.barcode"></span>
-                                <span x-show="lot.lot_code"> | Lo: <span x-text="lot.lot_code"></span></span>
+                                <span x-show="lot.lot_code"> | Lô: <span x-text="lot.lot_code"></span></span>
                                 <span x-show="lot.exp_date"> | HSD: <span x-text="lot.exp_date"></span></span>
                             </li>
                         </template>
@@ -2959,7 +2958,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             x-text="selectedProductForLot?.name"></p>
                         <div class="flex items-center flex-wrap gap-x-2 gap-y-1">
                             <p class="text-sm text-gray-500 mb-0" x-show="selectedProductForLot?.barcode_main">
-                                Barcode
+                                Mã vạch
                                 chính: <span class="font-bold" x-text="selectedProductForLot?.barcode_main"></span>
                             </p>
                             <span class="text-m text-gray-400 mb-0"
@@ -2968,7 +2967,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     x-text="selectedProductForLot?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
                         <p class="text-sm text-amber-700 mt-2 mb-0"
-                            x-show="selectedProductForLot?.variantSummary && selectedProductForLot?.variantSummary !== 'Khong co bien the'"
+                            x-show="selectedProductForLot?.variantSummary && !isNoVariantSummary(selectedProductForLot?.variantSummary)"
                             x-text="selectedProductForLot?.variantSummary"></p>
                     </div>
                 </div>
@@ -2976,8 +2975,8 @@ $store_logo = get_option('tgs_shop_logo', '');
 
             <div class="px-6 pt-4" x-show="availableVariantCombos.length > 0">
                 <div class="flex items-center justify-between mb-2">
-                    <p class="text-sm font-semibold text-gray-700 mb-0">Bien the</p>
-                    <p class="text-xs text-gray-500 mb-0" x-show="isLoadingVariantCombos">Dang tai bien the...</p>
+                    <p class="text-sm font-semibold text-gray-700 mb-0">Biến thể</p>
+                    <p class="text-xs text-gray-500 mb-0" x-show="isLoadingVariantCombos">Đang tải biến thể...</p>
                 </div>
                 <div class="flex flex-wrap gap-2">
                     <template x-for="combo in availableVariantCombos" :key="combo.variant_key">
@@ -2988,7 +2987,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <div class="text-xs font-medium" x-text="combo.variant_summary"></div>
                             <div class="text-[11px] text-gray-500 mt-1">
                                 Con: <span x-text="combo.available_count"></span>
-                                <span x-show="combo.sold_count > 0"> | Da ban: <span x-text="combo.sold_count"></span></span>
+                                <span x-show="combo.sold_count > 0"> | Đã bán: <span x-text="combo.sold_count"></span></span>
                             </div>
                         </button>
                     </template>
@@ -2996,7 +2995,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             </div>
 
             <div class="px-6 pt-3">
-                <input type="text" x-model="lotSearch" placeholder="Tim ma, ma lo hoac bien the"
+                <input type="text" x-model="lotSearch" placeholder="Tìm mã, mã lô hoặc biến thể"
                     class="w-full border border-gray-300 rounded-lg px-3 py-4 text-sm focus:outline-none focus:border-cyan-500">
             </div>
 
@@ -3017,11 +3016,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div class="flex-grow">
                                     <p class="lot-modal-barcode font-medium text-gray-800" x-text="lot.barcode"></p>
                                     <p class="text-xs text-amber-700 mt-1"
-                                        x-show="lot.variant_summary && lot.variant_summary !== 'Khong co bien the'"
+                                        x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
                                         x-text="lot.variant_summary"></p>
                                     <div class="flex flex-wrap gap-3 text-xs text-gray-500 mt-1">
                                         <span x-show="lot.lot_code">
-                                            Mã: <span x-text="lot.lot_code"></span>
+                                            Lô: <span x-text="lot.lot_code"></span>
                                         </span>
                                         <span x-show="lot.mfg_date">
                                             NSX: <span x-text="lot.mfg_date"></span>

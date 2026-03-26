@@ -90,7 +90,7 @@ if (!defined('ABSPATH'))
                     <span x-show="!item.tax || item.tax == 0"></span>
                 </div>
                 <div class="text-[11px] text-gray-600"
-                    x-show="item.variantSummary && item.variantSummary !== 'Khong co bien the'"
+                    x-show="item.variantSummary && !isNoVariantSummary(item.variantSummary)"
                     x-text="item.variantSummary"></div>
 
                 <!-- Row 3: Qty, Unit Price (before tax), Total (after tax) -->
@@ -105,10 +105,10 @@ if (!defined('ABSPATH'))
                         <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
                             <div class="text-xs text-gray-500">
                                 <span x-text="lot.barcode"></span>
-                                <span x-show="lot.lot_code" class="ml-1">- Lo: <span x-text="lot.lot_code"></span></span>
+                                <span x-show="lot.lot_code" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
                                 <span x-show="lot.exp_date" class="ml-1">- HSD: <span
                                         x-text="lot.exp_date"></span></span>
-                                <span x-show="lot.variant_summary && lot.variant_summary !== 'Khong co bien the'" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
+                                <span x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
                             </div>
                         </template>
                     </div>
@@ -145,10 +145,10 @@ if (!defined('ABSPATH'))
                                 :key="(lot.barcode || lot.lot_code || idx) + '_gift_' + idx">
                                 <div class="text-xs text-gray-500">
                                     <span x-text="lot.barcode || lot.lot_code"></span>
-                                    <span x-show="lot.lot_code && lot.barcode" class="ml-1">- Lo: <span x-text="lot.lot_code"></span></span>
+                                    <span x-show="lot.lot_code && lot.barcode" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
                                     <span x-show="lot.exp_date" class="ml-1">- HSD: <span
                                             x-text="lot.exp_date"></span></span>
-                                    <span x-show="lot.variant_summary && lot.variant_summary !== 'Khong co bien the'" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
+                                    <span x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
                                 </div>
                             </template>
                         </div>
