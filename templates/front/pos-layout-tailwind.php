@@ -449,7 +449,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </div>
                         </div>
                         <!-- Products by category -->
-                        <div class="flex-1 bg-white rounded-lg p-4 border border-gray-200 overflow-y-auto h-full">
+                        <div class="flex-1 bg-white rounded-lg p-3 border border-gray-200 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-2 gap-2">
                                 <div class="flex items-center gap-2 flex-1 min-w-0">
                                     <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
@@ -1285,7 +1285,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <div class="w-10 h-1 bg-gray-300 rounded-full"></div>
             </div>
 
-            <div class="p-3 border-b border-gray-100 cart-content-section m-2 h-100" style="max-height: 100%; overflow: auto; display: flex;
+            <div class="p-2 border-b border-gray-100 cart-content-section h-100" style="max-height: 100%; overflow: auto; display: flex;
     flex-direction: column;">
                 <!-- Customer Section -->
                 <div class="py-6 border-b border-gray-100 cart-content-section-inner m-2">
@@ -1581,10 +1581,10 @@ $store_logo = get_option('tgs_shop_logo', '');
 
 
             <!-- Payment Section -->
-            <div class=" payment-section p-3 border-gray-100 z-10 bg-blue-gray-50">
+            <div class=" payment-section p-2 pb-3 border-gray-100 z-10 bg-blue-gray-50">
 
                 <!-- Order Note (Desktop) -->
-                <div class="cart-content-section-inner p-2 mb-2">
+                <div class="cart-content-section-inner p-2">
                     <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
                     <textarea x-model="orderNote" rows="2"
                         class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
@@ -1592,7 +1592,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 </div>
 
                 <!-- Coupon Input -->
-                <div class="cart-content-section-inner p-2 mb-2">
+                <div class="cart-content-section-inner p-2">
                     <p class="text-xs text-gray-500 mb-2">Mã giảm giá</p>
                     <div class="flex gap-2">
                         <input type="text" x-model="couponCode"
@@ -1611,7 +1611,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                 <!-- Applied Promotions -->
                 <div x-show="appliedPromotions.length > 0"
-                    class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200 h-48" style="overflow-y: auto;">
+                    class="cart-content-section-inner p-2 bg-green-50 rounded-lg border border-green-200 h-48" style="overflow-y: auto;">
                     <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
                     <template x-for="promo in appliedPromotions" :key="promo.id">
                         <div
@@ -1815,7 +1815,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     </template>
                 </div>
                 <!-- Totals -->
-                <div class="space-y-1 mb-2 cart-content-section-inner p-2">
+                <div class="space-y-1 cart-content-section-inner p-2">
                     <div class="flex justify-between text-sm">
                         <span class="text-gray-500">Tổng tiền hàng</span>
                         <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
@@ -1838,7 +1838,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
 
                 <!-- Action Buttons -->
-                <div class="flex gap-2 cart-payment-section">
+                <div class="flex gap-2 cart-payment-section p-2">
                     <button x-on:click="clearCart()"
                         class="cart-clear-btn w-12 h-12 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
                         title="Xóa giỏ hàng">
@@ -2996,7 +2996,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
             <div class="px-6 pt-3">
                 <input type="text" x-model="lotSearch" placeholder="Tìm mã, mã lô hoặc biến thể"
-                    class="w-full border border-gray-300 rounded-lg px-3 py-4 text-sm focus:outline-none focus:border-cyan-500">
+                    class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500">
             </div>
 
             <div class="flex-1 overflow-y-auto p-6">
