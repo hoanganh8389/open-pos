@@ -206,7 +206,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Top Bar: Search + Order Tabs -->
             <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5">
 
-                <div class="flex flex-row gap-1.5 w-full">
+                <div class="flex flex-row gap-1.5 w-80 flex-1">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -639,7 +639,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                         <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
                                                             Mã vạch chính: <span class="" x-text="item.barcodeMain"></span>
                                                         </p>
-                                                        <div class="flex align-center items-center gap-2 mb-2">
+                                                        <div class="flex align-center items-center gap-2 mb-0">
                                                             <p class="text-xs mb-0"
                                                                 :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                                 Hiện có: <span x-text="item.stockQty"
@@ -715,7 +715,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     <div
                                                         class="flex items-center justify-between bg-white rounded border border-gray-200 p-2">
                                                         <div class="min-w-0 pr-2">
-                                                            <p class="text-xs text-gray-700 font-medium"
+                                                            <p class="text-xs text-gray-700 font-medium mb-1"
                                                                 x-text="lot.barcode || lot"></p>
                                                             <p class="text-[11px] text-gray-500 mb-0"
                                                                 x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
@@ -974,12 +974,12 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </div>
 
                         <!-- Order Note -->
-                        <div class="cart-content-section-inner p-2 mb-2">
-                            <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
-                            <textarea x-model="orderNote" rows="2"
-                                class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
-                                placeholder="Ghi chú cho đơn hàng..."></textarea>
-                        </div>
+                            <!-- <div class="cart-content-section-inner p-2 mb-2">
+                                <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
+                                <textarea x-model="orderNote" rows="2"
+                                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                                    placeholder="Ghi chú cho đơn hàng..."></textarea>
+                            </div> -->
 
                         <!-- Payment Method -->
                         <div class="cart-content-section-inner cart-payment-block p-2">
@@ -1034,16 +1034,16 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <div class="flex gap-2 mb-2">
                                         <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
                                             :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
+                                            class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Tiền
                                             mặt</button>
                                         <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
                                             :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors"
+                                            class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors"
                                             x-show="false">QR
                                             (Auto)</button>
                                         <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
                                             :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                            class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                                            class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
                                     </div>
 
                                     <!-- Row 2: WooCommerce Gateways (Dynamic) -->
@@ -1075,7 +1075,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </div>
 
                         <!-- Coupon Input -->
-                        <div class="cart-content-section-inner p-2 mb-2">
+                        <!-- <div class="cart-content-section-inner p-2 mb-2">
                             <p class="text-xs text-gray-500 mb-2">Mã giảm giá</p>
                             <div class="flex gap-2">
                                 <input type="text" x-model="couponCode"
@@ -1090,7 +1090,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 </button>
                             </div>
                             <p x-show="couponError" class="text-red-500 text-xs mt-1" x-text="couponError"></p>
-                        </div>
+                        </div> -->
 
                         <!-- Applied Promotions -->
                         <div x-show="appliedPromotions.length > 0"
@@ -1182,7 +1182,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                         <div
                                                             class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
                                                             <span class="text-gray-600 font-mono">
-                                                                <span x-text="lot.barcode || lot"></span>
+                                                                <span x-text="lot.barcode || lot" class="mb-1"></span>
                                                                 <span x-show="lot.exp_date" class="text-orange-500 ml-1">-
                                                                     HSD: <span x-text="lot.exp_date"></span></span>
                                                             </span>
@@ -1288,7 +1288,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class="p-2 border-b border-gray-100 cart-content-section h-100" style="max-height: 100%; overflow: auto; display: flex;
     flex-direction: column;">
                 <!-- Customer Section -->
-                <div class="py-6 border-b border-gray-100 cart-content-section-inner m-2">
+                <div class="pt-0 pb-3 border-b border-gray-100 cart-content-section-inner m-2">
                     <div class="flex items-center gap-2 customer-search-container">
                         <div class="relative flex-grow">
                             <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
@@ -1426,7 +1426,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 </div>
 
                 <!-- Cart Items -->
-                <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
+                <div class="flex-1 overflow-auto p-0 cart-content-section-inner mx-2 cart-iten-section">
                     <!-- Cart summary -->
                     <div x-show="getCurrentTab().cart.length > 0"
                         class="mb-2 flex items-center justify-between text-sm text-gray-700">
@@ -1454,22 +1454,22 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <div class="bg-gray-50 rounded-lg p-2.5 border border-gray-200">
                                 <div class="flex items-start gap-2">
                                     <img :src="item.image"
-                                        class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
+                                        class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0 mb-0" />
                                     <div class="flex-grow min-w-0">
                                         <div class="relative">
                                             <div>
-                                                <p class="text-sm font-semibold text-gray-800 mb-2"
+                                                <p class="text-sm font-semibold text-gray-800 mb-0"
                                                     style="width: calc(100% - 80px);" x-text="item.name"></p>
-                                                <p class="text-xs text-amber-700 mb-2"
+                                                <p class="text-xs text-amber-700 mb-0"
                                                     x-show="item.variantSummary && !isNoVariantSummary(item.variantSummary)"
                                                     x-text="item.variantSummary"></p>
-                                                <p class="text-xs text-cyan-600 font-bold mb-2"
+                                                <p class="text-xs text-cyan-600 font-bold mb-0"
                                                     x-text="formatPrice(item.price)">
                                                 </p>
-                                                <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
+                                                <p class="text-xs text-gray-500 mb-0" x-show="item.barcodeMain">
                                                     Mã vạch nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
                                                 </p>
-                                                <div class="flex align-center items-center gap-2 mb-2">
+                                                <div class="flex align-center items-center gap-2 mb-0">
                                                     <p class="text-xs mb-0"
                                                         :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                         Hiện có: <span x-text="item.stockQty" class="font-semibold"></span>
@@ -1544,17 +1544,20 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             <div
                                                 class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-2">
                                                 <div class="min-w-0 pr-2">
-                                                    <p class="text-xs text-gray-700 font-medium"
+                                                    <p class="text-xs text-gray-700 font-medium mb-1"
                                                         x-text="lot.barcode || lot"></p>
-                                                    <p class="text-[11px] text-gray-500 mb-0"
-                                                        x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
-                                                        x-text="lot.variant_summary"></p>
-                                                    <p class="text-[11px] text-gray-500 mb-0"
-                                                        x-show="lot.lot_code || lot.exp_date">
-                                                        <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
-                                                        <span x-show="lot.lot_code && lot.exp_date"> | </span>
-                                                        <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
-                                                    </p>
+                                                    <div class="flex align-center items-center gap-2 mb-0">
+                                                        <p class="text-[11px] text-gray-500 mb-0"
+                                                            x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
+                                                            x-text="lot.variant_summary"></p>
+                                                        <span class="text-sm text-gray-400 mb-0">||</span>
+                                                        <p class="text-[11px] text-gray-500 mb-0"
+                                                            x-show="lot.lot_code || lot.exp_date">
+                                                            <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
+                                                            <span x-show="lot.lot_code && lot.exp_date"> | </span>
+                                                            <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
+                                                        </p>
+                                                    </div>
                                                 </div>
                                                 <button class="text-red-500 hover:text-red-700 text-xs"
                                                     x-on:click="removeLot(item, lot.barcode || lot)">Xóa</button>
@@ -1584,15 +1587,15 @@ $store_logo = get_option('tgs_shop_logo', '');
             <div class=" payment-section p-2 pb-3 border-gray-100 z-10 bg-blue-gray-50">
 
                 <!-- Order Note (Desktop) -->
-                <div class="cart-content-section-inner p-2">
+                <!-- <div class="cart-content-section-inner p-2">
                     <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
                     <textarea x-model="orderNote" rows="2"
                         class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
                         placeholder="Ghi chú cho đơn hàng..."></textarea>
-                </div>
+                </div> -->
 
                 <!-- Coupon Input -->
-                <div class="cart-content-section-inner p-2">
+                <!-- <div class="cart-content-section-inner p-2">
                     <p class="text-xs text-gray-500 mb-2">Mã giảm giá</p>
                     <div class="flex gap-2">
                         <input type="text" x-model="couponCode"
@@ -1607,7 +1610,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </button>
                     </div>
                     <p x-show="couponError" class="text-red-500 text-xs mt-1" x-text="couponError"></p>
-                </div>
+                </div> -->
 
                 <!-- Applied Promotions -->
                 <div x-show="appliedPromotions.length > 0"
@@ -1699,7 +1702,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <div
                                                     class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
                                                     <span class="text-gray-600 font-mono">
-                                                        <span x-text="lot.barcode || lot"></span>
+                                                        <span x-text="lot.barcode || lot" class="mb-1"></span>
                                                         <span x-show="lot.exp_date" class="text-orange-500 ml-1">-
                                                             HSD: <span x-text="lot.exp_date"></span></span>
                                                     </span>
@@ -1776,16 +1779,16 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <div class="flex gap-2 mb-2">
                                 <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
                                     :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Tiền
+                                    class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Tiền
                                     mặt</button>
                                 <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
                                     :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors"
+                                    class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors"
                                     x-show="false">QR
                                     (Auto)</button>
                                 <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
                                     :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-2 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
+                                    class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
                             </div>
 
                             <!-- Row 2: WooCommerce Gateways (Dynamic) -->
@@ -1840,7 +1843,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <!-- Action Buttons -->
                 <div class="flex gap-2 cart-payment-section p-2">
                     <button x-on:click="clearCart()"
-                        class="cart-clear-btn w-12 h-12 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
+                        class="cart-clear-btn w-10 h-10 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
                         title="Xóa giỏ hàng">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
@@ -1850,7 +1853,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     </button>
                     <button x-on:click="submitOrder()" :disabled="!canSubmit()"
                         :class="canSubmit() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
-                        class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
+                        class="cart-submit-btn flex-grow h-10 rounded-xl text-white font-bold text-sm transition-colors">
                         THANH TOÁN
                     </button>
                 </div>
