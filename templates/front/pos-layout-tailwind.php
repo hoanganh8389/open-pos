@@ -206,7 +206,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             <!-- Top Bar: Search + Order Tabs -->
             <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5">
 
-                <div class="flex flex-row gap-1.5 w-80 flex-1">
+                <div class="flex flex-row gap-1.5 w-80">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -256,7 +256,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <!-- Order Tabs -->
                 <div class="tabs-container flex items-center gap-2 flex-grow overflow-x-auto">
                     <template x-for="(tab, index) in orderTabs" :key="tab.id">
-                        <div class="tab-cart-btn relative flex items-center px-4 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
+                        <div class="tab-cart-btn relative flex items-center px-2 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
                             :class="activeTabId === tab.id ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                             x-on:click="switchTab(tab.id)">
                             <span x-text="'Hóa đơn ' + (index + 1)"></span>
