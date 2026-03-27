@@ -1550,7 +1550,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                         <p class="text-[11px] text-gray-500 mb-0"
                                                             x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
                                                             x-text="lot.variant_summary"></p>
-                                                        <span class="text-sm text-gray-400 mb-0">||</span>
+                                                        <span class="text-sm text-gray-400 mb-0"
+                                                            x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)">||</span>
                                                         <p class="text-[11px] text-gray-500 mb-0"
                                                             x-show="lot.lot_code || lot.exp_date">
                                                             <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>

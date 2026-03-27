@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: TGS - POS Bán hàng
- * Description: Phần mềm hỗ trợ bán lẻ. Phù hợp cho cửa hàng bán lẻ, hoặc nhà hàng. Thay thế cho Kiot Việt hoặc Sapo, Nhanh.
+ * Description: Phần mềm bán lẻ cho chuỗi cửa hàng Thế Giới Sữa.
  * Plugin URI: http://bizgpt.vn/
  * Version: 1.2.0
  * Author: TGS Team
