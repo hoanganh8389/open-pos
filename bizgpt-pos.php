@@ -1,12 +1,12 @@
 <?php
 /**
- * Plugin Name: BizGPT - POS Bán hàng
+ * Plugin Name: TGS - POS Bán hàng
  * Description: Phần mềm hỗ trợ bán lẻ. Phù hợp cho cửa hàng bán lẻ, hoặc nhà hàng. Thay thế cho Kiot Việt hoặc Sapo, Nhanh.
  * Plugin URI: http://bizgpt.vn/
- * Version: 1.0.1
- * Author: BizGPT Team
+ * Version: 1.2.0
+ * Author: TGS Team
  * Author URI: http://bizgpt.vn/
- * Text Domain: tmdpos
+ * Text Domain: tgs-pos
  * Domain Path: /languages/
  * Requires at least: 5.1
  * Requires PHP: 7.4
@@ -21,7 +21,7 @@ global $wpdb;
 define('TMDPOS_PLUGIN_PATH', plugin_dir_path(__FILE__));
 define('TMDPOS_PLUGIN_URL', plugin_dir_url(__FILE__));
 define('TMDPOS_IMAGE_PATH', TMDPOS_PLUGIN_URL . 'assets/images/');
-define('TMD_POS_PLUGIN_VERSION', '1.0.1');
+define('TMDPOS_PLUGIN_VERSION', '1.2.0');
 
 define('TMDPOS_POS_TABLE', $wpdb->prefix . 'tmd_pos');
 
