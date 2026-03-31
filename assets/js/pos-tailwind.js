@@ -211,6 +211,9 @@ function initPosApp() {
       if (typeof this.initKeyboardShortcuts === "function") {
         this.initKeyboardShortcuts();
       }
+      if (typeof this.initGlobalScannerListener === "function") {
+        this.initGlobalScannerListener();
+      }
       if (typeof this.startStockPolling === "function") {
         this.startStockPolling();
       }

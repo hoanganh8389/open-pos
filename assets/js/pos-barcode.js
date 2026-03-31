@@ -292,4 +292,66 @@ window.posBarcodeMethods = {
       this.isSearching = false;
     }
   },
+
+  /**
+   * Global HID scanner listener — capture scans without needing to focus the search input.
+   * Detects HID barcode scanners by keystroke timing (< 80ms between chars).
+   */
+  initGlobalScannerListener() {
+    if (this._globalScannerBound) return;
+    this._globalScannerBound = true;
+
+    let globalBuffer = '';
+    let globalLastTime = 0;
+    let globalTimer = null;
+
+    document.addEventListener('keydown', (e) => {
+      const searchInput = document.getElementById('barcode-search-input');
+      const activeEl = document.activeElement;
+
+      // If user is typing in another input/textarea, don't intercept
+      if (
+        activeEl && activeEl !== searchInput &&
+        (activeEl.tagName === 'INPUT' || activeEl.tagName === 'TEXTAREA' || activeEl.isContentEditable)
+      ) return;
+
+      // If search input is already focused, let the native handlers take over
+      if (activeEl === searchInput) return;
+
+      // Only handle printable single chars and Enter
+      if (e.key.length > 1 && e.key !== 'Enter') return;
+
+      const now = Date.now();
+      const timeDiff = now - globalLastTime;
+      globalLastTime = now;
+
+      if (e.key === 'Enter') {
+        clearTimeout(globalTimer);
+        const code = globalBuffer.trim();
+        globalBuffer = '';
+        if (code.length >= 4) {
+          e.preventDefault();
+          this.keyword = code;
+          this.processBarcodeInput(code);
+        }
+        return;
+      }
+
+      // Reset buffer if gap between keystrokes is too long (human typing)
+      if (timeDiff > 80 && globalBuffer.length > 0) globalBuffer = '';
+
+      e.preventDefault();
+      globalBuffer += e.key;
+
+      clearTimeout(globalTimer);
+      globalTimer = setTimeout(() => {
+        const code = globalBuffer.trim();
+        globalBuffer = '';
+        if (code.length >= 4) {
+          this.keyword = code;
+          this.processBarcodeInput(code);
+        }
+      }, 150);
+    }, true); // capture phase to intercept before other handlers
+  },
 };
