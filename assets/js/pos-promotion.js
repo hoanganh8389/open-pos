@@ -159,6 +159,7 @@ window.posPromotionMethods = {
     this.totalDiscount = 0;
     this.couponCode = "";
     this.couponError = "";
+    this.giftOptionChoices = {};
   },
 
   getTotalLoyaltyPoints() {
@@ -204,6 +205,24 @@ window.posPromotionMethods = {
       return this.lastOrderInfo.selected_rewards;
     }
     return this.selectedRewards || [];
+  },
+
+  /**
+   * Cashier chọn quà khi promotion có nhiều gift_options (buy_x_get_y).
+   * @param {number} promoId
+   * @param {number} optionIndex - index trong gift_options array
+   */
+  selectGiftOption(promoId, optionIndex) {
+    if (!this.giftOptionChoices) this.giftOptionChoices = {};
+    this.giftOptionChoices[promoId] = optionIndex;
+    // Xóa lot cũ của promo này (nếu có) vì SP tặng đã thay đổi
+    if (this.giftProductLots) {
+      Object.keys(this.giftProductLots).forEach((key) => {
+        if (key.startsWith(promoId + "_")) {
+          delete this.giftProductLots[key];
+        }
+      });
+    }
   },
 
   getReceiptIssuedVouchers() {
@@ -273,8 +292,8 @@ window.posPromotionMethods = {
       const result = promo.calculated_result;
       if (!result) continue;
 
-      // buy_x_get_y
-      if (promo.type === "buy_x_get_y" && result.free_items > 0) {
+      // buy_x_get_y — single gift (old format or new format with 1 option)
+      if (promo.type === "buy_x_get_y" && result.free_items > 0 && !result.pending_gift_choice) {
         const productId = result.free_product_id || null;
         const isTracking =
           result.is_tracking !== undefined ||
@@ -297,6 +316,45 @@ window.posPromotionMethods = {
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
+      }
+
+      // buy_x_get_y — multiple gift options: cashier must choose
+      if (promo.type === "buy_x_get_y" && result.pending_gift_choice && Array.isArray(result.gift_options)) {
+        const choiceIdx = this.giftOptionChoices?.[promo.id];
+        if (choiceIdx !== undefined && result.gift_options[choiceIdx]) {
+          const chosen = result.gift_options[choiceIdx];
+          const productId = chosen.product_id || null;
+          const isTracking = chosen.is_tracking === true || chosen.is_tracking == 1;
+          gifts.push({
+            promoId: promo.id,
+            promoName: promo.name,
+            promoType: promo.type,
+            productId: productId,
+            productName: chosen.product_name || chosen.sku || "Sản phẩm tặng",
+            quantity: (result.times || 1) * (chosen.qty || 1),
+            isGift: true,
+            isTracking: isTracking,
+            price: 0,
+            lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
+          });
+        } else {
+          // Chưa chọn quà — hiển thị placeholder để cashier chọn
+          gifts.push({
+            promoId: promo.id,
+            promoName: promo.name,
+            promoType: promo.type,
+            productId: null,
+            productName: "⚠ Chưa chọn quà",
+            quantity: result.times || 1,
+            isGift: true,
+            isTracking: false,
+            price: 0,
+            needsChoice: true,
+            giftOptions: result.gift_options,
+            times: result.times || 1,
+            lotDetails: [],
+          });
+        }
       }
 
       // buy_product_get_product

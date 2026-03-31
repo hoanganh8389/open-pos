@@ -82,6 +82,7 @@ function initPosApp() {
     selectedGiftLots: [],
     giftLotSearch: "",
     giftProductLots: {},
+    giftOptionChoices: {}, // { [promoId]: chosenOptionIndex } for buy_x_get_y với nhiều gift_options
 
     // Category browsing
     categories: [],

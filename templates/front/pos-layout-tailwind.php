@@ -957,17 +957,22 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <template x-if="getGiftProducts().length > 0">
                                 <div class="mt-2 pt-2 border-t border-purple-200">
                                     <p class="text-xs font-semibold text-purple-700 mb-2">Quà tặng kèm:</p>
-                                    <template x-for="gift in getGiftProducts()" :key="gift.productId + '_gift_preview'">
+                                    <template x-for="gift in getGiftProducts()" :key="(gift.productId || 'choice') + '_gift_preview_' + gift.promoId">
                                         <div class="bg-purple-50 rounded-lg p-2 border border-purple-200 mb-1">
-                                            <div class="flex items-center gap-2">
-                                                <div class="flex-grow min-w-0">
-                                                    <p class="text-xs font-medium text-purple-800 truncate"
-                                                        x-text="gift.productName"></p>
-                                                    <p class="text-xs text-purple-600 mb-0">SL: <span x-text="gift.quantity"
-                                                            class="font-semibold"></span> - <span
-                                                            class="text-green-600 font-semibold">Miễn phí</span></p>
+                                            <template x-if="gift.needsChoice">
+                                                <p class="text-xs text-orange-600 font-semibold">⚠ Chưa chọn quà — xem phần thanh toán</p>
+                                            </template>
+                                            <template x-if="!gift.needsChoice">
+                                                <div class="flex items-center gap-2">
+                                                    <div class="flex-grow min-w-0">
+                                                        <p class="text-xs font-medium text-purple-800 truncate"
+                                                            x-text="gift.productName"></p>
+                                                        <p class="text-xs text-purple-600 mb-0">SL: <span x-text="gift.quantity"
+                                                                class="font-semibold"></span> - <span
+                                                                class="text-green-600 font-semibold">Miễn phí</span></p>
+                                                    </div>
                                                 </div>
-                                            </div>
+                                            </template>
                                         </div>
                                     </template>
                                 </div>
@@ -1142,53 +1147,72 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <template x-if="getGiftProducts().length > 0">
                                 <div class="mt-2 pt-2 border-t border-green-200">
                                     <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
-                                    <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + gift.productId">
+                                    <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
                                         <div class="bg-purple-50 rounded-lg p-2 mb-1.5 border border-purple-100">
-                                            <div class="flex justify-between items-start">
-                                                <div class="flex-1">
-                                                    <span class="text-purple-700 text-xs font-medium"
-                                                        x-text="gift.productName"></span>
-                                                    <p class="text-[10px] text-purple-600">
-                                                        SL: <span class="font-bold" x-text="gift.quantity"></span> -
-                                                        <span class="text-green-600">Miễn phí</span>
-                                                    </p>
-                                                    <p class="text-[10px] text-gray-500"
-                                                        x-text="'(' + gift.promoName + ')'"></p>
+                                            <!-- Trường hợp cần chọn quà (nhiều gift_options) -->
+                                            <template x-if="gift.needsChoice">
+                                                <div>
+                                                    <p class="text-[10px] text-orange-600 font-semibold mb-1">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
+                                                    <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                        <button @click="selectGiftOption(gift.promoId, idx)"
+                                                            class="w-full text-left text-[10px] px-2 py-1.5 mb-1 rounded border border-purple-200 hover:bg-purple-100 transition-colors">
+                                                            🎁 <span x-text="opt.product_name || opt.sku"></span>
+                                                            <span class="text-purple-500 ml-1">x<span x-text="opt.qty"></span></span>
+                                                        </button>
+                                                    </template>
+                                                    <p class="text-[10px] text-gray-500 mt-0.5" x-text="'(' + gift.promoName + ')'"></p>
                                                 </div>
-                                                <!-- Lot Selection Button for Tracking Products -->
-                                                <template x-if="checkIfGiftHasTracking(gift)">
-                                                    <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
-                                                            ? 'bg-green-100 text-green-700 border-green-300' 
-                                                            : 'bg-purple-100 text-purple-700 border-purple-300'"
-                                                        class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
-                                                        <span
-                                                            x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
-                                                        Chọn Mã (<span
-                                                            x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
-                                                    </button>
-                                                </template>
-                                                <!-- Auto badge for non-tracking products -->
-                                                <template x-if="!checkIfGiftHasTracking(gift)">
-                                                    <span
-                                                        class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
-                                                        Auto</span>
-                                                </template>
-                                            </div>
-                                            <!-- Selected Lots Preview -->
-                                            <template
-                                                x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
-                                                <div class="mt-1.5 space-y-0.5">
-                                                    <template x-for="(lot, idx) in getGiftProductLots(gift)"
-                                                        :key="(lot.barcode || lot) + '_' + idx">
-                                                        <div
-                                                            class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
-                                                            <span class="text-gray-600 font-mono">
-                                                                <span x-text="lot.barcode || lot" class="mb-1"></span>
-                                                                <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
-                                                                    HSD: <span x-text="lot.exp_date"></span></span>
-                                                            </span>
-                                                            <button @click="removeGiftLot(gift, lot)"
-                                                                class="text-red-500 hover:text-red-700 ml-1">×</button>
+                                            </template>
+                                            <!-- Trường hợp quà đã xác định (single option hoặc đã chọn) -->
+                                            <template x-if="!gift.needsChoice">
+                                                <div>
+                                                    <div class="flex justify-between items-start">
+                                                        <div class="flex-1">
+                                                            <span class="text-purple-700 text-xs font-medium"
+                                                                x-text="gift.productName"></span>
+                                                            <p class="text-[10px] text-purple-600">
+                                                                SL: <span class="font-bold" x-text="gift.quantity"></span> -
+                                                                <span class="text-green-600">Miễn phí</span>
+                                                            </p>
+                                                            <p class="text-[10px] text-gray-500"
+                                                                x-text="'(' + gift.promoName + ')'"></p>
+                                                        </div>
+                                                        <!-- Lot Selection Button for Tracking Products -->
+                                                        <template x-if="checkIfGiftHasTracking(gift)">
+                                                            <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
+                                                                    ? 'bg-green-100 text-green-700 border-green-300' 
+                                                                    : 'bg-purple-100 text-purple-700 border-purple-300'"
+                                                                class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
+                                                                <span
+                                                                    x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
+                                                                Chọn Mã (<span
+                                                                    x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
+                                                            </button>
+                                                        </template>
+                                                        <!-- Auto badge for non-tracking products -->
+                                                        <template x-if="!checkIfGiftHasTracking(gift)">
+                                                            <span
+                                                                class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
+                                                                Auto</span>
+                                                        </template>
+                                                    </div>
+                                                    <!-- Selected Lots Preview -->
+                                                    <template
+                                                        x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                        <div class="mt-1.5 space-y-0.5">
+                                                            <template x-for="(lot, idx) in getGiftProductLots(gift)"
+                                                                :key="(lot.barcode || lot) + '_' + idx">
+                                                                <div
+                                                                    class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
+                                                                    <span class="text-gray-600 font-mono">
+                                                                        <span x-text="lot.barcode || lot" class="mb-1"></span>
+                                                                        <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
+                                                                            HSD: <span x-text="lot.exp_date"></span></span>
+                                                                    </span>
+                                                                    <button @click="removeGiftLot(gift, lot)"
+                                                                        class="text-red-500 hover:text-red-700 ml-1">×</button>
+                                                                </div>
+                                                            </template>
                                                         </div>
                                                     </template>
                                                 </div>
@@ -1663,53 +1687,72 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <template x-if="getGiftProducts().length > 0">
                         <div class="mt-2 pt-2 border-t border-green-200">
                             <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
-                            <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + gift.productId">
+                            <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
                                 <div class="bg-purple-50 rounded-lg p-2 mb-1.5 border border-purple-100">
-                                    <div class="flex justify-between items-start">
-                                        <div class="flex-1">
-                                            <span class="text-purple-700 text-xs font-medium"
-                                                x-text="gift.productName"></span>
-                                            <p class="text-[10px] text-purple-600">
-                                                SL: <span class="font-bold" x-text="gift.quantity"></span> -
-                                                <span class="text-green-600">Miễn phí</span>
-                                            </p>
-                                            <p class="text-[10px] text-gray-500"
-                                                x-text="'(' + gift.promoName + ')'"></p>
+                                    <!-- Cần chọn quà -->
+                                    <template x-if="gift.needsChoice">
+                                        <div>
+                                            <p class="text-[10px] text-orange-600 font-semibold mb-1">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
+                                            <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                <button @click="selectGiftOption(gift.promoId, idx)"
+                                                    class="w-full text-left text-[10px] px-2 py-1.5 mb-1 rounded border border-purple-200 hover:bg-purple-100 transition-colors">
+                                                    🎁 <span x-text="opt.product_name || opt.sku"></span>
+                                                    <span class="text-purple-500 ml-1">x<span x-text="opt.qty"></span></span>
+                                                </button>
+                                            </template>
+                                            <p class="text-[10px] text-gray-500 mt-0.5" x-text="'(' + gift.promoName + ')'"></p>
                                         </div>
-                                        <!-- Lot Selection Button for Tracking Products -->
-                                        <template x-if="checkIfGiftHasTracking(gift)">
-                                            <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
-                                                    ? 'bg-green-100 text-green-700 border-green-300' 
-                                                    : 'bg-purple-100 text-purple-700 border-purple-300'"
-                                                class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
-                                                <span
-                                                    x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
-                                                Chọn Mã (<span
-                                                    x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
-                                            </button>
-                                        </template>
-                                        <!-- Auto badge for non-tracking products -->
-                                        <template x-if="!checkIfGiftHasTracking(gift)">
-                                            <span
-                                                class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
-                                                Auto</span>
-                                        </template>
-                                    </div>
-                                    <!-- Selected Lots Preview -->
-                                    <template
-                                        x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
-                                        <div class="mt-1.5 space-y-0.5">
-                                            <template x-for="(lot, idx) in getGiftProductLots(gift)"
-                                                :key="(lot.barcode || lot) + '_' + idx">
-                                                <div
-                                                    class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
-                                                    <span class="text-gray-600 font-mono">
-                                                        <span x-text="lot.barcode || lot" class="mb-1"></span>
-                                                        <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
-                                                            HSD: <span x-text="lot.exp_date"></span></span>
-                                                    </span>
-                                                    <button @click="removeGiftLot(gift, lot)"
-                                                        class="text-red-500 hover:text-red-700 ml-1">×</button>
+                                    </template>
+                                    <!-- Quà đã xác định -->
+                                    <template x-if="!gift.needsChoice">
+                                        <div>
+                                            <div class="flex justify-between items-start">
+                                                <div class="flex-1">
+                                                    <span class="text-purple-700 text-xs font-medium"
+                                                        x-text="gift.productName"></span>
+                                                    <p class="text-[10px] text-purple-600">
+                                                        SL: <span class="font-bold" x-text="gift.quantity"></span> -
+                                                        <span class="text-green-600">Miễn phí</span>
+                                                    </p>
+                                                    <p class="text-[10px] text-gray-500"
+                                                        x-text="'(' + gift.promoName + ')'"></p>
+                                                </div>
+                                                <!-- Lot Selection Button for Tracking Products -->
+                                                <template x-if="checkIfGiftHasTracking(gift)">
+                                                    <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
+                                                            ? 'bg-green-100 text-green-700 border-green-300' 
+                                                            : 'bg-purple-100 text-purple-700 border-purple-300'"
+                                                        class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
+                                                        <span
+                                                            x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
+                                                        Chọn Mã (<span
+                                                            x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
+                                                    </button>
+                                                </template>
+                                                <!-- Auto badge for non-tracking products -->
+                                                <template x-if="!checkIfGiftHasTracking(gift)">
+                                                    <span
+                                                        class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
+                                                        Auto</span>
+                                                </template>
+                                            </div>
+                                            <!-- Selected Lots Preview -->
+                                            <template
+                                                x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                <div class="mt-1.5 space-y-0.5">
+                                                    <template x-for="(lot, idx) in getGiftProductLots(gift)"
+                                                        :key="(lot.barcode || lot) + '_' + idx">
+                                                        <div
+                                                            class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
+                                                            <span class="text-gray-600 font-mono">
+                                                                <span x-text="lot.barcode || lot" class="mb-1"></span>
+                                                                <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
+                                                                    HSD: <span x-text="lot.exp_date"></span></span>
+                                                            </span>
+                                                            <button @click="removeGiftLot(gift, lot)"
+                                                                class="text-red-500 hover:text-red-700 ml-1">×</button>
+                                                        </div>
+                                                    </template>
                                                 </div>
                                             </template>
                                         </div>
