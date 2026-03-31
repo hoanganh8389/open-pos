@@ -25,6 +25,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title><?php echo esc_html($page_title); ?></title>
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
+            <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
             <style>
                 :root {

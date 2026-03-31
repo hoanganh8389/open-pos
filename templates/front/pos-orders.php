@@ -190,9 +190,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
         name: '<?php echo esc_js(get_bloginfo('name')); ?>',
         logo: '<?php echo esc_js(get_option('tgs_shop_logo', '')); ?>',
         defaultLogo: '<?php echo esc_js(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>',
-        phone: '<?php echo esc_js(get_option('tgs_shop_phone', '')); ?>',
-        website: '<?php echo esc_js(get_option('tgs_shop_website', '')); ?>',
-        hours: '<?php echo esc_js(get_option('tgs_shop_hours', '')); ?>'
+        phone: '<?php echo esc_js(get_option('tgs_shop_phone', '1900636605')); ?>',
+        website: '<?php echo esc_js(get_option('tgs_shop_website', 'www.thegioisua.com')); ?>',
+        hours: '<?php echo esc_js(get_option('tgs_shop_hours', '8h - 22h')); ?>'
     };
     let orders = [];
     let filter = 'all';

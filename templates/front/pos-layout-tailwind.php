@@ -35,9 +35,9 @@ $current_user = wp_get_current_user();
 // Store info (lấy từ WordPress hoặc TGS settings)
 $store_name = get_bloginfo('name');
 $store_address = get_option('tgs_shop_address', get_bloginfo('description'));
-$store_phone = get_option('tgs_shop_phone', '');
-$store_website = get_option('tgs_shop_website', '');
-$store_hours = get_option('tgs_shop_hours', '');
+$store_phone = get_option('tgs_shop_phone', '1900636605');
+$store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
+$store_hours = get_option('tgs_shop_hours', '8h - 22h');
 $store_logo = get_option('tgs_shop_logo', '');
 ?>
 <!DOCTYPE html>
@@ -60,6 +60,7 @@ $store_logo = get_option('tgs_shop_logo', '');
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <!-- Custom POS Tailwind Styles -->
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
+    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
 
     <!-- Alpine.js (local) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
@@ -204,7 +205,7 @@ $store_logo = get_option('tgs_shop_logo', '');
         <div class="flex-grow flex flex-col h-full min-w-0">
 
             <!-- Top Bar: Search + Order Tabs -->
-            <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5 overflow-hidden">
+            <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5 overflow-hidden" style="min-height: 72px;">
 
                 <div class="flex flex-row gap-1.5 w-80 flex-shrink-0">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
@@ -277,7 +278,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                     <!-- Add Tab Button -->
                     <button style="min-width: 28px;"
-                        class="flex items-center justify-center w-10 h-10 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0"
+                        class="flex items-center justify-center w-9 h-9 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0"
                         x-on:click="addNewTab(); if(isMobile && mobileCartExpanded) collapseMobileCart();"
                         title="Thêm hóa đơn mới">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
@@ -290,7 +291,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             </div>
 
             <!-- Products Area -->
-            <div class="products-area flex-grow overflow-hidden p-4">
+            <div class="products-area flex-grow overflow-hidden p-3">
                 <div class="h-full overflow-y-auto">
 
                     <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
@@ -337,7 +338,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     </div>
 
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
-                    <div x-show="keyword.length === 0" class="cate-pc flex gap-4 h-full min-h-[420px]">
+                    <div x-show="keyword.length === 0" class="cate-pc flex gap-3 h-full min-h-[420px]">
                         <!-- Category list - Slide Navigation -->
                         <div class="w-72 bg-white rounded-xl p-3 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col">
                             <div class="flex items-center justify-between mb-3 gap-2">
@@ -721,10 +722,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                                 x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
                                                                 x-text="lot.variant_summary"></p>
                                                             <p class="text-[11px] text-gray-500 mb-0"
-                                                                x-show="lot.lot_code || lot.exp_date">
-                                                                <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
-                                                                <span x-show="lot.lot_code && lot.exp_date"> | </span>
-                                                                <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
+                                                                x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">
+                                                                <span x-show="hasDisplayValue(lot.lot_code)">Lô: <span x-text="lot.lot_code"></span></span>
+                                                                <span x-show="hasDisplayValue(lot.lot_code) && hasDisplayValue(lot.exp_date)"> | </span>
+                                                                <span x-show="hasDisplayValue(lot.exp_date)">HSD: <span x-text="lot.exp_date"></span></span>
                                                             </p>
                                                         </div>
                                                         <button class="text-red-500 hover:text-red-700 text-xs"
@@ -1183,7 +1184,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                             class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
                                                             <span class="text-gray-600 font-mono">
                                                                 <span x-text="lot.barcode || lot" class="mb-1"></span>
-                                                                <span x-show="lot.exp_date" class="text-orange-500 ml-1">-
+                                                                <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
                                                                     HSD: <span x-text="lot.exp_date"></span></span>
                                                             </span>
                                                             <button @click="removeGiftLot(gift, lot)"
@@ -1553,10 +1554,10 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                         <span class="text-sm text-gray-400 mb-0"
                                                             x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)">||</span>
                                                         <p class="text-[11px] text-gray-500 mb-0"
-                                                            x-show="lot.lot_code || lot.exp_date">
-                                                            <span x-show="lot.lot_code">Lô: <span x-text="lot.lot_code"></span></span>
-                                                            <span x-show="lot.lot_code && lot.exp_date"> | </span>
-                                                            <span x-show="lot.exp_date">HSD: <span x-text="lot.exp_date"></span></span>
+                                                            x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">
+                                                            <span x-show="hasDisplayValue(lot.lot_code)">Lô: <span x-text="lot.lot_code"></span></span>
+                                                            <span x-show="hasDisplayValue(lot.lot_code) && hasDisplayValue(lot.exp_date)"> | </span>
+                                                            <span x-show="hasDisplayValue(lot.exp_date)">HSD: <span x-text="lot.exp_date"></span></span>
                                                         </p>
                                                     </div>
                                                 </div>
@@ -1704,7 +1705,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
                                                     <span class="text-gray-600 font-mono">
                                                         <span x-text="lot.barcode || lot" class="mb-1"></span>
-                                                        <span x-show="lot.exp_date" class="text-orange-500 ml-1">-
+                                                        <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
                                                             HSD: <span x-text="lot.exp_date"></span></span>
                                                     </span>
                                                     <button @click="removeGiftLot(gift, lot)"
@@ -1895,8 +1896,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <template x-for="(lot, idx) in productDetail?.lotDetails || []" :key="(lot.barcode || idx) + '_' + idx">
                             <li>
                                 <span x-text="lot.barcode"></span>
-                                <span x-show="lot.lot_code"> | Lô: <span x-text="lot.lot_code"></span></span>
-                                <span x-show="lot.exp_date"> | HSD: <span x-text="lot.exp_date"></span></span>
+                                <span x-show="hasDisplayValue(lot.lot_code)"> | Lô: <span x-text="lot.lot_code"></span></span>
+                                <span x-show="hasDisplayValue(lot.exp_date)"> | HSD: <span x-text="lot.exp_date"></span></span>
                             </li>
                         </template>
                         <template x-if="(!productDetail?.lotDetails || productDetail.lotDetails.length === 0)">
@@ -2286,7 +2287,7 @@ $store_logo = get_option('tgs_shop_logo', '');
     <!-- Receipt Modal -->
     <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hiddenmax-h-[90vh] overflow-y-auto">
+        <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hidden max-h-[90vh] overflow-y-auto">
             <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
 
             <div class="p-6 bg-gray-50 border-t relative">
@@ -3029,7 +3030,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         <span x-show="lot.mfg_date">
                                             NSX: <span x-text="lot.mfg_date"></span>
                                         </span>
-                                        <span x-show="lot.exp_date">
+                                        <span x-show="hasDisplayValue(lot.exp_date)">
                                             HSD: <span x-text="lot.exp_date"></span>
                                         </span>
                                         <span x-show="lot.days_remaining !== null && lot.days_remaining >= 0"
@@ -3353,7 +3354,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 </span>
                                             </div>
                                             <div class="flex gap-4 mt-1 text-xs text-gray-600">
-                                                <span x-show="lot.exp_date">
+                                                <span x-show="hasDisplayValue(lot.exp_date)">
                                                     HSD: <span x-text="lot.exp_date"></span>
                                                     <span x-show="lot.days_remaining !== null"
                                                         :class="lot.days_remaining < 30 ? 'text-red-600 font-bold' : lot.days_remaining < 90 ? 'text-orange-600' : 'text-green-600'">

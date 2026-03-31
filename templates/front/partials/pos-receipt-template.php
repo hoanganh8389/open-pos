@@ -24,16 +24,16 @@ if (!defined('ABSPATH'))
     </div>
 
     <!-- 3. Phone & Website -->
-    <div class="text-center text-xs mb-1" x-show="storePhone || storeWebsite">
+    <div class="text-center text-xs mb-1" x-show="hasDisplayValue(storePhone) || hasDisplayValue(storeWebsite)">
         <p class="mb-1">
-            <span x-text="storePhone"></span>
-            <span x-show="storePhone && storeWebsite"> - </span>
-            <span x-text="storeWebsite"></span>
+            <span x-show="hasDisplayValue(storePhone)" x-text="storePhone"></span>
+            <span x-show="hasDisplayValue(storePhone) && hasDisplayValue(storeWebsite)"> - </span>
+            <span x-show="hasDisplayValue(storeWebsite)" x-text="storeWebsite"></span>
         </p>
     </div>
 
     <!-- 4. Opening Hours -->
-    <div class="text-center text-xs mb-3" x-show="storeHours">
+    <div class="text-center text-xs mb-3" x-show="hasDisplayValue(storeHours)">
         <p>Giờ mở cửa: <span x-text="storeHours"></span></p>
     </div>
 
@@ -106,7 +106,7 @@ if (!defined('ABSPATH'))
                             <div class="text-xs text-gray-500">
                                 <span x-text="lot.barcode"></span>
                                 <span x-show="lot.lot_code" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
-                                <span x-show="lot.exp_date" class="ml-1">- HSD: <span
+                                <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1">- HSD: <span
                                         x-text="lot.exp_date"></span></span>
                                 <span x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
                             </div>
@@ -146,7 +146,7 @@ if (!defined('ABSPATH'))
                                 <div class="text-xs text-gray-500">
                                     <span x-text="lot.barcode || lot.lot_code"></span>
                                     <span x-show="lot.lot_code && lot.barcode" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
-                                    <span x-show="lot.exp_date" class="ml-1">- HSD: <span
+                                    <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1">- HSD: <span
                                             x-text="lot.exp_date"></span></span>
                                     <span x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)" class="ml-1">- <span x-text="lot.variant_summary"></span></span>
                                 </div>

@@ -15,6 +15,19 @@ window.posCartMethods = {
     );
   },
 
+  hasDisplayValue(value) {
+    const normalized = String(value ?? "")
+      .replace(/\u00A0/g, " ")
+      .trim();
+
+    return (
+      normalized !== "" &&
+      normalized !== "-" &&
+      normalized !== "–" &&
+      normalized !== "—"
+    );
+  },
+
   normalizeVariantComboKey(comboHash) {
     return comboHash === null || comboHash === undefined || comboHash === ""
       ? "__NONE__"

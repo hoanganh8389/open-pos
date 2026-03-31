@@ -20,6 +20,19 @@ window.TGSReceiptTemplate = {
     );
   },
 
+  hasDisplayValue: function (value) {
+    const normalized = String(value ?? "")
+      .replace(/\u00A0/g, " ")
+      .trim();
+
+    return (
+      normalized !== "" &&
+      normalized !== "-" &&
+      normalized !== "–" &&
+      normalized !== "—"
+    );
+  },
+
   /**
    * Format number to Vietnamese locale
    */
@@ -243,11 +256,17 @@ window.TGSReceiptTemplate = {
         : item.variantSummary || item.variant_summary || "";
       if (item.lot_details && item.lot_details.length > 0) {
         item.lot_details.forEach((lot) => {
+          const lotCodeText = this.hasDisplayValue(lot.lot_code)
+            ? ` - Lô: ${lot.lot_code}`
+            : "";
+          const lotExpDateText = this.hasDisplayValue(lot.exp_date)
+            ? ` - HSD: ${lot.exp_date}`
+            : "";
           const lotVariantSummary =
             lot.variant_summary && !this.isNoVariantSummary(lot.variant_summary)
               ? ` - ${lot.variant_summary}`
               : "";
-          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lot.lot_code ? " - Lô: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lotVariantSummary}</div>`;
+          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lotCodeText}${lotExpDateText}${lotVariantSummary}</div>`;
         });
       } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
         item.lot_barcodes.forEach((code) => {
@@ -289,7 +308,7 @@ window.TGSReceiptTemplate = {
                                   .map(
                                     (lot) => `
                                     <div class="text-xs text-gray-500 font-mono">
-                                        ${lot.barcode || lot.lot_code || ""}${lot.lot_code && lot.barcode ? " - Lô: " + lot.lot_code : ""}${lot.exp_date ? " - HSD: " + lot.exp_date : ""}${lot.variant_summary && !this.isNoVariantSummary(lot.variant_summary) ? " - " + lot.variant_summary : ""}
+                                        ${lot.barcode || lot.lot_code || ""}${this.hasDisplayValue(lot.lot_code) && lot.barcode ? " - Lô: " + lot.lot_code : ""}${this.hasDisplayValue(lot.exp_date) ? " - HSD: " + lot.exp_date : ""}${lot.variant_summary && !this.isNoVariantSummary(lot.variant_summary) ? " - " + lot.variant_summary : ""}
                                     </div>
                                 `,
                                   )
@@ -419,11 +438,12 @@ window.TGSReceiptTemplate = {
 
                 <!-- 3. Phone & Website -->
                 ${
-                  storePhone || storeWebsite
+                  this.hasDisplayValue(storePhone) ||
+                  this.hasDisplayValue(storeWebsite)
                     ? `
                 <div class="text-center text-xs mb-1">
                     <p class="mb-1">
-                        ${storePhone || ""}${storePhone && storeWebsite ? " - " : ""}${storeWebsite || ""}
+                        ${this.hasDisplayValue(storePhone) ? storePhone : ""}${this.hasDisplayValue(storePhone) && this.hasDisplayValue(storeWebsite) ? " - " : ""}${this.hasDisplayValue(storeWebsite) ? storeWebsite : ""}
                     </p>
                 </div>
                 `
@@ -432,7 +452,7 @@ window.TGSReceiptTemplate = {
 
                 <!-- 4. Opening Hours -->
                 ${
-                  storeHours
+                  this.hasDisplayValue(storeHours)
                     ? `
                 <div class="text-center text-xs mb-3">
                     <p>Giờ mở cửa: ${storeHours}</p>
