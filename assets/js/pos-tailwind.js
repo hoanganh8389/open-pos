@@ -117,9 +117,17 @@ function initPosApp() {
     showCustomerDropdown: false,
     showCustomerModal: false,
     isEditingCustomer: false,
-    newCustomer: { name: "", phone: "", address: "", email: "", note: "" },
+    newCustomer: {
+      id: "",
+      name: "",
+      phone: "",
+      address: "",
+      email: "",
+      note: "",
+    },
     customerPhoneError: "",
     isValidatingPhone: false,
+    existingCustomerMatch: null,
 
     // Promotions / Discounts
     appliedPromotions: [],
@@ -129,6 +137,7 @@ function initPosApp() {
     couponError: "",
     isCheckingPromotions: false,
     isApplyingCoupon: false,
+    showPromotionDetails: false,
 
     // Rewards / Points
     showRewardsModal: false,
@@ -205,6 +214,9 @@ function initPosApp() {
       if (typeof this.restoreCartFromStorage === "function") {
         this.restoreCartFromStorage();
       }
+      if (typeof this.ensureCustomerState === "function") {
+        this.ensureCustomerState();
+      }
       if (typeof this.initCartPersistence === "function") {
         this.initCartPersistence();
       }
@@ -230,22 +242,48 @@ function initPosApp() {
     // ===== TAB MANAGEMENT =====
 
     addNewTab() {
+      const currentTab = this.orderTabs.find((tab) => tab.id === this.activeTabId);
+      if (currentTab && typeof this.syncPromotionStateToTab === "function") {
+        this.syncPromotionStateToTab(currentTab);
+      }
+
       this.tabCounter++;
-      const newTab = { id: this.tabCounter, cart: [], customer: null };
+      const newTab = {
+        id: this.tabCounter,
+        cart: [],
+        customer: this.createGuestCustomer(),
+        promotionState:
+          typeof this.createPromotionState === "function"
+            ? this.createPromotionState()
+            : null,
+      };
       this.orderTabs.push(newTab);
       this.activeTabId = newTab.id;
+      this.selectedCustomer = newTab.customer;
+      this.customerSearch = "";
+      if (typeof this.restorePromotionStateFromTab === "function") {
+        this.restorePromotionStateFromTab(newTab);
+      }
       if (this.isMobile && this.mobileCartExpanded) {
         this.collapseMobileCart();
       }
     },
 
     switchTab(tabId) {
+      const currentTab = this.orderTabs.find((tab) => tab.id === this.activeTabId);
+      if (currentTab && typeof this.syncPromotionStateToTab === "function") {
+        this.syncPromotionStateToTab(currentTab);
+      }
+
       this.activeTabId = tabId;
       const tab = this.getCurrentTab();
-      this.selectedCustomer = tab.customer;
-      this.customerSearch = tab.customer
-        ? `${tab.customer.name} - ${tab.customer.phone}`
-        : "";
+      const normalizedCustomer = this.normalizeCustomer(tab.customer);
+      tab.customer = normalizedCustomer;
+      this.selectedCustomer = normalizedCustomer;
+      this.customerSearch = this.getCustomerSearchLabel(normalizedCustomer);
+      if (typeof this.restorePromotionStateFromTab === "function") {
+        this.restorePromotionStateFromTab(tab);
+      }
     },
 
     requestCloseTab(tabId) {
@@ -254,6 +292,11 @@ function initPosApp() {
     },
 
     confirmCloseTab() {
+      const currentTab = this.orderTabs.find((tab) => tab.id === this.activeTabId);
+      if (currentTab && typeof this.syncPromotionStateToTab === "function") {
+        this.syncPromotionStateToTab(currentTab);
+      }
+
       if (this.tabToClose) {
         const index = this.orderTabs.findIndex((t) => t.id === this.tabToClose);
         if (index > -1) {
@@ -264,6 +307,15 @@ function initPosApp() {
         }
         if (this.orderTabs.length === 0) {
           this.addNewTab();
+        }
+
+        const activeTab = this.getCurrentTab();
+        const normalizedCustomer = this.normalizeCustomer(activeTab.customer);
+        activeTab.customer = normalizedCustomer;
+        this.selectedCustomer = normalizedCustomer;
+        this.customerSearch = this.getCustomerSearchLabel(normalizedCustomer);
+        if (typeof this.restorePromotionStateFromTab === "function") {
+          this.restorePromotionStateFromTab(activeTab);
         }
       }
       this.showCloseTabModal = false;
@@ -278,7 +330,7 @@ function initPosApp() {
     getCurrentTab() {
       return (
         this.orderTabs.find((t) => t.id === this.activeTabId) ||
-        this.orderTabs[0] || { cart: [], customer: null }
+        this.orderTabs[0] || { cart: [], customer: this.createGuestCustomer() }
       );
     },
   };

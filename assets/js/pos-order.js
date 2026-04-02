@@ -5,25 +5,22 @@ window.posOrderMethods = {
   submitOrder() {
     if (!this.canSubmit()) return;
 
-    this.showConfirm(
-      "Xác nhận thanh toán",
-      "Bạn có chắc chắn muốn thanh toán đơn này không?",
-      () => this.processSubmitOrder(),
-    );
+    const isGuestCheckout = !this.hasIdentifiedCustomer();
+    const title = isGuestCheckout
+      ? "Thanh toán cho khách lẻ?"
+      : "Xác nhận thanh toán";
+
+    const message = isGuestCheckout
+      ? "Đơn này đang để khách lẻ. Nếu cần tích điểm, áp ưu đãi theo khách hoặc lưu đúng lịch sử mua, hãy bấm Hủy để nhập SĐT trước. Vẫn muốn tiếp tục thanh toán?"
+      : "Bạn có chắc chắn muốn thanh toán đơn này không?";
+
+    this.showConfirm(title, message, () => this.processSubmitOrder());
   },
 
   processSubmitOrder() {
     const time = new Date();
     this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
     this.receiptDate = this.formatDate(time);
-
-    if (!this.selectedCustomer) {
-      this.showToast(
-        "warning",
-        "Vui lòng chọn khách hàng trước khi thanh toán",
-      );
-      return;
-    }
 
     const total = this.getTotalWithTax();
     if (this.paymentMethod === "cash") {
@@ -44,7 +41,7 @@ window.posOrderMethods = {
         this.lastOrderCart = JSON.parse(
           JSON.stringify(this.getCurrentTab().cart),
         );
-        this.lastOrderCustomer = this.selectedCustomer
+        this.lastOrderCustomer = this.hasIdentifiedCustomer()
           ? { ...this.selectedCustomer }
           : null;
         this.lastOrderPayment = {
@@ -118,6 +115,9 @@ window.posOrderMethods = {
 
   saveOrderToServer() {
     const tab = this.getCurrentTab();
+    const orderCustomer = this.hasIdentifiedCustomer()
+      ? this.normalizeCustomer(this.selectedCustomer)
+      : null;
 
     const products = [];
     for (const item of tab.cart) {
@@ -162,15 +162,12 @@ window.posOrderMethods = {
     formData.append("cash", this.cash);
     formData.append("change", this.change);
     formData.append("receipt_no", this.receiptNo);
-    formData.append("customer_id", this.selectedCustomer?.id || "");
-    formData.append(
-      "tgs_person_id",
-      this.selectedCustomer?.tgs_person_id || "",
-    );
-    formData.append("customer_phone", this.selectedCustomer?.phone || "");
-    formData.append("customer_name", this.selectedCustomer?.name || "");
-    formData.append("customer_email", this.selectedCustomer?.email || "");
-    formData.append("customer_address", this.selectedCustomer?.address || "");
+    formData.append("customer_id", orderCustomer?.id || "");
+    formData.append("tgs_person_id", orderCustomer?.tgs_person_id || "");
+    formData.append("customer_phone", orderCustomer?.phone || "");
+    formData.append("customer_name", orderCustomer?.name || "");
+    formData.append("customer_email", orderCustomer?.email || "");
+    formData.append("customer_address", orderCustomer?.address || "");
 
     formData.append("order_note", this.orderNote || "");
 
@@ -267,7 +264,7 @@ window.posOrderMethods = {
           this.lastOrderCart = JSON.parse(
             JSON.stringify(this.getCurrentTab().cart),
           );
-          this.lastOrderCustomer = this.selectedCustomer
+          this.lastOrderCustomer = this.hasIdentifiedCustomer()
             ? { ...this.selectedCustomer }
             : null;
           this.lastOrderPayment = {
@@ -457,17 +454,31 @@ window.posOrderMethods = {
 
   getCustomerName() {
     const customer = this.getReceiptCustomer();
-    return customer?.name || "";
+    const name = customer?.name || customer?.local_ledger_person_name || "";
+
+    if (this.isGuestCustomer(customer) || name === "Khách lẻ") {
+      return "";
+    }
+
+    return name;
   },
 
   getCustomerPhone() {
     const customer = this.getReceiptCustomer();
-    return customer?.phone || "";
+    if (this.isGuestCustomer(customer)) {
+      return "";
+    }
+
+    return customer?.phone || customer?.local_ledger_person_phone || "";
   },
 
   getCustomerCode() {
     const customer = this.getReceiptCustomer();
-    return customer?.user_login || "";
+    if (this.isGuestCustomer(customer)) {
+      return "";
+    }
+
+    return customer?.user_login || customer?.local_ledger_person_code || "";
   },
 
   getReceiptTotalPrice() {

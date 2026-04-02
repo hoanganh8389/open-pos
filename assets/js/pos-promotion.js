@@ -2,16 +2,131 @@
  * POS Promotion Module - Promotions, coupons, gifts, points redemption, loyalty
  */
 window.posPromotionMethods = {
+  createPromotionState() {
+    return {
+      availablePromotions: [],
+      appliedPromotions: [],
+      totalDiscount: 0,
+      couponCode: "",
+      couponError: "",
+      showPromotionDetails: false,
+      giftProductLots: {},
+      giftOptionChoices: {},
+      selectedRewards: [],
+      customerPoints: 0,
+      pointsToDeduct: 0,
+    };
+  },
+
+  clonePromotionState(state = {}) {
+    const defaults = this.createPromotionState();
+
+    return {
+      ...defaults,
+      ...state,
+      availablePromotions: JSON.parse(
+        JSON.stringify(state?.availablePromotions || defaults.availablePromotions),
+      ),
+      appliedPromotions: JSON.parse(
+        JSON.stringify(state?.appliedPromotions || defaults.appliedPromotions),
+      ),
+      giftProductLots: JSON.parse(
+        JSON.stringify(state?.giftProductLots || defaults.giftProductLots),
+      ),
+      giftOptionChoices: JSON.parse(
+        JSON.stringify(state?.giftOptionChoices || defaults.giftOptionChoices),
+      ),
+      selectedRewards: JSON.parse(
+        JSON.stringify(state?.selectedRewards || defaults.selectedRewards),
+      ),
+    };
+  },
+
+  ensureTabPromotionState(tab = null) {
+    const targetTab = tab || this.getCurrentTab();
+
+    if (!targetTab || typeof targetTab !== "object") {
+      return this.createPromotionState();
+    }
+
+    targetTab.promotionState = this.clonePromotionState(targetTab.promotionState);
+    return targetTab.promotionState;
+  },
+
+  getCurrentPromotionStateSnapshot() {
+    return this.clonePromotionState({
+      availablePromotions: this.availablePromotions,
+      appliedPromotions: this.appliedPromotions,
+      totalDiscount: this.totalDiscount,
+      couponCode: this.couponCode,
+      couponError: this.couponError,
+      showPromotionDetails: this.showPromotionDetails,
+      giftProductLots: this.giftProductLots,
+      giftOptionChoices: this.giftOptionChoices,
+      selectedRewards: this.selectedRewards,
+      customerPoints: this.customerPoints,
+      pointsToDeduct: this.pointsToDeduct,
+    });
+  },
+
+  syncPromotionStateToTab(tab = null) {
+    const targetTab = tab || this.getCurrentTab();
+
+    if (!targetTab || typeof targetTab !== "object" || targetTab.id === undefined) {
+      return;
+    }
+
+    targetTab.promotionState = this.getCurrentPromotionStateSnapshot();
+  },
+
+  restorePromotionStateFromTab(tab = null) {
+    const state = this.ensureTabPromotionState(tab);
+
+    this.availablePromotions = state.availablePromotions;
+    this.appliedPromotions = state.appliedPromotions;
+    this.totalDiscount = state.totalDiscount;
+    this.couponCode = state.couponCode;
+    this.couponError = state.couponError;
+    this.showPromotionDetails = state.showPromotionDetails;
+    this.giftProductLots = state.giftProductLots;
+    this.giftOptionChoices = state.giftOptionChoices;
+    this.selectedRewards = state.selectedRewards;
+    this.customerPoints = state.customerPoints;
+    this.pointsToDeduct = state.pointsToDeduct;
+    this.updateChange();
+  },
+
+  calculatePromotionDiscountTotal(promotions = []) {
+    let total = 0;
+
+    for (const promo of promotions) {
+      if (promo.type === "loyalty_points") {
+        continue;
+      }
+
+      const result = promo.calculated_result;
+      if (result?.discount_amount) {
+        const amount =
+          Math.round(parseFloat(result.discount_amount) / 100) * 100;
+        total += amount;
+      }
+    }
+
+    return total;
+  },
+
   /**
    * Kiểm tra các promotion áp dụng được cho cart hiện tại
    */
   async checkPromotions() {
     const tab = this.getCurrentTab();
+    const tabId = tab?.id ?? this.activeTabId;
 
     if (!tab || tab.cart.length === 0) {
       this.availablePromotions = [];
       this.appliedPromotions = [];
       this.totalDiscount = 0;
+      this.syncPromotionStateToTab(tab);
       return;
     }
 
@@ -35,8 +150,41 @@ window.posPromotionMethods = {
       const data = await response.json();
 
       if (data.success) {
-        this.availablePromotions = data.data.promotions || [];
+        const nextAvailablePromotions = data.data.promotions || [];
+
+        if (this.activeTabId !== tabId) {
+          const targetTab = this.orderTabs.find((item) => item.id === tabId);
+          if (!targetTab) {
+            return;
+          }
+
+          const targetState = this.ensureTabPromotionState(targetTab);
+          const couponPromotions = (targetState.appliedPromotions || []).filter(
+            (promo) => promo.appliedViaCoupon,
+          );
+          const couponPromoIds = couponPromotions.map((promo) => promo.id);
+          const autoPromotions = nextAvailablePromotions.filter(
+            (promo) => !couponPromoIds.includes(promo.id),
+          );
+          const nextAppliedPromotions = [
+            ...couponPromotions,
+            ...autoPromotions,
+          ];
+
+          targetTab.promotionState = this.clonePromotionState({
+            ...targetState,
+            availablePromotions: nextAvailablePromotions,
+            appliedPromotions: nextAppliedPromotions,
+            totalDiscount: this.calculatePromotionDiscountTotal(
+              nextAppliedPromotions,
+            ),
+          });
+          return;
+        }
+
+        this.availablePromotions = nextAvailablePromotions;
         this.applyAllPromotions();
+        this.syncPromotionStateToTab(tab);
       }
     } catch (err) {
     } finally {
@@ -62,19 +210,9 @@ window.posPromotionMethods = {
   },
 
   calculateTotalDiscount() {
-    let total = 0;
-    for (const promo of this.appliedPromotions) {
-      if (promo.type === "loyalty_points") {
-        continue;
-      }
-      const result = promo.calculated_result;
-      if (result?.discount_amount) {
-        const amount =
-          Math.round(parseFloat(result.discount_amount) / 100) * 100;
-        total += amount;
-      }
-    }
-    this.totalDiscount = total;
+    this.totalDiscount = this.calculatePromotionDiscountTotal(
+      this.appliedPromotions,
+    );
     this.updateChange();
   },
 
@@ -88,6 +226,7 @@ window.posPromotionMethods = {
     this.couponError = "";
 
     const tab = this.getCurrentTab();
+    const tabId = tab?.id ?? this.activeTabId;
     const formData = new FormData();
     formData.append("action", "tgs_pos_apply_coupon");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
@@ -109,6 +248,35 @@ window.posPromotionMethods = {
       if (data.success && data.data.promotion) {
         const promo = data.data.promotion;
 
+        if (this.activeTabId !== tabId) {
+          const targetTab = this.orderTabs.find((item) => item.id === tabId);
+          if (!targetTab) {
+            return;
+          }
+
+          const targetState = this.ensureTabPromotionState(targetTab);
+          if ((targetState.appliedPromotions || []).find((item) => item.id === promo.id)) {
+            return;
+          }
+
+          promo.appliedViaCoupon = true;
+          const nextAppliedPromotions = [
+            ...(targetState.appliedPromotions || []),
+            promo,
+          ];
+
+          targetTab.promotionState = this.clonePromotionState({
+            ...targetState,
+            appliedPromotions: nextAppliedPromotions,
+            totalDiscount: this.calculatePromotionDiscountTotal(
+              nextAppliedPromotions,
+            ),
+            couponCode: "",
+            couponError: "",
+          });
+          return;
+        }
+
         if (this.appliedPromotions.find((p) => p.id === promo.id)) {
           this.couponError = "Mã giảm giá này đã được áp dụng";
           return;
@@ -121,11 +289,42 @@ window.posPromotionMethods = {
         this.showToast("success", "Đã áp dụng mã: " + this.couponCode);
         this.couponCode = "";
         this.couponError = "";
+        this.syncPromotionStateToTab(tab);
       } else {
+        if (this.activeTabId !== tabId) {
+          const targetTab = this.orderTabs.find((item) => item.id === tabId);
+          if (!targetTab) {
+            return;
+          }
+
+          const targetState = this.ensureTabPromotionState(targetTab);
+          targetTab.promotionState = this.clonePromotionState({
+            ...targetState,
+            couponError: data.data?.message || "Mã không hợp lệ",
+          });
+          return;
+        }
+
         this.couponError = data.data?.message || "Mã không hợp lệ";
+        this.syncPromotionStateToTab(tab);
       }
     } catch (err) {
+      if (this.activeTabId !== tabId) {
+        const targetTab = this.orderTabs.find((item) => item.id === tabId);
+        if (!targetTab) {
+          return;
+        }
+
+        const targetState = this.ensureTabPromotionState(targetTab);
+        targetTab.promotionState = this.clonePromotionState({
+          ...targetState,
+          couponError: "Có lỗi xảy ra",
+        });
+        return;
+      }
+
       this.couponError = "Có lỗi xảy ra";
+      this.syncPromotionStateToTab(tab);
     } finally {
       this.isApplyingCoupon = false;
     }
@@ -160,6 +359,7 @@ window.posPromotionMethods = {
     this.couponCode = "";
     this.couponError = "";
     this.giftOptionChoices = {};
+    this.showPromotionDetails = false;
   },
 
   getTotalLoyaltyPoints() {
@@ -223,6 +423,8 @@ window.posPromotionMethods = {
         }
       });
     }
+
+    this.togglePromotionDetails(true);
   },
 
   getReceiptIssuedVouchers() {
@@ -473,6 +675,96 @@ window.posPromotionMethods = {
     return gifts;
   },
 
+  getPromotionDetailItems() {
+    return this.appliedPromotions.filter(
+      (promo) => promo && promo.type !== "loyalty_points",
+    );
+  },
+
+  getAppliedCouponCount() {
+    return this.appliedPromotions.filter((promo) => promo?.appliedViaCoupon)
+      .length;
+  },
+
+  getTotalGiftQuantity() {
+    return this.getGiftProducts().reduce(
+      (total, gift) => total + (parseInt(gift.quantity, 10) || 0),
+      0,
+    );
+  },
+
+  getPendingGiftChoices() {
+    return this.getGiftProducts().filter((gift) => gift?.needsChoice);
+  },
+
+  isBlockingPromotionGift(gift) {
+    if (!gift) {
+      return false;
+    }
+
+    if (gift.needsChoice) {
+      return true;
+    }
+
+    if (!this.checkIfGiftHasTracking(gift)) {
+      return false;
+    }
+
+    return this.getGiftProductLots(gift).length < (parseInt(gift.quantity, 10) || 0);
+  },
+
+  getIncompleteGiftLots() {
+    return this.getGiftProducts().filter((gift) => {
+      return this.isBlockingPromotionGift(gift) && !gift.needsChoice;
+    });
+  },
+
+  getPromotionDetailGifts() {
+    return this.getGiftProducts().filter(
+      (gift) => !this.isBlockingPromotionGift(gift),
+    );
+  },
+
+  getPromotionPendingActionCount() {
+    return this.getPendingGiftChoices().length + this.getIncompleteGiftLots().length;
+  },
+
+  hasPromotionPendingActions() {
+    return this.getPromotionPendingActionCount() > 0;
+  },
+
+  getPromotionSummaryHeadline() {
+    const pendingActions = this.getPromotionPendingActionCount();
+    if (pendingActions > 0) {
+      return `${pendingActions} mục cần xử lý`;
+    }
+
+    if (this.totalDiscount > 0) {
+      return "Đơn hàng đang áp dụng ưu đãi";
+    }
+
+    if (this.getTotalGiftQuantity() > 0) {
+      return "Đơn hàng có quà tặng";
+    }
+
+    if (this.getTotalLoyaltyPoints() > 0) {
+      return "Đơn hàng được tích điểm";
+    }
+
+    return "Khuyến mãi đã áp dụng";
+  },
+
+  togglePromotionDetails(force = null) {
+    if (typeof force === "boolean") {
+      this.showPromotionDetails = force;
+      this.syncPromotionStateToTab();
+      return;
+    }
+
+    this.showPromotionDetails = !this.showPromotionDetails;
+    this.syncPromotionStateToTab();
+  },
+
   getReceiptGiftProducts() {
     if (this.lastOrderGiftProducts && this.lastOrderGiftProducts.length > 0) {
       return this.lastOrderGiftProducts;
@@ -483,9 +775,12 @@ window.posPromotionMethods = {
   // === POINTS REDEMPTION ===
 
   async fetchCustomerPoints() {
+    const tabId = this.activeTabId;
+
     if (!this.selectedCustomer?.tgs_person_id) {
       this.customerPoints = 0;
       this.availableRewards = [];
+      this.syncPromotionStateToTab();
       return;
     }
 
@@ -505,11 +800,43 @@ window.posPromotionMethods = {
       const data = await response.json();
 
       if (data.success) {
-        this.customerPoints = parseInt(data.data.points) || 0;
+        const nextCustomerPoints = parseInt(data.data.points) || 0;
+
+        if (this.activeTabId !== tabId) {
+          const targetTab = this.orderTabs.find((item) => item.id === tabId);
+          if (!targetTab) {
+            return;
+          }
+
+          const targetState = this.ensureTabPromotionState(targetTab);
+          targetTab.promotionState = this.clonePromotionState({
+            ...targetState,
+            customerPoints: nextCustomerPoints,
+          });
+          return;
+        }
+
+        this.customerPoints = nextCustomerPoints;
+        this.syncPromotionStateToTab();
       }
     } catch (err) {
       console.error("Error fetching customer points:", err);
+      if (this.activeTabId !== tabId) {
+        const targetTab = this.orderTabs.find((item) => item.id === tabId);
+        if (!targetTab) {
+          return;
+        }
+
+        const targetState = this.ensureTabPromotionState(targetTab);
+        targetTab.promotionState = this.clonePromotionState({
+          ...targetState,
+          customerPoints: 0,
+        });
+        return;
+      }
+
       this.customerPoints = 0;
+      this.syncPromotionStateToTab();
     }
   },
 
@@ -535,7 +862,10 @@ window.posPromotionMethods = {
   },
 
   async openRewardsModal() {
-    if (!this.selectedCustomer) return;
+    if (!this.hasIdentifiedCustomer()) {
+      this.showToast("warning", "Chọn khách thành viên để đổi quà");
+      return;
+    }
 
     this.showRewardsModal = true;
     this.loadingRewards = true;

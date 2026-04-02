@@ -109,10 +109,13 @@ window.posKeyboardMethods = {
   _quickSubmit() {
     if (this.canSubmit()) {
       this.submitOrder();
-    } else if (!this.selectedCustomer) {
-      this.showToast("warning", "Vui lòng chọn khách hàng trước (F2)");
     } else if (this.getCurrentTab().cart.length === 0) {
       this.showToast("warning", "Giỏ hàng trống");
+    } else {
+      this.showToast(
+        "warning",
+        "Kiểm tra quà tặng, đổi điểm hoặc phương thức thanh toán trước khi thanh toán",
+      );
     }
   },
 

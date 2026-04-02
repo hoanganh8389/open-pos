@@ -293,6 +293,8 @@ window.posCartMethods = {
   async handleVariantComboChange(comboKey) {
     if (!this.selectedProductForLot) return;
 
+    const wasPromotionDetailsOpen = this.showPromotionDetails === true;
+
     this.selectedVariantComboHash = comboKey;
     const selectedCombo = this.getSelectedVariantCombo();
     this.selectedProductForLot.variantComboHash =
@@ -301,6 +303,10 @@ window.posCartMethods = {
     this.selectedProductForLot.variantSummary =
       this.buildVariantSummary([], selectedCombo?.variant_summary || "");
     await this.loadProductLots(this.selectedProductForLot.id);
+
+    if (wasPromotionDetailsOpen) {
+      this.togglePromotionDetails(true);
+    }
   },
 
   getSelectedLotDetail(lotBarcode) {
@@ -499,6 +505,7 @@ window.posCartMethods = {
     }
 
     const lotCount = this.selectedLots.length;
+    const wasPromotionDetailsOpen = this.showPromotionDetails === true;
 
     this.selectedLots.forEach((lotBarcode) => {
       const lotDetail = this.getSelectedLotDetail(lotBarcode);
@@ -515,6 +522,10 @@ window.posCartMethods = {
     this.selectedVariantComboHash = "";
     this.keyword = "";
     this.searchResults = [];
+
+    if (wasPromotionDetailsOpen) {
+      this.togglePromotionDetails(true);
+    }
 
     this.showToast("success", "Đã thêm " + lotCount + " mã vào giỏ hàng");
   },

@@ -18,11 +18,22 @@ window.posPersistenceMethods = {
 
   _doSaveCart() {
     try {
+      const currentPromotionState =
+        typeof this.getCurrentPromotionStateSnapshot === "function"
+          ? this.getCurrentPromotionStateSnapshot()
+          : null;
+
       const state = {
         orderTabs: this.orderTabs.map((tab) => ({
           id: tab.id,
           cart: tab.cart,
           customer: tab.customer,
+          promotionState:
+            tab.id === this.activeTabId && currentPromotionState
+              ? currentPromotionState
+              : typeof this.clonePromotionState === "function"
+              ? this.clonePromotionState(tab.promotionState)
+              : tab.promotionState || null,
         })),
         activeTabId: this.activeTabId,
         tabCounter: this.tabCounter,
@@ -61,14 +72,27 @@ window.posPersistenceMethods = {
       if (!hasItems) return false;
 
       // Khôi phục tabs
-      this.orderTabs = state.orderTabs;
+      this.orderTabs = state.orderTabs.map((tab) => ({
+        ...tab,
+        customer: this.normalizeCustomer(tab.customer),
+        promotionState:
+          typeof this.clonePromotionState === "function"
+            ? this.clonePromotionState(tab.promotionState)
+            : tab.promotionState || null,
+      }));
       this.activeTabId = state.activeTabId;
       this.tabCounter = state.tabCounter;
 
-      // Khôi phục khách hàng đang chọn
-      if (state.selectedCustomer) {
-        this.selectedCustomer = state.selectedCustomer;
-        this.customerSearch = state.customerSearch || "";
+      const activeTab = this.getCurrentTab();
+      const restoredCustomer = this.normalizeCustomer(
+        state.selectedCustomer || activeTab.customer,
+      );
+
+      activeTab.customer = restoredCustomer;
+      this.selectedCustomer = restoredCustomer;
+      this.customerSearch = this.getCustomerSearchLabel(restoredCustomer);
+      if (typeof this.restorePromotionStateFromTab === "function") {
+        this.restorePromotionStateFromTab(activeTab);
       }
 
       return true;

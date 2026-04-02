@@ -701,6 +701,7 @@ class TGS_POS_Ajax_Order
         $address = sanitize_text_field($_POST['address'] ?? '');
         $email = sanitize_email($_POST['email'] ?? '');
         $note = sanitize_textarea_field($_POST['note'] ?? '');
+        $customer_id = intval($_POST['customer_id'] ?? 0);
 
         // Phone bắt buộc
         if (empty($phone)) {
@@ -723,7 +724,86 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Bảng khách hàng TGS không tồn tại']);
         }
 
+        $has_note_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $person_table LIKE %s",
+            'local_ledger_person_note'
+        )) === 'local_ledger_person_note';
+
         $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
+
+        if ($customer_id > 0) {
+            $existing_customer = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM $person_table
+                 WHERE local_ledger_person_id = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 LIMIT 1",
+                $customer_id
+            ));
+
+            if (!$existing_customer) {
+                wp_send_json_error(['message' => 'Không tìm thấy khách hàng cần cập nhật']);
+            }
+
+            $conflict_customer = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM $person_table
+                 WHERE local_ledger_person_phone = %s
+                   AND local_ledger_person_id != %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 LIMIT 1",
+                $phone,
+                $customer_id
+            ));
+
+            if ($conflict_customer) {
+                wp_send_json_error(['message' => 'Số điện thoại này đã thuộc về một khách hàng khác']);
+            }
+
+            $update_data = [
+                'local_ledger_person_name' => $name ?: ($existing_customer->local_ledger_person_name ?: 'Khách hàng'),
+                'local_ledger_person_phone' => $phone ?: ($existing_customer->local_ledger_person_phone ?? ''),
+                'local_ledger_person_address' => $address,
+                'local_ledger_person_email' => $email ?: null,
+                'updated_at' => current_time('mysql'),
+            ];
+
+            if ($has_note_column) {
+                $update_data['local_ledger_person_note'] = $note;
+            }
+
+            $updated = $wpdb->update(
+                $person_table,
+                $update_data,
+                ['local_ledger_person_id' => $customer_id]
+            );
+
+            if ($updated === false) {
+                wp_send_json_error(['message' => 'Không thể cập nhật khách hàng']);
+            }
+
+            $user_wp_id = intval($existing_customer->user_wp_id ?? 0);
+            $user_login = '';
+
+            if ($user_wp_id) {
+                $wp_user = get_user_by('ID', $user_wp_id);
+                if ($wp_user) {
+                    $user_login = $wp_user->user_login;
+                }
+            }
+
+            wp_send_json_success([
+                'id' => $customer_id,
+                'name' => $update_data['local_ledger_person_name'],
+                'phone' => $update_data['local_ledger_person_phone'],
+                'address' => $update_data['local_ledger_person_address'],
+                'email' => $update_data['local_ledger_person_email'] ?? '',
+                'note' => $has_note_column ? $note : '',
+                'user_wp_id' => $user_wp_id,
+                'user_login' => $user_login,
+                'updated' => true,
+                'message' => 'Cập nhật khách hàng thành công'
+            ]);
+            return;
+        }
 
         // ========== CHECK LOCAL PHONE UNIQUENESS FIRST ==========
         $existing_local = $wpdb->get_row($wpdb->prepare(
@@ -741,6 +821,7 @@ class TGS_POS_Ajax_Order
                 'phone' => $phone,
                 'address' => $existing_local->local_ledger_person_address ?? $address,
                 'email' => $existing_local->local_ledger_person_email ?? '',
+                'note' => $has_note_column ? ($existing_local->local_ledger_person_note ?? '') : '',
                 'existing' => true,
                 'message' => 'Số điện thoại đã tồn tại trong hệ thống'
             ]);
@@ -812,6 +893,10 @@ class TGS_POS_Ajax_Order
             $data['user_wp_id'] = $existing_wp_user_id;
         }
 
+        if ($has_note_column) {
+            $data['local_ledger_person_note'] = $note;
+        }
+
         $wpdb->insert($person_table, $data);
         $customer_id = $wpdb->insert_id;
 
@@ -857,6 +942,7 @@ class TGS_POS_Ajax_Order
             'phone' => $phone,
             'address' => $address,
             'email' => $email,
+            'note' => $has_note_column ? $note : '',
             'user_wp_id' => $wp_user_id,
             'user_login' => $user_login
         ]);

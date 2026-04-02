@@ -168,6 +168,72 @@ $store_logo = get_option('tgs_shop_logo', '');
         textarea {
             touch-action: auto;
         }
+
+        .pos-desktop-promo-float {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 22rem;
+            max-width: calc(100% - 17.25rem);
+            z-index: 25;
+            pointer-events: none;
+            transform-origin: top right;
+        }
+
+        .pos-desktop-promo-float__panel {
+            pointer-events: auto;
+            box-shadow: 0 18px 48px rgba(15, 23, 42, 0.16);
+            transform-origin: top right;
+            will-change: transform, opacity, filter;
+        }
+
+        .pos-desktop-promo-float-enter,
+        .pos-desktop-promo-float-leave {
+            transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
+        }
+
+        .pos-desktop-promo-float-enter-start,
+        .pos-desktop-promo-float-leave-end {
+            opacity: 0;
+            transform: translate3d(54px, 0, 0) scale(0.82);
+            filter: blur(6px);
+        }
+
+        .pos-desktop-promo-float-enter-end,
+        .pos-desktop-promo-float-leave-start {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+            filter: blur(0);
+        }
+
+        .pos-promo-detail-enter,
+        .pos-promo-detail-leave {
+            overflow: hidden;
+            transform-origin: top right;
+            transition: opacity 220ms ease, transform 260ms cubic-bezier(0.22, 1, 0.36, 1), max-height 320ms cubic-bezier(0.22, 1, 0.36, 1);
+        }
+
+        .pos-promo-detail-enter-start,
+        .pos-promo-detail-leave-end {
+            opacity: 0;
+            transform: translate3d(0, -10px, 0) scale(0.98);
+            max-height: 0;
+        }
+
+        .pos-promo-detail-enter-end,
+        .pos-promo-detail-leave-start {
+            opacity: 1;
+            transform: translate3d(0, 0, 0) scale(1);
+            max-height: 36rem;
+        }
+
+        @media (min-width: 1536px) {
+            .pos-desktop-promo-float {
+                right: 0;
+                width: 23rem;
+                max-width: calc(100% - 19.25rem);
+            }
+        }
     </style>
 
     <?php wp_head(); ?>
@@ -205,9 +271,9 @@ $store_logo = get_option('tgs_shop_logo', '');
         <div class="flex-grow flex flex-col h-full min-w-0">
 
             <!-- Top Bar: Search + Order Tabs -->
-            <div class="top-bar flex items-center bg-white p-4 py-3 gap-1.5 overflow-hidden" style="min-height: 72px;">
+            <div class="top-bar flex items-center bg-white px-3 py-2 gap-1 overflow-hidden min-h-16">
 
-                <div class="flex flex-row gap-1.5 w-80 flex-shrink-0">
+                <div class="flex flex-row gap-1 w-72 2xl:w-80 flex-shrink-0">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -218,23 +284,23 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </svg>
                     </button>
                     <!-- Search -->
-                    <div class="relative flex-shrink-0 w-64 md:w-80 search-container flex-1">
+                    <div class="relative flex-shrink-0 w-60 md:w-72 2xl:w-80 search-container flex-1">
                         <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                             </svg>
                         </div>
                         <input type="text" id="barcode-search-input"
-                            class="w-full bg-gray-100 rounded-lg text-sm h-10 pl-10 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                            class="w-full bg-gray-100 rounded-lg text-sm h-9 pl-9 pr-9 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                             placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
                             x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
                         <!-- Barcode camera scanner button -->
                         <button type="button"
-                            class="absolute right-2 top-1/2 transform -translate-y-1/2 w-8 h-8 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
+                            class="absolute right-1.5 top-1/2 transform -translate-y-1/2 w-7 h-7 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
                             x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                                 stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
@@ -255,9 +321,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                 </div>
 
                 <!-- Order Tabs -->
-                <div class="tabs-container flex items-center gap-2 flex-grow min-w-0 overflow-x-auto overflow-y-hidden flex-nowrap">
+                <div class="tabs-container flex items-center gap-1.5 flex-grow min-w-0 overflow-x-auto overflow-y-hidden flex-nowrap">
                     <template x-for="(tab, index) in orderTabs" :key="tab.id">
-                        <div class="tab-cart-btn relative flex flex-shrink-0 items-center px-2 py-2 rounded-lg text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
+                        <div class="tab-cart-btn relative flex flex-shrink-0 items-center px-2 py-1.5 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
                             :class="activeTabId === tab.id ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                             x-on:click="switchTab(tab.id)">
                             <span x-text="'Hóa đơn ' + (index + 1)"></span>
@@ -278,10 +344,10 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                     <!-- Add Tab Button -->
                     <button style="min-width: 28px;"
-                        class="flex items-center justify-center w-9 h-9 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0"
+                        class="flex items-center justify-center w-8 h-8 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0"
                         x-on:click="addNewTab(); if(isMobile && mobileCartExpanded) collapseMobileCart();"
                         title="Thêm hóa đơn mới">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
@@ -291,7 +357,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             </div>
 
             <!-- Products Area -->
-            <div class="products-area flex-grow overflow-hidden p-3">
+            <div class="products-area flex-grow overflow-hidden p-2">
                 <div class="h-full overflow-y-auto">
 
                     <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
@@ -302,13 +368,13 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <span x-text="isSearching ? 'Đang tìm...' : (searchResults.length + ' kết quả')"></span>
                         </div>
                         <template x-for="product in searchResults" :key="product.id">
-                            <div class="bg-white rounded-lg p-3 hover:shadow-md cursor-pointer border border-gray-200"
+                            <div class="bg-white rounded-lg p-2.5 hover:shadow-md cursor-pointer border border-gray-200"
                                 x-on:click="selectProductFromSearch(product)">
-                                <div class="flex items-center gap-3 product-box">
-                                    <img :src="product.image" class="w-16 h-16 rounded-lg object-cover" />
+                                <div class="flex items-center gap-2.5 product-box">
+                                    <img :src="product.image" class="w-12 h-12 xl:w-14 xl:h-14 rounded-lg object-cover" />
                                     <div class="flex-grow">
-                                        <p class="font-normal text-gray-800 text-xl" x-text="product.name"></p>
-                                        <p class="text-sm text-cyan-600 font-bold" x-text="formatPrice(product.price)">
+                                        <p class="font-medium text-gray-800 text-base xl:text-lg leading-5" x-text="product.name"></p>
+                                        <p class="text-xs xl:text-sm text-cyan-600 font-bold" x-text="formatPrice(product.price)">
                                         </p>
                                         <p class="text-xs text-gray-500" x-show="product.sku">
                                             SKU: <span x-text="product.sku"></span>
@@ -328,20 +394,20 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                     <!-- Empty Search State -->
                     <div x-show="searchResults.length === 0 && keyword.length > 0 && !isSearching"
-                        class="flex flex-col items-center justify-center h-64 text-gray-400">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
+                        class="flex flex-col items-center justify-center h-52 text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mb-3" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
-                        <p class="text-lg">Không tìm thấy "<span x-text="keyword" class="font-semibold"></span>"</p>
+                        <p class="text-base">Không tìm thấy "<span x-text="keyword" class="font-semibold"></span>"</p>
                     </div>
 
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
-                    <div x-show="keyword.length === 0" class="cate-pc flex gap-3 h-full min-h-[420px]">
+                    <div x-show="keyword.length === 0" class="cate-pc relative flex gap-2.5 h-full min-h-96">
                         <!-- Category list - Slide Navigation -->
-                        <div class="w-72 bg-white rounded-xl p-3 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col">
-                            <div class="flex items-center justify-between mb-3 gap-2">
+                        <div class="w-64 2xl:w-72 bg-white rounded-xl p-2.5 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col">
+                            <div class="flex items-center justify-between mb-2.5 gap-1.5">
                                 <h3 class="text-sm font-bold text-gray-800 mb-0 flex items-center gap-1.5">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
@@ -351,7 +417,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div x-show="isLoadingCategories" class="spinner"></div>
                             </div>
                             <!-- Search input with icon + clear -->
-                            <div class="relative mb-3">
+                            <div class="relative mb-2.5">
                                 <div class="absolute left-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -370,7 +436,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <!-- Back button - shown when drilled into children -->
                             <div x-show="categoryStack.length > 0" class="mb-2">
                                 <button x-on:click="navigateBack()"
-                                    class="cat-slide-back w-full flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 transition-all duration-200">
+                                    class="cat-slide-back w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 transition-all duration-200">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                                     </svg>
@@ -386,7 +452,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                                     <!-- "Tất cả danh mục" - chỉ hiện ở root -->
                                     <div x-show="categoryStack.length === 0"
-                                        class="cat-slide-item px-3 py-2 rounded-lg cursor-pointer flex items-center gap-2 transition-all duration-200"
+                                        class="cat-slide-item px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-2 transition-all duration-200"
                                         :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'cat-active' : 'hover:bg-gray-50 text-gray-700'"
                                         x-on:click="categoryStack = []; loadCategoryProducts(0, '')">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -397,7 +463,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                                     <!-- Category items for current level -->
                                     <template x-for="cat in getCurrentSlideCategories()" :key="cat.path || cat.id">
-                                        <div class="cat-slide-item rounded-lg cursor-pointer transition-all duration-200 px-3 py-2"
+                                        <div class="cat-slide-item rounded-lg cursor-pointer transition-all duration-200 px-2.5 py-1.5"
                                             :class="{
                                                 'cat-active': selectedCategoryPath === cat.path,
                                                 'hover:bg-gray-50': selectedCategoryPath !== cat.path
@@ -450,9 +516,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </div>
                         </div>
                         <!-- Products by category -->
-                        <div class="flex-1 bg-white rounded-lg p-3 border border-gray-200 overflow-y-auto h-full">
-                            <div class="flex items-center justify-between mb-2 gap-2">
-                                <div class="flex items-center gap-2 flex-1 min-w-0">
+                        <div class="flex-1 bg-white rounded-lg p-2.5 border border-gray-200 overflow-y-auto h-full">
+                            <div class="flex items-center justify-between mb-1.5 gap-1.5">
+                                <div class="flex items-center gap-1.5 flex-1 min-w-0">
                                     <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
                                         x-text="getProductHeading()"
                                         :title="getProductHeading()">Sản phẩm</h3>
@@ -463,7 +529,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div class="flex items-center gap-1">
                                     <!-- Reset to all categories button -->
                                     <button x-show="selectedCategoryId !== 0 && selectedCategoryId !== null"
-                                        class="category-mobile-btn reset items-center justify-center w-10 h-10 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
+                                        class="category-mobile-btn reset items-center justify-center w-9 h-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
                                         x-on:click="selectCategoryFromModal(0)" title="Quay về tất cả danh mục">
                                         <svg fill="#6b7280" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg"
                                             xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229"
@@ -481,7 +547,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         </svg>
                                     </button>
                                     <button
-                                        class="category-mobile-btn items-center gap-1.5 px-2 py-1 h-10 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
+                                        class="category-mobile-btn items-center gap-1.5 px-2 py-1 h-9 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
                                         x-on:click="showCategoryModal = true">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                             viewBox="0 0 24 24" stroke="currentColor">
@@ -497,21 +563,21 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 class="text-gray-400 text-sm">
                                 Không có sản phẩm hiển thị. Hãy chọn danh mục hoặc tìm kiếm để lọc.
                             </div>
-                            <div class="grid gap-3 md:grid-cols-2 lg:grid-cols-3"
+                            <div class="grid gap-2 md:grid-cols-2 2xl:grid-cols-3"
                                 x-show="getVisibleProducts().length > 0">
                                 <template x-for="product in getVisibleProducts()" :key="product.id">
-                                    <div class="border border-gray-200 rounded-lg p-3 hover:shadow cursor-pointer"
+                                    <div class="border border-gray-200 rounded-lg p-2.5 hover:shadow cursor-pointer"
                                         x-on:click="selectProductFromSearch(product)">
-                                        <div class="flex items-center gap-3 product-box">
+                                        <div class="flex items-center gap-2 product-box">
                                             <img :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
-                                                class="w-12 h-12 rounded object-cover bg-gray-100" />
+                                                class="w-10 h-10 xl:w-11 xl:h-11 rounded object-cover bg-gray-100" />
                                             <div class="flex-1">
-                                                <div class="font-normal text-gray-800 text-xl" x-text="product.name">
+                                                <div class="font-medium text-gray-800 text-sm xl:text-base leading-5" x-text="product.name">
                                                 </div>
-                                                <div class="text-sm text-cyan-600 font-bold"
+                                                <div class="text-xs xl:text-sm text-cyan-600 font-bold"
                                                     x-text="formatPrice(Math.round(product.price))">
                                                 </div>
-                                                <div class="flex items-center gap-2">
+                                                <div class="items-center gap-1.5">
                                                     <div class="text-xs text-gray-500" x-show="product.barcode_main">
                                                         Barcode: <span x-text="product.barcode_main"></span>
                                                     </div>
@@ -527,7 +593,179 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </div>
                             </template>
                         </div>
-                        <div class="flex items-center justify-center gap-2 mt-4" x-show="totalProductPages() > 1">
+                        <?php if (!wp_is_mobile()) { ?>
+                            <div x-show="!isMobile && appliedPromotions.length > 0"
+                                x-transition:enter="pos-desktop-promo-float-enter"
+                                x-transition:enter-start="pos-desktop-promo-float-enter-start"
+                                x-transition:enter-end="pos-desktop-promo-float-enter-end"
+                                x-transition:leave="pos-desktop-promo-float-leave"
+                                x-transition:leave-start="pos-desktop-promo-float-leave-start"
+                                x-transition:leave-end="pos-desktop-promo-float-leave-end"
+                                class="pos-desktop-promo-float">
+                                <div class="pos-desktop-promo-float__panel rounded-xl border border-green-200 bg-green-50">
+                                    <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
+                                        <div class="flex items-start justify-between gap-2">
+                                            <div class="min-w-0 flex-1">
+                                                <div class="flex items-center gap-2">
+                                                    <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700">Ưu đãi</span>
+                                                    <p class="text-xs font-medium text-green-800 mb-0" x-text="getPromotionSummaryHeadline()"></p>
+                                                </div>
+                                                <div class="mt-1 flex flex-wrap gap-1.5">
+                                                    <span class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span x-text="appliedPromotions.length"></span> CTKM</span>
+                                                    <span x-show="totalDiscount > 0" class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span x-text="formatPrice(totalDiscount)"></span></span>
+                                                    <span x-show="getAppliedCouponCount() > 0" class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span x-text="getAppliedCouponCount()"></span> mã</span>
+                                                    <span x-show="getTotalLoyaltyPoints() > 0" class="rounded-full border border-yellow-200 bg-white px-2 py-0.5 text-[10px] font-medium text-yellow-700">+<span x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
+                                                    <span x-show="getTotalGiftQuantity() > 0" class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getTotalGiftQuantity()"></span> quà</span>
+                                                    <span x-show="hasPromotionPendingActions()" class="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="getPromotionPendingActionCount()"></span> chặn thanh toán</span>
+                                                </div>
+                                            </div>
+                                            <div class="flex items-center gap-1 flex-shrink-0 text-green-700">
+                                                <span class="text-[11px] font-medium" x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform" :class="showPromotionDetails ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+                                                </svg>
+                                            </div>
+                                        </div>
+                                    </button>
+
+                                    <div x-show="hasPromotionPendingActions()" class="border-t border-green-200 px-2 pb-2">
+                                        <template x-if="getPendingGiftChoices().length > 0">
+                                            <div class="space-y-1.5 pt-2">
+                                                <template x-for="gift in getPendingGiftChoices()" :key="'desktop_float_pending_choice_' + gift.promoId">
+                                                    <div class="rounded-lg border border-amber-200 bg-amber-50 p-2 m-0">
+                                                        <div class="flex items-start justify-between gap-2">
+                                                            <div class="min-w-0 flex-1">
+                                                                <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chưa chọn quà</p>
+                                                                <p class="text-[10px] text-gray-600 mb-0" x-text="gift.promoName"></p>
+                                                            </div>
+                                                            <span class="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="gift.times"></span>x</span>
+                                                        </div>
+                                                        <div class="mt-1.5 flex flex-wrap gap-1">
+                                                            <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                                <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-amber-200 bg-white hover:bg-amber-100 transition-colors">
+                                                                    <span x-text="opt.product_name || opt.sku"></span>
+                                                                    <span class="ml-1 text-amber-600">x<span x-text="opt.qty"></span></span>
+                                                                </button>
+                                                            </template>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <template x-if="getIncompleteGiftLots().length > 0">
+                                            <div class="space-y-1.5 pt-2" :class="getPendingGiftChoices().length > 0 ? 'border-t border-green-200' : ''">
+                                                <template x-for="gift in getIncompleteGiftLots()" :key="'desktop_float_pending_lot_' + gift.promoId + '_' + gift.productId">
+                                                    <div class="rounded-lg border border-purple-200 bg-purple-50 p-2">
+                                                        <div class="flex items-start justify-between gap-2">
+                                                            <div class="min-w-0 flex-1">
+                                                                <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4 text-purple-700"
+                                                                    style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                    x-text="gift.productName"></p>
+                                                                <p class="mb-0 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                                            </div>
+                                                            <span class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
+                                                        </div>
+                                                        <div class="mt-1.5">
+                                                            <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                                <span>Chọn Mã</span>
+                                                                <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                            </button>
+                                                        </div>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+
+                                    <div x-show="showPromotionDetails && (getPromotionDetailItems().length > 0 || getPromotionDetailGifts().length > 0)"
+                                        x-transition:enter="pos-promo-detail-enter"
+                                        x-transition:enter-start="pos-promo-detail-enter-start"
+                                        x-transition:enter-end="pos-promo-detail-enter-end"
+                                        x-transition:leave="pos-promo-detail-leave"
+                                        x-transition:leave-start="pos-promo-detail-leave-start"
+                                        x-transition:leave-end="pos-promo-detail-leave-end"
+                                        class="border-t border-green-200 px-2 pb-2">
+                                        <div class="space-y-2 pt-2">
+                                            <template x-if="getPromotionDetailItems().length > 0">
+                                                <div>
+                                                    <p class="mb-1.5 text-[11px] font-semibold text-green-700">Chi tiết khuyến mãi</p>
+                                                    <template x-for="promo in getPromotionDetailItems()" :key="'desktop_float_detail_' + promo.id">
+                                                        <div class="flex items-start justify-between gap-2 border-b border-green-100 py-1 last:border-b-0">
+                                                            <span class="min-w-0 flex-1 text-xs font-medium text-green-800" x-text="promo.name"></span>
+                                                            <template x-if="promo.calculated_result?.discount_amount > 0">
+                                                                <span class="flex-shrink-0 text-xs font-medium text-green-600">-<span x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+
+                                            <template x-if="getPromotionDetailGifts().length > 0">
+                                                <div :class="getPromotionDetailItems().length > 0 ? 'border-t border-green-200 pt-2' : ''">
+                                                    <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
+                                                    <template x-for="gift in getPromotionDetailGifts()" :key="'desktop_float_gift_' + gift.promoId + '_' + (gift.productId || 'choice')">
+                                                        <div class="mb-1.5 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                                            <template x-if="gift.needsChoice">
+                                                                <div>
+                                                                    <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
+                                                                    <div class="mt-1 flex flex-wrap gap-1">
+                                                                        <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                                            <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-purple-200 bg-white hover:bg-purple-100 transition-colors">
+                                                                                <span x-text="opt.product_name || opt.sku"></span>
+                                                                                <span class="ml-1 text-purple-500">x<span x-text="opt.qty"></span></span>
+                                                                            </button>
+                                                                        </template>
+                                                                    </div>
+                                                                    <p class="mt-1 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                                                </div>
+                                                            </template>
+
+                                                            <template x-if="!gift.needsChoice">
+                                                                <div>
+                                                                    <div class="min-w-0">
+                                                                        <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700"
+                                                                            style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                            x-text="gift.productName"></p>
+                                                                        <p class="mb-0.5 text-[10px] text-purple-600">SL: <span class="font-bold" x-text="gift.quantity"></span> - <span class="text-green-600">Miễn phí</span></p>
+                                                                        <p class="text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                                                    </div>
+                                                                    <div class="mt-1.5">
+                                                                        <template x-if="checkIfGiftHasTracking(gift)">
+                                                                            <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity ? 'border-green-300 bg-green-100 text-green-700' : 'border-purple-300 bg-white text-purple-700'" class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-purple-100 transition-colors">
+                                                                                <span>Chọn Mã</span>
+                                                                                <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                            </button>
+                                                                        </template>
+                                                                        <template x-if="!checkIfGiftHasTracking(gift)">
+                                                                            <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
+                                                                        </template>
+                                                                    </div>
+                                                                    <template x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                                        <div class="mt-1.5 space-y-0.5">
+                                                                            <template x-for="(lot, idx) in getGiftProductLots(gift)" :key="(lot.barcode || lot) + '_' + idx">
+                                                                                <div class="flex items-center justify-between rounded border border-purple-100 bg-white px-1.5 py-0.5 text-[10px]">
+                                                                                    <span class="font-mono text-gray-600">
+                                                                                        <span x-text="lot.barcode || lot"></span>
+                                                                                        <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1 text-orange-500">- HSD: <span x-text="lot.exp_date"></span></span>
+                                                                                    </span>
+                                                                                    <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">×</button>
+                                                                                </div>
+                                                                            </template>
+                                                                        </div>
+                                                                    </template>
+                                                                </div>
+                                                            </template>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        <?php } ?>
+                        <div class="flex items-center justify-center gap-2 mt-3" x-show="totalProductPages() > 1">
                             <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage - 1)"
                                 :disabled="productPage === 1">«</button>
                             <span class="text-sm">Trang <span x-text="productPage"></span> / <span
@@ -546,7 +784,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
 
     <?php if (wp_is_mobile()) { ?>
-        <div class="cart-panel w-[420px] flex flex-col flex-shrink-0" :class="[
+        <div class="cart-panel w-96 flex flex-col flex-shrink-0" :class="[
                 isMobile ? 'fixed inset-x-0 bottom-0 z-40 rounded-t-2xl' : '',
                 mobileCartExpanded ? 'mobile-cart-expanded' : 'mobile-cart-collapsed'
             ]" :style="isMobile ? 'height: ' + cartPanelHeight + 'vh' : ''" x-ref="cartPanel"
@@ -791,99 +1029,116 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                         </svg>
                                     </div>
-                                    <input type="text"
-                                        class="w-full bg-gray-100 rounded-lg text-sm h-10 md:pl-10 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                        placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
+                                    <input type="text" x-ref="customerSearchInput"
+                                        class="w-full bg-gray-100 rounded-lg text-sm h-10 md:pl-10 pl-9 pr-10 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                        placeholder="Nhập SĐT để chọn khách thành viên..." x-model="customerSearch"
                                         x-on:input.debounce.300ms="searchCustomer()"
-                                        x-on:focus="showCustomerDropdown = customerResults.length > 0" />
+                                        x-on:focus="showCustomerDropdown = customerSearch.length >= 2 || customerResults.length > 0"
+                                        x-on:keydown.enter.prevent="handleCustomerSearchEnter()" />
                                     <div x-show="isSearchingCustomer"
                                         class="absolute right-3 top-1/2 transform -translate-y-1/2">
                                         <div class="spinner"></div>
                                     </div>
-                                    <button x-show="selectedCustomer" x-on:click="clearCustomer()"
-                                        class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                        </svg>
-                                    </button>
-
-                                    <!-- Customer Dropdown Results -->
-                                    <div x-show="showCustomerDropdown && customerResults.length > 0"
-                                        class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-60 overflow-y-auto">
-                                        <template x-for="customer in customerResults" :key="customer.id">
-                                            <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                                                :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
-                                                x-on:click="selectCustomer(customer)">
-                                                <div class="flex items-center justify-between">
-                                                    <p class="text-sm font-medium text-gray-800 mb-0"
-                                                        x-text="customer.name || 'Khách hàng'">
-                                                    </p>
-                                                    <span x-show="customer.order_count"
-                                                        class="text-[10px] bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded-full"
-                                                        x-text="customer.order_count + ' đơn'"></span>
-                                                </div>
-                                                <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
-                                                <p x-show="customer.last_purchase" class="text-[10px] text-gray-400 mb-0"
-                                                    x-text="'Mua gần nhất: ' + customer.last_purchase"></p>
-                                            </div>
-                                        </template>
-                                    </div>
-
-                                    <!-- No results message -->
-                                    <div x-show="showCustomerDropdown && customerResults.length === 0 && !isSearchingCustomer && customerSearch.length >= 2"
-                                        class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 p-3">
-                                        <p class="text-sm text-gray-500 text-center">Không tìm thấy khách hàng</p>
-                                    </div>
-                                </div>
-                                <button
-                                    class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
-                                    x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                                        stroke="currentColor">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                                    </svg>
-                                </button>
-                            </div>
-                            <!-- Selected Customer Display -->
-                            <div x-show="selectedCustomer"
-                                class="relative mt-2 p-2 pb-1 flex items-center justify-between border-t">
-                                <div class="pr-16">
-                                    <p class="text-sm font-medium mb-0">
-                                        <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
-                                        <span x-show="selectedCustomer?.phone" class=""> - <span
-                                                x-text="selectedCustomer?.phone"></span></span>
-                                    </p>
-                                    <p class="text-xs mb-0" x-show="selectedCustomer?.email || selectedCustomer?.address">
-                                        <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
-                                        <span x-show="selectedCustomer?.email && selectedCustomer?.address"> |
-                                        </span>
-                                        <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
-                                    </p>
-                                </div>
-                                <div class="absolute right-2 top-2 flex items-center gap-1">
-                                    <button x-on:click="editCustomer()" class="text-cyan-600 hover:text-cyan-800"
-                                        title="Sửa thông tin">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                        </svg>
-                                    </button>
-                                    <button x-on:click="clearCustomer()" class="text-red-500 hover:text-red-700"
-                                        title="Xóa khách hàng">
+                                    <button x-show="customerSearch.length > 0 || hasIdentifiedCustomer()"
+                                        x-on:click="clearCustomerSearch()"
+                                        class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                        title="Xóa tìm kiếm hoặc về khách lẻ">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                             viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                                 d="M6 18L18 6M6 6l12 12" />
                                         </svg>
                                     </button>
+
+                                    <!-- Customer Dropdown Results -->
+                                    <div x-show="showCustomerDropdown && customerSearch.length >= 2"
+                                        class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-72 overflow-y-auto">
+                                        <div class="sticky top-0 z-10 bg-white border-b border-gray-100 p-2">
+                                            <div class="flex gap-2">
+                                                <button type="button"
+                                                    class="flex-1 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                                    x-on:click="selectGuestCustomer()">Tiếp tục khách lẻ</button>
+                                                <button type="button"
+                                                    class="flex-1 rounded-lg bg-cyan-500 px-2.5 py-2 text-xs font-medium text-white hover:bg-cyan-600"
+                                                    x-on:click="openCustomerModalFromSearch()">+ Tạo khách</button>
+                                            </div>
+                                        </div>
+
+                                        <template x-if="customerResults.length > 0">
+                                            <div>
+                                                <template x-for="customer in customerResults" :key="customer.id">
+                                                    <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                                        :class="(!isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id) ? 'bg-blue-gray-50' : ''"
+                                                        x-on:click="selectCustomer(customer)">
+                                                        <div class="flex items-center justify-between gap-2">
+                                                            <p class="text-sm font-medium text-gray-800 mb-0"
+                                                                x-text="customer.name || 'Khách hàng'"></p>
+                                                            <span x-show="customer.order_count"
+                                                                class="text-[10px] bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded-full"
+                                                                x-text="customer.order_count + ' đơn'"></span>
+                                                        </div>
+                                                        <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
+                                                        <p x-show="customer.last_purchase"
+                                                            class="text-[10px] text-gray-400 mb-0"
+                                                            x-text="'Mua gần nhất: ' + customer.last_purchase"></p>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <div x-show="!isSearchingCustomer && customerResults.length === 0"
+                                            class="p-3 text-center">
+                                            <p class="text-sm text-gray-600 mb-1">Không tìm thấy khách phù hợp</p>
+                                            <p class="text-xs text-gray-400 mb-0">Có thể tiếp tục khách lẻ hoặc tạo khách mới từ thông tin đang nhập.</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <button
+                                    class="h-10 px-3 flex items-center gap-1.5 justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
+                                    x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                        stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                                    </svg>
+                                    <span class="text-sm font-medium">Khách</span>
+                                </button>
+                            </div>
+                            <!-- Selected Customer Display -->
+                            <div x-show="hasIdentifiedCustomer()"
+                                class="mt-2 rounded-xl border border-cyan-200 bg-cyan-50 p-3">
+                                <div class="flex items-start justify-between gap-3">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex flex-wrap items-center gap-2">
+                                            <span class="inline-flex items-center rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-700">Thành viên</span>
+                                            <span class="text-sm font-semibold text-gray-800"
+                                                x-text="selectedCustomer?.name || 'Khách hàng'"></span>
+                                            <span x-show="selectedCustomer?.phone"
+                                                class="text-xs text-gray-500" x-text="selectedCustomer?.phone"></span>
+                                        </div>
+                                        <p x-show="selectedCustomer?.email || selectedCustomer?.address"
+                                            class="mt-1 text-xs text-gray-500">
+                                            <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
+                                            <span x-show="selectedCustomer?.email && selectedCustomer?.address"> | </span>
+                                            <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
+                                        </p>
+                                    </div>
+
+                                    <div class="flex flex-wrap justify-end gap-2 flex-shrink-0">
+                                        <button type="button"
+                                            class="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-medium text-cyan-700 hover:bg-white"
+                                            x-on:click="focusCustomerSearch()">Đổi</button>
+                                        <button type="button"
+                                            class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-white"
+                                            x-on:click="editCustomer()">Sửa</button>
+                                        <button type="button"
+                                            class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-white"
+                                            x-on:click="selectGuestCustomer()">Về khách lẻ</button>
+                                    </div>
                                 </div>
                             </div>
                             <!-- Customer Points Display -->
-                            <div x-show="selectedCustomer && customerPoints > 0"
+                            <div x-show="hasIdentifiedCustomer() && customerPoints > 0"
                                 class="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded-lg">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-2">
@@ -1007,18 +1262,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 class="text-xs border border-gray-300 rounded px-1 py-1.5 w-24">
                                                 <option value="cash">Tiền mặt</option>
                                                 <option value="transfer">CK</option>
-                                                <option value="card">Thẻ</option>
-                                                <template x-for="gw in (wooGateways || [])" :key="gw.id">
-                                                    <option :value="gw.id" x-text="gw.name"></option>
-                                                </template>
-                                            </select>
-                                            <input type="text" :value="formatNumber(row.amount)"
-                                                @input="updateSplitAmount(idx, $event.target.value)"
-                                                class="flex-1 px-2 py-1.5 text-sm border border-gray-300 rounded text-right"
-                                                placeholder="Số tiền">
-                                            <button x-show="splitPayments.length > 2" @click="removeSplitRow(idx)"
                                                 class="text-red-400 hover:text-red-600 text-xs px-1">✕</button>
-                                        </div>
                                     </template>
                                     <div class="flex items-center justify-between">
                                         <button @click="addSplitRow()" class="text-[10px] text-cyan-600 hover:underline">+ Thêm</button>
@@ -1037,7 +1281,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 <div>
 
                                     <!-- Row 1: Existing payment methods -->
-                                    <div class="flex gap-2 mb-2">
+                                    <div class="flex gap-2 mb-0">
                                         <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
                                             :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                             class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Tiền
@@ -1099,128 +1343,169 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </div> -->
 
                         <!-- Applied Promotions -->
-                        <div x-show="appliedPromotions.length > 0"
-                            class="cart-content-section-inner p-2 mb-2 bg-green-50 rounded-lg border border-green-200">
-                            <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
-                            <template x-for="promo in appliedPromotions" :key="promo.id">
-                                <div
-                                    class="flex justify-between items-center text-sm py-1 border-b border-green-100 last:border-b-0">
-                                    <div class="flex items-center gap-1">
-                                        <span class="text-green-800 text-xs" x-text="promo.name"></span>
-                                        <span x-show="promo.appliedViaCoupon"
-                                            class="text-[10px] bg-green-200 text-green-700 px-1 rounded">Mã</span>
-                                        <!-- Badge cho loyalty points -->
-                                        <span x-show="promo.type === 'loyalty_points'"
-                                            class="text-[10px] bg-yellow-200 text-yellow-700 px-1 rounded">Điểm</span>
-                                    </div>
-                                    <div class="flex items-center gap-2">
-                                        <!-- Hiển thị điểm tích lũy cho loyalty_points -->
-                                        <template x-if="promo.type === 'loyalty_points'">
-                                            <span class="text-yellow-600 text-xs font-medium">+<span
-                                                    x-text="formatNumber(promo.calculated_result?.points_earned || 0)"></span>
-                                                điểm</span>
-                                        </template>
-                                        <!-- Hiển thị giảm giá cho các loại khác -->
-                                        <template
-                                            x-if="promo.type !== 'loyalty_points' && promo.calculated_result?.discount_amount > 0">
-                                            <span class="text-green-600 text-xs font-medium">-<span
-                                                    x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
-                                        </template>
-                                        <button x-show="canRemovePromotion(promo)" @click="removePromotion(promo.id)"
-                                            class="text-gray-400 hover:text-red-500 p-0.5" title="Xóa khuyến mãi">
-                                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M6 18L18 6M6 6l12 12" />
+                        <div x-show="appliedPromotions.length > 0" class="cart-content-section-inner p-2 mb-2">
+                            <div class="rounded-lg border border-green-200 bg-green-50">
+                                <button type="button" class="w-full p-2 text-left"
+                                    @click="togglePromotionDetails()">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center gap-2">
+                                                <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700">Ưu đãi</span>
+                                                <p class="text-xs font-medium text-green-800 mb-0" x-text="getPromotionSummaryHeadline()"></p>
+                                            </div>
+                                            <div class="mt-1 flex flex-wrap gap-1.5">
+                                                <span class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span x-text="appliedPromotions.length"></span> CTKM</span>
+                                                <span x-show="totalDiscount > 0" class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span x-text="formatPrice(totalDiscount)"></span></span>
+                                                <span x-show="getAppliedCouponCount() > 0" class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span x-text="getAppliedCouponCount()"></span> mã</span>
+                                                <span x-show="getTotalLoyaltyPoints() > 0" class="rounded-full border border-yellow-200 bg-white px-2 py-0.5 text-[10px] font-medium text-yellow-700">+<span x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
+                                                <span x-show="getTotalGiftQuantity() > 0" class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getTotalGiftQuantity()"></span> quà</span>
+                                                <span x-show="hasPromotionPendingActions()" class="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="getPromotionPendingActionCount()"></span> chặn thanh toán</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1 flex-shrink-0 text-green-700">
+                                            <span class="text-[11px] font-medium" x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform" :class="showPromotionDetails ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                             </svg>
-                                        </button>
+                                        </div>
                                     </div>
-                                </div>
-                            </template>
-                            <!-- Tổng điểm tích lũy -->
-                            <div x-show="getTotalLoyaltyPoints() > 0"
-                                class="mt-2 pt-2 border-t border-green-200 flex justify-between items-center">
-                                <span class="text-xs text-yellow-700 font-medium">Tổng điểm tích lũy:</span>
-                                <span class="text-yellow-600 text-sm font-bold">+<span
-                                        x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
-                            </div>
-                            <!-- Sản phẩm tặng -->
-                            <template x-if="getGiftProducts().length > 0">
-                                <div class="mt-2 pt-2 border-t border-green-200">
-                                    <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
-                                    <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
-                                        <div class="bg-purple-50 rounded-lg p-2 mb-1.5 border border-purple-100">
-                                            <!-- Trường hợp cần chọn quà (nhiều gift_options) -->
-                                            <template x-if="gift.needsChoice">
-                                                <div>
-                                                    <p class="text-[10px] text-orange-600 font-semibold mb-1">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
-                                                    <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                        <button @click="selectGiftOption(gift.promoId, idx)"
-                                                            class="w-full text-left text-[10px] px-2 py-1.5 mb-1 rounded border border-purple-200 hover:bg-purple-100 transition-colors">
-                                                            🎁 <span x-text="opt.product_name || opt.sku"></span>
-                                                            <span class="text-purple-500 ml-1">x<span x-text="opt.qty"></span></span>
-                                                        </button>
-                                                    </template>
-                                                    <p class="text-[10px] text-gray-500 mt-0.5" x-text="'(' + gift.promoName + ')'"></p>
-                                                </div>
-                                            </template>
-                                            <!-- Trường hợp quà đã xác định (single option hoặc đã chọn) -->
-                                            <template x-if="!gift.needsChoice">
-                                                <div>
-                                                    <div class="flex justify-between items-start">
-                                                        <div class="flex-1">
-                                                            <span class="text-purple-700 text-xs font-medium"
-                                                                x-text="gift.productName"></span>
-                                                            <p class="text-[10px] text-purple-600">
-                                                                SL: <span class="font-bold" x-text="gift.quantity"></span> -
-                                                                <span class="text-green-600">Miễn phí</span>
-                                                            </p>
-                                                            <p class="text-[10px] text-gray-500"
-                                                                x-text="'(' + gift.promoName + ')'"></p>
+                                </button>
+
+                                <div x-show="hasPromotionPendingActions()" class="border-t border-green-200 px-2 pb-2">
+                                    <template x-if="getPendingGiftChoices().length > 0">
+                                        <div class="space-y-1.5 pt-2">
+                                            <template x-for="gift in getPendingGiftChoices()" :key="'pending_choice_' + gift.promoId">
+                                                <div class="rounded-lg border border-amber-200 bg-amber-50 p-2 m-0">
+                                                    <div class="flex items-start justify-between gap-2">
+                                                        <div class="min-w-0 flex-1">
+                                                            <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chưa chọn quà</p>
+                                                            <p class="text-[10px] text-gray-600 mb-0" x-text="gift.promoName"></p>
                                                         </div>
-                                                        <!-- Lot Selection Button for Tracking Products -->
-                                                        <template x-if="checkIfGiftHasTracking(gift)">
-                                                            <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
-                                                                    ? 'bg-green-100 text-green-700 border-green-300' 
-                                                                    : 'bg-purple-100 text-purple-700 border-purple-300'"
-                                                                class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
-                                                                <span
-                                                                    x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
-                                                                Chọn Mã (<span
-                                                                    x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
+                                                        <span class="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="gift.times"></span>x</span>
+                                                    </div>
+                                                    <div class="mt-1.5 flex flex-wrap gap-1">
+                                                        <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                            <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-amber-200 bg-white hover:bg-amber-100 transition-colors">
+                                                                <span x-text="opt.product_name || opt.sku"></span>
+                                                                <span class="ml-1 text-amber-600">x<span x-text="opt.qty"></span></span>
                                                             </button>
                                                         </template>
-                                                        <!-- Auto badge for non-tracking products -->
-                                                        <template x-if="!checkIfGiftHasTracking(gift)">
-                                                            <span
-                                                                class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
-                                                                Auto</span>
-                                                        </template>
                                                     </div>
-                                                    <!-- Selected Lots Preview -->
-                                                    <template
-                                                        x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
-                                                        <div class="mt-1.5 space-y-0.5">
-                                                            <template x-for="(lot, idx) in getGiftProductLots(gift)"
-                                                                :key="(lot.barcode || lot) + '_' + idx">
-                                                                <div
-                                                                    class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
-                                                                    <span class="text-gray-600 font-mono">
-                                                                        <span x-text="lot.barcode || lot" class="mb-1"></span>
-                                                                        <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
-                                                                            HSD: <span x-text="lot.exp_date"></span></span>
-                                                                    </span>
-                                                                    <button @click="removeGiftLot(gift, lot)"
-                                                                        class="text-red-500 hover:text-red-700 ml-1">×</button>
-                                                                </div>
-                                                            </template>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
+
+                                    <template x-if="getIncompleteGiftLots().length > 0">
+                                        <div class="space-y-1.5 pt-2" :class="getPendingGiftChoices().length > 0 ? 'border-t border-green-200' : ''">
+                                            <template x-for="gift in getIncompleteGiftLots()" :key="'pending_lot_' + gift.promoId + '_' + gift.productId">
+                                                <div class="rounded-lg border border-purple-200 bg-purple-50 p-2">
+                                                    <div class="flex items-start justify-between gap-2">
+                                                        <div class="min-w-0 flex-1">
+                                                            <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4 text-purple-700"
+                                                                style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                x-text="gift.productName"></p>
+                                                            <p class="mb-0 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                         </div>
-                                                    </template>
+                                                        <span class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
+                                                    </div>
+                                                    <div class="mt-1.5">
+                                                        <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                            <span>Chọn Mã</span>
+                                                            <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                        </button>
+                                                    </div>
                                                 </div>
                                             </template>
                                         </div>
                                     </template>
                                 </div>
-                            </template>
+
+                                <div x-show="showPromotionDetails && (getPromotionDetailItems().length > 0 || getPromotionDetailGifts().length > 0)"
+                                    x-transition:enter="pos-promo-detail-enter"
+                                    x-transition:enter-start="pos-promo-detail-enter-start"
+                                    x-transition:enter-end="pos-promo-detail-enter-end"
+                                    x-transition:leave="pos-promo-detail-leave"
+                                    x-transition:leave-start="pos-promo-detail-leave-start"
+                                    x-transition:leave-end="pos-promo-detail-leave-end"
+                                    class="border-t border-green-200 px-2 pb-2">
+                                    <div class="max-h-52 space-y-2 overflow-y-auto pr-1 pt-2">
+                                        <template x-if="getPromotionDetailItems().length > 0">
+                                            <div>
+                                                <p class="mb-1.5 text-[11px] font-semibold text-green-700">Chi tiết khuyến mãi</p>
+                                                <template x-for="promo in getPromotionDetailItems()" :key="promo.id">
+                                                    <div class="flex items-start justify-between gap-2 border-b border-green-100 py-1 last:border-b-0">
+                                                        <span class="min-w-0 flex-1 text-xs font-medium text-green-800" x-text="promo.name"></span>
+                                                        <template x-if="promo.calculated_result?.discount_amount > 0">
+                                                            <span class="flex-shrink-0 text-xs font-medium text-green-600">-<span x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+
+                                        <template x-if="getPromotionDetailGifts().length > 0">
+                                            <div :class="getPromotionDetailItems().length > 0 ? 'border-t border-green-200 pt-2' : ''">
+                                                <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
+                                                <template x-for="gift in getPromotionDetailGifts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
+                                                    <div class="mb-1.5 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                                        <template x-if="gift.needsChoice">
+                                                            <div>
+                                                                <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
+                                                                <div class="mt-1 flex flex-wrap gap-1">
+                                                                    <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                                        <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-purple-200 bg-white hover:bg-purple-100 transition-colors">
+                                                                            <span x-text="opt.product_name || opt.sku"></span>
+                                                                            <span class="ml-1 text-purple-500">x<span x-text="opt.qty"></span></span>
+                                                                        </button>
+                                                                    </template>
+                                                                </div>
+                                                                <p class="mt-1 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                                            </div>
+                                                        </template>
+
+                                                        <template x-if="!gift.needsChoice">
+                                                            <div>
+                                                                <div class="min-w-0">
+                                                                    <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700"
+                                                                        style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                        x-text="gift.productName"></p>
+                                                                    <p class="mb-0.5 text-[10px] text-purple-600">SL: <span class="font-bold" x-text="gift.quantity"></span> - <span class="text-green-600">Miễn phí</span></p>
+                                                                    <p class="text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                                                </div>
+                                                                <div class="mt-1.5">
+                                                                    <template x-if="checkIfGiftHasTracking(gift)">
+                                                                        <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity ? 'border-green-300 bg-green-100 text-green-700' : 'border-purple-300 bg-white text-purple-700'" class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-purple-100 transition-colors">
+                                                                            <span>Chọn Mã</span>
+                                                                            <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                        </button>
+                                                                    </template>
+                                                                    <template x-if="!checkIfGiftHasTracking(gift)">
+                                                                        <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
+                                                                    </template>
+                                                                </div>
+                                                                <template x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                                    <div class="mt-1.5 space-y-0.5">
+                                                                        <template x-for="(lot, idx) in getGiftProductLots(gift)" :key="(lot.barcode || lot) + '_' + idx">
+                                                                            <div class="flex items-center justify-between rounded border border-purple-100 bg-white px-1.5 py-0.5 text-[10px]">
+                                                                                <span class="font-mono text-gray-600">
+                                                                                    <span x-text="lot.barcode || lot"></span>
+                                                                                    <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1 text-orange-500">- HSD: <span x-text="lot.exp_date"></span></span>
+                                                                                </span>
+                                                                                <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">×</button>
+                                                                            </div>
+                                                                        </template>
+                                                                    </div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </div>
+                            </div>
                         </div>
 
                         <!-- Loading Promotions -->
@@ -1268,9 +1553,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                             </svg>
                         </button>
                         <button x-on:click="submitOrder()" :disabled="!canSubmit()"
-                            :class="canSubmit() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
-                            class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
-                            THANH TOÁN
+                            :class="canSubmit() ? (hasIdentifiedCustomer() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-amber-500 hover:bg-amber-600') : 'bg-gray-300 cursor-not-allowed'"
+                            class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors"
+                            x-text="hasIdentifiedCustomer() ? 'THANH TOÁN' : 'Thanh toán Khách lẻ'">
                         </button>
                     </div>
                 </div>
@@ -1278,7 +1563,7 @@ $store_logo = get_option('tgs_shop_logo', '');
         </div>
         </div>
     <?php } else { ?>
-        <div class="cart-panel w-[420px] flex flex-col flex-shrink-0">
+        <div class="cart-panel w-96 flex flex-col flex-shrink-0">
 
             <!-- Mobile Collapse/Expand Button -->
             <button type="button"
@@ -1323,101 +1608,118 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                 </svg>
                             </div>
-                            <input type="text"
-                                class="w-full bg-gray-100 rounded-lg text-sm h-10 md:pl-11 pl-9 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                                placeholder="Tìm khách (tên hoặc SĐT)..." x-model="customerSearch"
+                            <input type="text" x-ref="customerSearchInput"
+                                class="w-full bg-gray-100 rounded-lg text-sm h-9 md:pl-10 pl-9 pr-9 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                                placeholder="Nhập SĐT để chọn khách thành viên..." x-model="customerSearch"
                                 x-on:input.debounce.300ms="searchCustomer()"
-                                x-on:focus="showCustomerDropdown = customerResults.length > 0" />
+                                x-on:focus="showCustomerDropdown = customerSearch.length >= 2 || customerResults.length > 0"
+                                x-on:keydown.enter.prevent="handleCustomerSearchEnter()" />
                             <div x-show="isSearchingCustomer" class="absolute right-3 top-1/2 transform -translate-y-1/2">
                                 <div class="spinner"></div>
                             </div>
-                            <button x-show="selectedCustomer" x-on:click="clearCustomer()"
-                                class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                    stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                </svg>
-                            </button>
-
-                            <!-- Customer Dropdown Results -->
-                            <div x-show="showCustomerDropdown && customerResults.length > 0"
-                                class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-60 overflow-y-auto">
-                                <template x-for="customer in customerResults" :key="customer.id">
-                                    <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
-                                        :class="selectedCustomer?.id === customer.id ? 'bg-blue-gray-50' : ''"
-                                        x-on:click="selectCustomer(customer)">
-                                        <div class="flex items-center justify-between">
-                                            <p class="text-sm font-medium text-gray-800 mb-0"
-                                                x-text="customer.name || 'Khách hàng'">
-                                            </p>
-                                            <span x-show="customer.order_count"
-                                                class="text-[10px] bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded-full"
-                                                x-text="customer.order_count + ' đơn'"></span>
-                                        </div>
-                                        <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
-                                        <p x-show="customer.last_purchase" class="text-[10px] text-gray-400 mb-0"
-                                            x-text="'Mua gần nhất: ' + customer.last_purchase"></p>
-                                    </div>
-                                </template>
-                            </div>
-
-                            <!-- No results message -->
-                            <div x-show="showCustomerDropdown && customerResults.length === 0 && !isSearchingCustomer && customerSearch.length >= 2"
-                                class="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 p-3">
-                                <p class="text-sm text-gray-500 text-center">Không tìm thấy khách hàng</p>
-                            </div>
-                        </div>
-                        <button
-                            class="w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
-                            x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
-                            </svg>
-                        </button>
-                    </div>
-                    <!-- Selected Customer Display -->
-                    <div x-show="selectedCustomer"
-                        class="relative mt-2 p-2 pb-1 flex items-center justify-between border-t">
-                        <div class="pr-16">
-                            <p class="text-sm font-medium mb-0">
-                                <span x-text="selectedCustomer?.name || 'Khách lẻ'"></span>
-                                <span x-show="selectedCustomer?.phone" class=""> - <span
-                                        x-text="selectedCustomer?.phone"></span></span>
-                            </p>
-                            <p class="text-xs mb-0" x-show="selectedCustomer?.email || selectedCustomer?.address">
-                                <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
-                                <span x-show="selectedCustomer?.email && selectedCustomer?.address"> | </span>
-                                <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
-                            </p>
-                        </div>
-                        <div class="absolute right-2 top-2 flex items-center gap-1">
-                            <button x-on:click="editCustomer()" class="text-cyan-600 hover:text-cyan-800"
-                                title="Sửa thông tin">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                    stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                                </svg>
-                            </button>
-                            <button x-on:click="clearCustomer()" class="text-red-500 hover:text-red-700"
-                                title="Xóa khách hàng">
+                            <button x-show="customerSearch.length > 0 || hasIdentifiedCustomer()"
+                                x-on:click="clearCustomerSearch()"
+                                class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                                title="Xóa tìm kiếm hoặc về khách lẻ">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                                     stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                         d="M6 18L18 6M6 6l12 12" />
                                 </svg>
                             </button>
+
+                            <!-- Customer Dropdown Results -->
+                            <div x-show="showCustomerDropdown && customerSearch.length >= 2"
+                                class="customer-dropdown absolute top-full left-0 right-0 mt-1 bg-white border border-gray-200 rounded-lg z-50 max-h-72 overflow-y-auto">
+                                <div class="sticky top-0 z-10 bg-white border-b border-gray-100 p-2">
+                                    <div class="flex gap-2">
+                                        <button type="button"
+                                            class="flex-1 rounded-lg border border-gray-200 px-2.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-50"
+                                            x-on:click="selectGuestCustomer()">Tiếp tục khách lẻ</button>
+                                        <button type="button"
+                                            class="flex-1 rounded-lg bg-cyan-500 px-2.5 py-2 text-xs font-medium text-white hover:bg-cyan-600"
+                                            x-on:click="openCustomerModalFromSearch()">+ Tạo khách</button>
+                                    </div>
+                                </div>
+
+                                <template x-if="customerResults.length > 0">
+                                    <div>
+                                        <template x-for="customer in customerResults" :key="customer.id">
+                                            <div class="px-3 py-2 hover:bg-cyan-50 cursor-pointer border-b border-gray-100 last:border-b-0"
+                                                :class="(!isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id) ? 'bg-blue-gray-50' : ''"
+                                                x-on:click="selectCustomer(customer)">
+                                                <div class="flex items-center justify-between gap-2">
+                                                    <p class="text-sm font-medium text-gray-800 mb-0"
+                                                        x-text="customer.name || 'Khách hàng'"></p>
+                                                    <span x-show="customer.order_count"
+                                                        class="text-[10px] bg-cyan-100 text-cyan-700 px-1.5 py-0.5 rounded-full"
+                                                        x-text="customer.order_count + ' đơn'"></span>
+                                                </div>
+                                                <p class="text-xs text-gray-500 mb-0" x-text="customer.phone"></p>
+                                                <p x-show="customer.last_purchase" class="text-[10px] text-gray-400 mb-0"
+                                                    x-text="'Mua gần nhất: ' + customer.last_purchase"></p>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <div x-show="!isSearchingCustomer && customerResults.length === 0"
+                                    class="p-3 text-center">
+                                    <p class="text-sm text-gray-600 mb-1">Không tìm thấy khách phù hợp</p>
+                                    <p class="text-xs text-gray-400 mb-0">Có thể tiếp tục khách lẻ hoặc tạo khách mới từ thông tin đang nhập.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <button
+                            class="h-9 px-2.5 flex items-center gap-1 justify-center bg-cyan-500 text-white rounded-lg hover:bg-cyan-600 transition-colors flex-shrink-0"
+                            x-on:click="openCustomerModal()" title="Thêm khách hàng mới">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z" />
+                            </svg>
+                            <span class="text-xs font-semibold">Khách</span>
+                        </button>
+                    </div>
+                    <!-- Selected Customer Display -->
+                    <div x-show="hasIdentifiedCustomer()"
+                        class="mt-2 rounded-xl border border-cyan-200 bg-cyan-50 p-2">
+                        <div class="flex items-center justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <span class="inline-flex items-center rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-cyan-700">Thành viên</span>
+                                    <span class="text-sm font-semibold text-gray-800"
+                                        x-text="selectedCustomer?.name || 'Khách hàng'"></span>
+                                    <span x-show="selectedCustomer?.phone"
+                                        class="text-xs text-gray-500" x-text="selectedCustomer?.phone"></span>
+                                </div>
+                                <p x-show="selectedCustomer?.email || selectedCustomer?.address"
+                                    class="mt-1 text-xs text-gray-500">
+                                    <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
+                                    <span x-show="selectedCustomer?.email && selectedCustomer?.address"> | </span>
+                                    <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
+                                </p>
+                                </div>
+
+                            <div class="flex flex-wrap justify-end gap-2 flex-shrink-0">
+                                <!-- <button type="button"
+                                    class="rounded-lg border border-cyan-200 px-2.5 py-1.5 text-[11px] font-medium text-cyan-700 hover:bg-white"
+                                    x-on:click="focusCustomerSearch()">Đổi</button> -->
+                                <button type="button"
+                                    class="rounded-lg border border-gray-200 px-2.5 py-1.5 text-[11px] font-medium text-gray-700 hover:bg-white"
+                                    x-on:click="editCustomer()">Sửa</button>
+                                <!-- <button type="button"
+                                    class="rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-medium text-red-600 hover:bg-white"
+                                    x-on:click="selectGuestCustomer()">Về khách lẻ</button> -->
+                            </div>
                         </div>
                     </div>
                     <!-- Customer Points Display -->
-                    <div x-show="selectedCustomer && customerPoints > 0"
+                    <div x-show="hasIdentifiedCustomer() && customerPoints > 0"
                         class="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded-lg">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2">
-                                <span class="text-yellow-600 text-lg">🎯</span>
+                                <span class="text-yellow-600 text-base">🎯</span>
                                 <div>
                                     <p class="text-xs text-yellow-700 font-medium mb-0">Điểm tích lũy</p>
                                     <p class="text-sm font-bold text-yellow-800 mb-0">
@@ -1426,7 +1728,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                 </div>
                             </div>
                             <button @click="openRewardsModal()"
-                                class="px-3 py-1.5 bg-yellow-500 text-white text-xs font-medium rounded-lg hover:bg-yellow-600 transition-colors">
+                                class="px-2.5 py-1 bg-yellow-500 text-white text-[11px] font-medium rounded-lg hover:bg-yellow-600 transition-colors">
                                 Đổi quà
                             </button>
                         </div>
@@ -1474,12 +1776,12 @@ $store_logo = get_option('tgs_shop_logo', '');
                     </div>
 
                     <!-- Cart Items List -->
-                    <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
+                    <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
                         <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
-                            <div class="bg-gray-50 rounded-lg p-2.5 border border-gray-200">
+                            <div class="bg-gray-50 rounded-lg p-2 border border-gray-200">
                                 <div class="flex items-start gap-2">
                                     <img :src="item.image"
-                                        class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0 mb-0" />
+                                        class="w-11 h-11 rounded-lg object-cover bg-white flex-shrink-0 mb-0" />
                                     <div class="flex-grow min-w-0">
                                         <div class="relative">
                                             <div>
@@ -1494,7 +1796,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <p class="text-xs text-gray-500 mb-0" x-show="item.barcodeMain">
                                                     Mã vạch nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
                                                 </p>
-                                                <div class="flex align-center items-center gap-2 mb-0">
+                                                <div class="flex align-center items-center gap-1.5 mb-0">
                                                     <p class="text-xs mb-0"
                                                         :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
                                                         Hiện có: <span x-text="item.stockQty" class="font-semibold"></span>
@@ -1507,9 +1809,9 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     </p>
                                                 </div>
                                             </div>
-                                            <div class="flex items-center gap-2 absolute top-0 right-0">
+                                            <div class="flex items-center gap-1.5 absolute top-0 right-0">
                                                 <button x-show="item.isTracking"
-                                                    class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1 py-2 text-xs font-medium transition-colors"
+                                                    class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1.5 py-1 text-[11px] font-medium transition-colors"
                                                     x-on:click="openLotModalFromCart(item)"
                                                     :disabled="item.lotBarcodes.length >= item.stockQty"
                                                     :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''">
@@ -1521,7 +1823,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                     <span>Thêm</span>
                                                 </button>
                                                 <button
-                                                    class="remove-item-btn w-6 h-6 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
+                                                    class="remove-item-btn w-5 h-5 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
                                                     x-on:click="removeFromCart(item)" title="Xóa sản phẩm">
                                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                                         viewBox="0 0 24 24" stroke="currentColor">
@@ -1537,21 +1839,21 @@ $store_logo = get_option('tgs_shop_logo', '');
 
                                 <!-- Controls for Non-Tracking Products (quantity +/-) -->
                                 <div x-show="!item.isTracking"
-                                    class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-1">
+                                    class="mt-1.5 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-1">
                                     <span class="text-xs text-gray-600">Số lượng:</span>
                                     <div class="flex items-center gap-2">
                                         <button
-                                            class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-xl"
+                                            class="qty-change-btn w-5 h-5 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-lg"
                                             x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
                                             −
                                         </button>
                                         <input type="number"
-                                            class="w-12 text-center font-semibold text-gray-800 text-lg border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                            class="w-9 text-center font-semibold text-gray-800 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                             :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
                                             x-on:change="setQtyNonTracking(item, $event.target.value)"
                                             x-on:keydown.enter="$event.target.blur()" />
                                         <button
-                                            class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-xl"
+                                            class="qty-change-btn w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-lg"
                                             x-on:click="addQtyNonTracking(item)"
                                             :disabled="item.lotBarcodes.length >= item.stockQty"
                                             :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
@@ -1610,7 +1912,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
 
             <!-- Payment Section -->
-            <div class=" payment-section p-2 pb-3 border-gray-100 z-10 bg-blue-gray-50">
+            <div class=" payment-section p-2 pb-2 border-gray-100 z-10 bg-blue-gray-50">
 
                 <!-- Order Note (Desktop) -->
                 <!-- <div class="cart-content-section-inner p-2">
@@ -1639,128 +1941,168 @@ $store_logo = get_option('tgs_shop_logo', '');
                 </div> -->
 
                 <!-- Applied Promotions -->
-                <div x-show="appliedPromotions.length > 0"
-                    class="cart-content-section-inner p-2 bg-green-50 rounded-lg border border-green-200 h-48" style="overflow-y: auto;">
-                    <p class="text-xs text-green-700 font-medium mb-2">Khuyến mãi đã áp dụng:</p>
-                    <template x-for="promo in appliedPromotions" :key="promo.id">
-                        <div
-                            class="flex justify-between items-center text-sm py-1 border-b border-green-100 last:border-b-0">
-                            <div class="flex items-center gap-1">
-                                <span class="text-green-800 text-xs" x-text="promo.name"></span>
-                                <span x-show="promo.appliedViaCoupon"
-                                    class="text-[10px] bg-green-200 text-green-700 px-1 rounded">Mã</span>
-                                <!-- Badge cho loyalty points -->
-                                <span x-show="promo.type === 'loyalty_points'"
-                                    class="text-[10px] bg-yellow-200 text-yellow-700 px-1 rounded">Điểm</span>
-                            </div>
-                            <div class="flex items-center gap-2">
-                                <!-- Hiển thị điểm tích lũy cho loyalty_points -->
-                                <template x-if="promo.type === 'loyalty_points'">
-                                    <span class="text-yellow-600 text-xs font-medium">+<span
-                                            x-text="formatNumber(promo.calculated_result?.points_earned || 0)"></span>
-                                        điểm</span>
-                                </template>
-                                <!-- Hiển thị giảm giá cho các loại khác -->
-                                <template
-                                    x-if="promo.type !== 'loyalty_points' && promo.calculated_result?.discount_amount > 0">
-                                    <span class="text-green-600 text-xs font-medium">-<span
-                                            x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
-                                </template>
-                                <button x-show="canRemovePromotion(promo)" @click="removePromotion(promo.id)"
-                                    class="text-gray-400 hover:text-red-500 p-0.5" title="Xóa khuyến mãi">
-                                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M6 18L18 6M6 6l12 12" />
+                <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0)" class="cart-content-section-inner p-2 mb-2">
+                    <div class="rounded-lg border border-green-200 bg-green-50">
+                        <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
+                            <div class="flex items-start justify-between gap-2">
+                                <div class="min-w-0 flex-1">
+                                    <div class="flex items-center gap-2">
+                                        <span class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700">Ưu đãi</span>
+                                        <p class="text-xs font-medium text-green-800 mb-0" x-text="getPromotionSummaryHeadline()"></p>
+                                    </div>
+                                    <div class="mt-1 flex flex-wrap gap-1.5">
+                                        <span class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span x-text="appliedPromotions.length"></span> CTKM</span>
+                                        <span x-show="totalDiscount > 0" class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span x-text="formatPrice(totalDiscount)"></span></span>
+                                        <span x-show="getAppliedCouponCount() > 0" class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span x-text="getAppliedCouponCount()"></span> mã</span>
+                                        <span x-show="getTotalLoyaltyPoints() > 0" class="rounded-full border border-yellow-200 bg-white px-2 py-0.5 text-[10px] font-medium text-yellow-700">+<span x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
+                                        <span x-show="getTotalGiftQuantity() > 0" class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getTotalGiftQuantity()"></span> quà</span>
+                                        <span x-show="hasPromotionPendingActions()" class="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="getPromotionPendingActionCount()"></span> chặn thanh toán</span>
+                                    </div>
+                                </div>
+                                <div class="flex items-center gap-1 flex-shrink-0 text-green-700">
+                                    <span class="text-[11px] font-medium" x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform" :class="showPromotionDetails ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
                                     </svg>
-                                </button>
+                                </div>
                             </div>
-                        </div>
-                    </template>
-                    <!-- Tổng điểm tích lũy -->
-                    <div x-show="getTotalLoyaltyPoints() > 0"
-                        class="mt-2 pt-2 border-t border-green-200 flex justify-between items-center">
-                        <span class="text-xs text-yellow-700 font-medium">Tổng điểm tích lũy:</span>
-                        <span class="text-yellow-600 text-sm font-bold">+<span
-                                x-text="formatNumber(getTotalLoyaltyPoints())"></span> điểm</span>
-                    </div>
-                    <!-- Sản phẩm tặng -->
-                    <template x-if="getGiftProducts().length > 0">
-                        <div class="mt-2 pt-2 border-t border-green-200">
-                            <p class="text-xs text-purple-700 font-medium mb-1">🎁 Quà tặng kèm:</p>
-                            <template x-for="gift in getGiftProducts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
-                                <div class="bg-purple-50 rounded-lg p-2 mb-1.5 border border-purple-100">
-                                    <!-- Cần chọn quà -->
-                                    <template x-if="gift.needsChoice">
-                                        <div>
-                                            <p class="text-[10px] text-orange-600 font-semibold mb-1">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
-                                            <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                <button @click="selectGiftOption(gift.promoId, idx)"
-                                                    class="w-full text-left text-[10px] px-2 py-1.5 mb-1 rounded border border-purple-200 hover:bg-purple-100 transition-colors">
-                                                    🎁 <span x-text="opt.product_name || opt.sku"></span>
-                                                    <span class="text-purple-500 ml-1">x<span x-text="opt.qty"></span></span>
-                                                </button>
-                                            </template>
-                                            <p class="text-[10px] text-gray-500 mt-0.5" x-text="'(' + gift.promoName + ')'"></p>
-                                        </div>
-                                    </template>
-                                    <!-- Quà đã xác định -->
-                                    <template x-if="!gift.needsChoice">
-                                        <div>
-                                            <div class="flex justify-between items-start">
-                                                <div class="flex-1">
-                                                    <span class="text-purple-700 text-xs font-medium"
-                                                        x-text="gift.productName"></span>
-                                                    <p class="text-[10px] text-purple-600">
-                                                        SL: <span class="font-bold" x-text="gift.quantity"></span> -
-                                                        <span class="text-green-600">Miễn phí</span>
-                                                    </p>
-                                                    <p class="text-[10px] text-gray-500"
-                                                        x-text="'(' + gift.promoName + ')'"></p>
+                        </button>
+
+                        <div x-show="hasPromotionPendingActions()" class="border-t border-green-200 px-2 pb-2">
+                            <template x-if="getPendingGiftChoices().length > 0">
+                                <div class="space-y-1.5 pt-2">
+                                    <template x-for="gift in getPendingGiftChoices()" :key="'pending_choice_' + gift.promoId">
+                                        <div class="rounded-lg border border-amber-200 bg-amber-50 p-2 m-0">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="min-w-0 flex-1">
+                                                    <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chưa chọn quà</p>
+                                                    <p class="text-[10px] text-gray-600 mb-0" x-text="gift.promoName"></p>
                                                 </div>
-                                                <!-- Lot Selection Button for Tracking Products -->
-                                                <template x-if="checkIfGiftHasTracking(gift)">
-                                                    <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity 
-                                                            ? 'bg-green-100 text-green-700 border-green-300' 
-                                                            : 'bg-purple-100 text-purple-700 border-purple-300'"
-                                                        class="text-[10px] px-2 py-1 rounded border hover:opacity-80 transition-opacity whitespace-nowrap">
-                                                        <span
-                                                            x-show="getGiftProductLots(gift).length >= gift.quantity">✓</span>
-                                                        Chọn Mã (<span
-                                                            x-text="getGiftProductLots(gift).length + '/' + gift.quantity"></span>)
+                                                <span class="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="gift.times"></span>x</span>
+                                            </div>
+                                            <div class="mt-1.5 flex flex-wrap gap-1">
+                                                <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                    <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-amber-200 bg-white hover:bg-amber-100 transition-colors">
+                                                        <span x-text="opt.product_name || opt.sku"></span>
+                                                        <span class="ml-1 text-amber-600">x<span x-text="opt.qty"></span></span>
                                                     </button>
                                                 </template>
-                                                <!-- Auto badge for non-tracking products -->
-                                                <template x-if="!checkIfGiftHasTracking(gift)">
-                                                    <span
-                                                        class="text-[10px] bg-green-100 text-green-700 px-2 py-1 rounded border border-green-200">✓
-                                                        Auto</span>
-                                                </template>
                                             </div>
-                                            <!-- Selected Lots Preview -->
-                                            <template
-                                                x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
-                                                <div class="mt-1.5 space-y-0.5">
-                                                    <template x-for="(lot, idx) in getGiftProductLots(gift)"
-                                                        :key="(lot.barcode || lot) + '_' + idx">
-                                                        <div
-                                                            class="flex items-center justify-between bg-white rounded px-1.5 py-0.5 text-[10px] border border-purple-100">
-                                                            <span class="text-gray-600 font-mono">
-                                                                <span x-text="lot.barcode || lot" class="mb-1"></span>
-                                                                <span x-show="hasDisplayValue(lot.exp_date)" class="text-orange-500 ml-1">-
-                                                                    HSD: <span x-text="lot.exp_date"></span></span>
-                                                            </span>
-                                                            <button @click="removeGiftLot(gift, lot)"
-                                                                class="text-red-500 hover:text-red-700 ml-1">×</button>
-                                                        </div>
-                                                    </template>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+
+                            <template x-if="getIncompleteGiftLots().length > 0">
+                                <div class="space-y-1.5 pt-2" :class="getPendingGiftChoices().length > 0 ? 'border-t border-green-200' : ''">
+                                    <template x-for="gift in getIncompleteGiftLots()" :key="'pending_lot_' + gift.promoId + '_' + gift.productId">
+                                        <div class="rounded-lg border border-purple-200 bg-purple-50 p-2">
+                                            <div class="flex items-start justify-between gap-2">
+                                                <div class="min-w-0 flex-1">
+                                                    <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4 text-purple-700"
+                                                        style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                        x-text="gift.productName"></p>
+                                                    <p class="mb-0 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                 </div>
-                                            </template>
+                                                <span class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
+                                            </div>
+                                            <div class="mt-1.5">
+                                                <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                    <span>Chọn Mã</span>
+                                                    <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                </button>
+                                            </div>
                                         </div>
                                     </template>
                                 </div>
                             </template>
                         </div>
-                    </template>
+
+                        <div x-show="showPromotionDetails && (getPromotionDetailItems().length > 0 || getPromotionDetailGifts().length > 0)"
+                            x-transition:enter="pos-promo-detail-enter"
+                            x-transition:enter-start="pos-promo-detail-enter-start"
+                            x-transition:enter-end="pos-promo-detail-enter-end"
+                            x-transition:leave="pos-promo-detail-leave"
+                            x-transition:leave-start="pos-promo-detail-leave-start"
+                            x-transition:leave-end="pos-promo-detail-leave-end"
+                            class="border-t border-green-200 px-2 pb-2">
+                            <div class="max-h-52 space-y-2 overflow-y-auto pr-1 pt-2">
+                                <template x-if="getPromotionDetailItems().length > 0">
+                                    <div>
+                                        <p class="mb-1.5 text-[11px] font-semibold text-green-700">Chi tiết khuyến mãi</p>
+                                        <template x-for="promo in getPromotionDetailItems()" :key="promo.id">
+                                            <div class="flex items-start justify-between gap-2 border-b border-green-100 py-1 last:border-b-0">
+                                                <span class="min-w-0 flex-1 text-xs font-medium text-green-800" x-text="promo.name"></span>
+                                                <template x-if="promo.calculated_result?.discount_amount > 0">
+                                                    <span class="flex-shrink-0 text-xs font-medium text-green-600">-<span x-text="formatPrice(promo.calculated_result?.discount_amount || 0)"></span></span>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <template x-if="getPromotionDetailGifts().length > 0">
+                                    <div :class="getPromotionDetailItems().length > 0 ? 'border-t border-green-200 pt-2' : ''">
+                                        <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
+                                        <template x-for="gift in getPromotionDetailGifts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
+                                            <div class="mb-1.5 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                                <template x-if="gift.needsChoice">
+                                                    <div>
+                                                        <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
+                                                        <div class="mt-1 flex flex-wrap gap-1">
+                                                            <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
+                                                                <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-purple-200 bg-white hover:bg-purple-100 transition-colors">
+                                                                    <span x-text="opt.product_name || opt.sku"></span>
+                                                                    <span class="ml-1 text-purple-500">x<span x-text="opt.qty"></span></span>
+                                                                </button>
+                                                            </template>
+                                                        </div>
+                                                        <p class="mt-1 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                                    </div>
+                                                </template>
+
+                                                <template x-if="!gift.needsChoice">
+                                                    <div>
+                                                        <div class="min-w-0">
+                                                            <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700"
+                                                                style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                x-text="gift.productName"></p>
+                                                            <p class="mb-0.5 text-[10px] text-purple-600">SL: <span class="font-bold" x-text="gift.quantity"></span> - <span class="text-green-600">Miễn phí</span></p>
+                                                            <p class="text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
+                                                        </div>
+                                                        <div class="mt-1.5">
+                                                            <template x-if="checkIfGiftHasTracking(gift)">
+                                                                <button @click="openGiftLotModal(gift)" :class="getGiftProductLots(gift).length >= gift.quantity ? 'border-green-300 bg-green-100 text-green-700' : 'border-purple-300 bg-white text-purple-700'" class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-purple-100 transition-colors">
+                                                                    <span>Chọn Mã</span>
+                                                                    <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                </button>
+                                                            </template>
+                                                            <template x-if="!checkIfGiftHasTracking(gift)">
+                                                                <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
+                                                            </template>
+                                                        </div>
+                                                        <template x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                            <div class="mt-1.5 space-y-0.5">
+                                                                <template x-for="(lot, idx) in getGiftProductLots(gift)" :key="(lot.barcode || lot) + '_' + idx">
+                                                                    <div class="flex items-center justify-between rounded border border-purple-100 bg-white px-1.5 py-0.5 text-[10px]">
+                                                                        <span class="font-mono text-gray-600">
+                                                                            <span x-text="lot.barcode || lot"></span>
+                                                                            <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1 text-orange-500">- HSD: <span x-text="lot.exp_date"></span></span>
+                                                                        </span>
+                                                                        <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">×</button>
+                                                                    </div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
                 </div>
 
                 <!-- Loading Promotions -->
@@ -1772,8 +2114,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                 </div>
 
                 <!-- Payment Method -->
-                <div class="cart-content-section-inner cart-payment-block p-2">
-                    <div class="flex items-center justify-between mb-2">
+                <div class="cart-content-section-inner cart-payment-block p-2 mb-0">
+                    <div class="flex items-center justify-between mb-1">
                         <p class="text-xs text-gray-500 mb-0">Phương thức thanh toán</p>
                         <button @click="toggleSplitPayment()"
                             :class="isSplitPayment ? 'text-cyan-600 font-medium' : 'text-gray-400'"
@@ -1821,7 +2163,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <div>
 
                             <!-- Row 1: Existing payment methods -->
-                            <div class="flex gap-2 mb-2">
+                            <div class="flex gap-2 mb-0">
                                 <button x-on:click="paymentMethod = 'cash'; selectedGateway = null"
                                     :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                     class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Tiền
@@ -1844,11 +2186,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         <template x-for="gateway in wooGateways" :key="gateway.id">
                                             <button x-on:click="selectWooGateway(gateway)"
                                                 :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                                class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                                        class="payment-method-woo flex flex-col items-center justify-center py-2 px-2 rounded-lg text-xs border transition-colors hover:border-cyan-400"
                                                 :title="gateway.title">
                                                 <!-- Icon -->
                                                 <template x-if="gateway.icon">
-                                                    <img :src="gateway.icon" :alt="gateway.name" class="h-10 mb-2 object-contain" />
+                                                            <img :src="gateway.icon" :alt="gateway.name" class="h-8 mb-1.5 object-contain" />
                                                 </template>
                                                 <!-- Name -->
                                                 <span class="text-[10px] leading-tight text-center"
@@ -1878,7 +2220,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <span class="font-medium text-green-600">-<span
                                 x-text="formatPrice(totalDiscount)"></span></span>
                     </div>
-                    <div class="flex justify-between text-lg font-bold pt-1 border-t border-gray-200">
+                    <div class="flex justify-between text-base font-semibold pt-1 border-t border-gray-200">
                         <span>Tổng thanh toán</span>
                         <span class="text-cyan-600" x-text="formatPrice(getTotalWithTax())"></span>
                     </div>
@@ -1888,18 +2230,18 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <!-- Action Buttons -->
                 <div class="flex gap-2 cart-payment-section p-2">
                     <button x-on:click="clearCart()"
-                        class="cart-clear-btn w-10 h-10 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
+                        class="cart-clear-btn w-9 h-9 flex items-center justify-center bg-red-100 text-red-600 rounded-xl hover:bg-red-200 transition-colors"
                         title="Xóa giỏ hàng">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                         </svg>
                     </button>
                     <button x-on:click="submitOrder()" :disabled="!canSubmit()"
-                        :class="canSubmit() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
-                        class="cart-submit-btn flex-grow h-10 rounded-xl text-white font-bold text-sm transition-colors">
-                        THANH TOÁN
+                        :class="canSubmit() ? (hasIdentifiedCustomer() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-cyan-500 hover:bg-cyan-600') : 'bg-gray-300 cursor-not-allowed'"
+                        class="cart-submit-btn flex-grow h-9 rounded-xl text-white font-semibold text-sm transition-colors"
+                        x-text="hasIdentifiedCustomer() ? 'THANH TOÁN' : 'Thanh toán Khách lẻ'">
                     </button>
                 </div>
             </div>
@@ -1984,9 +2326,13 @@ $store_logo = get_option('tgs_shop_logo', '');
     <div x-show="showCustomerModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCustomerModal()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-auto">
-            <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-                <h2 class="text-lg font-bold text-gray-800"
-                    x-text="isEditingCustomer ? 'Sửa khách hàng' : 'Thêm khách hàng'"></h2>
+            <div class="sticky top-0 bg-white border-b p-3 flex items-center justify-between">
+                <div>
+                    <h2 class="text-lg font-bold text-gray-800"
+                        x-text="isEditingCustomer ? 'Sửa khách thành viên' : 'Thêm khách thành viên'"></h2>
+                    <p class="text-xs text-gray-500 mt-1 mb-0"
+                        x-text="isEditingCustomer ? 'Cập nhật hồ sơ khách đã chọn.' : 'Khách lẻ không cần mở form này. Chỉ dùng khi cần nhận diện khách thành viên.'"></p>
+                </div>
                 <button x-on:click="closeCustomerModal()" class="text-gray-400 hover:text-gray-600">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
@@ -1995,54 +2341,73 @@ $store_logo = get_option('tgs_shop_logo', '');
                     </svg>
                 </button>
             </div>
-            <div class="p-6">
-                <div class="grid grid-cols-2 gap-4">
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Tên khách hàng</label>
-                        <input type="text" x-model="newCustomer.name"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
-                    </div>
+            <div class="p-3 space-y-5">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Điện thoại <span
                                 class="text-red-500">*</span></label>
-                        <input type="text" x-model="newCustomer.phone" :disabled="isEditingCustomer" :class="[
+                        <input type="text" x-ref="customerPhoneInput" x-model="newCustomer.phone" :disabled="isEditingCustomer" :class="[
                                 isEditingCustomer ? 'bg-gray-100 cursor-not-allowed' : '',
                                 customerPhoneError ? 'border-red-500' : 'border-gray-300'
                             ]" x-on:input.debounce.500ms="validateCustomerPhone()"
-                            class="w-full border rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500"
-                            required />
-                        <!-- Phone validation message -->
-                        <div x-show="isValidatingPhone" class="mt-1 text-xs text-gray-500">
-                            Đang kiểm tra...
-                        </div>
-                        <div x-show="customerPhoneError" class="mt-1 text-xs text-red-600" x-text="customerPhoneError">
-                        </div>
+                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
+                        <div x-show="isValidatingPhone" class="mt-1 text-xs text-gray-500">Đang kiểm tra...</div>
+                        <div x-show="customerPhoneError" class="mt-1 text-xs text-red-600" x-text="customerPhoneError"></div>
                     </div>
-                    <div class="col-span-2">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-700 mb-1">Tên khách hàng <span
+                                class="text-red-500">*</span></label>
+                        <input type="text" x-ref="customerNameInput" x-model="newCustomer.name"
+                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
+                    </div>
+                </div>
+
+                <div x-show="existingCustomerMatch && !isEditingCustomer"
+                    class="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <p class="text-sm font-semibold text-amber-800">SĐT này đã có trong hệ thống.</p>
+                    <p class="text-xs text-amber-700 mt-1">
+                        <span x-text="existingCustomerMatch?.name || 'Khách hàng'"></span>
+                        <span x-show="existingCustomerMatch?.phone"> - <span x-text="existingCustomerMatch?.phone"></span></span>
+                    </p>
+                    <div class="mt-3 flex gap-2">
+                        <button type="button"
+                            class="rounded-lg bg-amber-500 px-3 py-2 text-xs font-medium text-white hover:bg-amber-600"
+                            x-on:click="selectExistingCustomerMatch()">Chọn khách này</button>
+                        <button type="button"
+                            class="rounded-lg border border-amber-300 px-3 py-2 text-xs font-medium text-amber-700 hover:bg-white"
+                            x-on:click="editExistingCustomerMatch()">Sửa thông tin</button>
+                    </div>
+                </div>
+
+                <div>
+                    <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-3">Thông tin thêm</p>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div class="md:col-span-2">
                         <label class="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
                         <input type="text" x-model="newCustomer.address"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
                         <input type="email" x-model="newCustomer.email"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                     <div>
                         <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
                         <input type="text" x-model="newCustomer.note"
-                            class="w-full border border-gray-300 rounded-lg px-3 py-3 text-sm focus:outline-none focus:border-cyan-500" />
+                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
                     </div>
                 </div>
+                </div>
             </div>
-            <div class="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex justify-end gap-3">
-                <button x-on:click="closeCustomerModal()"
-                    class="px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36">Bỏ
-                    qua</button>
+            <div class="sticky bottom-0 bg-gray-50 border-t p-3 flex justify-end gap-3">
+                <button x-on:click="closeCustomerModal()" x-text="isEditingCustomer ? 'Đóng' : 'Để khách lẻ'"
+                    class="px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36"></button>
                 <button x-on:click="saveCustomer()"
-                    :disabled="customerPhoneError || isValidatingPhone || (!isEditingCustomer && !newCustomer.phone)"
-                    :class="(customerPhoneError || isValidatingPhone || (!isEditingCustomer && !newCustomer.phone)) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
-                    class="px-7 py-3 rounded-lg text-sm font-medium text-white w-36">Lưu</button>
+                    :disabled="customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name"
+                    :class="(customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                    class="px-7 py-3 rounded-lg text-sm font-medium text-white w-36"
+                    x-text="isEditingCustomer ? 'Lưu cập nhật' : 'Lưu và chọn'"></button>
             </div>
         </div>
     </div>
@@ -2821,7 +3186,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <h2 class="text-lg font-bold text-yellow-800 mb-1">🎁 Đổi điểm lấy quà</h2>
                     <p class="text-sm text-yellow-700 mb-0">
                         Khách hàng: <span class="font-bold"
-                            x-text="selectedCustomer ? selectedCustomer.local_ledger_person_name : ''"></span>
+                            x-text="selectedCustomer ? (selectedCustomer.name || selectedCustomer.local_ledger_person_name || '') : ''"></span>
                         | Điểm khả dụng: <span class="font-bold text-yellow-900"
                             x-text="formatNumber(getRemainingPoints())"></span>
                     </p>
@@ -2983,7 +3348,7 @@ $store_logo = get_option('tgs_shop_logo', '');
     <!-- Lot Selection Modal -->
     <div x-show="showLotSelectionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showLotSelectionModal = false"></div>
-        <div class="relative bg-white rounded-2xl w-full max-h-[80vh] overflow-hidden flex flex-col">
+        <div class="relative bg-white rounded-2xl w-full max-h-[90vh] overflow-hidden flex flex-col">
             <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
                 <h2 class="text-lg font-bold text-gray-800 mb-0">Chọn sản phẩm</h2>
                 <button x-on:click="showLotSelectionModal = false"
@@ -3343,7 +3708,7 @@ $store_logo = get_option('tgs_shop_logo', '');
     <div x-show="showGiftLotModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showGiftLotModal = false"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-3xl overflow-hidden flex flex-col shadow-2xl"
-            style="max-height: 60vh;">
+            style="max-height: 85vh;">
 
             <!-- Header -->
             <div class="sticky top-0 bg-purple-50 border-b border-purple-200 px-6 py-4">

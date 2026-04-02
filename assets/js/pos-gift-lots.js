@@ -207,6 +207,10 @@ window.posGiftLotMethods = {
         this.showToast('success', `Đã chọn ${selectedQty} mã cho ${gift.productName}`);
         this.showGiftLotModal = false;
         this.selectedGiftForLotSelection = null;
+
+        if (typeof this.togglePromotionDetails === 'function') {
+            this.togglePromotionDetails(true);
+        }
     },
 
     /**

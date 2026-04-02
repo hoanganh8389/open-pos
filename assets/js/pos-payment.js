@@ -20,7 +20,6 @@ window.posPaymentMethods = {
     const tab = this.getCurrentTab();
     const total = this.getTotalWithTax();
     if (tab.cart.length === 0 || total <= 0) return false;
-    if (!this.selectedCustomer) return false;
 
     // Kiểm tra quà tặng tracking
     const gifts = this.getGiftProducts();
