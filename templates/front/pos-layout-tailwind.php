@@ -406,7 +406,14 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <!-- Danh mục & sản phẩm khi không nhập keyword -->
                     <div x-show="keyword.length === 0" class="cate-pc relative flex gap-2.5 h-full min-h-96">
                         <!-- Category list - Slide Navigation -->
-                        <div class="w-64 2xl:w-72 bg-white rounded-xl p-2.5 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col">
+                        <div class="w-64 2xl:w-72 bg-white rounded-xl p-2.5 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col"
+                            x-show="showCategoryCol"
+                            x-transition:enter="transition ease-out duration-300"
+                            x-transition:enter-start="opacity-0 -translate-x-4"
+                            x-transition:enter-end="opacity-100 translate-x-0"
+                            x-transition:leave="transition ease-in duration-200"
+                            x-transition:leave-start="opacity-100 translate-x-0"
+                            x-transition:leave-end="opacity-0 -translate-x-4">
                             <div class="flex items-center justify-between mb-2.5 gap-1.5">
                                 <h3 class="text-sm font-bold text-gray-800 mb-0 flex items-center gap-1.5">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-cyan-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -519,6 +526,16 @@ $store_logo = get_option('tgs_shop_logo', '');
                         <div class="flex-1 bg-white rounded-lg p-2.5 border border-gray-200 overflow-y-auto h-full">
                             <div class="flex items-center justify-between mb-1.5 gap-1.5">
                                 <div class="flex items-center gap-1.5 flex-1 min-w-0">
+                                    <button
+                                        x-on:click="showCategoryCol = !showCategoryCol"
+                                        class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border transition-all duration-200 flex-shrink-0"
+                                        :class="showCategoryCol ? 'bg-cyan-50 text-cyan-700 border-cyan-200 shadow-sm' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100 hover:text-gray-700'"
+                                        :title="showCategoryCol ? 'Ẩn danh mục' : 'Hiện danh mục'">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 transition-transform duration-200" :class="showCategoryCol ? 'rotate-0' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                        </svg>
+                                        <span x-text="showCategoryCol ? 'Ẩn danh mục' : 'Danh mục'"></span>
+                                    </button>
                                     <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
                                         x-text="getProductHeading()"
                                         :title="getProductHeading()">Sản phẩm</h3>
@@ -705,7 +722,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                                 <div :class="getPromotionDetailItems().length > 0 ? 'border-t border-green-200 pt-2' : ''">
                                                     <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
                                                     <template x-for="gift in getPromotionDetailGifts()" :key="'desktop_float_gift_' + gift.promoId + '_' + (gift.productId || 'choice')">
-                                                        <div class="mb-1.5 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                                        <div class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
                                                             <template x-if="gift.needsChoice">
                                                                 <div>
                                                                     <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
@@ -1448,7 +1465,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                             <div :class="getPromotionDetailItems().length > 0 ? 'border-t border-green-200 pt-2' : ''">
                                                 <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
                                                 <template x-for="gift in getPromotionDetailGifts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
-                                                    <div class="mb-1.5 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                                    <div class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
                                                         <template x-if="gift.needsChoice">
                                                             <div>
                                                                 <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
@@ -2045,7 +2062,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <div :class="getPromotionDetailItems().length > 0 ? 'border-t border-green-200 pt-2' : ''">
                                         <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
                                         <template x-for="gift in getPromotionDetailGifts()" :key="gift.promoId + '_' + (gift.productId || 'choice')">
-                                            <div class="mb-1.5 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                            <div class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
                                                 <template x-if="gift.needsChoice">
                                                     <div>
                                                         <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
@@ -3898,6 +3915,10 @@ $store_logo = get_option('tgs_shop_logo', '');
         [x-cloak] {
             display: none !important;
         }
+
+        /* Category column slide animation fallback */
+        .-translate-x-4 { transform: translateX(-1rem); }
+        .translate-x-0 { transform: translateX(0); }
 
         .spinner {
             width: 16px;

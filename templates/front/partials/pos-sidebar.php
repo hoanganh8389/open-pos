@@ -20,51 +20,58 @@ if (!function_exists('tgs_pos_render_sidebar')) {
         ];
 
         // Alpine.js attributes for pos-layout-tailwind.php
-        $containerStyle = $useAlpine ? ':style="{ backgroundColor: themeColor }"' : 'style="background-color: var(--pos-accent);"';
+        $containerStyle = 'style="background-color: white; border-right: 1px solid rgba(0,0,0,0.08);"';
         $containerClass = $useAlpine ? ':class="isMobile ? (isMobileMenuOpen ? \'open\' : \'\') : \'\'"' : '';
 ?>
-        <div class="flex flex-col w-16 bg-cyan-600 py-4 flex-shrink-0 sidebar-panel"
+        <div class="flex flex-col w-48 bg-white py-4 flex-shrink-0 sidebar-panel"
             <?php echo $containerStyle; ?>
             <?php echo $containerClass; ?>>
-            <!-- Logo -->
-            <div class="flex items-center justify-center h-12 w-12 mx-auto bg-white text-cyan-600 rounded-xl mb-6">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                        d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z" />
-                </svg>
+            <!-- Site Title -->
+            <div class="flex items-center justify-center px-3 mb-6 min-h-[3rem]">
+                <span class="text-lg font-bold text-center leading-tight truncate" style="color: var(--pos-accent);">
+                    <?php echo esc_html(get_bloginfo('name')); ?>
+                </span>
             </div>
 
             <!-- Menu Items -->
-            <nav class="flex-1 flex flex-col items-center space-y-2">
+            <nav class="flex-1 flex flex-col items-stretch space-y-1 px-2">
                 <?php foreach ($links as $key => $link):
-                    $activeClass = $key === $active ? 'border-white/40' : 'border-white/20';
+                    $isActive = $key === $active;
+                    $activeStyle = $isActive
+                        ? 'background-color: color-mix(in srgb, var(--pos-accent) 12%, transparent); border-color: color-mix(in srgb, var(--pos-accent) 40%, transparent);'
+                        : 'border-color: transparent;';
                     $alpineClick = !empty($link['alpine_click']) && $useAlpine
                         ? 'x-on:click.prevent="' . esc_attr($link['alpine_click']) . '"'
                         : (!empty($link['alpine_click']) ? 'onclick="event.preventDefault();window.tgsToggleMiniDashboard&&window.tgsToggleMiniDashboard();"' : '');
                 ?>
                     <a href="<?php echo esc_url($link['slug'] === '#' ? '#' : home_url($link['slug'])); ?>"
                         <?php echo $alpineClick; ?>
-                        class="w-12 h-12 flex items-center justify-center text-white bg-white/10 rounded-xl border <?php echo esc_attr($activeClass); ?>"
+                        class="flex items-center gap-1 px-3 py-2 rounded-xl transition-colors hover:opacity-80"
+                        style="color: var(--pos-accent); <?php echo esc_attr($activeStyle); ?>"
                         title="<?php echo esc_attr($link['title']); ?>">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <?php echo $link['icon']; ?>
                         </svg>
+                        <span class="text-sm font-medium truncate"><?php echo esc_html($link['title']); ?></span>
                     </a>
                 <?php endforeach; ?>
             </nav>
 
             <!-- Logout Button -->
-            <div class="flex flex-col items-center">
+            <div class="px-2 mt-2">
                 <a href="<?php echo wp_logout_url(home_url()); ?>"
-                    class="w-12 h-12 flex items-center justify-center text-cyan-200 hover:bg-cyan-500 rounded-xl transition-colors"
+                    class="flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:opacity-80"
+                    style="color: var(--pos-accent); border: 1px solid transparent;"
+                    onmouseover="this.style.backgroundColor='color-mix(in srgb, var(--pos-accent) 8%, transparent)'"
+                    onmouseout="this.style.backgroundColor='transparent'"
                     title="Đăng xuất">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
                     </svg>
+                    <span class="text-xs font-medium">Đăng xuất</span>
                 </a>
             </div>
         </div>

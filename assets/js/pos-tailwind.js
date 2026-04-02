@@ -101,6 +101,7 @@ function initPosApp() {
     productPageSize: 24,
     allProductsLoaded: false,
     showCategoryModal: false,
+    showCategoryCol: false,
 
     // Multi-tab orders
     orderTabs: [],
