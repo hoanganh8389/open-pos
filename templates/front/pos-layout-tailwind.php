@@ -50,7 +50,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
     <!-- PWA Manifest -->
     <link rel="manifest" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'manifest.json'); ?>">
-    <meta name="theme-color" content="#0891b2">
+    <meta name="theme-color" content="#F5A623">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -92,25 +92,26 @@ $store_logo = get_option('tgs_shop_logo', '');
     </script>
 
     <!-- POS Module Scripts (load before main app) -->
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-keyboard.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-notes.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-split-payment.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-barcode.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-category.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-cart.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-promotion.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>"></script>
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>"></script>
+    <?php $pos_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'); ?>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-keyboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-notes.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-split-payment.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-barcode.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-category.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-cart.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-promotion.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <!-- POS App Script (main - must load after modules) -->
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <style>
         :root {
-            --pos-accent: #0891b2;
+            --pos-accent: #F5A623;
         }
 
         .bg-cyan-500,
@@ -876,7 +877,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                             <!-- Cart Items List -->
                             <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
                                 <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
-                                    <div class="bg-gray-50 rounded-lg p-2.5 border border-gray-200">
+                                    <div class="bg-gray-50 rounded-lg p-2.5 border"
+                                        :class="flashedProductId === item.productId ? 'pos-cart-flash' : 'border-gray-200'">
                                         <div class="flex items-start gap-2">
                                             <img :src="item.image"
                                                 class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
@@ -1795,7 +1797,8 @@ $store_logo = get_option('tgs_shop_logo', '');
                     <!-- Cart Items List -->
                     <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
                         <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
-                            <div class="bg-gray-50 rounded-lg p-2 border border-gray-200">
+                            <div class="bg-gray-50 rounded-lg p-2 border"
+                                :class="flashedProductId === item.productId ? 'pos-cart-flash' : 'border-gray-200'">
                                 <div class="flex items-start gap-2">
                                     <img :src="item.image"
                                         class="w-11 h-11 rounded-lg object-cover bg-white flex-shrink-0 mb-0" />
@@ -3071,7 +3074,7 @@ $store_logo = get_option('tgs_shop_logo', '');
         }
 
         #barcode-reader button {
-            background: #0891b2 !important;
+            background: #F5A623 !important;
             color: white !important;
             border: none !important;
             border-radius: 4px !important;
@@ -3924,7 +3927,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             width: 16px;
             height: 16px;
             border: 2px solid #e5e7eb;
-            border-top-color: #06b6d4;
+            border-top-color: #F5A623;
             border-radius: 50%;
             animation: spin 0.6s linear infinite;
         }
@@ -3933,6 +3936,15 @@ $store_logo = get_option('tgs_shop_logo', '');
             to {
                 transform: rotate(360deg);
             }
+        }
+
+        @keyframes pos-cart-flash-anim {
+            0%   { background-color: color-mix(in srgb, var(--pos-accent) 28%, transparent); border-color: var(--pos-accent); }
+            50%  { background-color: color-mix(in srgb, var(--pos-accent) 14%, transparent); border-color: color-mix(in srgb, var(--pos-accent) 60%, #e5e7eb); }
+            100% { background-color: #f9fafb; border-color: #e5e7eb; }
+        }
+        .pos-cart-flash {
+            animation: pos-cart-flash-anim 1.4s ease-out forwards;
         }
     </style>
 

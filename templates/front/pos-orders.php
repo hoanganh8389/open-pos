@@ -24,7 +24,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
             </button>
-            <h1 class="text-xl font-bold pos-accent mb-0">Đơn POS gần đây</h1>
+            <h1 class="text-xl font-bold pos-accent mb-0">Lịch sử đơn hàng gần đây</h1>
         </div>
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về
             POS</a>
@@ -113,7 +113,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         width: 20px;
         height: 20px;
         border: 2px solid #e5e7eb;
-        border-top-color: #06b6d4;
+        border-top-color: #F5A623;
         border-radius: 50%;
         animation: spin 0.6s linear infinite;
     }

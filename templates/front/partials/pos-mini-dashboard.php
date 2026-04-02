@@ -94,7 +94,7 @@ if (!defined('ABSPATH')) exit;
         <!-- Body -->
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
             <div x-show="loading" class="flex items-center justify-center py-8">
-                <div style="width:16px;height:16px;border:2px solid #e5e7eb;border-top-color:#06b6d4;border-radius:50%;animation:spin 0.6s linear infinite"></div>
+                <div style="width:16px;height:16px;border:2px solid #e5e7eb;border-top-color:#F5A623;border-radius:50%;animation:spin 0.6s linear infinite"></div>
             </div>
             <template x-if="!loading">
                 <div class="space-y-3">

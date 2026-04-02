@@ -29,7 +29,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
             <style>
                 :root {
-                    --pos-accent: #0891b2;
+                    --pos-accent: #F5A623;
                 }
 
                 .pos-accent {
@@ -58,7 +58,7 @@ if (!function_exists('tgs_pos_layout_header')) {
         <body class="bg-blue-gray-50">
             <script>
                 (function () {
-                    const c = localStorage.getItem('tgs_pos_theme_color') || '#0891b2';
+                    const c = localStorage.getItem('tgs_pos_theme_color') || '#F5A623';
                     document.documentElement.style.setProperty('--pos-accent', c);
                 })();
             </script>

@@ -205,15 +205,7 @@ window.posBarcodeMethods = {
         );
 
         this.addToCartWithLot(productObj, p.lot_barcode, lotDetail);
-        this.showToast(
-          "success",
-          "Da them vao gio: " +
-            p.lot_barcode +
-            (productObj.variantSummary &&
-            productObj.variantSummary !== "Khong co bien the"
-              ? " | " + productObj.variantSummary
-              : ""),
-        );
+        this.showCartFlash(p.tgs_product_id);
 
         this.barcodeBuffer = "";
         this.isBarcodeScan = false;
@@ -224,7 +216,7 @@ window.posBarcodeMethods = {
 
       const errorCode = data?.data?.error_code || "";
       if (errorCode && errorCode !== "lot_not_found") {
-        this.showToast("warning", data?.data?.message || "Ma khong hop le");
+        this.showToast("warning", data?.data?.message || "Mã không hợp lệ");
         this.barcodeBuffer = "";
         this.isBarcodeScan = false;
         this.keyword = "";

@@ -62,28 +62,16 @@ tgs_pos_layout_header('POS Settings', 'settings');
         </div>
 
         <div>
-            <h3 class="font-semibold text-gray-800 mb-2">Website cửa hàng</h3>
-            <input type="text" id="store-website"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: www.thegioisua.com"
-                value="<?php echo esc_attr(get_option('tgs_shop_website', 'www.thegioisua.com')); ?>">
-        </div>
-
-        <div>
             <h3 class="font-semibold text-gray-800 mb-2">Giờ mở cửa</h3>
             <input type="text" id="store-hours"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
                 placeholder="VD: 8h - 22h" value="<?php echo esc_attr(get_option('tgs_shop_hours', '8h - 22h')); ?>">
         </div>
 
-        <div>
-            <h3 class="font-semibold text-gray-800 mb-2">URL Logo</h3>
-            <p class="text-sm text-gray-500 mb-2">Để trống để sử dụng logo mặc định</p>
-            <input type="text" id="store-logo"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="https://example.com/logo.png"
-                value="<?php echo esc_attr(get_option('tgs_shop_logo', TMDPOS_PLUGIN_URL . 'assets/images/logo.webp')); ?>">
-        </div>
+        <input type="hidden" id="store-website"
+            value="<?php echo esc_attr(get_option('tgs_shop_website', 'www.thegioisua.com')); ?>">
+        <input type="hidden" id="store-logo"
+            value="<?php echo esc_attr(get_option('tgs_shop_logo', TMDPOS_PLUGIN_URL . 'assets/images/logo.webp')); ?>">
     </div>
 
     <!-- Category Filter Settings Section -->
@@ -174,7 +162,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     .toggle-track.active {
-        background-color: #0891b2 !important;
+        background-color: #F5A623 !important;
     }
 
     .toggle-track .dot {
@@ -402,7 +390,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     function loadSettings() {
-        const color = localStorage.getItem('tgs_pos_theme_color') || '#0891b2';
+        const color = localStorage.getItem('tgs_pos_theme_color') || '#F5A623';
         const camera = localStorage.getItem('tgs_pos_camera_enabled');
         colorInput.value = color;
         // Default to true if not set

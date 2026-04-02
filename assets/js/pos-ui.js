@@ -235,6 +235,16 @@ window.posUiMethods = {
     }
   },
 
+  // === CART FLASH ===
+
+  showCartFlash(productId) {
+    if (this._flashTimer) clearTimeout(this._flashTimer);
+    this.flashedProductId = productId;
+    this._flashTimer = setTimeout(() => {
+      this.flashedProductId = null;
+    }, 900);
+  },
+
   // === CONFIRM MODAL ===
 
   showConfirm(title, message, callback) {

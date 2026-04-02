@@ -16,7 +16,7 @@
         
         // Fallback: Create simple toast
         var toastId = 'pos-toast-' + Date.now();
-        var bgColor = type === 'error' ? '#dc2626' : type === 'warning' ? '#f59e0b' : type === 'success' ? '#16a34a' : '#0891b2';
+        var bgColor = type === 'error' ? '#dc2626' : type === 'warning' ? '#f59e0b' : type === 'success' ? '#16a34a' : '#F5A623';
         var toastHtml = '<div id="' + toastId + '" style="position: fixed; bottom: 20px; right: 20px; padding: 12px 24px; background: ' + bgColor + '; color: white; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15); z-index: 99999; font-size: 14px; max-width: 300px;">' + message + '</div>';
         $('body').append(toastHtml);
         setTimeout(function() {

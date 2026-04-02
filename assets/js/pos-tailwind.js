@@ -53,7 +53,7 @@ function initPosApp() {
     storeLogo: window.posTailwindConfig?.storeLogo || "",
     cashierName: window.posTailwindConfig?.cashierName || "",
     bankInfo: window.posTailwindConfig?.bankInfo || null,
-    themeColor: localStorage.getItem("tgs_pos_theme_color") || "#0891b2",
+    themeColor: localStorage.getItem("tgs_pos_theme_color") || "#F5A623",
     cameraEnabled:
       (localStorage.getItem("tgs_pos_camera_enabled") ?? "true") === "true",
     soundEnabled: true,
@@ -102,6 +102,8 @@ function initPosApp() {
     allProductsLoaded: false,
     showCategoryModal: false,
     showCategoryCol: false,
+    flashedProductId: null,
+    _flashTimer: null,
 
     // Multi-tab orders
     orderTabs: [],

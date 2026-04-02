@@ -134,7 +134,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         width: 20px;
         height: 20px;
         border: 2px solid #e5e7eb;
-        border-top-color: #06b6d4;
+        border-top-color: #F5A623;
         border-radius: 50%;
         animation: spin 0.6s linear infinite;
     }
