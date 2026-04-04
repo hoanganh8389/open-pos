@@ -35,6 +35,9 @@ class TGS_POS_Ajax_Order
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
 
+        // Xuất danh sách đơn POS theo bộ lọc hiện tại
+        add_action('wp_ajax_tgs_pos_export_orders', [__CLASS__, 'export_orders']);
+
         // Chi tiết đơn hàng
         add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
 
@@ -955,9 +958,139 @@ class TGS_POS_Ajax_Order
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
+        $page = max(1, intval($_REQUEST['page'] ?? 1));
+        $per_page = max(12, min(60, intval($_REQUEST['per_page'] ?? 18)));
+        $filters = self::get_list_order_filters_from_request();
+        $prepared_data = self::prepare_list_order_collection($filters);
+        $filtered_data = $prepared_data['items'];
+
+        $filtered_total = count($filtered_data);
+        $total_pages = max(1, (int) ceil($filtered_total / $per_page));
+        $page = min($page, $total_pages);
+        $offset = ($page - 1) * $per_page;
+        $paged_items = array_slice($filtered_data, $offset, $per_page);
+
+        $summary_total = array_reduce($filtered_data, static function ($sum, $order) {
+            return $sum + floatval($order['total'] ?? 0);
+        }, 0.0);
+        $summary_unprinted = count(array_filter($filtered_data, static function ($order) {
+            return intval($order['printed'] ?? 0) !== 1;
+        }));
+
+        wp_send_json_success([
+            'items' => $paged_items,
+            'summary' => [
+                'total_orders' => $filtered_total,
+                'total_revenue' => $summary_total,
+                'average_order_value' => $filtered_total > 0 ? ($summary_total / $filtered_total) : 0,
+                'unprinted_orders' => $summary_unprinted,
+            ],
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $per_page,
+                'total_items' => $filtered_total,
+                'total_pages' => $total_pages,
+                'has_prev' => $page > 1,
+                'has_next' => $page < $total_pages,
+            ],
+            'filter_options' => $prepared_data['filter_options'],
+        ]);
+    }
+
+    public static function export_orders()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        $format = sanitize_key($_REQUEST['format'] ?? 'csv');
+        if (!in_array($format, ['csv', 'excel'], true)) {
+            $format = 'csv';
+        }
+
+        $filters = self::get_list_order_filters_from_request();
+        $prepared_data = self::prepare_list_order_collection($filters);
+        $orders = $prepared_data['items'];
+        $filename = 'pos-orders-' . gmdate('Ymd-His', current_time('timestamp'));
+
+        if ($format === 'excel') {
+            self::stream_list_order_excel_export($orders, $filename . '.xls');
+        }
+
+        self::stream_list_order_csv_export($orders, $filename . '.csv');
+    }
+
+    private static function get_list_order_filters_from_request()
+    {
+        return [
+            'search' => sanitize_text_field(wp_unslash($_REQUEST['search'] ?? '')),
+            'printed' => sanitize_text_field(wp_unslash($_REQUEST['printed'] ?? 'all')),
+            'status' => sanitize_text_field(wp_unslash($_REQUEST['status'] ?? 'all')),
+            'date_filter' => sanitize_text_field(wp_unslash($_REQUEST['date_filter'] ?? 'all')),
+            'amount_filter' => sanitize_text_field(wp_unslash($_REQUEST['amount_filter'] ?? 'all')),
+            'item_count_filter' => sanitize_text_field(wp_unslash($_REQUEST['item_count_filter'] ?? 'all')),
+            'payment_filter' => sanitize_text_field(wp_unslash($_REQUEST['payment_filter'] ?? 'all')),
+            'promotion_filter' => sanitize_text_field(wp_unslash($_REQUEST['promotion_filter'] ?? 'all')),
+            'customer_filter' => sanitize_text_field(wp_unslash($_REQUEST['customer_filter'] ?? 'all')),
+            'cashier_filter' => sanitize_text_field(wp_unslash($_REQUEST['cashier_filter'] ?? 'all')),
+            'sort' => sanitize_text_field(wp_unslash($_REQUEST['sort'] ?? 'newest')),
+        ];
+    }
+
+    private static function get_list_order_status_map()
+    {
+        return [
+            (defined('TGS_LEDGER_STATUS_DRAFT') ? TGS_LEDGER_STATUS_DRAFT : 0) => 'Nháp',
+            (defined('TGS_LEDGER_STATUS_PENDING') ? TGS_LEDGER_STATUS_PENDING : 1) => 'Chờ duyệt',
+            (defined('TGS_LEDGER_STATUS_APPROVED') ? TGS_LEDGER_STATUS_APPROVED : 2) => 'Đã duyệt',
+            (defined('TGS_LEDGER_STATUS_REJECTED') ? TGS_LEDGER_STATUS_REJECTED : 3) => 'Từ chối',
+            (defined('TGS_LEDGER_STATUS_COMPLETED') ? TGS_LEDGER_STATUS_COMPLETED : 4) => 'Hoàn tất',
+        ];
+    }
+
+    private static function prepare_list_order_collection($filters)
+    {
+        $rows = self::get_list_order_rows($filters);
+        $status_map = self::get_list_order_status_map();
+        $data = [];
+
+        foreach ($rows as $row) {
+            $data[] = self::format_list_order_row($row, $status_map);
+        }
+
+        $customer_options = [];
+        $cashier_options = [];
+        foreach ($data as $item) {
+            if (!empty($item['customer_name']) && $item['customer_name'] !== 'Khách lẻ') {
+                $customer_options[$item['customer_name']] = $item['customer_name'];
+            }
+            if (!empty($item['cashier_name'])) {
+                $cashier_options[$item['cashier_name']] = $item['cashier_name'];
+            }
+        }
+
+        $filtered_data = array_values(array_filter($data, function ($order) use ($filters) {
+            return self::matches_list_order_filters($order, $filters);
+        }));
+
+        self::sort_list_orders_data($filtered_data, $filters['sort']);
+
+        return [
+            'items' => $filtered_data,
+            'filter_options' => [
+                'customers' => array_values($customer_options),
+                'cashiers' => array_values($cashier_options),
+            ],
+        ];
+    }
+
+    private static function get_list_order_rows($filters)
+    {
         global $wpdb;
+
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $users_table = $wpdb->users;
+        $item_table_li = $wpdb->prefix . 'local_ledger_item';
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
             wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
@@ -968,53 +1101,603 @@ class TGS_POS_Ajax_Order
 
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+        $status_map = self::get_list_order_status_map();
+        $status_to_code = array_flip($status_map);
 
-        $item_table_li = $wpdb->prefix . 'local_ledger_item';
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
-                    m.local_ledger_meta_value,
-                    (SELECT COALESCE(SUM(li.quantity), 0) FROM $item_table_li li WHERE li.local_ledger_id = l.local_ledger_id AND (li.is_deleted = 0 OR li.is_deleted IS NULL)) AS item_count
-             FROM $ledger_table l
-             LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
-             WHERE l.local_ledger_type = %d
-               AND l.local_ledger_source = %d
-             ORDER BY l.local_ledger_id DESC
-             LIMIT 200",
-            $type_sale_order,
-            $source_pos
-        ), ARRAY_A);
-
-        $status_map = [
-            (defined('TGS_LEDGER_STATUS_DRAFT') ? TGS_LEDGER_STATUS_DRAFT : 0) => 'Nháp',
-            (defined('TGS_LEDGER_STATUS_PENDING') ? TGS_LEDGER_STATUS_PENDING : 1) => 'Chờ duyệt',
-            (defined('TGS_LEDGER_STATUS_APPROVED') ? TGS_LEDGER_STATUS_APPROVED : 2) => 'Đã duyệt',
-            (defined('TGS_LEDGER_STATUS_REJECTED') ? TGS_LEDGER_STATUS_REJECTED : 3) => 'Từ chối',
-            (defined('TGS_LEDGER_STATUS_COMPLETED') ? TGS_LEDGER_STATUS_COMPLETED : 4) => 'Hoàn tất',
+        $where = [
+            'l.local_ledger_type = %d',
+            'l.local_ledger_source = %d',
+            '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
         ];
+        $params = [$type_sale_order, $source_pos];
 
-        $data = [];
-        foreach ($rows as $row) {
-            $status = intval($row['local_ledger_status']);
-            $printed = false;
-            if (!empty($row['local_ledger_meta_value'])) {
-                $meta = json_decode($row['local_ledger_meta_value'], true);
-                if (is_array($meta) && !empty($meta['pos_printed'])) {
-                    $printed = true;
-                }
-            }
-            $data[] = [
-                'id' => intval($row['local_ledger_id']),
-                'code' => $row['local_ledger_code'],
-                'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
-                'total' => floatval($row['local_ledger_total_amount']),
-                'item_count' => intval($row['item_count']),
-                'created_at' => $row['created_at'],
-                'updated_at' => $row['updated_at'],
-                'printed' => $printed ? 1 : 0,
+        if (($filters['printed'] ?? 'all') === 'printed') {
+            $where[] = "m.local_ledger_meta_value LIKE %s";
+            $params[] = '%"pos_printed":1%';
+        } elseif (($filters['printed'] ?? 'all') === 'unprinted') {
+            $where[] = "(m.local_ledger_meta_value IS NULL OR m.local_ledger_meta_value NOT LIKE %s)";
+            $params[] = '%"pos_printed":1%';
+        }
+
+        $status_filter = (string) ($filters['status'] ?? 'all');
+        if ($status_filter !== '' && $status_filter !== 'all' && isset($status_to_code[$status_filter])) {
+            $where[] = 'l.local_ledger_status = %d';
+            $params[] = intval($status_to_code[$status_filter]);
+        }
+
+        $date_range = self::get_list_order_date_range($filters['date_filter'] ?? 'all');
+        if (!empty($date_range['start'])) {
+            $where[] = 'l.created_at >= %s';
+            $params[] = $date_range['start'];
+        }
+        if (!empty($date_range['end'])) {
+            $where[] = 'l.created_at < %s';
+            $params[] = $date_range['end'];
+        }
+
+        $customer_filter = (string) ($filters['customer_filter'] ?? 'all');
+        if ($customer_filter === '__guest__') {
+            $where[] = '(p.user_wp_id IS NULL OR p.user_wp_id = 0)';
+        } elseif ($customer_filter === '__member__') {
+            $where[] = '(p.user_wp_id IS NOT NULL AND p.user_wp_id > 0)';
+        } elseif ($customer_filter !== '' && $customer_filter !== 'all') {
+            $where[] = 'p.local_ledger_person_name = %s';
+            $params[] = $customer_filter;
+        }
+
+        $cashier_filter = (string) ($filters['cashier_filter'] ?? 'all');
+        if ($cashier_filter !== '' && $cashier_filter !== 'all') {
+            $where[] = "COALESCE(NULLIF(cashier_user.display_name, ''), cashier_user.user_login, '') = %s";
+            $params[] = $cashier_filter;
+        }
+
+        $search = trim((string) ($filters['search'] ?? ''));
+        if ($search !== '') {
+            $like = '%' . $wpdb->esc_like($search) . '%';
+            $where[] = "(
+                l.local_ledger_code LIKE %s
+                OR l.local_ledger_note LIKE %s
+                OR p.local_ledger_person_name LIKE %s
+                OR p.local_ledger_person_phone LIKE %s
+                OR customer_user.user_login LIKE %s
+                OR cashier_user.display_name LIKE %s
+                OR cashier_user.user_login LIKE %s
+            )";
+            array_push($params, $like, $like, $like, $like, $like, $like, $like);
+        }
+
+        $order_by = self::get_list_order_sql_order_by($filters['sort'] ?? 'newest');
+        $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
+                       l.local_ledger_note, l.user_id,
+                       p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
+                       customer_user.user_login AS customer_user_login,
+                       cashier_user.display_name AS cashier_display_name,
+                       cashier_user.user_login AS cashier_user_login,
+                       m.local_ledger_meta_value,
+                       (SELECT COALESCE(SUM(li.quantity), 0) FROM $item_table_li li WHERE li.local_ledger_id = l.local_ledger_id AND (li.is_deleted = 0 OR li.is_deleted IS NULL)) AS item_count
+                FROM $ledger_table l
+                LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
+                LEFT JOIN $users_table customer_user ON p.user_wp_id = customer_user.ID
+                LEFT JOIN $users_table cashier_user ON l.user_id = cashier_user.ID
+                LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY $order_by";
+
+        return $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+    }
+
+    private static function get_list_order_sql_order_by($sort)
+    {
+        if ($sort === 'oldest') {
+            return 'l.created_at ASC, l.local_ledger_id ASC';
+        }
+        if ($sort === 'total_desc') {
+            return 'l.local_ledger_total_amount DESC, l.local_ledger_id DESC';
+        }
+        if ($sort === 'total_asc') {
+            return 'l.local_ledger_total_amount ASC, l.local_ledger_id ASC';
+        }
+        if ($sort === 'items_desc') {
+            return 'item_count DESC, l.local_ledger_id DESC';
+        }
+
+        return 'l.created_at DESC, l.local_ledger_id DESC';
+    }
+
+    private static function get_list_order_date_range($filter)
+    {
+        $filter = trim((string) $filter);
+        if ($filter === '' || $filter === 'all') {
+            return ['start' => null, 'end' => null];
+        }
+
+        $now = current_time('timestamp');
+        $today_start = strtotime(date('Y-m-d 00:00:00', $now));
+        $tomorrow_start = $today_start + DAY_IN_SECONDS;
+
+        if ($filter === 'today') {
+            return [
+                'start' => date('Y-m-d H:i:s', $today_start),
+                'end' => date('Y-m-d H:i:s', $tomorrow_start),
             ];
         }
 
-        wp_send_json_success($data);
+        if ($filter === 'yesterday') {
+            return [
+                'start' => date('Y-m-d H:i:s', $today_start - DAY_IN_SECONDS),
+                'end' => date('Y-m-d H:i:s', $today_start),
+            ];
+        }
+
+        if ($filter === '7days') {
+            return [
+                'start' => date('Y-m-d H:i:s', $today_start - (6 * DAY_IN_SECONDS)),
+                'end' => date('Y-m-d H:i:s', $tomorrow_start),
+            ];
+        }
+
+        if ($filter === 'month') {
+            $month_start = strtotime(date('Y-m-01 00:00:00', $now));
+            $next_month_start = strtotime('+1 month', $month_start);
+
+            return [
+                'start' => date('Y-m-d H:i:s', $month_start),
+                'end' => date('Y-m-d H:i:s', $next_month_start),
+            ];
+        }
+
+        return ['start' => null, 'end' => null];
+    }
+
+    private static function format_list_order_row($row, $status_map)
+    {
+        $status = intval($row['local_ledger_status']);
+        $printed = false;
+        $discount = 0;
+        $points_used = 0;
+        $loyalty_points_earned = 0;
+        $payment_method = 'cash';
+        $payment_method_label = self::get_payment_method_label($payment_method);
+        $payment_receipts = [];
+        $applied_promotions = [];
+        $selected_rewards = [];
+        $issued_vouchers = [];
+
+        if (!empty($row['local_ledger_meta_value'])) {
+            $meta = json_decode($row['local_ledger_meta_value'], true);
+            if (is_array($meta)) {
+                if (!empty($meta['pos_printed'])) {
+                    $printed = true;
+                }
+
+                $discount = floatval($meta['discount'] ?? 0);
+                $points_used = intval($meta['points_used'] ?? 0);
+                $applied_promotions = is_array($meta['applied_promotions'] ?? null)
+                    ? $meta['applied_promotions']
+                    : [];
+                $selected_rewards = is_array($meta['selected_rewards'] ?? null)
+                    ? $meta['selected_rewards']
+                    : [];
+                $issued_vouchers = is_array($meta['issued_vouchers'] ?? null)
+                    ? $meta['issued_vouchers']
+                    : [];
+                $payment_method = sanitize_text_field($meta['payment_method'] ?? 'cash');
+                $payment_method_label = self::get_payment_method_label($payment_method);
+
+                if (!empty($meta['payment_receipts']) && is_array($meta['payment_receipts'])) {
+                    foreach ($meta['payment_receipts'] as $receipt) {
+                        $receipt_method = sanitize_text_field($receipt['method'] ?? 'cash');
+                        $receipt_note = sanitize_text_field($receipt['note'] ?? '');
+                        $payment_receipts[] = [
+                            'method' => $receipt_method,
+                            'label' => self::get_payment_method_label($receipt_method, $receipt_note),
+                            'amount' => floatval($receipt['amount'] ?? 0),
+                        ];
+                    }
+                }
+
+                $loyalty_points_earned = intval($meta['points_earned'] ?? 0);
+                if ($loyalty_points_earned <= 0 && !empty($applied_promotions)) {
+                    foreach ($applied_promotions as $promo) {
+                        if (($promo['type'] ?? '') === 'loyalty_points') {
+                            $loyalty_points_earned += intval(
+                                $promo['points_earned']
+                                    ?? ($promo['calculated_result']['points_earned'] ?? 0)
+                            );
+                        }
+                    }
+                }
+            }
+        }
+
+        if (!empty($row['local_ledger_note']) && strpos($row['local_ledger_note'], 'KM:') !== false) {
+            if (preg_match('/\|\s*KM:\s*(.+)$/u', $row['local_ledger_note'], $matches)) {
+                $promo_names = array_filter(array_map('trim', preg_split('/\s*,\s*/u', $matches[1])));
+                foreach ($promo_names as $index => $promo_name) {
+                    if ($promo_name === '') {
+                        continue;
+                    }
+
+                    $normalized_name = mb_strtolower(trim((string) $promo_name));
+                    $exists = false;
+                    foreach ($applied_promotions as $promo) {
+                        $current_name = mb_strtolower(trim((string) ($promo['name'] ?? '')));
+                        if ($current_name === $normalized_name) {
+                            $exists = true;
+                            break;
+                        }
+                    }
+
+                    if (!$exists) {
+                        $applied_promotions[] = [
+                            'id' => 'note_promo_' . $index,
+                            'name' => $promo_name,
+                            'source' => 'sale_note',
+                        ];
+                    }
+                }
+            }
+        }
+
+        $promotion_names = array_values(array_filter(array_map(static function ($promo) {
+            return trim((string) ($promo['name'] ?? ''));
+        }, $applied_promotions)));
+
+        if (count($payment_receipts) > 1) {
+            $payment_method = 'split';
+            $payment_method_label = 'Hỗn hợp';
+        }
+
+        $customer_name = sanitize_text_field($row['local_ledger_person_name'] ?? '');
+        if ($customer_name === '') {
+            $customer_name = 'Khách lẻ';
+        }
+
+        $cashier_name = sanitize_text_field($row['cashier_display_name'] ?? '');
+        if ($cashier_name === '') {
+            $cashier_name = sanitize_text_field($row['cashier_user_login'] ?? '');
+        }
+
+        return [
+            'id' => intval($row['local_ledger_id']),
+            'code' => $row['local_ledger_code'],
+            'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
+            'total' => floatval($row['local_ledger_total_amount']),
+            'item_count' => intval($row['item_count']),
+            'created_at' => $row['created_at'],
+            'updated_at' => $row['updated_at'],
+            'printed' => $printed ? 1 : 0,
+            'customer_name' => $customer_name,
+            'customer_phone' => sanitize_text_field($row['local_ledger_person_phone'] ?? ''),
+            'user_login' => sanitize_text_field($row['customer_user_login'] ?? ''),
+            'customer_type' => !empty($row['user_wp_id']) ? 'member' : 'guest',
+            'cashier_name' => $cashier_name,
+            'payment_method' => $payment_method,
+            'payment_method_label' => $payment_method_label,
+            'discount' => $discount,
+            'points_used' => $points_used,
+            'loyalty_points_earned' => $loyalty_points_earned,
+            'has_promotions' => !empty($promotion_names) ? 1 : 0,
+            'promotions_count' => count($promotion_names),
+            'promotion_names' => $promotion_names,
+            'has_gifts' => (!empty($selected_rewards) || !empty($issued_vouchers)) ? 1 : 0,
+            'gift_count' => count($selected_rewards) + count($issued_vouchers),
+            'is_split_payment' => count($payment_receipts) > 1 ? 1 : 0,
+        ];
+    }
+
+    private static function get_list_order_export_rows($orders)
+    {
+        $rows = [[
+            'Mã đơn',
+            'Trạng thái',
+            'Đã in',
+            'Khách hàng',
+            'SĐT',
+            'User login',
+            'Thu ngân',
+            'Thanh toán',
+            'Tổng tiền',
+            'Giảm giá',
+            'Số món',
+            'Điểm đã dùng',
+            'Điểm tích lũy',
+            'Khuyến mãi',
+            'Có quà/voucher',
+            'Tạo lúc',
+            'Cập nhật',
+        ]];
+
+        foreach ($orders as $order) {
+            $rows[] = [
+                (string) ($order['code'] ?? ''),
+                (string) ($order['status'] ?? ''),
+                intval($order['printed'] ?? 0) === 1 ? 'Đã in' : 'Chưa in',
+                (string) ($order['customer_name'] ?? ''),
+                (string) ($order['customer_phone'] ?? ''),
+                (string) ($order['user_login'] ?? ''),
+                (string) ($order['cashier_name'] ?? ''),
+                (string) ($order['payment_method_label'] ?? ''),
+                (string) floatval($order['total'] ?? 0),
+                (string) floatval($order['discount'] ?? 0),
+                (string) intval($order['item_count'] ?? 0),
+                (string) intval($order['points_used'] ?? 0),
+                (string) intval($order['loyalty_points_earned'] ?? 0),
+                implode(', ', is_array($order['promotion_names'] ?? null) ? $order['promotion_names'] : []),
+                intval($order['has_gifts'] ?? 0) === 1 ? 'Có' : 'Không',
+                (string) ($order['created_at'] ?? ''),
+                (string) ($order['updated_at'] ?? ''),
+            ];
+        }
+
+        return $rows;
+    }
+
+    private static function stream_list_order_csv_export($orders, $filename)
+    {
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+
+        nocache_headers();
+        header('Content-Type: text/csv; charset=utf-8');
+        header('Content-Disposition: attachment; filename=' . $filename);
+
+        $output = fopen('php://output', 'w');
+        fwrite($output, "\xEF\xBB\xBF");
+        foreach (self::get_list_order_export_rows($orders) as $row) {
+            fputcsv($output, $row);
+        }
+        fclose($output);
+        exit;
+    }
+
+    private static function stream_list_order_excel_export($orders, $filename)
+    {
+        if (ob_get_length()) {
+            ob_end_clean();
+        }
+
+        nocache_headers();
+        header('Content-Type: application/vnd.ms-excel; charset=utf-8');
+        header('Content-Disposition: attachment; filename=' . $filename);
+
+        $rows = self::get_list_order_export_rows($orders);
+        echo '<html><head><meta charset="utf-8"></head><body><table border="1">';
+        foreach ($rows as $row_index => $row) {
+            echo '<tr>';
+            foreach ($row as $cell) {
+                $tag = $row_index === 0 ? 'th' : 'td';
+                echo '<' . $tag . '>' . esc_html((string) $cell) . '</' . $tag . '>';
+            }
+            echo '</tr>';
+        }
+        echo '</table></body></html>';
+        exit;
+    }
+
+    private static function matches_list_order_filters($order, $filters)
+    {
+        $printed_filter = $filters['printed'] ?? 'all';
+        if ($printed_filter === 'printed' && intval($order['printed'] ?? 0) !== 1) {
+            return false;
+        }
+        if ($printed_filter === 'unprinted' && intval($order['printed'] ?? 0) === 1) {
+            return false;
+        }
+
+        $status_filter = trim((string) ($filters['status'] ?? 'all'));
+        if ($status_filter !== '' && $status_filter !== 'all' && (string) ($order['status'] ?? '') !== $status_filter) {
+            return false;
+        }
+
+        if (!self::matches_list_order_date_filter($order['created_at'] ?? '', $filters['date_filter'] ?? 'all')) {
+            return false;
+        }
+
+        if (!self::matches_list_order_amount_filter(floatval($order['total'] ?? 0), $filters['amount_filter'] ?? 'all')) {
+            return false;
+        }
+
+        if (!self::matches_list_order_item_count_filter(intval($order['item_count'] ?? 0), $filters['item_count_filter'] ?? 'all')) {
+            return false;
+        }
+
+        if (!self::matches_list_order_payment_filter($order, $filters['payment_filter'] ?? 'all')) {
+            return false;
+        }
+
+        if (!self::matches_list_order_promotion_filter($order, $filters['promotion_filter'] ?? 'all')) {
+            return false;
+        }
+
+        if (!self::matches_list_order_customer_filter($order, $filters['customer_filter'] ?? 'all')) {
+            return false;
+        }
+
+        if (!self::matches_list_order_cashier_filter($order, $filters['cashier_filter'] ?? 'all')) {
+            return false;
+        }
+
+        $search = mb_strtolower(trim((string) ($filters['search'] ?? '')));
+        if ($search !== '') {
+            $promotion_names = is_array($order['promotion_names'] ?? null) ? implode(' ', $order['promotion_names']) : '';
+            $haystack = mb_strtolower(implode(' ', [
+                (string) ($order['code'] ?? ''),
+                (string) ($order['status'] ?? ''),
+                (string) ($order['customer_name'] ?? ''),
+                (string) ($order['customer_phone'] ?? ''),
+                (string) ($order['user_login'] ?? ''),
+                (string) ($order['cashier_name'] ?? ''),
+                (string) ($order['payment_method_label'] ?? ''),
+                $promotion_names,
+            ]));
+            if (mb_strpos($haystack, $search) === false) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static function matches_list_order_date_filter($created_at, $filter)
+    {
+        $filter = trim((string) $filter);
+        if ($filter === '' || $filter === 'all') {
+            return true;
+        }
+
+        $timestamp = strtotime((string) $created_at);
+        if (!$timestamp) {
+            return false;
+        }
+
+        $now = current_time('timestamp');
+        $today_start = strtotime(date('Y-m-d 00:00:00', $now));
+        $order_day = strtotime(date('Y-m-d 00:00:00', $timestamp));
+        $diff_days = (int) floor(($today_start - $order_day) / DAY_IN_SECONDS);
+
+        if ($filter === 'today') {
+            return $diff_days === 0;
+        }
+        if ($filter === 'yesterday') {
+            return $diff_days === 1;
+        }
+        if ($filter === '7days') {
+            return $diff_days >= 0 && $diff_days < 7;
+        }
+        if ($filter === 'month') {
+            return date('Y-m', $timestamp) === date('Y-m', $now);
+        }
+
+        return true;
+    }
+
+    private static function matches_list_order_amount_filter($total, $filter)
+    {
+        if ($filter === 'under_200') {
+            return $total < 200000;
+        }
+        if ($filter === '200_500') {
+            return $total >= 200000 && $total < 500000;
+        }
+        if ($filter === '500_1000') {
+            return $total >= 500000 && $total < 1000000;
+        }
+        if ($filter === 'above_1000') {
+            return $total >= 1000000;
+        }
+
+        return true;
+    }
+
+    private static function matches_list_order_item_count_filter($item_count, $filter)
+    {
+        if ($filter === 'single') {
+            return $item_count === 1;
+        }
+        if ($filter === 'few') {
+            return $item_count >= 2 && $item_count <= 5;
+        }
+        if ($filter === 'bulk') {
+            return $item_count > 5;
+        }
+
+        return true;
+    }
+
+    private static function normalize_list_order_payment_method($method)
+    {
+        $method = strtolower(trim((string) $method));
+        if ($method === 'split') {
+            return 'split';
+        }
+        if ($method === 'transfer' || $method === 'bank_transfer' || strpos($method, 'ttck_up_') === 0) {
+            return 'transfer';
+        }
+        if (in_array($method, ['cash', 'qr', 'card'], true)) {
+            return $method;
+        }
+
+        return $method ?: 'cash';
+    }
+
+    private static function matches_list_order_payment_filter($order, $filter)
+    {
+        if ($filter === '' || $filter === 'all') {
+            return true;
+        }
+
+        return self::normalize_list_order_payment_method($order['payment_method'] ?? 'cash') === $filter;
+    }
+
+    private static function matches_list_order_promotion_filter($order, $filter)
+    {
+        if ($filter === '' || $filter === 'all') {
+            return true;
+        }
+
+        if ($filter === 'with_promo') {
+            return intval($order['has_promotions'] ?? 0) === 1;
+        }
+        if ($filter === 'without_promo') {
+            return intval($order['has_promotions'] ?? 0) !== 1;
+        }
+        if ($filter === 'with_points') {
+            return intval($order['points_used'] ?? 0) > 0 || intval($order['loyalty_points_earned'] ?? 0) > 0;
+        }
+        if ($filter === 'with_gifts') {
+            return intval($order['has_gifts'] ?? 0) === 1;
+        }
+
+        return true;
+    }
+
+    private static function matches_list_order_customer_filter($order, $filter)
+    {
+        if ($filter === '' || $filter === 'all') {
+            return true;
+        }
+        if ($filter === '__guest__') {
+            return ($order['customer_type'] ?? 'guest') === 'guest';
+        }
+        if ($filter === '__member__') {
+            return ($order['customer_type'] ?? 'guest') === 'member';
+        }
+
+        return (string) ($order['customer_name'] ?? '') === $filter;
+    }
+
+    private static function matches_list_order_cashier_filter($order, $filter)
+    {
+        if ($filter === '' || $filter === 'all') {
+            return true;
+        }
+
+        return (string) ($order['cashier_name'] ?? '') === $filter;
+    }
+
+    private static function sort_list_orders_data(&$orders, $sort)
+    {
+        usort($orders, static function ($left, $right) use ($sort) {
+            $left_created = strtotime((string) ($left['created_at'] ?? '')) ?: 0;
+            $right_created = strtotime((string) ($right['created_at'] ?? '')) ?: 0;
+
+            if ($sort === 'oldest') {
+                return $left_created <=> $right_created;
+            }
+            if ($sort === 'total_desc') {
+                return floatval($right['total'] ?? 0) <=> floatval($left['total'] ?? 0);
+            }
+            if ($sort === 'total_asc') {
+                return floatval($left['total'] ?? 0) <=> floatval($right['total'] ?? 0);
+            }
+            if ($sort === 'items_desc') {
+                return intval($right['item_count'] ?? 0) <=> intval($left['item_count'] ?? 0);
+            }
+
+            return $right_created <=> $left_created;
+        });
     }
 
     /**
