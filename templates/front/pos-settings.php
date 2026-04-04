@@ -65,7 +65,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <h3 class="font-semibold text-gray-800 mb-2">Giờ mở cửa</h3>
             <input type="text" id="store-hours"
                 class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: 8h - 22h" value="<?php echo esc_attr(get_option('tgs_shop_hours', '8h - 22h')); ?>">
+                placeholder="VD: 7h - 21h30" value="<?php echo esc_attr(get_option('tgs_shop_hours', '7h - 21h30')); ?>">
         </div>
 
         <input type="hidden" id="store-website"

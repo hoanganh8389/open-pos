@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Template: POS Frontend - Sản phẩm sắp hết hạn
  * 
@@ -219,7 +220,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                 </select>
             </label>
             <button type="button"
-                class="pos-accent-bg text-white rounded-lg px-4 py-5 text-sm font-medium hover:opacity-90 transition w-full sm:w-auto"
+                class="pos-accent-bg text-white rounded-lg px-4 py-3 text-sm font-medium hover:opacity-90 transition w-full sm:w-auto"
                 id="tgs-refresh-btn">Làm mới</button>
         </div>
     </div>
@@ -259,7 +260,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 </div>
 
 <script>
-    jQuery(document).ready(function ($) {
+    jQuery(document).ready(function($) {
         var nonce = '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>';
         var ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
 
@@ -279,7 +280,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     days: days,
                     nonce: nonce
                 },
-                success: function (response) {
+                success: function(response) {
                     $('#tgs-loading').hide();
 
                     if (!response.success || !response.data || !response.data.products) {
@@ -298,7 +299,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
                     $('#tgs-table-container').show();
 
-                    products.forEach(function (product, index) {
+                    products.forEach(function(product, index) {
                         var daysClass = 'tgs-days-normal';
                         var daysText = product.min_days_remaining + ' ngày';
 
@@ -314,7 +315,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                         // Tìm ngày hết hạn sớm nhất
                         var earliestExp = product.lots[0].exp_date_formatted;
                         var earliestDays = product.lots[0].days_remaining;
-                        product.lots.forEach(function (lot) {
+                        product.lots.forEach(function(lot) {
                             if (lot.days_remaining < earliestDays) {
                                 earliestExp = lot.exp_date_formatted;
                                 earliestDays = lot.days_remaining;
@@ -338,7 +339,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                         $('#tgs-expiring-tbody').append(row);
                     });
                 },
-                error: function () {
+                error: function() {
                     $('#tgs-loading').hide();
                     $('#tgs-empty').show();
                     $('#tgs-empty').html('<p style="color: #dc3545;">❌ Lỗi khi tải dữ liệu. Vui lòng thử lại.</p>');
@@ -354,24 +355,26 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                 '"': '&quot;',
                 "'": '&#039;'
             };
-            return text ? text.replace(/[&<>"']/g, function (m) { return map[m]; }) : '';
+            return text ? text.replace(/[&<>"']/g, function(m) {
+                return map[m];
+            }) : '';
         }
 
         // Load dữ liệu khi trang load
         loadExpiringProducts();
 
         // Filter khi thay đổi
-        $('#tgs-days-filter').on('change', function () {
+        $('#tgs-days-filter').on('change', function() {
             loadExpiringProducts();
         });
 
         // Refresh button
-        $('#tgs-refresh-btn').on('click', function () {
+        $('#tgs-refresh-btn').on('click', function() {
             loadExpiringProducts();
         });
 
         // View lots detail
-        $(document).on('click', '.tgs-view-lots-btn', function () {
+        $(document).on('click', '.tgs-view-lots-btn', function() {
             var $btn = $(this);
             var productId = $btn.data('product-id');
             var wooId = $btn.data('woo-id');
@@ -387,10 +390,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     days: days,
                     nonce: nonce
                 },
-                success: function (response) {
+                success: function(response) {
                     if (!response.success || !response.data) return;
 
-                    var product = response.data.products.find(function (p) {
+                    var product = response.data.products.find(function(p) {
                         return p.product_id == productId;
                     });
 
@@ -405,7 +408,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     modalHtml += '<thead><tr style="background: #f5f5f5;"><th style="padding: 8px; text-align: left;">Mã định danh</th><th style="padding: 8px; text-align: left;">Mã Lô</th><th style="padding: 8px; text-align: left;">HSD</th><th style="padding: 8px; text-align: left;">Còn lại</th></tr></thead>';
                     modalHtml += '<tbody>';
 
-                    product.lots.forEach(function (lot) {
+                    product.lots.forEach(function(lot) {
                         var daysClass = '';
                         var daysText = '';
                         if (lot.days_remaining < 0) {
@@ -442,13 +445,13 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     $('body').append(modalHtml);
                     $('#tgs-lots-modal').fadeIn(200);
 
-                    $('#tgs-close-modal').on('click', function () {
-                        $('#tgs-lots-modal').fadeOut(200, function () {
+                    $('#tgs-close-modal').on('click', function() {
+                        $('#tgs-lots-modal').fadeOut(200, function() {
                             $(this).remove();
                         });
                     });
 
-                    $(document).on('keydown', function (e) {
+                    $(document).on('keydown', function(e) {
                         if (e.keyCode === 27) {
                             $('#tgs-close-modal').click();
                         }

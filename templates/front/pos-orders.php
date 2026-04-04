@@ -192,7 +192,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         defaultLogo: '<?php echo esc_js(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>',
         phone: '<?php echo esc_js(get_option('tgs_shop_phone', '1900636605')); ?>',
         website: '<?php echo esc_js(get_option('tgs_shop_website', 'www.thegioisua.com')); ?>',
-        hours: '<?php echo esc_js(get_option('tgs_shop_hours', '8h - 22h')); ?>'
+        hours: '<?php echo esc_js(get_option('tgs_shop_hours', '7h - 21h30')); ?>'
     };
     let orders = [];
     let filter = 'all';

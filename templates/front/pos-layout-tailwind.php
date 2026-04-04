@@ -37,7 +37,7 @@ $store_name = get_bloginfo('name');
 $store_address = get_option('tgs_shop_address', get_bloginfo('description'));
 $store_phone = get_option('tgs_shop_phone', '1900636605');
 $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
-$store_hours = get_option('tgs_shop_hours', '8h - 22h');
+$store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
 ?>
 <!DOCTYPE html>
@@ -1254,7 +1254,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                         </div>
 
                         <!-- Order Note -->
-                            <!-- <div class="cart-content-section-inner p-2 mb-2">
+                        <!-- <div class="cart-content-section-inner p-2 mb-2">
                                 <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
                                 <textarea x-model="orderNote" rows="2"
                                     class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
@@ -1718,7 +1718,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                                     <span x-show="selectedCustomer?.email && selectedCustomer?.address"> | </span>
                                     <span x-show="selectedCustomer?.address" x-text="selectedCustomer?.address"></span>
                                 </p>
-                                </div>
+                            </div>
 
                             <div class="flex flex-wrap justify-end gap-2 flex-shrink-0">
                                 <!-- <button type="button"
@@ -2206,11 +2206,11 @@ $store_logo = get_option('tgs_shop_logo', '');
                                         <template x-for="gateway in wooGateways" :key="gateway.id">
                                             <button x-on:click="selectWooGateway(gateway)"
                                                 :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                                        class="payment-method-woo flex flex-col items-center justify-center py-2 px-2 rounded-lg text-xs border transition-colors hover:border-cyan-400"
+                                                class="payment-method-woo flex flex-col items-center justify-center py-2 px-2 rounded-lg text-xs border transition-colors hover:border-cyan-400"
                                                 :title="gateway.title">
                                                 <!-- Icon -->
                                                 <template x-if="gateway.icon">
-                                                            <img :src="gateway.icon" :alt="gateway.name" class="h-8 mb-1.5 object-contain" />
+                                                    <img :src="gateway.icon" :alt="gateway.name" class="h-8 mb-1.5 object-contain" />
                                                 </template>
                                                 <!-- Name -->
                                                 <span class="text-[10px] leading-tight text-center"
@@ -2402,22 +2402,22 @@ $store_logo = get_option('tgs_shop_logo', '');
                 <div>
                     <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-3">Thông tin thêm</p>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div class="md:col-span-2">
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
-                        <input type="text" x-model="newCustomer.address"
-                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
+                        <div class="md:col-span-2">
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Địa chỉ</label>
+                            <input type="text" x-model="newCustomer.address"
+                                class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                            <input type="email" x-model="newCustomer.email"
+                                class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
+                            <input type="text" x-model="newCustomer.note"
+                                class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
+                        </div>
                     </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Email</label>
-                        <input type="email" x-model="newCustomer.email"
-                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
-                    </div>
-                    <div>
-                        <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
-                        <input type="text" x-model="newCustomer.note"
-                            class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
-                    </div>
-                </div>
                 </div>
             </div>
             <div class="sticky bottom-0 bg-gray-50 border-t p-3 flex justify-end gap-3">
@@ -3920,8 +3920,13 @@ $store_logo = get_option('tgs_shop_logo', '');
         }
 
         /* Category column slide animation fallback */
-        .-translate-x-4 { transform: translateX(-1rem); }
-        .translate-x-0 { transform: translateX(0); }
+        .-translate-x-4 {
+            transform: translateX(-1rem);
+        }
+
+        .translate-x-0 {
+            transform: translateX(0);
+        }
 
         .spinner {
             width: 16px;
@@ -3939,10 +3944,22 @@ $store_logo = get_option('tgs_shop_logo', '');
         }
 
         @keyframes pos-cart-flash-anim {
-            0%   { background-color: color-mix(in srgb, var(--pos-accent) 28%, transparent); border-color: var(--pos-accent); }
-            50%  { background-color: color-mix(in srgb, var(--pos-accent) 14%, transparent); border-color: color-mix(in srgb, var(--pos-accent) 60%, #e5e7eb); }
-            100% { background-color: #f9fafb; border-color: #e5e7eb; }
+            0% {
+                background-color: color-mix(in srgb, var(--pos-accent) 28%, transparent);
+                border-color: var(--pos-accent);
+            }
+
+            50% {
+                background-color: color-mix(in srgb, var(--pos-accent) 14%, transparent);
+                border-color: color-mix(in srgb, var(--pos-accent) 60%, #e5e7eb);
+            }
+
+            100% {
+                background-color: #f9fafb;
+                border-color: #e5e7eb;
+            }
         }
+
         .pos-cart-flash {
             animation: pos-cart-flash-anim 1.4s ease-out forwards;
         }
