@@ -23,12 +23,15 @@ if (!function_exists('tgs_pos_render_sidebar')) {
         $containerStyle = 'style="background-color: white; border-right: 1px solid rgba(0,0,0,0.08);"';
         $containerClass = $useAlpine ? ':class="isMobile ? (isMobileMenuOpen ? \'open\' : \'\') : \'\'"' : '';
 ?>
-        <div class="flex flex-col w-48 bg-white py-4 flex-shrink-0 sidebar-panel"
+        <div class="flex flex-col w-48 bg-white py-1 flex-shrink-0 sidebar-panel"
             <?php echo $containerStyle; ?>
             <?php echo $containerClass; ?>>
-            <!-- Site Title -->
-            <div class="flex items-center justify-center px-3 mb-6 min-h-[3rem]">
-                <span class="text-lg font-bold text-center leading-tight truncate" style="color: var(--pos-accent);">
+            <!-- Site Logo -->
+            <div class="flex flex-col items-center justify-center px-3 mb-6 min-h-[3rem] gap-2">
+                <img src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>"
+                    alt="<?php echo esc_attr(get_bloginfo('name')); ?>"
+                    class="block h-12 w-auto max-w-full object-contain">
+                <span class="text-xs font-bold text-center leading-tight truncate" style="color: var(--pos-accent);">
                     <?php echo esc_html(get_bloginfo('name')); ?>
                 </span>
             </div>
