@@ -2715,10 +2715,14 @@ $store_logo = get_option('tgs_shop_logo', '');
     <!-- Receipt Modal -->
     <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hidden max-h-[90vh] overflow-y-auto">
-            <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
+        <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
+            <div x-ref="receiptModalScroller"
+                x-effect="if (showReceiptModal && !isReceiptLoading) { window.requestAnimationFrame(() => { window.requestAnimationFrame(() => { $el.scrollTop = $el.scrollHeight; }); }); }"
+                class="flex-1 min-h-0 overflow-y-auto">
+                <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
+            </div>
 
-            <div class="p-6 bg-gray-50 border-t relative">
+            <div class="shrink-0 p-6 bg-gray-50 border-t relative">
                 <!-- Loading Overlay -->
                 <div x-show="isReceiptLoading"
                     class="absolute inset-0 bg-white bg-opacity-75 flex items-center justify-center z-10">
