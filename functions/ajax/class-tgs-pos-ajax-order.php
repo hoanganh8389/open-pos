@@ -1099,7 +1099,27 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Bảng local_ledger_meta không tồn tại']);
         }
 
+        $has_local_item_qty_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table_li LIKE %s",
+            'local_ledger_item_qty'
+        )) === 'local_ledger_item_qty';
+        $has_quantity_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table_li LIKE %s",
+            'quantity'
+        )) === 'quantity';
+
+        if ($has_local_item_qty_column && $has_quantity_column) {
+            $item_qty_expression = 'COALESCE(li.local_ledger_item_qty, li.quantity)';
+        } elseif ($has_local_item_qty_column) {
+            $item_qty_expression = 'li.local_ledger_item_qty';
+        } elseif ($has_quantity_column) {
+            $item_qty_expression = 'li.quantity';
+        } else {
+            $item_qty_expression = '1';
+        }
+
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
         $status_map = self::get_list_order_status_map();
         $status_to_code = array_flip($status_map);
@@ -1109,7 +1129,7 @@ class TGS_POS_Ajax_Order
             'l.local_ledger_source = %d',
             '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
         ];
-        $params = [$type_sale_order, $source_pos];
+        $params = [$type_sale, $type_sale_order, $source_pos];
 
         if (($filters['printed'] ?? 'all') === 'printed') {
             $where[] = "m.local_ledger_meta_value LIKE %s";
@@ -1174,7 +1194,23 @@ class TGS_POS_Ajax_Order
                        cashier_user.display_name AS cashier_display_name,
                        cashier_user.user_login AS cashier_user_login,
                        m.local_ledger_meta_value,
-                       (SELECT COALESCE(SUM(li.quantity), 0) FROM $item_table_li li WHERE li.local_ledger_id = l.local_ledger_id AND (li.is_deleted = 0 OR li.is_deleted IS NULL)) AS item_count
+                       (
+                           SELECT COALESCE(SUM($item_qty_expression), 0)
+                           FROM $item_table_li li
+                           WHERE li.local_ledger_id = COALESCE(
+                               (
+                                   SELECT child_l.local_ledger_id
+                                   FROM $ledger_table child_l
+                                   WHERE child_l.local_ledger_parent_id = l.local_ledger_id
+                                   AND child_l.local_ledger_type = %d
+                                   AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                                   ORDER BY child_l.local_ledger_id DESC
+                                   LIMIT 1
+                               ),
+                               l.local_ledger_id
+                           )
+                           AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                       ) AS item_count
                 FROM $ledger_table l
                 LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
                 LEFT JOIN $users_table customer_user ON p.user_wp_id = customer_user.ID

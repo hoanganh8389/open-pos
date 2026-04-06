@@ -258,14 +258,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
     </div>
 </div>
 
-<div id="quick-order-drawer" class="fixed inset-y-0 right-0 z-50 w-full max-w-md bg-white shadow-2xl border-l border-gray-200 translate-x-full transition-transform duration-300 ease-out">
+<div id="quick-order-drawer" class="fixed inset-y-0 right-0 z-50 hidden w-full max-w-md bg-white shadow-2xl border-l border-gray-200 translate-x-full transition-transform duration-300 ease-out">
     <div class="h-full flex flex-col">
         <div class="flex items-center justify-between px-5 py-4 border-b border-gray-200">
             <div>
                 <p class="text-xs uppercase tracking-wide text-gray-400">Xem nhanh</p>
                 <h3 class="text-lg font-bold text-gray-900">Thông tin đơn hàng</h3>
             </div>
-            <button type="button" onclick="closeQuickOrderDrawer()" class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500">
+            <button type="button" id="quick-order-drawer-close" class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500">
                 ✕
             </button>
         </div>
@@ -294,7 +294,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
     </div>
 </div>
 
-<div id="quick-order-drawer-overlay" class="hidden fixed inset-0 z-40 bg-black bg-opacity-30" onclick="closeQuickOrderDrawer()"></div>
+<div id="quick-order-drawer-overlay" class="hidden fixed inset-0 z-40 bg-black bg-opacity-30"></div>
 
 <div id="order-toast" class="hidden fixed bottom-4 right-4 rounded-xl bg-gray-900 text-white text-sm px-4 py-3 shadow-2xl" style="z-index: 70;"></div>
 
@@ -424,6 +424,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
     };
     let loadOrdersDebounceTimer = null;
     let activeLoadOrdersRequest = 0;
+    let quickDrawerHideTimer = null;
 
     function formatNumber(num) {
         return Number(num || 0).toLocaleString('vi-VN');
@@ -1053,21 +1054,31 @@ tgs_pos_layout_header('POS Orders', 'orders');
         currentQuickOrder = {
             ...summary
         };
+        window.clearTimeout(quickDrawerHideTimer);
+        drawer.classList.remove('hidden');
         body.classList.add('hidden');
         loading.classList.remove('hidden');
         loading.classList.add('flex');
-        drawer.classList.remove('translate-x-full');
         overlay.classList.remove('hidden');
         document.body.classList.add('quick-order-drawer-open');
+        window.requestAnimationFrame(() => {
+            drawer.classList.remove('translate-x-full');
+        });
 
         try {
             const detail = await fetchOrderDetailData(orderId);
+            if (!currentQuickOrder || currentQuickOrder.id !== orderId) {
+                return;
+            }
             renderQuickOrderDrawer(summary, detail);
             loading.classList.add('hidden');
             loading.classList.remove('flex');
             body.classList.remove('hidden');
             updateQuickDrawerActions();
         } catch (error) {
+            if (!currentQuickOrder || currentQuickOrder.id !== orderId) {
+                return;
+            }
             loading.classList.add('hidden');
             loading.classList.remove('flex');
             body.classList.remove('hidden');
@@ -1078,9 +1089,20 @@ tgs_pos_layout_header('POS Orders', 'orders');
     function closeQuickOrderDrawer() {
         const drawer = document.getElementById('quick-order-drawer');
         const overlay = document.getElementById('quick-order-drawer-overlay');
+        const loading = document.getElementById('quick-order-drawer-loading');
+        const body = document.getElementById('quick-order-drawer-body');
+        window.clearTimeout(quickDrawerHideTimer);
         drawer.classList.add('translate-x-full');
         overlay.classList.add('hidden');
+        loading.classList.add('hidden');
+        loading.classList.remove('flex');
+        body.classList.add('hidden');
         document.body.classList.remove('quick-order-drawer-open');
+        quickDrawerHideTimer = window.setTimeout(() => {
+            if (drawer.classList.contains('translate-x-full')) {
+                drawer.classList.add('hidden');
+            }
+        }, 300);
         currentQuickOrder = null;
         updateQuickDrawerActions();
     }
@@ -1607,6 +1629,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
         closeQuickOrderDrawer();
         viewOrderDetail(currentQuickOrder.id);
     });
+    document.getElementById('quick-order-drawer-close').addEventListener('click', closeQuickOrderDrawer);
+    document.getElementById('quick-order-drawer-overlay').addEventListener('click', closeQuickOrderDrawer);
 
     document.addEventListener('keydown', (event) => {
         if (event.key === 'Escape') {
