@@ -5,14 +5,14 @@ if (!defined('ABSPATH'))
 if (!function_exists('tgs_pos_render_sidebar')) {
     /**
      * Render POS sidebar
-     * @param string $active - Active menu key: 'pos', 'orders', 'customers', 'expiring', 'settings'
+     * @param string $active - Active menu key: 'pos', 'dashboard', 'orders', 'customers', 'expiring', 'settings'
      * @param bool $useAlpine - Whether to use Alpine.js bindings (for pos-layout-tailwind.php)
      */
     function tgs_pos_render_sidebar($active = 'pos', $useAlpine = false)
     {
         $links = [
             'pos' => ['title' => 'Bán hàng', 'slug' => 'pos', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 7.5V6.75a4.5 4.5 0 019 0V7.5m-12.75 2.25h16.5l-1.223 8.562a2.25 2.25 0 01-2.228 1.938H7.2a2.25 2.25 0 01-2.228-1.938L3.75 9.75z" />'],
-            'dashboard' => ['title' => 'Thống kê ngày', 'slug' => '#', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 19.5h15M7.5 16.5v-3.75m4.5 3.75v-9m4.5 9v-6" />', 'alpine_click' => 'toggleMiniDashboard()'],
+            'dashboard' => ['title' => 'Thống kê ngày', 'slug' => 'pos-dashboard', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 19.5h15M7.5 16.5v-3.75m4.5 3.75v-9m4.5 9v-6" />'],
             'orders' => ['title' => 'Lịch sử đơn hàng', 'slug' => 'pos-orders', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5.25H7.5A2.25 2.25 0 005.25 7.5v10.5A2.25 2.25 0 007.5 20.25h9A2.25 2.25 0 0018.75 18V7.5A2.25 2.25 0 0016.5 5.25H15m-6 0a3 3 0 006 0m-6 0a3 3 0 016 0M9 10.5h6m-6 3h6m-6 3h4.5" />'],
             'customers' => ['title' => 'Khách hàng', 'slug' => 'pos-customers', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 18.72a8.94 8.94 0 00-6-2.22 8.94 8.94 0 00-6 2.22M15 9a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zM5.25 12a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />'],
             'expiring' => ['title' => 'Hàng sắp hết hạn', 'slug' => 'pos-expiring', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zm9.303 1.126c.866 1.5-.217 3.374-1.95 3.374H4.647c-1.733 0-2.816-1.874-1.95-3.374L10.05 4.622c.866-1.5 3.034-1.5 3.9 0l7.353 12.754z" />'],
@@ -43,12 +43,8 @@ if (!function_exists('tgs_pos_render_sidebar')) {
                     $activeStyle = $isActive
                         ? 'background-color: color-mix(in srgb, var(--pos-accent) 12%, transparent); border-color: color-mix(in srgb, var(--pos-accent) 40%, transparent);'
                         : 'border-color: transparent;';
-                    $alpineClick = !empty($link['alpine_click']) && $useAlpine
-                        ? 'x-on:click.prevent="' . esc_attr($link['alpine_click']) . '"'
-                        : (!empty($link['alpine_click']) ? 'onclick="event.preventDefault();window.tgsToggleMiniDashboard&&window.tgsToggleMiniDashboard();"' : '');
                 ?>
                     <a href="<?php echo esc_url($link['slug'] === '#' ? '#' : home_url($link['slug'])); ?>"
-                        <?php echo $alpineClick; ?>
                         class="flex items-center gap-1 px-3 py-3 rounded-xl transition-colors hover:opacity-80"
                         style="color: var(--pos-accent); <?php echo esc_attr($activeStyle); ?>"
                         title="<?php echo esc_attr($link['title']); ?>">

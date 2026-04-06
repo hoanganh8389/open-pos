@@ -35,6 +35,9 @@ class TGS_POS_Ajax_Order
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
 
+        // Dashboard thống kê POS
+        add_action('wp_ajax_tgs_pos_get_dashboard_stats', [__CLASS__, 'dashboard_stats']);
+
         // Xuất danh sách đơn POS theo bộ lọc hiện tại
         add_action('wp_ajax_tgs_pos_export_orders', [__CLASS__, 'export_orders']);
 
@@ -1018,6 +1021,99 @@ class TGS_POS_Ajax_Order
         self::stream_list_order_csv_export($orders, $filename . '.csv');
     }
 
+    public static function dashboard_stats()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        $date_range = self::get_dashboard_date_range_from_request();
+        $rows = self::get_dashboard_order_rows($date_range['start'], $date_range['end']);
+        $status_map = self::get_list_order_status_map();
+        $orders = [];
+
+        foreach ($rows as $row) {
+            $orders[] = self::format_list_order_row($row, $status_map);
+        }
+
+        $pending_status = defined('TGS_LEDGER_STATUS_PENDING') ? intval(TGS_LEDGER_STATUS_PENDING) : 1;
+        $summary = [
+            'total_revenue' => 0,
+            'total_orders' => count($orders),
+            'average_order_value' => 0,
+            'total_items' => 0,
+            'unprinted_orders' => 0,
+            'pending_orders' => 0,
+            'promo_orders' => 0,
+            'guest_orders' => 0,
+            'member_orders' => 0,
+        ];
+
+        $hourly_breakdown = [];
+        for ($hour = 0; $hour < 24; $hour++) {
+            $hourly_breakdown[$hour] = [
+                'hour' => $hour,
+                'hour_label' => sprintf('%02d:00', $hour),
+                'orders' => 0,
+                'revenue' => 0,
+            ];
+        }
+
+        foreach ($orders as $index => $order) {
+            $summary['total_revenue'] += floatval($order['total'] ?? 0);
+            $summary['total_items'] += intval($order['item_count'] ?? 0);
+            $summary['unprinted_orders'] += intval($order['printed'] ?? 0) === 1 ? 0 : 1;
+            $summary['promo_orders'] += intval($order['has_promotions'] ?? 0) === 1 ? 1 : 0;
+
+            if (($order['customer_type'] ?? 'guest') === 'member') {
+                $summary['member_orders']++;
+            } else {
+                $summary['guest_orders']++;
+            }
+
+            $row_status = intval($rows[$index]['local_ledger_status'] ?? -1);
+            if ($row_status === $pending_status) {
+                $summary['pending_orders']++;
+            }
+
+            $timestamp = strtotime((string) ($order['created_at'] ?? ''));
+            if ($timestamp !== false) {
+                $hour_key = intval(date('G', $timestamp));
+                if (!isset($hourly_breakdown[$hour_key])) {
+                    $hourly_breakdown[$hour_key] = [
+                        'hour' => $hour_key,
+                        'hour_label' => sprintf('%02d:00', $hour_key),
+                        'orders' => 0,
+                        'revenue' => 0,
+                    ];
+                }
+                $hourly_breakdown[$hour_key]['orders']++;
+                $hourly_breakdown[$hour_key]['revenue'] += floatval($order['total'] ?? 0);
+            }
+        }
+
+        if ($summary['total_orders'] > 0) {
+            $summary['average_order_value'] = $summary['total_revenue'] / $summary['total_orders'];
+        }
+
+        $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
+        foreach ($hourly_breakdown as $bucket) {
+            if (
+                $bucket['orders'] > $peak_hour['orders'] ||
+                ($bucket['orders'] === $peak_hour['orders'] && $bucket['revenue'] > $peak_hour['revenue'])
+            ) {
+                $peak_hour = $bucket;
+            }
+        }
+
+        wp_send_json_success([
+            'date_range' => $date_range,
+            'range_label' => $date_range['label'],
+            'summary' => $summary,
+            'peak_hour' => $peak_hour,
+            'hourly_breakdown' => array_values($hourly_breakdown),
+            'top_products' => self::get_dashboard_top_products($date_range['start'], $date_range['end']),
+        ]);
+    }
+
     private static function get_list_order_filters_from_request()
     {
         return [
@@ -1033,6 +1129,262 @@ class TGS_POS_Ajax_Order
             'cashier_filter' => sanitize_text_field(wp_unslash($_REQUEST['cashier_filter'] ?? 'all')),
             'sort' => sanitize_text_field(wp_unslash($_REQUEST['sort'] ?? 'newest')),
         ];
+    }
+
+    private static function get_dashboard_date_range_from_request()
+    {
+        $timezone = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone(wp_timezone_string() ?: 'Asia/Ho_Chi_Minh');
+        $preset = sanitize_text_field(wp_unslash($_REQUEST['preset'] ?? 'today'));
+        $start_input = sanitize_text_field(wp_unslash($_REQUEST['start_date'] ?? ''));
+        $end_input = sanitize_text_field(wp_unslash($_REQUEST['end_date'] ?? ''));
+
+        $start_date = self::parse_dashboard_date_input($start_input, $timezone);
+        $end_date = self::parse_dashboard_date_input($end_input, $timezone);
+
+        if (!$start_date || !$end_date) {
+            $today = new DateTime('today', $timezone);
+            $start_date = clone $today;
+            $end_date = clone $today;
+
+            if ($preset === 'yesterday') {
+                $start_date->modify('-1 day');
+                $end_date->modify('-1 day');
+            } elseif ($preset === '7days') {
+                $start_date->modify('-6 days');
+            } elseif ($preset === 'month') {
+                $start_date->modify('first day of this month');
+            } else {
+                $preset = 'today';
+            }
+        }
+
+        if ($end_date < $start_date) {
+            $end_date = clone $start_date;
+        }
+
+        $range_end = clone $end_date;
+        $range_end->modify('+1 day');
+
+        $start_label = $start_date->format('d/m/Y');
+        $end_label = $end_date->format('d/m/Y');
+        $label = $start_label === $end_label
+            ? 'Đang hiển thị dữ liệu ngày ' . $start_label . '.'
+            : 'Đang hiển thị dữ liệu từ ' . $start_label . ' đến ' . $end_label . '.';
+
+        return [
+            'preset' => $preset,
+            'start' => $start_date->format('Y-m-d 00:00:00'),
+            'end' => $range_end->format('Y-m-d 00:00:00'),
+            'start_date' => $start_date->format('Y-m-d'),
+            'end_date' => $end_date->format('Y-m-d'),
+            'label' => $label,
+        ];
+    }
+
+    private static function parse_dashboard_date_input($value, DateTimeZone $timezone)
+    {
+        $value = trim((string) $value);
+        if ($value === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+
+        $date = DateTime::createFromFormat('!Y-m-d', $value, $timezone);
+        if (!$date || $date->format('Y-m-d') !== $value) {
+            return null;
+        }
+
+        return $date;
+    }
+
+    private static function get_dashboard_item_qty_expression($item_table)
+    {
+        global $wpdb;
+
+        $has_local_item_qty_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'local_ledger_item_qty'
+        )) === 'local_ledger_item_qty';
+        $has_quantity_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'quantity'
+        )) === 'quantity';
+
+        if ($has_local_item_qty_column && $has_quantity_column) {
+            return 'COALESCE(li.local_ledger_item_qty, li.quantity)';
+        }
+        if ($has_local_item_qty_column) {
+            return 'li.local_ledger_item_qty';
+        }
+        if ($has_quantity_column) {
+            return 'li.quantity';
+        }
+
+        return '1';
+    }
+
+    private static function get_dashboard_order_rows($start, $end)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $users_table = $wpdb->users;
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
+        }
+
+        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
+                       l.local_ledger_note, l.user_id,
+                       p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
+                       customer_user.user_login AS customer_user_login,
+                       cashier_user.display_name AS cashier_display_name,
+                       cashier_user.user_login AS cashier_user_login,
+                       m.local_ledger_meta_value,
+                       (
+                           SELECT COALESCE(SUM($item_qty_expression), 0)
+                           FROM $item_table li
+                           WHERE li.local_ledger_id = COALESCE(
+                               (
+                                   SELECT child_l.local_ledger_id
+                                   FROM $ledger_table child_l
+                                   WHERE child_l.local_ledger_parent_id = l.local_ledger_id
+                                   AND child_l.local_ledger_type = %d
+                                   AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                                   ORDER BY child_l.local_ledger_id DESC
+                                   LIMIT 1
+                               ),
+                               l.local_ledger_id
+                           )
+                           AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                       ) AS item_count
+                FROM $ledger_table l
+                LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
+                LEFT JOIN $users_table customer_user ON p.user_wp_id = customer_user.ID
+                LEFT JOIN $users_table cashier_user ON l.user_id = cashier_user.ID
+                LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
+                WHERE l.local_ledger_type = %d
+                  AND l.local_ledger_source = %d
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                  AND l.created_at >= %s
+                  AND l.created_at < %s
+                ORDER BY l.created_at ASC, l.local_ledger_id ASC";
+
+        return $wpdb->get_results($wpdb->prepare($sql, [$type_sale, $type_sale_order, $source_pos, $start, $end]), ARRAY_A);
+    }
+
+    private static function get_dashboard_top_products($start, $end)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $product_table = $wpdb->prefix . 'local_product_name';
+        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $sql = "SELECT
+                    parent_l.local_ledger_id AS order_id,
+                    li.local_product_name_id,
+                    li.local_ledger_item_meta,
+                    li.local_ledger_item_note,
+                    $item_qty_expression AS item_qty,
+                    pn.local_product_name AS product_name,
+                    pn.local_product_barcode_main AS barcode_main,
+                    pn.local_product_price AS local_product_price,
+                    pn.local_product_price_after_tax AS local_product_price_after_tax
+                FROM $ledger_table parent_l
+                LEFT JOIN $item_table li ON li.local_ledger_id = COALESCE(
+                    (
+                        SELECT child_l.local_ledger_id
+                        FROM $ledger_table child_l
+                        WHERE child_l.local_ledger_parent_id = parent_l.local_ledger_id
+                          AND child_l.local_ledger_type = %d
+                          AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                        ORDER BY child_l.local_ledger_id DESC
+                        LIMIT 1
+                    ),
+                    parent_l.local_ledger_id
+                )
+                LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
+                WHERE parent_l.local_ledger_type = %d
+                  AND parent_l.local_ledger_source = %d
+                  AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
+                  AND parent_l.created_at >= %s
+                  AND parent_l.created_at < %s
+                  AND li.local_ledger_id IS NOT NULL
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)";
+
+        $rows = $wpdb->get_results($wpdb->prepare($sql, [$type_sale, $type_sale_order, $source_pos, $start, $end]), ARRAY_A);
+        $products = [];
+
+        foreach ($rows as $row) {
+            $item_meta = [];
+            if (!empty($row['local_ledger_item_meta'])) {
+                $item_meta = json_decode($row['local_ledger_item_meta'], true) ?: [];
+            }
+
+            $item_note = (string) ($row['local_ledger_item_note'] ?? '');
+            $is_gift = !empty($item_meta['is_gift']) || stripos($item_note, 'Quà tặng KM') !== false;
+            if ($is_gift) {
+                continue;
+            }
+
+            $product_name = trim((string) ($row['product_name'] ?? ''));
+            if ($product_name === '') {
+                $product_name = 'Sản phẩm #' . intval($row['local_product_name_id'] ?? 0);
+            }
+
+            $product_key = intval($row['local_product_name_id'] ?? 0) > 0
+                ? 'product_' . intval($row['local_product_name_id'])
+                : 'name_' . md5($product_name);
+            $qty_sold = max(0, intval($row['item_qty'] ?? 0));
+            if ($qty_sold <= 0) {
+                continue;
+            }
+
+            $unit_price = floatval($row['local_product_price_after_tax'] ?? 0);
+            if ($unit_price <= 0) {
+                $unit_price = floatval($row['local_product_price'] ?? 0);
+            }
+
+            if (!isset($products[$product_key])) {
+                $products[$product_key] = [
+                    'product_id' => intval($row['local_product_name_id'] ?? 0),
+                    'product_name' => $product_name,
+                    'barcode_main' => sanitize_text_field($row['barcode_main'] ?? ''),
+                    'qty_sold' => 0,
+                    'revenue' => 0,
+                ];
+            }
+
+            $products[$product_key]['qty_sold'] += $qty_sold;
+            $products[$product_key]['revenue'] += $unit_price * $qty_sold;
+        }
+
+        $products = array_values($products);
+        usort($products, static function ($left, $right) {
+            if (intval($left['qty_sold']) === intval($right['qty_sold'])) {
+                if (floatval($left['revenue']) === floatval($right['revenue'])) {
+                    return strcmp((string) $left['product_name'], (string) $right['product_name']);
+                }
+
+                return floatval($right['revenue']) <=> floatval($left['revenue']);
+            }
+
+            return intval($right['qty_sold']) <=> intval($left['qty_sold']);
+        });
+
+        return array_slice($products, 0, 10);
     }
 
     private static function get_list_order_status_map()

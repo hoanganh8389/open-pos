@@ -9,7 +9,7 @@
  * F8  = In hóa đơn (nếu đang mở receipt modal)
  * F9  = Xóa giỏ hàng
  * Esc = Đóng modal đang mở
- * F10 = Mở mini dashboard
+ * F10 = Mở trang thống kê
  */
 window.posKeyboardMethods = {
   _shortcutsEnabled: true,
@@ -70,7 +70,7 @@ window.posKeyboardMethods = {
 
         case "F10":
           e.preventDefault();
-          this.toggleMiniDashboard();
+          this._openDashboardPage();
           break;
 
         case "Escape":
@@ -117,6 +117,15 @@ window.posKeyboardMethods = {
         "Kiểm tra quà tặng, đổi điểm hoặc phương thức thanh toán trước khi thanh toán",
       );
     }
+  },
+
+  _openDashboardPage() {
+    const dashboardUrl =
+      window.posTailwindConfig?.dashboardUrl ||
+      window.posCommonConfig?.dashboardUrl ||
+      "/pos-dashboard";
+
+    window.location.href = dashboardUrl;
   },
 
   _closeTopModal() {
@@ -166,10 +175,6 @@ window.posKeyboardMethods = {
     }
     if (this.showCategoryModal) {
       this.showCategoryModal = false;
-      return;
-    }
-    if (this.showMiniDashboard) {
-      this.showMiniDashboard = false;
       return;
     }
   },

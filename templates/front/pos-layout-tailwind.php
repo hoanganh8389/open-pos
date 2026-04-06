@@ -77,6 +77,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             ajaxUrl: '<?php echo admin_url('admin-ajax.php'); ?>',
             nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
             tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
+            dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',
             storeName: '<?php echo esc_js($store_name); ?>',
             storeAddress: '<?php echo esc_js($store_address); ?>',
             storePhone: '<?php echo esc_js($store_phone); ?>',
@@ -3849,67 +3850,6 @@ $store_logo = get_option('tgs_shop_logo', '');
                         Xác Nhận
                     </button>
                 </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Mini Dashboard Slide Panel -->
-    <div x-show="showMiniDashboard" x-cloak
-        x-transition:enter="transition ease-out duration-300"
-        x-transition:enter-start="translate-x-full"
-        x-transition:enter-end="translate-x-0"
-        x-transition:leave="transition ease-in duration-200"
-        x-transition:leave-start="translate-x-0"
-        x-transition:leave-end="translate-x-full"
-        class="fixed top-0 right-0 w-80 h-full bg-white shadow-2xl z-50 flex flex-col"
-        @click.outside="showMiniDashboard = false">
-        <div class="flex items-center justify-between p-4 border-b">
-            <h3 class="text-lg font-bold text-gray-800">📊 Dashboard</h3>
-            <button @click="showMiniDashboard = false" class="text-gray-400 hover:text-gray-600">
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-            </button>
-        </div>
-        <div class="flex-1 overflow-y-auto p-4 space-y-4">
-            <div x-show="isDashboardLoading" class="flex items-center justify-center py-8">
-                <div class="spinner"></div>
-            </div>
-            <template x-if="!isDashboardLoading">
-                <div class="space-y-3">
-                    <div class="bg-cyan-50 rounded-xl p-4 border border-cyan-100">
-                        <p class="text-xs text-cyan-600 mb-1">Doanh thu hôm nay</p>
-                        <p class="text-2xl font-bold text-cyan-700" x-text="formatPrice(dashboardData.todaySales)"></p>
-                    </div>
-                    <div class="grid grid-cols-2 gap-3">
-                        <div class="bg-blue-50 rounded-xl p-3 border border-blue-100">
-                            <p class="text-xs text-blue-600 mb-1">Số đơn</p>
-                            <p class="text-xl font-bold text-blue-700" x-text="dashboardData.todayOrders"></p>
-                        </div>
-                        <div class="bg-green-50 rounded-xl p-3 border border-green-100">
-                            <p class="text-xs text-green-600 mb-1">TB/đơn</p>
-                            <p class="text-xl font-bold text-green-700" x-text="formatPrice(dashboardData.avgOrderValue)"></p>
-                        </div>
-                    </div>
-                    <button @click="loadDashboardData()"
-                        class="w-full py-2 text-sm text-cyan-600 bg-cyan-50 rounded-lg hover:bg-cyan-100 transition-colors">
-                        🔄 Làm mới dữ liệu
-                    </button>
-                </div>
-            </template>
-        </div>
-        <!-- Keyboard Shortcuts Reference -->
-        <div class="p-3 border-t bg-gray-50">
-            <p class="text-[10px] text-gray-400 mb-1 font-medium">Phím tắt</p>
-            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 text-[10px] text-gray-500">
-                <span><kbd class="bg-gray-200 px-1 rounded">F1</kbd> Tìm SP</span>
-                <span><kbd class="bg-gray-200 px-1 rounded">F2</kbd> Khách hàng</span>
-                <span><kbd class="bg-gray-200 px-1 rounded">F3</kbd> Thanh toán</span>
-                <span><kbd class="bg-gray-200 px-1 rounded">F4</kbd> Hóa đơn mới</span>
-                <span><kbd class="bg-gray-200 px-1 rounded">F8</kbd> In hóa đơn</span>
-                <span><kbd class="bg-gray-200 px-1 rounded">F9</kbd> Xóa giỏ</span>
-                <span><kbd class="bg-gray-200 px-1 rounded">F10</kbd> Dashboard</span>
-                <span><kbd class="bg-gray-200 px-1 rounded">Esc</kbd> Đóng modal</span>
             </div>
         </div>
     </div>

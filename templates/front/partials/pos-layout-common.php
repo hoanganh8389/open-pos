@@ -8,7 +8,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-theme-accent.php
  * Common POS front layout wrapper
  * Usage:
  *   $page_title = 'POS Orders';
- *   $active_menu = 'orders'; // pos|customers|expiring|orders|settings
+ *   $active_menu = 'orders'; // pos|dashboard|customers|expiring|orders|settings
  *   include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
  *   // put page content inside after calling tgs_pos_layout_header($page_title, $active_menu)
  */
@@ -49,9 +49,9 @@ if (!function_exists('tgs_pos_layout_header')) {
                 window.posCommonConfig = {
                     ajaxUrl: '<?php echo esc_js(admin_url('admin-ajax.php')); ?>',
                     nonce: '<?php echo esc_js(wp_create_nonce('tmd_pos_nonce')); ?>',
+                    dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',
                 };
             </script>
-            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>"></script>
         </head>
 
         <body class="bg-blue-gray-50">
@@ -68,7 +68,6 @@ if (!function_exists('tgs_pos_layout_header')) {
                 ?>
                 </div>
             </div>
-            <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-mini-dashboard.php'; ?>
             <?php wp_footer(); ?>
         </body>
 
