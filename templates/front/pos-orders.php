@@ -59,21 +59,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <option value="Từ chối">Từ chối</option>
                 <option value="Hoàn tất">Hoàn tất</option>
             </select>
-            <button id="save-order-preset"
-                class="h-10 px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100 whitespace-nowrap">
-                Lưu preset
-            </button>
-            <button id="restore-order-preset"
-                class="h-10 px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 whitespace-nowrap">
-                Dùng preset
-            </button>
             <button id="reset-order-filters"
                 class="h-10 px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 whitespace-nowrap">
                 Xóa lọc
-            </button>
-            <button id="order-export-csv"
-                class="h-10 px-4 rounded-lg border border-emerald-200 text-sm font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 whitespace-nowrap">
-                Xuất CSV
             </button>
             <button id="order-export-excel"
                 class="h-10 px-4 rounded-lg border border-amber-200 text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 whitespace-nowrap">
@@ -94,7 +82,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">Tháng này</button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             <select id="order-amount-filter"
                 class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
                 <option value="all">Mọi giá trị đơn</option>
@@ -102,13 +90,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <option value="200_500">200.000đ - 500.000đ</option>
                 <option value="500_1000">500.000đ - 1.000.000đ</option>
                 <option value="above_1000">Trên 1.000.000đ</option>
-            </select>
-            <select id="order-item-filter"
-                class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-                <option value="all">Mọi số lượng món</option>
-                <option value="single">1 món</option>
-                <option value="few">2 - 5 món</option>
-                <option value="bulk">Trên 5 món</option>
             </select>
             <select id="order-payment-filter"
                 class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
@@ -129,7 +110,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             </select>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
             <select id="order-customer-filter"
                 class="border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
                 <option value="all">Mọi khách hàng</option>
@@ -148,10 +129,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <option value="total_asc">Giá trị thấp nhất</option>
                 <option value="items_desc">Nhiều món nhất</option>
             </select>
-            <div class="rounded-lg border border-cyan-100 bg-cyan-50 px-3 py-2 text-sm text-cyan-700 flex items-center justify-between">
-                <span>Đang xem</span>
-                <strong id="active-filter-label">Toàn bộ đơn gần đây</strong>
-            </div>
         </div>
         <div id="order-loading" class="text-gray-500 text-sm mt-2 hidden items-center gap-2">
             <div class="spinner"></div>
@@ -394,7 +371,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
     let dateFilter = 'all';
     let statusFilter = 'all';
     let amountFilter = 'all';
-    let itemCountFilter = 'all';
     let paymentFilter = 'all';
     let promotionFilter = 'all';
     let customerFilter = 'all';
@@ -403,7 +379,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
     let currentOrderDetail = null;
     let currentQuickOrder = null;
     const orderDetailCache = {};
-    const ORDER_FILTER_PRESET_KEY = 'tgs_pos_orders_filter_preset_v1';
     const ORDER_FILTER_LAST_STATE_KEY = 'tgs_pos_orders_filter_last_v1';
     const DEFAULT_ORDER_PER_PAGE = 18;
     let orderPerPage = DEFAULT_ORDER_PER_PAGE;
@@ -471,6 +446,21 @@ tgs_pos_layout_header('POS Orders', 'orders');
         }, 2200);
     }
 
+    function flashCopyButtonState(button) {
+        if (!button) return;
+
+        const originalLabel = button.dataset.originalLabel || button.textContent.trim();
+        button.dataset.originalLabel = originalLabel;
+        button.textContent = 'Đã sao chép';
+        button.classList.add('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
+
+        window.clearTimeout(button._copyFeedbackTimer);
+        button._copyFeedbackTimer = window.setTimeout(() => {
+            button.textContent = button.dataset.originalLabel || originalLabel;
+            button.classList.remove('border-emerald-200', 'bg-emerald-50', 'text-emerald-700');
+        }, 1200);
+    }
+
     function getFilterState() {
         return {
             searchQuery,
@@ -478,7 +468,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
             dateFilter,
             statusFilter,
             amountFilter,
-            itemCountFilter,
             paymentFilter,
             promotionFilter,
             customerFilter,
@@ -495,7 +484,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         dateFilter = state.dateFilter ?? 'all';
         statusFilter = state.statusFilter ?? 'all';
         amountFilter = state.amountFilter ?? 'all';
-        itemCountFilter = state.itemCountFilter ?? 'all';
         paymentFilter = state.paymentFilter ?? 'all';
         promotionFilter = state.promotionFilter ?? 'all';
         customerFilter = state.customerFilter ?? 'all';
@@ -510,7 +498,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         document.getElementById('order-filter').value = printedFilter;
         document.getElementById('order-status-filter').value = statusFilter;
         document.getElementById('order-amount-filter').value = amountFilter;
-        document.getElementById('order-item-filter').value = itemCountFilter;
         document.getElementById('order-payment-filter').value = paymentFilter;
         document.getElementById('order-promo-filter').value = promotionFilter;
         document.getElementById('order-sort').value = sortFilter;
@@ -551,30 +538,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         });
     }
 
-    function saveFilterPreset() {
-        try {
-            window.localStorage.setItem(ORDER_FILTER_PRESET_KEY, JSON.stringify(getFilterState()));
-            showToast('Đã lưu preset bộ lọc cho máy này', 'success');
-        } catch (error) {
-            showToast('Không lưu được preset', 'warning');
-        }
-    }
-
-    function restoreFilterPreset(showFeedback = true) {
-        const state = loadStoredFilterState(ORDER_FILTER_PRESET_KEY);
-        if (!state) {
-            if (showFeedback) showToast('Chưa có preset đã lưu', 'warning');
-            return;
-        }
-
-        setFilterState(state);
-        syncFilterInputs();
-        loadOrders({
-            page: 1
-        });
-        if (showFeedback) showToast('Đã áp dụng preset bộ lọc', 'info');
-    }
-
     function hydrateFilterStateAfterLoad() {
         syncFilterInputs();
     }
@@ -603,7 +566,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     function getOrderStatusBadge(status) {
         const map = {
-            'Nháp': 'bg-slate-100 text-slate-700',
+            'Nháp': 'bg-gray-100 text-gray-700',
             'Chờ duyệt': 'bg-amber-100 text-amber-700',
             'Đã duyệt': 'bg-blue-100 text-blue-700',
             'Từ chối': 'bg-rose-100 text-rose-700',
@@ -615,7 +578,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     function formatDateTime(dateStr) {
         if (!dateStr) return '';
-        const date = new Date(dateStr);
+        const normalized = typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr;
+        const date = new Date(normalized);
         if (isNaN(date.getTime())) return dateStr;
         const d = date.getDate().toString().padStart(2, '0');
         const m = (date.getMonth() + 1).toString().padStart(2, '0');
@@ -623,7 +587,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         const h = date.getHours().toString().padStart(2, '0');
         const min = date.getMinutes().toString().padStart(2, '0');
         const sec = date.getSeconds().toString().padStart(2, '0');
-        return `${d}/${m}/${y} ${h}:${min}:${sec}`;
+        return `${h}:${min}:${sec} - ${d}/${m}/${y}`;
     }
 
     function parseOrderDate(dateStr) {
@@ -639,31 +603,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
             left.getDate() === right.getDate();
     }
 
-    function getActiveFilterLabel() {
-        const labels = {
-            all: 'Toàn bộ đơn gần đây',
-            today: 'Đơn hôm nay',
-            yesterday: 'Đơn hôm qua',
-            '7days': 'Đơn 7 ngày gần đây',
-            month: 'Đơn tháng này',
-        };
-        const parts = [labels[dateFilter] || 'Toàn bộ đơn gần đây'];
-
-        if (paymentFilter !== 'all') {
-            parts.push(getPaymentMethodText(paymentFilter));
-        }
-        if (promotionFilter === 'with_promo') parts.push('có KM');
-        if (promotionFilter === 'without_promo') parts.push('không KM');
-        if (promotionFilter === 'with_points') parts.push('có điểm');
-        if (promotionFilter === 'with_gifts') parts.push('có quà/voucher');
-        if (customerFilter === '__guest__') parts.push('khách lẻ');
-        if (customerFilter === '__member__') parts.push('khách thành viên');
-        if (customerFilter !== 'all' && !customerFilter.startsWith('__')) parts.push(customerFilter);
-        if (cashierFilter !== 'all') parts.push(cashierFilter);
-
-        return parts.join(' • ');
-    }
-
     function updateDateChipState() {
         document.querySelectorAll('.date-filter-chip').forEach((chip) => {
             const isActive = chip.dataset.dateFilter === dateFilter;
@@ -672,7 +611,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
             chip.classList.toggle('bg-gray-100', !isActive);
             chip.classList.toggle('text-gray-600', !isActive);
         });
-        document.getElementById('active-filter-label').textContent = getActiveFilterLabel();
     }
 
     function matchesDateFilter(order) {
@@ -702,14 +640,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         if (amountFilter === '200_500') return value >= 200000 && value < 500000;
         if (amountFilter === '500_1000') return value >= 500000 && value < 1000000;
         if (amountFilter === 'above_1000') return value >= 1000000;
-        return true;
-    }
-
-    function matchesItemCountFilter(count) {
-        const value = Number(count || 0);
-        if (itemCountFilter === 'single') return value === 1;
-        if (itemCountFilter === 'few') return value >= 2 && value <= 5;
-        if (itemCountFilter === 'bulk') return value > 5;
         return true;
     }
 
@@ -787,15 +717,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 
     function populateDynamicFilters(filterOptions = {}) {
-        const customerOptions = (Array.isArray(filterOptions.customers) ? filterOptions.customers : [])
-            .map((name) => String(name || '').trim())
-            .filter((name) => name !== '' && name !== 'Khách lẻ')
-            .sort((left, right) => left.localeCompare(right, 'vi'))
-            .map((name) => ({
-                value: name,
-                label: name
-            }));
-
         const cashierOptions = (Array.isArray(filterOptions.cashiers) ? filterOptions.cashiers : [])
             .map((name) => String(name || '').trim())
             .filter((name) => name !== '')
@@ -805,7 +726,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 label: name
             }));
 
-        setSelectOptions('order-customer-filter', customerOptions, customerFilter);
         setSelectOptions('order-cashier-filter', cashierOptions, cashierFilter);
     }
 
@@ -814,7 +734,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
         tags.push({
             text: order.customer_type === 'member' ? 'Thành viên' : 'Khách lẻ',
-            className: order.customer_type === 'member' ? 'bg-indigo-100 text-indigo-700' : 'bg-slate-100 text-slate-700'
+            className: order.customer_type === 'member' ? 'bg-indigo-100 text-indigo-700' : 'bg-gray-100 text-gray-700'
         });
 
         if (Number(order.has_promotions || 0) === 1) {
@@ -1015,7 +935,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         }
     }
 
-    async function copyOrderCode(orderCode) {
+    async function copyOrderCode(orderCode, triggerButton = null) {
         const value = String(orderCode || '').trim();
         if (!value) return;
 
@@ -1033,7 +953,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 document.execCommand('copy');
                 document.body.removeChild(helper);
             }
-            showToast(`Đã sao chép mã ${value}`, 'success');
+            flashCopyButtonState(triggerButton);
+            showToast('Đã sao chép mã', 'success');
         } catch (error) {
             alert('Không sao chép được mã đơn');
         }
@@ -1182,7 +1103,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         url.searchParams.set('status', statusFilter);
         url.searchParams.set('date_filter', dateFilter);
         url.searchParams.set('amount_filter', amountFilter);
-        url.searchParams.set('item_count_filter', itemCountFilter);
         url.searchParams.set('payment_filter', paymentFilter);
         url.searchParams.set('promotion_filter', promotionFilter);
         url.searchParams.set('customer_filter', customerFilter);
@@ -1329,7 +1249,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
             card.querySelector('.js-copy-code').addEventListener('click', (event) => {
                 event.stopPropagation();
-                copyOrderCode(o.code);
+                copyOrderCode(o.code, event.currentTarget);
             });
 
             card.querySelector('.js-reprint-order').addEventListener('click', (event) => {
@@ -1430,7 +1350,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         fd.append('status', statusFilter);
         fd.append('date_filter', dateFilter);
         fd.append('amount_filter', amountFilter);
-        fd.append('item_count_filter', itemCountFilter);
         fd.append('payment_filter', paymentFilter);
         fd.append('promotion_filter', promotionFilter);
         fd.append('customer_filter', customerFilter);
@@ -1555,13 +1474,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         });
     };
 
-    document.getElementById('order-item-filter').onchange = (e) => {
-        itemCountFilter = e.target.value;
-        loadOrders({
-            page: 1
-        });
-    };
-
     document.getElementById('order-payment-filter').onchange = (e) => {
         paymentFilter = e.target.value;
         loadOrders({
@@ -1610,11 +1522,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
         resetFiltersToDefault();
     });
 
-    document.getElementById('save-order-preset').addEventListener('click', saveFilterPreset);
-    document.getElementById('restore-order-preset').addEventListener('click', () => restoreFilterPreset(true));
     document.getElementById('quick-order-copy-btn').addEventListener('click', () => {
         if (!currentQuickOrder) return;
-        copyOrderCode(currentQuickOrder.code);
+        copyOrderCode(currentQuickOrder.code, document.getElementById('quick-order-copy-btn'));
     });
     document.getElementById('quick-order-print-btn').addEventListener('click', () => {
         if (!currentQuickOrder) return;
@@ -1674,7 +1584,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
         });
     });
 
-    document.getElementById('order-export-csv').addEventListener('click', () => exportOrders('csv'));
     document.getElementById('order-export-excel').addEventListener('click', () => exportOrders('excel'));
 
     setFilterState(loadStoredFilterState(ORDER_FILTER_LAST_STATE_KEY) || {});
