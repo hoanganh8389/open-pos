@@ -2,6 +2,8 @@
 if (!defined('ABSPATH'))
     exit;
 
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-theme-accent.php';
+
 /**
  * Common POS front layout wrapper
  * Usage:
@@ -27,11 +29,8 @@ if (!function_exists('tgs_pos_layout_header')) {
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
+            <?php tgs_pos_render_theme_accent_bootstrap(); ?>
             <style>
-                :root {
-                    --pos-accent: #2B5BA8;
-                }
-
                 .pos-accent {
                     color: var(--pos-accent);
                 }
@@ -56,12 +55,6 @@ if (!function_exists('tgs_pos_layout_header')) {
         </head>
 
         <body class="bg-blue-gray-50">
-            <script>
-                (function() {
-                    const c = localStorage.getItem('tgs_pos_theme_color') || '#2B5BA8';
-                    document.documentElement.style.setProperty('--pos-accent', c);
-                })();
-            </script>
             <div class="flex h-screen">
                 <?php tgs_pos_render_sidebar($active_menu); ?>
                 <div class="flex-1 overflow-y-auto p-0">

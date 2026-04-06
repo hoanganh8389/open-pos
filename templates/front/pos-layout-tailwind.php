@@ -20,6 +20,8 @@ defined('ABSPATH') || exit;
 
 global $wpdb, $wp_session;
 
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-theme-accent.php';
+
 // Get settings
 // $pos_table = $wpdb->base_prefix . "tmd_pos";
 // $general_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_general_option'");
@@ -109,11 +111,8 @@ $store_logo = get_option('tgs_shop_logo', '');
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <!-- POS App Script (main - must load after modules) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <?php tgs_pos_render_theme_accent_bootstrap(); ?>
     <style>
-        :root {
-            --pos-accent: #2B5BA8;
-        }
-
         .bg-cyan-500,
         .bg-cyan-600 {
             background-color: var(--pos-accent) !important;
@@ -3078,7 +3077,7 @@ $store_logo = get_option('tgs_shop_logo', '');
         }
 
         #barcode-reader button {
-            background: #2B5BA8 !important;
+            background: var(--pos-accent) !important;
             color: white !important;
             border: none !important;
             border-radius: 4px !important;
@@ -3936,7 +3935,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             width: 16px;
             height: 16px;
             border: 2px solid #e5e7eb;
-            border-top-color: #2B5BA8;
+            border-top-color: var(--pos-accent);
             border-radius: 50%;
             animation: spin 0.6s linear infinite;
         }
