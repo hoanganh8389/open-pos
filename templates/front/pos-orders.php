@@ -276,11 +276,64 @@ tgs_pos_layout_header('POS Orders', 'orders');
 <div id="order-toast" class="hidden fixed bottom-4 right-4 rounded-xl bg-gray-900 text-white text-sm px-4 py-3 shadow-2xl" style="z-index: 70;"></div>
 
 <style>
+    .pos-accent,
+    .text-cyan-600,
+    .text-cyan-700 {
+        color: var(--pos-accent) !important;
+    }
+
+    .bg-cyan-500,
+    .bg-cyan-600 {
+        background-color: var(--pos-accent) !important;
+    }
+
+    .bg-cyan-50 {
+        background-color: color-mix(in srgb, var(--pos-accent) 10%, white) !important;
+    }
+
+    .bg-cyan-100 {
+        background-color: color-mix(in srgb, var(--pos-accent) 16%, white) !important;
+    }
+
+    .border-cyan-100 {
+        border-color: color-mix(in srgb, var(--pos-accent) 22%, white) !important;
+    }
+
+    .border-cyan-400 {
+        border-color: color-mix(in srgb, var(--pos-accent) 60%, white) !important;
+    }
+
+    .border-cyan-500 {
+        border-color: var(--pos-accent) !important;
+    }
+
+    .hover\:bg-cyan-50:hover {
+        background-color: color-mix(in srgb, var(--pos-accent) 10%, white) !important;
+    }
+
+    .hover\:bg-cyan-100:hover {
+        background-color: color-mix(in srgb, var(--pos-accent) 16%, white) !important;
+    }
+
+    .hover\:bg-cyan-600:hover {
+        background-color: var(--pos-accent) !important;
+        filter: brightness(0.96);
+    }
+
+    .hover\:border-cyan-400:hover {
+        border-color: color-mix(in srgb, var(--pos-accent) 60%, white) !important;
+    }
+
+    .focus\:ring-cyan-400:focus {
+        border-color: var(--pos-accent) !important;
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 22%, transparent) !important;
+    }
+
     .spinner {
         width: 20px;
         height: 20px;
         border: 2px solid #e5e7eb;
-        border-top-color: #F5A623;
+        border-top-color: var(--pos-accent);
         border-radius: 50%;
         animation: spin 0.6s linear infinite;
     }

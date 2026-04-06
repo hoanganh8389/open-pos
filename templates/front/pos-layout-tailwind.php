@@ -50,7 +50,7 @@ $store_logo = get_option('tgs_shop_logo', '');
 
     <!-- PWA Manifest -->
     <link rel="manifest" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'manifest.json'); ?>">
-    <meta name="theme-color" content="#F5A623">
+    <meta name="theme-color" content="#2B5BA8">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -111,7 +111,7 @@ $store_logo = get_option('tgs_shop_logo', '');
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <style>
         :root {
-            --pos-accent: #F5A623;
+            --pos-accent: #2B5BA8;
         }
 
         .bg-cyan-500,
@@ -3078,7 +3078,7 @@ $store_logo = get_option('tgs_shop_logo', '');
         }
 
         #barcode-reader button {
-            background: #F5A623 !important;
+            background: #2B5BA8 !important;
             color: white !important;
             border: none !important;
             border-radius: 4px !important;
@@ -3936,7 +3936,7 @@ $store_logo = get_option('tgs_shop_logo', '');
             width: 16px;
             height: 16px;
             border: 2px solid #e5e7eb;
-            border-top-color: #F5A623;
+            border-top-color: #2B5BA8;
             border-radius: 50%;
             animation: spin 0.6s linear infinite;
         }

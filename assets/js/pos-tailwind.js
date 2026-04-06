@@ -53,7 +53,7 @@ function initPosApp() {
     storeLogo: window.posTailwindConfig?.storeLogo || "",
     cashierName: window.posTailwindConfig?.cashierName || "",
     bankInfo: window.posTailwindConfig?.bankInfo || null,
-    themeColor: localStorage.getItem("tgs_pos_theme_color") || "#F5A623",
+    themeColor: localStorage.getItem("tgs_pos_theme_color") || "#2B5BA8",
     cameraEnabled:
       (localStorage.getItem("tgs_pos_camera_enabled") ?? "true") === "true",
     soundEnabled: true,
@@ -245,7 +245,9 @@ function initPosApp() {
     // ===== TAB MANAGEMENT =====
 
     addNewTab() {
-      const currentTab = this.orderTabs.find((tab) => tab.id === this.activeTabId);
+      const currentTab = this.orderTabs.find(
+        (tab) => tab.id === this.activeTabId,
+      );
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }
@@ -273,7 +275,9 @@ function initPosApp() {
     },
 
     switchTab(tabId) {
-      const currentTab = this.orderTabs.find((tab) => tab.id === this.activeTabId);
+      const currentTab = this.orderTabs.find(
+        (tab) => tab.id === this.activeTabId,
+      );
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }
@@ -295,7 +299,9 @@ function initPosApp() {
     },
 
     confirmCloseTab() {
-      const currentTab = this.orderTabs.find((tab) => tab.id === this.activeTabId);
+      const currentTab = this.orderTabs.find(
+        (tab) => tab.id === this.activeTabId,
+      );
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }

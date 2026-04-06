@@ -27,7 +27,7 @@ if (!function_exists('tgs_pos_render_sidebar')) {
             <?php echo $containerStyle; ?>
             <?php echo $containerClass; ?>>
             <!-- Site Logo -->
-            <div class="flex flex-col items-center justify-center px-3 mb-6 min-h-[3rem] gap-2">
+            <div class="flex flex-col items-center justify-center px-3 mb-6 min-h-[3rem] gap-0">
                 <img src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>"
                     alt="<?php echo esc_attr(get_bloginfo('name')); ?>"
                     class="block h-12 w-auto max-w-full object-contain">

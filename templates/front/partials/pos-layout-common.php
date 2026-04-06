@@ -16,7 +16,7 @@ if (!function_exists('tgs_pos_layout_header')) {
     {
         wp_enqueue_style('tmdpos-tailwind', TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css', [], '3');
         wp_enqueue_script('jquery');
-        ?>
+?>
         <!DOCTYPE html>
         <html <?php language_attributes(); ?>>
 
@@ -29,7 +29,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
             <style>
                 :root {
-                    --pos-accent: #F5A623;
+                    --pos-accent: #2B5BA8;
                 }
 
                 .pos-accent {
@@ -57,22 +57,22 @@ if (!function_exists('tgs_pos_layout_header')) {
 
         <body class="bg-blue-gray-50">
             <script>
-                (function () {
-                    const c = localStorage.getItem('tgs_pos_theme_color') || '#F5A623';
+                (function() {
+                    const c = localStorage.getItem('tgs_pos_theme_color') || '#2B5BA8';
                     document.documentElement.style.setProperty('--pos-accent', c);
                 })();
             </script>
             <div class="flex h-screen">
                 <?php tgs_pos_render_sidebar($active_menu); ?>
                 <div class="flex-1 overflow-y-auto p-0">
-                    <?php
-    }
-}
+                <?php
+            }
+        }
 
-if (!function_exists('tgs_pos_layout_footer')) {
-    function tgs_pos_layout_footer()
-    {
-        ?>
+        if (!function_exists('tgs_pos_layout_footer')) {
+            function tgs_pos_layout_footer()
+            {
+                ?>
                 </div>
             </div>
             <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-mini-dashboard.php'; ?>
@@ -80,7 +80,6 @@ if (!function_exists('tgs_pos_layout_footer')) {
         </body>
 
         </html>
-        <?php
-    }
-}
-
+<?php
+            }
+        }

@@ -162,7 +162,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     .toggle-track.active {
-        background-color: #F5A623 !important;
+        background-color: #2B5BA8 !important;
     }
 
     .toggle-track .dot {
@@ -390,7 +390,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     function loadSettings() {
-        const color = localStorage.getItem('tgs_pos_theme_color') || '#F5A623';
+        const color = localStorage.getItem('tgs_pos_theme_color') || '#2B5BA8';
         const camera = localStorage.getItem('tgs_pos_camera_enabled');
         colorInput.value = color;
         // Default to true if not set

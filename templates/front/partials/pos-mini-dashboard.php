@@ -1,4 +1,5 @@
 <?php
+
 /**
  * Standalone Mini Dashboard widget
  * Sử dụng Alpine.js component riêng (miniDashboard()), hoạt động trên tất cả các trang POS.
@@ -13,7 +14,11 @@ if (!defined('ABSPATH')) exit;
         return {
             show: false,
             loading: false,
-            data: { todaySales: 0, todayOrders: 0, avgOrderValue: 0 },
+            data: {
+                todaySales: 0,
+                todayOrders: 0,
+                avgOrderValue: 0
+            },
 
             init() {
                 window.tgsToggleMiniDashboard = () => this.toggle();
@@ -35,7 +40,10 @@ if (!defined('ABSPATH')) exit;
                     const fd = new FormData();
                     fd.append('action', 'tgs_pos_list_orders');
                     fd.append('nonce', cfg.nonce || '');
-                    const res = await fetch(cfg.ajaxUrl || '/wp-admin/admin-ajax.php', { method: 'POST', body: fd });
+                    const res = await fetch(cfg.ajaxUrl || '/wp-admin/admin-ajax.php', {
+                        method: 'POST',
+                        body: fd
+                    });
                     const json = await res.json();
                     if (json.success && Array.isArray(json.data)) {
                         const today = new Date().toISOString().slice(0, 10);
@@ -55,13 +63,16 @@ if (!defined('ABSPATH')) exit;
             },
 
             formatPrice(v) {
-                return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(v || 0);
+                return new Intl.NumberFormat('vi-VN', {
+                    style: 'currency',
+                    currency: 'VND'
+                }).format(v || 0);
             },
         };
     }
 
     // Phím tắt F10 mở Dashboard
-    document.addEventListener('keydown', function (e) {
+    document.addEventListener('keydown', function(e) {
         if (e.key === 'F10' && typeof window.tgsToggleMiniDashboard === 'function') {
             e.preventDefault();
             window.tgsToggleMiniDashboard();
@@ -94,7 +105,7 @@ if (!defined('ABSPATH')) exit;
         <!-- Body -->
         <div class="flex-1 overflow-y-auto p-4 space-y-4">
             <div x-show="loading" class="flex items-center justify-center py-8">
-                <div style="width:16px;height:16px;border:2px solid #e5e7eb;border-top-color:#F5A623;border-radius:50%;animation:spin 0.6s linear infinite"></div>
+                <div style="width:16px;height:16px;border:2px solid #e5e7eb;border-top-color:#2B5BA8;border-radius:50%;animation:spin 0.6s linear infinite"></div>
             </div>
             <template x-if="!loading">
                 <div class="space-y-3">
@@ -138,12 +149,16 @@ if (!defined('ABSPATH')) exit;
 </div>
 
 <style>
-    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
 </style>
 
 <script>
     // Phím tắt F10 mở Dashboard trên các trang không phải POS chính
-    document.addEventListener('keydown', function (e) {
+    document.addEventListener('keydown', function(e) {
         if (e.key === 'F10' && typeof window.tgsToggleMiniDashboard === 'function') {
             e.preventDefault();
             window.tgsToggleMiniDashboard();

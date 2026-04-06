@@ -1,4 +1,5 @@
 <?php
+
 /**
  * POS Customers Page - quản lý khách hàng nhanh (dùng TGS tables)
  */
@@ -134,7 +135,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         width: 20px;
         height: 20px;
         border: 2px solid #e5e7eb;
-        border-top-color: #F5A623;
+        border-top-color: #2B5BA8;
         border-radius: 50%;
         animation: spin 0.6s linear infinite;
     }
@@ -277,7 +278,10 @@ tgs_pos_layout_header('POS Customers', 'customers');
         fd.append('query', '');
         fd.append('nonce', nonce);
         fd.append('get_all', '1');
-        fetch(ajaxUrl, { method: 'POST', body: fd }).then(r => r.json()).then(data => {
+        fetch(ajaxUrl, {
+            method: 'POST',
+            body: fd
+        }).then(r => r.json()).then(data => {
             document.getElementById('cus-loading').classList.add('hidden');
             customers = (data.success && Array.isArray(data.data)) ? data.data : [];
             renderCustomers();
@@ -316,7 +320,10 @@ tgs_pos_layout_header('POS Customers', 'customers');
         fd.append('customer_id', customerId);
         fd.append('nonce', nonce);
 
-        fetch(ajaxUrl, { method: 'POST', body: fd }).then(r => r.json()).then(data => {
+        fetch(ajaxUrl, {
+            method: 'POST',
+            body: fd
+        }).then(r => r.json()).then(data => {
             console.log('[Customer Orders] Response:', data);
             document.getElementById('customer-orders-loading').classList.add('hidden');
 
@@ -372,7 +379,10 @@ tgs_pos_layout_header('POS Customers', 'customers');
 
     function saveCustomer() {
         const phone = document.getElementById('cus-phone').value.trim();
-        if (!phone) { alert('Vui lòng nhập SĐT'); return; }
+        if (!phone) {
+            alert('Vui lòng nhập SĐT');
+            return;
+        }
         const fd = new FormData();
         fd.append('action', 'tgs_pos_save_customer');
         fd.append('nonce', nonce);
@@ -381,7 +391,10 @@ tgs_pos_layout_header('POS Customers', 'customers');
         fd.append('address', document.getElementById('cus-address').value);
         fd.append('email', document.getElementById('cus-email').value);
         fd.append('note', document.getElementById('cus-note').value);
-        fetch(ajaxUrl, { method: 'POST', body: fd }).then(r => r.json()).then(data => {
+        fetch(ajaxUrl, {
+            method: 'POST',
+            body: fd
+        }).then(r => r.json()).then(data => {
             if (data.success) {
                 alert('Đã lưu');
                 loadAllCustomers();
@@ -413,7 +426,9 @@ tgs_pos_layout_header('POS Customers', 'customers');
         form.classList.toggle('hidden');
     };
 
-    document.getElementById('cus-cancel-btn').onclick = () => { toggleForm(false); };
+    document.getElementById('cus-cancel-btn').onclick = () => {
+        toggleForm(false);
+    };
     document.getElementById('cus-save-btn').onclick = saveCustomer;
 
     // Load customers on page load
