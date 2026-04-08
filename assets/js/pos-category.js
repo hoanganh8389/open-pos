@@ -64,8 +64,20 @@ window.posCategoryMethods = {
     );
   },
 
+  getDisplayableProducts(products = []) {
+    if (!Array.isArray(products)) {
+      return [];
+    }
+
+    if (this.showNonTrackingProducts) {
+      return products;
+    }
+
+    return products.filter((product) => this.isTrackingProduct(product));
+  },
+
   prioritizeTrackingProducts(products = []) {
-    return products
+    return this.getDisplayableProducts(products)
       .map((product, index) => ({
         product,
         index,
@@ -90,13 +102,19 @@ window.posCategoryMethods = {
         ? this.productQuickResults
         : this.categoryProducts;
 
-    if (!Array.isArray(list) || list.length <= 1) {
-      return Array.isArray(list) ? list : [];
+    if (!Array.isArray(list) || list.length === 0) {
+      return [];
+    }
+
+    if (list.length === 1) {
+      return this.getDisplayableProducts(list);
     }
 
     if (
       this._prioritizedProductListSource === list &&
-      this._prioritizedProductListLength === list.length
+      this._prioritizedProductListLength === list.length &&
+      this._prioritizedProductListShowNonTracking ===
+        this.showNonTrackingProducts
     ) {
       return this._prioritizedProductList;
     }
@@ -105,6 +123,8 @@ window.posCategoryMethods = {
 
     this._prioritizedProductListSource = list;
     this._prioritizedProductListLength = list.length;
+    this._prioritizedProductListShowNonTracking =
+      this.showNonTrackingProducts;
     this._prioritizedProductList = prioritized;
 
     return prioritized;
@@ -117,10 +137,7 @@ window.posCategoryMethods = {
   },
 
   totalProductPages() {
-    const list =
-      this.productQuickSearch.trim().length >= 2
-        ? this.productQuickResults
-        : this.categoryProducts;
+    const list = this.getPrioritizedProductList();
     return Math.max(1, Math.ceil(list.length / this.productPageSize));
   },
 

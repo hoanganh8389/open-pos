@@ -41,6 +41,11 @@ $store_phone = get_option('tgs_shop_phone', '1900636605');
 $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
 $store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
+$show_non_tracking_products = in_array(
+    (string) get_option('tgs_pos_show_non_tracking_products', '0'),
+    ['1', 'true'],
+    true
+);
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -90,6 +95,7 @@ $store_logo = get_option('tgs_shop_logo', '');
                             'accountNo' => $bank_settings->account_no ?? '',
                             'accountName' => $bank_settings->account_name ?? ''
                         ]) : 'null'; ?>,
+            showNonTrackingProducts: <?php echo wp_json_encode($show_non_tracking_products); ?>,
             selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>
         };
     </script>

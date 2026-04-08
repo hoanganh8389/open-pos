@@ -264,7 +264,7 @@ window.posBarcodeMethods = {
       const data = await response.json();
 
       if (data.success) {
-        this.searchResults = (data.data.products || []).map((p) => ({
+        const mappedProducts = (data.data.products || []).map((p) => ({
           ...p,
           id: p.tgs_product_id || p.id,
           inStock: p.stock_qty > 0,
@@ -274,6 +274,11 @@ window.posBarcodeMethods = {
           tax: p.tax || 0,
           priceBeforeTax: p.price_before_tax || p.price || 0,
         }));
+
+        this.searchResults =
+          typeof this.getDisplayableProducts === "function"
+            ? this.getDisplayableProducts(mappedProducts)
+            : mappedProducts;
       } else {
         this.searchResults = [];
       }

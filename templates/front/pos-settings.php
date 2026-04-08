@@ -8,6 +8,12 @@ if (!defined('ABSPATH'))
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
+$show_non_tracking_products = in_array(
+    (string) get_option('tgs_pos_show_non_tracking_products', '0'),
+    ['1', 'true'],
+    true
+);
+
 tgs_pos_layout_header('POS Settings', 'settings');
 ?>
 
@@ -42,6 +48,18 @@ tgs_pos_layout_header('POS Settings', 'settings');
             </div>
             <label class="inline-flex items-center cursor-pointer">
                 <input type="checkbox" id="pos-camera" class="sr-only">
+                <span class="w-11 h-6 bg-gray-200 rounded-full relative">
+                    <span class="dot absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition"></span>
+                </span>
+            </label>
+        </div>
+        <div class="flex items-center justify-between">
+            <div>
+                <h3 class="font-semibold text-gray-800">Hiển thị sản phẩm không theo dõi</h3>
+                <p class="text-sm text-gray-500">Mặc định ẩn. Bật tùy chọn này để hiện sản phẩm không tracking trong POS</p>
+            </div>
+            <label class="inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="show-non-tracking-products" class="sr-only" <?php checked($show_non_tracking_products); ?>>
                 <span class="w-11 h-6 bg-gray-200 rounded-full relative">
                     <span class="dot absolute left-1 top-1 w-4 h-4 bg-white rounded-full transition"></span>
                 </span>
@@ -362,6 +380,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
 
     const colorInput = document.getElementById('pos-color');
     const cameraInput = document.getElementById('pos-camera');
+    const showNonTrackingInput = document.getElementById('show-non-tracking-products');
     const saveBtn = document.getElementById('pos-save');
 
     // Receipt settings inputs
@@ -377,9 +396,11 @@ tgs_pos_layout_header('POS Settings', 'settings');
 
     // Get toggle track elements
     const cameraTrack = cameraInput.nextElementSibling;
+    const showNonTrackingTrack = showNonTrackingInput.nextElementSibling;
 
     // Add toggle-track class for styling
     cameraTrack.classList.add('toggle-track');
+    showNonTrackingTrack.classList.add('toggle-track');
 
     function updateToggleVisual(checkbox, track) {
         if (checkbox.checked) {
@@ -398,6 +419,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
         applyColor(color);
         // Apply visual state
         updateToggleVisual(cameraInput, cameraTrack);
+        updateToggleVisual(showNonTrackingInput, showNonTrackingTrack);
     }
 
     function applyColor(c) {
@@ -406,6 +428,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
 
     // Listen for checkbox changes to update visual
     cameraInput.addEventListener('change', () => updateToggleVisual(cameraInput, cameraTrack));
+    showNonTrackingInput.addEventListener('change', () => updateToggleVisual(showNonTrackingInput, showNonTrackingTrack));
 
     saveBtn.onclick = async () => {
         // Save local settings to localStorage
@@ -434,6 +457,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
             formData.append('bank_id', bankIdInput ? bankIdInput.value : '');
             formData.append('bank_account_no', bankAccountNoInput ? bankAccountNoInput.value : '');
             formData.append('bank_account_name', bankAccountNameInput ? bankAccountNameInput.value : '');
+            formData.append('show_non_tracking_products', showNonTrackingInput.checked ? '1' : '0');
             formData.append('selected_categories', JSON.stringify(uniqueCategories));
 
             const response = await fetch(ajaxUrl, {

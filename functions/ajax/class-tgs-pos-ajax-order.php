@@ -2484,6 +2484,8 @@ class TGS_POS_Ajax_Order
         $bank_id = sanitize_text_field($_POST['bank_id'] ?? '');
         $bank_account_no = sanitize_text_field($_POST['bank_account_no'] ?? '');
         $bank_account_name = sanitize_text_field($_POST['bank_account_name'] ?? '');
+        $show_non_tracking_products = sanitize_text_field($_POST['show_non_tracking_products'] ?? '0');
+        $show_non_tracking_products = in_array($show_non_tracking_products, ['1', 'true'], true) ? '1' : '0';
 
         // Handle selected categories
         $selected_categories_json = $_POST['selected_categories'] ?? '[]';
@@ -2501,6 +2503,7 @@ class TGS_POS_Ajax_Order
         update_option('tgs_bank_id', $bank_id);
         update_option('tgs_bank_account_no', $bank_account_no);
         update_option('tgs_bank_account_name', $bank_account_name);
+        update_option('tgs_pos_show_non_tracking_products', $show_non_tracking_products);
         update_option('tgs_pos_selected_categories', $selected_categories);
 
         wp_send_json_success([
@@ -2512,6 +2515,7 @@ class TGS_POS_Ajax_Order
             'bank_id' => $bank_id,
             'bank_account_no' => $bank_account_no,
             'bank_account_name' => $bank_account_name,
+            'show_non_tracking_products' => $show_non_tracking_products,
             'selected_categories' => $selected_categories
         ]);
     }

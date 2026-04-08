@@ -53,6 +53,10 @@ function initPosApp() {
     storeLogo: window.posTailwindConfig?.storeLogo || "",
     cashierName: window.posTailwindConfig?.cashierName || "",
     bankInfo: window.posTailwindConfig?.bankInfo || null,
+    showNonTrackingProducts:
+      window.posTailwindConfig?.showNonTrackingProducts === true ||
+      window.posTailwindConfig?.showNonTrackingProducts === 1 ||
+      window.posTailwindConfig?.showNonTrackingProducts === "1",
     themeColor: localStorage.getItem("tgs_pos_theme_color") || "#2B5BA8",
     cameraEnabled:
       (localStorage.getItem("tgs_pos_camera_enabled") ?? "true") === "true",
