@@ -152,6 +152,13 @@ window.posCustomerMethods = {
     );
   },
 
+  isPhoneLikeSearchQuery(value = "") {
+    const normalized = String(value).replace(/[\s().-]/g, "").trim();
+    if (!normalized) return false;
+
+    return /^\+?[0-9]+$/.test(normalized);
+  },
+
   buildCustomerPrefillFromSearch() {
     const query = String(this.customerSearch || "").trim();
     const selectedLabel = this.getCustomerSearchLabel(this.selectedCustomer);
@@ -160,7 +167,7 @@ window.posCustomerMethods = {
       return {};
     }
 
-    if (this.isPossibleCustomerPhone(query)) {
+    if (this.isPhoneLikeSearchQuery(query)) {
       return { phone: query };
     }
 
@@ -249,13 +256,17 @@ window.posCustomerMethods = {
   },
 
   openCustomerModal(prefill = {}) {
+    const normalizedPrefill =
+      prefill && Object.values(prefill).some((value) => !!value)
+        ? prefill
+        : this.buildCustomerPrefillFromSearch();
     const nextCustomer = {
-      id: prefill.id || "",
-      name: prefill.name || "",
-      phone: prefill.phone || "",
-      address: prefill.address || "",
-      email: prefill.email || "",
-      note: prefill.note || "",
+      id: normalizedPrefill.id || "",
+      name: normalizedPrefill.name || "",
+      phone: normalizedPrefill.phone || "",
+      address: normalizedPrefill.address || "",
+      email: normalizedPrefill.email || "",
+      note: normalizedPrefill.note || "",
     };
 
     this.isEditingCustomer = false;

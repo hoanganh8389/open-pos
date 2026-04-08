@@ -53,11 +53,65 @@ window.posCategoryMethods = {
     }
   },
 
-  getVisibleProducts() {
+  isTrackingProduct(product) {
+    return (
+      product?.is_tracking === true ||
+      product?.is_tracking === 1 ||
+      product?.is_tracking === "1" ||
+      product?.isTracking === true ||
+      product?.isTracking === 1 ||
+      product?.isTracking === "1"
+    );
+  },
+
+  prioritizeTrackingProducts(products = []) {
+    return products
+      .map((product, index) => ({
+        product,
+        index,
+      }))
+      .sort((left, right) => {
+        const trackingDelta =
+          Number(this.isTrackingProduct(right.product)) -
+          Number(this.isTrackingProduct(left.product));
+
+        if (trackingDelta !== 0) {
+          return trackingDelta;
+        }
+
+        return left.index - right.index;
+      })
+      .map(({ product }) => product);
+  },
+
+  getPrioritizedProductList() {
     const list =
       this.productQuickSearch.trim().length >= 2
         ? this.productQuickResults
         : this.categoryProducts;
+
+    if (!Array.isArray(list) || list.length <= 1) {
+      return Array.isArray(list) ? list : [];
+    }
+
+    if (
+      this._prioritizedProductListSource === list &&
+      this._prioritizedProductListLength === list.length
+    ) {
+      return this._prioritizedProductList;
+    }
+
+    const prioritized = this.prioritizeTrackingProducts(list);
+
+    this._prioritizedProductListSource = list;
+    this._prioritizedProductListLength = list.length;
+    this._prioritizedProductList = prioritized;
+
+    return prioritized;
+  },
+
+  getVisibleProducts() {
+    const list = this.getPrioritizedProductList();
     const start = (this.productPage - 1) * this.productPageSize;
     return list.slice(start, start + this.productPageSize);
   },
