@@ -504,6 +504,9 @@ window.posCartMethods = {
       return;
     }
 
+    const shouldRefocusProductSearchAfterAdd = !!this.selectedProductForLot
+      ? !!this.selectedProductForLot._refocusProductSearchAfterAdd
+      : false;
     const lotCount = this.selectedLots.length;
     const wasPromotionDetailsOpen = this.showPromotionDetails === true;
 
@@ -528,6 +531,13 @@ window.posCartMethods = {
     }
 
     this.showToast("success", "Đã thêm " + lotCount + " mã vào giỏ hàng");
+
+    if (
+      shouldRefocusProductSearchAfterAdd &&
+      typeof this.handleSuccessfulProductAdd === "function"
+    ) {
+      this.handleSuccessfulProductAdd();
+    }
   },
 
   addProductFromLotBarcode(lotData) {

@@ -105,7 +105,7 @@ window.posCustomerMethods = {
 
     activeTab.customer = normalizedCustomer;
     this.selectedCustomer = normalizedCustomer;
-    this.customerSearch = this.getCustomerSearchLabel(normalizedCustomer);
+    this.customerSearch = "";
   },
 
   focusCustomerSearch() {
@@ -227,12 +227,19 @@ window.posCustomerMethods = {
     const normalizedCustomer = this.normalizeCustomer(customer);
 
     this.selectedCustomer = normalizedCustomer;
-    this.customerSearch = this.getCustomerSearchLabel(normalizedCustomer);
+    this.customerSearch = "";
+    this.customerResults = [];
     this.getCurrentTab().customer = normalizedCustomer;
     this.showCustomerDropdown = false;
     this.existingCustomerMatch = null;
     this.checkPromotions();
     this.fetchCustomerPoints();
+
+    if (typeof this.focusProductSearch === "function") {
+      this.focusProductSearch();
+    } else if (typeof this._focusProductSearch === "function") {
+      this._focusProductSearch();
+    }
   },
 
   selectGuestCustomer() {

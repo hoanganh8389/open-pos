@@ -470,20 +470,28 @@ window.posCategoryMethods = {
   /**
    * Chọn sản phẩm từ kết quả tìm kiếm
    */
-  async selectProductFromSearch(product) {
+  async selectProductFromSearch(product, options = {}) {
+    const shouldRefocusProductSearchAfterAdd = options?.source === "search";
+
     if (product.stock_qty <= 0) {
       this.showToast("warning", "Sản phẩm đã hết hàng");
       return;
     }
 
     if (!product.is_tracking) {
-      product.isTracking = false;
-      this.selectedProductForQty = product;
+      this.selectedProductForQty = {
+        ...product,
+        isTracking: false,
+        _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+      };
       this.quantityToAdd = 1;
       this.showQuantityModal = true;
     } else {
-      product.isTracking = true;
-      await this.prepareTrackingProductSelection(product);
+      await this.prepareTrackingProductSelection({
+        ...product,
+        isTracking: true,
+        _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+      });
     }
   },
 
@@ -491,6 +499,8 @@ window.posCategoryMethods = {
    * Thêm sản phẩm với lot gần nhất (cho sản phẩm không tracking)
    */
   async addProductWithNearestLot(product) {
+    const shouldRefocusProductSearchAfterAdd =
+      !!product?._refocusProductSearchAfterAdd;
     const tgs_product_id = product.tgs_product_id || product.id;
     product.tgsProductId = tgs_product_id;
     product.id = tgs_product_id;
@@ -508,6 +518,15 @@ window.posCategoryMethods = {
 
     this.addToCartWithLot(product, dummyBarcode);
     this.showToast("success", "Đã thêm sp vào giỏ hàng");
+
+    if (
+      shouldRefocusProductSearchAfterAdd &&
+      typeof this.handleSuccessfulProductAdd === "function"
+    ) {
+      this.handleSuccessfulProductAdd();
+      return;
+    }
+
     this.keyword = "";
     this.searchResults = [];
   },
@@ -530,6 +549,8 @@ window.posCategoryMethods = {
     }
 
     const product = this.selectedProductForQty;
+    const shouldRefocusProductSearchAfterAdd =
+      !!product._refocusProductSearchAfterAdd;
     const quantity = parseInt(this.quantityToAdd) || 1;
     const tgs_product_id = product.tgs_product_id || product.id;
 
@@ -566,5 +587,12 @@ window.posCategoryMethods = {
     this.showToast("success", `Đã thêm ${quantity} sp vào giỏ hàng`);
     this.selectedProductForQty = null;
     this.quantityToAdd = 1;
+
+    if (
+      shouldRefocusProductSearchAfterAdd &&
+      typeof this.handleSuccessfulProductAdd === "function"
+    ) {
+      this.handleSuccessfulProductAdd();
+    }
   },
 };

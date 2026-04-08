@@ -90,7 +90,7 @@ window.posPersistenceMethods = {
 
       activeTab.customer = restoredCustomer;
       this.selectedCustomer = restoredCustomer;
-      this.customerSearch = this.getCustomerSearchLabel(restoredCustomer);
+      this.customerSearch = "";
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(activeTab);
       }

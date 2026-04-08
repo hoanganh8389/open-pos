@@ -376,7 +376,7 @@ $show_non_tracking_products = in_array(
                         </div>
                         <template x-for="product in searchResults" :key="product.id">
                             <div class="bg-white rounded-lg p-2.5 hover:shadow-md cursor-pointer border border-gray-200"
-                                x-on:click="selectProductFromSearch(product)">
+                                x-on:click="selectProductFromSearch(product, { source: 'search' })">
                                 <div class="flex items-center gap-2.5 product-box">
                                     <img :src="product.image" class="w-12 h-12 xl:w-14 xl:h-14 rounded-lg object-cover" />
                                     <div class="flex-grow">
@@ -1064,10 +1064,10 @@ $show_non_tracking_products = in_array(
                                         class="absolute right-3 top-1/2 transform -translate-y-1/2">
                                         <div class="spinner"></div>
                                     </div>
-                                    <button x-show="customerSearch.length > 0 || hasIdentifiedCustomer()"
+                                    <button x-show="customerSearch.length > 0"
                                         x-on:click="clearCustomerSearch()"
                                         class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                                        title="Xóa tìm kiếm hoặc về khách lẻ">
+                                        title="Xóa tìm kiếm">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                             viewBox="0 0 24 24" stroke="currentColor">
                                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1151,14 +1151,11 @@ $show_non_tracking_products = in_array(
 
                                     <div class="flex flex-wrap justify-end gap-2 flex-shrink-0">
                                         <button type="button"
-                                            class="rounded-lg border border-cyan-200 px-3 py-2 text-xs font-medium text-cyan-700 hover:bg-white"
-                                            x-on:click="focusCustomerSearch()">Đổi</button>
-                                        <button type="button"
                                             class="rounded-lg border border-gray-200 px-3 py-2 text-xs font-medium text-gray-700 hover:bg-white"
                                             x-on:click="editCustomer()">Sửa</button>
                                         <button type="button"
                                             class="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-white"
-                                            x-on:click="selectGuestCustomer()">Về khách lẻ</button>
+                                            x-on:click="clearCustomer(); focusCustomerSearch()">Xóa</button>
                                     </div>
                                 </div>
                             </div>
@@ -1642,10 +1639,10 @@ $show_non_tracking_products = in_array(
                             <div x-show="isSearchingCustomer" class="absolute right-3 top-1/2 transform -translate-y-1/2">
                                 <div class="spinner"></div>
                             </div>
-                            <button x-show="customerSearch.length > 0 || hasIdentifiedCustomer()"
+                            <button x-show="customerSearch.length > 0"
                                 x-on:click="clearCustomerSearch()"
                                 class="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                                title="Xóa tìm kiếm hoặc về khách lẻ">
+                                title="Xóa tìm kiếm">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
                                     stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1727,15 +1724,12 @@ $show_non_tracking_products = in_array(
                             </div>
 
                             <div class="flex flex-wrap justify-end gap-2 flex-shrink-0">
-                                <!-- <button type="button"
-                                    class="rounded-lg border border-cyan-200 px-2.5 py-1.5 text-[11px] font-medium text-cyan-700 hover:bg-white"
-                                    x-on:click="focusCustomerSearch()">Đổi</button> -->
                                 <button type="button"
                                     class="rounded-lg border border-gray-200 px-2.5 py-1.5 text-[11px] font-medium text-gray-700 hover:bg-white"
                                     x-on:click="editCustomer()">Sửa</button>
-                                <!-- <button type="button"
+                                <button type="button"
                                     class="rounded-lg border border-red-200 px-2.5 py-1.5 text-[11px] font-medium text-red-600 hover:bg-white"
-                                    x-on:click="selectGuestCustomer()">Về khách lẻ</button> -->
+                                    x-on:click="clearCustomer(); focusCustomerSearch()">Xóa</button>
                             </div>
                         </div>
                     </div>

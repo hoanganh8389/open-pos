@@ -17,6 +17,80 @@ window.posBarcodeMethods = {
   searchResults: [],
   isSearching: false,
 
+  normalizeSearchCode(value = "") {
+    return String(value || "").trim().toLowerCase();
+  },
+
+  isLikelyProductCode(query = "") {
+    return /^[a-z0-9._-]{4,}$/i.test(String(query || "").trim());
+  },
+
+  getExactProductSearchMatch(products = [], query = "") {
+    if (!Array.isArray(products) || products.length === 0) {
+      return null;
+    }
+
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (!normalizedQuery || !this.isLikelyProductCode(normalizedQuery)) {
+      return null;
+    }
+
+    const exactMatches = products.filter((product) => {
+      const candidates = [product?.barcode_main, product?.barcodeMain, product?.sku];
+      return candidates.some(
+        (candidate) => this.normalizeSearchCode(candidate) === normalizedQuery,
+      );
+    });
+
+    return exactMatches.length === 1 ? exactMatches[0] : null;
+  },
+
+  async autoHandleExactProductMatch(product) {
+    if (!product) {
+      return false;
+    }
+
+    const nextProduct = {
+      ...product,
+      _refocusProductSearchAfterAdd: true,
+    };
+
+    if (
+      typeof this.isTrackingProduct === "function" &&
+      this.isTrackingProduct(nextProduct)
+    ) {
+      await this.prepareTrackingProductSelection(nextProduct);
+      return true;
+    }
+
+    if (typeof this.addProductWithNearestLot === "function") {
+      await this.addProductWithNearestLot(nextProduct);
+      return true;
+    }
+
+    return false;
+  },
+
+  resetBarcodeSearchState() {
+    this.barcodeBuffer = "";
+    this.isBarcodeScan = false;
+    this.keyword = "";
+    this.searchResults = [];
+  },
+
+  handleSuccessfulProductAdd() {
+    this.resetBarcodeSearchState();
+
+    clearTimeout(this._refocusProductSearchTimer);
+    this._refocusProductSearchTimer = setTimeout(() => {
+      if (typeof this.focusProductSearch === "function") {
+        this.focusProductSearch();
+      } else if (typeof this._focusProductSearch === "function") {
+        this._focusProductSearch();
+      }
+    }, 180);
+  },
+
   /**
    * Initialize barcode scanner modal
    */
@@ -207,10 +281,7 @@ window.posBarcodeMethods = {
         this.addToCartWithLot(productObj, p.lot_barcode, lotDetail);
         this.showCartFlash(p.tgs_product_id);
 
-        this.barcodeBuffer = "";
-        this.isBarcodeScan = false;
-        this.keyword = "";
-        this.searchResults = [];
+        this.handleSuccessfulProductAdd();
         return;
       }
 
@@ -238,6 +309,8 @@ window.posBarcodeMethods = {
       this.searchResults = [];
       return;
     }
+
+    const currentQuery = String(this.keyword || "").trim();
 
     if (this._searchAbortController) {
       this._searchAbortController.abort();
@@ -275,10 +348,21 @@ window.posBarcodeMethods = {
           priceBeforeTax: p.price_before_tax || p.price || 0,
         }));
 
-        this.searchResults =
+        const displayableProducts =
           typeof this.getDisplayableProducts === "function"
             ? this.getDisplayableProducts(mappedProducts)
             : mappedProducts;
+
+        this.searchResults = displayableProducts;
+
+        const exactProductMatch = this.getExactProductSearchMatch(
+          displayableProducts,
+          currentQuery,
+        );
+
+        if (exactProductMatch) {
+          await this.autoHandleExactProductMatch(exactProductMatch);
+        }
       } else {
         this.searchResults = [];
       }

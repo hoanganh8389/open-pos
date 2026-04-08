@@ -291,7 +291,7 @@ function initPosApp() {
       const normalizedCustomer = this.normalizeCustomer(tab.customer);
       tab.customer = normalizedCustomer;
       this.selectedCustomer = normalizedCustomer;
-      this.customerSearch = this.getCustomerSearchLabel(normalizedCustomer);
+      this.customerSearch = "";
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(tab);
       }
@@ -326,7 +326,7 @@ function initPosApp() {
         const normalizedCustomer = this.normalizeCustomer(activeTab.customer);
         activeTab.customer = normalizedCustomer;
         this.selectedCustomer = normalizedCustomer;
-        this.customerSearch = this.getCustomerSearchLabel(normalizedCustomer);
+        this.customerSearch = "";
         if (typeof this.restorePromotionStateFromTab === "function") {
           this.restorePromotionStateFromTab(activeTab);
         }

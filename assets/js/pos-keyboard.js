@@ -80,16 +80,23 @@ window.posKeyboardMethods = {
     });
   },
 
-  _focusProductSearch() {
+  focusProductSearch() {
     // Chuyển sang step 1 nếu đang ở step 2 (mobile)
     if (this.checkoutStep === 2) {
       this.goToCheckoutStep1();
     }
-    const input = document.getElementById("barcode-search-input");
-    if (input) {
-      input.focus();
-      input.select();
-    }
+
+    this.$nextTick(() => {
+      const input = document.getElementById("barcode-search-input");
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+  },
+
+  _focusProductSearch() {
+    this.focusProductSearch();
   },
 
   _focusCustomerSearch() {
