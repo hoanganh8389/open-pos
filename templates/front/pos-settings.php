@@ -8,6 +8,9 @@ if (!defined('ABSPATH'))
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
+$current_theme_color = function_exists('tgs_pos_get_theme_accent') ? tgs_pos_get_theme_accent() : '#2B5BA8';
+$reset_theme_color = function_exists('tgs_pos_get_theme_accent_default') ? tgs_pos_get_theme_accent_default() : '#2B5BA8';
+
 tgs_pos_layout_header('POS Settings', 'settings');
 ?>
 
@@ -17,7 +20,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <!-- Mobile Menu Toggle Button -->
             <button id="mobile-menu-toggle"
                 class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                style="background-color: var(--pos-accent, #2B5BA8);" onclick="toggleMobileMenu()">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -33,7 +36,16 @@ tgs_pos_layout_header('POS Settings', 'settings');
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Giao diện</h2>
         <div>
             <h3 class="font-semibold text-gray-800 mb-2">Màu chủ đạo</h3>
-            <input type="color" id="pos-color" class="w-20 h-10 p-0 border rounded">
+            <div class="flex items-center gap-3">
+                <input type="color" id="pos-color" class="w-20 h-10 p-0 border rounded"
+                    value="<?php echo esc_attr($current_theme_color); ?>"
+                    data-default-color="<?php echo esc_attr($current_theme_color); ?>"
+                    data-reset-color="<?php echo esc_attr($reset_theme_color); ?>">
+                <button type="button" id="pos-color-reset"
+                    class="px-3 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
+                    Màu mặc định
+                </button>
+            </div>
         </div>
         <div class="flex items-center justify-between">
             <div>
@@ -162,7 +174,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     .toggle-track.active {
-        background-color: var(--pos-accent) !important;
+        background-color: var(--pos-accent, #2B5BA8) !important;
     }
 
     .toggle-track .dot {
@@ -361,6 +373,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
 
 
     const colorInput = document.getElementById('pos-color');
+    const resetColorBtn = document.getElementById('pos-color-reset');
     const cameraInput = document.getElementById('pos-camera');
     const saveBtn = document.getElementById('pos-save');
 
@@ -390,7 +403,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     function loadSettings() {
-        const color = localStorage.getItem('tgs_pos_theme_color') || 'var(--pos-accent)';
+        const color = localStorage.getItem('tgs_pos_theme_color') || colorInput.dataset.defaultColor || '#2B5BA8';
         const camera = localStorage.getItem('tgs_pos_camera_enabled');
         colorInput.value = color;
         // Default to true if not set
@@ -401,17 +414,67 @@ tgs_pos_layout_header('POS Settings', 'settings');
     }
 
     function applyColor(c) {
-        document.documentElement.style.setProperty('--pos-accent', c);
+        document.documentElement.style.setProperty('--pos-accent', c || colorInput.dataset.defaultColor || '#2B5BA8');
+    }
+
+    function commitThemeColor(themeColor) {
+        colorInput.value = themeColor;
+        colorInput.dataset.defaultColor = themeColor;
+        localStorage.setItem('tgs_pos_theme_color', themeColor);
+        applyColor(themeColor);
+    }
+
+    async function saveThemeColor(themeColor) {
+        const formData = new FormData();
+        formData.append('action', 'tgs_pos_save_theme_color');
+        formData.append('tgs_nonce', nonce);
+        formData.append('theme_color', themeColor);
+
+        const response = await fetch(ajaxUrl, {
+            method: 'POST',
+            body: formData
+        });
+
+        return response.json();
+    }
+
+    async function resetColorToDefault() {
+        if (!window.confirm('Về mặc định không?')) {
+            return;
+        }
+
+        const resetColor = colorInput.dataset.resetColor || '#2B5BA8';
+
+        resetColorBtn.disabled = true;
+        resetColorBtn.textContent = 'Đang đặt lại...';
+
+        try {
+            const result = await saveThemeColor(resetColor);
+
+            if (!result.success) {
+                throw new Error(result.data?.message || 'Không thể cập nhật màu mặc định');
+            }
+
+            commitThemeColor(resetColor);
+            alert('Đã về màu mặc định.');
+        } catch (error) {
+            alert(error.message || 'Không thể cập nhật màu mặc định.');
+        } finally {
+            resetColorBtn.disabled = false;
+            resetColorBtn.textContent = 'Màu mặc định';
+        }
     }
 
     // Listen for checkbox changes to update visual
     cameraInput.addEventListener('change', () => updateToggleVisual(cameraInput, cameraTrack));
+    resetColorBtn.addEventListener('click', resetColorToDefault);
 
     saveBtn.onclick = async () => {
-        // Save local settings to localStorage
-        localStorage.setItem('tgs_pos_theme_color', colorInput.value);
+        const themeColor = colorInput.value || colorInput.dataset.defaultColor || '#2B5BA8';
+    const previousThemeColor = localStorage.getItem('tgs_pos_theme_color') || colorInput.dataset.defaultColor || '#2B5BA8';
+
         localStorage.setItem('tgs_pos_camera_enabled', cameraInput.checked ? 'true' : 'false');
-        applyColor(colorInput.value);
+        applyColor(themeColor);
 
         // Get selected categories from Alpine component
         const selectedCategories = window.categoryFilterComponent ? window.categoryFilterComponent.selectedCategories : [];
@@ -427,6 +490,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
             const formData = new FormData();
             formData.append('action', 'tgs_pos_save_receipt_settings');
             formData.append('tgs_nonce', nonce);
+            formData.append('theme_color', themeColor);
             formData.append('store_phone', storePhoneInput.value);
             formData.append('store_website', storeWebsiteInput.value);
             formData.append('store_hours', storeHoursInput.value);
@@ -441,11 +505,14 @@ tgs_pos_layout_header('POS Settings', 'settings');
                 body: formData
             });
 
+                            commitThemeColor(themeColor);
             const result = await response.json();
 
+                            applyColor(previousThemeColor);
             if (result.success) {
                 alert('Đã lưu cấu hình thành công!');
             } else {
+                        applyColor(previousThemeColor);
                 alert('Lỗi khi lưu: ' + (result.data?.message || 'Unknown error'));
             }
         } catch (error) {

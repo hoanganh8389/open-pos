@@ -46,6 +46,7 @@ class TGS_POS_Ajax_Order
 
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
+        add_action('wp_ajax_tgs_pos_save_theme_color', [__CLASS__, 'save_theme_color']);
 
         // Lấy danh mục đã chọn
         add_action('wp_ajax_tgs_pos_get_selected_categories', [__CLASS__, 'get_selected_categories']);
@@ -2481,6 +2482,7 @@ class TGS_POS_Ajax_Order
         $store_website = sanitize_text_field($_POST['store_website'] ?? '');
         $store_hours = sanitize_text_field($_POST['store_hours'] ?? '');
         $store_logo = esc_url_raw($_POST['store_logo'] ?? '');
+        $theme_color = sanitize_hex_color($_POST['theme_color'] ?? '') ?: '#2B5BA8';
         $bank_id = sanitize_text_field($_POST['bank_id'] ?? '');
         $bank_account_no = sanitize_text_field($_POST['bank_account_no'] ?? '');
         $bank_account_name = sanitize_text_field($_POST['bank_account_name'] ?? '');
@@ -2498,6 +2500,7 @@ class TGS_POS_Ajax_Order
         update_option('tgs_shop_website', $store_website);
         update_option('tgs_shop_hours', $store_hours);
         update_option('tgs_shop_logo', $store_logo);
+        update_option('tgs_pos_theme_color', $theme_color);
         update_option('tgs_bank_id', $bank_id);
         update_option('tgs_bank_account_no', $bank_account_no);
         update_option('tgs_bank_account_name', $bank_account_name);
@@ -2505,6 +2508,7 @@ class TGS_POS_Ajax_Order
 
         wp_send_json_success([
             'message' => 'Đã lưu cấu hình thành công',
+            'theme_color' => $theme_color,
             'store_phone' => $store_phone,
             'store_website' => $store_website,
             'store_hours' => $store_hours,
@@ -2513,6 +2517,27 @@ class TGS_POS_Ajax_Order
             'bank_account_no' => $bank_account_no,
             'bank_account_name' => $bank_account_name,
             'selected_categories' => $selected_categories
+        ]);
+    }
+
+    public static function save_theme_color()
+    {
+        $nonce = $_POST['tgs_nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
+            wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
+        }
+
+        if (!current_user_can('manage_options') && !current_user_can('edit_posts')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền thực hiện thao tác này'], 403);
+        }
+
+        $theme_color = sanitize_hex_color($_POST['theme_color'] ?? '') ?: '#2B5BA8';
+
+        update_option('tgs_pos_theme_color', $theme_color);
+
+        wp_send_json_success([
+            'message' => 'Đã cập nhật màu chủ đạo',
+            'theme_color' => $theme_color,
         ]);
     }
 
