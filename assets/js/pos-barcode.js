@@ -254,12 +254,6 @@ window.posBarcodeMethods = {
           stock_qty: p.stock_qty || 1,
           lot_barcode: p.lot_barcode,
           sku: p.sku || "",
-          variantComboHash: p.variant_combo_hash || null,
-          variantInfo: p.variant_info || [],
-          variantSummary: this.buildVariantSummary(
-            p.variant_info || [],
-            p.variant_summary || "",
-          ),
         };
 
         const lotDetail = this.buildLotDetail(
@@ -271,9 +265,6 @@ window.posBarcodeMethods = {
             exp_date: p.exp_date || "",
             days_remaining: p.days_remaining || null,
             is_active: true,
-            variant_combo_hash: p.variant_combo_hash || null,
-            variant_info: p.variant_info || [],
-            variant_summary: p.variant_summary || "",
           },
           productObj,
         );
@@ -348,15 +339,10 @@ window.posBarcodeMethods = {
           priceBeforeTax: p.price_before_tax || p.price || 0,
         }));
 
-        const displayableProducts =
-          typeof this.getDisplayableProducts === "function"
-            ? this.getDisplayableProducts(mappedProducts)
-            : mappedProducts;
-
-        this.searchResults = displayableProducts;
+        this.searchResults = mappedProducts;
 
         const exactProductMatch = this.getExactProductSearchMatch(
-          displayableProducts,
+          mappedProducts,
           currentQuery,
         );
 

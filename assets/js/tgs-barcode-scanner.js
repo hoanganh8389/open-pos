@@ -4,7 +4,7 @@
  * iOS: Force ZXing for better Code 128 support
  */
 
-class TGSBarcodeScanner {
+window.TGSBarcodeScanner = window.TGSBarcodeScanner || class TGSBarcodeScanner {
     constructor(options = {}) {
         this.options = {
             containerId: options.containerId || 'barcode-scanner',
@@ -372,4 +372,4 @@ class TGSBarcodeScanner {
             setTimeout(() => { flash.style.opacity = '0'; setTimeout(() => flash.remove(), 200); }, 50);
         }
     }
-}
+};

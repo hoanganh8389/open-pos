@@ -32,9 +32,6 @@ class TGS_POS_Ajax_Product
         // Lấy danh sách lot của sản phẩm
         add_action('wp_ajax_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
 
-        // Lấy danh sách combo biến thể còn hàng của sản phẩm tracking
-        add_action('wp_ajax_tgs_pos_get_product_variant_combos', [__CLASS__, 'get_product_variant_combos']);
-
         // Danh mục & sản phẩm theo danh mục
         add_action('wp_ajax_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
         add_action('wp_ajax_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
@@ -79,7 +76,6 @@ class TGS_POS_Ajax_Product
                 l.exp_date,
                 l.mfg_date,
                 l.lot_code,
-                l.variant_combo_hash,
                 COALESCE(psku.local_product_name_id, pid.local_product_name_id, l.local_product_name_id) AS product_id,
                 COALESCE(psku.local_product_name, pid.local_product_name) AS local_product_name,
                 COALESCE(psku.local_product_sku, pid.local_product_sku, l.local_product_sku) AS product_sku,
@@ -187,10 +183,6 @@ class TGS_POS_Ajax_Product
             $image_url = TMDPOS_PLUGIN_URL . 'assets/images/default.png';
         }
 
-        $variant_map = self::get_variant_map_for_lot_ids([intval($lot->lot_id)]);
-        $variant_info = $variant_map[intval($lot->lot_id)] ?? [];
-        $variant_summary = self::build_variant_summary($variant_info);
-
         wp_send_json_success([
             'tgs_product_id' => intval($lot->product_id),
             'lot_id' => intval($lot->lot_id),
@@ -208,9 +200,6 @@ class TGS_POS_Ajax_Product
             'mfg_date' => $lot->mfg_date ? date('d/m/Y', strtotime($lot->mfg_date)) : null,
             'exp_date' => $lot->exp_date ? date('d/m/Y', strtotime($lot->exp_date)) : null,
             'days_remaining' => $days_remaining,
-            'variant_combo_hash' => $lot->variant_combo_hash,
-            'variant_info' => $variant_info,
-            'variant_summary' => $variant_summary,
         ]);
     }
 
@@ -377,7 +366,6 @@ class TGS_POS_Ajax_Product
 
         $tgs_product_id = intval($_POST['product_id'] ?? 0);
         $quantity = intval($_POST['quantity'] ?? 1);
-        $variant_combo_hash = sanitize_text_field($_POST['variant_combo_hash'] ?? '');
         $lot_code_filter = sanitize_text_field($_POST['lot_code'] ?? '');
         $exp_date_filter = sanitize_text_field($_POST['exp_date'] ?? '');
         $search_filter = sanitize_text_field($_POST['search'] ?? '');
@@ -436,15 +424,6 @@ class TGS_POS_Ajax_Product
             $params[] = $tgs_product_id;
         }
 
-        if ($variant_combo_hash !== '') {
-            if ($variant_combo_hash === '__NONE__') {
-                $where[] = '(l.variant_combo_hash IS NULL OR l.variant_combo_hash = "")';
-            } else {
-                $where[] = 'l.variant_combo_hash = %s';
-                $params[] = $variant_combo_hash;
-            }
-        }
-
         if ($lot_code_filter !== '') {
             $where[] = 'l.lot_code = %s';
             $params[] = $lot_code_filter;
@@ -468,7 +447,6 @@ class TGS_POS_Ajax_Product
         $sql = "SELECT 
                 l.global_product_lot_id AS lot_id,
                 l.global_product_lot_barcode AS lot_barcode,
-                l.variant_combo_hash,
                 l.lot_code,
                 l.mfg_date,
                 l.exp_date,
@@ -478,8 +456,6 @@ class TGS_POS_Ajax_Product
              ORDER BY l.exp_date ASC, l.mfg_date DESC, l.updated_at DESC";
 
         $lots = $wpdb->get_results($wpdb->prepare($sql, ...$params));
-
-        $variant_map = self::get_variant_map_for_lot_ids(wp_list_pluck($lots, 'lot_id'));
 
         $lot_list = [];
         foreach ($lots as $lot) {
@@ -494,8 +470,6 @@ class TGS_POS_Ajax_Product
                 $days_remaining = floor(($exp_timestamp - $now_timestamp) / (60 * 60 * 24));
             }
 
-            $lot_variant_info = $variant_map[intval($lot->lot_id)] ?? [];
-
             $lot_list[] = [
                 'lot_id' => intval($lot->lot_id),
                 'barcode' => $lot->lot_barcode ?? '',
@@ -504,9 +478,6 @@ class TGS_POS_Ajax_Product
                 'exp_date' => $exp_date,
                 'days_remaining' => $days_remaining,
                 'is_active' => intval($lot->local_product_lot_is_active) === $active_status,
-                'variant_combo_hash' => $lot->variant_combo_hash,
-                'variant_info' => $lot_variant_info,
-                'variant_summary' => self::build_variant_summary($lot_variant_info),
             ];
         }
 
@@ -514,96 +485,7 @@ class TGS_POS_Ajax_Product
             'is_tracking' => true,
             'lots' => $lot_list,
             'total' => count($lot_list),
-            'variant_combo_hash' => $variant_combo_hash,
             'requested_quantity' => $quantity,
-        ]);
-    }
-
-    /**
-     * Lấy danh sách combo biến thể theo sản phẩm/SKU cho POS.
-     */
-    public static function get_product_variant_combos()
-    {
-        check_ajax_referer('tgs_pos_nonce', 'nonce');
-
-        $tgs_product_id = intval($_POST['product_id'] ?? 0);
-        $product_sku = sanitize_text_field($_POST['product_sku'] ?? '');
-
-        if ($tgs_product_id <= 0 && $product_sku === '') {
-            wp_send_json_error(['message' => 'Thiếu product_id hoặc product_sku']);
-        }
-
-        global $wpdb;
-
-        $product_table = $wpdb->prefix . 'local_product_name';
-        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
-        $blog_id = get_current_blog_id();
-
-        if ($product_sku === '' && $tgs_product_id > 0) {
-            $product_sku = (string) $wpdb->get_var($wpdb->prepare(
-                "SELECT local_product_sku
-                 FROM $product_table
-                 WHERE local_product_name_id = %d
-                   AND is_deleted = 0
-                 LIMIT 1",
-                $tgs_product_id
-            ));
-        }
-
-        $where = [
-            'to_blog_id = %d',
-            'is_deleted = 0',
-            'local_product_lot_is_active IN (0, 1)',
-        ];
-        $params = [$blog_id];
-
-        if ($product_sku !== '') {
-            $where[] = 'local_product_sku = %s';
-            $params[] = $product_sku;
-        } else {
-            $where[] = 'local_product_name_id = %d';
-            $params[] = $tgs_product_id;
-        }
-
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT 
-                MIN(global_product_lot_id) AS sample_lot_id,
-                variant_combo_hash,
-                SUM(CASE WHEN local_product_lot_is_active = 1 THEN 1 ELSE 0 END) AS available_count,
-                SUM(CASE WHEN local_product_lot_is_active = 0 THEN 1 ELSE 0 END) AS sold_count,
-                MIN(exp_date) AS sample_exp_date,
-                MIN(lot_code) AS sample_lot_code
-             FROM {$lot_table}
-             WHERE " . implode(' AND ', $where) . "
-             GROUP BY variant_combo_hash
-             ORDER BY available_count DESC, sample_exp_date ASC, sample_lot_code ASC",
-            ...$params
-        ), ARRAY_A);
-
-        $sample_lot_ids = array_values(array_filter(array_map('intval', wp_list_pluck($rows, 'sample_lot_id'))));
-        $variant_map = self::get_variant_map_for_lot_ids($sample_lot_ids);
-
-        $combos = [];
-        foreach ($rows as $row) {
-            $sample_lot_id = intval($row['sample_lot_id'] ?? 0);
-            $variant_info = $variant_map[$sample_lot_id] ?? [];
-            $combos[] = [
-                'variant_combo_hash' => $row['variant_combo_hash'],
-                'variant_key' => self::normalize_variant_combo_key($row['variant_combo_hash']),
-                'variant_info' => $variant_info,
-                'variant_summary' => self::build_variant_summary($variant_info),
-                'available_count' => intval($row['available_count'] ?? 0),
-                'sold_count' => intval($row['sold_count'] ?? 0),
-                'sample_exp_date' => !empty($row['sample_exp_date']) ? date('d/m/Y', strtotime($row['sample_exp_date'])) : null,
-                'sample_lot_code' => $row['sample_lot_code'] ?: '',
-                'sample_lot_id' => $sample_lot_id,
-            ];
-        }
-
-        wp_send_json_success([
-            'product_id' => $tgs_product_id,
-            'product_sku' => $product_sku,
-            'combos' => $combos,
         ]);
     }
 
@@ -655,83 +537,6 @@ class TGS_POS_Ajax_Product
         }
 
         return intval($stock ?: 0);
-    }
-
-    /**
-     * Lấy variant info cho danh sách lot IDs.
-     */
-    private static function get_variant_map_for_lot_ids($lot_ids)
-    {
-        $lot_ids = array_values(array_filter(array_map('intval', (array) $lot_ids)));
-        if (empty($lot_ids)) {
-            return [];
-        }
-
-        global $wpdb;
-
-        $map_table = defined('TGS_TABLE_GLOBAL_LOT_VARIANT_MAP') ? TGS_TABLE_GLOBAL_LOT_VARIANT_MAP : 'wp_global_lot_variant_map';
-        $variants_table = defined('TGS_TABLE_GLOBAL_PRODUCT_VARIANTS') ? TGS_TABLE_GLOBAL_PRODUCT_VARIANTS : 'wp_global_product_variants';
-        $placeholders = implode(',', array_fill(0, count($lot_ids), '%d'));
-
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT m.global_product_lot_id, v.variant_id, v.variant_type, v.variant_label, v.variant_value
-             FROM {$map_table} m
-             INNER JOIN {$variants_table} v ON m.variant_id = v.variant_id
-             WHERE m.global_product_lot_id IN ({$placeholders})
-               AND (v.is_deleted = 0 OR v.is_deleted IS NULL)
-               AND (v.is_active = 1 OR v.is_active IS NULL)
-             ORDER BY v.variant_sort_order ASC, v.variant_type ASC, v.variant_id ASC",
-            ...$lot_ids
-        ), ARRAY_A);
-
-        $variant_map = [];
-        foreach ($rows as $row) {
-            $lot_id = intval($row['global_product_lot_id'] ?? 0);
-            if ($lot_id <= 0) {
-                continue;
-            }
-
-            $variant_map[$lot_id][] = [
-                'variant_id' => intval($row['variant_id'] ?? 0),
-                'variant_type' => $row['variant_type'] ?? '',
-                'variant_label' => $row['variant_label'] ?? '',
-                'variant_value' => $row['variant_value'] ?? '',
-            ];
-        }
-
-        return $variant_map;
-    }
-
-    /**
-     * Tạo chuỗi hiển thị gọn cho danh sách biến thể.
-     */
-    private static function build_variant_summary($variant_info)
-    {
-        if (empty($variant_info) || !is_array($variant_info)) {
-            return 'Khong co bien the';
-        }
-
-        $parts = [];
-        foreach ($variant_info as $variant) {
-            $label = trim((string) ($variant['variant_label'] ?? ''));
-            $value = trim((string) ($variant['variant_value'] ?? ''));
-
-            if ($label !== '' && $value !== '') {
-                $parts[] = $label . ': ' . $value;
-            } elseif ($value !== '') {
-                $parts[] = $value;
-            }
-        }
-
-        return !empty($parts) ? implode(' | ', $parts) : 'Khong co bien the';
-    }
-
-    /**
-     * Chuẩn hóa key cho combo không có biến thể.
-     */
-    private static function normalize_variant_combo_key($variant_combo_hash)
-    {
-        return ($variant_combo_hash === null || $variant_combo_hash === '') ? '__NONE__' : $variant_combo_hash;
     }
 
     /**
@@ -935,6 +740,253 @@ class TGS_POS_Ajax_Product
     }
 
     /**
+     * Chuẩn hóa category path trước khi dùng trong SQL.
+     */
+    private static function normalize_category_path($category_path)
+    {
+        if (empty($category_path)) {
+            return '';
+        }
+
+        return str_replace('\\\\', chr(92), $category_path);
+    }
+
+    /**
+     * Build điều kiện lọc sản phẩm theo category path hoặc cat_id.
+     */
+    private static function build_category_filter_clause($category_path, $cat_id, $path_column = 'local_product_category_path', $cat_id_column = 'local_product_cat_id')
+    {
+        if (!empty($category_path)) {
+            global $wpdb;
+
+            $backslash = chr(92);
+            $escaped_path = $wpdb->esc_like($category_path);
+
+            $like_child = $escaped_path . $backslash . '%';
+            $like_pipe_start = $escaped_path . '|%';
+            $like_pipe_end = '%|' . $escaped_path;
+            $like_pipe_middle = '%|' . $escaped_path . '|%';
+            $like_child_in_multi = '%|' . $escaped_path . $backslash . '%';
+
+            return [
+                'sql' => "(
+                    {$path_column} = %s
+                    OR {$path_column} LIKE %s
+                    OR {$path_column} LIKE %s
+                    OR {$path_column} LIKE %s
+                    OR {$path_column} LIKE %s
+                    OR {$path_column} LIKE %s
+                )",
+                'params' => [
+                    $category_path,
+                    $like_child,
+                    $like_pipe_start,
+                    $like_pipe_end,
+                    $like_pipe_middle,
+                    $like_child_in_multi,
+                ],
+            ];
+        }
+
+        if ($cat_id > 0) {
+            return [
+                'sql' => "{$cat_id_column} = %d",
+                'params' => [$cat_id],
+            ];
+        }
+
+        return [
+            'sql' => '1=1',
+            'params' => [],
+        ];
+    }
+
+    /**
+     * Tính biểu thức số lượng item tương thích với nhiều schema.
+     */
+    private static function get_sales_item_qty_expression($item_table)
+    {
+        global $wpdb;
+
+        $has_local_item_qty_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'local_ledger_item_qty'
+        )) === 'local_ledger_item_qty';
+        $has_quantity_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'quantity'
+        )) === 'quantity';
+
+        if ($has_local_item_qty_column && $has_quantity_column) {
+            return 'COALESCE(li.local_ledger_item_qty, li.quantity)';
+        }
+        if ($has_local_item_qty_column) {
+            return 'li.local_ledger_item_qty';
+        }
+        if ($has_quantity_column) {
+            return 'li.quantity';
+        }
+
+        return '1';
+    }
+
+    /**
+     * Lấy sản phẩm bán chạy trong 30 ngày gần nhất, có hỗ trợ lọc theo category.
+     */
+    private static function get_best_selling_products_by_category($category_path, $cat_id)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $product_table = $wpdb->prefix . 'local_product_name';
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            return [];
+        }
+        if ($wpdb->get_var("SHOW TABLES LIKE '$item_table'") !== $item_table) {
+            return [];
+        }
+        if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
+            return [];
+        }
+
+        $item_qty_expression = self::get_sales_item_qty_expression($item_table);
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $timezone = wp_timezone();
+        $end_date = new DateTimeImmutable('now', $timezone);
+        $start_date = $end_date->sub(new DateInterval('P30D'));
+
+        $category_filter = self::build_category_filter_clause(
+            $category_path,
+            $cat_id,
+            'pn.local_product_category_path',
+            'pn.local_product_cat_id'
+        );
+
+        $sql = "SELECT
+                    li.local_product_name_id,
+                    li.local_ledger_item_meta,
+                    li.local_ledger_item_note,
+                    {$item_qty_expression} AS item_qty,
+                    pn.local_product_name,
+                    pn.local_product_barcode_main,
+                    pn.local_product_sku,
+                    pn.local_product_price,
+                    pn.local_product_price_after_tax,
+                    pn.local_product_is_tracking,
+                    pn.local_product_thumbnail,
+                    pn.local_product_tax,
+                    pn.local_product_category_path
+                FROM $ledger_table parent_l
+                LEFT JOIN $item_table li ON li.local_ledger_id = COALESCE(
+                    (
+                        SELECT child_l.local_ledger_id
+                        FROM $ledger_table child_l
+                        WHERE child_l.local_ledger_parent_id = parent_l.local_ledger_id
+                          AND child_l.local_ledger_type = %d
+                          AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                        ORDER BY child_l.local_ledger_id DESC
+                        LIMIT 1
+                    ),
+                    parent_l.local_ledger_id
+                )
+                INNER JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
+                WHERE parent_l.local_ledger_type = %d
+                  AND parent_l.local_ledger_source = %d
+                  AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
+                  AND parent_l.created_at >= %s
+                  AND parent_l.created_at < %s
+                  AND li.local_ledger_id IS NOT NULL
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND (pn.is_deleted = 0 OR pn.is_deleted IS NULL)";
+
+        $params = [
+            $type_sale,
+            $type_sale_order,
+            $source_pos,
+            $start_date->format('Y-m-d H:i:s'),
+            $end_date->format('Y-m-d H:i:s'),
+        ];
+
+        if ($category_filter['sql'] !== '1=1') {
+            $sql .= ' AND ' . $category_filter['sql'];
+            $params = array_merge($params, $category_filter['params']);
+        }
+
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A);
+        $products = [];
+
+        foreach ($rows as $row) {
+            $item_meta = [];
+            if (!empty($row['local_ledger_item_meta'])) {
+                $item_meta = json_decode($row['local_ledger_item_meta'], true) ?: [];
+            }
+
+            $item_note = (string) ($row['local_ledger_item_note'] ?? '');
+            $is_gift = !empty($item_meta['is_gift']) || stripos($item_note, 'Quà tặng KM') !== false;
+            if ($is_gift) {
+                continue;
+            }
+
+            $product_id = intval($row['local_product_name_id'] ?? 0);
+            $qty_sold = max(0, intval($row['item_qty'] ?? 0));
+            if ($product_id <= 0 || $qty_sold <= 0) {
+                continue;
+            }
+
+            if (!isset($products[$product_id])) {
+                $products[$product_id] = [
+                    'id' => $product_id,
+                    'tgs_product_id' => $product_id,
+                    'name' => $row['local_product_name'] ?: ('Sản phẩm #' . $product_id),
+                    'price' => floatval($row['local_product_price_after_tax'] ?? $row['local_product_price'] ?? 0),
+                    'price_before_tax' => floatval($row['local_product_price'] ?? 0),
+                    'tax' => floatval($row['local_product_tax'] ?? 0),
+                    'barcode_main' => $row['local_product_barcode_main'] ?? '',
+                    'sku' => $row['local_product_sku'] ?? '',
+                    'is_tracking' => intval($row['local_product_is_tracking'] ?? 0) === 1,
+                    'image' => $row['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
+                    'category_path' => $row['local_product_category_path'] ?? '',
+                    'qty_sold' => 0,
+                    'revenue' => 0,
+                ];
+            }
+
+            $unit_price = floatval($row['local_product_price_after_tax'] ?? 0);
+            if ($unit_price <= 0) {
+                $unit_price = floatval($row['local_product_price'] ?? 0);
+            }
+
+            $products[$product_id]['qty_sold'] += $qty_sold;
+            $products[$product_id]['revenue'] += ($unit_price * $qty_sold);
+        }
+
+        $products = array_values($products);
+        usort($products, static function ($left, $right) {
+            if (intval($left['qty_sold']) === intval($right['qty_sold'])) {
+                if (floatval($left['revenue']) === floatval($right['revenue'])) {
+                    return strcmp((string) $left['name'], (string) $right['name']);
+                }
+
+                return floatval($right['revenue']) <=> floatval($left['revenue']);
+            }
+
+            return intval($right['qty_sold']) <=> intval($left['qty_sold']);
+        });
+
+        foreach ($products as &$product) {
+            $product['stock_qty'] = self::get_current_stock(intval($product['id']));
+        }
+        unset($product);
+
+        return $products;
+    }
+
+    /**
      * Lấy sản phẩm theo danh mục (sử dụng category_path với LIKE)
      * 
      * Khi chọn một danh mục, sẽ lấy cả sản phẩm của danh mục đó
@@ -951,85 +1003,45 @@ class TGS_POS_Ajax_Product
         global $wpdb;
 
         // Nhận category_path thay vì cat_id
-        $category_path = sanitize_text_field($_POST['category_path'] ?? '');
+        $category_path = self::normalize_category_path(sanitize_text_field($_POST['category_path'] ?? ''));
         $cat_id = intval($_POST['cat_id'] ?? 0); // Fallback cho tương thích ngược
+        $product_filter = sanitize_key($_POST['product_filter'] ?? 'strategic');
+
+        if (!in_array($product_filter, ['strategic', 'all', 'best_selling'], true)) {
+            $product_filter = 'strategic';
+        }
 
         $product_table = $wpdb->prefix . 'local_product_name';
         if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
             wp_send_json_success([]);
         }
 
-        // FIX: Normalize backslash - chuyển double backslash (\\) thành single backslash (\)
-        // Frontend JavaScript gửi path qua JSON tự động escape: "Nhóm hàng\\BỈM" (2 backslashes)
-        // Database lưu path với single backslash: "Nhóm hàng\BỈM" (1 backslash)
-        if (!empty($category_path)) {
-            $category_path = str_replace('\\\\', chr(92), $category_path);
+        if ($product_filter === 'best_selling') {
+            wp_send_json_success(self::get_best_selling_products_by_category($category_path, $cat_id));
         }
 
-        // Sử dụng category_path để lọc (ưu tiên)
-        if (!empty($category_path)) {
-            // Sản phẩm có thể thuộc NHIỀU danh mục, path phân cách bởi dấu |
-            // VD: "Nhóm hàng\BỈM\Pampers|Nhóm hàng\SỮA\Vinamilk"
-            // 
-            // Khi chọn danh mục "Nhóm hàng\BỈM", cần match:
-            // 1. Exact match: path = 'X'
-            // 2. Path ở đầu chuỗi multi-path: path LIKE 'X|%'
-            // 3. Path ở cuối chuỗi multi-path: path LIKE '%|X'
-            // 4. Path ở giữa chuỗi multi-path: path LIKE '%|X|%'
-            // 5. Danh mục con (với backslash): path LIKE 'X\%'
-            // 6. Danh mục con ở đầu multi-path: path LIKE 'X\%' (đã cover bởi case 5)
-            // 7. Danh mục con ở giữa/cuối multi-path: path LIKE '%|X\%'
+        $category_filter = self::build_category_filter_clause($category_path, $cat_id);
+        $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
+                FROM $product_table
+                WHERE (is_deleted = 0 OR is_deleted IS NULL)";
+        $params = [];
 
-            $backslash = chr(92); // Backslash character
-            $escaped_path = $wpdb->esc_like($category_path);
+        if ($product_filter === 'strategic') {
+            $sql .= ' AND local_product_is_tracking = 1';
+        }
 
-            // Pattern cho danh mục con: path\ + wildcard
-            $like_child = $escaped_path . $wpdb->esc_like($backslash) . '%';
+        if ($category_filter['sql'] !== '1=1') {
+            $sql .= ' AND ' . $category_filter['sql'];
+            $params = array_merge($params, $category_filter['params']);
+        }
 
-            // Pattern cho multi-path (sản phẩm thuộc nhiều danh mục)
-            $like_pipe_start = $escaped_path . '|%';           // X|...
-            $like_pipe_end = '%|' . $escaped_path;             // ...|X
-            $like_pipe_middle = '%|' . $escaped_path . '|%';   // ...|X|...
-            $like_child_in_multi = '%|' . $escaped_path . $wpdb->esc_like($backslash) . '%'; // ...|X\...
+        $sql .= ' ORDER BY local_product_name ASC';
 
-            $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
-                 FROM $product_table
-                 WHERE (is_deleted = 0 OR is_deleted IS NULL) 
-                 AND (
-                     local_product_category_path = %s 
-                     OR local_product_category_path LIKE %s
-                     OR local_product_category_path LIKE %s
-                     OR local_product_category_path LIKE %s
-                     OR local_product_category_path LIKE %s
-                     OR local_product_category_path LIKE %s
-                 )
-                 ORDER BY local_product_name ASC",
-                $category_path,       // Exact match
-                $like_child,          // Danh mục con: X\...
-                $like_pipe_start,     // Đầu multi-path: X|...
-                $like_pipe_end,       // Cuối multi-path: ...|X
-                $like_pipe_middle,    // Giữa multi-path: ...|X|...
-                $like_child_in_multi  // Danh mục con trong multi-path: ...|X\...
-            );
-        } elseif ($cat_id > 0) {
-            // Fallback: sử dụng cat_id như cũ (tương thích ngược)
-            $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
-                 FROM $product_table
-                 WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
-                 ORDER BY local_product_name ASC",
-                $cat_id
-            );
+        if (!empty($params)) {
+            $products = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A);
         } else {
-            // Không filter danh mục - lấy tất cả
-            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
-                    FROM $product_table
-                    WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                    ORDER BY local_product_name ASC";
+            $products = $wpdb->get_results($sql, ARRAY_A);
         }
-
-        $products = $wpdb->get_results($sql, ARRAY_A);
 
         $result = [];
         foreach ($products as $p) {

@@ -7,19 +7,6 @@
  */
 
 window.TGSReceiptTemplate = {
-  getDefaultVariantSummary: function () {
-    return "Không có biến thể";
-  },
-
-  isNoVariantSummary: function (summary) {
-    const normalized = String(summary || "").trim();
-    return (
-      normalized === "" ||
-      normalized === "Khong co bien the" ||
-      normalized === "Không có biến thể"
-    );
-  },
-
   hasDisplayValue: function (value) {
     const normalized = String(value ?? "")
       .replace(/\u00A0/g, " ")
@@ -163,25 +150,7 @@ window.TGSReceiptTemplate = {
       groupedItem.sourceItems.push(item);
     });
 
-    return groupedItems.map((item) => {
-      const variantSummaries = [
-        ...new Set(
-          item.sourceItems
-            .map((sourceItem) => sourceItem?.variantSummary || sourceItem?.variant_summary || "")
-            .filter((summary) => summary && !this.isNoVariantSummary(summary)),
-        ),
-      ];
-
-      return {
-        ...item,
-        variant_summary:
-          variantSummaries.length > 0
-            ? variantSummaries.join(" | ")
-            : this.isNoVariantSummary(item.variant_summary || item.variantSummary)
-              ? this.getDefaultVariantSummary()
-              : item.variant_summary || item.variantSummary || this.getDefaultVariantSummary(),
-      };
-    });
+    return groupedItems;
   },
 
   /**
@@ -249,11 +218,6 @@ window.TGSReceiptTemplate = {
       subtotalAmount += itemTotal;
 
       let lotDetailsHtml = "";
-      const itemVariantSummary = this.isNoVariantSummary(
-        item.variantSummary || item.variant_summary,
-      )
-        ? ""
-        : item.variantSummary || item.variant_summary || "";
       if (item.lot_details && item.lot_details.length > 0) {
         item.lot_details.forEach((lot) => {
           const lotCodeText = this.hasDisplayValue(lot.lot_code)
@@ -262,11 +226,7 @@ window.TGSReceiptTemplate = {
           const lotExpDateText = this.hasDisplayValue(lot.exp_date)
             ? ` - HSD: ${lot.exp_date}`
             : "";
-          const lotVariantSummary =
-            lot.variant_summary && !this.isNoVariantSummary(lot.variant_summary)
-              ? ` - ${lot.variant_summary}`
-              : "";
-          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lotCodeText}${lotExpDateText}${lotVariantSummary}</div>`;
+          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lotCodeText}${lotExpDateText}</div>`;
         });
       } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
         item.lot_barcodes.forEach((code) => {
@@ -281,7 +241,6 @@ window.TGSReceiptTemplate = {
                         <span>${item.barcode_main || item.barcodeMain || "—"}</span>
                         ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
                     </div>
-                    ${itemVariantSummary ? `<div class="text-[11px] text-gray-600">${itemVariantSummary}</div>` : ""}
                     <div class="flex">
                         <span class="w-1/3">${qty}</span>
                         <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
@@ -308,7 +267,7 @@ window.TGSReceiptTemplate = {
                                   .map(
                                     (lot) => `
                                     <div class="text-xs text-gray-500 font-mono">
-                                        ${lot.barcode || lot.lot_code || ""}${this.hasDisplayValue(lot.lot_code) && lot.barcode ? " - Lô: " + lot.lot_code : ""}${this.hasDisplayValue(lot.exp_date) ? " - HSD: " + lot.exp_date : ""}${lot.variant_summary && !this.isNoVariantSummary(lot.variant_summary) ? " - " + lot.variant_summary : ""}
+                                        ${lot.barcode || lot.lot_code || ""}${this.hasDisplayValue(lot.lot_code) && lot.barcode ? " - Lô: " + lot.lot_code : ""}${this.hasDisplayValue(lot.exp_date) ? " - HSD: " + lot.exp_date : ""}
                                     </div>
                                 `,
                                   )

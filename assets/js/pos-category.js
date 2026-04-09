@@ -64,80 +64,41 @@ window.posCategoryMethods = {
     );
   },
 
-  getDisplayableProducts(products = []) {
-    if (!Array.isArray(products)) {
-      return [];
-    }
-
-    if (this.showNonTrackingProducts) {
-      return products;
-    }
-
-    return products.filter((product) => this.isTrackingProduct(product));
+  isProductFilterActive(mode) {
+    return this.productFilterMode === mode;
   },
 
-  prioritizeTrackingProducts(products = []) {
-    return this.getDisplayableProducts(products)
-      .map((product, index) => ({
-        product,
-        index,
-      }))
-      .sort((left, right) => {
-        const trackingDelta =
-          Number(this.isTrackingProduct(right.product)) -
-          Number(this.isTrackingProduct(left.product));
+  setProductFilter(mode) {
+    const allowedModes = ["strategic", "all", "best_selling"];
+    if (!allowedModes.includes(mode) || this.productFilterMode === mode) {
+      return;
+    }
 
-        if (trackingDelta !== 0) {
-          return trackingDelta;
-        }
-
-        return left.index - right.index;
-      })
-      .map(({ product }) => product);
+    this.productFilterMode = mode;
+    this.productPage = 1;
+    this.loadCategoryProducts(
+      this.selectedCategoryId || 0,
+      this.selectedCategoryPath || "",
+    );
   },
 
-  getPrioritizedProductList() {
+  getGridProducts() {
     const list =
       this.productQuickSearch.trim().length >= 2
         ? this.productQuickResults
         : this.categoryProducts;
 
-    if (!Array.isArray(list) || list.length === 0) {
-      return [];
-    }
-
-    if (list.length === 1) {
-      return this.getDisplayableProducts(list);
-    }
-
-    if (
-      this._prioritizedProductListSource === list &&
-      this._prioritizedProductListLength === list.length &&
-      this._prioritizedProductListShowNonTracking ===
-        this.showNonTrackingProducts
-    ) {
-      return this._prioritizedProductList;
-    }
-
-    const prioritized = this.prioritizeTrackingProducts(list);
-
-    this._prioritizedProductListSource = list;
-    this._prioritizedProductListLength = list.length;
-    this._prioritizedProductListShowNonTracking =
-      this.showNonTrackingProducts;
-    this._prioritizedProductList = prioritized;
-
-    return prioritized;
+    return Array.isArray(list) ? list : [];
   },
 
   getVisibleProducts() {
-    const list = this.getPrioritizedProductList();
+    const list = this.getGridProducts();
     const start = (this.productPage - 1) * this.productPageSize;
     return list.slice(start, start + this.productPageSize);
   },
 
   totalProductPages() {
-    const list = this.getPrioritizedProductList();
+    const list = this.getGridProducts();
     return Math.max(1, Math.ceil(list.length / this.productPageSize));
   },
 
@@ -383,10 +344,23 @@ window.posCategoryMethods = {
   },
 
   getProductHeading() {
-    if (this.selectedCategoryPath) {
-      return this.getCategoryName(this.selectedCategoryPath);
+    const categoryName = this.selectedCategoryPath
+      ? this.getCategoryName(this.selectedCategoryPath)
+      : "";
+
+    if (this.productFilterMode === "best_selling") {
+      return categoryName
+        ? `${categoryName} - Sản phẩm bán chạy`
+        : "Sản phẩm bán chạy";
     }
-    return "Tất cả sản phẩm";
+
+    if (this.productFilterMode === "strategic") {
+      return categoryName
+        ? `${categoryName} - Sản phẩm chiến lược`
+        : "Sản phẩm chiến lược";
+    }
+
+    return categoryName || "Tất cả sản phẩm";
   },
 
   getBackLabel() {
@@ -438,6 +412,7 @@ window.posCategoryMethods = {
     } else {
       formData.append("cat_id", catId);
     }
+    formData.append("product_filter", this.productFilterMode || "strategic");
 
     fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
       method: "POST",

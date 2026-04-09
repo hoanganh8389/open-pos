@@ -16,9 +16,6 @@
  */
 
 // Exit if accessed directly
-defined('ABSPATH') || exit;
-
-global $wpdb, $wp_session;
 
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-theme-accent.php';
 
@@ -28,9 +25,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-theme-accent.php
 // $generalpotiondatas = !empty($general_data->tmd_option_value) ? json_decode($general_data->tmd_option_value) : '';
 
 // Get bank settings
-// $bank_data = $wpdb->get_row("SELECT * FROM $pos_table WHERE `tmd_option` = 'tmd_bank_settings'");
-$bank_settings = !empty($bank_data->tmd_option_value) ? json_decode($bank_data->tmd_option_value) : null;
-
 // Get current user
 $current_user = wp_get_current_user();
 
@@ -41,11 +35,19 @@ $store_phone = get_option('tgs_shop_phone', '1900636605');
 $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
 $store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
-$show_non_tracking_products = in_array(
-    (string) get_option('tgs_pos_show_non_tracking_products', '0'),
-    ['1', 'true'],
-    true
-);
+$bank_info = [
+    'bankId' => (string) get_option('tgs_bank_id', ''),
+    'accountNo' => (string) get_option('tgs_bank_account_no', ''),
+    'accountName' => (string) get_option('tgs_bank_account_name', ''),
+];
+
+if (
+    $bank_info['bankId'] === '' &&
+    $bank_info['accountNo'] === '' &&
+    $bank_info['accountName'] === ''
+) {
+    $bank_info = null;
+}
 ?>
 <!DOCTYPE html>
 <html <?php language_attributes(); ?>>
@@ -53,11 +55,6 @@ $show_non_tracking_products = in_array(
 <head>
     <meta charset="<?php bloginfo('charset'); ?>">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title><?php esc_html_e('POS - Point of Sale', 'tmdpos'); ?></title>
-
-    <!-- PWA Manifest -->
-    <link rel="manifest" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'manifest.json'); ?>">
-    <meta name="theme-color" content="#2B5BA8">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
@@ -68,8 +65,6 @@ $show_non_tracking_products = in_array(
     <!-- Custom POS Tailwind Styles -->
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
-
-    <!-- Alpine.js (local) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
     <!-- BarcodeDetector polyfill (uses native API when available, ZXing otherwise) -->
     <script src="https://unpkg.com/barcode-detector@2.2.7/dist/cjs/index.min.js"></script>
@@ -90,12 +85,7 @@ $show_non_tracking_products = in_array(
             storeHours: '<?php echo esc_js($store_hours); ?>',
             storeLogo: '<?php echo esc_js($store_logo); ?>',
             cashierName: '<?php echo esc_js($current_user->display_name); ?>',
-            bankInfo: <?php echo $bank_settings ? json_encode([
-                            'bankId' => $bank_settings->bank_id ?? '',
-                            'accountNo' => $bank_settings->account_no ?? '',
-                            'accountName' => $bank_settings->account_name ?? ''
-                        ]) : 'null'; ?>,
-            showNonTrackingProducts: <?php echo wp_json_encode($show_non_tracking_products); ?>,
+            bankInfo: <?php echo wp_json_encode($bank_info); ?>,
             selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>
         };
     </script>
@@ -531,55 +521,77 @@ $show_non_tracking_products = in_array(
                         </div>
                         <!-- Products by category -->
                         <div class="flex-1 bg-white rounded-lg p-2.5 border border-gray-200 overflow-y-auto h-full">
-                            <div class="flex items-center justify-between mb-1.5 gap-1.5">
-                                <div class="flex items-center gap-1.5 flex-1 min-w-0">
-                                    <button
-                                        x-on:click="showCategoryCol = !showCategoryCol"
-                                        class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border transition-all duration-200 flex-shrink-0"
-                                        :class="showCategoryCol ? 'bg-cyan-50 text-cyan-700 border-cyan-200 shadow-sm' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100 hover:text-gray-700'"
-                                        :title="showCategoryCol ? 'Ẩn danh mục' : 'Hiện danh mục'">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 transition-transform duration-200" :class="showCategoryCol ? 'rotate-0' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                        </svg>
-                                        <span x-text="showCategoryCol ? 'Ẩn danh mục' : 'Danh mục'"></span>
-                                    </button>
-                                    <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
-                                        x-text="getProductHeading()"
-                                        :title="getProductHeading()">Sản phẩm</h3>
-                                    <div x-show="isLoadingCategoryProducts || isSearchingQuickProducts" class="spinner">
+                            <div class="mb-2 space-y-2">
+                                <div class="flex items-center justify-between gap-1.5">
+                                    <div class="flex items-center gap-1.5 flex-1 min-w-0">
+                                        <button
+                                            x-on:click="showCategoryCol = !showCategoryCol"
+                                            class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border transition-all duration-200 flex-shrink-0"
+                                            :class="showCategoryCol ? 'bg-cyan-50 text-cyan-700 border-cyan-200 shadow-sm' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100 hover:text-gray-700'"
+                                            :title="showCategoryCol ? 'Ẩn danh mục' : 'Hiện danh mục'">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 transition-transform duration-200" :class="showCategoryCol ? 'rotate-0' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                            </svg>
+                                            <span x-text="showCategoryCol ? 'Ẩn danh mục' : 'Danh mục'"></span>
+                                        </button>
+                                        <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
+                                            x-text="getProductHeading()"
+                                            :title="getProductHeading()">Sản phẩm</h3>
+                                        <div x-show="isLoadingCategoryProducts || isSearchingQuickProducts" class="spinner">
+                                        </div>
+                                    </div>
+                                    <!-- Category button for mobile/tablet (< 1025px) -->
+                                    <div class="flex items-center gap-1">
+                                        <!-- Reset to all categories button -->
+                                        <button x-show="selectedCategoryId !== 0 && selectedCategoryId !== null"
+                                            class="category-mobile-btn reset items-center justify-center w-9 h-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
+                                            x-on:click="selectCategoryFromModal(0)" title="Quay về tất cả danh mục">
+                                            <svg fill="#6b7280" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg"
+                                                xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229"
+                                                xml:space="preserve">
+                                                <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
+                                                <g id="SVGRepo_tracerCarrier" stroke-linecap="round"
+                                                    stroke-linejoin="round"></g>
+                                                <g id="SVGRepo_iconCarrier">
+                                                    <g>
+                                                        <path
+                                                            d="M405.958,81.303c-15.021-17.78-32.731-33.265-52.6-45.852C316.754,12.259,274.402,0,230.884,0 C169.685,0,112.149,23.832,68.875,67.106C25.601,110.38,1.769,167.916,1.769,229.114S25.601,347.85,68.875,391.123 c43.274,43.273,100.81,67.105,162.009,67.105c47.021,0,92.212-14.145,130.688-40.906c37.567-26.131,66.195-62.395,82.788-104.87 l-52.094-20.351c-26.149,66.943-89.498,110.199-161.384,110.199c-95.496,0-173.188-77.691-173.188-173.188 S135.387,55.925,230.883,55.925c48.337,0,93.034,19.639,125.137,53.303l-60.872,34.043l79.391,47.296l79.392,47.299l1.263-92.403 l1.267-92.403L405.958,81.303z">
+                                                        </path>
+                                                    </g>
+                                                </g>
+                                            </svg>
+                                        </button>
+                                        <button
+                                            class="category-mobile-btn items-center gap-1.5 px-2 py-1 h-9 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
+                                            x-on:click="showCategoryModal = true">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                                            </svg>
+                                            <span
+                                                x-text="(selectedCategoryPath === '' && (selectedCategoryId === 0 || selectedCategoryId === null)) ? 'Danh mục' : getCategoryName(selectedCategoryPath || selectedCategoryId)"></span>
+                                        </button>
                                     </div>
                                 </div>
-                                <!-- Category button for mobile/tablet (< 1025px) -->
-                                <div class="flex items-center gap-1">
-                                    <!-- Reset to all categories button -->
-                                    <button x-show="selectedCategoryId !== 0 && selectedCategoryId !== null"
-                                        class="category-mobile-btn reset items-center justify-center w-9 h-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
-                                        x-on:click="selectCategoryFromModal(0)" title="Quay về tất cả danh mục">
-                                        <svg fill="#6b7280" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg"
-                                            xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229"
-                                            xml:space="preserve">
-                                            <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
-                                            <g id="SVGRepo_tracerCarrier" stroke-linecap="round"
-                                                stroke-linejoin="round"></g>
-                                            <g id="SVGRepo_iconCarrier">
-                                                <g>
-                                                    <path
-                                                        d="M405.958,81.303c-15.021-17.78-32.731-33.265-52.6-45.852C316.754,12.259,274.402,0,230.884,0 C169.685,0,112.149,23.832,68.875,67.106C25.601,110.38,1.769,167.916,1.769,229.114S25.601,347.85,68.875,391.123 c43.274,43.273,100.81,67.105,162.009,67.105c47.021,0,92.212-14.145,130.688-40.906c37.567-26.131,66.195-62.395,82.788-104.87 l-52.094-20.351c-26.149,66.943-89.498,110.199-161.384,110.199c-95.496,0-173.188-77.691-173.188-173.188 S135.387,55.925,230.883,55.925c48.337,0,93.034,19.639,125.137,53.303l-60.872,34.043l79.391,47.296l79.392,47.299l1.263-92.403 l1.267-92.403L405.958,81.303z">
-                                                    </path>
-                                                </g>
-                                            </g>
-                                        </svg>
+                                <div class="flex flex-wrap items-center gap-2">
+                                    <button type="button"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                        :class="isProductFilterActive('strategic') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                        x-on:click="setProductFilter('strategic')">
+                                        Sản phẩm chiến lược
                                     </button>
-                                    <button
-                                        class="category-mobile-btn items-center gap-1.5 px-2 py-1 h-9 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
-                                        x-on:click="showCategoryModal = true">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                                        </svg>
-                                        <span
-                                            x-text="(selectedCategoryPath === '' && (selectedCategoryId === 0 || selectedCategoryId === null)) ? 'Danh mục' : getCategoryName(selectedCategoryPath || selectedCategoryId)"></span>
+                                    <button type="button"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                        :class="isProductFilterActive('all') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                        x-on:click="setProductFilter('all')">
+                                        Tất cả sản phẩm
+                                    </button>
+                                    <button type="button"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                        :class="isProductFilterActive('best_selling') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                        x-on:click="setProductFilter('best_selling')">
+                                        Sản phẩm bán chạy
                                     </button>
                                 </div>
                             </div>
@@ -600,6 +612,10 @@ $show_non_tracking_products = in_array(
                                                 </div>
                                                 <div class="text-xs xl:text-sm text-cyan-600 font-bold"
                                                     x-text="formatPrice(Math.round(product.price))">
+                                                </div>
+                                                <div x-show="productFilterMode === 'best_selling' && Number(product.qty_sold || 0) > 0"
+                                                    class="mt-1 inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
+                                                    x-text="formatNumber(product.qty_sold || 0) + ' sản phẩm đã bán'">
                                                 </div>
                                                 <div class="items-center gap-1.5">
                                                     <div class="text-xs text-gray-500" x-show="product.sku">
@@ -894,9 +910,6 @@ $show_non_tracking_products = in_array(
                                                         <p class="text-sm font-semibold text-gray-800 mb-2"
                                                             style="width: calc(100% - 80px);" x-text="item.name">
                                                         </p>
-                                                        <p class="text-xs text-amber-700 mb-2"
-                                                            x-show="item.variantSummary && !isNoVariantSummary(item.variantSummary)"
-                                                            x-text="item.variantSummary"></p>
                                                         <p class="text-xs text-cyan-600 font-bold mb-2"
                                                             x-text="formatPrice(item.price)">
                                                         </p>
@@ -981,9 +994,6 @@ $show_non_tracking_products = in_array(
                                                         <div class="min-w-0 pr-2">
                                                             <p class="text-xs text-gray-700 font-medium mb-1"
                                                                 x-text="lot.barcode || lot"></p>
-                                                            <p class="text-[11px] text-gray-500 mb-0"
-                                                                x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
-                                                                x-text="lot.variant_summary"></p>
                                                             <p class="text-[11px] text-gray-500 mb-0"
                                                                 x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">
                                                                 <span x-show="hasDisplayValue(lot.lot_code)">Lô: <span x-text="lot.lot_code"></span></span>
@@ -1807,9 +1817,6 @@ $show_non_tracking_products = in_array(
                                             <div>
                                                 <p class="text-sm font-semibold text-gray-800 mb-0"
                                                     style="width: calc(100% - 80px);" x-text="item.name"></p>
-                                                <p class="text-xs text-amber-700 mb-0"
-                                                    x-show="item.variantSummary && !isNoVariantSummary(item.variantSummary)"
-                                                    x-text="item.variantSummary"></p>
                                                 <p class="text-xs text-cyan-600 font-bold mb-0"
                                                     x-text="formatPrice(item.price)">
                                                 </p>
@@ -1894,11 +1901,6 @@ $show_non_tracking_products = in_array(
                                                     <p class="text-xs text-gray-700 font-medium mb-1"
                                                         x-text="lot.barcode || lot"></p>
                                                     <div class="flex align-center items-center gap-2 mb-0">
-                                                        <p class="text-[11px] text-gray-500 mb-0"
-                                                            x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
-                                                            x-text="lot.variant_summary"></p>
-                                                        <span class="text-sm text-gray-400 mb-0"
-                                                            x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)">||</span>
                                                         <p class="text-[11px] text-gray-500 mb-0"
                                                             x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">
                                                             <span x-show="hasDisplayValue(lot.lot_code)">Lô: <span x-text="lot.lot_code"></span></span>
@@ -2293,8 +2295,6 @@ $show_non_tracking_products = in_array(
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
                 <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> đơn vị</p>
-                <p x-show="productDetail?.variantSummary && !isNoVariantSummary(productDetail?.variantSummary)"><span class="font-semibold">Biến thể:</span> <span
-                        x-text="productDetail?.variantSummary"></span></p>
                 <div>
                     <p class="font-semibold">Mã định danh:</p>
                     <ul class="list-disc list-inside text-xs text-gray-600 space-y-1">
@@ -2905,7 +2905,7 @@ $show_non_tracking_products = in_array(
                 showStatus('initializing');
 
                 try {
-                    scanner = new TGSBarcodeScanner({
+                    scanner = new window.TGSBarcodeScanner({
                         containerId: 'barcode-reader',
                         scanInterval: 80, // Fast scanning for iOS
                         onSuccess: onScanSuccess,
@@ -3394,45 +3394,20 @@ $show_non_tracking_products = in_array(
                         <p class="font-medium text-gray-800 mb-1 lot-modal-product-name"
                             x-text="selectedProductForLot?.name"></p>
                         <div class="flex items-center flex-wrap gap-x-2 gap-y-1">
-                            <p class="text-sm text-gray-500 mb-0" x-show="selectedProductForLot?.barcode_main">
-                                Mã vạch
-                                chính: <span class="font-bold" x-text="selectedProductForLot?.barcode_main"></span>
+                            <p class="text-sm text-gray-500 mb-0" x-show="selectedProductForLot?.sku">
+                                SKU: <span class="font-bold" x-text="selectedProductForLot?.sku"></span>
                             </p>
                             <span class="text-m text-gray-400 mb-0"
-                                x-show="selectedProductForLot?.barcode_main">||</span>
+                                x-show="selectedProductForLot?.sku">||</span>
                             <p class="text-sm text-gray-500 mb-0">Hiện có: <span
                                     x-text="selectedProductForLot?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
-                        <p class="text-sm text-amber-700 mt-2 mb-0"
-                            x-show="selectedProductForLot?.variantSummary && !isNoVariantSummary(selectedProductForLot?.variantSummary)"
-                            x-text="selectedProductForLot?.variantSummary"></p>
                     </div>
                 </div>
             </div>
 
-            <div class="px-6 pt-4" x-show="availableVariantCombos.length > 0">
-                <div class="flex items-center justify-between mb-2">
-                    <p class="text-sm font-semibold text-gray-700 mb-0">Biến thể</p>
-                    <p class="text-xs text-gray-500 mb-0" x-show="isLoadingVariantCombos">Đang tải biến thể...</p>
-                </div>
-                <div class="flex flex-wrap gap-2">
-                    <template x-for="combo in availableVariantCombos" :key="combo.variant_key">
-                        <button type="button"
-                            class="rounded-full border px-3 py-2 text-left transition-colors"
-                            :class="selectedVariantComboHash === combo.variant_key ? 'border-cyan-500 bg-cyan-50 text-cyan-700' : 'border-gray-200 bg-white text-gray-700 hover:border-cyan-300 hover:bg-cyan-50'"
-                            x-on:click="handleVariantComboChange(combo.variant_key)">
-                            <div class="text-xs font-medium" x-text="combo.variant_summary"></div>
-                            <div class="text-[11px] text-gray-500 mt-1">
-                                Còn: <span x-text="combo.available_count"></span>
-                                <span x-show="combo.sold_count > 0"> | Đã bán: <span x-text="combo.sold_count"></span></span>
-                            </div>
-                        </button>
-                    </template>
-                </div>
-            </div>
-
             <div class="px-6 pt-3">
-                <input type="text" x-model="lotSearch" placeholder="Tìm mã, mã lô hoặc biến thể"
+                <input type="text" x-model="lotSearch" placeholder="Tìm mã hoặc mã lô"
                     class="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:border-cyan-500">
             </div>
 
@@ -3452,9 +3427,6 @@ $show_non_tracking_products = in_array(
                             <div class="flex items-center justify-between">
                                 <div class="flex-grow">
                                     <p class="lot-modal-barcode font-medium text-gray-800" x-text="lot.barcode"></p>
-                                    <p class="text-xs text-amber-700 mt-1"
-                                        x-show="lot.variant_summary && !isNoVariantSummary(lot.variant_summary)"
-                                        x-text="lot.variant_summary"></p>
                                     <div class="flex flex-wrap gap-3 text-xs text-gray-500 mt-1">
                                         <span x-show="lot.lot_code">
                                             Lô: <span x-text="lot.lot_code"></span>

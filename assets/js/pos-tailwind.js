@@ -53,10 +53,6 @@ function initPosApp() {
     storeLogo: window.posTailwindConfig?.storeLogo || "",
     cashierName: window.posTailwindConfig?.cashierName || "",
     bankInfo: window.posTailwindConfig?.bankInfo || null,
-    showNonTrackingProducts:
-      window.posTailwindConfig?.showNonTrackingProducts === true ||
-      window.posTailwindConfig?.showNonTrackingProducts === 1 ||
-      window.posTailwindConfig?.showNonTrackingProducts === "1",
     themeColor: localStorage.getItem("tgs_pos_theme_color") || "#2B5BA8",
     cameraEnabled:
       (localStorage.getItem("tgs_pos_camera_enabled") ?? "true") === "true",
@@ -67,9 +63,6 @@ function initPosApp() {
     selectedProductForLot: null,
     showLotSelectionModal: false,
     availableLots: [],
-    availableVariantCombos: [],
-    selectedVariantComboHash: "",
-    isLoadingVariantCombos: false,
     selectedLots: [],
     selectedLotDetailsByBarcode: {},
     lotSearch: "",
@@ -103,6 +96,7 @@ function initPosApp() {
     isSearchingQuickProducts: false,
     productPage: 1,
     productPageSize: 24,
+    productFilterMode: "strategic",
     allProductsLoaded: false,
     showCategoryModal: false,
     showCategoryCol: false,
