@@ -993,7 +993,7 @@ class TGS_POS_Ajax_Product
             $like_child_in_multi = '%|' . $escaped_path . $wpdb->esc_like($backslash) . '%'; // ...|X\...
 
             $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) 
                  AND (
@@ -1015,7 +1015,7 @@ class TGS_POS_Ajax_Product
         } elseif ($cat_id > 0) {
             // Fallback: sử dụng cat_id như cũ (tương thích ngược)
             $sql = $wpdb->prepare(
-                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
+                "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                  FROM $product_table
                  WHERE (is_deleted = 0 OR is_deleted IS NULL) AND local_product_cat_id = %d
                  ORDER BY local_product_name ASC",
@@ -1023,7 +1023,7 @@ class TGS_POS_Ajax_Product
             );
         } else {
             // Không filter danh mục - lấy tất cả
-            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
+            $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                     FROM $product_table
                     WHERE (is_deleted = 0 OR is_deleted IS NULL)
                     ORDER BY local_product_name ASC";
@@ -1042,6 +1042,7 @@ class TGS_POS_Ajax_Product
                 'price_before_tax' => floatval($p['local_product_price'] ?? 0),
                 'tax' => floatval($p['local_product_tax'] ?? 0),
                 'barcode_main' => $p['local_product_barcode_main'],
+                'sku' => $p['local_product_sku'] ?? '',
                 'is_tracking' => intval($p['local_product_is_tracking']) === 1,
                 'stock_qty' => $stock_qty,
                 'image' => $p['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),

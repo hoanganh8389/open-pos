@@ -46,7 +46,7 @@ if (!function_exists('tgs_pos_render_sidebar')) {
                 ?>
                     <a href="<?php echo esc_url($link['slug'] === '#' ? '#' : home_url($link['slug'])); ?>"
                         class="flex items-center gap-1 px-3 py-3 rounded-xl transition-colors hover:opacity-80"
-                        style="color: var(--pos-accent); <?php echo esc_attr($activeStyle); ?>"
+                        style="color: var(--pos-accent); text-decoration: none; <?php echo esc_attr($activeStyle); ?>"
                         title="<?php echo esc_attr($link['title']); ?>">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">

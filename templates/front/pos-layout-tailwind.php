@@ -592,18 +592,18 @@ $show_non_tracking_products = in_array(
                                 <template x-for="product in getVisibleProducts()" :key="product.id">
                                     <div class="border border-gray-200 rounded-lg p-2.5 hover:shadow cursor-pointer"
                                         x-on:click="selectProductFromSearch(product)">
-                                        <div class="flex items-center gap-2 product-box">
+                                        <div class="flex items-start gap-2 product-box">
                                             <img :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
-                                                class="w-10 h-10 xl:w-11 xl:h-11 rounded object-cover bg-gray-100" />
+                                                class="w-10 h-10 xl:w-16 xl:h-16 rounded object-cover bg-gray-100" />
                                             <div class="flex-1">
-                                                <div class="font-medium text-gray-800 text-sm xl:text-base leading-5" x-text="product.name">
+                                                <div class="font-medium text-gray-800 text-sm xl:text-sm leading-5" x-text="product.name">
                                                 </div>
                                                 <div class="text-xs xl:text-sm text-cyan-600 font-bold"
                                                     x-text="formatPrice(Math.round(product.price))">
                                                 </div>
                                                 <div class="items-center gap-1.5">
-                                                    <div class="text-xs text-gray-500" x-show="product.barcode_main">
-                                                        Barcode: <span x-text="product.barcode_main"></span>
+                                                    <div class="text-xs text-gray-500" x-show="product.sku">
+                                                        SKU: <span x-text="product.sku"></span>
                                                     </div>
                                                     <div class="text-xs"
                                                         :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
@@ -900,8 +900,8 @@ $show_non_tracking_products = in_array(
                                                         <p class="text-xs text-cyan-600 font-bold mb-2"
                                                             x-text="formatPrice(item.price)">
                                                         </p>
-                                                        <p class="text-xs text-gray-500 mb-2" x-show="item.barcodeMain">
-                                                            Mã vạch chính: <span class="" x-text="item.barcodeMain"></span>
+                                                        <p class="text-xs text-gray-500 mb-2" x-show="item.sku">
+                                                            SKU: <span class="" x-text="item.sku"></span>
                                                         </p>
                                                         <div class="flex align-center items-center gap-2 mb-0">
                                                             <p class="text-xs mb-0"
@@ -2288,8 +2288,8 @@ $show_non_tracking_products = in_array(
             </div>
             <div x-show="productDetail" class="space-y-2 text-sm text-gray-700 max-h-80 overflow-y-auto">
                 <p><span class="font-semibold">Tên:</span> <span x-text="productDetail?.name"></span></p>
-                <p x-show="productDetail?.barcodeMain"><span class="font-semibold">Mã vạch chính:</span> <span class=""
-                        x-text="productDetail?.barcodeMain"></span></p>
+                <p x-show="productDetail?.sku"><span class="font-semibold">SKU:</span> <span class=""
+                        x-text="productDetail?.sku"></span></p>
                 <p><span class="font-semibold">Giá:</span> <span class="font-semibold text-cyan-600"
                         x-text="formatPrice(productDetail?.price)"></span></p>
                 <p><span class="font-semibold">Hiện có:</span> <span x-text="productDetail?.stockQty"></span> đơn vị</p>
