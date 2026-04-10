@@ -270,6 +270,9 @@ function initPosApp() {
       if (this.isMobile && this.mobileCartExpanded) {
         this.collapseMobileCart();
       }
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
     },
 
     switchTab(tabId) {
@@ -288,6 +291,9 @@ function initPosApp() {
       this.customerSearch = "";
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(tab);
+      }
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
       }
     },
 
@@ -323,6 +329,9 @@ function initPosApp() {
         this.customerSearch = "";
         if (typeof this.restorePromotionStateFromTab === "function") {
           this.restorePromotionStateFromTab(activeTab);
+        }
+        if (typeof this.queueCartStateSave === "function") {
+          this.queueCartStateSave();
         }
       }
       this.showCloseTabModal = false;

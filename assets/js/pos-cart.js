@@ -309,7 +309,7 @@ window.posCartMethods = {
     const shouldRefocusProductSearchAfterAdd = !!this.selectedProductForLot
       ? !!this.selectedProductForLot._refocusProductSearchAfterAdd
       : false;
-    const lotCount = this.selectedLots.length;
+    const flashProductId = this.selectedProductForLot?.id || this.selectedProductForLot?.tgs_product_id || null;
     const wasPromotionDetailsOpen = this.showPromotionDetails === true;
 
     this.selectedLots.forEach((lotBarcode) => {
@@ -330,7 +330,9 @@ window.posCartMethods = {
       this.togglePromotionDetails(true);
     }
 
-    this.showToast("success", "Đã thêm " + lotCount + " mã vào giỏ hàng");
+    if (flashProductId && typeof this.showCartFlash === "function") {
+      this.showCartFlash(flashProductId);
+    }
 
     if (
       shouldRefocusProductSearchAfterAdd &&
@@ -501,6 +503,9 @@ window.posCartMethods = {
     }
 
     this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
     this.checkPromotions();
   },
 
@@ -547,6 +552,9 @@ window.posCartMethods = {
     }
 
     this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
     this.$nextTick(() => {
       this.checkPromotions();
     });
@@ -607,6 +615,9 @@ window.posCartMethods = {
       item.qty = item.lotBarcodes.length;
     }
     this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
     this.$nextTick(() => {
       this.checkPromotions();
     });
@@ -649,6 +660,9 @@ window.posCartMethods = {
 
     item.qty = item.lotBarcodes.length;
     this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
     this.$nextTick(() => {
       this.checkPromotions();
     });
@@ -670,6 +684,9 @@ window.posCartMethods = {
       (cartItem) => !rawItems.some((rawItem) => rawItem.cartKey === cartItem.cartKey),
     );
     this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
     this.checkPromotions();
   },
 
@@ -692,6 +709,9 @@ window.posCartMethods = {
       tab.cart[index].qty = afterAdd;
     }
     this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
     this.checkPromotions();
   },
 

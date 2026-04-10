@@ -127,6 +127,9 @@ window.posPromotionMethods = {
       this.appliedPromotions = [];
       this.totalDiscount = 0;
       this.syncPromotionStateToTab(tab);
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
       return;
     }
 
@@ -189,6 +192,9 @@ window.posPromotionMethods = {
     } catch (err) {
     } finally {
       this.isCheckingPromotions = false;
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
     }
   },
 

@@ -16,6 +16,10 @@ window.posPersistenceMethods = {
     }, 300);
   },
 
+  queueCartStateSave() {
+    this.saveCartToStorage();
+  },
+
   _doSaveCart() {
     try {
       const currentPromotionState =
@@ -107,6 +111,8 @@ window.posPersistenceMethods = {
    * Gọi sau khi thanh toán thành công
    */
   clearCartStorage() {
+    clearTimeout(this._SAVE_DEBOUNCE);
+    this._SAVE_DEBOUNCE = null;
     localStorage.removeItem(this._STORAGE_KEY);
   },
 
