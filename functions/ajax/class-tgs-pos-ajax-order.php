@@ -1402,11 +1402,44 @@ class TGS_POS_Ajax_Order
     private static function prepare_list_order_collection($filters)
     {
         $rows = self::get_list_order_rows($filters);
+        $search = trim((string) ($filters['search'] ?? ''));
+
+        if ($search !== '') {
+            $row_map = [];
+            foreach ($rows as $row) {
+                $order_id = intval($row['local_ledger_id'] ?? 0);
+                if ($order_id > 0) {
+                    $row_map[$order_id] = $row;
+                }
+            }
+
+            $identifier_order_ids = self::get_list_order_matching_lot_code_order_ids($search);
+            if (!empty($identifier_order_ids)) {
+                $missing_order_ids = array_values(array_diff($identifier_order_ids, array_keys($row_map)));
+                if (!empty($missing_order_ids)) {
+                    foreach (self::get_list_order_rows_by_ids($missing_order_ids) as $extra_row) {
+                        $order_id = intval($extra_row['local_ledger_id'] ?? 0);
+                        if ($order_id > 0) {
+                            $row_map[$order_id] = $extra_row;
+                        }
+                    }
+                }
+
+                if (!empty($row_map)) {
+                    $rows = array_values($row_map);
+                }
+            }
+        }
+
         $status_map = self::get_list_order_status_map();
         $data = [];
 
         foreach ($rows as $row) {
             $data[] = self::format_list_order_row($row, $status_map);
+        }
+
+        if ($search !== '' && !empty($data)) {
+            self::hydrate_list_order_searchable_lot_codes($data);
         }
 
         $customer_options = [];
@@ -1573,6 +1606,158 @@ class TGS_POS_Ajax_Order
                 ORDER BY $order_by";
 
         return $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+    }
+
+    private static function get_list_order_rows_by_ids($order_ids)
+    {
+        global $wpdb;
+
+        $order_ids = array_values(array_unique(array_filter(array_map('intval', (array) $order_ids))));
+        if (empty($order_ids)) {
+            return [];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $users_table = $wpdb->users;
+        $item_table_li = $wpdb->prefix . 'local_ledger_item';
+
+        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table_li);
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+        $id_placeholders = implode(', ', array_fill(0, count($order_ids), '%d'));
+
+        $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
+                       l.local_ledger_note, l.user_id,
+                       p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
+                       customer_user.user_login AS customer_user_login,
+                       cashier_user.display_name AS cashier_display_name,
+                       cashier_user.user_login AS cashier_user_login,
+                       m.local_ledger_meta_value,
+                       (
+                           SELECT COALESCE(SUM($item_qty_expression), 0)
+                           FROM $item_table_li li
+                           WHERE li.local_ledger_id = COALESCE(
+                               (
+                                   SELECT child_l.local_ledger_id
+                                   FROM $ledger_table child_l
+                                   WHERE child_l.local_ledger_parent_id = l.local_ledger_id
+                                   AND child_l.local_ledger_type = %d
+                                   AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                                   ORDER BY child_l.local_ledger_id DESC
+                                   LIMIT 1
+                               ),
+                               l.local_ledger_id
+                           )
+                           AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                       ) AS item_count
+                FROM $ledger_table l
+                LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
+                LEFT JOIN $users_table customer_user ON p.user_wp_id = customer_user.ID
+                LEFT JOIN $users_table cashier_user ON l.user_id = cashier_user.ID
+                LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
+                WHERE l.local_ledger_type = %d
+                  AND l.local_ledger_source = %d
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                  AND l.local_ledger_id IN ($id_placeholders)";
+
+        $params = array_merge([$type_sale, $type_sale_order, $source_pos], $order_ids);
+        return $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+    }
+
+    private static function get_list_order_matching_lot_code_order_ids($search)
+    {
+        global $wpdb;
+
+        $search = trim((string) $search);
+        if ($search === '') {
+            return [];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+        if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table) {
+            return [];
+        }
+
+        $sql = "SELECT parent_l.local_ledger_id AS order_id, li.list_product_lots
+                FROM $ledger_table parent_l
+                INNER JOIN $item_table li ON li.local_ledger_id = COALESCE(
+                    (
+                        SELECT child_l.local_ledger_id
+                        FROM $ledger_table child_l
+                        WHERE child_l.local_ledger_parent_id = parent_l.local_ledger_id
+                          AND child_l.local_ledger_type = %d
+                          AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                        ORDER BY child_l.local_ledger_id DESC
+                        LIMIT 1
+                    ),
+                    parent_l.local_ledger_id
+                )
+                WHERE parent_l.local_ledger_type = %d
+                  AND parent_l.local_ledger_source = %d
+                  AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
+                  AND li.local_ledger_id IS NOT NULL
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND li.list_product_lots IS NOT NULL
+                  AND li.list_product_lots <> ''";
+
+        $rows = $wpdb->get_results($wpdb->prepare($sql, [$type_sale, $type_sale_order, $source_pos]), ARRAY_A);
+        if (empty($rows)) {
+            return [];
+        }
+
+        $lot_ids_by_order = [];
+        $all_lot_ids = [];
+
+        foreach ($rows as $row) {
+            $order_id = intval($row['order_id'] ?? 0);
+            if ($order_id <= 0) {
+                continue;
+            }
+
+            $lot_ids = self::parse_list_order_lot_ids($row['list_product_lots'] ?? '');
+            if (empty($lot_ids)) {
+                continue;
+            }
+
+            if (!isset($lot_ids_by_order[$order_id])) {
+                $lot_ids_by_order[$order_id] = [];
+            }
+
+            foreach ($lot_ids as $lot_id) {
+                $lot_ids_by_order[$order_id][$lot_id] = $lot_id;
+                $all_lot_ids[$lot_id] = $lot_id;
+            }
+        }
+
+        if (empty($all_lot_ids)) {
+            return [];
+        }
+
+        $lot_code_map = self::get_list_order_lot_code_map(array_values($all_lot_ids), $search);
+        if (empty($lot_code_map)) {
+            return [];
+        }
+
+        $matched_lot_ids = array_fill_keys(array_keys($lot_code_map), true);
+        $order_ids = [];
+        foreach ($lot_ids_by_order as $order_id => $lot_ids) {
+            foreach ($lot_ids as $lot_id) {
+                if (isset($matched_lot_ids[$lot_id])) {
+                    $order_ids[] = $order_id;
+                    break;
+                }
+            }
+        }
+
+        return array_values(array_unique($order_ids));
     }
 
     private static function get_list_order_sql_order_by($sort)
@@ -1775,6 +1960,189 @@ class TGS_POS_Ajax_Order
         ];
     }
 
+    private static function hydrate_list_order_searchable_lot_codes(array &$orders)
+    {
+        global $wpdb;
+
+        $order_ids = array_values(array_unique(array_filter(array_map(static function ($order) {
+            return intval($order['id'] ?? 0);
+        }, $orders))));
+
+        if (empty($order_ids)) {
+            return;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+        $id_placeholders = implode(', ', array_fill(0, count($order_ids), '%d'));
+        $sql = "SELECT parent_l.local_ledger_id AS order_id, li.list_product_lots, li.local_ledger_item_meta
+                FROM $ledger_table parent_l
+                INNER JOIN $item_table li ON li.local_ledger_id = COALESCE(
+                    (
+                        SELECT child_l.local_ledger_id
+                        FROM $ledger_table child_l
+                        WHERE child_l.local_ledger_parent_id = parent_l.local_ledger_id
+                          AND child_l.local_ledger_type = %d
+                          AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                        ORDER BY child_l.local_ledger_id DESC
+                        LIMIT 1
+                    ),
+                    parent_l.local_ledger_id
+                )
+                WHERE parent_l.local_ledger_type = %d
+                  AND parent_l.local_ledger_source = %d
+                  AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
+                  AND parent_l.local_ledger_id IN ($id_placeholders)
+                  AND li.local_ledger_id IS NOT NULL
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)";
+
+        $params = array_merge([$type_sale, $type_sale_order, $source_pos], $order_ids);
+        $rows = $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+        $tokens_by_order = [];
+        $lot_ids_by_order = [];
+        $all_lot_ids = [];
+
+        foreach ($rows as $row) {
+            $order_id = intval($row['order_id'] ?? 0);
+            if ($order_id <= 0) {
+                continue;
+            }
+
+            if (!isset($tokens_by_order[$order_id])) {
+                $tokens_by_order[$order_id] = [];
+            }
+
+            $lot_ids = self::parse_list_order_lot_ids($row['list_product_lots'] ?? '');
+            if (!empty($lot_ids)) {
+                if (!isset($lot_ids_by_order[$order_id])) {
+                    $lot_ids_by_order[$order_id] = [];
+                }
+
+                foreach ($lot_ids as $lot_id) {
+                    $lot_ids_by_order[$order_id][$lot_id] = $lot_id;
+                    $all_lot_ids[$lot_id] = $lot_id;
+                }
+            }
+
+            $item_meta = !empty($row['local_ledger_item_meta'])
+                ? (json_decode($row['local_ledger_item_meta'], true) ?: [])
+                : [];
+            self::append_list_order_searchable_lot_codes_from_item_meta($tokens_by_order[$order_id], $item_meta);
+        }
+
+        if (!empty($all_lot_ids)) {
+            $lot_code_map = self::get_list_order_lot_code_map(array_values($all_lot_ids));
+            foreach ($lot_ids_by_order as $order_id => $lot_ids) {
+                foreach ($lot_ids as $lot_id) {
+                    self::append_list_order_searchable_code($tokens_by_order[$order_id], $lot_code_map[$lot_id] ?? '');
+                }
+            }
+        }
+
+        foreach ($orders as &$order) {
+            $order_id = intval($order['id'] ?? 0);
+            $order['searchable_item_codes'] = array_values($tokens_by_order[$order_id] ?? []);
+        }
+        unset($order);
+    }
+
+    private static function append_list_order_searchable_lot_codes_from_item_meta(array &$tokens, $item_meta)
+    {
+        if (!is_array($item_meta)) {
+            return;
+        }
+
+        self::append_list_order_searchable_code($tokens, $item_meta['lot_code'] ?? '');
+
+        $lot_barcodes = $item_meta['lot_barcodes'] ?? [];
+        if (is_array($lot_barcodes)) {
+            foreach ($lot_barcodes as $lot_barcode) {
+                if (is_array($lot_barcode)) {
+                    self::append_list_order_searchable_code($tokens, $lot_barcode['lot_code'] ?? '');
+                }
+            }
+        }
+
+        $lot_details = $item_meta['lot_details'] ?? [];
+        if (is_array($lot_details)) {
+            foreach ($lot_details as $lot_detail) {
+                if (!is_array($lot_detail)) {
+                    continue;
+                }
+
+                self::append_list_order_searchable_code($tokens, $lot_detail['lot_code'] ?? '');
+            }
+        }
+    }
+
+    private static function parse_list_order_lot_ids($raw_lot_ids)
+    {
+        $lot_ids = is_array($raw_lot_ids)
+            ? $raw_lot_ids
+            : json_decode((string) $raw_lot_ids, true);
+
+        if (!is_array($lot_ids)) {
+            return [];
+        }
+
+        return array_values(array_unique(array_filter(array_map('intval', $lot_ids))));
+    }
+
+    private static function get_list_order_lot_code_map($lot_ids, $search = '')
+    {
+        global $wpdb;
+
+        $lot_ids = array_values(array_unique(array_filter(array_map('intval', (array) $lot_ids))));
+        if (empty($lot_ids)) {
+            return [];
+        }
+
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
+        if ($wpdb->get_var("SHOW TABLES LIKE '$lot_table'") !== $lot_table) {
+            return [];
+        }
+
+        $placeholders = implode(', ', array_fill(0, count($lot_ids), '%d'));
+        $sql = "SELECT global_product_lot_id, lot_code
+                FROM $lot_table
+                WHERE global_product_lot_id IN ($placeholders)";
+        $params = $lot_ids;
+
+        $search = trim((string) $search);
+        if ($search !== '') {
+            $sql .= ' AND lot_code LIKE %s';
+            $params[] = '%' . $wpdb->esc_like($search) . '%';
+        }
+
+        $rows = $wpdb->get_results($wpdb->prepare($sql, $params), ARRAY_A);
+        $lot_code_map = [];
+
+        foreach ($rows as $row) {
+            $lot_id = intval($row['global_product_lot_id'] ?? 0);
+            $lot_code = sanitize_text_field($row['lot_code'] ?? '');
+            if ($lot_id <= 0 || $lot_code === '') {
+                continue;
+            }
+
+            $lot_code_map[$lot_id] = $lot_code;
+        }
+
+        return $lot_code_map;
+    }
+
+    private static function append_list_order_searchable_code(array &$tokens, $value)
+    {
+        $value = sanitize_text_field((string) $value);
+        if ($value === '') {
+            return;
+        }
+
+        $tokens[$value] = $value;
+    }
+
     private static function get_list_order_export_rows($orders)
     {
         $rows = [[
@@ -1911,6 +2279,7 @@ class TGS_POS_Ajax_Order
         $search = mb_strtolower(trim((string) ($filters['search'] ?? '')));
         if ($search !== '') {
             $promotion_names = is_array($order['promotion_names'] ?? null) ? implode(' ', $order['promotion_names']) : '';
+            $searchable_item_codes = is_array($order['searchable_item_codes'] ?? null) ? implode(' ', $order['searchable_item_codes']) : '';
             $haystack = mb_strtolower(implode(' ', [
                 (string) ($order['code'] ?? ''),
                 (string) ($order['status'] ?? ''),
@@ -1920,6 +2289,7 @@ class TGS_POS_Ajax_Order
                 (string) ($order['cashier_name'] ?? ''),
                 (string) ($order['payment_method_label'] ?? ''),
                 $promotion_names,
+                $searchable_item_codes,
             ]));
             if (mb_strpos($haystack, $search) === false) {
                 return false;

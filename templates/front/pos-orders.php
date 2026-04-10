@@ -41,7 +41,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                             d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                     </svg>
                 </div>
-                <input type="text" id="order-search" placeholder="Tìm mã đơn, khách, SĐT, thu ngân hoặc KM..."
+                <input type="text" id="order-search" placeholder="Tìm mã đơn, mã định danh (lot code), khách, SĐT, thu ngân hoặc KM..."
                     class="w-full bg-gray-50 rounded-lg text-sm h-10 pl-10 pr-3 focus:outline-none focus:ring-2 focus:ring-cyan-400 border border-gray-200">
             </div>
             <select id="order-filter"
