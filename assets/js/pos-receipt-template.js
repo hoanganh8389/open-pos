@@ -42,6 +42,15 @@ window.TGSReceiptTemplate = {
     return `${d}/${m}/${y} ${h}:${min}:${sec}`;
   },
 
+  maskPhone: function (phone) {
+    const normalized = String(phone ?? "").trim();
+
+    if (!normalized) return "";
+    if (normalized.length <= 4) return normalized;
+
+    return `${"*".repeat(normalized.length - 4)}${normalized.slice(-4)}`;
+  },
+
   getPaymentMethodText: function (method, label) {
     if (label) return String(label).toUpperCase();
 
@@ -194,6 +203,7 @@ window.TGSReceiptTemplate = {
 
     const receiptDate = this.formatDateTime(created_at);
     const normalizedStoreLogo = storeLogo || defaultLogo || "";
+    const maskedCustomerPhone = this.maskPhone(customer_phone);
 
     let itemsHtml = "";
     let totalQty = 0;
@@ -444,7 +454,7 @@ window.TGSReceiptTemplate = {
                         ? `
                     <div class="flex justify-start gap-2">
                         <span class="font-bold">SĐT:</span>
-                        <span>${customer_phone}</span>
+                        <span>${maskedCustomerPhone}</span>
                     </div>
                     `
                         : ""

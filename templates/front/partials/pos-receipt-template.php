@@ -47,7 +47,7 @@ if (!defined('ABSPATH'))
         </div>
         <div x-show="getCustomerPhone()" class="flex justify-start gap-2">
             <span class="font-bold">SĐT:</span>
-            <span x-text="getCustomerPhone()"></span>
+            <span x-text="getMaskedCustomerPhone()"></span>
         </div>
         <div x-show="getCustomerCode()" class="flex justify-start gap-2">
             <span class="font-bold">Mã KH:</span>

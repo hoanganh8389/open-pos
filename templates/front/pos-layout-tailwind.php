@@ -268,7 +268,7 @@ if (
         <div class="flex-grow flex flex-col h-full min-w-0">
 
             <!-- Top Bar: Search + Order Tabs -->
-            <div class="top-bar flex items-center bg-white px-3 py-2 gap-1 overflow-hidden min-h-16">
+            <div class="top-bar flex items-center bg-white px-3 py-2 gap-1 overflow-hidden min-h-16" style="min-height: 52px;">
 
                 <div class="flex flex-row gap-1 w-72 2xl:w-80 flex-shrink-0">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->

@@ -464,6 +464,24 @@ window.posOrderMethods = {
     return customer?.phone || customer?.local_ledger_person_phone || "";
   },
 
+  getMaskedCustomerPhone() {
+    return this.maskPhoneForReceipt(this.getCustomerPhone());
+  },
+
+  maskPhoneForReceipt(phone = "") {
+    const normalized = String(phone || "").trim();
+
+    if (!normalized) {
+      return "";
+    }
+
+    if (normalized.length <= 4) {
+      return normalized;
+    }
+
+    return `${"*".repeat(normalized.length - 4)}${normalized.slice(-4)}`;
+  },
+
   getCustomerCode() {
     const customer = this.getReceiptCustomer();
     if (this.isGuestCustomer(customer)) {
