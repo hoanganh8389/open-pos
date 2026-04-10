@@ -184,6 +184,14 @@ if (
             will-change: transform, opacity, filter;
         }
 
+        .pos-modal-layer {
+            z-index: 1200;
+        }
+
+        .pos-modal-layer--raised {
+            z-index: 1201;
+        }
+
         .pos-desktop-promo-float-enter,
         .pos-desktop-promo-float-leave {
             transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
@@ -1785,7 +1793,7 @@ if (
                 <div class="flex-1 overflow-auto p-0 cart-content-section-inner mx-2 cart-iten-section">
                     <!-- Cart summary -->
                     <div x-show="getCurrentTab().cart.length > 0"
-                        class="mb-2 flex items-center justify-between text-sm text-gray-700">
+                        class="mt-1 mb-2 flex items-center justify-between text-sm text-gray-700">
                         <div>
                             <span class="font-semibold">Loại sản phẩm:</span> <span x-text="getCartGroupCount()"></span>
                         </div>
@@ -3175,7 +3183,7 @@ if (
     </div>
 
     <!-- Confirm Modal -->
-    <div x-show="showConfirmModal" class="fixed inset-0 z-[999] flex items-center justify-center p-4" x-cloak>
+    <div x-show="showConfirmModal" class="fixed inset-0 pos-modal-layer flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelConfirm()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-lg p-6 text-center">
             <div class="w-16 h-16 mx-auto mb-4 bg-cyan-100 rounded-full flex items-center justify-center">
@@ -3200,7 +3208,7 @@ if (
     </div>
 
     <!-- Rewards Modal -->
-    <div x-show="showRewardsModal" class="fixed inset-0 z-[1001] flex items-center justify-center p-4" x-cloak>
+    <div x-show="showRewardsModal" class="fixed inset-0 pos-modal-layer--raised flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showRewardsModal = false"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
             <!-- Modal Header -->

@@ -28,7 +28,7 @@ if (!function_exists('tgs_pos_render_theme_accent_bootstrap')) {
         <style>
             :root {
                 --pos-accent: <?php echo esc_html($default_accent); ?>;
-                --bs-border-color: #b1b5b9;
+                --bs-border-color: #d0d1d2;
             }
         </style>
         <script>
