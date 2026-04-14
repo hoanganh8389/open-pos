@@ -311,12 +311,18 @@ window.TGSReceiptTemplate = {
                     <div class="font-bold mb-1">Khuyến mãi đã áp dụng:</div>
                     ${displayPromotions
                       .map(
-                        (promo) => `
+                        (promo) => {
+                          const promoDiscount = this.getPromotionDiscount(promo);
+                          const discountDisplay = promoDiscount > 0
+                            ? `<span class="font-medium">-${this.formatNumber(promoDiscount)}</span>`
+                            : `<span>${this.getPromotionLabel(promo)}</span>`;
+                          return `
                         <div class="flex justify-between">
                             <span>${promo.name || ""}</span>
-                            <span>${this.getPromotionLabel(promo)}</span>
+                            ${discountDisplay}
                         </div>
-                    `,
+                    `;
+                        },
                       )
                       .join("")}
                 </div>
@@ -508,6 +514,33 @@ window.TGSReceiptTemplate = {
                     <span class="font-bold">${totalQty}</span>
                 </div>
 
+                ${
+                  Number(discount || 0) > 0
+                    ? `
+                <!-- Subtotal before discount -->
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="font-bold">Tạm tính:</span>
+                    <span class="font-bold">${this.formatNumber(subtotalAmount)}</span>
+                </div>
+
+                <hr class="border-dashed border-gray-400 my-2">
+                `
+                    : ""
+                }
+
+                ${promotionHtml}
+
+                ${
+                  Number(discount || 0) > 0
+                    ? `
+                <div class="flex justify-between text-xs mb-1">
+                    <span class="font-bold">Tổng giảm giá:</span>
+                    <span class="font-bold">-${this.formatNumber(discount)}</span>
+                </div>
+                `
+                    : ""
+                }
+
                 <!-- 7. Payment Method -->
                 <div class="text-xs mb-1">
                     <div class="font-bold">Phương thức thanh toán:</div>
@@ -522,21 +555,6 @@ window.TGSReceiptTemplate = {
                       )
                       .join("")}
                 </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                ${promotionHtml}
-
-                ${
-                  Number(discount || 0) > 0
-                    ? `
-                <div class="flex justify-between text-xs mb-1">
-                    <span class="font-bold">Tổng giảm giá:</span>
-                    <span class="font-bold">-${this.formatNumber(discount)}</span>
-                </div>
-                `
-                    : ""
-                }
 
                 ${
                   Number(points_used || 0) > 0

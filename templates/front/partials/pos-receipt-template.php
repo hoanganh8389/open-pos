@@ -161,38 +161,45 @@ if (!defined('ABSPATH'))
         <span class="font-bold" x-text="getReceiptTotalItemCount()"></span>
     </div>
 
-    <!-- 7. Payment Method -->
-    <div class="text-xs mb-1">
-        <div class="font-bold">Phương thức thanh toán:</div>
-        <div class="flex justify-between">
-            <span x-text="getPaymentMethodText()"></span>
-            <span x-text="formatNumber(getReceiptTotalPrice())"></span>
-        </div>
+    <!-- Subtotal before discount -->
+    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1">
+        <span class="font-bold">Tạm tính:</span>
+        <span class="font-bold" x-text="formatNumber(getReceiptTotalPrice())"></span>
     </div>
 
-    <hr class="border-dashed border-gray-400 my-2">
+    <hr x-show="getReceiptDiscount() > 0" class="border-dashed border-gray-400 my-2">
 
-    <!-- Applied Promotions (Discount only, not loyalty points) -->
+    <!-- Applied Promotions -->
     <template
-        x-if="getReceiptPromotions() && getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0).length > 0">
+        x-if="getReceiptPromotions() && getReceiptPromotions().filter(p => p.type !== 'loyalty_points').length > 0">
         <div class="text-xs mb-2">
             <div class="font-bold mb-1">Khuyến mãi đã áp dụng:</div>
             <template
-                x-for="promo in getReceiptPromotions().filter(p => p.type !== 'loyalty_points' && p.calculated_result?.discount_amount > 0)"
+                x-for="promo in getReceiptPromotions().filter(p => p.type !== 'loyalty_points')"
                 :key="promo.id">
                 <div class="flex justify-between">
                     <span x-text="promo.name"></span>
-                    <span class="">-<span
+                    <span x-show="(promo.calculated_result?.discount_amount || promo.discount_amount || 0) > 0" class="font-medium">-<span
                             x-text="formatNumber(promo.calculated_result?.discount_amount || promo.discount_amount || 0)"></span></span>
+                    <span x-show="!((promo.calculated_result?.discount_amount || promo.discount_amount || 0) > 0)">Đã áp dụng</span>
                 </div>
             </template>
         </div>
     </template>
 
     <!-- Discount Summary -->
-    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1 ">
+    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1">
         <span class="font-bold">Tổng giảm giá:</span>
         <span class="font-bold">-<span x-text="formatNumber(getReceiptDiscount())"></span></span>
+    </div>
+
+    <!-- 7. Payment Method -->
+    <div class="text-xs mb-1">
+        <div class="font-bold">Phương thức thanh toán:</div>
+        <div class="flex justify-between">
+            <span x-text="getPaymentMethodText()"></span>
+            <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+        </div>
     </div>
 
     <!-- Points Used (Điểm đã dùng đổi quà) -->
