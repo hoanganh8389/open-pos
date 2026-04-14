@@ -86,10 +86,12 @@ window.posOrderMethods = {
           if (isWooGateway) {
             this.qrImageUrl = result.data?.qr_url || "";
             this.qrOrderId = result.data?.wc_order_id || 0;
+            this.qrSaleLedgerId = result.data?.order_id || 0;
             this.qrCheckAttempts = 0;
             this.qrGatewayInfo = result.data?.gateway_info || null;
           } else {
             this.generateQRCode();
+            this.qrSaleLedgerId = 0;
             this.qrGatewayInfo = null;
           }
 
@@ -538,9 +540,9 @@ window.posOrderMethods = {
     return Math.max(0, subtotal - discount);
   },
 
-  getPaymentMethodText() {
-    const method = this.lastOrderPayment?.method || this.paymentMethod;
-    switch (method) {
+  getPaymentMethodText(method) {
+    const m = method || this.lastOrderPayment?.method || this.paymentMethod;
+    switch (m) {
       case "cash":
         return "TIỀN MẶT";
       case "transfer":
@@ -548,7 +550,26 @@ window.posOrderMethods = {
       case "card":
         return "THẺ";
       default:
-        return "TIỀN MẶT";
+        return String(m || "TIỀN MẶT").toUpperCase();
     }
+  },
+
+  getReceiptPaymentLines() {
+    const payment = this.lastOrderPayment;
+    if (payment?.isSplitPayment && Array.isArray(payment.splitPayments) && payment.splitPayments.length > 0) {
+      return payment.splitPayments.map(sp => ({
+        label: sp.label ? sp.label.toUpperCase() : this.getPaymentMethodText(sp.method),
+        amount: sp.amount || 0,
+      }));
+    }
+    // Check lastOrderInfo for payment_receipts from server
+    const info = this.lastOrderInfo;
+    if (info?.payment_receipts && Array.isArray(info.payment_receipts) && info.payment_receipts.length > 0) {
+      return info.payment_receipts.map(pr => ({
+        label: pr.label ? pr.label.toUpperCase() : this.getPaymentMethodText(pr.method),
+        amount: pr.amount || 0,
+      }));
+    }
+    return [{ label: this.getPaymentMethodText(), amount: this.getReceiptTotalWithTax() }];
   },
 };

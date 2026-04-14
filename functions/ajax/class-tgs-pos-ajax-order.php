@@ -100,9 +100,15 @@ class TGS_POS_Ajax_Order
         // Points redemption data
         $points_used = intval($_POST['points_used'] ?? 0);
         $selected_rewards = json_decode(stripslashes($_POST['selected_rewards'] ?? '[]'), true);
+        $split_payments = json_decode(stripslashes($_POST['split_payments'] ?? '[]'), true);
 
         if (empty($products_data)) {
             wp_send_json_error(['message' => 'Không có sản phẩm']);
+        }
+
+        $payment_plan = self::build_payment_plan($payment_method, $total, $split_payments);
+        if (is_wp_error($payment_plan)) {
+            wp_send_json_error(['message' => $payment_plan->get_error_message()]);
         }
 
         // Bỏ chặn cứng; do_action_ref_array() an toàn ngay cả khi chưa có hook
@@ -158,16 +164,20 @@ class TGS_POS_Ajax_Order
         }
 
         // STEP 1: Create WooCommerce order if using WC gateway
-        $is_woo_gateway = (strpos($payment_method, 'ttck_up_') === 0);
+        $is_woo_gateway = !empty($payment_plan['online_gateway_id']);
         $wc_order_id = 0;
         $qr_data = [];
+
+        if ($is_woo_gateway && !function_exists('WC')) {
+            wp_send_json_error(['message' => 'WooCommerce chưa sẵn sàng để tạo mã QR thanh toán']);
+        }
 
         if ($is_woo_gateway && function_exists('WC')) {
             $wc_order_id = self::create_woocommerce_order([
                 'items' => $items,
                 'products_data' => $products_data,
                 'total' => $total,
-                'payment_method' => $payment_method,
+                'payment_method' => $payment_plan['online_gateway_id'],
                 'customer_name' => $customer_name,
                 'customer_phone' => $customer_phone,
                 'customer_email' => $customer_email,
@@ -180,13 +190,10 @@ class TGS_POS_Ajax_Order
             }
 
             // Get QR code from TTCK gateway
-            $qr_data = self::get_qr_code_for_order($wc_order_id, $payment_method);
+            $qr_data = self::get_qr_code_for_order($wc_order_id, $payment_plan['online_gateway_id']);
         }
 
         // STEP 2: Chuẩn bị payload cho TGS
-        // Tính payment amount sau khi trừ discount
-        $payment_amount = $total; // total đã được tính sau discount ở frontend
-
         // Chuẩn bị ghi chú khuyến mãi
         $promotion_note = '';
         if (!empty($applied_promotions) && is_array($applied_promotions)) {
@@ -246,16 +253,8 @@ class TGS_POS_Ajax_Order
             'total_amount' => $total,
             'discount' => $discount,
             'discount_type' => $discount_type,
-            'collect_payment_now' => true,
-            'payment_receipts' => [
-                [
-                    'amount' => $payment_amount,
-                    'method' => self::map_payment_method($payment_method),
-                    'note' => $is_woo_gateway
-                        ? "QR Payment (" . self::get_gateway_title($payment_method) . ") - WC Order #" . $wc_order_id
-                        : 'Thanh toán từ POS - ' . $receipt_no,
-                ]
-            ],
+            'collect_payment_now' => !empty($payment_plan['initial_receipts']),
+            'payment_receipts' => self::build_tgs_payment_receipts($payment_plan['initial_receipts'], $receipt_no, $wc_order_id),
             'sale_note' => 'Đơn hàng từ POS' . $promotion_note,
             'employee_id' => get_current_user_id(),
             'applied_promotions' => $applied_promotions, // Lưu chi tiết promotions
@@ -293,6 +292,18 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'TGS không trả về mã phiếu bán hàng. Vui lòng kiểm tra log API.']);
         }
 
+        $payment_meta_updates = [
+            'payment_method' => $payment_plan['payment_method'],
+            'payment_method_label' => $payment_plan['payment_method_label'],
+            'payment_receipts' => self::build_meta_payment_receipts($payment_plan['initial_receipts'], $receipt_no, $wc_order_id),
+            'pending_payment_receipts' => self::build_meta_payment_receipts($payment_plan['pending_payment_receipts'], $receipt_no, $wc_order_id),
+            'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
+            'payment_sync_status' => !empty($payment_plan['pending_payment_receipts']) ? 'pending' : 'paid',
+            'wc_order_id' => $wc_order_id,
+        ];
+
+        $payment_snapshot = self::get_payment_snapshot_from_meta($payment_meta_updates, $payment_plan['payment_method']);
+
         $response_data = [
             'order_id' => $sale_ledger_id,
             'sale_code' => $sale_code_res,
@@ -303,8 +314,10 @@ class TGS_POS_Ajax_Order
             'selected_rewards' => is_array($selected_rewards) ? array_values($selected_rewards) : [],
             'points_used' => $points_used,
             'issued_vouchers' => [],
+            'requires_qr_payment' => !empty($payment_plan['pending_payment_receipts']),
             'message' => 'Đã tạo đơn hàng thành công'
         ];
+        $response_data = array_merge($response_data, $payment_snapshot);
 
         // =========================================================================
         // LOYALTY INTEGRATION: earn/redeem via tgs_loyalty_points
@@ -423,7 +436,7 @@ class TGS_POS_Ajax_Order
             // error_log('[TGS POS] Loyalty Point Error: ' . $e->getMessage());
         }
 
-        self::merge_order_meta($sale_ledger_id, [
+        self::merge_order_meta($sale_ledger_id, array_merge($payment_meta_updates, [
             'selected_rewards' => $response_data['selected_rewards'] ?? [],
             'points_used' => $points_used,
             'points_redeemed' => $response_data['points_redeemed'] ?? 0,
@@ -434,9 +447,500 @@ class TGS_POS_Ajax_Order
             'loyalty_points_after' => $response_data['loyalty_points_after'] ?? 0,
             'loyalty_tier' => $response_data['loyalty_tier'] ?? '',
             'loyalty_warnings' => $response_data['loyalty_warnings'] ?? [],
-        ]);
+        ]));
 
         wp_send_json_success($response_data);
+    }
+
+    private static function build_payment_plan($payment_method, $total, $split_payments = [])
+    {
+        $payment_method = sanitize_text_field((string) $payment_method);
+        $total = floatval($total);
+        $split_payments = is_array($split_payments) ? $split_payments : [];
+
+        if (!empty($split_payments)) {
+            $rows = [];
+            foreach ($split_payments as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+
+                $row_method = sanitize_text_field($row['method'] ?? 'cash');
+                $row_amount = floatval($row['amount'] ?? 0);
+                if ($row_amount <= 0) {
+                    continue;
+                }
+
+                if (self::is_woo_gateway($row_method)) {
+                    return new WP_Error(
+                        'unsupported_split_gateway',
+                        'Thanh toán hỗn hợp chưa hỗ trợ QR ngân hàng tự động. Hãy thanh toán QR ở một đơn riêng.'
+                    );
+                }
+
+                $rows[] = [
+                    'method' => $row_method,
+                    'amount' => $row_amount,
+                    'label' => sanitize_text_field($row['label'] ?? self::get_payment_method_label($row_method)),
+                ];
+            }
+
+            if (empty($rows)) {
+                return new WP_Error('invalid_split_payment', 'Không tìm thấy khoản thanh toán hợp lệ trong chế độ hỗn hợp.');
+            }
+
+            $split_total = array_reduce($rows, static function ($carry, $row) {
+                return $carry + floatval($row['amount'] ?? 0);
+            }, 0.0);
+            if (abs($split_total - $total) >= 1) {
+                return new WP_Error('split_payment_mismatch', 'Tổng tiền thanh toán hỗn hợp không khớp với tổng đơn hàng.');
+            }
+
+            $is_split_payment = count($rows) > 1;
+            $summary_method = $is_split_payment ? 'split' : $rows[0]['method'];
+            $summary_label = $is_split_payment
+                ? 'Hỗn hợp'
+                : sanitize_text_field($rows[0]['label'] ?? self::get_payment_method_label($rows[0]['method']));
+
+            return [
+                'payment_method' => $summary_method,
+                'payment_method_label' => $summary_label,
+                'initial_receipts' => $rows,
+                'pending_payment_receipts' => [],
+                'is_split_payment' => $is_split_payment ? 1 : 0,
+                'online_gateway_id' => '',
+            ];
+        }
+
+        if (self::is_woo_gateway($payment_method)) {
+            return [
+                'payment_method' => $payment_method,
+                'payment_method_label' => self::get_payment_method_label($payment_method),
+                'initial_receipts' => [],
+                'pending_payment_receipts' => $total > 0 ? [[
+                    'method' => $payment_method,
+                    'amount' => $total,
+                    'label' => self::get_payment_method_label($payment_method),
+                ]] : [],
+                'is_split_payment' => 0,
+                'online_gateway_id' => $payment_method,
+            ];
+        }
+
+        $single_label = self::get_payment_method_label($payment_method);
+
+        return [
+            'payment_method' => $payment_method,
+            'payment_method_label' => $single_label,
+            'initial_receipts' => $total > 0 ? [[
+                'method' => $payment_method,
+                'amount' => $total,
+                'label' => $single_label,
+            ]] : [],
+            'pending_payment_receipts' => [],
+            'is_split_payment' => 0,
+            'online_gateway_id' => '',
+        ];
+    }
+
+    private static function build_tgs_payment_receipts($receipts, $receipt_no, $wc_order_id = 0)
+    {
+        $payload = [];
+
+        foreach ((array) $receipts as $receipt) {
+            $meta_receipt = self::normalize_payment_receipt_meta_row($receipt, $receipt_no, $wc_order_id);
+            if (($meta_receipt['amount'] ?? 0) <= 0) {
+                continue;
+            }
+
+            $payload[] = [
+                'amount' => $meta_receipt['amount'],
+                'method' => self::map_payment_method($meta_receipt['method']),
+                'note' => $meta_receipt['note'],
+            ];
+        }
+
+        return $payload;
+    }
+
+    private static function build_meta_payment_receipts($receipts, $receipt_no, $wc_order_id = 0)
+    {
+        $rows = [];
+
+        foreach ((array) $receipts as $receipt) {
+            $meta_receipt = self::normalize_payment_receipt_meta_row($receipt, $receipt_no, $wc_order_id);
+            if (($meta_receipt['amount'] ?? 0) <= 0) {
+                continue;
+            }
+
+            $rows[] = $meta_receipt;
+        }
+
+        return $rows;
+    }
+
+    private static function normalize_payment_receipt_meta_row($receipt, $receipt_no = '', $wc_order_id = 0)
+    {
+        $method = sanitize_text_field($receipt['method'] ?? 'cash');
+        $amount = floatval($receipt['amount'] ?? 0);
+        $note = sanitize_textarea_field($receipt['note'] ?? '');
+        $label = sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method, $note));
+
+        if ($note === '') {
+            $note = self::build_payment_receipt_note($method, $receipt_no, $wc_order_id, $label);
+        }
+
+        return [
+            'method' => $method,
+            'label' => $label,
+            'amount' => $amount,
+            'note' => $note,
+        ];
+    }
+
+    private static function build_payment_receipt_note($method, $receipt_no, $wc_order_id = 0, $label = '')
+    {
+        $method = sanitize_text_field((string) $method);
+        $receipt_no = sanitize_text_field((string) $receipt_no);
+        $label = sanitize_text_field((string) $label);
+
+        if (self::is_woo_gateway($method)) {
+            return 'QR Payment (' . self::get_gateway_title($method) . ') - WC Order #' . intval($wc_order_id);
+        }
+
+        if ($method === 'cash') {
+            return 'Thanh toán tiền mặt từ POS - ' . $receipt_no;
+        }
+
+        if ($method === 'transfer' || $method === 'bank_transfer') {
+            return 'Chuyển khoản từ POS - ' . $receipt_no;
+        }
+
+        if ($method === 'card') {
+            return 'Thanh toán thẻ từ POS - ' . $receipt_no;
+        }
+
+        return 'Thanh toán từ POS' . ($label !== '' ? ' (' . $label . ')' : '') . ' - ' . $receipt_no;
+    }
+
+    private static function format_payment_receipts_for_response($receipts)
+    {
+        $rows = [];
+
+        foreach ((array) $receipts as $receipt) {
+            if (!is_array($receipt)) {
+                continue;
+            }
+
+            $method = sanitize_text_field($receipt['method'] ?? 'cash');
+            $note = sanitize_textarea_field($receipt['note'] ?? '');
+            $rows[] = [
+                'method' => $method,
+                'label' => sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method, $note)),
+                'amount' => floatval($receipt['amount'] ?? 0),
+                'note' => $note,
+            ];
+        }
+
+        return $rows;
+    }
+
+    private static function get_payment_snapshot_from_meta($meta, $fallback_method = 'cash')
+    {
+        $meta = is_array($meta) ? $meta : [];
+        $payment_method = sanitize_text_field($meta['payment_method'] ?? $fallback_method);
+        $payment_method_label = sanitize_text_field($meta['payment_method_label'] ?? self::get_payment_method_label($payment_method));
+        $payment_receipts = self::format_payment_receipts_for_response($meta['payment_receipts'] ?? []);
+        $pending_payment_receipts = self::format_payment_receipts_for_response($meta['pending_payment_receipts'] ?? []);
+
+        return [
+            'payment_method' => $payment_method,
+            'payment_method_label' => $payment_method_label,
+            'payment_receipts' => $payment_receipts,
+            'pending_payment_receipts' => $pending_payment_receipts,
+            'is_split_payment' => !empty($meta['is_split_payment']) ? 1 : ((count($payment_receipts) > 1 || $payment_method === 'split') ? 1 : 0),
+            'payment_sync_status' => sanitize_text_field($meta['payment_sync_status'] ?? (!empty($pending_payment_receipts) ? 'pending' : 'paid')),
+        ];
+    }
+
+    private static function get_order_meta($ledger_id)
+    {
+        global $wpdb;
+
+        $ledger_id = intval($ledger_id);
+        if ($ledger_id <= 0) {
+            return [];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $ledger = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM $ledger_table WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $ledger_id
+        ));
+
+        if (!$ledger || empty($ledger->local_ledger_meta_id)) {
+            return [];
+        }
+
+        $raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM $meta_table WHERE local_ledger_meta_id = %d",
+            intval($ledger->local_ledger_meta_id)
+        ));
+        $decoded = json_decode($raw, true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private static function has_matching_payment_receipt($receipts, $candidate)
+    {
+        $candidate = self::normalize_payment_receipt_meta_row($candidate);
+
+        foreach ((array) $receipts as $receipt) {
+            $normalized = self::normalize_payment_receipt_meta_row($receipt);
+
+            if (
+                $normalized['method'] === $candidate['method']
+                && abs(((float) $normalized['amount']) - ((float) $candidate['amount'])) < 0.01
+                && $normalized['note'] === $candidate['note']
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function sync_pending_online_payment($sale_ledger_id, $wc_order_id)
+    {
+        global $wpdb;
+
+        $sale_ledger_id = intval($sale_ledger_id);
+        $wc_order_id = intval($wc_order_id);
+        if ($sale_ledger_id <= 0) {
+            return new WP_Error('invalid_sale_ledger', 'Thiếu phiếu bán hàng để đồng bộ thanh toán.');
+        }
+
+        $meta = self::get_order_meta($sale_ledger_id);
+        $stored_wc_order_id = intval($meta['wc_order_id'] ?? 0);
+        if ($stored_wc_order_id > 0 && $wc_order_id > 0 && $stored_wc_order_id !== $wc_order_id) {
+            return new WP_Error('payment_order_mismatch', 'Đơn WooCommerce không khớp với phiếu POS cần đồng bộ.');
+        }
+
+        $pending_receipts = is_array($meta['pending_payment_receipts'] ?? null)
+            ? $meta['pending_payment_receipts']
+            : [];
+        if (empty($pending_receipts)) {
+            $snapshot = self::get_payment_snapshot_from_meta($meta, $meta['payment_method'] ?? 'cash');
+            $snapshot['payment_synced'] = true;
+            return $snapshot;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $sale_row = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_person_id FROM $ledger_table WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $sale_ledger_id
+        ));
+
+        if (!$sale_row) {
+            return new WP_Error('sale_ledger_not_found', 'Không tìm thấy phiếu bán hàng POS để đồng bộ thanh toán.');
+        }
+
+        $existing_receipts = is_array($meta['payment_receipts'] ?? null)
+            ? $meta['payment_receipts']
+            : [];
+
+        foreach ($pending_receipts as $index => $pending_receipt) {
+            $normalized_receipt = self::normalize_payment_receipt_meta_row(
+                $pending_receipt,
+                $sale_row->local_ledger_code,
+                $stored_wc_order_id ?: $wc_order_id
+            );
+
+            if (($normalized_receipt['amount'] ?? 0) <= 0 || self::has_matching_payment_receipt($existing_receipts, $normalized_receipt)) {
+                continue;
+            }
+
+            $placeholder_receipt_id = ($index === 0 && empty($existing_receipts) && count($pending_receipts) === 1)
+                ? self::find_placeholder_receipt_id($sale_ledger_id)
+                : 0;
+
+            $receipt_result = self::upsert_sale_receipt($sale_row, $normalized_receipt, $placeholder_receipt_id);
+            if (is_wp_error($receipt_result)) {
+                return $receipt_result;
+            }
+
+            $existing_receipts[] = $normalized_receipt;
+        }
+
+        $meta_updates = [
+            'payment_receipts' => array_values($existing_receipts),
+            'pending_payment_receipts' => [],
+            'payment_sync_status' => 'paid',
+            'payment_paid_at' => current_time('mysql'),
+        ];
+        self::merge_order_meta($sale_ledger_id, $meta_updates);
+
+        $snapshot = self::get_payment_snapshot_from_meta(array_merge($meta, $meta_updates), $meta['payment_method'] ?? 'cash');
+        $snapshot['payment_synced'] = true;
+
+        return $snapshot;
+    }
+
+    private static function find_placeholder_receipt_id($sale_ledger_id)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $receipt_type = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        return intval($wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_id
+             FROM $ledger_table
+             WHERE local_ledger_parent_id = %d
+               AND local_ledger_type = %d
+               AND local_ledger_total_amount <= 0
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+             ORDER BY local_ledger_id ASC
+             LIMIT 1",
+            $sale_ledger_id,
+            $receipt_type
+        )));
+    }
+
+    private static function upsert_sale_receipt($sale_row, $receipt_data, $existing_receipt_id = 0)
+    {
+        global $wpdb;
+
+        $amount = floatval($receipt_data['amount'] ?? 0);
+        if ($amount <= 0) {
+            return new WP_Error('invalid_receipt_amount', 'Số tiền phiếu thu phải lớn hơn 0.');
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $now = current_time('mysql');
+        $current_user_id = get_current_user_id();
+        $receipt_method = self::map_payment_method($receipt_data['method'] ?? 'cash');
+        $receipt_label = sanitize_text_field($receipt_data['label'] ?? self::get_payment_method_label($receipt_data['method'] ?? 'cash'));
+        $receipt_note = sanitize_textarea_field($receipt_data['note'] ?? '');
+
+        $meta_id = self::upsert_receipt_meta($existing_receipt_id, $receipt_method, $sale_row->local_ledger_code, $receipt_label);
+
+        $ledger_updates = [
+            'local_ledger_note' => $receipt_note,
+            'local_ledger_total_amount' => $amount,
+            'local_ledger_status' => defined('TGS_LEDGER_STATUS_COMPLETED') ? TGS_LEDGER_STATUS_COMPLETED : 4,
+            'local_ledger_approver_status' => defined('TGS_APPROVER_STATUS_APPROVED') ? TGS_APPROVER_STATUS_APPROVED : 1,
+            'local_ledger_approver_id' => $current_user_id,
+            'updated_at' => $now,
+        ];
+        if ($meta_id > 0) {
+            $ledger_updates['local_ledger_meta_id'] = $meta_id;
+        }
+
+        if ($existing_receipt_id > 0) {
+            $updated = $wpdb->update(
+                $ledger_table,
+                $ledger_updates,
+                ['local_ledger_id' => intval($existing_receipt_id)]
+            );
+
+            if ($updated === false) {
+                return new WP_Error('update_receipt_failed', 'Không thể cập nhật phiếu thu QR.');
+            }
+
+            if (class_exists('TGS_Shop_Ticket_Helper')) {
+                TGS_Shop_Ticket_Helper::add_ticket_log($existing_receipt_id, 'approve', [
+                    'approver_id' => $current_user_id,
+                    'note' => 'Đồng bộ thanh toán QR từ WooCommerce',
+                ], 'Xác nhận thu tiền QR từ POS');
+            }
+
+            return intval($existing_receipt_id);
+        }
+
+        $receipt_code = function_exists('tgs_shop_generate_ticket_code')
+            ? tgs_shop_generate_ticket_code('PT')
+            : 'PT-' . gmdate('YmdHis');
+
+        $inserted = $wpdb->insert($ledger_table, array_merge($ledger_updates, [
+            'local_ledger_code' => $receipt_code,
+            'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu tiền từ ' . $sale_row->local_ledger_code . ')',
+            'local_ledger_type' => defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7,
+            'local_ledger_person_id' => intval($sale_row->local_ledger_person_id ?? 0),
+            'local_ledger_parent_id' => intval($sale_row->local_ledger_id ?? 0),
+            'user_id' => $current_user_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+        ]));
+
+        if (!$inserted) {
+            return new WP_Error('create_receipt_failed', 'Không thể tạo phiếu thu QR.');
+        }
+
+        $receipt_id = intval($wpdb->insert_id);
+        if (class_exists('TGS_Shop_Ticket_Helper')) {
+            TGS_Shop_Ticket_Helper::add_ticket_log($receipt_id, 'approve', [
+                'approver_id' => $current_user_id,
+                'note' => 'Đồng bộ thanh toán QR từ WooCommerce',
+            ], 'Tự động duyệt phiếu thu QR từ POS');
+        }
+
+        return $receipt_id;
+    }
+
+    private static function upsert_receipt_meta($receipt_ledger_id, $receipt_method, $sale_code, $receipt_label = '')
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $now = current_time('mysql');
+
+        $meta_payload = [
+            'receipt_method' => sanitize_text_field($receipt_method ?: 'cash'),
+            'sale_code' => sanitize_text_field($sale_code),
+        ];
+        if ($receipt_label !== '') {
+            $meta_payload['payment_method_label'] = sanitize_text_field($receipt_label);
+        }
+
+        $existing_meta_id = 0;
+        if ($receipt_ledger_id > 0) {
+            $existing_meta_id = intval($wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_meta_id FROM $ledger_table WHERE local_ledger_id = %d",
+                intval($receipt_ledger_id)
+            )));
+        }
+
+        if ($existing_meta_id > 0) {
+            $updated = $wpdb->update(
+                $meta_table,
+                [
+                    'local_ledger_meta_value' => wp_json_encode($meta_payload),
+                    'updated_at' => $now,
+                ],
+                ['local_ledger_meta_id' => $existing_meta_id]
+            );
+
+            return $updated === false ? 0 : $existing_meta_id;
+        }
+
+        $inserted = $wpdb->insert($meta_table, [
+            'local_ledger_meta_value' => wp_json_encode($meta_payload),
+            'user_id' => get_current_user_id(),
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $inserted ? intval($wpdb->insert_id) : 0;
+    }
+
+    private static function is_woo_gateway($method)
+    {
+        return strpos((string) $method, 'ttck_up_') === 0;
     }
 
     /**
@@ -444,9 +948,14 @@ class TGS_POS_Ajax_Order
      */
     private static function map_payment_method($pos_method)
     {
+        if (self::is_woo_gateway($pos_method)) {
+            return 'bank_transfer';
+        }
+
         $mapping = [
             'cash' => 'cash',
             'transfer' => 'bank_transfer',
+            'bank_transfer' => 'bank_transfer',
             'card' => 'card'
         ];
 
@@ -475,6 +984,7 @@ class TGS_POS_Ajax_Order
             'bank_transfer' => 'Chuyển khoản',
             'card' => 'Thẻ',
             'qr' => 'QR CODE',
+            'split' => 'Hỗn hợp',
         ];
 
         return $labels[$method] ?? strtoupper($method);
@@ -1821,6 +2331,7 @@ class TGS_POS_Ajax_Order
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
+        $is_split_payment = false;
         $applied_promotions = [];
         $selected_rewards = [];
         $issued_vouchers = [];
@@ -1843,20 +2354,11 @@ class TGS_POS_Ajax_Order
                 $issued_vouchers = is_array($meta['issued_vouchers'] ?? null)
                     ? $meta['issued_vouchers']
                     : [];
-                $payment_method = sanitize_text_field($meta['payment_method'] ?? 'cash');
-                $payment_method_label = self::get_payment_method_label($payment_method);
-
-                if (!empty($meta['payment_receipts']) && is_array($meta['payment_receipts'])) {
-                    foreach ($meta['payment_receipts'] as $receipt) {
-                        $receipt_method = sanitize_text_field($receipt['method'] ?? 'cash');
-                        $receipt_note = sanitize_text_field($receipt['note'] ?? '');
-                        $payment_receipts[] = [
-                            'method' => $receipt_method,
-                            'label' => self::get_payment_method_label($receipt_method, $receipt_note),
-                            'amount' => floatval($receipt['amount'] ?? 0),
-                        ];
-                    }
-                }
+                $payment_snapshot = self::get_payment_snapshot_from_meta($meta, 'cash');
+                $payment_method = $payment_snapshot['payment_method'];
+                $payment_method_label = $payment_snapshot['payment_method_label'];
+                $payment_receipts = $payment_snapshot['payment_receipts'];
+                $is_split_payment = !empty($payment_snapshot['is_split_payment']);
 
                 $loyalty_points_earned = intval($meta['points_earned'] ?? 0);
                 if ($loyalty_points_earned <= 0 && !empty($applied_promotions)) {
@@ -1908,6 +2410,7 @@ class TGS_POS_Ajax_Order
         if (count($payment_receipts) > 1) {
             $payment_method = 'split';
             $payment_method_label = 'Hỗn hợp';
+            $is_split_payment = true;
         }
 
         $customer_name = sanitize_text_field($row['local_ledger_person_name'] ?? '');
@@ -1944,7 +2447,7 @@ class TGS_POS_Ajax_Order
             'promotion_names' => $promotion_names,
             'has_gifts' => (!empty($selected_rewards) || !empty($issued_vouchers)) ? 1 : 0,
             'gift_count' => count($selected_rewards) + count($issued_vouchers),
-            'is_split_payment' => count($payment_receipts) > 1 ? 1 : 0,
+            'is_split_payment' => $is_split_payment ? 1 : 0,
         ];
     }
 
@@ -2663,21 +3166,10 @@ class TGS_POS_Ajax_Order
                         : [];
                     $loyalty_points_earned = intval($meta_data['points_earned'] ?? $loyalty_points_earned);
                     $loyalty_points_after = floatval($meta_data['loyalty_points_after'] ?? 0);
-                    $payment_method = sanitize_text_field($meta_data['payment_method'] ?? 'cash');
-                    $payment_method_label = self::get_payment_method_label($payment_method);
-
-                    if (!empty($meta_data['payment_receipts']) && is_array($meta_data['payment_receipts'])) {
-                        foreach ($meta_data['payment_receipts'] as $receipt) {
-                            $receipt_method = sanitize_text_field($receipt['method'] ?? 'cash');
-                            $receipt_note = sanitize_text_field($receipt['note'] ?? '');
-                            $payment_receipts[] = [
-                                'method' => $receipt_method,
-                                'label' => self::get_payment_method_label($receipt_method, $receipt_note),
-                                'amount' => floatval($receipt['amount'] ?? 0),
-                                'note' => $receipt_note,
-                            ];
-                        }
-                    }
+                    $payment_snapshot = self::get_payment_snapshot_from_meta($meta_data, 'cash');
+                    $payment_method = $payment_snapshot['payment_method'];
+                    $payment_method_label = $payment_snapshot['payment_method_label'];
+                    $payment_receipts = $payment_snapshot['payment_receipts'];
 
                     // Tính tổng điểm tích lũy từ applied_promotions
                     if ($loyalty_points_earned <= 0) {
@@ -3153,6 +3645,7 @@ class TGS_POS_Ajax_Order
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         $wc_order_id = intval($_POST['wc_order_id'] ?? 0);
+        $sale_ledger_id = intval($_POST['sale_ledger_id'] ?? 0);
 
         if ($wc_order_id <= 0) {
             wp_send_json_error(['message' => 'Invalid order ID']);
@@ -3169,11 +3662,25 @@ class TGS_POS_Ajax_Order
         // Get paid status from TTCK settings
         $plugin_settings = TTCKPayment::get_settings();
         $paid_status = str_replace('wc-', '', $plugin_settings['order_status']['order_status_after_paid'] ?? 'completed');
+        $is_paid = ($order_status === $paid_status || $order_status === 'processing' || $order_status === 'completed');
 
-        wp_send_json_success([
+        $response = [
             'status' => $order_status,
-            'is_paid' => ($order_status === $paid_status || $order_status === 'processing' || $order_status === 'completed'),
-        ]);
+            'is_paid' => $is_paid,
+            'payment_synced' => false,
+        ];
+
+        if ($is_paid && $sale_ledger_id > 0) {
+            $sync_result = self::sync_pending_online_payment($sale_ledger_id, $wc_order_id);
+            if (is_wp_error($sync_result)) {
+                wp_send_json_error(['message' => $sync_result->get_error_message()]);
+            }
+
+            $response = array_merge($response, $sync_result);
+            $response['payment_synced'] = true;
+        }
+
+        wp_send_json_success($response);
     }
 
     /**

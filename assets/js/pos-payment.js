@@ -123,6 +123,7 @@ window.posPaymentMethods = {
         const formData = new FormData();
         formData.append("action", "tgs_pos_check_payment_status");
         formData.append("wc_order_id", this.qrOrderId);
+        formData.append("sale_ledger_id", this.qrSaleLedgerId || 0);
         formData.append("nonce", window.posTailwindConfig?.nonce || "");
 
         const response = await fetch(
@@ -132,7 +133,63 @@ window.posPaymentMethods = {
 
         const data = await response.json();
 
-        if (data.success && data.data.is_paid) {
+        if (!data.success) {
+          this.stopPaymentAutoCheck();
+          this.showToast(
+            "error",
+            data?.data?.message || "Không thể đồng bộ trạng thái thanh toán QR.",
+          );
+          return;
+        }
+
+        if (data.data.is_paid) {
+          if (this.qrSaleLedgerId > 0 && !data.data.payment_synced) {
+            this.stopPaymentAutoCheck();
+            this.showToast(
+              "error",
+              "Đơn đã thanh toán nhưng chưa đồng bộ được phiếu thu POS.",
+            );
+            return;
+          }
+
+          this.lastOrderInfo = {
+            ...(this.lastOrderInfo || {}),
+            payment_method:
+              data.data.payment_method || this.lastOrderInfo?.payment_method,
+            payment_method_label:
+              data.data.payment_method_label ||
+              this.lastOrderInfo?.payment_method_label,
+            payment_receipts: Array.isArray(data.data.payment_receipts)
+              ? data.data.payment_receipts
+              : this.lastOrderInfo?.payment_receipts || [],
+            pending_payment_receipts: Array.isArray(
+              data.data.pending_payment_receipts,
+            )
+              ? data.data.pending_payment_receipts
+              : [],
+            is_split_payment:
+              Number(data.data.is_split_payment || 0) === 1
+                ? 1
+                : this.lastOrderInfo?.is_split_payment || 0,
+            payment_sync_status:
+              data.data.payment_sync_status ||
+              this.lastOrderInfo?.payment_sync_status ||
+              "paid",
+          };
+
+          this.lastOrderPayment = {
+            ...(this.lastOrderPayment || {}),
+            method: data.data.payment_method || this.lastOrderPayment?.method,
+            paymentMethod:
+              data.data.payment_method ||
+              this.lastOrderPayment?.paymentMethod ||
+              this.paymentMethod,
+            isSplitPayment:
+              Number(data.data.is_split_payment || 0) === 1 ||
+              this.lastOrderPayment?.isSplitPayment ||
+              false,
+          };
+
           this.stopPaymentAutoCheck();
           this.showToast("success", "Đã thanh toán thành công!");
           this.confirmBankTransfer();
@@ -155,6 +212,7 @@ window.posPaymentMethods = {
     this.showQRModal = false;
     this.qrImageUrl = "";
     this.qrOrderId = null;
+    this.qrSaleLedgerId = null;
     this.qrCheckAttempts = 0;
     this.selectedGateway = null;
     this.qrGatewayInfo = null;

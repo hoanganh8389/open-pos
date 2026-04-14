@@ -595,24 +595,27 @@ window.posCartMethods = {
   },
 
   async addQtyNonTracking(item, qtyToAdd = 1) {
-    await this.setQtyNonTracking(item, item.lotBarcodes.length + qtyToAdd);
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (rawItems.length === 0) return;
+    const rawItem = rawItems[0];
+    const currentQty = rawItem.lotBarcodes ? rawItem.lotBarcodes.length : 0;
+    await this.setQtyNonTracking(item, currentQty + qtyToAdd);
   },
 
   decreaseQtyNonTracking(item, qtyToRemove = 1) {
-    const currentQty = item.lotBarcodes ? item.lotBarcodes.length : 0;
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (rawItems.length === 0) return;
+    const rawItem = rawItems[0];
+    const currentQty = rawItem.lotBarcodes ? rawItem.lotBarcodes.length : 0;
     const newQty = Math.max(0, currentQty - qtyToRemove);
 
     if (newQty === 0) {
-      const tab = this.getCurrentTab();
-      const index = tab.cart.findIndex((i) => i.cartKey === item.cartKey);
-      if (index > -1) {
-        tab.cart.splice(index, 1);
-      }
+      this.removeFromCart(item);
     } else {
-      while (item.lotBarcodes.length > newQty && item.lotBarcodes.length > 0) {
-        item.lotBarcodes.pop();
+      while (rawItem.lotBarcodes.length > newQty && rawItem.lotBarcodes.length > 0) {
+        rawItem.lotBarcodes.pop();
       }
-      item.qty = item.lotBarcodes.length;
+      rawItem.qty = rawItem.lotBarcodes.length;
     }
     this.updateChange();
     if (typeof this.queueCartStateSave === "function") {
@@ -624,15 +627,18 @@ window.posCartMethods = {
   },
 
   async setQtyNonTracking(item, newQty) {
-    const currentQty = item.lotBarcodes ? item.lotBarcodes.length : 0;
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (rawItems.length === 0) return;
+    const rawItem = rawItems[0];
+    const currentQty = rawItem.lotBarcodes ? rawItem.lotBarcodes.length : 0;
+    const tgs_product_id = rawItem.tgsProductId || rawItem.productId;
     newQty = parseInt(newQty) || 0;
-    const tgs_product_id = item.tgsProductId || item.productId;
 
     if (newQty < 0) newQty = 0;
 
     const usedInOtherTabs =
       this.getUsedQuantityForProduct(tgs_product_id) - currentQty;
-    const maxAvailable = item.stockQty - usedInOtherTabs;
+    const maxAvailable = (rawItem.stockQty || item.stockQty) - usedInOtherTabs;
 
     if (newQty > maxAvailable) {
       this.showToast(
@@ -655,10 +661,10 @@ window.posCartMethods = {
       const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random()
         .toString(36)
         .substr(2, 9)}`;
-      item.lotBarcodes.push(dummyBarcode);
+      rawItem.lotBarcodes.push(dummyBarcode);
     }
 
-    item.qty = item.lotBarcodes.length;
+    rawItem.qty = rawItem.lotBarcodes.length;
     this.updateChange();
     if (typeof this.queueCartStateSave === "function") {
       this.queueCartStateSave();

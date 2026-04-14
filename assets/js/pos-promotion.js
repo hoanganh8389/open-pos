@@ -489,7 +489,7 @@ window.posPromotionMethods = {
         if (typeof lot === "object") return lot;
         return {
           barcode: lot,
-          lot_code: lot,
+          lot_code: null,
           exp_date: null,
           mfg_date: null,
         };

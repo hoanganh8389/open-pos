@@ -171,6 +171,7 @@ function initPosApp() {
     selectedGateway: null,
     qrPollingInterval: null,
     qrOrderId: null,
+    qrSaleLedgerId: null,
     qrCheckAttempts: 0,
 
     // Receipt

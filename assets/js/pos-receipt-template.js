@@ -230,13 +230,17 @@ window.TGSReceiptTemplate = {
       let lotDetailsHtml = "";
       if (item.lot_details && item.lot_details.length > 0) {
         item.lot_details.forEach((lot) => {
-          const lotCodeText = this.hasDisplayValue(lot.lot_code)
-            ? ` - Lô: ${lot.lot_code}`
+          const barcodeText = lot.barcode || lot.lot_code || "";
+          const lotCodeText =
+            this.hasDisplayValue(lot.lot_code) &&
+            this.hasDisplayValue(lot.barcode) &&
+            lot.lot_code !== lot.barcode
+              ? ` - Lô: ${lot.lot_code}`
             : "";
           const lotExpDateText = this.hasDisplayValue(lot.exp_date)
             ? ` - HSD: ${lot.exp_date}`
             : "";
-          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${lot.barcode || ""}${lotCodeText}${lotExpDateText}</div>`;
+          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${barcodeText}${lotCodeText}${lotExpDateText}</div>`;
         });
       } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
         item.lot_barcodes.forEach((code) => {
@@ -274,13 +278,29 @@ window.TGSReceiptTemplate = {
                           Array.isArray(lotDetails) && lotDetails.length > 0
                             ? `<div class="mt-1 pl-2 border-l border-purple-300">
                                 ${lotDetails
-                                  .map(
-                                    (lot) => `
+                                  .map((lot) => {
+                                    const barcode =
+                                      typeof lot === "object"
+                                        ? lot.barcode || ""
+                                        : lot || "";
+                                    const lotCode =
+                                      typeof lot === "object" &&
+                                      this.hasDisplayValue(lot.lot_code)
+                                        ? String(lot.lot_code)
+                                        : "";
+                                    const expDate =
+                                      typeof lot === "object"
+                                        ? lot.exp_date
+                                        : null;
+                                    const showLotCode =
+                                      lotCode && lotCode !== barcode;
+
+                                    return `
                                     <div class="text-xs text-gray-500 font-mono">
-                                        ${lot.barcode || lot.lot_code || ""}${this.hasDisplayValue(lot.lot_code) && lot.barcode ? " - Lô: " + lot.lot_code : ""}${this.hasDisplayValue(lot.exp_date) ? " - HSD: " + lot.exp_date : ""}
+                                        ${barcode || lotCode}${showLotCode ? " - Lô: " + lotCode : ""}${this.hasDisplayValue(expDate) ? " - HSD: " + expDate : ""}
                                     </div>
-                                `,
-                                  )
+                                `;
+                                  })
                                   .join("")}
                             </div>`
                             : "";

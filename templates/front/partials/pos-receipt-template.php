@@ -102,7 +102,7 @@ if (!defined('ABSPATH'))
                         <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
                             <div class="text-xs text-gray-500">
                                 <span x-text="lot.barcode"></span>
-                                <span x-show="lot.lot_code" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
+                                <span x-show="lot.lot_code && lot.lot_code !== lot.barcode" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
                                 <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1">- HSD: <span
                                         x-text="lot.exp_date"></span></span>
                             </div>
@@ -141,7 +141,7 @@ if (!defined('ABSPATH'))
                                 :key="(lot.barcode || lot.lot_code || idx) + '_gift_' + idx">
                                 <div class="text-xs text-gray-500">
                                     <span x-text="lot.barcode || lot.lot_code"></span>
-                                    <span x-show="lot.lot_code && lot.barcode" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
+                                    <span x-show="lot.lot_code && lot.barcode && lot.lot_code !== lot.barcode" class="ml-1">- Lô: <span x-text="lot.lot_code"></span></span>
                                     <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1">- HSD: <span
                                             x-text="lot.exp_date"></span></span>
                                 </div>
@@ -196,10 +196,12 @@ if (!defined('ABSPATH'))
     <!-- 7. Payment Method -->
     <div class="text-xs mb-1">
         <div class="font-bold">Phương thức thanh toán:</div>
-        <div class="flex justify-between">
-            <span x-text="getPaymentMethodText()"></span>
-            <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
-        </div>
+        <template x-for="line in getReceiptPaymentLines()" :key="line.label">
+            <div class="flex justify-between">
+                <span x-text="line.label"></span>
+                <span x-text="formatNumber(line.amount)"></span>
+            </div>
+        </template>
     </div>
 
     <!-- Points Used (Điểm đã dùng đổi quà) -->

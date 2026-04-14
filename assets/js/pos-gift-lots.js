@@ -67,7 +67,7 @@ window.posGiftLotMethods = {
             const lotDetail = this.giftAvailableLots?.find(l => l.barcode === barcode);
             return {
                 barcode: barcode,
-                lot_code: lotDetail?.lot_code || barcode,
+                lot_code: lotDetail?.lot_code || null,
                 exp_date: lotDetail?.exp_date || null,
                 mfg_date: lotDetail?.mfg_date || null
             };
@@ -196,7 +196,7 @@ window.posGiftLotMethods = {
             const lotInfo = this.giftAvailableLots?.find(l => l.barcode === barcode);
             return {
                 barcode: barcode,
-                lot_code: lotInfo?.lot_code || barcode,
+                lot_code: lotInfo?.lot_code || null,
                 exp_date: lotInfo?.exp_date || null,
                 mfg_date: lotInfo?.mfg_date || null
             };
