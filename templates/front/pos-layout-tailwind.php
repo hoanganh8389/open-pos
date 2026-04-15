@@ -3572,6 +3572,114 @@ if (
         </div>
     </div>
 
+    <!-- HSD Child Selection Modal -->
+    <div x-show="showHsdSelectionModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelHsdChildSelection()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hidden flex flex-col" style="max-height: 85vh">
+            <!-- Header -->
+            <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between z-10">
+                <h2 class="text-lg font-bold text-gray-800 mb-0 flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-orange-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                    Chọn HSD
+                </h2>
+                <button x-on:click="cancelHsdChildSelection()" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <!-- Parent Product Info -->
+            <div x-show="selectedHsdParent" class="px-6 py-3 bg-gray-50 border-b">
+                <div class="flex items-center gap-3">
+                    <img :src="selectedHsdParent?.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
+                        class="w-12 h-12 rounded-lg object-cover bg-white flex-shrink-0 border border-gray-200 product-image"
+                        onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'" />
+                    <div class="flex-grow min-w-0">
+                        <p class="font-medium text-gray-800 mb-0 truncate" x-text="selectedHsdParent?.name"></p>
+                        <p class="text-xs text-gray-500 mb-0" x-show="selectedHsdParent?.sku">
+                            SKU: <span class="font-semibold" x-text="selectedHsdParent?.sku"></span>
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Children List -->
+            <div class="flex-1 overflow-y-auto px-4 py-3 space-y-2">
+                <template x-if="hsdChildren.length === 0">
+                    <p class="text-center text-gray-400 py-8">Đang tải...</p>
+                </template>
+                <template x-for="child in hsdChildren" :key="child.id">
+                    <div class="border rounded-xl p-3 transition-colors"
+                        :class="(hsdChildQuantities[child.id] || 0) > 0 ? 'border-cyan-400 bg-cyan-50' : 'border-gray-200 bg-white'">
+                        <div class="flex items-center justify-between gap-3">
+                            <!-- HSD Info -->
+                            <div class="flex-grow min-w-0">
+                                <div class="flex items-center gap-2 mb-1">
+                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold"
+                                        :class="child.days_remaining !== null && child.days_remaining < 30 ? 'bg-red-100 text-red-700' :
+                                                child.days_remaining !== null && child.days_remaining < 90 ? 'bg-yellow-100 text-yellow-700' :
+                                                'bg-green-100 text-green-700'">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                        </svg>
+                                        HSD: <span x-text="child.hsd_display || '—'"></span>
+                                    </span>
+                                    <span class="text-xs text-gray-500" x-show="child.days_remaining !== null">
+                                        (còn <span x-text="child.days_remaining"></span> ngày)
+                                    </span>
+                                </div>
+                                <div class="flex items-center gap-2 text-xs text-gray-500">
+                                    <span x-text="child.sku"></span>
+                                    <span>•</span>
+                                    <span>Tồn: <strong x-text="child.stock_qty"></strong></span>
+                                    <span>•</span>
+                                    <span x-text="Number(child.price).toLocaleString('vi-VN') + 'đ'"></span>
+                                </div>
+                            </div>
+
+                            <!-- Quantity Controls -->
+                            <div class="flex items-center gap-1.5 flex-shrink-0">
+                                <button class="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 font-bold text-lg transition-colors"
+                                    x-on:click="changeHsdChildQty(child.id, -1)"
+                                    :disabled="(hsdChildQuantities[child.id] || 0) <= 0"
+                                    :class="(hsdChildQuantities[child.id] || 0) <= 0 ? 'opacity-30 cursor-not-allowed' : ''">−</button>
+                                <input type="number" min="0" :max="getHsdChildMaxQty(child.id)"
+                                    class="w-12 h-8 text-center font-bold text-sm border border-gray-300 rounded-lg focus:outline-none focus:border-cyan-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                    :value="hsdChildQuantities[child.id] || 0"
+                                    x-on:change="setHsdChildQty(child.id, $event.target.value)" />
+                                <button class="w-8 h-8 flex items-center justify-center rounded-lg bg-cyan-500 hover:bg-cyan-600 text-white font-bold text-lg transition-colors"
+                                    x-on:click="changeHsdChildQty(child.id, 1)"
+                                    :disabled="(hsdChildQuantities[child.id] || 0) >= getHsdChildMaxQty(child.id)"
+                                    :class="(hsdChildQuantities[child.id] || 0) >= getHsdChildMaxQty(child.id) ? 'opacity-30 cursor-not-allowed' : ''">+</button>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Footer -->
+            <div class="sticky bottom-0 bg-gray-50 border-t px-6 py-4 flex items-center justify-between z-10">
+                <div class="text-sm text-gray-600">
+                    Đã chọn: <span class="font-bold text-cyan-600" x-text="getHsdTotalSelected()"></span> sp
+                </div>
+                <div class="flex gap-3">
+                    <button x-on:click="cancelHsdChildSelection()"
+                        class="px-5 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">
+                        Hủy
+                    </button>
+                    <button x-on:click="confirmHsdChildSelection()" :disabled="getHsdTotalSelected() === 0"
+                        :class="getHsdTotalSelected() === 0 ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                        class="px-5 py-2.5 rounded-lg text-sm font-medium text-white transition-colors">
+                        Xác nhận
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Category Selection Modal (for Mobile/Tablet < 1025px) -->
     <div x-show="showCategoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showCategoryModal = false"></div>

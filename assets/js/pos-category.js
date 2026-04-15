@@ -454,6 +454,18 @@ window.posCategoryMethods = {
     }
 
     if (!product.is_tracking) {
+      // Sản phẩm không tracking có con HSD → mở modal chọn HSD
+      if (
+        product.has_children_hsd &&
+        typeof this.prepareHsdChildSelection === "function"
+      ) {
+        await this.prepareHsdChildSelection({
+          ...product,
+          _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+        });
+        return;
+      }
+
       this.selectedProductForQty = {
         ...product,
         isTracking: false,
@@ -474,6 +486,15 @@ window.posCategoryMethods = {
    * Thêm sản phẩm với lot gần nhất (cho sản phẩm không tracking)
    */
   async addProductWithNearestLot(product) {
+    // Sản phẩm có con HSD → chuyển sang modal HSD
+    if (
+      product.has_children_hsd &&
+      typeof this.prepareHsdChildSelection === "function"
+    ) {
+      await this.prepareHsdChildSelection(product);
+      return;
+    }
+
     const shouldRefocusProductSearchAfterAdd =
       !!product?._refocusProductSearchAfterAdd;
     const tgs_product_id = product.tgs_product_id || product.id;

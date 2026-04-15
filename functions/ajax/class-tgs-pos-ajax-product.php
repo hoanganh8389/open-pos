@@ -32,6 +32,9 @@ class TGS_POS_Ajax_Product
         // Lấy danh sách lot của sản phẩm
         add_action('wp_ajax_tgs_pos_get_product_lots', [__CLASS__, 'get_product_lots']);
 
+        // Lấy danh sách sản phẩm con HSD
+        add_action('wp_ajax_tgs_pos_get_hsd_children', [__CLASS__, 'get_hsd_children']);
+
         // Danh mục & sản phẩm theo danh mục
         add_action('wp_ajax_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
         add_action('wp_ajax_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
@@ -105,6 +108,61 @@ class TGS_POS_Ajax_Product
         ));
 
         if (!$lot) {
+            // Fallback: tìm sản phẩm con HSD theo special_barcode hoặc SKU
+            $child_product = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_product_name_id, local_product_name, local_product_sku,
+                        local_product_barcode_main, local_product_is_tracking,
+                        local_product_price, local_product_price_after_tax,
+                        local_product_thumbnail, local_product_tax,
+                        local_product_quantity_no_tracking,
+                        local_product_parent_sku, local_product_hsd,
+                        local_product_special_barcode
+                 FROM $product_table
+                 WHERE (local_product_special_barcode = %s
+                        OR local_product_sku = %s
+                        OR local_product_barcode_main = %s)
+                 AND local_product_parent_sku IS NOT NULL
+                 AND local_product_parent_sku != ''
+                 AND is_deleted = 0
+                 LIMIT 1",
+                $barcode,
+                $barcode,
+                $barcode
+            ));
+
+            if ($child_product) {
+                $child_stock = intval($child_product->local_product_quantity_no_tracking ?? 0);
+                $image_url = !empty($child_product->local_product_thumbnail)
+                    ? $child_product->local_product_thumbnail
+                    : TMDPOS_PLUGIN_URL . 'assets/images/default.png';
+                $hsd_display = $child_product->local_product_hsd
+                    ? date('d/m/Y', strtotime($child_product->local_product_hsd))
+                    : '';
+                $display_name = $child_product->local_product_name;
+                if ($hsd_display) {
+                    $display_name .= ' (HSD: ' . date('d/m/y', strtotime($child_product->local_product_hsd)) . ')';
+                }
+
+                wp_send_json_success([
+                    'tgs_product_id' => intval($child_product->local_product_name_id),
+                    'product_name' => $display_name,
+                    'sku' => $child_product->local_product_sku ?? '',
+                    'barcode_main' => $child_product->local_product_barcode_main ?? '',
+                    'lot_barcode' => null,
+                    'is_tracking' => false,
+                    'is_hsd_child' => true,
+                    'hsd' => $child_product->local_product_hsd,
+                    'hsd_display' => $hsd_display,
+                    'parent_sku' => $child_product->local_product_parent_sku,
+                    'special_barcode' => $child_product->local_product_special_barcode,
+                    'price' => floatval($child_product->local_product_price_after_tax ?? $child_product->local_product_price ?? 0),
+                    'price_before_tax' => floatval($child_product->local_product_price ?? 0),
+                    'tax' => floatval($child_product->local_product_tax ?? 0),
+                    'image' => $image_url,
+                    'stock_qty' => $child_stock,
+                ]);
+            }
+
             wp_send_json_error([
                 'message' => 'Không tìm thấy lot với barcode: ' . $barcode,
                 'error_code' => 'lot_not_found',
@@ -227,7 +285,7 @@ class TGS_POS_Ajax_Product
             wp_send_json_success(['products' => []]);
         }
 
-        // Tìm trong bảng local_product_name
+        // Tìm trong bảng local_product_name (loại bỏ sản phẩm con HSD)
         $like = '%' . $query . '%';
         $products = $wpdb->get_results($wpdb->prepare(
             "SELECT 
@@ -248,6 +306,7 @@ class TGS_POS_Ajax_Product
                     OR local_product_sku LIKE %s)
              AND is_deleted = 0
              AND local_product_status != 'inactive'
+             AND (local_product_parent_sku IS NULL OR local_product_parent_sku = '')
              LIMIT 20",
             $like,
             $like,
@@ -286,6 +345,29 @@ class TGS_POS_Ajax_Product
                 $image_url = TMDPOS_PLUGIN_URL . 'assets/images/default.png';
             }
 
+            // Kiểm tra sản phẩm không tracking có con HSD không
+            $has_children_hsd = false;
+            if (!$is_tracking && !empty($product->local_product_sku)) {
+                $child_count = $wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(*) FROM $product_table
+                     WHERE local_product_parent_sku = %s
+                     AND is_deleted = 0",
+                    $product->local_product_sku
+                ));
+                $has_children_hsd = intval($child_count) > 0;
+
+                // Nếu có con HSD, tồn kho parent = tổng tồn con
+                if ($has_children_hsd) {
+                    $stock_qty = $wpdb->get_var($wpdb->prepare(
+                        "SELECT COALESCE(SUM(local_product_quantity_no_tracking), 0)
+                         FROM $product_table
+                         WHERE local_product_parent_sku = %s
+                         AND is_deleted = 0",
+                        $product->local_product_sku
+                    ));
+                }
+            }
+
             $results[] = [
                 'id' => intval($product->local_product_name_id),
                 'name' => $product->local_product_name,
@@ -297,7 +379,8 @@ class TGS_POS_Ajax_Product
                 'sku' => $product->local_product_sku ?? '',
                 'is_tracking' => $is_tracking,
                 'stock_qty' => intval($stock_qty),
-                'tgs_product_id' => intval($product->local_product_name_id)
+                'tgs_product_id' => intval($product->local_product_name_id),
+                'has_children_hsd' => $has_children_hsd,
             ];
         }
 
@@ -1023,7 +1106,8 @@ class TGS_POS_Ajax_Product
         $category_filter = self::build_category_filter_clause($category_path, $cat_id);
         $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
                 FROM $product_table
-                WHERE (is_deleted = 0 OR is_deleted IS NULL)";
+                WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                AND (local_product_parent_sku IS NULL OR local_product_parent_sku = '')";
         $params = [];
 
         if ($product_filter === 'strategic') {
@@ -1046,6 +1130,24 @@ class TGS_POS_Ajax_Product
         $result = [];
         foreach ($products as $p) {
             $stock_qty = self::get_current_stock(intval($p['local_product_name_id']));
+            $is_tracking = intval($p['local_product_is_tracking']) === 1;
+            $has_children_hsd = false;
+            if (!$is_tracking && !empty($p['local_product_sku'])) {
+                $child_count = $wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(*) FROM $product_table
+                     WHERE local_product_parent_sku = %s AND is_deleted = 0",
+                    $p['local_product_sku']
+                ));
+                $has_children_hsd = intval($child_count) > 0;
+                if ($has_children_hsd) {
+                    $stock_qty = intval($wpdb->get_var($wpdb->prepare(
+                        "SELECT COALESCE(SUM(local_product_quantity_no_tracking), 0)
+                         FROM $product_table WHERE local_product_parent_sku = %s AND is_deleted = 0",
+                        $p['local_product_sku']
+                    )));
+                }
+            }
+
             $result[] = [
                 'id' => intval($p['local_product_name_id']),
                 'tgs_product_id' => intval($p['local_product_name_id']),
@@ -1055,14 +1157,140 @@ class TGS_POS_Ajax_Product
                 'tax' => floatval($p['local_product_tax'] ?? 0),
                 'barcode_main' => $p['local_product_barcode_main'],
                 'sku' => $p['local_product_sku'] ?? '',
-                'is_tracking' => intval($p['local_product_is_tracking']) === 1,
+                'is_tracking' => $is_tracking,
                 'stock_qty' => $stock_qty,
                 'image' => $p['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
                 'category_path' => $p['local_product_category_path'] ?? '',
+                'has_children_hsd' => $has_children_hsd,
             ];
         }
 
         wp_send_json_success($result);
+    }
+
+    /**
+     * Lấy danh sách sản phẩm con HSD của một sản phẩm cha
+     * Dành cho sản phẩm không tracking có chia theo HSD
+     */
+    public static function get_hsd_children()
+    {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+
+        $parent_product_id = intval($_POST['product_id'] ?? 0);
+
+        if (!$parent_product_id) {
+            wp_send_json_error(['message' => 'Product ID không hợp lệ']);
+        }
+
+        global $wpdb;
+        $product_table = $wpdb->prefix . 'local_product_name';
+
+        // Lấy thông tin sản phẩm cha
+        $parent = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_product_name_id, local_product_name, local_product_sku,
+                    local_product_barcode_main, local_product_price,
+                    local_product_price_after_tax, local_product_thumbnail,
+                    local_product_tax, local_product_is_tracking
+             FROM $product_table
+             WHERE local_product_name_id = %d AND is_deleted = 0",
+            $parent_product_id
+        ));
+
+        if (!$parent) {
+            wp_send_json_error(['message' => 'Không tìm thấy sản phẩm cha']);
+        }
+
+        if (empty($parent->local_product_sku)) {
+            wp_send_json_error(['message' => 'Sản phẩm cha không có SKU']);
+        }
+
+        // Lấy danh sách con, sort theo HSD gần nhất (FIFO)
+        $children = $wpdb->get_results($wpdb->prepare(
+            "SELECT local_product_name_id, local_product_name, local_product_sku,
+                    local_product_barcode_main, local_product_price,
+                    local_product_price_after_tax, local_product_thumbnail,
+                    local_product_tax, local_product_quantity_no_tracking,
+                    local_product_hsd, local_product_special_barcode,
+                    local_product_special_barcode_url
+             FROM $product_table
+             WHERE local_product_parent_sku = %s
+             AND is_deleted = 0
+             AND local_product_status != 'inactive'
+             ORDER BY local_product_hsd ASC",
+            $parent->local_product_sku
+        ));
+
+        $child_list = [];
+        $total_stock = 0;
+
+        foreach ($children as $child) {
+            $child_stock = intval($child->local_product_quantity_no_tracking ?? 0);
+            $total_stock += $child_stock;
+
+            $hsd_display = $child->local_product_hsd
+                ? date('d/m/Y', strtotime($child->local_product_hsd))
+                : '';
+            $hsd_short = $child->local_product_hsd
+                ? date('d/m/y', strtotime($child->local_product_hsd))
+                : '';
+
+            $days_remaining = null;
+            if ($child->local_product_hsd) {
+                $exp_timestamp = strtotime($child->local_product_hsd);
+                $now_timestamp = current_time('timestamp');
+                $days_remaining = floor(($exp_timestamp - $now_timestamp) / (60 * 60 * 24));
+            }
+
+            $image_url = !empty($child->local_product_thumbnail)
+                ? $child->local_product_thumbnail
+                : (!empty($parent->local_product_thumbnail)
+                    ? $parent->local_product_thumbnail
+                    : TMDPOS_PLUGIN_URL . 'assets/images/default.png');
+
+            $display_name = $parent->local_product_name;
+            if ($hsd_short) {
+                $display_name .= ' (HSD: ' . $hsd_short . ')';
+            }
+
+            $child_list[] = [
+                'id' => intval($child->local_product_name_id),
+                'tgs_product_id' => intval($child->local_product_name_id),
+                'name' => $child->local_product_name,
+                'display_name' => $display_name,
+                'sku' => $child->local_product_sku ?? '',
+                'barcode_main' => $child->local_product_barcode_main ?? '',
+                'special_barcode' => $child->local_product_special_barcode ?? '',
+                'price' => floatval($child->local_product_price_after_tax ?? $child->local_product_price ?? 0),
+                'price_before_tax' => floatval($child->local_product_price ?? 0),
+                'tax' => floatval($child->local_product_tax ?? 0),
+                'image' => $image_url,
+                'stock_qty' => $child_stock,
+                'hsd' => $child->local_product_hsd,
+                'hsd_display' => $hsd_display,
+                'hsd_short' => $hsd_short,
+                'days_remaining' => $days_remaining,
+                'is_tracking' => false,
+                'is_hsd_child' => true,
+                'parent_product_id' => intval($parent->local_product_name_id),
+                'parent_sku' => $parent->local_product_sku,
+            ];
+        }
+
+        $parent_image = !empty($parent->local_product_thumbnail)
+            ? $parent->local_product_thumbnail
+            : TMDPOS_PLUGIN_URL . 'assets/images/default.png';
+
+        wp_send_json_success([
+            'parent' => [
+                'id' => intval($parent->local_product_name_id),
+                'name' => $parent->local_product_name,
+                'sku' => $parent->local_product_sku,
+                'image' => $parent_image,
+            ],
+            'children' => $child_list,
+            'total_stock' => $total_stock,
+            'total_children' => count($child_list),
+        ]);
     }
 }
 

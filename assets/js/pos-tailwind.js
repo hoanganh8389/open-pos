@@ -72,6 +72,11 @@ function initPosApp() {
     showQuantityModal: false,
     selectedProductForQty: null,
     quantityToAdd: 1,
+    // HSD Child Selection Modal
+    showHsdSelectionModal: false,
+    selectedHsdParent: null,
+    hsdChildren: [],
+    hsdChildQuantities: {},
     // Gift lot selection modal
     showGiftLotModal: false,
     selectedGiftForLotSelection: null,

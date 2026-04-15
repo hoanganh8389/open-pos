@@ -63,6 +63,15 @@ window.posBarcodeMethods = {
       return true;
     }
 
+    // Sản phẩm không tracking có con HSD → mở modal chọn HSD
+    if (
+      product.has_children_hsd &&
+      typeof this.prepareHsdChildSelection === "function"
+    ) {
+      await this.prepareHsdChildSelection(nextProduct);
+      return true;
+    }
+
     if (typeof this.addProductWithNearestLot === "function") {
       await this.addProductWithNearestLot(nextProduct);
       return true;
@@ -215,6 +224,35 @@ window.posBarcodeMethods = {
       if (data.success) {
         const p = data.data;
         const tab = this.getCurrentTab();
+
+        // Kết quả là sản phẩm con HSD (quét special_barcode/SKU) — thêm trực tiếp vào giỏ
+        if (p.is_hsd_child && !p.lot_barcode) {
+          const childProduct = {
+            id: p.tgs_product_id,
+            tgs_product_id: p.tgs_product_id,
+            tgsProductId: p.tgs_product_id,
+            name: p.product_name,
+            price: p.price,
+            priceBeforeTax: p.price_before_tax || p.price,
+            tax: p.tax || 0,
+            image: p.image,
+            barcode_main: p.barcode_main || '',
+            barcodeMain: p.barcode_main || '',
+            sku: p.sku || '',
+            is_tracking: false,
+            isTracking: false,
+            is_hsd_child: true,
+            hsd: p.hsd,
+            hsd_display: p.hsd_display,
+            stock_qty: p.stock_qty || 0,
+            stockQty: p.stock_qty || 0,
+          };
+          const dummyBarcode = `NO_TRACK_${p.tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+          this.addToCartWithLot(childProduct, dummyBarcode);
+          this.showCartFlash(p.tgs_product_id);
+          this.handleSuccessfulProductAdd();
+          return;
+        }
 
         const existingItem = tab.cart.find(
           (item) => item.productId === p.tgs_product_id,
