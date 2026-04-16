@@ -228,8 +228,189 @@ window.posGiftLotMethods = {
             return lotBarcode !== barcodeToRemove;
         });
     },
-};
 
-// Auto-mixin to Alpine app when DOM is ready
-document.addEventListener('alpine:init', () => {
-});
+    // ==================== Gift HSD Child Selection ====================
+
+    /**
+     * Open HSD child selection modal for a gift product
+     */
+    async openGiftHsdModal(gift) {
+        this.selectedGiftForHsd = gift;
+        this.giftHsdChildren = [];
+        this.giftHsdChildQuantities = {};
+
+        await this.loadGiftHsdChildren(gift.productId);
+
+        // Pre-fill from existing selections
+        const key = `${gift.promoId}_${gift.productId}`;
+        const existing = this.giftHsdSelections?.[key];
+        if (existing && Array.isArray(existing)) {
+            for (const sel of existing) {
+                if (sel.childId && sel.qty > 0) {
+                    this.giftHsdChildQuantities[sel.childId] = sel.qty;
+                }
+            }
+        }
+
+        this.showGiftHsdModal = true;
+    },
+
+    /**
+     * Load HSD children for a gift product via AJAX
+     */
+    async loadGiftHsdChildren(productId) {
+        try {
+            const formData = new FormData();
+            formData.append('action', 'tgs_pos_get_hsd_children');
+            formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
+            formData.append('product_id', productId);
+
+            const response = await fetch(
+                window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+                { method: 'POST', body: formData }
+            );
+
+            const data = await response.json();
+            if (data && data.success && data.data?.children) {
+                this.giftHsdChildren = data.data.children;
+                // Initialize quantities to 0
+                for (const child of this.giftHsdChildren) {
+                    if (!(child.id in this.giftHsdChildQuantities)) {
+                        this.giftHsdChildQuantities[child.id] = 0;
+                    }
+                }
+            } else {
+                this.giftHsdChildren = [];
+                this.showToast('warning', data?.data?.message || 'Không tìm thấy sản phẩm HSD con');
+            }
+        } catch (error) {
+            this.giftHsdChildren = [];
+            this.showToast('error', 'Lỗi tải danh sách HSD');
+        }
+    },
+
+    /**
+     * Change gift HSD child quantity by delta
+     */
+    changeGiftHsdChildQty(childId, delta) {
+        const current = this.giftHsdChildQuantities[childId] || 0;
+        const child = this.giftHsdChildren.find(c => c.id === childId);
+        const maxStock = child ? parseInt(child.stock_qty || child.stock || 0) : 0;
+        const gift = this.selectedGiftForHsd;
+        const requiredTotal = gift ? parseInt(gift.quantity || 1) : 1;
+        const currentTotal = this.getGiftHsdTotalSelected();
+        const remaining = requiredTotal - currentTotal + current;
+        const maxAllowed = Math.min(maxStock, remaining);
+        const newQty = Math.max(0, Math.min(current + delta, maxAllowed));
+        this.giftHsdChildQuantities[childId] = newQty;
+    },
+
+    /**
+     * Set gift HSD child quantity directly
+     */
+    setGiftHsdChildQty(childId, qty) {
+        const child = this.giftHsdChildren.find(c => c.id === childId);
+        const maxStock = child ? parseInt(child.stock_qty || child.stock || 0) : 0;
+        const gift = this.selectedGiftForHsd;
+        const requiredTotal = gift ? parseInt(gift.quantity || 1) : 1;
+        const currentTotal = this.getGiftHsdTotalSelected() - (this.giftHsdChildQuantities[childId] || 0);
+        const remaining = requiredTotal - currentTotal;
+        const maxAllowed = Math.min(maxStock, remaining);
+        this.giftHsdChildQuantities[childId] = Math.max(0, Math.min(parseInt(qty) || 0, maxAllowed));
+    },
+
+    /**
+     * Get total selected quantity across all HSD children for gift
+     */
+    getGiftHsdTotalSelected() {
+        return Object.values(this.giftHsdChildQuantities).reduce((sum, q) => sum + (parseInt(q) || 0), 0);
+    },
+
+    /**
+     * Confirm gift HSD selection
+     */
+    confirmGiftHsdSelection() {
+        const gift = this.selectedGiftForHsd;
+        if (!gift) return;
+
+        const requiredQty = parseInt(gift.quantity || 1);
+        const totalSelected = this.getGiftHsdTotalSelected();
+
+        if (totalSelected < requiredQty) {
+            this.showToast('warning', `Vui lòng chọn đủ ${requiredQty} sản phẩm`);
+            return;
+        }
+
+        // Build selections array
+        const key = `${gift.promoId}_${gift.productId}`;
+        const selections = [];
+        for (const child of this.giftHsdChildren) {
+            const qty = this.giftHsdChildQuantities[child.id] || 0;
+            if (qty > 0) {
+                selections.push({
+                    childId: child.id,
+                    childName: child.display_name || child.name,
+                    qty: qty,
+                    hsd: child.hsd || '',
+                    price: 0,
+                    sku: child.sku || '',
+                });
+            }
+        }
+
+        this.giftHsdSelections[key] = selections;
+
+        this.showToast('success', `Đã chọn ${totalSelected} sản phẩm HSD cho ${gift.productName}`);
+        this.showGiftHsdModal = false;
+        this.selectedGiftForHsd = null;
+
+        if (typeof this.togglePromotionDetails === 'function') {
+            this.togglePromotionDetails(true);
+        }
+    },
+
+    /**
+     * Cancel gift HSD selection
+     */
+    cancelGiftHsdSelection() {
+        this.showGiftHsdModal = false;
+        this.selectedGiftForHsd = null;
+        this.giftHsdChildren = [];
+        this.giftHsdChildQuantities = {};
+    },
+
+    /**
+     * Check if a gift has HSD selections made
+     */
+    hasGiftHsdSelections(gift) {
+        if (!gift) return false;
+        const key = `${gift.promoId}_${gift.productId}`;
+        const selections = this.giftHsdSelections?.[key];
+        return selections && Array.isArray(selections) && selections.length > 0;
+    },
+
+    /**
+     * Get HSD selections for a gift
+     */
+    getGiftHsdSelections(gift) {
+        if (!gift) return [];
+        const key = `${gift.promoId}_${gift.productId}`;
+        return this.giftHsdSelections?.[key] || [];
+    },
+
+    /**
+     * Get total selected HSD qty for a gift
+     */
+    getGiftHsdSelectedQty(gift) {
+        return this.getGiftHsdSelections(gift).reduce((sum, s) => sum + (parseInt(s.qty) || 0), 0);
+    },
+
+    /**
+     * Remove an HSD selection from a gift
+     */
+    removeGiftHsdSelection(gift, childId) {
+        const key = `${gift.promoId}_${gift.productId}`;
+        const selections = this.giftHsdSelections?.[key] || [];
+        this.giftHsdSelections[key] = selections.filter(s => s.childId !== childId);
+    },
+};

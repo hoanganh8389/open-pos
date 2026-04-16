@@ -12,6 +12,7 @@ window.posPromotionMethods = {
       showPromotionDetails: false,
       giftProductLots: {},
       giftOptionChoices: {},
+      giftHsdSelections: {},
       selectedRewards: [],
       customerPoints: 0,
       pointsToDeduct: 0,
@@ -35,6 +36,9 @@ window.posPromotionMethods = {
       ),
       giftOptionChoices: JSON.parse(
         JSON.stringify(state?.giftOptionChoices || defaults.giftOptionChoices),
+      ),
+      giftHsdSelections: JSON.parse(
+        JSON.stringify(state?.giftHsdSelections || defaults.giftHsdSelections),
       ),
       selectedRewards: JSON.parse(
         JSON.stringify(state?.selectedRewards || defaults.selectedRewards),
@@ -63,6 +67,7 @@ window.posPromotionMethods = {
       showPromotionDetails: this.showPromotionDetails,
       giftProductLots: this.giftProductLots,
       giftOptionChoices: this.giftOptionChoices,
+      giftHsdSelections: this.giftHsdSelections,
       selectedRewards: this.selectedRewards,
       customerPoints: this.customerPoints,
       pointsToDeduct: this.pointsToDeduct,
@@ -90,6 +95,7 @@ window.posPromotionMethods = {
     this.showPromotionDetails = state.showPromotionDetails;
     this.giftProductLots = state.giftProductLots;
     this.giftOptionChoices = state.giftOptionChoices;
+    this.giftHsdSelections = state.giftHsdSelections;
     this.selectedRewards = state.selectedRewards;
     this.customerPoints = state.customerPoints;
     this.pointsToDeduct = state.pointsToDeduct;
@@ -365,6 +371,7 @@ window.posPromotionMethods = {
     this.couponCode = "";
     this.couponError = "";
     this.giftOptionChoices = {};
+    this.giftHsdSelections = {};
     this.showPromotionDetails = false;
   },
 
@@ -521,6 +528,7 @@ window.posPromotionMethods = {
           quantity: result.free_items,
           isGift: true,
           isTracking: isTracking,
+          hasChildrenHsd: !isTracking && (result.has_children_hsd === true),
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -542,6 +550,7 @@ window.posPromotionMethods = {
             quantity: (result.times || 1) * (chosen.qty || 1),
             isGift: true,
             isTracking: isTracking,
+            hasChildrenHsd: !isTracking && (chosen.has_children_hsd === true),
             price: 0,
             lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
           });
@@ -586,6 +595,7 @@ window.posPromotionMethods = {
           quantity: result.gift_quantity || 1,
           isGift: true,
           isTracking: isTracking,
+          hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -612,6 +622,7 @@ window.posPromotionMethods = {
           quantity: 1,
           isGift: true,
           isTracking: isTracking,
+          hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -642,6 +653,7 @@ window.posPromotionMethods = {
           quantity: result.gift_quantity || 1,
           isGift: true,
           isTracking: isTracking,
+          hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -672,13 +684,40 @@ window.posPromotionMethods = {
           quantity: result.gift_quantity || 1,
           isGift: true,
           isTracking: isTracking,
+          hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
           price: 0,
           pointsUsed: result.points_used || 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
       }
     }
-    return gifts;
+
+    // Post-process: thay thế gift parent HSD bằng child selections
+    const finalGifts = [];
+    for (const gift of gifts) {
+      if (gift.hasChildrenHsd) {
+        const key = `${gift.promoId}_${gift.productId}`;
+        const hsdSelections = this.giftHsdSelections?.[key];
+        if (hsdSelections && Array.isArray(hsdSelections) && hsdSelections.length > 0) {
+          for (const sel of hsdSelections) {
+            finalGifts.push({
+              ...gift,
+              productId: sel.childId,
+              productName: sel.childName,
+              quantity: sel.qty,
+              hasChildrenHsd: false,
+              hsdSelected: true,
+              parentProductId: gift.productId,
+            });
+          }
+        } else {
+          finalGifts.push(gift);
+        }
+      } else {
+        finalGifts.push(gift);
+      }
+    }
+    return finalGifts;
   },
 
   getPromotionDetailItems() {
@@ -709,6 +748,11 @@ window.posPromotionMethods = {
     }
 
     if (gift.needsChoice) {
+      return true;
+    }
+
+    // Block nếu gift có HSD children nhưng chưa chọn
+    if (gift.hasChildrenHsd && !gift.hsdSelected) {
       return true;
     }
 

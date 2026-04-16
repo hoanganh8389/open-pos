@@ -532,7 +532,7 @@ if (
                             <div class="mb-2 space-y-2">
                                 <div class="flex items-center justify-between gap-1.5">
                                     <div class="flex items-center gap-1.5 flex-1 min-w-0">
-                                        <button
+                                        <button x-show="!isMobile"
                                             x-on:click="showCategoryCol = !showCategoryCol"
                                             class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border transition-all duration-200 flex-shrink-0"
                                             :class="showCategoryCol ? 'bg-cyan-50 text-cyan-700 border-cyan-200 shadow-sm' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100 hover:text-gray-700'"
@@ -704,21 +704,30 @@ if (
                                         <template x-if="getIncompleteGiftLots().length > 0">
                                             <div class="space-y-1.5 pt-2" :class="getPendingGiftChoices().length > 0 ? 'border-t border-green-200' : ''">
                                                 <template x-for="gift in getIncompleteGiftLots()" :key="'desktop_float_pending_lot_' + gift.promoId + '_' + gift.productId">
-                                                    <div class="rounded-lg border border-purple-200 bg-purple-50 p-2">
+                                                    <div class="rounded-lg border p-2" :class="gift.hasChildrenHsd ? 'border-orange-200 bg-orange-50' : 'border-purple-200 bg-purple-50'">
                                                         <div class="flex items-start justify-between gap-2">
                                                             <div class="min-w-0 flex-1">
-                                                                <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4 text-purple-700"
+                                                                <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4"
+                                                                    :class="gift.hasChildrenHsd ? 'text-orange-700' : 'text-purple-700'"
                                                                     style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
                                                                     x-text="gift.productName"></p>
                                                                 <p class="mb-0 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                             </div>
-                                                            <span class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
+                                                            <span class="rounded-full border bg-white px-2 py-0.5 text-[10px] font-medium" :class="gift.hasChildrenHsd ? 'border-orange-200 text-orange-700' : 'border-purple-200 text-purple-700'"><span x-text="gift.hasChildrenHsd ? getGiftHsdSelectedQty(gift) : getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
                                                         </div>
                                                         <div class="mt-1.5">
-                                                            <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
-                                                                <span>Chọn Mã</span>
-                                                                <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
-                                                            </button>
+                                                            <template x-if="gift.hasChildrenHsd">
+                                                                <button @click="openGiftHsdModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-orange-300 bg-white px-2 py-1 text-[10px] font-medium text-orange-700 hover:bg-orange-100 transition-colors">
+                                                                    <span>Chọn HSD</span>
+                                                                    <span>(<span x-text="getGiftHsdSelectedQty(gift)"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                </button>
+                                                            </template>
+                                                            <template x-if="!gift.hasChildrenHsd">
+                                                                <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                                    <span>Chọn Mã</span>
+                                                                    <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                </button>
+                                                            </template>
                                                         </div>
                                                     </div>
                                                 </template>
@@ -785,7 +794,13 @@ if (
                                                                                 <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
                                                                             </button>
                                                                         </template>
-                                                                        <template x-if="!checkIfGiftHasTracking(gift)">
+                                                                        <template x-if="!checkIfGiftHasTracking(gift) && gift.hasChildrenHsd">
+                                                                            <button @click="openGiftHsdModal(gift)" :class="hasGiftHsdSelections(gift) ? 'border-green-300 bg-green-100 text-green-700' : 'border-orange-300 bg-white text-orange-700'" class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-orange-100 transition-colors">
+                                                                                <span>Chọn HSD</span>
+                                                                                <span>(<span x-text="getGiftHsdSelectedQty(gift)"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                            </button>
+                                                                        </template>
+                                                                        <template x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                             <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
                                                                         </template>
                                                                     </div>
@@ -1439,21 +1454,30 @@ if (
                                     <template x-if="getIncompleteGiftLots().length > 0">
                                         <div class="space-y-1.5 pt-2" :class="getPendingGiftChoices().length > 0 ? 'border-t border-green-200' : ''">
                                             <template x-for="gift in getIncompleteGiftLots()" :key="'pending_lot_' + gift.promoId + '_' + gift.productId">
-                                                <div class="rounded-lg border border-purple-200 bg-purple-50 p-2">
+                                                <div class="rounded-lg border p-2" :class="gift.hasChildrenHsd ? 'border-orange-200 bg-orange-50' : 'border-purple-200 bg-purple-50'">
                                                     <div class="flex items-start justify-between gap-2">
                                                         <div class="min-w-0 flex-1">
-                                                            <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4 text-purple-700"
+                                                            <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4"
+                                                                :class="gift.hasChildrenHsd ? 'text-orange-700' : 'text-purple-700'"
                                                                 style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
                                                                 x-text="gift.productName"></p>
                                                             <p class="mb-0 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                         </div>
-                                                        <span class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
+                                                        <span class="rounded-full border bg-white px-2 py-0.5 text-[10px] font-medium" :class="gift.hasChildrenHsd ? 'border-orange-200 text-orange-700' : 'border-purple-200 text-purple-700'"><span x-text="gift.hasChildrenHsd ? getGiftHsdSelectedQty(gift) : getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
                                                     </div>
                                                     <div class="mt-1.5">
-                                                        <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
-                                                            <span>Chọn Mã</span>
-                                                            <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
-                                                        </button>
+                                                        <template x-if="gift.hasChildrenHsd">
+                                                            <button @click="openGiftHsdModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-orange-300 bg-white px-2 py-1 text-[10px] font-medium text-orange-700 hover:bg-orange-100 transition-colors">
+                                                                <span>Chọn HSD</span>
+                                                                <span>(<span x-text="getGiftHsdSelectedQty(gift)"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                            </button>
+                                                        </template>
+                                                        <template x-if="!gift.hasChildrenHsd">
+                                                            <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                                <span>Chọn Mã</span>
+                                                                <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                            </button>
+                                                        </template>
                                                     </div>
                                                 </div>
                                             </template>
@@ -1520,7 +1544,13 @@ if (
                                                                             <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
                                                                         </button>
                                                                     </template>
-                                                                    <template x-if="!checkIfGiftHasTracking(gift)">
+                                                                    <template x-if="!checkIfGiftHasTracking(gift) && gift.hasChildrenHsd">
+                                                                        <button @click="openGiftHsdModal(gift)" :class="hasGiftHsdSelections(gift) ? 'border-green-300 bg-green-100 text-green-700' : 'border-orange-300 bg-white text-orange-700'" class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-orange-100 transition-colors">
+                                                                            <span>Chọn HSD</span>
+                                                                            <span>(<span x-text="getGiftHsdSelectedQty(gift)"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                        </button>
+                                                                    </template>
+                                                                    <template x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                         <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
                                                                     </template>
                                                                 </div>
@@ -2026,21 +2056,30 @@ if (
                             <template x-if="getIncompleteGiftLots().length > 0">
                                 <div class="space-y-1.5 pt-2" :class="getPendingGiftChoices().length > 0 ? 'border-t border-green-200' : ''">
                                     <template x-for="gift in getIncompleteGiftLots()" :key="'pending_lot_' + gift.promoId + '_' + gift.productId">
-                                        <div class="rounded-lg border border-purple-200 bg-purple-50 p-2">
+                                        <div class="rounded-lg border p-2" :class="gift.hasChildrenHsd ? 'border-orange-200 bg-orange-50' : 'border-purple-200 bg-purple-50'">
                                             <div class="flex items-start justify-between gap-2">
                                                 <div class="min-w-0 flex-1">
-                                                    <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4 text-purple-700"
+                                                    <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4"
+                                                        :class="gift.hasChildrenHsd ? 'text-orange-700' : 'text-purple-700'"
                                                         style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
                                                         x-text="gift.productName"></p>
                                                     <p class="mb-0 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                 </div>
-                                                <span class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
+                                                <span class="rounded-full border bg-white px-2 py-0.5 text-[10px] font-medium" :class="gift.hasChildrenHsd ? 'border-orange-200 text-orange-700' : 'border-purple-200 text-purple-700'"><span x-text="gift.hasChildrenHsd ? getGiftHsdSelectedQty(gift) : getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span></span>
                                             </div>
                                             <div class="mt-1.5">
-                                                <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
-                                                    <span>Chọn Mã</span>
-                                                    <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
-                                                </button>
+                                                <template x-if="gift.hasChildrenHsd">
+                                                    <button @click="openGiftHsdModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-orange-300 bg-white px-2 py-1 text-[10px] font-medium text-orange-700 hover:bg-orange-100 transition-colors">
+                                                        <span>Chọn HSD</span>
+                                                        <span>(<span x-text="getGiftHsdSelectedQty(gift)"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                    </button>
+                                                </template>
+                                                <template x-if="!gift.hasChildrenHsd">
+                                                    <button @click="openGiftLotModal(gift)" class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                        <span>Chọn Mã</span>
+                                                        <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                    </button>
+                                                </template>
                                             </div>
                                         </div>
                                     </template>
@@ -2107,7 +2146,13 @@ if (
                                                                     <span>(<span x-text="getGiftProductLots(gift).length"></span>/<span x-text="gift.quantity"></span>)</span>
                                                                 </button>
                                                             </template>
-                                                            <template x-if="!checkIfGiftHasTracking(gift)">
+                                                            <template x-if="!checkIfGiftHasTracking(gift) && gift.hasChildrenHsd">
+                                                                <button @click="openGiftHsdModal(gift)" :class="hasGiftHsdSelections(gift) ? 'border-green-300 bg-green-100 text-green-700' : 'border-orange-300 bg-white text-orange-700'" class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-orange-100 transition-colors">
+                                                                    <span>Chọn HSD</span>
+                                                                    <span>(<span x-text="getGiftHsdSelectedQty(gift)"></span>/<span x-text="gift.quantity"></span>)</span>
+                                                                </button>
+                                                            </template>
+                                                            <template x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                 <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
                                                             </template>
                                                         </div>
@@ -3680,6 +3725,126 @@ if (
         </div>
     </div>
 
+    <!-- Gift HSD Child Selection Modal (z-50, Orange Theme) -->
+    <div x-show="showGiftHsdModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelGiftHsdSelection()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-2xl overflow-hidden flex flex-col shadow-2xl"
+            style="max-height: 85vh;">
+
+            <!-- Header -->
+            <div class="sticky top-0 bg-orange-50 border-b border-orange-200 px-6 py-4 z-10">
+                <div class="flex items-center justify-between">
+                    <div>
+                        <h2 class="text-lg font-bold text-orange-800 mb-1">🎁 Chọn HSD cho Quà Tặng</h2>
+                        <p class="text-xs text-orange-600" x-show="selectedGiftForHsd">
+                            <span x-text="selectedGiftForHsd?.productName || ''"></span>
+                            <span class="ml-2">
+                                (Cần chọn <span class="font-bold" x-text="selectedGiftForHsd?.quantity || 0"></span> sản phẩm)
+                            </span>
+                        </p>
+                    </div>
+                    <button x-on:click="cancelGiftHsdSelection()" class="text-orange-400 hover:text-orange-600">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Content -->
+            <div class="flex-1 overflow-y-auto p-6">
+                <template x-if="giftHsdChildren.length > 0">
+                    <div class="space-y-3">
+                        <template x-for="child in giftHsdChildren" :key="child.id">
+                            <div class="border rounded-xl p-4 transition-all"
+                                :class="(giftHsdChildQuantities[child.id] || 0) > 0 ? 'bg-cyan-50 border-cyan-400 ring-1 ring-cyan-200' : 'bg-white border-gray-200 hover:border-cyan-300'">
+                                <div class="flex items-center justify-between gap-4">
+                                    <div class="flex-1 min-w-0">
+                                        <p class="text-sm font-semibold text-gray-800 truncate mb-0.5"
+                                            x-text="child.display_name || child.name"></p>
+                                        <div class="flex items-center gap-3 text-xs text-gray-500">
+                                            <span x-text="'SKU: ' + (child.sku || '-')"></span>
+                                            <span>Tồn: <span class="font-bold" x-text="child.stock_qty || 0"></span></span>
+                                        </div>
+                                        <div class="mt-1">
+                                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium"
+                                                :class="(child.days_remaining || 999) <= 30 ? 'bg-red-100 text-red-700' :
+                                                         (child.days_remaining || 999) <= 90 ? 'bg-orange-100 text-orange-700' :
+                                                         'bg-green-100 text-green-700'">
+                                                HSD: <span x-text="child.hsd_display || child.hsd || '-'" class="ml-1"></span>
+                                                <span x-show="child.days_remaining != null" class="ml-1">
+                                                    (còn <span x-text="child.days_remaining"></span> ngày)
+                                                </span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <!-- Quantity Controls -->
+                                    <div class="flex items-center gap-2 flex-shrink-0">
+                                        <button x-on:click="changeGiftHsdChildQty(child.id, -1)"
+                                            :disabled="(giftHsdChildQuantities[child.id] || 0) <= 0"
+                                            :class="(giftHsdChildQuantities[child.id] || 0) <= 0 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-orange-100 text-orange-700 hover:bg-orange-200'"
+                                            class="w-9 h-9 rounded-lg flex items-center justify-center text-lg font-bold transition-colors">
+                                            −
+                                        </button>
+                                        <input type="number" x-bind:value="giftHsdChildQuantities[child.id] || 0"
+                                            x-on:change="setGiftHsdChildQty(child.id, $event.target.value)"
+                                            class="w-14 h-9 text-center border border-gray-300 rounded-lg text-sm font-bold focus:ring-2 focus:ring-orange-400 focus:border-transparent"
+                                            min="0" :max="child.stock_qty || 0" />
+                                        <button x-on:click="changeGiftHsdChildQty(child.id, 1)"
+                                            :disabled="(giftHsdChildQuantities[child.id] || 0) >= (child.stock_qty || 0)"
+                                            :class="(giftHsdChildQuantities[child.id] || 0) >= (child.stock_qty || 0) ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-orange-100 text-orange-700 hover:bg-orange-200'"
+                                            class="w-9 h-9 rounded-lg flex items-center justify-center text-lg font-bold transition-colors">
+                                            +
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </template>
+                    </div>
+                </template>
+
+                <template x-if="giftHsdChildren.length === 0">
+                    <div class="text-center py-8 text-gray-500">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mx-auto mb-2 text-gray-400"
+                            fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M20 13V6a2 2 0 00-2-2H6a2 2 0 00-2 2v7m16 0v5a2 2 0 01-2 2H6a2 2 0 01-2-2v-5m16 0h-2.586a1 1 0 00-.707.293l-2.414 2.414a1 1 0 01-.707.293h-3.172a1 1 0 01-.707-.293l-2.414-2.414A1 1 0 006.586 13H4" />
+                        </svg>
+                        <p>Không có sản phẩm HSD con</p>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Footer -->
+            <div class="sticky bottom-0 bg-gray-50 border-t border-gray-200 px-6 py-4 z-10">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-sm text-gray-600">
+                        Đã chọn: <span class="font-bold text-orange-600" x-text="getGiftHsdTotalSelected()"></span>
+                        / <span x-text="selectedGiftForHsd?.quantity || 0"></span> sản phẩm
+                    </span>
+                    <p class="text-xs text-gray-500 mb-0"
+                        x-show="getGiftHsdTotalSelected() < (selectedGiftForHsd?.quantity || 0)">
+                        Vui lòng chọn đủ <span x-text="selectedGiftForHsd?.quantity || 0"></span> sản phẩm
+                    </p>
+                </div>
+                <div class="flex gap-3">
+                    <button x-on:click="cancelGiftHsdSelection()"
+                        class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors">
+                        Hủy
+                    </button>
+                    <button x-on:click="confirmGiftHsdSelection()"
+                        :disabled="getGiftHsdTotalSelected() < (selectedGiftForHsd?.quantity || 0)"
+                        :class="getGiftHsdTotalSelected() < (selectedGiftForHsd?.quantity || 0) ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                        class="flex-1 px-4 py-2 text-white rounded-lg transition-colors font-semibold">
+                        Xác Nhận
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- Category Selection Modal (for Mobile/Tablet < 1025px) -->
     <div x-show="showCategoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showCategoryModal = false"></div>
@@ -3729,7 +3894,7 @@ if (
                     <div class="px-3 py-2.5 rounded-lg cursor-pointer flex items-center gap-2 transition-all duration-200"
                         :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'bg-cyan-500 text-white shadow-sm' : 'hover:bg-gray-50 text-gray-700'"
                         x-on:click="selectCategoryFromModal(0, '')">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                         </svg>
                         <span class="text-sm font-medium">Tất cả danh mục</span>
@@ -3774,14 +3939,14 @@ if (
 
                                 <!-- SVG Category icon -->
                                 <template x-if="cat.has_children && cat.children && cat.children.length > 0">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5 flex-shrink-0 transition-colors"
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0 transition-colors"
                                         :class="selectedCategoryPath === cat.path ? 'text-white' : (cat.depth === 0 ? 'text-cyan-500' : 'text-gray-400')"
                                         fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
                                     </svg>
                                 </template>
                                 <template x-if="!cat.has_children || !cat.children || cat.children.length === 0">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4.5 w-4.5 flex-shrink-0 transition-colors"
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0 transition-colors"
                                         :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-gray-400'"
                                         fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />

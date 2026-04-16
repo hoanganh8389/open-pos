@@ -85,6 +85,12 @@ function initPosApp() {
     giftLotSearch: "",
     giftProductLots: {},
     giftOptionChoices: {}, // { [promoId]: chosenOptionIndex } for buy_x_get_y với nhiều gift_options
+    // Gift HSD child selection modal
+    showGiftHsdModal: false,
+    selectedGiftForHsd: null,
+    giftHsdChildren: [],
+    giftHsdChildQuantities: {},
+    giftHsdSelections: {}, // { promoId_productId: [{childId, childName, qty, hsd, price}] }
 
     // Category browsing
     categories: [],
