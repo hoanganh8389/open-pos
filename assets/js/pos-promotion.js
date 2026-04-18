@@ -112,13 +112,12 @@ window.posPromotionMethods = {
 
       const result = promo.calculated_result;
       if (result?.discount_amount) {
-        const amount =
-          Math.round(parseFloat(result.discount_amount) / 100) * 100;
-        total += amount;
+        total += parseFloat(result.discount_amount);
       }
     }
 
-    return total;
+    // Làm tròn tổng 1 lần cuối, không làm tròn từng dòng
+    return Math.floor(total);
   },
 
   /**
@@ -145,7 +144,7 @@ window.posPromotionMethods = {
     formData.append("action", "tgs_pos_check_promotions");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("cart_items", JSON.stringify(tab.cart));
-    formData.append("cart_total", this.getTotalWithTax()); // dùng tổng sau giảm giá để preview điểm khớp với earn thực tế
+    formData.append("cart_total", this.getTotalPrice()); // dùng tổng GỐC (trước giảm giá) để tránh circular dependency
     formData.append("customer_id", this.selectedCustomer?.tgs_person_id || 0);
 
     try {
@@ -816,10 +815,31 @@ window.posPromotionMethods = {
   },
 
   getReceiptGiftProducts() {
-    if (this.lastOrderGiftProducts && this.lastOrderGiftProducts.length > 0) {
-      return this.lastOrderGiftProducts;
+    const gifts = (this.lastOrderGiftProducts && this.lastOrderGiftProducts.length > 0)
+      ? this.lastOrderGiftProducts
+      : this.getGiftProducts();
+
+    // Merge HSD children by parentProductId for cleaner receipt display
+    const mergedGifts = [];
+    const parentMap = new Map();
+
+    for (const gift of gifts) {
+      if (gift.hsdSelected && gift.parentProductId) {
+        const parentId = gift.parentProductId;
+        if (parentMap.has(parentId)) {
+          parentMap.get(parentId).quantity += gift.quantity;
+        } else {
+          const cleanName = (gift.productName || '').replace(/\s*\(HSD:.*?\)\s*/g, '').trim();
+          const merged = { ...gift, productName: cleanName };
+          parentMap.set(parentId, merged);
+          mergedGifts.push(merged);
+        }
+      } else {
+        mergedGifts.push(gift);
+      }
     }
-    return this.getGiftProducts();
+
+    return mergedGifts;
   },
 
   // === POINTS REDEMPTION ===

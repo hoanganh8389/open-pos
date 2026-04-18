@@ -667,6 +667,8 @@ window.posCartMethods = {
         lotDetails: lotDetail ? [lotDetail] : [],
         stockQty: product.stockQty ?? product.stock_qty ?? 0,
         isTracking: product.isTracking || false,
+        is_hsd_child: product.is_hsd_child || false,
+        parentProductId: product.parentProductId || null,
       });
 
       if (this.isMobile && !this.mobileCartExpanded) {

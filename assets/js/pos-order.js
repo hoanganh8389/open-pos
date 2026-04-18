@@ -427,7 +427,44 @@ window.posOrderMethods = {
   },
 
   getDisplayReceiptItems() {
-    return this.getDisplayCartItems(this.getReceiptItems());
+    const items = this.getDisplayCartItems(this.getReceiptItems());
+
+    // Merge HSD children by parentProductId for cleaner receipt display
+    const mergedItems = [];
+    const parentMap = new Map();
+
+    for (const item of items) {
+      const isHsdChild = item.is_hsd_child || item.sourceItems?.some(si => si.is_hsd_child);
+      const parentId = item.parentProductId || item.sourceItems?.[0]?.parentProductId;
+
+      // Fallback: detect HSD child by name pattern "(HSD: ...)"
+      const nameHasHsd = /\(HSD:\s*[\d\/]+\)/.test(item.name || '');
+
+      if ((isHsdChild && parentId) || nameHasHsd) {
+        const groupKey = parentId || (item.name || '').replace(/\s*\(HSD:.*?\)\s*/g, '').trim();
+        if (parentMap.has(groupKey)) {
+          const existing = parentMap.get(groupKey);
+          existing.qty += item.qty;
+          existing.lotDetails = (existing.lotDetails || []).concat(item.lotDetails || []);
+          existing.lotBarcodes = (existing.lotBarcodes || []).concat(item.lotBarcodes || []);
+          existing.sourceItems = (existing.sourceItems || []).concat(item.sourceItems || []);
+        } else {
+          const cleanName = (item.name || '').replace(/\s*\(HSD:.*?\)\s*/g, '').trim();
+          const merged = {
+            ...item,
+            name: cleanName,
+            isTracking: false,
+            displayKey: `receipt_hsd_${groupKey}`,
+          };
+          parentMap.set(groupKey, merged);
+          mergedItems.push(merged);
+        }
+      } else {
+        mergedItems.push(item);
+      }
+    }
+
+    return mergedItems;
   },
 
   getReceiptCustomer() {
