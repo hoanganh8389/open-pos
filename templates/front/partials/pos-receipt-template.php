@@ -15,7 +15,7 @@ if (!defined('ABSPATH'))
     <!-- 1. Logo -->
     <div class="text-center mb-2">
         <img :src="storeLogo || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>'" alt="Logo"
-            class="mx-auto h-12 mb-2" onerror="this.style.display='none'" style="object-fit" />
+            class="mx-auto h-12 mb-2" onerror="this.style.display='none'" style="object-fit: contain" />
     </div>
 
     <!-- 2. Store Name -->

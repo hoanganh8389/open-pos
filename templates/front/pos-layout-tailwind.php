@@ -103,6 +103,7 @@ if (
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-cart.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-promotion.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-template.js'); ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>

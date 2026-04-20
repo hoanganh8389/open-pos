@@ -236,6 +236,25 @@ window.posOrderMethods = {
   },
 
   async printReceipt() {
+    const receiptTitle =
+      this.receiptNo || this.lastOrderInfo?.sale_code || "Hóa đơn";
+    const printHelper =
+      window.TGSReceiptTemplate &&
+      typeof window.TGSReceiptTemplate.printHtmlContent === "function"
+        ? window.TGSReceiptTemplate
+        : null;
+    const printWindow = printHelper
+      ? printHelper.openPrintWindow(receiptTitle)
+      : window.open("", "_blank", "width=420,height=900");
+
+    if (!printWindow) {
+      this.showToast(
+        "error",
+        "Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.",
+      );
+      return;
+    }
+
     this.isReceiptLoading = true;
 
     try {
@@ -246,6 +265,9 @@ window.posOrderMethods = {
 
         if (!saveResult?.success) {
           this.isReceiptLoading = false;
+          if (!printWindow.closed) {
+            printWindow.close();
+          }
           this.showToast("error", saveResult?.message || "Lưu đơn thất bại");
           return;
         }
@@ -265,6 +287,10 @@ window.posOrderMethods = {
             cash: this.cash,
             change: this.change,
             paymentMethod: this.paymentMethod,
+            isSplitPayment: this.isSplitPayment || false,
+            splitPayments: this.isSplitPayment
+              ? JSON.parse(JSON.stringify(this.splitPayments))
+              : [],
           };
           this.clearCart();
           this.clearCustomer();
@@ -272,15 +298,40 @@ window.posOrderMethods = {
       }
 
       const receiptContent = document.getElementById("receipt-content");
-      const printArea = document.getElementById("print-area");
-      const titleBefore = document.title;
+      if (!receiptContent) {
+        if (!printWindow.closed) {
+          printWindow.close();
+        }
+        this.showToast("error", "Không tìm thấy nội dung hóa đơn để in");
+        return;
+      }
 
-      if (receiptContent && printArea) {
-        printArea.innerHTML = receiptContent.innerHTML;
-        document.title = this.receiptNo;
-        window.print();
-        printArea.innerHTML = "";
-        document.title = titleBefore;
+      const receiptHtml = receiptContent.outerHTML;
+
+      if (printHelper) {
+        const didPrint = await printHelper.printHtmlContent(receiptHtml, {
+          title: this.receiptNo || receiptTitle,
+          printWindow,
+        });
+
+        if (!didPrint) {
+          this.showToast("error", "Không thể mở cửa sổ in hóa đơn");
+          return;
+        }
+      } else {
+        printWindow.document.open();
+        printWindow.document.write(`
+          <!DOCTYPE html>
+          <html>
+          <head>
+            <meta charset="utf-8">
+            <title>${receiptTitle}</title>
+          </head>
+          <body>${receiptHtml}</body>
+          </html>
+        `);
+        printWindow.document.close();
+        printWindow.print();
       }
 
       this.showToast(

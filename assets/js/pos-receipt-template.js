@@ -51,6 +51,15 @@ window.TGSReceiptTemplate = {
     return `${"*".repeat(normalized.length - 4)}${normalized.slice(-4)}`;
   },
 
+  escapeHtml: function (value) {
+    return String(value ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  },
+
   getPaymentMethodText: function (method, label) {
     if (label) return String(label).toUpperCase();
 
@@ -688,74 +697,332 @@ window.TGSReceiptTemplate = {
    */
   getPrintStyles: function () {
     return `
-            * { margin: 0; padding: 0; box-sizing: border-box; }
-            body { 
-                padding: 15px; 
-                font-size: 12px;
-                max-width: 80mm;
-                margin: 0 auto;
+            * {
+                box-sizing: border-box;
+                -webkit-print-color-adjust: exact;
+                print-color-adjust: exact;
             }
-            .p-4 { padding: 16px; }
-            .text-sm { font-size: 11px; }
-            
-            /* Text alignment & styling */
-            .text-center { text-align: center; }
-            .text-right { text-align: right; }
-            .text-left { text-align: left; }
-            .font-bold { font-weight: bold; }
-            .font-medium { font-weight: 500; }
-            .text-base { font-size: 14px; }
-            .text-xs { font-size: 10px; }
-            .text-gray-600, .text-gray-500 { color: #666; }
-            .text-gray-400 { color: #999; }
-            .uppercase { text-transform: uppercase; }
-            
-            /* Spacing */
-            .mb-0 { margin-bottom: 0; }
-            .mb-1 { margin-bottom: 4px; }
-            .mb-2 { margin-bottom: 8px; }
-            .mb-3 { margin-bottom: 12px; }
-            .my-1 { margin-top: 4px; margin-bottom: 4px; }
-            .my-2 { margin-top: 8px; margin-bottom: 8px; }
-            .mt-1 { margin-top: 4px; }
-            .ml-1 { margin-left: 4px; }
-            .ml-4 { margin-left: 16px; }
-            .pl-2 { padding-left: 8px; }
-            
-            /* Flexbox - CRITICAL for layout */
-            .flex { 
-                display: flex !important; 
+
+            @page {
+                size: 80mm auto;
+                margin: 0;
+            }
+
+            html,
+            body {
+                margin: 0 !important;
+                padding: 0 !important;
+                width: 80mm !important;
+                max-width: 80mm !important;
+                background: #fff !important;
+            }
+
+            body {
+                color: #111827;
+                font-size: 12px;
+                font-family: "Courier New", "Liberation Mono", monospace;
+                overflow: visible !important;
+            }
+
+            body > * {
                 width: 100%;
             }
-            .justify-between { 
-                justify-content: space-between !important; 
+
+            .receipt-print-root,
+            #receipt-content {
+                width: 80mm !important;
+                max-width: 80mm !important;
+                margin: 0 auto !important;
+                padding: 10px 8px !important;
+                background: #fff !important;
+                line-height: 1.35;
+                overflow: visible !important;
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
             }
-            .w-1\\/3 { 
-                width: 33.333% !important; 
-                flex: 0 0 33.333%;
+
+            p,
+            h1,
+            h2,
+            h3,
+            h4,
+            h5,
+            h6 {
+                margin: 0;
+            }
+
+            .font-mono {
+                font-family: "Courier New", "Liberation Mono", monospace !important;
+            }
+
+            .p-2 { padding: 8px !important; }
+            .p-4 { padding: 16px !important; }
+            .p-6 { padding: 24px !important; }
+            .text-xs { font-size: 10px !important; }
+            .text-sm { font-size: 12px !important; }
+            .text-base { font-size: 14px !important; }
+            .text-lg { font-size: 16px !important; }
+            .text-xl { font-size: 18px !important; }
+
+            .text-center { text-align: center !important; }
+            .text-right { text-align: right !important; }
+            .text-left { text-align: left !important; }
+            .font-bold { font-weight: 700 !important; }
+            .font-medium { font-weight: 500 !important; }
+            .uppercase { text-transform: uppercase !important; }
+            .leading-tight { line-height: 1.25 !important; }
+
+            .text-gray-600,
+            .text-gray-500,
+            .text-gray-400,
+            .text-orange-700,
+            .text-orange-600,
+            .text-yellow-700,
+            .text-yellow-600,
+            .text-emerald-700,
+            .text-emerald-600,
+            .text-cyan-700,
+            .text-cyan-600 {
+                color: #111827 !important;
+            }
+
+            .mb-0 { margin-bottom: 0 !important; }
+            .mb-1 { margin-bottom: 4px !important; }
+            .mb-2 { margin-bottom: 8px !important; }
+            .mb-3 { margin-bottom: 12px !important; }
+            .my-1 { margin-top: 4px !important; margin-bottom: 4px !important; }
+            .my-2 { margin-top: 8px !important; margin-bottom: 8px !important; }
+            .mt-1 { margin-top: 4px !important; }
+            .ml-1 { margin-left: 4px !important; }
+            .ml-4 { margin-left: 16px !important; }
+            .pl-2 { padding-left: 8px !important; }
+
+            .flex {
+                display: flex !important;
+                width: 100%;
+            }
+            .items-center { align-items: center !important; }
+            .justify-start { justify-content: flex-start !important; }
+            .justify-between { justify-content: space-between !important; }
+            .gap-2 { gap: 8px !important; }
+            .gap-3 { gap: 12px !important; }
+            .w-1\\/3 {
+                width: 33.333333% !important;
+                flex: 0 0 33.333333% !important;
                 display: inline-block;
             }
-            
-            /* Space between items */
-            .space-y-2 > * + * { margin-top: 8px; }
 
-            /* Borders */
-            hr { border: none; border-top: 1px dashed #ccc; margin: 8px 0; }
-            .border-l { border-left: 1px solid #ddd; }
-            
-            /* Images */
-            img { max-width: 100px; height: auto; display: block; margin: 0 auto; }
-            .h-12 { height: 48px; }
-            .mx-auto { margin-left: auto; margin-right: auto; }
-            
-            /* Typography */
-            .leading-tight { line-height: 1.25; }
-            
+            .space-y-2 > * + * { margin-top: 8px !important; }
+
+            hr {
+                border: none;
+                border-top: 1px dashed #9ca3af;
+                margin: 8px 0;
+            }
+            hr.border-double {
+                border-top-style: solid;
+            }
+
+            .border {
+                border: 1px dashed #9ca3af !important;
+            }
+            .border-l {
+                border-left: 1px solid #9ca3af !important;
+            }
+            .border-dashed,
+            .border-double,
+            .border-orange-400,
+            .border-yellow-400,
+            .border-emerald-400,
+            .border-cyan-400,
+            .border-gray-300,
+            .border-gray-400,
+            .border-gray-600 {
+                border-color: #9ca3af !important;
+            }
+
+            .rounded {
+                border-radius: 6px !important;
+            }
+
+            .bg-orange-50,
+            .bg-yellow-50,
+            .bg-emerald-50,
+            .bg-cyan-50 {
+                background: #fff !important;
+            }
+
+            img {
+                display: block;
+                margin: 0 auto;
+                width: auto;
+                max-width: 104px;
+                max-height: 48px;
+                height: auto;
+                object-fit: contain;
+                page-break-inside: avoid;
+                break-inside: avoid;
+            }
+            .h-12 { height: 48px !important; }
+            .mx-auto { margin-left: auto !important; margin-right: auto !important; }
+
             @media print {
-                body { padding: 0; }
-                .flex { display: flex !important; }
-                .w-1\\/3 { width: 33.333% !important; }
+                html,
+                body {
+                    width: 80mm !important;
+                    max-width: 80mm !important;
+                }
+
+                .receipt-print-root,
+                #receipt-content {
+                    min-height: auto !important;
+                }
             }
         `;
+  },
+
+  openPrintWindow: function (title = "Hóa đơn") {
+    const printWindow = window.open("", "_blank", "width=420,height=900");
+    if (!printWindow) {
+      return null;
+    }
+
+    const safeTitle = this.escapeHtml(title);
+    printWindow.document.open();
+    printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>${safeTitle}</title>
+            </head>
+            <body style="font-family: Arial, sans-serif; padding: 16px;">Đang chuẩn bị hóa đơn...</body>
+            </html>
+        `);
+    printWindow.document.close();
+
+    return printWindow;
+  },
+
+  renderPrintWindow: function (printWindow, content, options = {}) {
+    if (!printWindow || printWindow.closed) {
+      return;
+    }
+
+    const safeTitle = this.escapeHtml(options.title || "Hóa đơn");
+    printWindow.document.open();
+    printWindow.document.write(`
+            <!DOCTYPE html>
+            <html>
+            <head>
+                <meta charset="utf-8">
+                <meta name="viewport" content="width=device-width, initial-scale=1.0">
+                <title>${safeTitle}</title>
+                <style>
+                    ${this.getPrintStyles()}
+                </style>
+            </head>
+            <body>
+                <div class="receipt-print-root">${content}</div>
+            </body>
+            </html>
+        `);
+    printWindow.document.close();
+  },
+
+  waitForPrintWindowReady: function (printWindow) {
+    return new Promise((resolve) => {
+      if (!printWindow || printWindow.closed) {
+        resolve();
+        return;
+      }
+
+      const settle = () => {
+        if (typeof printWindow.requestAnimationFrame === "function") {
+          printWindow.requestAnimationFrame(() => {
+            printWindow.requestAnimationFrame(resolve);
+          });
+          return;
+        }
+
+        setTimeout(resolve, 120);
+      };
+
+      const onReady = () => {
+        const images = Array.from(printWindow.document.images || []);
+
+        if (!images.length) {
+          settle();
+          return;
+        }
+
+        let remaining = images.length;
+        let finished = false;
+
+        const finish = () => {
+          if (finished) {
+            return;
+          }
+
+          finished = true;
+          settle();
+        };
+
+        const timeoutId = setTimeout(finish, 1800);
+        const markDone = () => {
+          remaining -= 1;
+          if (remaining <= 0) {
+            clearTimeout(timeoutId);
+            finish();
+          }
+        };
+
+        images.forEach((image) => {
+          image.setAttribute("loading", "eager");
+          image.setAttribute("decoding", "sync");
+
+          if (image.complete) {
+            markDone();
+            return;
+          }
+
+          image.addEventListener("load", markDone, { once: true });
+          image.addEventListener("error", markDone, { once: true });
+        });
+      };
+
+      if (printWindow.document.readyState === "complete") {
+        onReady();
+        return;
+      }
+
+      printWindow.addEventListener("load", onReady, { once: true });
+    });
+  },
+
+  printHtmlContent: async function (content, options = {}) {
+    const printWindow = options.printWindow || this.openPrintWindow(options.title);
+    if (!printWindow) {
+      return false;
+    }
+
+    this.renderPrintWindow(printWindow, content, options);
+    await this.waitForPrintWindowReady(printWindow);
+
+    if (options.closeAfterPrint !== false) {
+      printWindow.onafterprint = function () {
+        if (!printWindow.closed) {
+          printWindow.close();
+        }
+      };
+    }
+
+    if (typeof printWindow.focus === "function") {
+      printWindow.focus();
+    }
+
+    printWindow.print();
+    return true;
   },
 };

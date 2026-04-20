@@ -951,24 +951,32 @@ tgs_pos_layout_header('POS Orders', 'orders');
         };
 
         const printContent = renderReceiptContent(detail);
+        if (window.TGSReceiptTemplate && typeof window.TGSReceiptTemplate.printHtmlContent === 'function') {
+            window.TGSReceiptTemplate.printHtmlContent(printContent, {
+                title: detail.code || 'Hóa đơn'
+            }).then((didPrint) => {
+                if (!didPrint) {
+                    alert('Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.');
+                }
+            });
+            return;
+        }
+
         const printWindow = window.open('', '_blank', 'width=400,height=600');
-        const printStyles = (window.TGSReceiptTemplate && typeof window.TGSReceiptTemplate.getPrintStyles === 'function') ?
-            window.TGSReceiptTemplate.getPrintStyles() :
-            '';
+        if (!printWindow) {
+            alert('Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.');
+            return;
+        }
+
         printWindow.document.write(`
                 <!DOCTYPE html>
                 <html>
                 <head>
+                    <meta charset="utf-8">
                     <title>${detail.code || 'Hóa đơn'}</title>
-                    <link href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>" rel="stylesheet">
-                    <style>
-                        ${printStyles}
-                    </style>
                 </head>
                 <body>
-                    <div id="order-detail-body">
-                        ${printContent}
-                    </div>
+                    ${printContent}
                 </body>
                 </html>
             `);

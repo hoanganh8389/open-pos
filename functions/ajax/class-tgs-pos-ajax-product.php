@@ -108,7 +108,8 @@ class TGS_POS_Ajax_Product
         ));
 
         if (!$lot) {
-            // Fallback: tìm sản phẩm con HSD theo special_barcode hoặc SKU
+            // Fallback: tìm sản phẩm con HSD theo special_barcode hoặc SKU (KHÔNG tìm theo barcode_main,
+            // vì barcode_main có thể trùng với barcode NSX của cha — khi đó cần mở modal chọn HSD)
             $child_product = $wpdb->get_row($wpdb->prepare(
                 "SELECT local_product_name_id, local_product_name, local_product_sku,
                         local_product_barcode_main, local_product_is_tracking,
@@ -119,13 +120,11 @@ class TGS_POS_Ajax_Product
                         local_product_special_barcode
                  FROM $product_table
                  WHERE (local_product_special_barcode = %s
-                        OR local_product_sku = %s
-                        OR local_product_barcode_main = %s)
+                        OR local_product_sku = %s)
                  AND local_product_parent_sku IS NOT NULL
                  AND local_product_parent_sku != ''
                  AND is_deleted = 0
                  LIMIT 1",
-                $barcode,
                 $barcode,
                 $barcode
             ));
