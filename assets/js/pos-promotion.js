@@ -122,8 +122,16 @@ window.posPromotionMethods = {
 
   /**
    * Kiểm tra các promotion áp dụng được cho cart hiện tại
+   * Debounce 200ms để gộp nhiều thay đổi liên tiếp (ví dụ: thêm nhiều HSD child cùng lúc)
    */
-  async checkPromotions() {
+  checkPromotions() {
+    clearTimeout(this._checkPromotionsTimer);
+    this._checkPromotionsTimer = setTimeout(() => {
+      this._doCheckPromotions();
+    }, 200);
+  },
+
+  async _doCheckPromotions() {
     const tab = this.getCurrentTab();
     const tabId = tab?.id ?? this.activeTabId;
 
@@ -137,6 +145,12 @@ window.posPromotionMethods = {
       }
       return;
     }
+
+    // Hủy request cũ nếu còn đang chạy
+    if (this._checkPromotionsAbort) {
+      this._checkPromotionsAbort.abort();
+    }
+    this._checkPromotionsAbort = new AbortController();
 
     this.isCheckingPromotions = true;
 
@@ -153,6 +167,7 @@ window.posPromotionMethods = {
         {
           method: "POST",
           body: formData,
+          signal: this._checkPromotionsAbort.signal,
         },
       );
       const data = await response.json();
@@ -195,6 +210,7 @@ window.posPromotionMethods = {
         this.syncPromotionStateToTab(tab);
       }
     } catch (err) {
+      if (err.name === 'AbortError') return; // Request bị hủy do có request mới hơn
     } finally {
       this.isCheckingPromotions = false;
       if (typeof this.queueCartStateSave === "function") {
