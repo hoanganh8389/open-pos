@@ -246,6 +246,9 @@ window.posBarcodeMethods = {
             hsd_display: p.hsd_display,
             stock_qty: p.stock_qty || 0,
             stockQty: p.stock_qty || 0,
+            parentProductId: p.parent_product_id || null,
+            is_under_24m: p.is_under_24m ?? 0,
+            isUnder24m: p.is_under_24m == 1 || p.isUnder24m || false,
           };
           const dummyBarcode = `NO_TRACK_${p.tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
           this.addToCartWithLot(childProduct, dummyBarcode);
@@ -292,6 +295,9 @@ window.posBarcodeMethods = {
           stock_qty: p.stock_qty || 1,
           lot_barcode: p.lot_barcode,
           sku: p.sku || "",
+          parentProductId: p.parent_product_id || null,
+          is_under_24m: p.is_under_24m ?? 0,
+          isUnder24m: p.is_under_24m == 1 || p.isUnder24m || false,
         };
 
         const lotDetail = this.buildLotDetail(

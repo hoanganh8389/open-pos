@@ -830,16 +830,83 @@ window.posPromotionMethods = {
     this.syncPromotionStateToTab();
   },
 
+  // ===== Compliance live cart helpers (gợi ý cashier) =====
+
+  /**
+   * Cart hiện tại có sản phẩm sữa 0-24 tháng nào không?
+   */
+  cartHasUnder24mProduct() {
+    const tab = this.getCurrentTab();
+    if (!tab || !Array.isArray(tab.cart)) return false;
+    return tab.cart.some(
+      (item) =>
+        item &&
+        (item.isUnder24m === true ||
+          item.isUnder24m === 1 ||
+          item.isUnder24m === "1" ||
+          item.is_under_24m === true ||
+          item.is_under_24m === 1 ||
+          item.is_under_24m === "1"),
+    );
+  },
+
+  /**
+   * Số CTKM live đang được flag involves_under_24m → sẽ ẩn khỏi bill khách.
+   */
+  cartUnder24mPromotionCount() {
+    if (!Array.isArray(this.appliedPromotions)) return 0;
+    return this.appliedPromotions.filter(
+      (p) =>
+        p &&
+        p.type !== "loyalty_points" &&
+        (p.involves_under_24m === true ||
+          p.involves_under_24m === 1 ||
+          p.involves_under_24m === "1"),
+    ).length;
+  },
+
+  /**
+   * True khi cần hiện banner gợi ý compliance ở panel CTKM live.
+   */
+  shouldShowUnder24mComplianceHint() {
+    return (
+      this.cartHasUnder24mProduct() &&
+      this.cartUnder24mPromotionCount() > 0
+    );
+  },
+
   getReceiptGiftProducts() {
-    const gifts = (this.lastOrderGiftProducts && this.lastOrderGiftProducts.length > 0)
-      ? this.lastOrderGiftProducts
-      : this.getGiftProducts();
+    const gifts = this.getReceiptRawGiftProducts();
+
+    // Compliance: ở bản public (mặc định) chỉ ẩn các quà tặng phát sinh từ
+    // CTKM liên quan/tác động đến sản phẩm 0-24 tháng. Quà tặng từ CTKM
+    // không liên quan vẫn hiển thị bình thường.
+    let filteredGifts = gifts;
+    if (this.shouldUseReceiptComplianceMode() && !this.showInternalReceipt) {
+      const under24mSkus = this.getReceiptUnder24mSkus();
+      const promotionSource = this.getReceiptPromotionSource();
+      const blockedPromoIds = new Set();
+      promotionSource.forEach((promo) => {
+        if (this.isPromotionInvolvingUnder24m(promo, under24mSkus)) {
+          if (promo && promo.id !== undefined && promo.id !== null) {
+            blockedPromoIds.add(String(promo.id));
+          }
+        }
+      });
+      filteredGifts = gifts.filter((gift) => {
+        if (!gift) return false;
+        const promoId = gift.promoId !== undefined && gift.promoId !== null ? String(gift.promoId) : "";
+        // Nếu không xác định được promoId, ẩn để an toàn (compliance)
+        if (!promoId) return false;
+        return !blockedPromoIds.has(promoId);
+      });
+    }
 
     // Merge HSD children by parentProductId for cleaner receipt display
     const mergedGifts = [];
     const parentMap = new Map();
 
-    for (const gift of gifts) {
+    for (const gift of filteredGifts) {
       if (gift.hsdSelected && gift.parentProductId) {
         const parentId = gift.parentProductId;
         if (parentMap.has(parentId)) {

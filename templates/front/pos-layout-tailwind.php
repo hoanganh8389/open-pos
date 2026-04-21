@@ -592,6 +592,12 @@ if (
                                     </button>
                                     <button type="button"
                                         class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                        :class="isProductFilterActive('under_24m') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                        x-on:click="setProductFilter('under_24m')">
+                                        Sản phẩm 0-24 tháng
+                                    </button>
+                                    <button type="button"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
                                         :class="isProductFilterActive('all') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
                                         x-on:click="setProductFilter('all')">
                                         Tất cả sản phẩm
@@ -643,6 +649,7 @@ if (
                             </template>
                         </div>
                         <?php if (!wp_is_mobile()) { ?>
+                            <?php include __DIR__ . '/partials/pos-under24m-compliance-hint.php'; ?>
                             <div x-show="!isMobile && appliedPromotions.length > 0"
                                 x-transition:enter="pos-desktop-promo-float-enter"
                                 x-transition:enter-start="pos-desktop-promo-float-enter-start"
@@ -1399,6 +1406,7 @@ if (
                         </div> -->
 
                         <!-- Applied Promotions -->
+                        <?php include __DIR__ . '/partials/pos-under24m-compliance-hint.php'; ?>
                         <div x-show="appliedPromotions.length > 0" class="cart-content-section-inner p-2 mb-2">
                             <div class="rounded-lg border border-green-200 bg-green-50">
                                 <button type="button" class="w-full p-2 text-left"
@@ -2002,6 +2010,7 @@ if (
                 </div> -->
 
                 <!-- Applied Promotions -->
+                <?php include __DIR__ . '/partials/pos-under24m-compliance-hint.php'; ?>
                 <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0)" class="cart-content-section-inner p-2 mb-2">
                     <div class="rounded-lg border border-green-200 bg-green-50">
                         <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
@@ -2771,7 +2780,7 @@ if (
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
             <div x-ref="receiptModalScroller"
-                x-effect="if (showReceiptModal && !isReceiptLoading) { window.requestAnimationFrame(() => { window.requestAnimationFrame(() => { $el.scrollTop = $el.scrollHeight; }); }); }"
+                x-effect="if (showReceiptModal && !isReceiptLoading) { window.requestAnimationFrame(() => { window.requestAnimationFrame(() => { $el.scrollTop = 0; }); }); }"
                 class="flex-1 min-h-0 overflow-y-auto">
                 <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
             </div>

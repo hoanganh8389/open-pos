@@ -64,12 +64,39 @@ window.posCategoryMethods = {
     );
   },
 
+  isUnder24mProduct(product) {
+    return (
+      product?.is_under_24m === true ||
+      product?.is_under_24m === 1 ||
+      product?.is_under_24m === "1" ||
+      product?.isUnder24m === true ||
+      product?.isUnder24m === 1 ||
+      product?.isUnder24m === "1"
+    );
+  },
+
+  getFilteredProductsByMode(products) {
+    if (!Array.isArray(products)) {
+      return [];
+    }
+
+    if (this.productFilterMode === "strategic") {
+      return products.filter((product) => this.isTrackingProduct(product));
+    }
+
+    if (this.productFilterMode === "under_24m") {
+      return products.filter((product) => this.isUnder24mProduct(product));
+    }
+
+    return products;
+  },
+
   isProductFilterActive(mode) {
     return this.productFilterMode === mode;
   },
 
   setProductFilter(mode) {
-    const allowedModes = ["strategic", "all", "best_selling"];
+    const allowedModes = ["strategic", "under_24m", "all", "best_selling"];
     if (!allowedModes.includes(mode) || this.productFilterMode === mode) {
       return;
     }
@@ -88,7 +115,7 @@ window.posCategoryMethods = {
         ? this.productQuickResults
         : this.categoryProducts;
 
-    return Array.isArray(list) ? list : [];
+    return this.getFilteredProductsByMode(list);
   },
 
   getVisibleProducts() {
@@ -358,6 +385,12 @@ window.posCategoryMethods = {
       return categoryName
         ? `${categoryName} - Sản phẩm chiến lược`
         : "Sản phẩm chiến lược";
+    }
+
+    if (this.productFilterMode === "under_24m") {
+      return categoryName
+        ? `${categoryName} - Sản phẩm 0-24 tháng`
+        : "Sản phẩm 0-24 tháng";
     }
 
     return categoryName || "Tất cả sản phẩm";

@@ -102,6 +102,7 @@ window.posPaymentMethods = {
   confirmBankTransfer() {
     this.showQRModal = false;
     this.isPrintPending = true;
+    this.showInternalReceipt = false; // mặc định public (ẩn quà)
     this.showReceiptModal = true;
   },
 

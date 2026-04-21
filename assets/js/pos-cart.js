@@ -246,6 +246,8 @@ window.posCartMethods = {
         is_hsd_child: true,
         hsd: child.hsd,
         parentProductId: child.parent_product_id,
+        is_under_24m: child.is_under_24m ?? 0,
+        isUnder24m: child.is_under_24m == 1 || child.isUnder24m || false,
       };
 
       for (let i = 0; i < qty; i++) {
@@ -669,6 +671,7 @@ window.posCartMethods = {
         isTracking: product.isTracking || false,
         is_hsd_child: product.is_hsd_child || false,
         parentProductId: product.parentProductId || null,
+        isUnder24m: product.is_under_24m == 1 || product.isUnder24m || false,
       });
 
       if (this.isMobile && !this.mobileCartExpanded) {

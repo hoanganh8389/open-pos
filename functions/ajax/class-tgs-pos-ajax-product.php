@@ -87,7 +87,8 @@ class TGS_POS_Ajax_Product
                 COALESCE(psku.local_product_price, pid.local_product_price, 0) AS local_product_price,
                 COALESCE(psku.local_product_price_after_tax, pid.local_product_price_after_tax, COALESCE(psku.local_product_price, pid.local_product_price, 0)) AS local_product_price_after_tax,
                 COALESCE(psku.local_product_thumbnail, pid.local_product_thumbnail, '') AS local_product_thumbnail,
-                COALESCE(psku.local_product_tax, pid.local_product_tax, 0) AS local_product_tax
+                COALESCE(psku.local_product_tax, pid.local_product_tax, 0) AS local_product_tax,
+                COALESCE(psku.is_under_24m, pid.is_under_24m, 0) AS is_under_24m
              FROM $lot_table l
              LEFT JOIN $product_table psku
                 ON l.local_product_sku IS NOT NULL
@@ -117,7 +118,7 @@ class TGS_POS_Ajax_Product
                         local_product_thumbnail, local_product_tax,
                         local_product_quantity_no_tracking,
                         local_product_parent_sku, local_product_hsd,
-                        local_product_special_barcode
+                        local_product_special_barcode, is_under_24m
                  FROM $product_table
                  WHERE (local_product_special_barcode = %s
                         OR local_product_sku = %s)
@@ -130,6 +131,25 @@ class TGS_POS_Ajax_Product
             ));
 
             if ($child_product) {
+                $parent_product_id = 0;
+                $parent_is_under_24m = 0;
+
+                if (!empty($child_product->local_product_parent_sku)) {
+                    $parent_row = $wpdb->get_row($wpdb->prepare(
+                        "SELECT local_product_name_id, is_under_24m
+                         FROM $product_table
+                         WHERE local_product_sku = %s
+                         AND is_deleted = 0
+                         LIMIT 1",
+                        $child_product->local_product_parent_sku
+                    ));
+
+                    if ($parent_row) {
+                        $parent_product_id = intval($parent_row->local_product_name_id ?? 0);
+                        $parent_is_under_24m = intval($parent_row->is_under_24m ?? 0);
+                    }
+                }
+
                 $child_stock = intval($child_product->local_product_quantity_no_tracking ?? 0);
                 $image_url = !empty($child_product->local_product_thumbnail)
                     ? $child_product->local_product_thumbnail
@@ -153,12 +173,14 @@ class TGS_POS_Ajax_Product
                     'hsd' => $child_product->local_product_hsd,
                     'hsd_display' => $hsd_display,
                     'parent_sku' => $child_product->local_product_parent_sku,
+                    'parent_product_id' => $parent_product_id,
                     'special_barcode' => $child_product->local_product_special_barcode,
                     'price' => floatval($child_product->local_product_price_after_tax ?? $child_product->local_product_price ?? 0),
                     'price_before_tax' => floatval($child_product->local_product_price ?? 0),
                     'tax' => floatval($child_product->local_product_tax ?? 0),
                     'image' => $image_url,
                     'stock_qty' => $child_stock,
+                    'is_under_24m' => intval($child_product->is_under_24m ?? $parent_is_under_24m ?? 0),
                 ]);
             }
 
@@ -257,6 +279,7 @@ class TGS_POS_Ajax_Product
             'mfg_date' => $lot->mfg_date ? date('d/m/Y', strtotime($lot->mfg_date)) : null,
             'exp_date' => $lot->exp_date ? date('d/m/Y', strtotime($lot->exp_date)) : null,
             'days_remaining' => $days_remaining,
+            'is_under_24m' => intval($lot->is_under_24m ?? 0),
         ]);
     }
 
@@ -298,7 +321,8 @@ class TGS_POS_Ajax_Product
                 local_product_thumbnail,
                 local_product_status,
                 local_product_quantity_no_tracking,
-                local_product_tax
+                local_product_tax,
+                is_under_24m
              FROM $product_table
              WHERE (local_product_barcode_main LIKE %s 
                     OR local_product_name LIKE %s
@@ -380,6 +404,7 @@ class TGS_POS_Ajax_Product
                 'stock_qty' => intval($stock_qty),
                 'tgs_product_id' => intval($product->local_product_name_id),
                 'has_children_hsd' => $has_children_hsd,
+                'is_under_24m' => intval($product->is_under_24m ?? 0),
             ];
         }
 
@@ -415,7 +440,8 @@ class TGS_POS_Ajax_Product
                 local_product_is_tracking,
                 local_product_price,
                 local_product_thumbnail,
-                local_product_tax
+                local_product_tax,
+                is_under_24m
              FROM $product_table
              WHERE local_product_name_id = %d
              AND is_deleted = 0",
@@ -435,6 +461,7 @@ class TGS_POS_Ajax_Product
             'price' => floatval($product->local_product_price ?? 0),
             'tax' => floatval($product->local_product_tax ?? 0),
             'image' => !empty($product->local_product_thumbnail) ? $product->local_product_thumbnail : (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
+            'is_under_24m' => intval($product->is_under_24m ?? 0),
         ]);
     }
 
@@ -962,7 +989,8 @@ class TGS_POS_Ajax_Product
                     pn.local_product_is_tracking,
                     pn.local_product_thumbnail,
                     pn.local_product_tax,
-                    pn.local_product_category_path
+                    pn.local_product_category_path,
+                    pn.is_under_24m
                 FROM $ledger_table parent_l
                 LEFT JOIN $item_table li ON li.local_ledger_id = COALESCE(
                     (
@@ -1033,6 +1061,7 @@ class TGS_POS_Ajax_Product
                     'is_tracking' => intval($row['local_product_is_tracking'] ?? 0) === 1,
                     'image' => $row['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
                     'category_path' => $row['local_product_category_path'] ?? '',
+                    'is_under_24m' => intval($row['is_under_24m'] ?? 0),
                     'qty_sold' => 0,
                     'revenue' => 0,
                 ];
@@ -1089,7 +1118,7 @@ class TGS_POS_Ajax_Product
         $cat_id = intval($_POST['cat_id'] ?? 0); // Fallback cho tương thích ngược
         $product_filter = sanitize_key($_POST['product_filter'] ?? 'strategic');
 
-        if (!in_array($product_filter, ['strategic', 'all', 'best_selling'], true)) {
+        if (!in_array($product_filter, ['strategic', 'under_24m', 'all', 'best_selling'], true)) {
             $product_filter = 'strategic';
         }
 
@@ -1103,7 +1132,7 @@ class TGS_POS_Ajax_Product
         }
 
         $category_filter = self::build_category_filter_clause($category_path, $cat_id);
-        $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path
+        $sql = "SELECT local_product_name_id, local_product_name, local_product_price, local_product_price_after_tax, local_product_barcode_main, local_product_sku, local_product_is_tracking, local_product_thumbnail, local_product_tax, local_product_category_path, is_under_24m
                 FROM $product_table
                 WHERE (is_deleted = 0 OR is_deleted IS NULL)
                 AND (local_product_parent_sku IS NULL OR local_product_parent_sku = '')";
@@ -1111,6 +1140,10 @@ class TGS_POS_Ajax_Product
 
         if ($product_filter === 'strategic') {
             $sql .= ' AND local_product_is_tracking = 1';
+        }
+
+        if ($product_filter === 'under_24m') {
+            $sql .= ' AND is_under_24m = 1';
         }
 
         if ($category_filter['sql'] !== '1=1') {
@@ -1161,6 +1194,7 @@ class TGS_POS_Ajax_Product
                 'image' => $p['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
                 'category_path' => $p['local_product_category_path'] ?? '',
                 'has_children_hsd' => $has_children_hsd,
+                'is_under_24m' => intval($p['is_under_24m'] ?? 0),
             ];
         }
 
@@ -1189,7 +1223,7 @@ class TGS_POS_Ajax_Product
             "SELECT local_product_name_id, local_product_name, local_product_sku,
                     local_product_barcode_main, local_product_price,
                     local_product_price_after_tax, local_product_thumbnail,
-                    local_product_tax, local_product_is_tracking
+                    local_product_tax, local_product_is_tracking, is_under_24m
              FROM $product_table
              WHERE local_product_name_id = %d AND is_deleted = 0",
             $parent_product_id
@@ -1210,7 +1244,7 @@ class TGS_POS_Ajax_Product
                     local_product_price_after_tax, local_product_thumbnail,
                     local_product_tax, local_product_quantity_no_tracking,
                     local_product_hsd, local_product_special_barcode,
-                    local_product_special_barcode_url
+                    local_product_special_barcode_url, is_under_24m
              FROM $product_table
              WHERE local_product_parent_sku = %s
              AND is_deleted = 0
@@ -1272,6 +1306,7 @@ class TGS_POS_Ajax_Product
                 'is_hsd_child' => true,
                 'parent_product_id' => intval($parent->local_product_name_id),
                 'parent_sku' => $parent->local_product_sku,
+                'is_under_24m' => intval($child->is_under_24m ?? $parent->is_under_24m ?? 0),
             ];
         }
 
