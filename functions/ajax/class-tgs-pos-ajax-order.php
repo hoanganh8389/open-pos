@@ -97,28 +97,6 @@ class TGS_POS_Ajax_Order
         $gift_products = json_decode(stripslashes($_POST['gift_products'] ?? '[]'), true);
         $gift_product_lots = json_decode(stripslashes($_POST['gift_product_lots'] ?? '{}'), true);
 
-        $raw_cart_items = is_array($items) ? array_values($items) : [];
-        $under_24m_skus = self::get_under_24m_skus_from_cart_items($raw_cart_items);
-        $has_under_24m = !empty($under_24m_skus);
-        $applied_promotions = self::annotate_promotions_with_under_24m($applied_promotions, $under_24m_skus);
-        $has_receipt_promotions = false;
-        if (is_array($applied_promotions)) {
-            foreach ($applied_promotions as $promo) {
-                if (!is_array($promo)) {
-                    continue;
-                }
-
-                if (($promo['type'] ?? '') === 'loyalty_points') {
-                    continue;
-                }
-
-                if (!empty($promo['name']) || !empty($promo['id'])) {
-                    $has_receipt_promotions = true;
-                    break;
-                }
-            }
-        }
-
         // Points redemption data
         $points_used = intval($_POST['points_used'] ?? 0);
         $selected_rewards = json_decode(stripslashes($_POST['selected_rewards'] ?? '[]'), true);
@@ -326,6 +304,13 @@ class TGS_POS_Ajax_Order
 
         $payment_snapshot = self::get_payment_snapshot_from_meta($payment_meta_updates, $payment_plan['payment_method']);
 
+        // Hook cho plugin tgs_einvoice (HĐĐT) lắng nghe — KHÔNG tự phát hành, chỉ ghi audit.
+        // Nhân viên sẽ chủ động bấm "Xuất HĐĐT" trên modal receipt để mở dialog HĐĐT.
+        do_action('tgs_pos_order_committed', $sale_ledger_id, $sale_code_res, $payload, [
+            'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
+            'gift_products'      => is_array($gift_products) ? array_values($gift_products) : [],
+        ]);
+
         $response_data = [
             'order_id' => $sale_ledger_id,
             'sale_code' => $sale_code_res,
@@ -335,9 +320,6 @@ class TGS_POS_Ajax_Order
             'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
             'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
             'gift_products' => is_array($gift_products) ? array_values($gift_products) : [],
-            'receipt_compliance_required' => $has_under_24m && $has_receipt_promotions,
-            'receipt_has_under_24m' => $has_under_24m,
-            'receipt_under_24m_skus' => array_values(array_keys($under_24m_skus)),
             'selected_rewards' => is_array($selected_rewards) ? array_values($selected_rewards) : [],
             'points_used' => $points_used,
             'issued_vouchers' => [],
@@ -476,252 +458,9 @@ class TGS_POS_Ajax_Order
             'loyalty_warnings' => $response_data['loyalty_warnings'] ?? [],
         ]));
 
-        // =========================================================================
-        // COMPLIANCE — Bill "public" (cho khách) KHÔNG đề cập hàng tặng / CTKM
-        // tặng quà. Tuân thủ luật quảng cáo sữa cho trẻ 0–24 tháng.
-        //
-        // Thiết kế: KHÔNG nhân đôi dòng trong local_ledger (sẽ làm sai tồn kho,
-        // doanh thu, danh sách đơn ở mọi báo cáo). Thay vào đó lưu snapshot
-        // "public" vào local_ledger_meta. POS đọc meta khi cần in/hiển thị
-        // bản hiển thị cho khách; bản đầy đủ vẫn là dòng local_ledger gốc.
-        // =========================================================================
-        $public_snapshot = self::build_public_bill_snapshot(
-            $sale_ledger_id,
-            $applied_promotions,
-            $gift_products,
-            $raw_cart_items
-        );
-        if (!empty($public_snapshot)) {
-            self::merge_order_meta($sale_ledger_id, [
-                'public_bill_snapshot' => $public_snapshot,
-            ]);
-            $response_data['public_bill_snapshot'] = $public_snapshot;
-        }
-
         wp_send_json_success($response_data);
     }
 
-    /**
-     * Build "public bill" snapshot — phiên bản hóa đơn KHÔNG có hàng tặng,
-     * KHÔNG nhắc CTKM tặng quà. Dùng để in/hiển thị cho khách hàng.
-     *
-     * Lưu vào local_ledger_meta (KHÔNG tạo dòng local_ledger thứ hai) để
-     * không làm sai mọi query SUM doanh thu / tồn kho / báo cáo.
-     *
-     * @param int   $sale_ledger_id     ID local_ledger gốc (đầy đủ)
-     * @param array $applied_promotions CTKM đã áp
-     * @param array $gift_products      Quà tặng (rỗng → trả [])
-     * @return array Snapshot hoặc [] nếu đơn không có quà tặng
-     */
-    private static function build_public_bill_snapshot($sale_ledger_id, $applied_promotions, $gift_products, $cart_items = [])
-    {
-        $sale_ledger_id = intval($sale_ledger_id);
-        if ($sale_ledger_id <= 0) {
-            return [];
-        }
-
-        $under_24m_skus = self::get_under_24m_skus_from_cart_items($cart_items);
-
-        $has_gifts = !empty($gift_products) && is_array($gift_products);
-        $has_under_24m = !empty($under_24m_skus);
-
-        if (!$has_gifts && !$has_under_24m) {
-            return [];
-        }
-
-        // Lọc bỏ CHỈ những CTKM liên quan/tác động đến SP < 24 tháng.
-        // CTKM khác (ví dụ "GIẢM 10% TOÀN SHOP", "Mua Nestle PreNan tặng khăn giấy")
-        // vẫn hiển thị bình thường để minh bạch với khách.
-        $public_promotions = [];
-        if (is_array($applied_promotions)) {
-            // Annotate trước (để chắc chắn có cờ involves_under_24m theo logic mới
-            // bao gồm cả gift product / gift_options).
-            $annotated = self::annotate_promotions_with_under_24m($applied_promotions, $under_24m_skus);
-            foreach ($annotated as $promo) {
-                if (!is_array($promo)) {
-                    continue;
-                }
-                if (!empty($promo['involves_under_24m'])) {
-                    continue; // ẩn khỏi bản công khai
-                }
-                $public_promotions[] = $promo;
-            }
-        }
-
-        return [
-            'view_type'           => 'public',
-            'parent_ledger_id'    => $sale_ledger_id,
-            'hide_item_gift_type' => 1,             // ẩn local_ledger_item có gift_type=1
-            'applied_promotions'  => $public_promotions,
-            'note'                => 'Bill hiển thị cho khách - không có hàng tặng (compliance sữa 0-24 tháng).',
-            'created_at'          => current_time('mysql'),
-        ];
-    }
-
-    private static function get_under_24m_skus_from_cart_items($cart_items = [])
-    {
-        global $wpdb;
-
-        $under_24m_skus = [];
-        $product_ids = [];
-
-        if (!is_array($cart_items)) {
-            return $under_24m_skus;
-        }
-
-        foreach ($cart_items as $item) {
-            if (!is_array($item)) {
-                continue;
-            }
-
-            $product_id = intval($item['tgsProductId'] ?? $item['tgs_product_id'] ?? $item['productId'] ?? $item['product_id'] ?? 0);
-            if ($product_id > 0) {
-                $product_ids[$product_id] = $product_id;
-            }
-
-            $parent_product_id = intval($item['parentProductId'] ?? $item['parent_product_id'] ?? 0);
-            if ($parent_product_id > 0) {
-                $product_ids[$parent_product_id] = $parent_product_id;
-            }
-
-            $sku = trim((string) ($item['sku'] ?? $item['product_sku'] ?? $item['local_product_sku'] ?? ''));
-            $is_under_24m = !empty($item['isUnder24m']) || !empty($item['is_under_24m']);
-            if ($is_under_24m && $sku !== '') {
-                $under_24m_skus[$sku] = true;
-            }
-        }
-
-        if (empty($product_ids)) {
-            return $under_24m_skus;
-        }
-
-        $product_table = $wpdb->prefix . 'local_product_name';
-        if ($wpdb->get_var("SHOW TABLES LIKE '$product_table'") !== $product_table) {
-            return $under_24m_skus;
-        }
-
-        $product_ids = array_values($product_ids);
-        $id_placeholders = implode(',', array_fill(0, count($product_ids), '%d'));
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT local_product_sku FROM $product_table WHERE local_product_name_id IN ($id_placeholders) AND is_under_24m = 1 AND is_deleted = 0",
-            ...$product_ids
-        ));
-
-        foreach ($rows as $row) {
-            if (!empty($row->local_product_sku)) {
-                $under_24m_skus[$row->local_product_sku] = true;
-            }
-        }
-
-        return $under_24m_skus;
-    }
-
-    private static function annotate_promotions_with_under_24m($applied_promotions, $under_24m_skus = [])
-    {
-        if (!is_array($applied_promotions)) {
-            return [];
-        }
-
-        if (empty($under_24m_skus)) {
-            return $applied_promotions;
-        }
-
-        // Pre-build set SKU under-24m (đã có) + lookup thêm các SKU under-24m
-        // bằng product_id (cho gift_product_id, free_product_id, gift_id...).
-        global $wpdb;
-        $product_table = $wpdb->prefix . 'local_product_name';
-        $under24m_pids_cache = [];
-        $resolve_pid_under24m = function ($pid) use (&$under24m_pids_cache, $wpdb, $product_table, &$under_24m_skus) {
-            $pid = intval($pid);
-            if ($pid <= 0) return false;
-            if (isset($under24m_pids_cache[$pid])) return $under24m_pids_cache[$pid];
-            $row = $wpdb->get_row($wpdb->prepare(
-                "SELECT local_product_sku, is_under_24m FROM $product_table WHERE local_product_name_id = %d AND is_deleted = 0",
-                $pid
-            ));
-            $is = $row && intval($row->is_under_24m) === 1;
-            $under24m_pids_cache[$pid] = $is;
-            if ($is && !empty($row->local_product_sku)) {
-                $under_24m_skus[$row->local_product_sku] = true;
-            }
-            return $is;
-        };
-
-        foreach ($applied_promotions as &$promo) {
-            if (!is_array($promo)) {
-                continue;
-            }
-
-            $calc = isset($promo['calculated_result']) && is_array($promo['calculated_result'])
-                ? $promo['calculated_result']
-                : [];
-
-            // 1) Trigger: SP mua kích hoạt CTKM
-            $buy_skus = $calc['buy_skus'] ?? [];
-            if (empty($buy_skus) && !empty($calc['buy_sku'])) {
-                $buy_skus = [$calc['buy_sku']];
-            }
-            $involves = false;
-            foreach ($buy_skus as $buy_sku) {
-                if (isset($under_24m_skus[trim((string) $buy_sku)])) {
-                    $involves = true;
-                    break;
-                }
-            }
-
-            // 2) Quà tặng: nếu gift chính là SP < 24m
-            if (!$involves) {
-                $gift_pid_candidates = [
-                    $calc['free_product_id'] ?? 0,
-                    $calc['gift_product_id'] ?? 0,
-                    $calc['gift_id'] ?? 0,
-                ];
-                foreach ($gift_pid_candidates as $gpid) {
-                    if ($resolve_pid_under24m($gpid)) {
-                        $involves = true;
-                        break;
-                    }
-                }
-            }
-
-            // 3) gift_options (buy_x_get_y nhiều lựa chọn): bất kỳ option nào là <24m
-            if (!$involves && !empty($calc['gift_options']) && is_array($calc['gift_options'])) {
-                foreach ($calc['gift_options'] as $opt) {
-                    if (!is_array($opt)) continue;
-                    $opt_sku = trim((string) ($opt['sku'] ?? ''));
-                    if ($opt_sku !== '' && isset($under_24m_skus[$opt_sku])) {
-                        $involves = true;
-                        break;
-                    }
-                    if ($resolve_pid_under24m($opt['product_id'] ?? 0)) {
-                        $involves = true;
-                        break;
-                    }
-                }
-            }
-
-            // 4) CTKM áp toàn đơn (không có buy_skus cụ thể) như "GIẢM 10% TOÀN SHOP",
-            // voucher %, threshold theo tổng tiền, flash sale toàn đơn... Khi cart có
-            // SP <24m thì các CTKM này CŨNG tác động đến SP <24m → phải ẩn theo luật.
-            // Loại trừ loyalty_points (tích điểm, không phải khuyến mãi quảng cáo).
-            if (!$involves) {
-                $promo_type = (string) ($promo['type'] ?? '');
-                $is_loyalty = in_array($promo_type, ['loyalty_points', 'loyalty_discount'], true);
-                $has_specific_buy = !empty($buy_skus);
-                $has_discount = floatval($calc['discount_amount'] ?? 0) > 0;
-                if (!$is_loyalty && !$has_specific_buy && $has_discount) {
-                    $involves = true;
-                }
-            }
-
-            if ($involves) {
-                $promo['involves_under_24m'] = true;
-            }
-        }
-        unset($promo);
-
-        return $applied_promotions;
-    }
 
     private static function build_payment_plan($payment_method, $total, $split_payments = [])
     {
@@ -4076,30 +3815,6 @@ class TGS_POS_Ajax_Order
                             'details'       => implode('; ', $details_text),
                         ],
                     ];
-                }
-            }
-
-            // Compliance: đánh dấu CTKM liên quan SP < 24 tháng
-            if (!empty($promotions) && !empty($product_ids)) {
-                $product_table = $wpdb->prefix . 'local_product_name';
-                $id_placeholders = implode(',', array_fill(0, count($product_ids), '%d'));
-                $under_24m_rows = $wpdb->get_results($wpdb->prepare(
-                    "SELECT local_product_name_id, local_product_sku
-                     FROM $product_table
-                     WHERE local_product_name_id IN ($id_placeholders) AND is_under_24m = 1 AND is_deleted = 0",
-                    ...$product_ids
-                ));
-
-                if (!empty($under_24m_rows)) {
-                    $under_24m_skus = [];
-                    foreach ($under_24m_rows as $r) {
-                        if (!empty($r->local_product_sku)) {
-                            $under_24m_skus[$r->local_product_sku] = true;
-                        }
-                    }
-
-                    // Dùng chung annotate logic (check buy_skus + gift product ids + gift_options)
-                    $promotions = self::annotate_promotions_with_under_24m($promotions, $under_24m_skus);
                 }
             }
 

@@ -10,43 +10,7 @@ if (!defined('ABSPATH'))
     exit;
 ?>
 
-<!--
-  Compliance toggle (KHÔNG nằm trong #receipt-content nên KHÔNG được in).
-  Chỉ hiện khi đơn có SP < 24 tháng và có khuyến mãi.
-  Cho phép nhân viên chủ động bật bản nội bộ để xem chi tiết CTKM/quà tặng.
--->
-<template x-if="shouldUseReceiptComplianceMode()">
-    <div class="sticky top-0 z-20 px-4 py-2 border-b-2 shadow-sm"
-         :class="showInternalReceipt
-            ? 'bg-red-600 border-red-700'
-            : 'bg-emerald-600 border-emerald-700'">
-        <label class="flex items-center gap-2 cursor-pointer">
-            <input type="checkbox" x-model="showInternalReceipt"
-                class="h-5 w-5 cursor-pointer accent-white" />
-            <span class="text-sm font-bold uppercase tracking-wide"
-                  x-text="showInternalReceipt
-                    ? 'Tích để ẩn chi tiết khuyến mãi/quà tặng'
-                    : 'Tích để hiển thị chi tiết khuyến mãi/quà tặng'">
-            </span>
-        </label>
-    </div>
-</template>
-
 <div id="receipt-content" class="p-6 text-sm">
-
-    <!-- Cảnh báo bản nội bộ — IN ra cùng bill khi nhân viên đã chọn xem bản đầy đủ -->
-    <template x-if="showInternalReceipt && shouldUseReceiptComplianceMode()">
-        <div class="mb-3 px-2 py-1.5 border border-red-500 bg-red-50 text-red-700 text-xs font-bold flex items-center gap-1.5 rounded">
-            <!-- Icon cảnh báo nhỏ -->
-            <!-- <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor"
-                class="w-4 h-4 shrink-0" aria-hidden="true">
-                <path fill-rule="evenodd"
-                    d="M8.485 2.495c.673-1.167 2.357-1.167 3.03 0l6.28 10.875c.673 1.167-.17 2.625-1.516 2.625H3.72c-1.347 0-2.189-1.458-1.515-2.625L8.485 2.495zM10 6a.75.75 0 01.75.75v3.5a.75.75 0 01-1.5 0v-3.5A.75.75 0 0110 6zm0 8a1 1 0 100-2 1 1 0 000 2z"
-                    clip-rule="evenodd" />
-            </svg> -->
-            <span>Hiển thị chi tiết khuyến mãi/quà tặng.</span>
-        </div>
-    </template>
 
     <!-- 1. Logo -->
     <div class="text-center mb-2">

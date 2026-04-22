@@ -270,7 +270,7 @@ window.posCartMethods = {
       this.showCartFlash(flashProductId);
     }
 
-    this.showToast("success", `Đã thêm ${totalSelected} sp vào giỏ hàng`);
+    // this.showToast("success", `Đã thêm ${totalSelected} sp vào giỏ hàng`);
 
     if (shouldRefocus && typeof this.handleSuccessfulProductAdd === "function") {
       this.handleSuccessfulProductAdd();

@@ -649,7 +649,6 @@ if (
                             </template>
                         </div>
                         <?php if (!wp_is_mobile()) { ?>
-                            <?php include __DIR__ . '/partials/pos-under24m-compliance-hint.php'; ?>
                             <div x-show="!isMobile && appliedPromotions.length > 0"
                                 x-transition:enter="pos-desktop-promo-float-enter"
                                 x-transition:enter-start="pos-desktop-promo-float-enter-start"
@@ -1406,7 +1405,6 @@ if (
                         </div> -->
 
                         <!-- Applied Promotions -->
-                        <?php include __DIR__ . '/partials/pos-under24m-compliance-hint.php'; ?>
                         <div x-show="appliedPromotions.length > 0" class="cart-content-section-inner p-2 mb-2">
                             <div class="rounded-lg border border-green-200 bg-green-50">
                                 <button type="button" class="w-full p-2 text-left"
@@ -2010,7 +2008,6 @@ if (
                 </div> -->
 
                 <!-- Applied Promotions -->
-                <?php include __DIR__ . '/partials/pos-under24m-compliance-hint.php'; ?>
                 <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0)" class="cart-content-section-inner p-2 mb-2">
                     <div class="rounded-lg border border-green-200 bg-green-50">
                         <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
@@ -2795,18 +2792,26 @@ if (
                     </div>
                 </div>
 
-                <div class="flex gap-3">
+                <div class="flex flex-wrap gap-2">
                     <button x-on:click="printReceipt()" :disabled="isReceiptLoading"
                         :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
-                        class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">In
-                        hóa đơn</button>
+                        class="flex-1 min-w-[120px] py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
+                        In hóa đơn
+                    </button>
+
+                    <?php
+                    // Hook cho plugin tgs_einvoice chèn nút "Xuất HĐĐT".
+                    // Nếu plugin chưa kích hoạt, hook không render gì.
+                    do_action('tgs_pos_receipt_footer_buttons');
+                    ?>
+
                     <button x-on:click="markPrinted()"
                         :disabled="isReceiptLoading || isMarkingPrinted || !(lastOrderInfo && lastOrderInfo.order_id)"
-                        class="flex-1 py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã
+                        class="flex-1 min-w-[110px] py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã
                         in xong</button>
                     <button x-on:click="markNotPrinted()" :disabled="isReceiptLoading"
                         :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
-                        class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
+                        class="flex-1 min-w-[110px] py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
                         in được</button>
                 </div>
             </div>

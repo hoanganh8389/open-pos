@@ -187,9 +187,6 @@ function initPosApp() {
 
     // Receipt
     showReceiptModal: false,
-    // Compliance: mặc định hiển thị bản "public" (KHÔNG có quà tặng).
-    // Nhân viên tick → hiển thị bản nội bộ đầy đủ (kèm cảnh báo đỏ).
-    showInternalReceipt: false,
     receiptNo: null,
     receiptDate: null,
     lastOrderCart: [],

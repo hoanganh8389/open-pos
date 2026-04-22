@@ -546,7 +546,7 @@ window.posCategoryMethods = {
       .substr(2, 9)}`;
 
     this.addToCartWithLot(product, dummyBarcode);
-    this.showToast("success", "Đã thêm sp vào giỏ hàng");
+    // this.showToast("success", "Đã thêm sp vào giỏ hàng");
 
     if (
       shouldRefocusProductSearchAfterAdd &&
@@ -613,7 +613,7 @@ window.posCategoryMethods = {
       this.addToCartWithLot(product, dummyBarcode);
     }
 
-    this.showToast("success", `Đã thêm ${quantity} sp vào giỏ hàng`);
+    // this.showToast("success", `Đã thêm ${quantity} sp vào giỏ hàng`);
     this.selectedProductForQty = null;
     this.quantityToAdd = 1;
 

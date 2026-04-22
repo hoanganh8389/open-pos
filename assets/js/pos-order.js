@@ -112,7 +112,6 @@ window.posOrderMethods = {
           }
         } else {
           this.isPrintPending = true;
-          this.showInternalReceipt = false; // mặc định public (ẩn quà)
           this.showReceiptModal = true;
         }
 
@@ -549,87 +548,6 @@ window.posOrderMethods = {
     return Array.isArray(list) ? list : [];
   },
 
-  isReceiptItemUnder24m(item) {
-    if (!item || typeof item !== "object") {
-      return false;
-    }
-
-    if (
-      item.isUnder24m === true ||
-      item.isUnder24m === 1 ||
-      item.isUnder24m === "1" ||
-      item.is_under_24m === true ||
-      item.is_under_24m === 1 ||
-      item.is_under_24m === "1"
-    ) {
-      return true;
-    }
-
-    if (Array.isArray(item.sourceItems)) {
-      return item.sourceItems.some((sourceItem) =>
-        this.isReceiptItemUnder24m(sourceItem)
-      );
-    }
-
-    return false;
-  },
-
-  hasReceiptUnder24mProducts() {
-    const serverFlag = this.lastOrderInfo?.receipt_has_under_24m;
-    if (serverFlag === true || serverFlag === 1 || serverFlag === "1") {
-      return true;
-    }
-    if (serverFlag === false || serverFlag === 0 || serverFlag === "0") {
-      return false;
-    }
-
-    const receiptItems = this.getReceiptItems();
-
-    if (!Array.isArray(receiptItems)) {
-      return false;
-    }
-
-    return receiptItems.some((item) => this.isReceiptItemUnder24m(item));
-  },
-
-  getReceiptUnder24mSkus() {
-    const under24mSkus = new Set();
-    const receiptItems = this.getReceiptItems();
-
-    if (Array.isArray(this.lastOrderInfo?.receipt_under_24m_skus)) {
-      this.lastOrderInfo.receipt_under_24m_skus.forEach((sku) => {
-        const normalizedSku = String(sku || "").trim();
-        if (normalizedSku) {
-          under24mSkus.add(normalizedSku);
-        }
-      });
-    }
-
-    const collectSku = (item) => {
-      if (!item || typeof item !== "object") {
-        return;
-      }
-
-      const sku = String(
-        item.sku || item.product_sku || item.local_product_sku || "",
-      ).trim();
-
-      if (this.isReceiptItemUnder24m(item) && sku) {
-        under24mSkus.add(sku);
-      }
-
-      if (Array.isArray(item.sourceItems)) {
-        item.sourceItems.forEach((sourceItem) => collectSku(sourceItem));
-      }
-    };
-
-    if (Array.isArray(receiptItems)) {
-      receiptItems.forEach((item) => collectSku(item));
-    }
-
-    return under24mSkus;
-  },
-
   getReceiptRawGiftProducts() {
     const gifts = (Array.isArray(this.lastOrderInfo?.gift_products) && this.lastOrderInfo.gift_products.length > 0)
       ? this.lastOrderInfo.gift_products
@@ -640,56 +558,13 @@ window.posOrderMethods = {
     return Array.isArray(gifts) ? gifts : [];
   },
 
-  shouldUseReceiptComplianceMode() {
-    const serverFlag = this.lastOrderInfo?.receipt_compliance_required;
-    if (serverFlag === true || serverFlag === 1 || serverFlag === "1") {
-      return true;
-    }
-    if (serverFlag === false || serverFlag === 0 || serverFlag === "0") {
-      return false;
-    }
-
-    const promotions = this.getReceiptPromotionSource().filter(
-      (promo) => promo && promo.type !== "loyalty_points" && (promo.name || promo.id),
-    );
-
-    return this.hasReceiptUnder24mProducts() && promotions.length > 0;
-  },
-
   getReceiptCustomer() {
     if (this.lastOrderCustomer) return this.lastOrderCustomer;
     return this.selectedCustomer;
   },
 
-  isPromotionInvolvingUnder24m(promo, under24mSkus) {
-    if (!promo || typeof promo !== "object") {
-      return false;
-    }
-    if (promo.involves_under_24m === true || promo.involves_under_24m === 1 || promo.involves_under_24m === "1") {
-      return true;
-    }
-    if (!under24mSkus || under24mSkus.size === 0) {
-      return false;
-    }
-    const calc = (promo.calculated_result && typeof promo.calculated_result === "object") ? promo.calculated_result : {};
-    let buySkus = Array.isArray(calc.buy_skus) ? calc.buy_skus.slice() : [];
-    if (buySkus.length === 0 && calc.buy_sku) {
-      buySkus = [calc.buy_sku];
-    }
-    return buySkus.some((sku) => under24mSkus.has(String(sku || "").trim()));
-  },
-
   getReceiptPromotions() {
-    const list = this.getReceiptPromotionSource();
-
-    // Compliance: ở bản public (mặc định) chỉ ẩn các CTKM liên quan/tác động
-    // đến sản phẩm 0-24 tháng. Các CTKM khác vẫn hiển thị bình thường.
-    if (this.showInternalReceipt || !this.shouldUseReceiptComplianceMode()) {
-      return list;
-    }
-
-    const under24mSkus = this.getReceiptUnder24mSkus();
-    return list.filter((promo) => !this.isPromotionInvolvingUnder24m(promo, under24mSkus));
+    return this.getReceiptPromotionSource();
   },
 
   getReceiptDiscount() {
