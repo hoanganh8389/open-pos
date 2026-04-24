@@ -136,8 +136,10 @@ function initPosApp() {
       address: "",
       email: "",
       note: "",
+      baby_birthdate: "",
     },
     customerPhoneError: "",
+    babyBirthdateError: "",
     isValidatingPhone: false,
     existingCustomerMatch: null,
 

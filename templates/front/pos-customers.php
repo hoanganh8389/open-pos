@@ -59,6 +59,30 @@ tgs_pos_layout_header('POS Customers', 'customers');
             <input id="cus-address" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Địa chỉ">
             <input id="cus-note" class="border border-gray-200 rounded-lg px-3 py-2 md:col-span-2 text-sm"
                 placeholder="Ghi chú">
+            <div class="md:col-span-2 flex flex-col gap-1">
+                <label for="cus-baby-birthdate" class="text-xs text-gray-600">
+                    Ngày sinh của bé <span class="text-gray-400">(không bắt buộc)</span>
+                </label>
+                <div class="relative">
+                    <input id="cus-baby-birthdate" type="text" inputmode="numeric" maxlength="10"
+                        placeholder="dd/mm/yyyy"
+                        oninput="this.value=(function(v){var d=String(v||'').replace(/\D/g,'').slice(0,8);if(d.length>4)return d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4);if(d.length>2)return d.slice(0,2)+'/'+d.slice(2);return d;})(this.value)"
+                        class="w-full border border-gray-200 rounded-lg px-3 py-2 pr-10 text-sm">
+                    <button type="button" onclick="openBabyPicker()"
+                        class="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gray-400 hover:text-cyan-600 hover:bg-cyan-50"
+                        title="Chọn ngày từ lịch">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                        </svg>
+                    </button>
+                    <input id="cus-baby-birthdate-picker" type="date" tabindex="-1"
+                        onchange="onBabyPickerChange(this.value)"
+                        class="absolute opacity-0 pointer-events-none w-0 h-0">
+                </div>
+                <span class="text-[11px] text-gray-500">Dùng để gợi ý sản phẩm hợp lứa tuổi qua Zalo OA.</span>
+            </div>
             <div class="md:col-span-2 flex gap-2">
                 <button id="cus-save-btn"
                     class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm w-full hover:opacity-90">Lưu</button>
@@ -377,10 +401,49 @@ tgs_pos_layout_header('POS Customers', 'customers');
         currentCustomer = null;
     }
 
+    function parseBabyBirthdate(value) {
+        var raw = String(value || '').trim();
+        if (!raw) return { value: '', error: '' };
+        var m = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+        if (!m) return { value: '', error: 'Ngày sinh phải theo dd/mm/yyyy' };
+        var day = parseInt(m[1], 10), month = parseInt(m[2], 10), year = parseInt(m[3], 10);
+        var d = new Date(year, month - 1, day);
+        if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
+            return { value: '', error: 'Ngày sinh không tồn tại' };
+        }
+        if (d.getTime() > Date.now()) {
+            return { value: '', error: 'Ngày sinh không được trong tương lai' };
+        }
+        return { value: year + '-' + m[2] + '-' + m[1], error: '' };
+    }
+
+    function openBabyPicker() {
+        var picker = document.getElementById('cus-baby-birthdate-picker');
+        var parsed = parseBabyBirthdate(document.getElementById('cus-baby-birthdate').value);
+        if (parsed.value) picker.value = parsed.value;
+        if (typeof picker.showPicker === 'function') {
+            try { picker.showPicker(); return; } catch (e) {}
+        }
+        picker.focus();
+        picker.click();
+    }
+
+    function onBabyPickerChange(iso) {
+        if (!iso) return;
+        var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (!m) return;
+        document.getElementById('cus-baby-birthdate').value = m[3] + '/' + m[2] + '/' + m[1];
+    }
+
     function saveCustomer() {
         const phone = document.getElementById('cus-phone').value.trim();
         if (!phone) {
             alert('Vui lòng nhập SĐT');
+            return;
+        }
+        const babyParsed = parseBabyBirthdate(document.getElementById('cus-baby-birthdate').value);
+        if (babyParsed.error) {
+            alert(babyParsed.error);
             return;
         }
         const fd = new FormData();
@@ -391,6 +454,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         fd.append('address', document.getElementById('cus-address').value);
         fd.append('email', document.getElementById('cus-email').value);
         fd.append('note', document.getElementById('cus-note').value);
+        fd.append('baby_birthdate', babyParsed.value);
         fetch(ajaxUrl, {
             method: 'POST',
             body: fd
@@ -405,6 +469,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
                 document.getElementById('cus-email').value = '';
                 document.getElementById('cus-address').value = '';
                 document.getElementById('cus-note').value = '';
+                document.getElementById('cus-baby-birthdate').value = '';
             } else {
                 alert(data.data?.message || 'Lỗi');
             }

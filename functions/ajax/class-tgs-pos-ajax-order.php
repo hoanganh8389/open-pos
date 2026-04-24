@@ -1090,6 +1090,14 @@ class TGS_POS_Ajax_Order
             $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
             $supplier_type = defined('TGS_PERSON_TYPE_SUPPLIER') ? TGS_PERSON_TYPE_SUPPLIER : 1;
 
+            $has_baby_birthdate_column = $wpdb->get_var($wpdb->prepare(
+                "SHOW COLUMNS FROM $person_table LIKE %s",
+                'local_ledger_person_baby_birthdate'
+            )) === 'local_ledger_person_baby_birthdate';
+            $baby_birthdate_select = $has_baby_birthdate_column
+                ? ', p.local_ledger_person_baby_birthdate'
+                : '';
+
             // KIỂM TRA: Nếu đang validate phone (query không rỗng), check xem SĐT có thuộc NCC không
             if (!empty($query) && strlen($query) >= 9) {
                 $supplier = $wpdb->get_row($wpdb->prepare(
@@ -1117,7 +1125,7 @@ class TGS_POS_Ajax_Order
                 $persons = $wpdb->prepare(
                     "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
                             p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
-                            p.user_wp_id, u.user_login
+                            p.user_wp_id, u.user_login{$baby_birthdate_select}
                      FROM $person_table p
                      LEFT JOIN $users_table u ON p.user_wp_id = u.ID
                      WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
@@ -1133,7 +1141,7 @@ class TGS_POS_Ajax_Order
                 $persons = $wpdb->get_results($wpdb->prepare(
                     "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
                             p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
-                            p.user_wp_id, u.user_login
+                            p.user_wp_id, u.user_login{$baby_birthdate_select}
                      FROM $person_table p
                      LEFT JOIN $users_table u ON p.user_wp_id = u.ID
                      WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
@@ -1197,6 +1205,7 @@ class TGS_POS_Ajax_Order
                         'phone' => $person->local_ledger_person_phone ?? '',
                         'address' => $person->local_ledger_person_address ?? '',
                         'email' => $person->local_ledger_person_email ?? '',
+                        'baby_birthdate' => $has_baby_birthdate_column ? ($person->local_ledger_person_baby_birthdate ?? '') : '',
                         'is_tgs_customer' => true,
                         'tgs_person_id' => $person->local_ledger_person_id,
                         'user_wp_id' => $person->user_wp_id ?? null,
@@ -1228,6 +1237,17 @@ class TGS_POS_Ajax_Order
         $address = sanitize_text_field($_POST['address'] ?? '');
         $email = sanitize_email($_POST['email'] ?? '');
         $note = sanitize_textarea_field($_POST['note'] ?? '');
+        $baby_birthdate_raw = sanitize_text_field($_POST['baby_birthdate'] ?? '');
+        $baby_birthdate = '';
+        if ($baby_birthdate_raw !== '') {
+            // Chỉ chấp nhận YYYY-MM-DD; ngày không hợp lệ → coi như rỗng (optional field).
+            if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $baby_birthdate_raw, $m)
+                && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                $baby_birthdate = $baby_birthdate_raw;
+            } else {
+                wp_send_json_error(['message' => 'Ngày sinh em bé không hợp lệ (định dạng YYYY-MM-DD)']);
+            }
+        }
         $customer_id = intval($_POST['customer_id'] ?? 0);
 
         // Phone bắt buộc
@@ -1255,6 +1275,11 @@ class TGS_POS_Ajax_Order
             "SHOW COLUMNS FROM $person_table LIKE %s",
             'local_ledger_person_note'
         )) === 'local_ledger_person_note';
+
+        $has_baby_birthdate_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $person_table LIKE %s",
+            'local_ledger_person_baby_birthdate'
+        )) === 'local_ledger_person_baby_birthdate';
 
         $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
 
@@ -1297,6 +1322,11 @@ class TGS_POS_Ajax_Order
                 $update_data['local_ledger_person_note'] = $note;
             }
 
+            if ($has_baby_birthdate_column) {
+                // Cho phép xóa bằng cách gửi rỗng → NULL.
+                $update_data['local_ledger_person_baby_birthdate'] = $baby_birthdate !== '' ? $baby_birthdate : null;
+            }
+
             $updated = $wpdb->update(
                 $person_table,
                 $update_data,
@@ -1324,6 +1354,7 @@ class TGS_POS_Ajax_Order
                 'address' => $update_data['local_ledger_person_address'],
                 'email' => $update_data['local_ledger_person_email'] ?? '',
                 'note' => $has_note_column ? $note : '',
+                'baby_birthdate' => $has_baby_birthdate_column ? $baby_birthdate : '',
                 'user_wp_id' => $user_wp_id,
                 'user_login' => $user_login,
                 'updated' => true,
@@ -1349,6 +1380,7 @@ class TGS_POS_Ajax_Order
                 'address' => $existing_local->local_ledger_person_address ?? $address,
                 'email' => $existing_local->local_ledger_person_email ?? '',
                 'note' => $has_note_column ? ($existing_local->local_ledger_person_note ?? '') : '',
+                'baby_birthdate' => $has_baby_birthdate_column ? ($existing_local->local_ledger_person_baby_birthdate ?? '') : '',
                 'existing' => true,
                 'message' => 'Số điện thoại đã tồn tại trong hệ thống'
             ]);
@@ -1424,6 +1456,10 @@ class TGS_POS_Ajax_Order
             $data['local_ledger_person_note'] = $note;
         }
 
+        if ($has_baby_birthdate_column && $baby_birthdate !== '') {
+            $data['local_ledger_person_baby_birthdate'] = $baby_birthdate;
+        }
+
         $wpdb->insert($person_table, $data);
         $customer_id = $wpdb->insert_id;
 
@@ -1470,6 +1506,7 @@ class TGS_POS_Ajax_Order
             'address' => $address,
             'email' => $email,
             'note' => $has_note_column ? $note : '',
+            'baby_birthdate' => $has_baby_birthdate_column ? $baby_birthdate : '',
             'user_wp_id' => $wp_user_id,
             'user_login' => $user_login
         ]);

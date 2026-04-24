@@ -1770,6 +1770,12 @@ if (
                                     <span x-show="selectedCustomer?.phone"
                                         class="text-xs text-gray-500" x-text="selectedCustomer?.phone"></span>
                                 </div>
+                                <p x-show="selectedCustomer?.baby_birthdate && getBabyAgeLabel(selectedCustomer?.baby_birthdate)"
+                                    class="mt-1 text-xs text-pink-600 mb-0">
+                                    <span>👶 Bé:</span>
+                                    <span x-text="getBabyAgeLabel(selectedCustomer?.baby_birthdate)"></span>
+                                    <span class="text-gray-400">(<span x-text="selectedCustomer?.baby_birthdate"></span>)</span>
+                                </p>
                                 <p x-show="selectedCustomer?.email || selectedCustomer?.address"
                                     class="mt-1 text-xs text-gray-500">
                                     <span x-show="selectedCustomer?.email" x-text="selectedCustomer?.email"></span>
@@ -2459,6 +2465,36 @@ if (
                     </div>
                 </div>
 
+                <div class="md:col-span-2">
+                    <label class="block text-sm font-medium text-gray-700 mb-1">
+                        Ngày sinh của bé <span class="text-gray-400 font-normal">(không bắt buộc)</span>
+                    </label>
+                    <div class="relative">
+                        <input type="text" inputmode="numeric" maxlength="10" placeholder="dd/mm/yyyy"
+                            x-model="newCustomer.baby_birthdate"
+                            x-on:input="newCustomer.baby_birthdate = maskBabyBirthdateInput($event.target.value)"
+                            :class="babyBirthdateError ? 'border-red-500' : 'border-gray-300'"
+                            class="w-full border rounded-lg p-2 pr-10 text-sm focus:outline-none focus:border-cyan-500" />
+                        <button type="button" x-on:click="openBabyBirthdatePicker()"
+                            class="absolute right-1 top-1 -translate-y-1/2 p-1.5 rounded-md text-gray-400 hover:text-cyan-600 hover:bg-cyan-50"
+                            title="Chọn ngày từ lịch">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                            </svg>
+                        </button>
+                        <input type="date" x-ref="babyBirthdatePicker"
+                            :max="new Date().toISOString().split('T')[0]"
+                            x-on:change="onBabyBirthdatePickerChange($event)"
+                            class="absolute opacity-0 pointer-events-none w-0 h-0" tabindex="-1" />
+                    </div>
+                    <p class="text-xs text-gray-500 mt-1 mb-0" x-show="!babyBirthdateError">
+                        Có thể gõ liên tiếp 8 số (vd: 04082025) hoặc bấm nút lịch để chọn. Dùng để gợi ý sản phẩm phù hợp qua Zalo OA.
+                    </p>
+                    <p class="text-xs text-red-600 mt-1 mb-0" x-show="babyBirthdateError" x-text="babyBirthdateError"></p>
+                </div>
+
                 <div>
                     <p class="text-[11px] font-semibold uppercase tracking-wide text-gray-400 mb-3">Thông tin thêm</p>
                     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2477,6 +2513,7 @@ if (
                             <input type="text" x-model="newCustomer.note"
                                 class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
                         </div>
+
                     </div>
                 </div>
             </div>

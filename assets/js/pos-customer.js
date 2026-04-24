@@ -2,6 +2,133 @@
  * POS Customer Module - Customer search, CRUD, phone validation
  */
 window.posCustomerMethods = {
+  /**
+   * Mask khi user gõ: chỉ giữ chữ số, tự chèn '/' thành dd/mm/yyyy.
+   * Ví dụ: gõ "04082025" → "04/08/2025".
+   */
+  maskBabyBirthdateInput(value) {
+    this.babyBirthdateError = "";
+    const digits = String(value || "").replace(/\D/g, "").slice(0, 8);
+    if (digits.length > 4) {
+      return digits.slice(0, 2) + "/" + digits.slice(2, 4) + "/" + digits.slice(4);
+    }
+    if (digits.length > 2) {
+      return digits.slice(0, 2) + "/" + digits.slice(2);
+    }
+    return digits;
+  },
+
+  /**
+   * Backend trả về YYYY-MM-DD → hiển thị dd/mm/yyyy.
+   */
+  formatBabyBirthdateForDisplay(value) {
+    const raw = String(value || "").trim();
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return "";
+    return `${m[3]}/${m[2]}/${m[1]}`;
+  },
+
+  /**
+   * Trả về nhãn "X năm Y tháng" từ ngày sinh của bé.
+   * Chấp nhận cả dd/mm/yyyy và YYYY-MM-DD. Trả "" nếu không hợp lệ.
+   */
+  getBabyAgeLabel(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    let day, month, year;
+    let m = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (m) {
+      day = parseInt(m[1], 10);
+      month = parseInt(m[2], 10);
+      year = parseInt(m[3], 10);
+    } else if ((m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/))) {
+      year = parseInt(m[1], 10);
+      month = parseInt(m[2], 10);
+      day = parseInt(m[3], 10);
+    } else {
+      return "";
+    }
+    const birth = new Date(year, month - 1, day);
+    if (
+      birth.getFullYear() !== year ||
+      birth.getMonth() !== month - 1 ||
+      birth.getDate() !== day
+    ) {
+      return "";
+    }
+    const now = new Date();
+    if (birth.getTime() > now.getTime()) return "";
+    let years = now.getFullYear() - birth.getFullYear();
+    let months = now.getMonth() - birth.getMonth();
+    let days = now.getDate() - birth.getDate();
+    if (days < 0) months -= 1;
+    if (months < 0) {
+      years -= 1;
+      months += 12;
+    }
+    if (years <= 0 && months <= 0) {
+      const diffDays = Math.max(
+        0,
+        Math.floor((now.getTime() - birth.getTime()) / 86400000),
+      );
+      return `${diffDays} ngày tuổi`;
+    }
+    if (years <= 0) return `${months} tháng tuổi`;
+    if (months <= 0) return `${years} năm tuổi`;
+    return `${years} năm ${months} tháng tuổi`;
+  },
+
+  /**
+   * dd/mm/yyyy → YYYY-MM-DD (để gửi backend / set vào native picker).
+   * Trả { value, error } - rỗng có nghĩa optional, không lỗi.
+   */
+  parseBabyBirthdateForBackend(value) {
+    const raw = String(value || "").trim();
+    if (!raw) return { value: "", error: "" };
+    const m = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+    if (!m) return { value: "", error: "Ngày sinh phải theo dd/mm/yyyy" };
+    const day = parseInt(m[1], 10);
+    const month = parseInt(m[2], 10);
+    const year = parseInt(m[3], 10);
+    const d = new Date(year, month - 1, day);
+    if (
+      d.getFullYear() !== year ||
+      d.getMonth() !== month - 1 ||
+      d.getDate() !== day
+    ) {
+      return { value: "", error: "Ngày sinh không tồn tại" };
+    }
+    if (d.getTime() > Date.now()) {
+      return { value: "", error: "Ngày sinh không được trong tương lai" };
+    }
+    return { value: `${m[3]}-${m[2]}-${m[1]}`, error: "" };
+  },
+
+  /**
+   * Mở native date picker ẩn để chọn bằng lịch; sync ngược về ô text dd/mm/yyyy.
+   */
+  openBabyBirthdatePicker() {
+    const picker = this.$refs?.babyBirthdatePicker;
+    if (!picker) return;
+    const parsed = this.parseBabyBirthdateForBackend(this.newCustomer.baby_birthdate);
+    if (parsed.value) picker.value = parsed.value;
+    if (typeof picker.showPicker === "function") {
+      try {
+        picker.showPicker();
+        return;
+      } catch (e) {}
+    }
+    picker.focus();
+    picker.click();
+  },
+
+  onBabyBirthdatePickerChange(event) {
+    const iso = String(event?.target?.value || "").trim();
+    if (!iso) return;
+    this.newCustomer.baby_birthdate = this.formatBabyBirthdateForDisplay(iso);
+    this.babyBirthdateError = "";
+  },
+
   createGuestCustomer() {
     return {
       id: "guest",
@@ -10,6 +137,7 @@ window.posCustomerMethods = {
       address: "",
       email: "",
       note: "",
+      baby_birthdate: "",
       user_login: "",
       tgs_person_id: "",
       is_guest: true,
@@ -71,6 +199,11 @@ window.posCustomerMethods = {
         customer.address || customer.local_ledger_person_address || "",
       email: customer.email || customer.local_ledger_person_email || "",
       note: customer.note || customer.local_ledger_person_note || "",
+      baby_birthdate: this.formatBabyBirthdateForDisplay(
+        customer.baby_birthdate ||
+          customer.local_ledger_person_baby_birthdate ||
+          "",
+      ),
       user_login: customer.user_login || customer.local_ledger_person_code || "",
       tgs_person_id: normalizedPersonId,
     };
@@ -274,11 +407,15 @@ window.posCustomerMethods = {
       address: normalizedPrefill.address || "",
       email: normalizedPrefill.email || "",
       note: normalizedPrefill.note || "",
+      baby_birthdate: this.formatBabyBirthdateForDisplay(
+        normalizedPrefill.baby_birthdate || "",
+      ),
     };
 
     this.isEditingCustomer = false;
     this.newCustomer = nextCustomer;
     this.customerPhoneError = "";
+    this.babyBirthdateError = "";
     this.existingCustomerMatch = null;
     this.isValidatingPhone = false;
     this.showCustomerDropdown = false;
@@ -308,6 +445,7 @@ window.posCustomerMethods = {
     this.showCustomerModal = false;
     this.isEditingCustomer = false;
     this.customerPhoneError = "";
+    this.babyBirthdateError = "";
     this.existingCustomerMatch = null;
     this.isValidatingPhone = false;
     this.newCustomer = {
@@ -317,6 +455,7 @@ window.posCustomerMethods = {
       address: "",
       email: "",
       note: "",
+      baby_birthdate: "",
     };
   },
 
@@ -402,8 +541,12 @@ window.posCustomerMethods = {
       address: targetCustomer.address || "",
       email: targetCustomer.email || "",
       note: targetCustomer.note || "",
+      baby_birthdate: this.formatBabyBirthdateForDisplay(
+        targetCustomer.baby_birthdate || "",
+      ),
     };
     this.customerPhoneError = "";
+    this.babyBirthdateError = "";
     this.existingCustomerMatch = null;
     this.isValidatingPhone = false;
     this.showCustomerModal = true;
@@ -443,6 +586,16 @@ window.posCustomerMethods = {
       return;
     }
 
+    const babyParsed = this.parseBabyBirthdateForBackend(
+      this.newCustomer.baby_birthdate,
+    );
+    if (babyParsed.error) {
+      this.babyBirthdateError = babyParsed.error;
+      this.showToast("warning", babyParsed.error);
+      return;
+    }
+    this.babyBirthdateError = "";
+
     const wasEditing = this.isEditingCustomer;
 
     const formData = new FormData();
@@ -453,6 +606,7 @@ window.posCustomerMethods = {
     formData.append("address", this.newCustomer.address || "");
     formData.append("email", this.newCustomer.email || "");
     formData.append("note", this.newCustomer.note || "");
+    formData.append("baby_birthdate", babyParsed.value);
 
     if (wasEditing && this.newCustomer.id) {
       formData.append("customer_id", this.newCustomer.id);
