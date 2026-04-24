@@ -428,9 +428,14 @@ window.posOrderMethods = {
 
   async refreshProductStock() {
     try {
+      const hasCategoryPath =
+        typeof this.selectedCategoryPath === "string" &&
+        this.selectedCategoryPath.trim() !== "";
+
       if (
-        this.selectedCategoryId !== null &&
-        this.selectedCategoryId !== undefined
+        hasCategoryPath ||
+        (this.selectedCategoryId !== null &&
+          this.selectedCategoryId !== undefined)
       ) {
         const formData = new FormData();
         formData.append("action", "tgs_pos_get_products_by_category");
@@ -440,7 +445,14 @@ window.posOrderMethods = {
             window.posTailwindConfig?.tgsNonce ||
             "",
         );
-        formData.append("cat_id", this.selectedCategoryId);
+
+        if (hasCategoryPath) {
+          formData.append("category_path", this.selectedCategoryPath);
+        } else {
+          formData.append("cat_id", this.selectedCategoryId || 0);
+        }
+
+        formData.append("product_filter", this.productFilterMode || "strategic");
 
         const response = await fetch(
           window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
@@ -459,6 +471,7 @@ window.posOrderMethods = {
             stock_qty: p.stock_qty || 0,
             barcodeMain: p.barcode_main || p.barcodeMain || "",
             tax: p.tax || 0,
+            priceBeforeTax: p.price_before_tax || p.price || 0,
             image: p.image || window.posTailwindConfig?.placeholderImage || "",
           }));
         }
