@@ -120,6 +120,12 @@ window.posPromotionMethods = {
     return Math.floor(total);
   },
 
+  getCouponDiscountTotal(promotions = []) {
+    return this.calculatePromotionDiscountTotal(
+      (promotions || []).filter((promo) => promo?.appliedViaCoupon),
+    );
+  },
+
   /**
    * Kiểm tra các promotion áp dụng được cho cart hiện tại
    * Debounce 200ms để gộp nhiều thay đổi liên tiếp (ví dụ: thêm nhiều HSD child cùng lúc)
@@ -159,6 +165,10 @@ window.posPromotionMethods = {
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("cart_items", JSON.stringify(tab.cart));
     formData.append("cart_total", this.getTotalPrice()); // dùng tổng GỐC (trước giảm giá) để tránh circular dependency
+    formData.append(
+      "extra_discount_total",
+      this.getCouponDiscountTotal(this.appliedPromotions),
+    );
     formData.append("customer_id", this.selectedCustomer?.tgs_person_id || 0);
 
     try {
@@ -317,6 +327,7 @@ window.posPromotionMethods = {
         this.couponCode = "";
         this.couponError = "";
         this.syncPromotionStateToTab(tab);
+        this.checkPromotions();
       } else {
         if (this.activeTabId !== tabId) {
           const targetTab = this.orderTabs.find((item) => item.id === tabId);
@@ -422,9 +433,20 @@ window.posPromotionMethods = {
   },
 
   getReceiptLoyaltyPoints() {
-    if (this.lastOrderLoyaltyPoints !== undefined) {
-      return this.lastOrderLoyaltyPoints;
+    const savedPoints = Number(
+      this.lastOrderInfo?.points_earned ??
+        this.lastOrderInfo?.loyalty_points_earned ??
+        NaN,
+    );
+
+    if (Number.isFinite(savedPoints)) {
+      return savedPoints;
     }
+
+    if (this.lastOrderLoyaltyPoints !== undefined) {
+      return Number(this.lastOrderLoyaltyPoints || 0);
+    }
+
     return this.getTotalLoyaltyPoints();
   },
 

@@ -69,6 +69,12 @@ window.posOrderMethods = {
           this.receiptNo = result.data.sale_code;
         }
         this.lastOrderInfo = result.data || {};
+        this.lastOrderLoyaltyPoints = Number(
+          this.lastOrderInfo?.points_earned ??
+            this.lastOrderInfo?.loyalty_points_earned ??
+            this.lastOrderLoyaltyPoints ??
+            0,
+        );
         if (Array.isArray(this.lastOrderInfo?.applied_promotions)) {
           this.lastOrderPromotions = JSON.parse(
             JSON.stringify(this.lastOrderInfo.applied_promotions),
@@ -286,6 +292,12 @@ window.posOrderMethods = {
           this.receiptNo = saveResult.data.sale_code;
         }
         this.lastOrderInfo = saveResult.data || {};
+        this.lastOrderLoyaltyPoints = Number(
+          this.lastOrderInfo?.points_earned ??
+            this.lastOrderInfo?.loyalty_points_earned ??
+            this.lastOrderLoyaltyPoints ??
+            0,
+        );
         if (Array.isArray(this.lastOrderInfo?.applied_promotions)) {
           this.lastOrderPromotions = JSON.parse(
             JSON.stringify(this.lastOrderInfo.applied_promotions),

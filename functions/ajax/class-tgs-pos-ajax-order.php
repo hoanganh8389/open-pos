@@ -3709,6 +3709,7 @@ class TGS_POS_Ajax_Order
 
             $cart_items = json_decode(stripslashes($_POST['cart_items'] ?? '[]'), true);
             $cart_total = floatval($_POST['cart_total'] ?? 0);
+            $extra_discount_total = floatval($_POST['extra_discount_total'] ?? 0);
             $customer_id = intval($_POST['customer_id'] ?? 0);
             $store_id = get_current_blog_id();
             $include_rewards = isset($_POST['include_rewards']) && $_POST['include_rewards'] === 'true';
@@ -3764,11 +3765,22 @@ class TGS_POS_Ajax_Order
                 $promotions = [];
             }
 
+            $promotion_discount_total = max(0, $extra_discount_total);
+            foreach ($promotions as $promotion) {
+                if (($promotion['type'] ?? '') === 'loyalty_points') {
+                    continue;
+                }
+
+                $promotion_discount_total += floatval($promotion['calculated_result']['discount_amount'] ?? 0);
+            }
+
+            $loyalty_preview_total = max(0, $cart_total - $promotion_discount_total);
+
             // Loyalty points preview: tính điểm sẽ nhận được từ loyalty_points plugin
             if (function_exists('tgs_loyalty_calculate_earn_points') && $customer_id > 0) {
                 $earn_ctx = [
                     'store_id'    => $store_id,
-                    'order_total' => $cart_total,
+                    'order_total' => $loyalty_preview_total,
                     'wp_user_id'  => 0,
                     'cart_items'  => [],
                 ];
