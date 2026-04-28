@@ -178,14 +178,15 @@ window.posBarcodeMethods = {
     clearTimeout(this.searchTimeout);
     const delay = this.isBarcodeScan ? 80 : 300;
     this.searchTimeout = setTimeout(() => {
-      this.keyword = e.target.value.trim();
-      if (this.keyword.length >= 4) {
-        this.processBarcodeInput(this.keyword);
+      this.keyword = e.target.value;
+      const trimmedKeyword = this.keyword.trim();
+      if (trimmedKeyword.length >= 4) {
+        this.processBarcodeInput(trimmedKeyword);
         this.barcodeBuffer = "";
         this.isBarcodeScan = false;
         return;
       }
-      if (this.keyword.length >= 2) {
+      if (trimmedKeyword.length >= 2) {
         this.searchProducts();
       } else {
         this.searchResults = [];
