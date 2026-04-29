@@ -394,6 +394,31 @@ if (!class_exists('Tmdpos_Init')) {
                 exit;
             }
 
+            // === Strangler Fig: React shell A/B switch ===
+            // Activate React rebuild via `?app=react` query flag, or globally
+            // when admin enables option `tgs_pos_use_react = 1`.
+            // Cookie `tgs_pos_app=react|legacy` sticks the choice for the session.
+            if ($is_pos_page) {
+                $req_app = isset($_GET['app']) ? sanitize_key($_GET['app']) : '';
+                if ($req_app === 'react' || $req_app === 'legacy') {
+                    setcookie('tgs_pos_app', $req_app, time() + 12 * HOUR_IN_SECONDS, COOKIEPATH ?: '/', COOKIE_DOMAIN);
+                    $cookie_app = $req_app;
+                } else {
+                    $cookie_app = isset($_COOKIE['tgs_pos_app']) ? sanitize_key($_COOKIE['tgs_pos_app']) : '';
+                }
+                $opt_force = (int) get_option('tgs_pos_use_react', 0) === 1;
+                $use_react = ($req_app === 'react') || ($cookie_app === 'react') || $opt_force;
+                if ($req_app === 'legacy' || $cookie_app === 'legacy') {
+                    $use_react = false;
+                }
+                if ($use_react) {
+                    $shell = TMDPOS_PLUGIN_PATH . 'templates/front/pos-app-shell.php';
+                    if (file_exists($shell)) {
+                        return $shell;
+                    }
+                }
+            }
+
             // Pos page
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos'));
             $page = !empty($query->post) ? $query->post : null;

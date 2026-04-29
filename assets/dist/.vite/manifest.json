@@ -1,0 +1,11 @@
+{
+  "src/main.tsx": {
+    "file": "assets/pos-app-aXq_czCQ.js",
+    "name": "pos-app",
+    "src": "src/main.tsx",
+    "isEntry": true,
+    "css": [
+      "assets/pos-app-BgiE7UCJ.css"
+    ]
+  }
+}

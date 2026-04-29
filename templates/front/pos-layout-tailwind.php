@@ -62,9 +62,17 @@ if (
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css'); ?>">
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
+    <!-- Inter font for the modern POS theme -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
     <!-- Custom POS Tailwind Styles -->
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
+    <!-- Modern POS theme overlay (emerald + slate, sticky payment, slim sidebar rail) -->
+    <link rel="stylesheet"
+        href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-modern-theme.css'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-modern-theme.css'); ?>">
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
     <!-- BarcodeDetector polyfill (uses native API when available, ZXing otherwise) -->
     <script src="https://unpkg.com/barcode-detector@2.2.7/dist/cjs/index.min.js"></script>
@@ -252,7 +260,7 @@ if (
     </style>
 </head>
 
-<body class="bg-blue-gray-50" x-data="initPosApp()" x-init="init()">
+<body class="bg-blue-gray-50" data-pos-theme="modern" x-data="initPosApp()" x-init="init()">
 
     <!-- Main Container -->
     <div id="pos-tailwind-app" class="hide-print flex h-screen antialiased text-blue-gray-800">

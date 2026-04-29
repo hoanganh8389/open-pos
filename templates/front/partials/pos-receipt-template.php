@@ -257,7 +257,7 @@ if (!defined('ABSPATH'))
     </div>
 
     <!-- Loyalty Points Earned -->
-    <template x-if="getReceiptLoyaltyPoints() > 0">
+    <!-- <template x-if="getReceiptLoyaltyPoints() > 0">
         <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
             <div class="flex justify-between items-center">
                 <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
@@ -277,7 +277,7 @@ if (!defined('ABSPATH'))
         </div>
     </template>
 
-    <hr class="border-dashed border-gray-400 my-2">
+    <hr class="border-dashed border-gray-400 my-2"> -->
 
     <!-- 9. VAT Note -->
     <div class="text-xs text-center font-bold mb-2 font-mono">

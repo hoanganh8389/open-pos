@@ -1,0 +1,646 @@
+/**
+ * TGS POS — Modern Theme (Emerald + Slate)
+ *
+ * Visual refresh layer that sits ON TOP of Tailwind utilities and the existing
+ * pos-tailwind.css. It re-skins the Bán hàng (front-end POS) interface:
+ *   - Emerald accent + neutral slate palette (gentle, retail/healthcare feel)
+ *   - Inter typography
+ *   - Bigger radii, subtler shadows
+ *   - Cleaner product/cart cards
+ *   - Slim sidebar rail with mini icon-first nav
+ *   - Sticky payment summary block
+ *   - Bootstrap modal restyle (barcode capture modal)
+ *
+ * Scoped under [data-pos-theme="modern"] so we don't leak styles to other
+ * plugins or admin pages. Markup intentionally untouched — every override
+ * targets classes that already exist in pos-layout-tailwind.php.
+ */
+
+/* ─────────────────────────────────────────────
+ * 1. Design tokens
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] {
+    /* Emerald accent ramp */
+    --pos-accent: #059669;
+    --pos-accent-50: #ecfdf5;
+    --pos-accent-100: #d1fae5;
+    --pos-accent-200: #a7f3d0;
+    --pos-accent-300: #6ee7b7;
+    --pos-accent-400: #34d399;
+    --pos-accent-500: #10b981;
+    --pos-accent-600: #059669;
+    --pos-accent-700: #047857;
+    --pos-accent-800: #065f46;
+    --pos-accent-soft: #ecfdf5;
+    --pos-accent-soft-2: #d1fae5;
+
+    /* Neutral slate palette */
+    --pos-bg: #f6f8fa;
+    --pos-surface: #ffffff;
+    --pos-surface-soft: #f8fafc;
+    --pos-surface-muted: #f1f5f9;
+    --pos-border: #e5e7eb;
+    --pos-border-soft: #eef2f6;
+    --pos-text: #0f172a;
+    --pos-text-muted: #64748b;
+    --pos-text-subtle: #94a3b8;
+
+    /* Spacing & radii */
+    --pos-radius-sm: 8px;
+    --pos-radius-md: 12px;
+    --pos-radius-lg: 16px;
+    --pos-radius-xl: 20px;
+
+    /* Shadows */
+    --pos-shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.04);
+    --pos-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.06), 0 1px 2px rgba(15, 23, 42, 0.04);
+    --pos-shadow-md: 0 4px 16px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -2px rgba(15, 23, 42, 0.05);
+    --pos-shadow-pop: 0 12px 32px -8px rgba(5, 150, 105, 0.18);
+
+    /* Typography */
+    --pos-font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
+/* ─────────────────────────────────────────────
+ * 2. Global typography & background
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] body,
+body[data-pos-theme="modern"],
+[data-pos-theme="modern"] #pos-tailwind-app,
+[data-pos-theme="modern"] #pos-tailwind-app * {
+    font-family: var(--pos-font);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+[data-pos-theme="modern"] body,
+body[data-pos-theme="modern"] {
+    background: var(--pos-bg) !important;
+    color: var(--pos-text);
+    font-size: 0.8125rem !important; /* nudge up from 0.75rem for readability */
+    letter-spacing: -0.005em;
+}
+
+[data-pos-theme="modern"] #pos-tailwind-app {
+    background: var(--pos-bg);
+    color: var(--pos-text);
+    gap: 0;
+}
+
+/* ─────────────────────────────────────────────
+ * 3. Cyan → Emerald color mapping
+ *    (the layout uses many bg-cyan-*, text-cyan-* classes)
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .bg-cyan-50  { background-color: var(--pos-accent-50)  !important; }
+[data-pos-theme="modern"] .bg-cyan-100 { background-color: var(--pos-accent-100) !important; }
+[data-pos-theme="modern"] .bg-cyan-200 { background-color: var(--pos-accent-200) !important; }
+[data-pos-theme="modern"] .bg-cyan-300 { background-color: var(--pos-accent-300) !important; }
+[data-pos-theme="modern"] .bg-cyan-400 { background-color: var(--pos-accent-400) !important; }
+[data-pos-theme="modern"] .bg-cyan-500 { background-color: var(--pos-accent-600) !important; }
+[data-pos-theme="modern"] .bg-cyan-600 { background-color: var(--pos-accent-700) !important; }
+[data-pos-theme="modern"] .bg-cyan-700 { background-color: var(--pos-accent-700) !important; }
+
+[data-pos-theme="modern"] .text-cyan-400 { color: var(--pos-accent-500) !important; }
+[data-pos-theme="modern"] .text-cyan-500 { color: var(--pos-accent-600) !important; }
+[data-pos-theme="modern"] .text-cyan-600 { color: var(--pos-accent-700) !important; }
+[data-pos-theme="modern"] .text-cyan-700 { color: var(--pos-accent-800) !important; }
+
+[data-pos-theme="modern"] .border-cyan-200 { border-color: var(--pos-accent-200) !important; }
+[data-pos-theme="modern"] .border-cyan-300 { border-color: var(--pos-accent-300) !important; }
+[data-pos-theme="modern"] .border-cyan-400 { border-color: var(--pos-accent-400) !important; }
+[data-pos-theme="modern"] .border-cyan-500 { border-color: var(--pos-accent-500) !important; }
+
+[data-pos-theme="modern"] .hover\:bg-cyan-50:hover  { background-color: var(--pos-accent-50)  !important; }
+[data-pos-theme="modern"] .hover\:bg-cyan-100:hover { background-color: var(--pos-accent-100) !important; }
+[data-pos-theme="modern"] .hover\:bg-cyan-500:hover { background-color: var(--pos-accent-600) !important; }
+[data-pos-theme="modern"] .hover\:bg-cyan-600:hover { background-color: var(--pos-accent-700) !important; }
+[data-pos-theme="modern"] .hover\:text-cyan-600:hover { color: var(--pos-accent-700) !important; }
+
+[data-pos-theme="modern"] .focus\:ring-cyan-400:focus,
+[data-pos-theme="modern"] .focus\:ring-cyan-500:focus {
+    --tw-ring-color: var(--pos-accent-400) !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18) !important;
+}
+
+[data-pos-theme="modern"] .ring-cyan-400 { --tw-ring-color: var(--pos-accent-400) !important; }
+
+/* Background helpers used by the layout */
+[data-pos-theme="modern"] .bg-blue-gray-50,
+[data-pos-theme="modern"] .bg-blue-gray-100 {
+    background-color: var(--pos-surface-soft) !important;
+}
+[data-pos-theme="modern"] .text-blue-gray-800 { color: var(--pos-text) !important; }
+[data-pos-theme="modern"] .text-blue-gray-600 { color: var(--pos-text-muted) !important; }
+
+/* Soften the heavy gray backgrounds */
+[data-pos-theme="modern"] .bg-gray-50  { background-color: var(--pos-surface-soft) !important; }
+[data-pos-theme="modern"] .bg-gray-100 { background-color: var(--pos-surface-muted) !important; }
+[data-pos-theme="modern"] .bg-gray-200 { background-color: #e2e8f0 !important; }
+[data-pos-theme="modern"] .border-gray-100 { border-color: var(--pos-border-soft) !important; }
+[data-pos-theme="modern"] .border-gray-200 { border-color: var(--pos-border) !important; }
+[data-pos-theme="modern"] .text-gray-400 { color: var(--pos-text-subtle) !important; }
+[data-pos-theme="modern"] .text-gray-500 { color: var(--pos-text-muted) !important; }
+[data-pos-theme="modern"] .text-gray-600 { color: #475569 !important; }
+[data-pos-theme="modern"] .text-gray-700 { color: #334155 !important; }
+[data-pos-theme="modern"] .text-gray-800 { color: var(--pos-text) !important; }
+
+/* ─────────────────────────────────────────────
+ * 4. Top bar (search + order tabs)
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .top-bar {
+    background: var(--pos-surface) !important;
+    border-bottom: 1px solid var(--pos-border-soft);
+    box-shadow: var(--pos-shadow-xs);
+    min-height: 60px !important;
+    padding: 10px 16px !important;
+}
+
+[data-pos-theme="modern"] #barcode-search-input {
+    background: var(--pos-surface-muted) !important;
+    border: 1px solid transparent !important;
+    border-radius: 12px !important;
+    height: 40px !important;
+    font-size: 0.875rem;
+    transition: all 0.15s ease;
+}
+[data-pos-theme="modern"] #barcode-search-input:focus {
+    background: #fff !important;
+    border-color: var(--pos-accent-300) !important;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.1) !important;
+}
+
+/* Order tabs — pill segment style */
+[data-pos-theme="modern"] .tab-cart-btn {
+    padding: 8px 14px !important;
+    border-radius: 10px !important;
+    font-weight: 500 !important;
+    transition: all 0.15s ease;
+}
+[data-pos-theme="modern"] .tab-cart-btn.bg-cyan-500 {
+    background: var(--pos-accent-600) !important;
+    box-shadow: 0 2px 8px -2px rgba(5, 150, 105, 0.35);
+}
+
+/* ─────────────────────────────────────────────
+ * 5. Sidebar — slim rail, larger icons
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .sidebar-panel {
+    width: 96px !important;
+    padding: 16px 8px !important;
+    background: var(--pos-surface) !important;
+    border-right: 1px solid var(--pos-border-soft) !important;
+    box-shadow: var(--pos-shadow-xs);
+}
+
+[data-pos-theme="modern"] .sidebar-panel > div:first-of-type {
+    margin-bottom: 18px !important;
+    padding: 0 !important;
+}
+[data-pos-theme="modern"] .sidebar-panel img {
+    height: 40px !important;
+}
+[data-pos-theme="modern"] .sidebar-panel > div:first-of-type span {
+    font-size: 10px !important;
+    margin-top: 4px;
+    color: var(--pos-text-muted) !important;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+}
+
+[data-pos-theme="modern"] .sidebar-panel nav { padding: 0 4px; gap: 4px; }
+[data-pos-theme="modern"] .sidebar-panel nav a {
+    flex-direction: column !important;
+    justify-content: center !important;
+    align-items: center !important;
+    gap: 6px !important;
+    padding: 12px 6px !important;
+    border-radius: 12px !important;
+    color: var(--pos-text-muted) !important;
+    border: 1px solid transparent !important;
+    background: transparent !important;
+    transition: all 0.15s ease;
+    text-align: center;
+}
+[data-pos-theme="modern"] .sidebar-panel nav a:hover {
+    background: var(--pos-surface-muted) !important;
+    color: var(--pos-text) !important;
+    opacity: 1 !important;
+}
+[data-pos-theme="modern"] .sidebar-panel nav a[style*="color-mix"],
+[data-pos-theme="modern"] .sidebar-panel nav a[style*="--pos-accent"][style*="12%"] {
+    background: var(--pos-accent-50) !important;
+    color: var(--pos-accent-700) !important;
+    border-color: var(--pos-accent-200) !important;
+    box-shadow: var(--pos-shadow-xs);
+}
+[data-pos-theme="modern"] .sidebar-panel nav a svg {
+    height: 22px !important;
+    width: 22px !important;
+}
+[data-pos-theme="modern"] .sidebar-panel nav a span {
+    font-size: 11px !important;
+    line-height: 1.15 !important;
+    white-space: normal !important;
+    word-break: keep-all;
+    font-weight: 500;
+}
+
+[data-pos-theme="modern"] .sidebar-panel > div:last-of-type a {
+    flex-direction: column !important;
+    gap: 4px !important;
+    padding: 10px 6px !important;
+    color: var(--pos-text-subtle) !important;
+    text-align: center;
+}
+[data-pos-theme="modern"] .sidebar-panel > div:last-of-type a:hover {
+    color: #ef4444 !important;
+    background: #fef2f2 !important;
+}
+[data-pos-theme="modern"] .sidebar-panel > div:last-of-type a span {
+    font-size: 10px !important;
+}
+
+/* ─────────────────────────────────────────────
+ * 6. Products area & cards
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .products-area {
+    padding: 16px !important;
+}
+
+[data-pos-theme="modern"] .cate-col {
+    border-radius: var(--pos-radius-lg) !important;
+    border-color: var(--pos-border-soft) !important;
+    box-shadow: var(--pos-shadow-xs) !important;
+    padding: 14px !important;
+}
+
+/* Category quick-filter chips (Sản phẩm chiến lược, 0-24 tháng, ...) */
+[data-pos-theme="modern"] .products-area button[class*="rounded"][class*="bg-cyan"],
+[data-pos-theme="modern"] .products-area button.bg-cyan-500,
+[data-pos-theme="modern"] .products-area button.bg-cyan-600 {
+    background: var(--pos-accent-600) !important;
+    box-shadow: 0 2px 8px -2px rgba(5, 150, 105, 0.3);
+    border-color: transparent !important;
+}
+
+/* Product card refinement (the main grid) */
+[data-pos-theme="modern"] .products-area .grid > div {
+    background: var(--pos-surface) !important;
+    border: 1px solid var(--pos-border-soft) !important;
+    border-radius: var(--pos-radius-md) !important;
+    padding: 12px !important;
+    transition: all 0.18s ease;
+    box-shadow: var(--pos-shadow-xs);
+}
+[data-pos-theme="modern"] .products-area .grid > div:hover {
+    border-color: var(--pos-accent-300) !important;
+    box-shadow: var(--pos-shadow-md);
+    transform: translateY(-1px);
+}
+
+/* Product image — give it a soft tinted frame */
+[data-pos-theme="modern"] .product-box img {
+    border-radius: 10px !important;
+    background: var(--pos-surface-muted);
+    border: 1px solid var(--pos-border-soft);
+    object-fit: cover;
+}
+
+/* Product name */
+[data-pos-theme="modern"] .product-box .font-medium {
+    font-weight: 600 !important;
+    font-size: 0.875rem !important;
+    line-height: 1.35 !important;
+    color: var(--pos-text) !important;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+
+/* Price — bigger, tabular numerals */
+[data-pos-theme="modern"] .product-box .font-bold,
+[data-pos-theme="modern"] .product-box [x-text*="formatPrice"],
+[data-pos-theme="modern"] .products-area .grid .text-cyan-600,
+[data-pos-theme="modern"] .products-area .grid .text-cyan-500 {
+    font-size: 0.95rem !important;
+    font-weight: 700 !important;
+    color: var(--pos-accent-700) !important;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+}
+
+/* SKU pill */
+[data-pos-theme="modern"] .products-area .grid .text-xs.text-gray-500 {
+    display: inline-block;
+    background: var(--pos-surface-muted);
+    color: var(--pos-text-muted) !important;
+    padding: 2px 8px;
+    border-radius: 999px;
+    margin-top: 4px;
+    font-size: 10.5px !important;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+/* Stock chip — neutralize the loud red "Hiện có: 0 đơn vị" */
+[data-pos-theme="modern"] .products-area .grid p.text-red-600,
+[data-pos-theme="modern"] .products-area .grid div.text-red-600 {
+    color: var(--pos-text-subtle) !important;
+    background: #f8fafc;
+    padding: 2px 8px;
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 10.5px !important;
+    font-weight: 500;
+    margin-top: 4px;
+    margin-left: 6px;
+}
+[data-pos-theme="modern"] .products-area .grid p.text-green-600,
+[data-pos-theme="modern"] .products-area .grid div.text-green-600 {
+    color: var(--pos-accent-700) !important;
+    background: var(--pos-accent-50);
+    padding: 2px 8px;
+    border-radius: 999px;
+    display: inline-block;
+    font-size: 10.5px !important;
+    font-weight: 600;
+    margin-top: 4px;
+    margin-left: 6px;
+}
+
+/* Category list panel items */
+[data-pos-theme="modern"] .cat-slide-item {
+    border-radius: 10px !important;
+    transition: all 0.12s ease;
+}
+[data-pos-theme="modern"] .cat-slide-item:hover {
+    background: var(--pos-accent-50) !important;
+    color: var(--pos-accent-700) !important;
+}
+
+/* ─────────────────────────────────────────────
+ * 7. Cart panel (right side)
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .cart-panel {
+    background: var(--pos-surface) !important;
+    border-left: 1px solid var(--pos-border-soft);
+    box-shadow: -2px 0 12px -8px rgba(15, 23, 42, 0.08);
+    width: 400px !important;
+}
+
+@media (min-width: 1536px) {
+    [data-pos-theme="modern"] .cart-panel { width: 420px !important; }
+}
+
+[data-pos-theme="modern"] .cart-iten-section,
+[data-pos-theme="modern"] .cart-content-section {
+    background: transparent !important;
+}
+
+/* Cart item card */
+[data-pos-theme="modern"] .cart-iten-section > div > div.bg-gray-50 {
+    background: var(--pos-surface) !important;
+    border: 1px solid var(--pos-border-soft) !important;
+    border-radius: 12px !important;
+    box-shadow: var(--pos-shadow-xs);
+    padding: 12px !important;
+    transition: all 0.15s ease;
+}
+[data-pos-theme="modern"] .cart-iten-section > div > div.bg-gray-50:hover {
+    border-color: var(--pos-accent-200) !important;
+}
+
+/* Sticky payment summary at the bottom of the cart panel */
+[data-pos-theme="modern"] .checkout-section {
+    position: sticky;
+    bottom: 0;
+    background: var(--pos-surface) !important;
+    border-top: 1px solid var(--pos-border-soft);
+    box-shadow: 0 -8px 24px -12px rgba(15, 23, 42, 0.08);
+    padding: 14px 16px !important;
+    z-index: 5;
+}
+
+/* "Thanh toán" primary button — make it the hero CTA */
+[data-pos-theme="modern"] .cart-payment-section button,
+[data-pos-theme="modern"] .checkout-section button[class*="bg-cyan"],
+[data-pos-theme="modern"] .checkout-section .bg-cyan-500,
+[data-pos-theme="modern"] .checkout-section .bg-cyan-600 {
+    background: var(--pos-accent-600) !important;
+    color: #fff !important;
+    border-radius: 12px !important;
+    font-weight: 600 !important;
+    letter-spacing: 0.01em;
+    box-shadow: 0 4px 14px -4px rgba(5, 150, 105, 0.4);
+    transition: all 0.15s ease;
+}
+[data-pos-theme="modern"] .checkout-section button[class*="bg-cyan"]:not(:disabled):hover,
+[data-pos-theme="modern"] .cart-payment-section button:not(:disabled):hover {
+    background: var(--pos-accent-700) !important;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px -4px rgba(5, 150, 105, 0.45);
+}
+[data-pos-theme="modern"] .checkout-section button:disabled,
+[data-pos-theme="modern"] .cart-payment-section button:disabled {
+    background: #cbd5e1 !important;
+    box-shadow: none !important;
+    transform: none !important;
+    color: #fff !important;
+}
+
+/* Trash / clear cart icon button — soft danger */
+[data-pos-theme="modern"] .cart-payment-section button.bg-red-100,
+[data-pos-theme="modern"] .cart-payment-section button[class*="bg-red"] {
+    background: #fef2f2 !important;
+    color: #dc2626 !important;
+    box-shadow: none;
+    border-radius: 12px !important;
+}
+[data-pos-theme="modern"] .cart-payment-section button.bg-red-100:hover {
+    background: #fee2e2 !important;
+    transform: none;
+}
+
+/* Payment method radios / segments */
+[data-pos-theme="modern"] .payment-method,
+[data-pos-theme="modern"] .payment-method-woo {
+    border-radius: 12px !important;
+    border: 1px solid var(--pos-border) !important;
+    padding: 10px 12px !important;
+    background: var(--pos-surface) !important;
+    transition: all 0.12s ease;
+}
+[data-pos-theme="modern"] .payment-method:hover,
+[data-pos-theme="modern"] .payment-method-woo:hover {
+    border-color: var(--pos-accent-300) !important;
+    background: var(--pos-accent-50) !important;
+}
+[data-pos-theme="modern"] .payment-method.selected,
+[data-pos-theme="modern"] .payment-method-woo.selected,
+[data-pos-theme="modern"] .payment-method[class*="border-cyan"],
+[data-pos-theme="modern"] .payment-method-woo[class*="border-cyan"] {
+    border-color: var(--pos-accent-500) !important;
+    background: var(--pos-accent-50) !important;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.12);
+}
+
+/* Customer card (top of cart panel after step 2) */
+[data-pos-theme="modern"] .checkout-step-2-wrapper [x-show="hasIdentifiedCustomer()"] {
+    background: linear-gradient(135deg, var(--pos-accent-50) 0%, #fff 100%) !important;
+    border: 1px solid var(--pos-accent-200) !important;
+    border-radius: 14px !important;
+    padding: 12px !important;
+}
+
+/* Empty cart illustration text */
+[data-pos-theme="modern"] .cart-iten-section [x-show*="cart.length === 0"] {
+    color: var(--pos-text-subtle) !important;
+}
+
+/* ─────────────────────────────────────────────
+ * 8. Promotion / discount panels
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .pos-desktop-promo-float__panel {
+    border-radius: var(--pos-radius-lg) !important;
+    box-shadow: var(--pos-shadow-md) !important;
+    border-color: var(--pos-accent-200) !important;
+    background: linear-gradient(135deg, var(--pos-accent-50) 0%, #fff 100%) !important;
+}
+
+[data-pos-theme="modern"] .border-green-200 { border-color: var(--pos-accent-200) !important; }
+[data-pos-theme="modern"] .bg-green-50 { background-color: var(--pos-accent-50) !important; }
+[data-pos-theme="modern"] .text-green-700 { color: var(--pos-accent-700) !important; }
+[data-pos-theme="modern"] .text-green-600 { color: var(--pos-accent-600) !important; }
+
+/* ─────────────────────────────────────────────
+ * 9. Bootstrap modal restyle (barcode capture)
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .modal-content {
+    border: none !important;
+    border-radius: var(--pos-radius-lg) !important;
+    box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.25) !important;
+    overflow: hidden;
+}
+[data-pos-theme="modern"] .modal-header.bg-cyan-500,
+[data-pos-theme="modern"] .modal-header[class*="bg-cyan"] {
+    background: var(--pos-accent-600) !important;
+    border-bottom: none !important;
+    padding: 14px 18px !important;
+}
+[data-pos-theme="modern"] .modal-header .modal-title {
+    font-weight: 600 !important;
+    font-size: 0.95rem !important;
+}
+[data-pos-theme="modern"] .modal-footer { border-top-color: var(--pos-border-soft) !important; }
+
+[data-pos-theme="modern"] .btn {
+    border-radius: 10px !important;
+    font-weight: 500 !important;
+    padding: 8px 16px !important;
+    transition: all 0.15s ease;
+}
+[data-pos-theme="modern"] .btn-primary,
+[data-pos-theme="modern"] .btn-success {
+    background: var(--pos-accent-600) !important;
+    border-color: var(--pos-accent-600) !important;
+    box-shadow: 0 2px 8px -2px rgba(5, 150, 105, 0.3);
+}
+[data-pos-theme="modern"] .btn-primary:hover,
+[data-pos-theme="modern"] .btn-success:hover {
+    background: var(--pos-accent-700) !important;
+    border-color: var(--pos-accent-700) !important;
+    transform: translateY(-1px);
+}
+[data-pos-theme="modern"] .btn-secondary {
+    background: var(--pos-surface-muted) !important;
+    border-color: var(--pos-border) !important;
+    color: var(--pos-text) !important;
+}
+[data-pos-theme="modern"] .btn-outline-secondary {
+    border-color: var(--pos-border) !important;
+    color: var(--pos-text-muted) !important;
+}
+[data-pos-theme="modern"] .btn-outline-secondary:hover {
+    background: var(--pos-surface-muted) !important;
+    color: var(--pos-text) !important;
+}
+
+/* ─────────────────────────────────────────────
+ * 10. Alpine modals (custom — already Tailwind)
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] .pos-modal-layer .bg-white,
+[data-pos-theme="modern"] .pos-modal-layer--raised .bg-white {
+    border-radius: var(--pos-radius-lg) !important;
+    box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.25) !important;
+}
+
+/* ─────────────────────────────────────────────
+ * 11. Misc polish
+ * ───────────────────────────────────────────── */
+[data-pos-theme="modern"] input,
+[data-pos-theme="modern"] select,
+[data-pos-theme="modern"] textarea {
+    font-family: var(--pos-font);
+}
+
+[data-pos-theme="modern"] ::-webkit-scrollbar { width: 8px; height: 8px; }
+[data-pos-theme="modern"] ::-webkit-scrollbar-track { background: transparent; }
+[data-pos-theme="modern"] ::-webkit-scrollbar-thumb {
+    background: #cbd5e1;
+    border-radius: 999px;
+}
+[data-pos-theme="modern"] ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* Spinner accent */
+[data-pos-theme="modern"] .spinner {
+    border-color: var(--pos-accent-200) !important;
+    border-top-color: var(--pos-accent-600) !important;
+}
+
+/* Tabular numerals for all monetary numbers */
+[data-pos-theme="modern"] [x-text*="formatPrice"],
+[data-pos-theme="modern"] [x-text*="formatNumber"],
+[data-pos-theme="modern"] .checkout-section span,
+[data-pos-theme="modern"] .cart-payment-block span {
+    font-variant-numeric: tabular-nums;
+}
+
+/* Mobile cart icon */
+[data-pos-theme="modern"] .mobile-cart-icon.bg-cyan-500 {
+    background: var(--pos-accent-600) !important;
+    box-shadow: 0 4px 12px -2px rgba(5, 150, 105, 0.35);
+}
+
+/* Mobile menu toggle button */
+[data-pos-theme="modern"] #mobile-menu-toggle.bg-cyan-600 {
+    background: var(--pos-accent-600) !important;
+}
+
+/* ─────────────────────────────────────────────
+ * 12. Responsive guards
+ * ───────────────────────────────────────────── */
+@media (max-width: 1024px) {
+    [data-pos-theme="modern"] .sidebar-panel {
+        width: 80px !important;
+    }
+}
+
+@media (max-width: 767px) {
+    [data-pos-theme="modern"] .cart-panel { width: 100% !important; }
+    [data-pos-theme="modern"] .sidebar-panel {
+        width: 240px !important;
+        padding: 16px !important;
+    }
+    [data-pos-theme="modern"] .sidebar-panel nav a {
+        flex-direction: row !important;
+        justify-content: flex-start !important;
+        text-align: left !important;
+        padding: 12px !important;
+        gap: 12px !important;
+    }
+    [data-pos-theme="modern"] .sidebar-panel nav a span {
+        font-size: 13px !important;
+    }
+}
