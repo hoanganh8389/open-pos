@@ -186,6 +186,7 @@ function initPosApp() {
     qrOrderId: null,
     qrSaleLedgerId: null,
     qrCheckAttempts: 0,
+    isVerifyingBankTransfer: false,
 
     // Receipt
     showReceiptModal: false,

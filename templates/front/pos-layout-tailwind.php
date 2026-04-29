@@ -2607,7 +2607,7 @@ if (
     <!-- QR Code Modal (Bank Transfer) -->
     <!-- QR Payment Modal (Enhanced) -->
     <div x-show="showQRModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeQRModal()"></div>
+        <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hidden">
             <div class="p-6 text-center">
                 <!-- Header with gateway name -->
@@ -2687,8 +2687,12 @@ if (
                 <button x-on:click="closeQRModal()"
                     class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                 <button x-on:click="confirmBankTransfer()"
-                    class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Đã thanh
-                    toán</button>
+                    :disabled="isVerifyingBankTransfer"
+                    :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                    class="flex-1 py-3 rounded-xl text-sm font-medium text-white">
+                    <span x-show="!isVerifyingBankTransfer">Đã thanh toán</span>
+                    <span x-show="isVerifyingBankTransfer">Đang kiểm tra...</span>
+                </button>
             </div>
 
             <!-- Warning -->

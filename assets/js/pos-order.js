@@ -37,7 +37,12 @@ window.posOrderMethods = {
           return;
         }
 
-        // Snapshot đơn
+        const isWooGateway = this.paymentMethod.startsWith("ttck_up_");
+        const requiresQrPayment =
+          result.data?.requires_qr_payment === true ||
+          result.data?.requires_qr_payment === 1;
+
+        // Snapshot trước khi clear (vẫn cần để in receipt sau này)
         this.lastOrderCart = JSON.parse(
           JSON.stringify(this.getCurrentTab().cart),
         );
@@ -61,9 +66,13 @@ window.posOrderMethods = {
         this.lastOrderGiftProducts = this.getGiftProducts();
         this.lastOrderPointsUsed = this.pointsToDeduct;
 
-        this.clearCart();
-        this.clearCustomer();
-        this.clearSelectedRewards();
+        // Đối với cổng QR ngân hàng (WC gateway) chưa thanh toán xong:
+        // KHÔNG xóa giỏ/khách/quà ở bước này. Sẽ xóa sau khi xác nhận thanh toán.
+        if (!(isWooGateway && requiresQrPayment)) {
+          this.clearCart();
+          this.clearCustomer();
+          this.clearSelectedRewards();
+        }
 
         if (result.data?.sale_code) {
           this.receiptNo = result.data.sale_code;
@@ -95,8 +104,6 @@ window.posOrderMethods = {
             `Đã phát ${this.lastOrderInfo.issued_vouchers.length} voucher đổi điểm`,
           );
         }
-
-        const isWooGateway = this.paymentMethod.startsWith("ttck_up_");
 
         if (isWooGateway || this.paymentMethod === "transfer") {
           if (isWooGateway) {

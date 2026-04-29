@@ -193,34 +193,156 @@ class TGS_POS_Ajax_Order
             $qr_data = self::get_qr_code_for_order($wc_order_id, $payment_plan['online_gateway_id']);
         }
 
-        // STEP 2: Chuẩn bị payload cho TGS
+        // Đóng gói toàn bộ ngữ cảnh để có thể commit ngay (cash/transfer/manual)
+        // hoặc trì hoãn commit cho đến khi xác nhận thanh toán (WC online gateway).
+        $sale_args = [
+            'sale_code' => $sale_code,
+            'receipt_no' => $receipt_no,
+            'customer_id' => $customer_id,
+            'customer_name' => $customer_name,
+            'customer_phone' => $customer_phone,
+            'customer_email' => $customer_email,
+            'customer_address' => $customer_address,
+            'tgs_person_id' => $tgs_person_id,
+            'items' => $items,
+            'products_data' => $products_data,
+            'total' => $total,
+            'discount' => $discount,
+            'discount_type' => $discount_type,
+            'applied_promotions' => $applied_promotions,
+            'gift_products' => $gift_products,
+            'gift_product_lots' => $gift_product_lots,
+            'points_used' => $points_used,
+            'selected_rewards' => $selected_rewards,
+            'payment_plan' => $payment_plan,
+            'wc_order_id' => $wc_order_id,
+        ];
+
+        // Đối với cổng thanh toán online (QR ngân hàng/ví) qua WooCommerce:
+        // KHÔNG tạo phiếu bán trong ledger ở bước này. Chỉ tạo WC order + QR,
+        // lưu payload vào meta của WC order, đợi xác nhận thanh toán mới commit.
+        if ($is_woo_gateway && $wc_order_id > 0) {
+            update_post_meta($wc_order_id, '_tgs_pos_pending_payload', wp_slash(wp_json_encode($sale_args)));
+            update_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', 'pending');
+
+            wp_send_json_success([
+                'order_id' => 0,
+                'sale_code' => $sale_code,
+                'wc_order_id' => $wc_order_id,
+                'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
+                'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
+                'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
+                'requires_qr_payment' => true,
+                'payment_method' => $payment_plan['payment_method'],
+                'payment_method_label' => $payment_plan['payment_method_label'],
+                'payment_receipts' => [],
+                'pending_payment_receipts' => self::format_payment_receipts_for_response($payment_plan['pending_payment_receipts']),
+                'is_split_payment' => 0,
+                'payment_sync_status' => 'pending',
+                'message' => 'Chờ khách hàng thanh toán qua QR',
+            ]);
+        }
+
+        // Các phương thức khác: commit trực tiếp vào ledger
+        $commit_result = self::commit_pos_sale($sale_args);
+
+        if (is_wp_error($commit_result)) {
+            wp_send_json_error(['message' => $commit_result->get_error_message()]);
+        }
+
+        wp_send_json_success($commit_result);
+    }
+
+    /**
+     * Tạo phiếu bán TGS + chạy loyalty + cập nhật meta.
+     * Tách ra để có thể gọi lại sau khi xác nhận thanh toán QR ngân hàng.
+     *
+     * @param array $args Các tham số gồm: sale_code, customer_*, items, products_data,
+     *                    total, discount, applied_promotions, gift_products, gift_product_lots,
+     *                    points_used, selected_rewards, payment_plan, wc_order_id, tgs_person_id...
+     * @return array|WP_Error Trả về response_data nếu thành công, WP_Error nếu lỗi.
+     */
+    private static function commit_pos_sale(array $args)
+    {
+        global $wpdb;
+
+        $sale_code = (string) ($args['sale_code'] ?? '');
+        $receipt_no = (string) ($args['receipt_no'] ?? '');
+        $customer_id = $args['customer_id'] ?? 0;
+        $customer_name = (string) ($args['customer_name'] ?? '');
+        $customer_phone = (string) ($args['customer_phone'] ?? '');
+        $customer_email = (string) ($args['customer_email'] ?? '');
+        $customer_address = (string) ($args['customer_address'] ?? '');
+        $tgs_person_id = intval($args['tgs_person_id'] ?? 0);
+        $items = is_array($args['items'] ?? null) ? $args['items'] : [];
+        $products_data = is_array($args['products_data'] ?? null) ? $args['products_data'] : [];
+        $total = floatval($args['total'] ?? 0);
+        $discount = floatval($args['discount'] ?? 0);
+        $discount_type = (string) ($args['discount_type'] ?? 'amount');
+        $applied_promotions = is_array($args['applied_promotions'] ?? null) ? $args['applied_promotions'] : [];
+        $gift_products = is_array($args['gift_products'] ?? null) ? $args['gift_products'] : [];
+        $gift_product_lots = is_array($args['gift_product_lots'] ?? null) ? $args['gift_product_lots'] : [];
+        $points_used = intval($args['points_used'] ?? 0);
+        $selected_rewards = is_array($args['selected_rewards'] ?? null) ? $args['selected_rewards'] : [];
+        $payment_plan = is_array($args['payment_plan'] ?? null) ? $args['payment_plan'] : [];
+        $wc_order_id = intval($args['wc_order_id'] ?? 0);
+        $manual_confirmed = !empty($args['manual_confirmed']);
+
+        // Đối với cổng QR ngân hàng (WC online gateway): commit_pos_sale() chỉ được gọi
+        // SAU khi xác nhận thanh toán (auto từ ngân hàng hoặc nhân viên xác nhận thủ công).
+        // Lúc này phải coi pending_payment_receipts là phiếu thu thực sự để TGS tạo phiếu thu ngay.
+        $is_post_payment_commit = $wc_order_id > 0
+            && empty($payment_plan['initial_receipts'])
+            && !empty($payment_plan['pending_payment_receipts']);
+        $payload_initial_receipts = $is_post_payment_commit
+            ? $payment_plan['pending_payment_receipts']
+            : ($payment_plan['initial_receipts'] ?? []);
+
+        if (!has_action('tgs_shop_create_sale_from_pos')) {
+            $tgs_api_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-sales.php';
+            if (file_exists($tgs_api_file)) {
+                require_once $tgs_api_file;
+                if (class_exists('TGS_API_Sales')) {
+                    TGS_API_Sales::register_routes();
+                }
+            }
+        }
+
+        if (!has_action('tgs_shop_create_sale_from_pos')) {
+            return new WP_Error('tgs_hook_missing', 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)');
+        }
+
         // Chuẩn bị ghi chú khuyến mãi
         $promotion_note = '';
-        if (!empty($applied_promotions) && is_array($applied_promotions)) {
+        if (!empty($applied_promotions)) {
             $promo_names = array_map(function ($p) {
                 return $p['name'] ?? '';
             }, $applied_promotions);
             $promotion_note = ' | KM: ' . implode(', ', array_filter($promo_names));
         }
 
+        // Ghi chú trạng thái thanh toán cho phiếu (hiển thị trong ticket-sale-detail)
+        $payment_confirm_note = '';
+        if ($is_post_payment_commit) {
+            $payment_confirm_note = $manual_confirmed
+                ? ' | Nhân viên xác nhận thủ công chuyển khoản'
+                : ' | Chuyển khoản thành công';
+        }
+
         // Thêm sản phẩm tặng vào danh sách products với giá = 0
-        if (!empty($gift_products) && is_array($gift_products)) {
+        if (!empty($gift_products)) {
             foreach ($gift_products as $gift) {
                 if (!empty($gift['productId'])) {
-                    // Get lot barcodes for this gift if available
                     $key = ($gift['promoId'] ?? '') . '_' . $gift['productId'];
                     $raw_lots = isset($gift_product_lots[$key]) && is_array($gift_product_lots[$key])
                         ? $gift_product_lots[$key]
                         : [];
 
-                    // Normalize lot_barcodes: support both string array and object array format
                     $lot_barcodes = [];
                     foreach ($raw_lots as $lot) {
                         if (is_string($lot)) {
-                            // Old format: just barcode string
                             $lot_barcodes[] = $lot;
                         } elseif (is_array($lot) && isset($lot['barcode'])) {
-                            // New format: lot object with barcode, exp_date, etc.
                             $lot_barcodes[] = $lot['barcode'];
                         }
                     }
@@ -230,7 +352,7 @@ class TGS_POS_Ajax_Order
                     $products_data[] = [
                         'product_id' => $gift['productId'],
                         'quantity' => $gift_qty,
-                        'price' => 0, // Sản phẩm tặng có giá = 0
+                        'price' => 0,
                         'tax' => 0,
                         'lot_barcodes' => $lot_barcodes,
                         'note' => 'Quà tặng KM: ' . ($gift['promoName'] ?? 'Khuyến mãi'),
@@ -242,40 +364,37 @@ class TGS_POS_Ajax_Order
 
         $payload = [
             'sale_code' => $sale_code,
-            'customer_id' => 0, // Sẽ được tìm/tạo trong API
+            'customer_id' => 0,
             'person_name' => $customer_name,
             'person_phone' => $customer_phone,
             'person_email' => $customer_email,
             'person_address' => $customer_address,
-            'source_type' => 1, // TGS_LEDGER_SOURCE_POS
+            'source_type' => 1,
             'source_id' => $receipt_no,
             'products' => $products_data,
             'total_amount' => $total,
             'discount' => $discount,
             'discount_type' => $discount_type,
-            'collect_payment_now' => !empty($payment_plan['initial_receipts']),
-            'payment_receipts' => self::build_tgs_payment_receipts($payment_plan['initial_receipts'], $receipt_no, $wc_order_id),
-            'sale_note' => 'Đơn hàng từ POS' . $promotion_note,
+            'collect_payment_now' => !empty($payload_initial_receipts),
+            'payment_receipts' => self::build_tgs_payment_receipts($payload_initial_receipts, $receipt_no, $wc_order_id),
+            'sale_note' => 'Đơn hàng từ POS' . $promotion_note . $payment_confirm_note,
             'employee_id' => get_current_user_id(),
-            'applied_promotions' => $applied_promotions, // Lưu chi tiết promotions
-            'gift_products' => $gift_products, // Lưu chi tiết quà tặng
-            'points_used' => $points_used, // Điểm đã sử dụng để đổi quà
-            'selected_rewards' => $selected_rewards, // Chi tiết quà đổi điểm
+            'applied_promotions' => $applied_promotions,
+            'gift_products' => $gift_products,
+            'points_used' => $points_used,
+            'selected_rewards' => $selected_rewards,
         ];
 
-        // Gọi hook TGS để tạo phiếu bán hàng
         $result = null;
         do_action_ref_array('tgs_shop_create_sale_from_pos', [&$payload, &$result]);
 
         // Kiểm tra lỗi trả về
         if (!$result) {
-            wp_send_json_error(['message' => 'Không nhận được phản hồi từ hệ thống TGS']);
+            return new WP_Error('tgs_no_response', 'Không nhận được phản hồi từ hệ thống TGS');
         }
 
         if (is_wp_error($result)) {
-            wp_send_json_error([
-                'message' => 'Lỗi khi tạo đơn hàng: ' . $result->get_error_message()
-            ]);
+            return new WP_Error('tgs_create_failed', 'Lỗi khi tạo đơn hàng: ' . $result->get_error_message());
         }
 
         // Nếu là WP_REST_Response thì lấy data từ đó
@@ -289,16 +408,21 @@ class TGS_POS_Ajax_Order
         $sale_code_res = $result_data['data']['sale_code'] ?? $result_data['sale_code'] ?? $sale_code;
 
         if ($sale_ledger_id <= 0) {
-            wp_send_json_error(['message' => 'TGS không trả về mã phiếu bán hàng. Vui lòng kiểm tra log API.']);
+            return new WP_Error('tgs_missing_sale_id', 'TGS không trả về mã phiếu bán hàng. Vui lòng kiểm tra log API.');
         }
+
+        // Sau khi đã commit thành công thì coi như online gateway cũng đã 'paid' (vì chỉ commit
+        // sau khi xác nhận thanh toán). Đẩy pending receipts sang initial nếu cần.
+        $effective_initial = $payload_initial_receipts;
+        $effective_pending = $is_post_payment_commit ? [] : ($payment_plan['pending_payment_receipts'] ?? []);
 
         $payment_meta_updates = [
             'payment_method' => $payment_plan['payment_method'],
             'payment_method_label' => $payment_plan['payment_method_label'],
-            'payment_receipts' => self::build_meta_payment_receipts($payment_plan['initial_receipts'], $receipt_no, $wc_order_id),
-            'pending_payment_receipts' => self::build_meta_payment_receipts($payment_plan['pending_payment_receipts'], $receipt_no, $wc_order_id),
+            'payment_receipts' => self::build_meta_payment_receipts($effective_initial, $receipt_no, $wc_order_id),
+            'pending_payment_receipts' => self::build_meta_payment_receipts($effective_pending, $receipt_no, $wc_order_id),
             'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
-            'payment_sync_status' => !empty($payment_plan['pending_payment_receipts']) ? 'pending' : 'paid',
+            'payment_sync_status' => !empty($effective_pending) ? 'pending' : 'paid',
             'wc_order_id' => $wc_order_id,
         ];
 
@@ -323,7 +447,7 @@ class TGS_POS_Ajax_Order
             'selected_rewards' => is_array($selected_rewards) ? array_values($selected_rewards) : [],
             'points_used' => $points_used,
             'issued_vouchers' => [],
-            'requires_qr_payment' => !empty($payment_plan['pending_payment_receipts']),
+            'requires_qr_payment' => !empty($effective_pending),
             'message' => 'Đã tạo đơn hàng thành công'
         ];
         $response_data = array_merge($response_data, $payment_snapshot);
@@ -331,6 +455,7 @@ class TGS_POS_Ajax_Order
         // =========================================================================
         // LOYALTY INTEGRATION: earn/redeem via tgs_loyalty_points
         // =========================================================================
+        $person_table = $wpdb->prefix . 'local_ledger_person';
         try {
             if ($tgs_person_id > 0) {
                 $person_info = $wpdb->get_row($wpdb->prepare(
@@ -458,7 +583,7 @@ class TGS_POS_Ajax_Order
             'loyalty_warnings' => $response_data['loyalty_warnings'] ?? [],
         ]));
 
-        wp_send_json_success($response_data);
+        return $response_data;
     }
 
 
@@ -3693,6 +3818,7 @@ class TGS_POS_Ajax_Order
 
         $wc_order_id = intval($_POST['wc_order_id'] ?? 0);
         $sale_ledger_id = intval($_POST['sale_ledger_id'] ?? 0);
+        $force_commit = !empty($_POST['force_commit']);
 
         if ($wc_order_id <= 0) {
             wp_send_json_error(['message' => 'Invalid order ID']);
@@ -3711,20 +3837,66 @@ class TGS_POS_Ajax_Order
         $paid_status = str_replace('wc-', '', $plugin_settings['order_status']['order_status_after_paid'] ?? 'completed');
         $is_paid = ($order_status === $paid_status || $order_status === 'processing' || $order_status === 'completed');
 
+        // Nhân viên chủ động xác nhận → coi như đã thanh toán (chịu trách nhiệm thủ công)
+        $effective_paid = $is_paid || $force_commit;
+
         $response = [
             'status' => $order_status,
-            'is_paid' => $is_paid,
+            'is_paid' => $effective_paid,
+            'auto_paid' => $is_paid,
+            'manual_confirmed' => $force_commit && !$is_paid,
             'payment_synced' => false,
         ];
 
-        if ($is_paid && $sale_ledger_id > 0) {
-            $sync_result = self::sync_pending_online_payment($sale_ledger_id, $wc_order_id);
-            if (is_wp_error($sync_result)) {
-                wp_send_json_error(['message' => $sync_result->get_error_message()]);
+        if ($effective_paid) {
+            // Nếu nhân viên xác nhận thủ công khi WC chưa nhận biến động → đánh dấu WC order đã thanh toán để
+            // các báo cáo/đối soát của TTCK gateway và WooCommerce vẫn nhất quán.
+            if ($force_commit && !$is_paid) {
+                $order->add_order_note('POS: Nhân viên xác nhận đã thanh toán thủ công (chưa có biến động số dư từ ngân hàng).');
+                $order->payment_complete();
+                $order_status = $order->get_status();
+                $response['status'] = $order_status;
             }
 
-            $response = array_merge($response, $sync_result);
-            $response['payment_synced'] = true;
+            // Đơn POS hiện đại: chưa có ledger, lúc này mới commit
+            $pending_status = get_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', true);
+            $pending_payload_raw = get_post_meta($wc_order_id, '_tgs_pos_pending_payload', true);
+
+            if ($sale_ledger_id <= 0 && $pending_status === 'pending' && !empty($pending_payload_raw)) {
+                $pending_args = json_decode($pending_payload_raw, true);
+                if (!is_array($pending_args)) {
+                    wp_send_json_error(['message' => 'Không thể đọc payload đơn POS đã lưu']);
+                }
+
+                // Đảm bảo wc_order_id chính xác
+                $pending_args['wc_order_id'] = $wc_order_id;
+                $pending_args['manual_confirmed'] = $force_commit && !$is_paid;
+
+                $commit_result = self::commit_pos_sale($pending_args);
+                if (is_wp_error($commit_result)) {
+                    wp_send_json_error(['message' => $commit_result->get_error_message()]);
+                }
+
+                update_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', 'committed');
+                update_post_meta($wc_order_id, '_tgs_pos_committed_sale_id', intval($commit_result['order_id'] ?? 0));
+
+                $response = array_merge($response, $commit_result);
+                $response['payment_synced'] = true;
+            } elseif ($sale_ledger_id > 0) {
+                // Đơn cũ: ledger đã được tạo từ trước, chỉ cần đồng bộ phiếu thu
+                $sync_result = self::sync_pending_online_payment($sale_ledger_id, $wc_order_id);
+                if (is_wp_error($sync_result)) {
+                    wp_send_json_error(['message' => $sync_result->get_error_message()]);
+                }
+
+                $response = array_merge($response, $sync_result);
+                $response['payment_synced'] = true;
+            } elseif ($pending_status === 'committed') {
+                // Đã commit từ lần check trước; trả về sale_id đã lưu để FE dùng tiếp
+                $committed_sale_id = intval(get_post_meta($wc_order_id, '_tgs_pos_committed_sale_id', true));
+                $response['order_id'] = $committed_sale_id;
+                $response['payment_synced'] = true;
+            }
         }
 
         wp_send_json_success($response);

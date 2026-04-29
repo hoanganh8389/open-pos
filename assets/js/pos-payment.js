@@ -99,10 +99,128 @@ window.posPaymentMethods = {
     )}&accountName=${encodeURIComponent(accountName)}`;
   },
 
-  confirmBankTransfer() {
+  async confirmBankTransfer({ skipVerify = false } = {}) {
+    // Đối với phương thức chuyển khoản qua WooCommerce gateway:
+    // KHÔNG cho phép đóng QR / mở phiếu thu nếu chưa thực sự nhận được thông báo thanh toán từ server
+    // (server-side sẽ được app mobile cập nhật khi có biến động số dư).
+    const isWooGateway =
+      typeof this.paymentMethod === "string" &&
+      this.paymentMethod.startsWith("ttck_up_");
+
+    if (!skipVerify && isWooGateway && this.qrOrderId) {
+      if (this.isVerifyingBankTransfer) return;
+      this.isVerifyingBankTransfer = true;
+      try {
+        const formData = new FormData();
+        formData.append("action", "tgs_pos_check_payment_status");
+        formData.append("wc_order_id", this.qrOrderId);
+        formData.append("sale_ledger_id", this.qrSaleLedgerId || 0);
+        // Nhân viên chủ động bấm "Đã thanh toán" → buộc commit ledger ngay,
+        // không cần đợi biến động số dư từ ngân hàng (trách nhiệm của nhân viên).
+        formData.append("force_commit", "1");
+        formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+        const response = await fetch(
+          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+          { method: "POST", body: formData },
+        );
+        const data = await response.json();
+
+        if (!data?.success) {
+          this.showToast(
+            "error",
+            data?.data?.message || "Không thể xác nhận thanh toán.",
+          );
+          return;
+        }
+
+        if (!data.data?.payment_synced) {
+          this.showToast(
+            "error",
+            data?.data?.message ||
+              "Không thể đồng bộ phiếu thu POS. Vui lòng thử lại.",
+          );
+          return;
+        }
+
+        if (data.data?.manual_confirmed) {
+          this.showToast(
+            "success",
+            "Đã xác nhận thanh toán thủ công và lưu đơn.",
+          );
+        }
+
+        // Cập nhật thông tin đơn (sale_code/order_id mới) từ commit deferred
+        this.applyPaidOrderResponse(data.data);
+      } catch (error) {
+        console.error("Verify bank transfer error:", error);
+        this.showToast("error", "Không thể xác nhận thanh toán.");
+        return;
+      } finally {
+        this.isVerifyingBankTransfer = false;
+      }
+    }
+
+    this.stopPaymentAutoCheck();
     this.showQRModal = false;
     this.isPrintPending = true;
     this.showReceiptModal = true;
+  },
+
+  /**
+   * Hoà các trường mới (sau khi commit ledger) vào lastOrderInfo và xóa giỏ.
+   * Được gọi cả ở manual confirm lẫn auto-poll khi server trả is_paid + payment_synced.
+   */
+  applyPaidOrderResponse(payload) {
+    if (!payload || typeof payload !== "object") return;
+
+    const newSaleId = Number(payload.order_id || 0);
+    const newSaleCode = payload.sale_code || "";
+
+    this.lastOrderInfo = {
+      ...(this.lastOrderInfo || {}),
+      ...payload,
+    };
+
+    if (newSaleCode) {
+      this.receiptNo = newSaleCode;
+    }
+    if (newSaleId > 0) {
+      this.qrSaleLedgerId = newSaleId;
+    }
+
+    if (Array.isArray(payload.applied_promotions)) {
+      this.lastOrderPromotions = JSON.parse(
+        JSON.stringify(payload.applied_promotions),
+      );
+    }
+    if (Array.isArray(payload.gift_products)) {
+      this.lastOrderGiftProducts = JSON.parse(
+        JSON.stringify(payload.gift_products),
+      );
+    }
+    if (typeof payload.points_earned !== "undefined") {
+      this.lastOrderLoyaltyPoints = Number(payload.points_earned) || 0;
+    }
+
+    this.lastOrderPayment = {
+      ...(this.lastOrderPayment || {}),
+      paymentMethod:
+        payload.payment_method ||
+        this.lastOrderPayment?.paymentMethod ||
+        this.paymentMethod,
+      isSplitPayment:
+        Number(payload.is_split_payment || 0) === 1 ||
+        this.lastOrderPayment?.isSplitPayment ||
+        false,
+    };
+
+    // Nếu commit deferred (cart chưa xóa khi submit) thì xóa giỏ ở đây
+    if (typeof this.clearCart === "function" && this.getCurrentTab && this.getCurrentTab().cart.length > 0) {
+      this.clearCart();
+      this.clearCustomer();
+      this.clearSelectedRewards();
+    }
   },
 
   startPaymentAutoCheck() {
@@ -143,7 +261,7 @@ window.posPaymentMethods = {
         }
 
         if (data.data.is_paid) {
-          if (this.qrSaleLedgerId > 0 && !data.data.payment_synced) {
+          if (!data.data.payment_synced) {
             this.stopPaymentAutoCheck();
             this.showToast(
               "error",
@@ -152,47 +270,17 @@ window.posPaymentMethods = {
             return;
           }
 
-          this.lastOrderInfo = {
-            ...(this.lastOrderInfo || {}),
-            payment_method:
-              data.data.payment_method || this.lastOrderInfo?.payment_method,
-            payment_method_label:
-              data.data.payment_method_label ||
-              this.lastOrderInfo?.payment_method_label,
-            payment_receipts: Array.isArray(data.data.payment_receipts)
-              ? data.data.payment_receipts
-              : this.lastOrderInfo?.payment_receipts || [],
-            pending_payment_receipts: Array.isArray(
-              data.data.pending_payment_receipts,
-            )
-              ? data.data.pending_payment_receipts
-              : [],
-            is_split_payment:
-              Number(data.data.is_split_payment || 0) === 1
-                ? 1
-                : this.lastOrderInfo?.is_split_payment || 0,
-            payment_sync_status:
-              data.data.payment_sync_status ||
-              this.lastOrderInfo?.payment_sync_status ||
-              "paid",
-          };
+          // Hoà thông tin sale mới (đã commit ledger) vào lastOrderInfo + xóa giỏ
+          this.applyPaidOrderResponse(data.data);
 
           this.lastOrderPayment = {
             ...(this.lastOrderPayment || {}),
             method: data.data.payment_method || this.lastOrderPayment?.method,
-            paymentMethod:
-              data.data.payment_method ||
-              this.lastOrderPayment?.paymentMethod ||
-              this.paymentMethod,
-            isSplitPayment:
-              Number(data.data.is_split_payment || 0) === 1 ||
-              this.lastOrderPayment?.isSplitPayment ||
-              false,
           };
 
           this.stopPaymentAutoCheck();
           this.showToast("success", "Đã thanh toán thành công!");
-          this.confirmBankTransfer();
+          this.confirmBankTransfer({ skipVerify: true });
         }
       } catch (error) {
         console.error("Auto-check error:", error);
