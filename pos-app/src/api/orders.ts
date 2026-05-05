@@ -244,3 +244,150 @@ export async function saveThemeColor(themeColor: string): Promise<{ message: str
     .object({ message: zStr, theme_color: zStr })
     .parse(data);
 }
+
+/* ----------------------------------------------------------------------------
+ * list_orders  (legacy nonce)
+ * ------------------------------------------------------------------------- */
+
+const OrderRowSchema = z.object({
+  id: zInt,
+  code: zStr,
+  status: zStr,
+  total: zNum,
+  item_count: zInt,
+  created_at: zStr,
+  updated_at: zStr.optional().default(''),
+  printed: zInt,
+  customer_name: zStr,
+  customer_phone: zStr.optional().default(''),
+  user_login: zStr.optional().default(''),
+  customer_type: zStr.optional().default('guest'),
+  cashier_name: zStr.optional().default(''),
+  payment_method: zStr.optional().default('cash'),
+  payment_method_label: zStr.optional().default(''),
+  discount: zNum.optional().default(0),
+  points_used: zNum.optional().default(0),
+  loyalty_points_earned: zNum.optional().default(0),
+  has_promotions: zInt.optional().default(0),
+  promotions_count: zInt.optional().default(0),
+  promotion_names: zArrayOrEmpty(z.string()).optional().default([]),
+  has_gifts: zInt.optional().default(0),
+  gift_count: zInt.optional().default(0),
+  is_split_payment: zInt.optional().default(0),
+});
+export type OrderRow = z.infer<typeof OrderRowSchema>;
+
+const ListOrdersResp = z.object({
+  items: zArrayOrEmpty(OrderRowSchema),
+  summary: z
+    .object({
+      total_orders: zInt.optional().default(0),
+      total_revenue: zNum.optional().default(0),
+      average_order_value: zNum.optional().default(0),
+      unprinted_orders: zInt.optional().default(0),
+    })
+    .passthrough(),
+  pagination: z.object({
+    page: zInt,
+    per_page: zInt,
+    total_items: zInt,
+    total_pages: zInt,
+    has_prev: zBool.optional().default(false),
+    has_next: zBool.optional().default(false),
+  }),
+  filter_options: z.unknown().optional(),
+});
+export type ListOrdersResult = z.infer<typeof ListOrdersResp>;
+
+export interface ListOrdersInput {
+  page?: number;
+  per_page?: number;
+  search?: string;
+  printed?: 'all' | 'printed' | 'unprinted';
+  status?: string;
+  date_filter?: 'all' | 'today' | 'yesterday' | '7days' | 'month';
+  amount_filter?: 'all' | 'under_200' | '200_500' | '500_1000' | 'above_1000';
+  payment_filter?: 'all' | 'cash' | 'transfer' | 'qr' | 'card' | 'split';
+  promotion_filter?: 'all' | 'with_promo' | 'without_promo' | 'with_points' | 'with_gifts';
+  customer_filter?: 'all' | '__guest__' | '__member__';
+  sort?: 'newest' | 'oldest' | 'amount_desc' | 'amount_asc';
+}
+
+export async function listOrders(input: ListOrdersInput = {}): Promise<ListOrdersResult> {
+  const data = await ajaxPost(
+    'tgs_pos_list_orders',
+    input as unknown as Record<string, unknown>,
+    { legacy: true },
+  );
+  return ListOrdersResp.parse(data);
+}
+
+/* ----------------------------------------------------------------------------
+ * get_order_detail  (legacy nonce)
+ * Returns full info for one order — used by detail/reprint modal.
+ * ------------------------------------------------------------------------- */
+
+const OrderDetailLotSchema = z.object({
+  barcode: zStr.optional().default(''),
+  lot_code: zStr.optional().default(''),
+  exp_date: zStr.nullable().optional(),
+  mfg_date: zStr.nullable().optional(),
+});
+export type OrderDetailLot = z.infer<typeof OrderDetailLotSchema>;
+
+const OrderDetailItemSchema = z.object({
+  name: zStr,
+  qty: zInt,
+  price: zNum,
+  price_before_tax: zNum.optional().default(0),
+  tax: zNum.optional().default(0),
+  barcode_main: zStr.optional().default(''),
+  lot_barcodes: zArrayOrEmpty(z.string()).optional().default([]),
+  lot_details: zArrayOrEmpty(OrderDetailLotSchema).optional().default([]),
+  sku: zStr.optional().default(''),
+  unit: zStr.optional().default(''),
+});
+export type OrderDetailItem = z.infer<typeof OrderDetailItemSchema>;
+
+const OrderDetailGiftSchema = z.object({
+  productName: zStr,
+  productId: zInt.optional().default(0),
+  quantity: zInt.optional().default(1),
+  lotDetails: zArrayOrEmpty(OrderDetailLotSchema).optional().default([]),
+  note: zStr.optional().default(''),
+});
+export type OrderDetailGift = z.infer<typeof OrderDetailGiftSchema>;
+
+const OrderDetailResp = z.object({
+  id: zInt,
+  code: zStr,
+  customer_name: zStr.optional().default('Khách lẻ'),
+  customer_phone: zStr.optional().default(''),
+  user_login: zStr.optional().default(''),
+  total: zNum,
+  discount: zNum.optional().default(0),
+  created_at: zStr.optional().default(''),
+  items: zArrayOrEmpty(OrderDetailItemSchema),
+  gift_products: zArrayOrEmpty(OrderDetailGiftSchema).optional().default([]),
+  applied_promotions: zArrayOrEmpty(z.unknown()).optional().default([]),
+  loyalty_points_earned: zNum.optional().default(0),
+  points_used: zNum.optional().default(0),
+  selected_rewards: zArrayOrEmpty(z.unknown()).optional().default([]),
+  issued_vouchers: zArrayOrEmpty(z.unknown()).optional().default([]),
+  loyalty_points_after: zNum.optional().default(0),
+  cashier_name: zStr.optional().default(''),
+  payment_method: zStr.optional().default('cash'),
+  payment_method_label: zStr.optional().default(''),
+  payment_receipts: zArrayOrEmpty(z.unknown()).optional().default([]),
+  sale_ledger_id: zInt.optional().default(0),
+});
+export type OrderDetail = z.infer<typeof OrderDetailResp>;
+
+export async function getOrderDetail(orderId: number): Promise<OrderDetail> {
+  const data = await ajaxPost(
+    'tgs_pos_get_order_detail',
+    { order_id: orderId },
+    { legacy: true },
+  );
+  return OrderDetailResp.parse(data);
+}

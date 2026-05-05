@@ -4,9 +4,11 @@ import { toast } from 'sonner';
 import { Orders } from '@/api';
 import type { PaymentGateway, SaveOrderInput, SaveOrderResult } from '@/api/orders';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogBody, DialogFooter } from '@/components/ui/dialog';
-import { Banknote, CheckCircle2, CreditCard, Loader2, QrCode } from 'lucide-react';
+import { Banknote, CheckCircle2, CreditCard, Loader2, Printer, QrCode } from 'lucide-react';
 import { formatVND } from '@/lib/format';
-import { useCartStore } from '@/stores/cart-store';
+import { useCartStore, type CartLine } from '@/stores/cart-store';
+import type { Customer } from '@/api/customers';
+import { printReceipt } from './Receipt';
 import { cn } from '@/lib/utils';
 
 interface CheckoutModalProps {
@@ -38,6 +40,16 @@ export function CheckoutModal({ open, onClose }: CheckoutModalProps) {
   const [success, setSuccess] = useState<SaveOrderResult | null>(null);
   /** Snapshot of order amount at moment of success (cart is cleared after). */
   const [successAmount, setSuccessAmount] = useState(0);
+  /** Snapshot of lines + customer + receipt no at the moment we sent save_order,
+   *  used to render the printable receipt after the cart is cleared. */
+  const [printSnapshot, setPrintSnapshot] = useState<{
+    lines: CartLine[];
+    customer: Customer | null;
+    receiptNo: string;
+    cashGiven: number;
+    change: number;
+    paymentMethod: string;
+  } | null>(null);
   /** When save_order returns requires_qr_payment, we sit in QR-pending state. */
   const [qrPending, setQrPending] = useState<SaveOrderResult | null>(null);
   /** Snapshot amount at the time QR pending starts. */
@@ -53,6 +65,7 @@ export function CheckoutModal({ open, onClose }: CheckoutModalProps) {
       setMethod('cash');
       setCashGiven(subtotal);
       setSuccess(null);
+      setPrintSnapshot(null);
       setQrPending(null);
       setQrAttempts(0);
       setGatewayId('');
@@ -126,6 +139,17 @@ export function CheckoutModal({ open, onClose }: CheckoutModalProps) {
 
       const paymentMethod = method === 'cash' ? 'cash' : (gatewayId || 'bank_transfer');
 
+      const receiptNo = generateReceiptNo();
+      // Snapshot cart + customer BEFORE clear so we can print after success.
+      setPrintSnapshot({
+        lines: lines.map((l) => ({ ...l })),
+        customer: customer ? { ...customer } : null,
+        receiptNo,
+        cashGiven: method === 'cash' ? cashGiven : subtotal,
+        change: method === 'cash' ? change : 0,
+        paymentMethod,
+      });
+
       const payload: SaveOrderInput = {
         items,
         products: Array.from(productMap.values()),
@@ -133,7 +157,7 @@ export function CheckoutModal({ open, onClose }: CheckoutModalProps) {
         payment_method: paymentMethod,
         cash: method === 'cash' ? cashGiven : undefined,
         change: method === 'cash' ? change : undefined,
-        receipt_no: generateReceiptNo(),
+        receipt_no: receiptNo,
         customer_id: customer ? customer.id : undefined,
         customer_phone: customer?.phone,
         customer_name: customer?.name,
@@ -279,7 +303,11 @@ export function CheckoutModal({ open, onClose }: CheckoutModalProps) {
 
         <DialogBody className="space-y-5">
           {success ? (
-            <SuccessView result={success} amount={successAmount} />
+            <SuccessView
+              result={success}
+              amount={successAmount}
+              snapshot={printSnapshot}
+            />
           ) : qrPending ? (
             <QrPendingView
               result={qrPending}
@@ -560,7 +588,23 @@ function formatGatewayLabel(s: string): string {
     .join(' ');
 }
 
-function SuccessView({ result, amount }: { result: SaveOrderResult; amount: number }) {
+function SuccessView({
+  result,
+  amount,
+  snapshot,
+}: {
+  result: SaveOrderResult;
+  amount: number;
+  snapshot: {
+    lines: CartLine[];
+    customer: Customer | null;
+    receiptNo: string;
+    cashGiven: number;
+    change: number;
+    paymentMethod: string;
+  } | null;
+}) {
+  const canPrint = !!snapshot && snapshot.lines.length > 0;
   return (
     <div className="space-y-4 text-center">
       <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-primary/10">
@@ -577,6 +621,27 @@ function SuccessView({ result, amount }: { result: SaveOrderResult; amount: numb
           </div>
         )}
       </div>
+      {canPrint && (
+        <button
+          type="button"
+          onClick={() =>
+            printReceipt({
+              result,
+              lines: snapshot.lines,
+              customer: snapshot.customer,
+              total: amount,
+              cashGiven: snapshot.cashGiven,
+              change: snapshot.change,
+              receiptNo: snapshot.receiptNo,
+              paymentMethod: snapshot.paymentMethod,
+              paymentMethodLabel: result.payment_method_label,
+            })
+          }
+          className="mx-auto inline-flex items-center gap-2 rounded-md border border-primary bg-background px-4 py-2 text-sm font-semibold text-primary hover:bg-primary/5"
+        >
+          <Printer className="h-4 w-4" /> In hóa đơn
+        </button>
+      )}
     </div>
   );
 }

@@ -13,6 +13,13 @@ export function configureAjax(config: BootConfig): void {
   });
 }
 
+export function getBootConfig(): BootConfig {
+  if (!bootConfig) {
+    throw new Error('TGS POS: ajax client not configured. Call configureAjax() first.');
+  }
+  return bootConfig;
+}
+
 function ensure(): { c: KyInstance; cfg: BootConfig } {
   if (!client || !bootConfig) {
     throw new Error('TGS POS: ajax client not configured. Call configureAjax() first.');

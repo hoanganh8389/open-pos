@@ -2,31 +2,42 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, keepPreviousData } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Products } from '@/api';
-import type { ProductLite } from '@/api/products';
-import { Loader2, Package, Search, X } from 'lucide-react';
+import type { ProductLite, ProductFilter } from '@/api/products';
+import { Loader2, Package } from 'lucide-react';
 import { formatVND } from '@/lib/format';
 import { useCartStore } from '@/stores/cart-store';
+import { useSaleUiStore } from '@/stores/sale-ui-store';
 import { cn } from '@/lib/utils';
 import { LotPickerModal } from './LotPickerModal';
 import { HsdChildPickerModal } from './HsdChildPickerModal';
+
+const FILTER_TABS: { value: ProductFilter; label: string }[] = [
+  { value: 'strategic', label: 'Sản phẩm chiến lược' },
+  { value: 'under_24m', label: 'Sản phẩm 0-24 tháng' },
+  { value: 'all', label: 'Tất cả sản phẩm' },
+  { value: 'best_selling', label: 'Sản phẩm bán chạy' },
+];
 
 interface ProductGridProps {
   categoryPath: string;
 }
 
 export function ProductGrid({ categoryPath }: ProductGridProps) {
-  const [rawQuery, setRawQuery] = useState('');
+  const rawQuery = useSaleUiStore((s) => s.searchQuery);
+  const setRawQuery = useSaleUiStore((s) => s.setSearchQuery);
+  const filter = useSaleUiStore((s) => s.filter);
+  const setFilter = useSaleUiStore((s) => s.setFilter);
   const query = useDebounced(rawQuery.trim(), 300);
   const isSearching = query.length >= 2;
 
   const list = useQuery({
     queryKey: isSearching
       ? ['products', 'search', query]
-      : ['products', 'cat', categoryPath || 'all'],
+      : ['products', 'cat', categoryPath || 'all', filter],
     queryFn: () =>
       isSearching
         ? Products.searchProducts(query)
-        : Products.getProductsByCategory({ categoryPath, filter: 'all' }),
+        : Products.getProductsByCategory({ categoryPath, filter }),
     placeholderData: keepPreviousData,
     staleTime: 30_000,
   });
@@ -96,27 +107,33 @@ export function ProductGrid({ categoryPath }: ProductGridProps) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center gap-2 border-b bg-card px-4 py-3">
-        <div className="relative flex-1">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <input
-            type="search"
-            value={rawQuery}
-            onChange={(e) => setRawQuery(e.target.value)}
-            placeholder="Tìm theo tên, SKU, barcode…"
-            className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-9 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          />
-          {rawQuery && (
-            <button
-              type="button"
-              onClick={() => setRawQuery('')}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-muted-foreground hover:bg-accent"
-              aria-label="Xóa"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
+      <div className="flex items-center gap-2 border-b bg-card px-4 py-2.5">
+        {!isSearching ? (
+          <div className="flex flex-1 flex-wrap items-center gap-2">
+            {FILTER_TABS.map((t) => {
+              const active = filter === t.value;
+              return (
+                <button
+                  key={t.value}
+                  type="button"
+                  onClick={() => setFilter(t.value)}
+                  className={cn(
+                    'rounded-md border px-3 py-1.5 text-sm font-medium transition',
+                    active
+                      ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                      : 'border-input bg-background text-foreground hover:bg-accent',
+                  )}
+                >
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="flex-1 text-sm text-muted-foreground">
+            Kết quả cho: <span className="font-medium text-foreground">“{query}”</span>
+          </div>
+        )}
         <span className="text-xs text-muted-foreground">
           {list.data ? `${list.data.length} sản phẩm` : ''}
         </span>

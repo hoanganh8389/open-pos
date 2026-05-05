@@ -395,9 +395,10 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // === Strangler Fig: React shell A/B switch ===
-            // Activate React rebuild via `?app=react` query flag, or globally
-            // when admin enables option `tgs_pos_use_react = 1`.
-            // Cookie `tgs_pos_app=react|legacy` sticks the choice for the session.
+            // React rebuild is now the DEFAULT. Use `?app=legacy` to opt out
+            // (sticky 12h via cookie) for rollback debugging. Admins can also
+            // force legacy globally with option `tgs_pos_use_react = 0` AND
+            // option `tgs_pos_force_legacy = 1`.
             if ($is_pos_page) {
                 $req_app = isset($_GET['app']) ? sanitize_key($_GET['app']) : '';
                 if ($req_app === 'react' || $req_app === 'legacy') {
@@ -406,11 +407,9 @@ if (!class_exists('Tmdpos_Init')) {
                 } else {
                     $cookie_app = isset($_COOKIE['tgs_pos_app']) ? sanitize_key($_COOKIE['tgs_pos_app']) : '';
                 }
-                $opt_force = (int) get_option('tgs_pos_use_react', 0) === 1;
-                $use_react = ($req_app === 'react') || ($cookie_app === 'react') || $opt_force;
-                if ($req_app === 'legacy' || $cookie_app === 'legacy') {
-                    $use_react = false;
-                }
+                $force_legacy = (int) get_option('tgs_pos_force_legacy', 0) === 1;
+                // Default = react. Only fall back to legacy when explicitly opted out.
+                $use_react = !($req_app === 'legacy' || $cookie_app === 'legacy' || $force_legacy);
                 if ($use_react) {
                     $shell = TMDPOS_PLUGIN_PATH . 'templates/front/pos-app-shell.php';
                     if (file_exists($shell)) {

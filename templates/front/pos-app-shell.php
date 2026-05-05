@@ -78,6 +78,14 @@ function tgs_pos_react_boot_config() {
         'shopId'      => (int) get_current_blog_id(),
         'posBase'     => $pos_base,
         'themeAccent' => $accent,
+        'store'       => array(
+            'name'    => get_bloginfo('name'),
+            'address' => get_option('tgs_shop_address', get_bloginfo('description')),
+            'phone'   => get_option('tgs_shop_phone', ''),
+            'website' => get_option('tgs_shop_website', ''),
+            'hours'   => get_option('tgs_shop_hours', ''),
+            'logo'    => get_option('tgs_shop_logo', ''),
+        ),
     );
 }
 

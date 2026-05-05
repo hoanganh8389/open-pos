@@ -207,21 +207,18 @@ function HsdRow({
       <div className="flex flex-1 flex-col gap-1">
         <div className="flex items-center gap-2 text-sm font-medium">
           <Package className="h-3.5 w-3.5 text-muted-foreground" />
-          {child.hsd_display || child.hsd || 'Không HSD'}
+          <span className={cn(child.hsd ? expClass : 'text-muted-foreground')}>
+            {child.hsd_display || child.hsd || 'Không có HSD'}
+          </span>
           <span className="rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground">
             {child.sku}
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-          {child.hsd && (
-            <span className="inline-flex items-center gap-1">
+          {child.hsd && days !== null && days !== undefined && (
+            <span className={cn('inline-flex items-center gap-1', expClass)}>
               <Calendar className="h-3 w-3" />
-              <span className={cn('font-medium', expClass)}>{child.hsd_display || child.hsd}</span>
-              {days !== null && days !== undefined && (
-                <span className={cn(expClass)}>
-                  ({days >= 0 ? `còn ${days}d` : `quá ${Math.abs(days)}d`})
-                </span>
-              )}
+              {days >= 0 ? `còn ${days} ngày` : `quá hạn ${Math.abs(days)} ngày`}
             </span>
           )}
           <span>

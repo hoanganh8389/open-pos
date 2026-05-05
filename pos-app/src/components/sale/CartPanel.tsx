@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Calendar, Hash, Minus, Plus, ShoppingCart, Trash2, User as UserIcon, X } from 'lucide-react';
 import { formatVND } from '@/lib/format';
 import { useCartStore } from '@/stores/cart-store';
@@ -28,6 +28,23 @@ export function CartPanel() {
 
   const [pickCustomer, setPickCustomer] = useState(false);
   const [checkout, setCheckout] = useState(false);
+  const scrollerRef = useRef<HTMLDivElement>(null);
+
+  /** Map vertical wheel → horizontal scroll over the cart list. */
+  useEffect(() => {
+    const el = scrollerRef.current;
+    if (!el) return;
+    const onWheel = (e: WheelEvent) => {
+      // Only translate if the user is scrolling vertically and there's
+      // horizontal overflow to consume.
+      if (e.deltaY === 0) return;
+      if (el.scrollWidth <= el.clientWidth) return;
+      e.preventDefault();
+      el.scrollLeft += e.deltaY;
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    return () => el.removeEventListener('wheel', onWheel);
+  }, []);
 
   /** Group lines by productId, preserving insertion order. */
   const groups = useMemo<CartGroup[]>(() => {
@@ -126,35 +143,37 @@ export function CartPanel() {
         </div>
       </div>
 
-      {/* RIGHT: item list (scrolls vertically) */}
-      <div className="min-w-0 flex-1 overflow-y-auto">
+      {/* RIGHT: item list (scrolls horizontally; wheel→horizontal) */}
+      <div
+        ref={scrollerRef}
+        className="min-w-0 flex-1 overflow-x-auto overflow-y-hidden"
+      >
         {lines.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-muted-foreground">
             <ShoppingCart className="h-10 w-10 opacity-30" />
             <p>Chưa có sản phẩm nào</p>
-            <p className="text-xs">Bấm vào sản phẩm bên trên để thêm vào đơn</p>
+            <p className="text-xs">Bấm vào sản phẩm bên trái để thêm vào đơn</p>
           </div>
         ) : (
-          <ul className="divide-y">
+          <ul className="flex h-full items-stretch gap-2 p-2">
             {groups.map((g) => (
-              <li key={g.productId} className="flex gap-3 p-3">
-                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-muted">
-                  {g.image ? (
-                    <img src={g.image} alt={g.name} className="h-full w-full object-cover" />
-                  ) : null}
-                </div>
-                <div className="flex flex-1 flex-col gap-1.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <span className="line-clamp-2 text-sm font-medium leading-snug">
+              <li
+                key={g.productId}
+                className="flex h-full w-[260px] shrink-0 flex-col gap-1.5 rounded-lg border bg-background p-2 shadow-sm"
+              >
+                {/* Header: image + name + total */}
+                <div className="flex items-start gap-2">
+                  <div className="h-10 w-10 shrink-0 overflow-hidden rounded-md bg-muted">
+                    {g.image ? (
+                      <img src={g.image} alt={g.name} className="h-full w-full object-cover" />
+                    ) : null}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="line-clamp-2 text-sm font-medium leading-snug">
                       {g.name}
-                      {g.lines.length > 1 && (
-                        <span className="ml-2 text-[11px] font-normal text-muted-foreground">
-                          ({g.lines.length} dòng)
-                        </span>
-                      )}
-                    </span>
-                    <div className="flex shrink-0 items-baseline gap-2 text-right">
-                      <span className="text-xs text-muted-foreground tabular-nums">
+                    </div>
+                    <div className="mt-0.5 flex items-baseline justify-between gap-1">
+                      <span className="text-[10px] text-muted-foreground tabular-nums">
                         {g.qty} × {formatVND(g.lines[0]?.price ?? 0)}
                       </span>
                       <span className="text-sm font-semibold text-primary tabular-nums">
@@ -162,64 +181,65 @@ export function CartPanel() {
                       </span>
                     </div>
                   </div>
-
-                  <ul className="space-y-1">
-                    {g.lines.map((l) => (
-                      <li
-                        key={l.lineId}
-                        className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1"
-                      >
-                        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-foreground">
-                          {l.lotBarcode && (
-                            <span className="inline-flex items-center gap-1 font-mono">
-                              <Hash className="h-3 w-3" /> {l.lotBarcode}
-                            </span>
-                          )}
-                          {l.isHsdChild && l.hsdDisplay && (
-                            <span className="inline-flex items-center gap-1 rounded bg-cyan-100 px-1.5 py-0.5 font-medium text-cyan-700">
-                              <Calendar className="h-2.5 w-2.5" /> HSD {l.hsdDisplay}
-                            </span>
-                          )}
-                          {l.expDate && !l.isHsdChild && (
-                            <span className="inline-flex items-center gap-1">
-                              <Calendar className="h-3 w-3" /> HSD {l.expDate}
-                            </span>
-                          )}
-                          {!l.lotBarcode && !l.isHsdChild && !l.expDate && (
-                            <span className="text-[11px] text-muted-foreground">Mặc định</span>
-                          )}
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1">
-                          {l.isTracking ? (
-                            <span className="rounded border border-dashed bg-background px-1.5 py-0.5 text-[10px] text-muted-foreground">
-                              SL 1
-                            </span>
-                          ) : (
-                            <div className="flex items-center gap-0.5 rounded-md border bg-background">
-                              <QtyBtn onClick={() => dec(l.lineId)}>
-                                <Minus className="h-3 w-3" />
-                              </QtyBtn>
-                              <span className="min-w-[24px] text-center text-xs font-medium tabular-nums">
-                                {l.qty}
-                              </span>
-                              <QtyBtn onClick={() => inc(l.lineId)}>
-                                <Plus className="h-3 w-3" />
-                              </QtyBtn>
-                            </div>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => remove(l.lineId)}
-                            className="rounded p-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                            aria-label="Xóa dòng"
-                          >
-                            <X className="h-3 w-3" />
-                          </button>
-                        </div>
-                      </li>
-                    ))}
-                  </ul>
                 </div>
+
+                {/* Variant rows (vertical inside the card) */}
+                <ul className="min-h-0 flex-1 space-y-1 overflow-y-auto">
+                  {g.lines.map((l) => (
+                    <li
+                      key={l.lineId}
+                      className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-1.5 py-1"
+                    >
+                      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[10px] text-muted-foreground">
+                        {l.lotBarcode && (
+                          <span className="inline-flex items-center gap-0.5 truncate font-mono">
+                            <Hash className="h-2.5 w-2.5 shrink-0" /> {l.lotBarcode}
+                          </span>
+                        )}
+                        {l.isHsdChild && l.hsdDisplay && (
+                          <span className="inline-flex items-center gap-0.5 rounded bg-cyan-100 px-1 py-0.5 font-medium text-cyan-700">
+                            <Calendar className="h-2.5 w-2.5" /> {l.hsdDisplay}
+                          </span>
+                        )}
+                        {l.expDate && !l.isHsdChild && (
+                          <span className="inline-flex items-center gap-0.5">
+                            <Calendar className="h-2.5 w-2.5" /> {l.expDate}
+                          </span>
+                        )}
+                        {!l.lotBarcode && !l.isHsdChild && !l.expDate && (
+                          <span>Mặc định</span>
+                        )}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        {l.isTracking ? (
+                          <span className="rounded border border-dashed bg-background px-1 py-0.5 text-[9px] text-muted-foreground">
+                            SL 1
+                          </span>
+                        ) : (
+                          <div className="flex items-center gap-0.5 rounded-md border bg-background">
+                            <QtyBtn onClick={() => dec(l.lineId)}>
+                              <Minus className="h-3 w-3" />
+                            </QtyBtn>
+                            <span className="min-w-[20px] text-center text-xs font-medium tabular-nums">
+                              {l.qty}
+                            </span>
+                            <QtyBtn onClick={() => inc(l.lineId)}>
+                              <Plus className="h-3 w-3" />
+                            </QtyBtn>
+                          </div>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => remove(l.lineId)}
+                          className="rounded p-0.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label="Xóa dòng"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
               </li>
             ))}
           </ul>

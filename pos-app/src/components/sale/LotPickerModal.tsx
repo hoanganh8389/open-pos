@@ -250,18 +250,25 @@ function LotRow({
             {lot.lot_code && (
               <span className="font-sans">Lô: <span className="font-medium">{lot.lot_code}</span></span>
             )}
-            {lot.exp_date && (
-              <span className="inline-flex items-center gap-1 font-sans">
-                <Calendar className="h-3 w-3" />
-                HSD: <span className={cn('font-medium', expClass)}>{lot.exp_date}</span>
-                {days !== null && days !== undefined && (
-                  <span className={cn('ml-1', expClass)}>
-                    ({days >= 0 ? `còn ${days}d` : `quá ${Math.abs(days)}d`})
-                  </span>
-                )}
-              </span>
-            )}
-            {lot.mfg_date && <span className="font-sans">NSX: {lot.mfg_date}</span>}
+            <span className="inline-flex items-center gap-1 font-sans">
+              <Calendar className="h-3 w-3" />
+              HSD:{' '}
+              {lot.exp_date ? (
+                <>
+                  <span className={cn('font-medium', expClass)}>{lot.exp_date}</span>
+                  {days !== null && days !== undefined && (
+                    <span className={cn('ml-1', expClass)}>
+                      ({days >= 0 ? `còn ${days}d` : `quá ${Math.abs(days)}d`})
+                    </span>
+                  )}
+                </>
+              ) : (
+                <span className="font-medium">Không</span>
+              )}
+            </span>
+            <span className="font-sans">
+              NSX: <span className="font-medium">{lot.mfg_date || 'Không'}</span>
+            </span>
           </div>
         </div>
       </button>

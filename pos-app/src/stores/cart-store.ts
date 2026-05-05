@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { persist, createJSONStorage } from 'zustand/middleware';
 import type { ProductLite, HsdChild, LotBarcodeResult } from '@/api/products';
 import type { Customer } from '@/api/customers';
 
@@ -76,7 +77,9 @@ function newLineId(): string {
   return `l_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
 }
 
-export const useCartStore = create<CartState>((set, get) => ({
+export const useCartStore = create<CartState>()(
+  persist(
+    (set, get) => ({
   lines: [],
   customer: null,
 
@@ -261,4 +264,14 @@ export const useCartStore = create<CartState>((set, get) => ({
 
   qtyInCartForChild: (childProductId) =>
     get().lines.filter((l) => l.productId === childProductId).reduce((s, l) => s + l.qty, 0),
-}));
+    }),
+    {
+      name: 'tgs-pos-cart',
+      version: 1,
+      storage: createJSONStorage(() => localStorage),
+      // Persist only the data, not derived getters.
+      partialize: (s) => ({ lines: s.lines, customer: s.customer }),
+    },
+  ),
+);
+

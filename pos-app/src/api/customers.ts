@@ -78,7 +78,11 @@ const CustomerPointsResp = z.object({
 export type CustomerPoints = z.infer<typeof CustomerPointsResp>;
 
 export async function getCustomerPoints(customerId: number): Promise<CustomerPoints> {
-  const data = await ajaxPost('tgs_pos_get_customer_points', { customer_id: customerId });
+  const data = await ajaxPost(
+    'tgs_pos_get_customer_points',
+    { customer_id: customerId },
+    { legacy: true },
+  );
   return CustomerPointsResp.parse(data);
 }
 
@@ -102,6 +106,10 @@ const CustomerOrdersResp = z.object({
 export type CustomerOrdersResponse = z.infer<typeof CustomerOrdersResp>;
 
 export async function getCustomerOrders(customerId: number): Promise<CustomerOrdersResponse> {
-  const data = await ajaxPost('tgs_pos_get_customer_orders', { customer_id: customerId });
+  const data = await ajaxPost(
+    'tgs_pos_get_customer_orders',
+    { customer_id: customerId },
+    { legacy: true },
+  );
   return CustomerOrdersResp.parse(data);
 }

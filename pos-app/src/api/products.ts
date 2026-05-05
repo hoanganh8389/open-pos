@@ -226,3 +226,60 @@ export async function getHsdChildren(productId: number): Promise<HsdChild[]> {
   const data = await ajaxPost('tgs_pos_get_hsd_children', { product_id: productId });
   return HsdChildrenResp.parse(data).children;
 }
+
+/* ----------------------------------------------------------------------------
+ * get_expiring_lots
+ * ------------------------------------------------------------------------- */
+
+export const ExpiringLevelSchema = z.enum(['expired', 'critical', 'warning', 'safe']);
+export type ExpiringLevel = z.infer<typeof ExpiringLevelSchema>;
+
+export const ExpiringBucketSchema = z.enum(['all', 'expired', 'critical', 'warning', 'safe']);
+export type ExpiringBucket = z.infer<typeof ExpiringBucketSchema>;
+
+export const ExpiringLotSchema = z.object({
+  lot_id: zInt,
+  barcode: zStr,
+  lot_code: zStr,
+  mfg_date: zStr,
+  exp_date: zStr,
+  exp_date_iso: zStr.nullable().optional().default(''),
+  days_remaining: zInt.nullable().optional().default(null),
+  level: ExpiringLevelSchema,
+  product_id: zInt,
+  product_name: zStr,
+  product_sku: zStr,
+  barcode_main: zStr,
+  thumbnail: zStr,
+});
+export type ExpiringLot = z.infer<typeof ExpiringLotSchema>;
+
+const ExpiringLotsResp = z.object({
+  items: zArrayOrEmpty(ExpiringLotSchema),
+  total: zInt,
+  stats: z.object({
+    expired: zInt.optional().default(0),
+    critical: zInt.optional().default(0),
+    warning: zInt.optional().default(0),
+    safe: zInt.optional().default(0),
+  }),
+  days_threshold: zInt.optional().default(30),
+  bucket: ExpiringBucketSchema.optional().default('all'),
+});
+
+export interface ExpiringLotsInput {
+  days?: number;
+  bucket?: ExpiringBucket;
+  search?: string;
+  limit?: number;
+}
+
+export async function getExpiringLots(input: ExpiringLotsInput = {}) {
+  const data = await ajaxPost('tgs_pos_get_expiring_lots', {
+    days: input.days ?? 30,
+    bucket: input.bucket ?? 'all',
+    search: input.search ?? '',
+    limit: input.limit ?? 200,
+  });
+  return ExpiringLotsResp.parse(data);
+}

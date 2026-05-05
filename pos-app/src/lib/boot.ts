@@ -13,6 +13,17 @@ const BootConfigSchema = z.object({
   shopId: z.number().nullable().optional(),
   posBase: z.string().url(),
   themeAccent: z.string().default('#059669'),
+  store: z
+    .object({
+      name: z.string().default(''),
+      address: z.string().default(''),
+      phone: z.string().default(''),
+      website: z.string().default(''),
+      hours: z.string().default(''),
+      logo: z.string().default(''),
+    })
+    .partial()
+    .default({}),
 });
 
 export type BootConfig = z.infer<typeof BootConfigSchema>;

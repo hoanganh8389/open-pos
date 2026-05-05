@@ -43,84 +43,122 @@ class TGS_POS_Ajax_Customer
         global $wpdb;
 
         $query = sanitize_text_field($_POST['query'] ?? '');
+        $get_all = !empty($_POST['get_all']);
         $person_table = $wpdb->prefix . 'local_ledger_person';
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
         $results = [];
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
             $persons = [];
+            $has_ledger = $wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table;
 
-            if (strlen($query) >= 3) {
-                // Tìm theo tên hoặc số điện thoại
-                $persons = $wpdb->get_results($wpdb->prepare(
-                    "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone, 
-                            local_ledger_person_email, local_ledger_person_address, user_wp_id
-                     FROM $person_table
-                     WHERE local_ledger_person_type = 0
-                       AND (is_deleted = 0 OR is_deleted IS NULL)
-                       AND (local_ledger_person_name LIKE %s OR local_ledger_person_phone LIKE %s)
-                     ORDER BY local_ledger_person_id DESC
-                     LIMIT 20",
-                    '%' . $wpdb->esc_like($query) . '%',
-                    '%' . $wpdb->esc_like($query) . '%'
-                ));
+            if ($get_all) {
+                // Liệt kê tất cả: JOIN ledger để đếm đơn, sort theo số đơn DESC
+                if ($has_ledger) {
+                    $sql = $wpdb->prepare(
+                        "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
+                                p.local_ledger_person_email, p.local_ledger_person_address, p.user_wp_id,
+                                COALESCE(o.order_count, 0) AS order_count
+                         FROM $person_table p
+                         LEFT JOIN (
+                             SELECT local_ledger_person_id, COUNT(*) AS order_count
+                             FROM $ledger_table
+                             WHERE local_ledger_type = %d AND local_ledger_source = %d
+                             GROUP BY local_ledger_person_id
+                         ) o ON o.local_ledger_person_id = p.local_ledger_person_id
+                         WHERE p.local_ledger_person_type = 0
+                           AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                         ORDER BY order_count DESC, p.local_ledger_person_id DESC
+                         LIMIT 200",
+                        $type_sale_order,
+                        $source_pos
+                    );
+                } else {
+                    $sql = "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
+                                   local_ledger_person_email, local_ledger_person_address, user_wp_id,
+                                   0 AS order_count
+                            FROM $person_table
+                            WHERE local_ledger_person_type = 0
+                              AND (is_deleted = 0 OR is_deleted IS NULL)
+                            ORDER BY local_ledger_person_id DESC
+                            LIMIT 200";
+                }
+                $persons = $wpdb->get_results($sql);
+            } elseif (strlen($query) >= 3) {
+                // Tìm theo tên hoặc số điện thoại — cũng JOIN để có order_count
+                if ($has_ledger) {
+                    $persons = $wpdb->get_results($wpdb->prepare(
+                        "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
+                                p.local_ledger_person_email, p.local_ledger_person_address, p.user_wp_id,
+                                COALESCE(o.order_count, 0) AS order_count
+                         FROM $person_table p
+                         LEFT JOIN (
+                             SELECT local_ledger_person_id, COUNT(*) AS order_count
+                             FROM $ledger_table
+                             WHERE local_ledger_type = %d AND local_ledger_source = %d
+                             GROUP BY local_ledger_person_id
+                         ) o ON o.local_ledger_person_id = p.local_ledger_person_id
+                         WHERE p.local_ledger_person_type = 0
+                           AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                           AND (p.local_ledger_person_name LIKE %s OR p.local_ledger_person_phone LIKE %s)
+                         ORDER BY order_count DESC, p.local_ledger_person_id DESC
+                         LIMIT 50",
+                        $type_sale_order,
+                        $source_pos,
+                        '%' . $wpdb->esc_like($query) . '%',
+                        '%' . $wpdb->esc_like($query) . '%'
+                    ));
+                } else {
+                    $persons = $wpdb->get_results($wpdb->prepare(
+                        "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
+                                local_ledger_person_email, local_ledger_person_address, user_wp_id,
+                                0 AS order_count
+                         FROM $person_table
+                         WHERE local_ledger_person_type = 0
+                           AND (is_deleted = 0 OR is_deleted IS NULL)
+                           AND (local_ledger_person_name LIKE %s OR local_ledger_person_phone LIKE %s)
+                         ORDER BY local_ledger_person_id DESC
+                         LIMIT 20",
+                        '%' . $wpdb->esc_like($query) . '%',
+                        '%' . $wpdb->esc_like($query) . '%'
+                    ));
+                }
             } else {
-                // Query quá ngắn
                 wp_send_json_success([]);
                 return;
             }
 
+            $seen_phones = [];
             foreach ($persons as $person) {
-                // Kiểm tra đã có trong results chưa
-                $exists = false;
-                foreach ($results as $r) {
-                    if ($r['phone'] === $person->local_ledger_person_phone) {
-                        $exists = true;
-                        break;
+                if (!empty($person->local_ledger_person_phone)) {
+                    if (isset($seen_phones[$person->local_ledger_person_phone])) {
+                        continue;
                     }
+                    $seen_phones[$person->local_ledger_person_phone] = true;
                 }
 
-                if (!$exists) {
-                    // Lấy điểm tích lũy nếu có user_wp_id
-                    $loyalty_points = 0;
-                    if ($person->user_wp_id) {
-                        if (class_exists('TGS_Loyalty_DB')) {
-                            $loyalty_points = intval(TGS_Loyalty_DB::get_balance($person->user_wp_id));
-                        }
-                    }
-
-                    // Đếm số đơn hàng
-                    $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-                    $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
-                    $ledger_table = $wpdb->prefix . 'local_ledger';
-
-                    $order_count = 0;
-                    if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
-                        $order_count = intval($wpdb->get_var($wpdb->prepare(
-                            "SELECT COUNT(*) FROM $ledger_table
-                             WHERE local_ledger_type = %d
-                               AND local_ledger_source = %d
-                               AND local_ledger_person_id = %d",
-                            $type_sale_order,
-                            $source_pos,
-                            $person->local_ledger_person_id
-                        )));
-                    }
-
-                    $results[] = [
-                        'id' => 'tgs_' . $person->local_ledger_person_id,
-                        'name' => $person->local_ledger_person_name ?: 'Khách hàng',
-                        'phone' => $person->local_ledger_person_phone ?? '',
-                        'address' => $person->local_ledger_person_address ?? '',
-                        'email' => $person->local_ledger_person_email ?? '',
-                        'is_tgs_customer' => true,
-                        'tgs_person_id' => $person->local_ledger_person_id,
-                        'user_wp_id' => $person->user_wp_id ?? null,
-                        'user_login' => $person->user_login ?? '',
-                        'loyalty_points' => $loyalty_points,
-                        'order_count' => $order_count
-                    ];
+                // Lấy điểm tích lũy nếu có user_wp_id
+                $loyalty_points = 0;
+                if ($person->user_wp_id && class_exists('TGS_Loyalty_DB')) {
+                    $loyalty_points = intval(TGS_Loyalty_DB::get_balance($person->user_wp_id));
                 }
+
+                $results[] = [
+                    'id' => 'tgs_' . $person->local_ledger_person_id,
+                    'name' => $person->local_ledger_person_name ?: 'Khách hàng',
+                    'phone' => $person->local_ledger_person_phone ?? '',
+                    'address' => $person->local_ledger_person_address ?? '',
+                    'email' => $person->local_ledger_person_email ?? '',
+                    'is_tgs_customer' => true,
+                    'tgs_person_id' => intval($person->local_ledger_person_id),
+                    'user_wp_id' => $person->user_wp_id ?? null,
+                    'user_login' => '',
+                    'loyalty_points' => $loyalty_points,
+                    'order_count' => intval($person->order_count ?? 0),
+                ];
             }
         }
 

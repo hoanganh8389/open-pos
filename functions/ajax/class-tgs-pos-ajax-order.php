@@ -48,6 +48,9 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
         add_action('wp_ajax_tgs_pos_save_theme_color', [__CLASS__, 'save_theme_color']);
 
+        // Đọc cấu hình hiện tại
+        add_action('wp_ajax_tgs_pos_get_settings', [__CLASS__, 'get_settings']);
+
         // Lấy danh mục đã chọn
         add_action('wp_ajax_tgs_pos_get_selected_categories', [__CLASS__, 'get_selected_categories']);
 
@@ -3493,11 +3496,31 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * Create WooCommerce order from POS data
-     *
-     * @param array $data Order data
-     * @return int|WP_Error Order ID or error
+     * Trả về toàn bộ cấu hình cửa hàng & POS để hiển thị trong trang Cài đặt.
      */
+    public static function get_settings()
+    {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+
+        $selected_categories = get_option('tgs_pos_selected_categories', []);
+        if (!is_array($selected_categories)) {
+            $selected_categories = [];
+        }
+
+        wp_send_json_success([
+            'store_phone' => (string) get_option('tgs_shop_phone', ''),
+            'store_website' => (string) get_option('tgs_shop_website', ''),
+            'store_hours' => (string) get_option('tgs_shop_hours', ''),
+            'store_logo' => (string) get_option('tgs_shop_logo', ''),
+            'theme_color' => (string) (get_option('tgs_pos_theme_color', '#2B5BA8') ?: '#2B5BA8'),
+            'bank_id' => (string) get_option('tgs_bank_id', ''),
+            'bank_account_no' => (string) get_option('tgs_bank_account_no', ''),
+            'bank_account_name' => (string) get_option('tgs_bank_account_name', ''),
+            'selected_categories' => array_values(array_map('strval', $selected_categories)),
+            'can_manage' => current_user_can('manage_options') || current_user_can('edit_posts'),
+        ]);
+    }
+
     public static function save_receipt_settings()
     {
         $nonce = $_POST['tgs_nonce'] ?? '';

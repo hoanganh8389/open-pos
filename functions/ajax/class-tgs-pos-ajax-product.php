@@ -38,6 +38,9 @@ class TGS_POS_Ajax_Product
         // Danh mục & sản phẩm theo danh mục
         add_action('wp_ajax_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
         add_action('wp_ajax_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
+
+        // Lô sắp hết hạn / đã hết hạn
+        add_action('wp_ajax_tgs_pos_get_expiring_lots', [__CLASS__, 'get_expiring_lots']);
     }
 
     /**
@@ -977,20 +980,22 @@ class TGS_POS_Ajax_Product
         );
 
         $sql = "SELECT
-                    li.local_product_name_id,
+                    COALESCE(parent_p.local_product_name_id, pn.local_product_name_id) AS effective_id,
+                    COALESCE(parent_p.local_product_name, pn.local_product_name) AS effective_name,
+                    COALESCE(parent_p.local_product_barcode_main, pn.local_product_barcode_main) AS effective_barcode,
+                    COALESCE(parent_p.local_product_sku, pn.local_product_sku) AS effective_sku,
+                    COALESCE(parent_p.local_product_price, pn.local_product_price) AS effective_price,
+                    COALESCE(parent_p.local_product_price_after_tax, pn.local_product_price_after_tax) AS effective_price_after_tax,
+                    COALESCE(parent_p.local_product_is_tracking, pn.local_product_is_tracking) AS effective_is_tracking,
+                    COALESCE(parent_p.local_product_thumbnail, pn.local_product_thumbnail) AS effective_thumbnail,
+                    COALESCE(parent_p.local_product_tax, pn.local_product_tax) AS effective_tax,
+                    COALESCE(parent_p.local_product_category_path, pn.local_product_category_path) AS effective_category_path,
+                    COALESCE(parent_p.is_under_24m, pn.is_under_24m) AS effective_under_24m,
                     li.local_ledger_item_meta,
                     li.local_ledger_item_note,
                     {$item_qty_expression} AS item_qty,
-                    pn.local_product_name,
-                    pn.local_product_barcode_main,
-                    pn.local_product_sku,
-                    pn.local_product_price,
-                    pn.local_product_price_after_tax,
-                    pn.local_product_is_tracking,
-                    pn.local_product_thumbnail,
-                    pn.local_product_tax,
-                    pn.local_product_category_path,
-                    pn.is_under_24m
+                    pn.local_product_price_after_tax AS line_price_after_tax,
+                    pn.local_product_price AS line_price_before_tax
                 FROM $ledger_table parent_l
                 LEFT JOIN $item_table li ON li.local_ledger_id = COALESCE(
                     (
@@ -1005,6 +1010,12 @@ class TGS_POS_Ajax_Product
                     parent_l.local_ledger_id
                 )
                 INNER JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
+                LEFT JOIN $product_table parent_p
+                    ON pn.local_product_parent_sku IS NOT NULL
+                   AND pn.local_product_parent_sku != ''
+                   AND parent_p.local_product_sku = pn.local_product_parent_sku
+                   AND (parent_p.local_product_parent_sku IS NULL OR parent_p.local_product_parent_sku = '')
+                   AND (parent_p.is_deleted = 0 OR parent_p.is_deleted IS NULL)
                 WHERE parent_l.local_ledger_type = %d
                   AND parent_l.local_ledger_source = %d
                   AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
@@ -1042,7 +1053,7 @@ class TGS_POS_Ajax_Product
                 continue;
             }
 
-            $product_id = intval($row['local_product_name_id'] ?? 0);
+            $product_id = intval($row['effective_id'] ?? 0);
             $qty_sold = max(0, intval($row['item_qty'] ?? 0));
             if ($product_id <= 0 || $qty_sold <= 0) {
                 continue;
@@ -1052,24 +1063,24 @@ class TGS_POS_Ajax_Product
                 $products[$product_id] = [
                     'id' => $product_id,
                     'tgs_product_id' => $product_id,
-                    'name' => $row['local_product_name'] ?: ('Sản phẩm #' . $product_id),
-                    'price' => floatval($row['local_product_price_after_tax'] ?? $row['local_product_price'] ?? 0),
-                    'price_before_tax' => floatval($row['local_product_price'] ?? 0),
-                    'tax' => floatval($row['local_product_tax'] ?? 0),
-                    'barcode_main' => $row['local_product_barcode_main'] ?? '',
-                    'sku' => $row['local_product_sku'] ?? '',
-                    'is_tracking' => intval($row['local_product_is_tracking'] ?? 0) === 1,
-                    'image' => $row['local_product_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
-                    'category_path' => $row['local_product_category_path'] ?? '',
-                    'is_under_24m' => intval($row['is_under_24m'] ?? 0),
+                    'name' => $row['effective_name'] ?: ('Sản phẩm #' . $product_id),
+                    'price' => floatval($row['effective_price_after_tax'] ?? $row['effective_price'] ?? 0),
+                    'price_before_tax' => floatval($row['effective_price'] ?? 0),
+                    'tax' => floatval($row['effective_tax'] ?? 0),
+                    'barcode_main' => $row['effective_barcode'] ?? '',
+                    'sku' => $row['effective_sku'] ?? '',
+                    'is_tracking' => intval($row['effective_is_tracking'] ?? 0) === 1,
+                    'image' => $row['effective_thumbnail'] ?: (TMDPOS_PLUGIN_URL . 'assets/images/default.png'),
+                    'category_path' => $row['effective_category_path'] ?? '',
+                    'is_under_24m' => intval($row['effective_under_24m'] ?? 0),
                     'qty_sold' => 0,
                     'revenue' => 0,
                 ];
             }
 
-            $unit_price = floatval($row['local_product_price_after_tax'] ?? 0);
+            $unit_price = floatval($row['line_price_after_tax'] ?? 0);
             if ($unit_price <= 0) {
-                $unit_price = floatval($row['local_product_price'] ?? 0);
+                $unit_price = floatval($row['line_price_before_tax'] ?? 0);
             }
 
             $products[$product_id]['qty_sold'] += $qty_sold;
@@ -1324,6 +1335,143 @@ class TGS_POS_Ajax_Product
             'children' => $child_list,
             'total_stock' => $total_stock,
             'total_children' => count($child_list),
+        ]);
+    }
+
+    /**
+     * Lấy danh sách lô sắp hết hạn / đã hết hạn
+     * Filter: days_threshold (mặc định 30), bucket: all|expired|critical|warning|safe, search
+     */
+    public static function get_expiring_lots()
+    {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $days = max(1, intval($_REQUEST['days'] ?? 30));
+        $bucket = sanitize_text_field($_REQUEST['bucket'] ?? 'all');
+        $search = sanitize_text_field($_REQUEST['search'] ?? '');
+        $limit = min(500, max(20, intval($_REQUEST['limit'] ?? 200)));
+
+        $product_table = $wpdb->prefix . 'local_product_name';
+        $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
+        $blog_id = get_current_blog_id();
+        $active_status = defined('TGS_PRODUCT_LOT_ACTIVE') ? TGS_PRODUCT_LOT_ACTIVE : 1;
+
+        $where = [
+            'l.to_blog_id = %d',
+            'l.is_deleted = 0',
+            'l.local_product_lot_is_active = %d',
+            'l.exp_date IS NOT NULL',
+            "l.exp_date != '0000-00-00'",
+        ];
+        $params = [$blog_id, $active_status];
+
+        // Bucket vs days threshold
+        $today = date('Y-m-d');
+        $cutoff = date('Y-m-d', strtotime("+{$days} days"));
+
+        if ($bucket === 'expired') {
+            $where[] = 'l.exp_date < %s';
+            $params[] = $today;
+        } elseif ($bucket === 'critical') {
+            // 0–7 ngày
+            $cutoff7 = date('Y-m-d', strtotime('+7 days'));
+            $where[] = 'l.exp_date >= %s AND l.exp_date <= %s';
+            $params[] = $today;
+            $params[] = $cutoff7;
+        } elseif ($bucket === 'warning') {
+            // 8–30 ngày
+            $start = date('Y-m-d', strtotime('+8 days'));
+            $cutoff30 = date('Y-m-d', strtotime('+30 days'));
+            $where[] = 'l.exp_date >= %s AND l.exp_date <= %s';
+            $params[] = $start;
+            $params[] = $cutoff30;
+        } elseif ($bucket === 'safe') {
+            $start = date('Y-m-d', strtotime('+31 days'));
+            $where[] = 'l.exp_date >= %s';
+            $params[] = $start;
+        } else {
+            // all: <= cutoff (bao gồm cả đã hết hạn)
+            $where[] = 'l.exp_date <= %s';
+            $params[] = $cutoff;
+        }
+
+        if ($search !== '') {
+            $like = '%' . $wpdb->esc_like($search) . '%';
+            $where[] = '(l.global_product_lot_barcode LIKE %s OR l.lot_code LIKE %s OR p.local_product_name LIKE %s OR p.local_product_sku LIKE %s)';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        $sql = "SELECT
+                    l.global_product_lot_id AS lot_id,
+                    l.global_product_lot_barcode AS lot_barcode,
+                    l.lot_code,
+                    l.mfg_date,
+                    l.exp_date,
+                    l.local_product_sku AS lot_sku,
+                    l.local_product_name_id,
+                    p.local_product_name AS product_name,
+                    p.local_product_sku AS product_sku,
+                    p.local_product_barcode_main AS barcode_main,
+                    p.local_product_thumbnail AS thumbnail
+                FROM $lot_table l
+                LEFT JOIN $product_table p
+                    ON (l.local_product_name_id = p.local_product_name_id
+                        OR (l.local_product_sku IS NOT NULL AND l.local_product_sku != '' AND l.local_product_sku = p.local_product_sku))
+                WHERE " . implode(' AND ', $where) . "
+                ORDER BY l.exp_date ASC
+                LIMIT %d";
+
+        $params[] = $limit;
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params));
+
+        $items = [];
+        $now_ts = current_time('timestamp');
+        $stats = ['expired' => 0, 'critical' => 0, 'warning' => 0, 'safe' => 0];
+
+        foreach ($rows as $row) {
+            $exp_ts = strtotime($row->exp_date);
+            $days_remaining = $exp_ts ? floor(($exp_ts - $now_ts) / 86400) : null;
+
+            $level = 'safe';
+            if ($days_remaining !== null) {
+                if ($days_remaining < 0) {
+                    $level = 'expired';
+                } elseif ($days_remaining <= 7) {
+                    $level = 'critical';
+                } elseif ($days_remaining <= 30) {
+                    $level = 'warning';
+                }
+            }
+            $stats[$level]++;
+
+            $items[] = [
+                'lot_id' => intval($row->lot_id),
+                'barcode' => (string) ($row->lot_barcode ?? ''),
+                'lot_code' => (string) ($row->lot_code ?? ''),
+                'mfg_date' => $row->mfg_date && $row->mfg_date !== '0000-00-00' ? date('d/m/Y', strtotime($row->mfg_date)) : '',
+                'exp_date' => $row->exp_date && $row->exp_date !== '0000-00-00' ? date('d/m/Y', strtotime($row->exp_date)) : '',
+                'exp_date_iso' => $row->exp_date,
+                'days_remaining' => $days_remaining,
+                'level' => $level,
+                'product_id' => intval($row->local_product_name_id ?? 0),
+                'product_name' => (string) ($row->product_name ?? 'Sản phẩm #' . intval($row->local_product_name_id ?? 0)),
+                'product_sku' => (string) ($row->product_sku ?? $row->lot_sku ?? ''),
+                'barcode_main' => (string) ($row->barcode_main ?? ''),
+                'thumbnail' => (string) ($row->thumbnail ?? ''),
+            ];
+        }
+
+        wp_send_json_success([
+            'items' => $items,
+            'total' => count($items),
+            'stats' => $stats,
+            'days_threshold' => $days,
+            'bucket' => $bucket,
         ]);
     }
 }
