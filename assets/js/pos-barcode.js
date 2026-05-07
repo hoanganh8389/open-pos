@@ -176,10 +176,23 @@ window.posBarcodeMethods = {
     }
 
     clearTimeout(this.searchTimeout);
+    const isManual = !this.isBarcodeScan;
     const delay = this.isBarcodeScan ? 80 : 300;
     this.searchTimeout = setTimeout(() => {
       this.keyword = e.target.value;
       const trimmedKeyword = this.keyword.trim();
+
+      // Nhập thủ công: tìm kiếm like ngay (không cần qua barcode lookup)
+      if (isManual) {
+        if (trimmedKeyword.length >= 1) {
+          this.searchProducts();
+        } else {
+          this.searchResults = [];
+        }
+        return;
+      }
+
+      // Scanner tự động (HID): dùng barcode lookup nếu đủ dài
       if (trimmedKeyword.length >= 4) {
         this.processBarcodeInput(trimmedKeyword);
         this.barcodeBuffer = "";
@@ -341,7 +354,7 @@ window.posBarcodeMethods = {
    * Tìm kiếm sản phẩm theo barcode chính, tên, hoặc SKU
    */
   async searchProducts() {
-    if (!this.keyword || this.keyword.length < 2) {
+    if (!this.keyword || this.keyword.length < 1) {
       this.searchResults = [];
       return;
     }

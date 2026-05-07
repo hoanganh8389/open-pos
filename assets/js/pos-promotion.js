@@ -12,6 +12,7 @@ window.posPromotionMethods = {
       showPromotionDetails: false,
       giftProductLots: {},
       giftOptionChoices: {},
+      giftOptionQtys: {},
       giftHsdSelections: {},
       selectedRewards: [],
       customerPoints: 0,
@@ -36,6 +37,9 @@ window.posPromotionMethods = {
       ),
       giftOptionChoices: JSON.parse(
         JSON.stringify(state?.giftOptionChoices || defaults.giftOptionChoices),
+      ),
+      giftOptionQtys: JSON.parse(
+        JSON.stringify(state?.giftOptionQtys || defaults.giftOptionQtys),
       ),
       giftHsdSelections: JSON.parse(
         JSON.stringify(state?.giftHsdSelections || defaults.giftHsdSelections),
@@ -67,6 +71,7 @@ window.posPromotionMethods = {
       showPromotionDetails: this.showPromotionDetails,
       giftProductLots: this.giftProductLots,
       giftOptionChoices: this.giftOptionChoices,
+      giftOptionQtys: this.giftOptionQtys,
       giftHsdSelections: this.giftHsdSelections,
       selectedRewards: this.selectedRewards,
       customerPoints: this.customerPoints,
@@ -95,6 +100,7 @@ window.posPromotionMethods = {
     this.showPromotionDetails = state.showPromotionDetails;
     this.giftProductLots = state.giftProductLots;
     this.giftOptionChoices = state.giftOptionChoices;
+    this.giftOptionQtys = state.giftOptionQtys || {};
     this.giftHsdSelections = state.giftHsdSelections;
     this.selectedRewards = state.selectedRewards;
     this.customerPoints = state.customerPoints;
@@ -243,7 +249,120 @@ window.posPromotionMethods = {
     );
     this.appliedPromotions = [...couponPromotions, ...autoPromotions];
 
+    // Reset gift lot / HSD selections when the required quantity has increased
+    // so the cashier is prompted to re-select the correct amount.
+    this._syncGiftLotsToNewQuantities();
+
     this.calculateTotalDiscount();
+  },
+
+  /**
+   * After promotions recalculate, clear giftProductLots / giftHsdSelections
+   * entries whose stored count is less than the newly required quantity.
+   *
+   * NOTE: deliberately reads from appliedPromotions.calculated_result directly
+   * rather than getGiftProducts(), because getGiftProducts() post-processes HSD
+   * children into individual entries (hasChildrenHsd=false) which would cause
+   * the check to be skipped.
+   */
+  _syncGiftLotsToNewQuantities() {
+    const clearHsd = (promoId, productId, requiredQty) => {
+      if (!this.giftHsdSelections) return;
+      const key = `${promoId}_${productId}`;
+      const hsdSel = this.giftHsdSelections[key];
+      if (!hsdSel) return;
+      const selectedQty = Array.isArray(hsdSel)
+        ? hsdSel.reduce((s, r) => s + (parseInt(r.qty, 10) || 1), 0)
+        : 0;
+      if (selectedQty < requiredQty) {
+        delete this.giftHsdSelections[key];
+      }
+    };
+
+    const clearLots = (promoId, productId, requiredQty) => {
+      if (!this.giftProductLots) return;
+      const key = `${promoId}_${productId}`;
+      const lots = this.giftProductLots[key];
+      if (!lots || !Array.isArray(lots) || lots.length === 0) return;
+      if (lots.length < requiredQty) {
+        delete this.giftProductLots[key];
+      }
+    };
+
+    for (const promo of this.appliedPromotions) {
+      const result = promo.calculated_result;
+      if (!result) continue;
+
+      if (promo.type === 'buy_x_get_y') {
+        // Nhóm đầu tiên — flat format (luôn có)
+        if (result.free_items > 0 && !result.pending_gift_choice && result.free_product_id) {
+          const qty = parseInt(result.free_items, 10) || 0;
+          clearHsd(promo.id, result.free_product_id, qty);
+          clearLots(promo.id, result.free_product_id, qty);
+        }
+        if (result.pending_gift_choice && Array.isArray(result.gift_options)) {
+          const giftOptionQtys = this.giftOptionQtys || {};
+          const qtys = giftOptionQtys[promo.id] || [];
+          for (let optIdx = 0; optIdx < result.gift_options.length; optIdx++) {
+            const selectedQty = qtys[optIdx] || 0;
+            if (selectedQty <= 0) continue;
+            const opt = result.gift_options[optIdx];
+            const optPromoId = `${promo.id}_opt${optIdx}`;
+            const qty = selectedQty * (parseInt(opt.qty, 10) || 1);
+            clearHsd(optPromoId, opt.product_id, qty);
+            clearLots(optPromoId, opt.product_id, qty);
+          }
+        }
+        // Các nhóm phụ — extra_gifts
+        if (Array.isArray(result.extra_gifts)) {
+          const giftOptionQtysAll = this.giftOptionQtys || {};
+          for (let egIdx = 0; egIdx < result.extra_gifts.length; egIdx++) {
+            const eg = result.extra_gifts[egIdx];
+            const egPromoId = `${promo.id}_eg${egIdx}`;
+            if (eg.free_items > 0 && !eg.pending_gift_choice && eg.free_product_id) {
+              const qty = parseInt(eg.free_items, 10) || 0;
+              clearHsd(egPromoId, eg.free_product_id, qty);
+              clearLots(egPromoId, eg.free_product_id, qty);
+            }
+            if (eg.pending_gift_choice && Array.isArray(eg.gift_options)) {
+              const egQtys = giftOptionQtysAll[egPromoId] || [];
+              for (let optIdx = 0; optIdx < eg.gift_options.length; optIdx++) {
+                const selectedQty = egQtys[optIdx] || 0;
+                if (selectedQty <= 0) continue;
+                const opt = eg.gift_options[optIdx];
+                const subOptId = `${egPromoId}_opt${optIdx}`;
+                const qty = selectedQty * (parseInt(opt.qty, 10) || 1);
+                clearHsd(subOptId, opt.product_id, qty);
+                clearLots(subOptId, opt.product_id, qty);
+              }
+            }
+          }
+        }
+      }
+
+      if (promo.type === 'buy_product_get_product' && result.gift_product_id) {
+        const qty = parseInt(result.gift_quantity, 10) || 1;
+        clearHsd(promo.id, result.gift_product_id, qty);
+        clearLots(promo.id, result.gift_product_id, qty);
+      }
+
+      if (promo.type === 'gift_by_amount' && result.gift_id) {
+        clearHsd(promo.id, result.gift_id, 1);
+        clearLots(promo.id, result.gift_id, 1);
+      }
+
+      if ((promo.type === 'grand_opening' || promo.type === 'birthday') && result.gift_product_id) {
+        const qty = parseInt(result.gift_quantity, 10) || 1;
+        clearHsd(promo.id, result.gift_product_id, qty);
+        clearLots(promo.id, result.gift_product_id, qty);
+      }
+
+      if (promo.type === 'points_redemption' && result.redeemed && result.gift_product_id) {
+        const qty = parseInt(result.gift_quantity, 10) || 1;
+        clearHsd(promo.id, result.gift_product_id, qty);
+        clearLots(promo.id, result.gift_product_id, qty);
+      }
+    }
   },
 
   calculateTotalDiscount() {
@@ -477,6 +596,95 @@ window.posPromotionMethods = {
     this.togglePromotionDetails(true);
   },
 
+  /**
+   * Cashier bỏ lựa chọn quà đã chọn → quay lại trạng thái "chưa chọn" để chọn lại.
+   */
+  clearGiftChoice(promoId) {
+    if (!this.giftOptionChoices) this.giftOptionChoices = {};
+    delete this.giftOptionChoices[promoId];
+    if (!this.giftOptionQtys) this.giftOptionQtys = {};
+    delete this.giftOptionQtys[promoId];
+    if (this.giftProductLots) {
+      Object.keys(this.giftProductLots).forEach((key) => {
+        if (key.startsWith(promoId + "_")) {
+          delete this.giftProductLots[key];
+        }
+      });
+    }
+    this.togglePromotionDetails(true);
+  },
+
+  /**
+   * Điều chỉnh số lượng quà theo từng option khi có nhiều lựa chọn.
+   * Cashier có thể phân bổ tự do: tổng số lần chọn không vượt quá gift.times.
+   */
+  adjustGiftOptionQty(promoId, optionIndex, delta, totalTimes, optionCount) {
+    if (!this.giftOptionQtys) this.giftOptionQtys = {};
+    const qtys = this.giftOptionQtys[promoId]
+      ? [...this.giftOptionQtys[promoId]]
+      : new Array(optionCount).fill(0);
+    while (qtys.length < optionCount) qtys.push(0);
+
+    const currentTotal = qtys.reduce((s, q) => s + q, 0);
+    const currentQty = qtys[optionIndex] || 0;
+    if (delta > 0 && currentTotal >= totalTimes) return; // đã chọn đủ
+    const newQty = Math.max(0, currentQty + delta);
+    if (newQty === currentQty) return;
+
+    qtys[optionIndex] = newQty;
+    this.giftOptionQtys[promoId] = qtys;
+
+    // Xóa lot của option này vì số lượng thay đổi
+    const optKey = `${promoId}_opt${optionIndex}`;
+    if (this.giftProductLots) {
+      Object.keys(this.giftProductLots).forEach((k) => {
+        if (k.startsWith(optKey + '_')) delete this.giftProductLots[k];
+      });
+    }
+    if (this.giftHsdSelections) {
+      Object.keys(this.giftHsdSelections).forEach((k) => {
+        if (k.startsWith(optKey + '_')) delete this.giftHsdSelections[k];
+      });
+    }
+    this.togglePromotionDetails(true);
+  },
+
+  /** Lấy số lần đã chọn cho option index trong promo */
+  getGiftOptionQty(promoId, optionIndex) {
+    return (this.giftOptionQtys && this.giftOptionQtys[promoId])
+      ? (this.giftOptionQtys[promoId][optionIndex] || 0)
+      : 0;
+  },
+
+  /** Số lần tặng còn lại chưa được phân bổ option */
+  getRemainingGiftSelections(promoId, totalTimes) {
+    const qtys = (this.giftOptionQtys && this.giftOptionQtys[promoId]) || [];
+    const total = qtys.reduce((s, q) => s + q, 0);
+    return Math.max(0, totalTimes - total);
+  },
+
+  /** Reset qty của 1 option cụ thể về 0, trả lại vào pool chưa chọn */
+  resetGiftOptionQty(promoId, optionIndex) {
+    if (!this.giftOptionQtys || !this.giftOptionQtys[promoId]) return;
+    const qtys = [...this.giftOptionQtys[promoId]];
+    if (!qtys[optionIndex]) return;
+    qtys[optionIndex] = 0;
+    this.giftOptionQtys[promoId] = qtys;
+    // Xóa lot liên quan
+    const optKey = `${promoId}_opt${optionIndex}`;
+    if (this.giftProductLots) {
+      Object.keys(this.giftProductLots).forEach((k) => {
+        if (k.startsWith(optKey + '_')) delete this.giftProductLots[k];
+      });
+    }
+    if (this.giftHsdSelections) {
+      Object.keys(this.giftHsdSelections).forEach((k) => {
+        if (k.startsWith(optKey + '_')) delete this.giftHsdSelections[k];
+      });
+    }
+    this.togglePromotionDetails(true);
+  },
+
   getReceiptIssuedVouchers() {
     if (Array.isArray(this.lastOrderInfo?.issued_vouchers)) {
       return this.lastOrderInfo.issued_vouchers;
@@ -571,43 +779,140 @@ window.posPromotionMethods = {
         });
       }
 
-      // buy_x_get_y — multiple gift options: cashier must choose
+      // buy_x_get_y — multiple gift options: cashier distributes times across options
       if (promo.type === "buy_x_get_y" && result.pending_gift_choice && Array.isArray(result.gift_options)) {
-        const choiceIdx = this.giftOptionChoices?.[promo.id];
-        if (choiceIdx !== undefined && result.gift_options[choiceIdx]) {
-          const chosen = result.gift_options[choiceIdx];
-          const productId = chosen.product_id || null;
-          const isTracking = chosen.is_tracking === true || chosen.is_tracking == 1;
+        const totalTimes = result.times || 1;
+        const optionCount = result.gift_options.length;
+        const qtys = (this.giftOptionQtys && this.giftOptionQtys[promo.id]) || [];
+        const totalSelected = qtys.reduce((s, q) => s + q, 0);
+        const remaining = Math.max(0, totalTimes - totalSelected);
+
+        // Push gift entry for each option that has qty > 0
+        for (let optIdx = 0; optIdx < optionCount; optIdx++) {
+          const selectedQty = qtys[optIdx] || 0;
+          if (selectedQty <= 0) continue;
+          const opt = result.gift_options[optIdx];
+          const optPromoId = `${promo.id}_opt${optIdx}`;
+          const productId = opt.product_id || null;
+          const isTracking = opt.is_tracking === true || opt.is_tracking == 1;
           gifts.push({
-            promoId: promo.id,
+            promoId: optPromoId,
             promoName: promo.name,
             promoType: promo.type,
             productId: productId,
-            productName: chosen.product_name || chosen.sku || "Sản phẩm tặng",
-            quantity: (result.times || 1) * (chosen.qty || 1),
+            productName: opt.product_name || opt.sku || "Sản phẩm tặng",
+            quantity: selectedQty * (opt.qty || 1),
             isGift: true,
             isTracking: isTracking,
-            hasChildrenHsd: !isTracking && (chosen.has_children_hsd === true),
+            hasChildrenHsd: !isTracking && (opt.has_children_hsd === true),
             price: 0,
-            lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
+            lotDetails: isTracking ? getGiftLotDetails(optPromoId, productId) : [],
+            // For UI — allow decrement
+            parentPromoId: promo.id,
+            optionIndex: optIdx,
+            giftOptions: result.gift_options,
+            times: totalTimes,
           });
-        } else {
-          // Chưa chọn quà — hiển thị placeholder để cashier chọn
+        }
+
+        // If still remaining → show pending placeholder
+        if (remaining > 0) {
           gifts.push({
             promoId: promo.id,
             promoName: promo.name,
             promoType: promo.type,
             productId: null,
-            productName: "⚠ Chưa chọn quà",
-            quantity: result.times || 1,
+            productName: "⚠ Chưa chọn đủ quà",
+            quantity: remaining,
             isGift: true,
             isTracking: false,
             price: 0,
             needsChoice: true,
             giftOptions: result.gift_options,
-            times: result.times || 1,
+            giftOptionQtysRef: promo.id,
+            times: totalTimes,
+            remaining: remaining,
+            optionCount: optionCount,
             lotDetails: [],
           });
+        }
+      }
+
+      // buy_x_get_y — extra_gifts: các nhóm phụ (nhóm 1+ trong policy nhiều nhóm)
+      if (promo.type === "buy_x_get_y" && Array.isArray(result.extra_gifts)) {
+        for (let egIdx = 0; egIdx < result.extra_gifts.length; egIdx++) {
+          const eg = result.extra_gifts[egIdx];
+          const egPromoId = `${promo.id}_eg${egIdx}`;
+          if (eg.free_items > 0 && !eg.pending_gift_choice) {
+            const productId = eg.free_product_id || null;
+            const isTracking = eg.is_tracking === true || eg.is_tracking == 1;
+            gifts.push({
+              promoId: egPromoId,
+              promoName: promo.name,
+              promoType: promo.type,
+              productId: productId,
+              productName: eg.free_product_name || "Sản phẩm tặng",
+              quantity: eg.free_items,
+              isGift: true,
+              isTracking: isTracking,
+              hasChildrenHsd: !isTracking && (eg.has_children_hsd === true),
+              price: 0,
+              lotDetails: isTracking ? getGiftLotDetails(egPromoId, productId) : [],
+            });
+          }
+          if (eg.pending_gift_choice && Array.isArray(eg.gift_options)) {
+            const egTotalTimes = eg.times || 1;
+            const egOptCount = eg.gift_options.length;
+            const egQtys = (this.giftOptionQtys && this.giftOptionQtys[egPromoId]) || [];
+            const egTotalSelected = egQtys.reduce((s, q) => s + q, 0);
+            const egRemaining = Math.max(0, egTotalTimes - egTotalSelected);
+
+            for (let optIdx = 0; optIdx < egOptCount; optIdx++) {
+              const selectedQty = egQtys[optIdx] || 0;
+              if (selectedQty <= 0) continue;
+              const opt = eg.gift_options[optIdx];
+              const subOptPromoId = `${egPromoId}_opt${optIdx}`;
+              const productId = opt.product_id || null;
+              const isTracking = opt.is_tracking === true || opt.is_tracking == 1;
+              gifts.push({
+                promoId: subOptPromoId,
+                promoName: promo.name,
+                promoType: promo.type,
+                productId: productId,
+                productName: opt.product_name || opt.sku || "Sản phẩm tặng",
+                quantity: selectedQty * (opt.qty || 1),
+                isGift: true,
+                isTracking: isTracking,
+                hasChildrenHsd: !isTracking && (opt.has_children_hsd === true),
+                price: 0,
+                lotDetails: isTracking ? getGiftLotDetails(subOptPromoId, productId) : [],
+                parentPromoId: egPromoId,
+                optionIndex: optIdx,
+                giftOptions: eg.gift_options,
+                times: egTotalTimes,
+              });
+            }
+            if (egRemaining > 0) {
+              gifts.push({
+                promoId: egPromoId,
+                promoName: promo.name,
+                promoType: promo.type,
+                productId: null,
+                productName: "⚠ Chưa chọn đủ quà",
+                quantity: egRemaining,
+                isGift: true,
+                isTracking: false,
+                price: 0,
+                needsChoice: true,
+                giftOptions: eg.gift_options,
+                giftOptionQtysRef: egPromoId,
+                times: egTotalTimes,
+                remaining: egRemaining,
+                optionCount: egOptCount,
+                lotDetails: [],
+              });
+            }
+          }
         }
       }
 
@@ -855,7 +1160,8 @@ window.posPromotionMethods = {
   getReceiptGiftProducts() {
     const gifts = this.getReceiptRawGiftProducts();
 
-    let filteredGifts = gifts;
+    // Exclude pending-choice placeholders (not actual chosen gifts)
+    let filteredGifts = gifts.filter((g) => !g.needsChoice);
 
     // Merge HSD children by parentProductId for cleaner receipt display
     const mergedGifts = [];

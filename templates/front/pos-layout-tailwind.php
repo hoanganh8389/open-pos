@@ -453,7 +453,7 @@ if (
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                                     </svg>
-                                    <span class="truncate" x-text="'← ' + getBackLabel()"></span>
+                                    <span class="truncate" x-text="'< ' + getBackLabel()"></span>
                                 </button>
                             </div>
 
@@ -688,19 +688,22 @@ if (
                                             <div class="space-y-1.5 pt-2">
                                                 <template x-for="gift in getPendingGiftChoices()" :key="'desktop_float_pending_choice_' + gift.promoId">
                                                     <div class="rounded-lg border border-amber-200 bg-amber-50 p-2 m-0">
-                                                        <div class="flex items-start justify-between gap-2">
+                                                        <div class="flex items-start justify-between gap-2 mb-1.5">
                                                             <div class="min-w-0 flex-1">
-                                                                <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chưa chọn quà</p>
+                                                                <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chọn quà (<span x-text="gift.remaining"></span> còn lại)</p>
                                                                 <p class="text-[10px] text-gray-600 mb-0" x-text="gift.promoName"></p>
                                                             </div>
-                                                            <span class="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="gift.times"></span>x</span>
                                                         </div>
-                                                        <div class="mt-1.5 flex flex-wrap gap-1">
+                                                        <div class="space-y-1">
                                                             <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                                <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-amber-200 bg-white hover:bg-amber-100 transition-colors">
-                                                                    <span x-text="opt.product_name || opt.sku"></span>
-                                                                    <span class="ml-1 text-amber-600">x<span x-text="opt.qty"></span></span>
-                                                                </button>
+                                                                <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1">
+                                                                    <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                    <div class="flex items-center gap-1 flex-shrink-0">
+                                                                        <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
+                                                                        <span class="text-[11px] font-bold text-amber-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
+                                                                        <button @click="adjustGiftOptionQty(gift.promoId, idx, 1, gift.times, gift.optionCount)" :disabled="getRemainingGiftSelections(gift.promoId, gift.times) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">+</button>
+                                                                    </div>
+                                                                </div>
                                                             </template>
                                                         </div>
                                                     </div>
@@ -772,13 +775,17 @@ if (
                                                         <div class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
                                                             <template x-if="gift.needsChoice">
                                                                 <div>
-                                                                    <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
-                                                                    <div class="mt-1 flex flex-wrap gap-1">
+                                                                    <p class="text-[10px] font-semibold text-orange-600 mb-1">Chọn quà (<span x-text="gift.remaining"></span> còn lại):</p>
+                                                                    <div class="space-y-1">
                                                                         <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                                            <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-purple-200 bg-white hover:bg-purple-100 transition-colors">
-                                                                                <span x-text="opt.product_name || opt.sku"></span>
-                                                                                <span class="ml-1 text-purple-500">x<span x-text="opt.qty"></span></span>
-                                                                            </button>
+                                                                            <div class="flex items-center justify-between gap-2 rounded border border-purple-200 bg-white px-2 py-1">
+                                                                                <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                                <div class="flex items-center gap-1 flex-shrink-0">
+                                                                                    <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">-</button>
+                                                                                    <span class="text-[11px] font-bold text-purple-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
+                                                                                    <button @click="adjustGiftOptionQty(gift.promoId, idx, 1, gift.times, gift.optionCount)" :disabled="getRemainingGiftSelections(gift.promoId, gift.times) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">+</button>
+                                                                                </div>
+                                                                            </div>
                                                                         </template>
                                                                     </div>
                                                                     <p class="mt-1 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
@@ -788,9 +795,18 @@ if (
                                                             <template x-if="!gift.needsChoice">
                                                                 <div>
                                                                     <div class="min-w-0">
-                                                                        <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700"
-                                                                            style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
-                                                                            x-text="gift.productName"></p>
+                                                                        <div class="flex items-start justify-between gap-2">
+                                                                            <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700 flex-1"
+                                                                                style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                                x-text="gift.productName"></p>
+                                                                            <template x-if="gift.parentPromoId !== undefined && gift.optionIndex !== undefined">
+                                                                                <button @click="resetGiftOptionQty(gift.parentPromoId, gift.optionIndex)"
+                                                                                    class="flex-shrink-0 inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700 hover:bg-amber-100 transition-colors"
+                                                                                    title="Giảm về 0 và chọn lại">
+                                                                                    <span>Chọn lại</span>
+                                                                                </button>
+                                                                            </template>
+                                                                        </div>
                                                                         <p class="mb-0.5 text-[10px] text-purple-600">SL: <span class="font-bold" x-text="gift.quantity"></span> - <span class="text-green-600">Miễn phí</span></p>
                                                                         <p class="text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                                     </div>
@@ -819,7 +835,7 @@ if (
                                                                                         <span x-text="lot.barcode || lot"></span>
                                                                                         <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1 text-orange-500">- HSD: <span x-text="lot.exp_date"></span></span>
                                                                                     </span>
-                                                                                    <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">×</button>
+                                                                                    <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">x</button>
                                                                                 </div>
                                                                             </template>
                                                                         </div>
@@ -996,7 +1012,7 @@ if (
                                                 <button
                                                     class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-xl"
                                                     x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
-                                                    −
+                                                    -
                                                 </button>
                                                 <input type="number"
                                                     class="w-12 text-center font-semibold text-gray-800 text-lg border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -1204,7 +1220,7 @@ if (
                                 class="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded-lg">
                                 <div class="flex items-center justify-between">
                                     <div class="flex items-center gap-2">
-                                        <span class="text-yellow-600 text-lg">🎯</span>
+                                        <span class="text-yellow-600 text-lg">*</span>
                                         <div>
                                             <p class="text-xs text-yellow-700 font-medium mb-0">Điểm tích lũy</p>
                                             <p class="text-sm font-bold text-yellow-800 mb-0">
@@ -1223,7 +1239,7 @@ if (
                                     <template x-for="reward in selectedRewards" :key="reward.index + '_' + reward.promoId">
                                         <div class="flex justify-between text-xs py-0.5">
                                             <span class="text-yellow-800" x-text="reward.product_name"></span>
-                                            <span class="text-yellow-600">-<span
+                                                <span class="text-yellow-600">-<span
                                                     x-text="formatNumber(reward.points)"></span> điểm</span>
                                         </div>
                                     </template>
@@ -1277,7 +1293,7 @@ if (
                                     <template x-for="gift in getGiftProducts()" :key="(gift.productId || 'choice') + '_gift_preview_' + gift.promoId">
                                         <div class="bg-purple-50 rounded-lg p-2 border border-purple-200 mb-1">
                                             <template x-if="gift.needsChoice">
-                                                <p class="text-xs text-orange-600 font-semibold">⚠ Chưa chọn quà — xem phần thanh toán</p>
+                                                <p class="text-xs text-orange-600 font-semibold">Chưa chọn quà, xem phần thanh toán</p>
                                             </template>
                                             <template x-if="!gift.needsChoice">
                                                 <div class="flex items-center gap-2">
@@ -1285,8 +1301,8 @@ if (
                                                         <p class="text-xs font-medium text-purple-800 truncate"
                                                             x-text="gift.productName"></p>
                                                         <p class="text-xs text-purple-600 mb-0">SL: <span x-text="gift.quantity"
-                                                                class="font-semibold"></span> - <span
-                                                                class="text-green-600 font-semibold">Miễn phí</span></p>
+                                                            class="font-semibold"></span> - <span
+                                                            class="text-green-600 font-semibold">Miễn phí</span></p>
                                                     </div>
                                                 </div>
                                             </template>
@@ -1311,7 +1327,7 @@ if (
                                 <button @click="toggleSplitPayment()"
                                     :class="isSplitPayment ? 'text-cyan-600 font-medium' : 'text-gray-400'"
                                     class="text-[10px] hover:text-cyan-600 transition-colors">
-                                    <span x-text="isSplitPayment ? '✓ Kết hợp' : 'Kết hợp'"></span>
+                                    <span x-text="isSplitPayment ? 'Đang kết hợp' : 'Kết hợp'"></span>
                                 </button>
                             </div>
 
@@ -1324,14 +1340,14 @@ if (
                                                 class="text-xs border border-gray-300 rounded px-1 py-1.5 w-24">
                                                 <option value="cash">Tiền mặt</option>
                                                 <option value="transfer">CK</option>
-                                                class="text-red-400 hover:text-red-600 text-xs px-1">✕</button>
+                                                class="text-red-400 hover:text-red-600 text-xs px-1">Xóa</button>
                                     </template>
                                     <div class="flex items-center justify-between">
                                         <button @click="addSplitRow()" class="text-[10px] text-cyan-600 hover:underline">+ Thêm</button>
                                         <button @click="autoFillFirstSplit()" class="text-[10px] text-gray-500 hover:text-cyan-600">Auto-fill</button>
                                     </div>
                                     <div class="text-xs text-right" :class="Math.abs(getSplitRemaining()) < 1 ? 'text-green-600' : 'text-red-500'">
-                                        <span x-show="Math.abs(getSplitRemaining()) < 1">✓ Đủ tiền</span>
+                                        <span x-show="Math.abs(getSplitRemaining()) < 1">Đủ tiền</span>
                                         <span x-show="getSplitRemaining() > 1" x-text="'Còn thiếu: ' + formatPrice(getSplitRemaining())"></span>
                                         <span x-show="getSplitRemaining() < -1" x-text="'Thừa: ' + formatPrice(Math.abs(getSplitRemaining()))"></span>
                                     </div>
@@ -1438,19 +1454,22 @@ if (
                                         <div class="space-y-1.5 pt-2">
                                             <template x-for="gift in getPendingGiftChoices()" :key="'pending_choice_' + gift.promoId">
                                                 <div class="rounded-lg border border-amber-200 bg-amber-50 p-2 m-0">
-                                                    <div class="flex items-start justify-between gap-2">
+                                                    <div class="flex items-start justify-between gap-2 mb-1.5">
                                                         <div class="min-w-0 flex-1">
-                                                            <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chưa chọn quà</p>
+                                                            <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chọn quà (<span x-text="gift.remaining"></span> còn lại)</p>
                                                             <p class="text-[10px] text-gray-600 mb-0" x-text="gift.promoName"></p>
                                                         </div>
-                                                        <span class="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="gift.times"></span>x</span>
                                                     </div>
-                                                    <div class="mt-1.5 flex flex-wrap gap-1">
+                                                    <div class="space-y-1">
                                                         <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                            <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-amber-200 bg-white hover:bg-amber-100 transition-colors">
-                                                                <span x-text="opt.product_name || opt.sku"></span>
-                                                                <span class="ml-1 text-amber-600">x<span x-text="opt.qty"></span></span>
-                                                            </button>
+                                                            <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1">
+                                                                <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                <div class="flex items-center gap-1 flex-shrink-0">
+                                                                    <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
+                                                                    <span class="text-[11px] font-bold text-amber-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
+                                                                    <button @click="adjustGiftOptionQty(gift.promoId, idx, 1, gift.times, gift.optionCount)" :disabled="getRemainingGiftSelections(gift.promoId, gift.times) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">+</button>
+                                                                </div>
+                                                            </div>
                                                         </template>
                                                     </div>
                                                 </div>
@@ -1522,13 +1541,17 @@ if (
                                                     <div class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
                                                         <template x-if="gift.needsChoice">
                                                             <div>
-                                                                <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
-                                                                <div class="mt-1 flex flex-wrap gap-1">
+                                                                <p class="text-[10px] font-semibold text-orange-600 mb-1">Chọn quà (<span x-text="gift.remaining"></span> còn lại):</p>
+                                                                <div class="space-y-1">
                                                                     <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                                        <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-purple-200 bg-white hover:bg-purple-100 transition-colors">
-                                                                            <span x-text="opt.product_name || opt.sku"></span>
-                                                                            <span class="ml-1 text-purple-500">x<span x-text="opt.qty"></span></span>
-                                                                        </button>
+                                                                        <div class="flex items-center justify-between gap-2 rounded border border-purple-200 bg-white px-2 py-1">
+                                                                            <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                            <div class="flex items-center gap-1 flex-shrink-0">
+                                                                                <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">-</button>
+                                                                                <span class="text-[11px] font-bold text-purple-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
+                                                                                <button @click="adjustGiftOptionQty(gift.promoId, idx, 1, gift.times, gift.optionCount)" :disabled="getRemainingGiftSelections(gift.promoId, gift.times) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">+</button>
+                                                                            </div>
+                                                                        </div>
                                                                     </template>
                                                                 </div>
                                                                 <p class="mt-1 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
@@ -1538,9 +1561,18 @@ if (
                                                         <template x-if="!gift.needsChoice">
                                                             <div>
                                                                 <div class="min-w-0">
-                                                                    <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700"
-                                                                        style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
-                                                                        x-text="gift.productName"></p>
+                                                                    <div class="flex items-start justify-between gap-2">
+                                                                        <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700 flex-1"
+                                                                            style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                            x-text="gift.productName"></p>
+                                                                        <template x-if="gift.parentPromoId !== undefined && gift.optionIndex !== undefined">
+                                                                            <button @click="resetGiftOptionQty(gift.parentPromoId, gift.optionIndex)"
+                                                                                class="flex-shrink-0 inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700 hover:bg-amber-100 transition-colors"
+                                                                                title="Giảm về 0 và chọn lại">
+                                                                                <span>Chọn lại</span>
+                                                                            </button>
+                                                                        </template>
+                                                                    </div>
                                                                     <p class="mb-0.5 text-[10px] text-purple-600">SL: <span class="font-bold" x-text="gift.quantity"></span> - <span class="text-green-600">Miễn phí</span></p>
                                                                     <p class="text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                                 </div>
@@ -1569,7 +1601,7 @@ if (
                                                                                     <span x-text="lot.barcode || lot"></span>
                                                                                     <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1 text-orange-500">- HSD: <span x-text="lot.exp_date"></span></span>
                                                                                 </span>
-                                                                                <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">×</button>
+                                                                                <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">x</button>
                                                                             </div>
                                                                         </template>
                                                                     </div>
@@ -1772,7 +1804,7 @@ if (
                                 </div>
                                 <p x-show="selectedCustomer?.baby_birthdate && getBabyAgeLabel(selectedCustomer?.baby_birthdate)"
                                     class="mt-1 text-xs text-pink-600 mb-0">
-                                    <span>👶 Bé:</span>
+                                    <span>Tuổi bé:</span>
                                     <span x-text="getBabyAgeLabel(selectedCustomer?.baby_birthdate)"></span>
                                     <span class="text-gray-400">(<span x-text="selectedCustomer?.baby_birthdate"></span>)</span>
                                 </p>
@@ -1799,7 +1831,7 @@ if (
                         class="mt-2 p-2 bg-yellow-50 border border-yellow-200 rounded-lg">
                         <div class="flex items-center justify-between">
                             <div class="flex items-center gap-2">
-                                <span class="text-yellow-600 text-base">🎯</span>
+                                <span class="text-yellow-600 text-base">*</span>
                                 <div>
                                     <p class="text-xs text-yellow-700 font-medium mb-0">Điểm tích lũy</p>
                                     <p class="text-sm font-bold text-yellow-800 mb-0">
@@ -1818,7 +1850,7 @@ if (
                             <template x-for="reward in selectedRewards" :key="reward.index + '_' + reward.promoId">
                                 <div class="flex justify-between text-xs py-0.5">
                                     <span class="text-yellow-800" x-text="reward.product_name"></span>
-                                    <span class="text-yellow-600">-<span
+                                        <span class="text-yellow-600">-<span
                                             x-text="formatNumber(reward.points)"></span> điểm</span>
                                 </div>
                             </template>
@@ -1923,7 +1955,7 @@ if (
                                         <button
                                             class="qty-change-btn w-5 h-5 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-lg"
                                             x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
-                                            −
+                                            -
                                         </button>
                                         <input type="number"
                                             class="w-9 text-center font-semibold text-gray-800 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -2046,19 +2078,22 @@ if (
                                 <div class="space-y-1.5 pt-2">
                                     <template x-for="gift in getPendingGiftChoices()" :key="'pending_choice_' + gift.promoId">
                                         <div class="rounded-lg border border-amber-200 bg-amber-50 p-2 m-0">
-                                            <div class="flex items-start justify-between gap-2">
+                                            <div class="flex items-start justify-between gap-2 mb-1.5">
                                                 <div class="min-w-0 flex-1">
-                                                    <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chưa chọn quà</p>
+                                                    <p class="text-[11px] font-semibold text-amber-700 mb-0.5">Chọn quà (<span x-text="gift.remaining"></span> còn lại)</p>
                                                     <p class="text-[10px] text-gray-600 mb-0" x-text="gift.promoName"></p>
                                                 </div>
-                                                <span class="rounded-full border border-amber-200 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700"><span x-text="gift.times"></span>x</span>
                                             </div>
-                                            <div class="mt-1.5 flex flex-wrap gap-1">
+                                            <div class="space-y-1">
                                                 <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                    <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-amber-200 bg-white hover:bg-amber-100 transition-colors">
-                                                        <span x-text="opt.product_name || opt.sku"></span>
-                                                        <span class="ml-1 text-amber-600">x<span x-text="opt.qty"></span></span>
-                                                    </button>
+                                                    <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1">
+                                                        <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                        <div class="flex items-center gap-1 flex-shrink-0">
+                                                            <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
+                                                            <span class="text-[11px] font-bold text-amber-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
+                                                            <button @click="adjustGiftOptionQty(gift.promoId, idx, 1, gift.times, gift.optionCount)" :disabled="getRemainingGiftSelections(gift.promoId, gift.times) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">+</button>
+                                                        </div>
+                                                    </div>
                                                 </template>
                                             </div>
                                         </div>
@@ -2130,13 +2165,17 @@ if (
                                             <div class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
                                                 <template x-if="gift.needsChoice">
                                                     <div>
-                                                        <p class="text-[10px] font-semibold text-orange-600">⚠ Chọn quà cho KH (<span x-text="gift.times"></span>x):</p>
-                                                        <div class="mt-1 flex flex-wrap gap-1">
+                                                        <p class="text-[10px] font-semibold text-orange-600 mb-1">Chọn quà (<span x-text="gift.remaining"></span> còn lại):</p>
+                                                        <div class="space-y-1">
                                                             <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
-                                                                <button @click="selectGiftOption(gift.promoId, idx)" class="text-left text-[10px] px-2 py-1.5 rounded border border-purple-200 bg-white hover:bg-purple-100 transition-colors">
-                                                                    <span x-text="opt.product_name || opt.sku"></span>
-                                                                    <span class="ml-1 text-purple-500">x<span x-text="opt.qty"></span></span>
-                                                                </button>
+                                                                <div class="flex items-center justify-between gap-2 rounded border border-purple-200 bg-white px-2 py-1">
+                                                                    <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                    <div class="flex items-center gap-1 flex-shrink-0">
+                                                                        <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">-</button>
+                                                                        <span class="text-[11px] font-bold text-purple-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
+                                                                        <button @click="adjustGiftOptionQty(gift.promoId, idx, 1, gift.times, gift.optionCount)" :disabled="getRemainingGiftSelections(gift.promoId, gift.times) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">+</button>
+                                                                    </div>
+                                                                </div>
                                                             </template>
                                                         </div>
                                                         <p class="mt-1 text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
@@ -2146,9 +2185,18 @@ if (
                                                 <template x-if="!gift.needsChoice">
                                                     <div>
                                                         <div class="min-w-0">
-                                                            <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700"
-                                                                style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
-                                                                x-text="gift.productName"></p>
+                                                            <div class="flex items-start justify-between gap-2">
+                                                                <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700 flex-1"
+                                                                    style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                    x-text="gift.productName"></p>
+                                                                <template x-if="gift.parentPromoId !== undefined && gift.optionIndex !== undefined">
+                                                                    <button @click="resetGiftOptionQty(gift.parentPromoId, gift.optionIndex)"
+                                                                        class="flex-shrink-0 inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700 hover:bg-amber-100 transition-colors"
+                                                                        title="Giảm về 0 và chọn lại">
+                                                                        <span>Chọn lại</span>
+                                                                    </button>
+                                                                </template>
+                                                            </div>
                                                             <p class="mb-0.5 text-[10px] text-purple-600">SL: <span class="font-bold" x-text="gift.quantity"></span> - <span class="text-green-600">Miễn phí</span></p>
                                                             <p class="text-[10px] text-gray-500" x-text="'(' + gift.promoName + ')'"></p>
                                                         </div>
@@ -2177,7 +2225,7 @@ if (
                                                                             <span x-text="lot.barcode || lot"></span>
                                                                             <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1 text-orange-500">- HSD: <span x-text="lot.exp_date"></span></span>
                                                                         </span>
-                                                                        <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">×</button>
+                                                                        <button @click="removeGiftLot(gift, lot)" class="ml-1 text-red-500 hover:text-red-700">x</button>
                                                                     </div>
                                                                 </template>
                                                             </div>
@@ -2197,7 +2245,7 @@ if (
                 <div x-show="isCheckingPromotions" class="cart-content-section-inner p-2 mb-2">
                     <div class="flex items-center gap-2 text-gray-500 text-xs">
                         <div class="spinner"></div>
-                        <span>Đang kiểm tra khuyến mãi...</span>
+                        <span>Đang kiỒm tra khuyến mãi...</span>
                     </div>
                 </div>
 
@@ -2208,7 +2256,7 @@ if (
                         <button @click="toggleSplitPayment()"
                             :class="isSplitPayment ? 'text-cyan-600 font-medium' : 'text-gray-400'"
                             class="text-[10px] hover:text-cyan-600 transition-colors">
-                            <span x-text="isSplitPayment ? '✓ Kết hợp' : 'Kết hợp'"></span>
+                            <span x-text="isSplitPayment ? 'Đang kết hợp' : 'Kết hợp'"></span>
                         </button>
                     </div>
 
@@ -2231,7 +2279,7 @@ if (
                                         class="flex-1 px-2 py-1.5 text-sm border border-gray-300 rounded text-right"
                                         placeholder="Số tiền">
                                     <button x-show="splitPayments.length > 2" @click="removeSplitRow(idx)"
-                                        class="text-red-400 hover:text-red-600 text-xs px-1">✕</button>
+                                        class="text-red-400 hover:text-red-600 text-xs px-1">Xóa</button>
                                 </div>
                             </template>
                             <div class="flex items-center justify-between">
@@ -2239,7 +2287,7 @@ if (
                                 <button @click="autoFillFirstSplit()" class="text-[10px] text-gray-500 hover:text-cyan-600">Auto-fill</button>
                             </div>
                             <div class="text-xs text-right" :class="Math.abs(getSplitRemaining()) < 1 ? 'text-green-600' : 'text-red-500'">
-                                <span x-show="Math.abs(getSplitRemaining()) < 1">✓ Đủ tiền</span>
+                                <span x-show="Math.abs(getSplitRemaining()) < 1">Đủ tiền</span>
                                 <span x-show="getSplitRemaining() > 1" x-text="'Còn thiếu: ' + formatPrice(getSplitRemaining())"></span>
                                 <span x-show="getSplitRemaining() < -1" x-text="'Thừa: ' + formatPrice(Math.abs(getSplitRemaining()))"></span>
                             </div>
@@ -2518,7 +2566,7 @@ if (
                 </div>
             </div>
             <div class="sticky bottom-0 bg-gray-50 border-t p-3 flex justify-end gap-3">
-                <button x-on:click="closeCustomerModal()" x-text="isEditingCustomer ? 'Đóng' : 'Để khách lẻ'"
+                <button x-on:click="closeCustomerModal()" x-text="isEditingCustomer ? 'Đóng' : 'Khách lẻ'"
                     class="px-7 py-3 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 w-36"></button>
                 <button x-on:click="saveCustomer()"
                     :disabled="customerPhoneError || isValidatingPhone || (!!existingCustomerMatch && !isEditingCustomer) || !newCustomer.phone || !newCustomer.name"
@@ -2661,7 +2709,7 @@ if (
                             </div>
                         </template>
                         <template x-if="!qrGatewayInfo">
-                            <p class="text-xs"><strong>Nội dung CK:</strong> <span class="font-mono"
+                                <p class="text-xs"><strong>Nội dung CK:</strong> <span class="font-mono"
                                     x-text="receiptNo"></span></p>
                         </template>
                     </div>
@@ -2691,7 +2739,7 @@ if (
                     :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                     class="flex-1 py-3 rounded-xl text-sm font-medium text-white">
                     <span x-show="!isVerifyingBankTransfer">Đã thanh toán</span>
-                    <span x-show="isVerifyingBankTransfer">Đang kiểm tra...</span>
+                    <span x-show="isVerifyingBankTransfer">Đang kiỒm tra...</span>
                 </button>
             </div>
 
@@ -2708,7 +2756,7 @@ if (
             <div class="p-4 border-b border-gray-200 bg-yellow-50">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2">
-                        <span class="text-2xl">🎁</span>
+                        <span class="text-2xl">*</span>
                         <div>
                             <h3 class="text-lg font-bold text-gray-800">Đổi điểm lấy quà</h3>
                             <p class="text-xs text-gray-600">
@@ -2730,7 +2778,7 @@ if (
             <div class="flex-1 overflow-y-auto p-4">
                 <template x-if="availableRewards.length === 0">
                     <div class="text-center py-8 text-gray-500">
-                        <span class="text-4xl mb-2 block">📭</span>
+                        <span class="text-4xl mb-2 block">!</span>
                         <p class="text-sm">Không có quà nào có thể đổi</p>
                     </div>
                 </template>
@@ -2788,11 +2836,11 @@ if (
                 <!-- Points Summary -->
                 <div x-show="selectedRewards.length > 0" class="mb-3 p-2 bg-yellow-100 rounded-lg">
                     <div class="flex justify-between text-sm">
-                        <span class="text-yellow-700">Điểm sẽ sử dụng:</span>
+                        <span class="text-yellow-700">ĐiỒm sẽ sử dụng:</span>
                         <span class="font-bold text-yellow-800" x-text="formatNumber(pointsToDeduct) + ' điểm'"></span>
                     </div>
                     <div class="flex justify-between text-sm">
-                        <span class="text-yellow-700">Điểm còn lại:</span>
+                        <span class="text-yellow-700">ĐiỒm còn lại:</span>
                         <span class="font-bold text-yellow-800"
                             x-text="formatNumber(getRemainingPoints()) + ' điểm'"></span>
                     </div>
@@ -2934,7 +2982,7 @@ if (
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                     d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
                             </svg>
-                            <span id="barcode-error-msg">Không thể truy cập camera. Vui lòng cấp quyền.</span>
+                            <span id="barcode-error-msg">Không thỒ truy cập camera. Vui lòng cấp quyền.</span>
                         </div>
                     </div>
 
@@ -3316,7 +3364,7 @@ if (
             <div
                 class="sticky top-0 bg-yellow-50 border-b border-yellow-200 px-6 py-4 flex items-center justify-between">
                 <div>
-                    <h2 class="text-lg font-bold text-yellow-800 mb-1">🎁 Đổi điểm lấy quà</h2>
+                    <h2 class="text-lg font-bold text-yellow-800 mb-1">* Đổi điểm lấy quà</h2>
                     <p class="text-sm text-yellow-700 mb-0">
                         Khách hàng: <span class="font-bold"
                             x-text="selectedCustomer ? (selectedCustomer.name || selectedCustomer.local_ledger_person_name || '') : ''"></span>
@@ -3344,7 +3392,7 @@ if (
 
                 <!-- Empty State -->
                 <div x-show="!loadingRewards && availableRewards.length === 0" class="py-10 text-center text-gray-500">
-                    <p class="text-4xl mb-2">🎁</p>
+                    <p class="text-4xl mb-2">!</p>
                     <p>Không có quà tặng khả dụng hoặc khách hàng chưa đủ điểm.</p>
                 </div>
 
@@ -3428,12 +3476,12 @@ if (
 
                                 <div
                                     class="w-12 h-12 rounded-lg bg-yellow-100 flex items-center justify-center flex-shrink-0 text-2xl">
-                                    🎁
+                                    *
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-gray-800 text-sm line-clamp-2"
                                         x-text="reward.product_name || 'Quà tặng'"></h4>
-                                    <p class="text-xs text-gray-500 mt-1">Số lượng: <span class="font-medium"
+                                        <p class="text-xs text-gray-500 mt-1">Số lượng: <span class="font-medium"
                                             x-text="reward.quantity"></span></p>
                                 </div>
                             </div>
@@ -3508,7 +3556,7 @@ if (
                             </p>
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForLot?.sku">||</span>
-                            <p class="text-sm text-gray-500 mb-0">Hiện có: <span
+                                <p class="text-sm text-gray-500 mb-0">Hiện có: <span
                                     x-text="selectedProductForLot?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
                     </div>
@@ -3555,10 +3603,10 @@ if (
                                             Hết hạn: <span x-text="Math.abs(lot.days_remaining)"></span> ngày
                                         </span>
                                     </div>
-                                    <!-- Note: đang ở Hóa đơn X -->
+                                    <!-- Note: Đang ở Hóa đơn X -->
                                     <p x-show="getTabIndexForLot(lot.barcode) > 0"
                                         class="text-xs text-orange-600 mt-1 mb-0 font-medium currently-in-tab-note">
-                                        đang ở Hóa đơn <span x-text="getTabIndexForLot(lot.barcode)"></span>
+                                        Đang ở Hóa đơn <span x-text="getTabIndexForLot(lot.barcode)"></span>
                                     </p>
                                 </div>
                                 <div class="flex items-center">
@@ -3629,7 +3677,7 @@ if (
                             </p>
                             <span class="text-m text-gray-400 mb-0"
                                 x-show="selectedProductForQty?.barcode_main">||</span>
-                            <p class="text-sm text-gray-500 mb-0">Hiện có: <span
+                                <p class="text-sm text-gray-500 mb-0">Hiện có: <span
                                     x-text="selectedProductForQty?.stock_qty || 0" class="font-bold"></span> đơn vị</p>
                         </div>
                     </div>
@@ -3643,7 +3691,7 @@ if (
                         class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl transition-colors font-bold text-xl"
                         x-on:click="quantityToAdd > 1 && quantityToAdd--" :disabled="quantityToAdd <= 1"
                         :class="quantityToAdd <= 1 ? 'opacity-50 cursor-not-allowed' : ''">
-                        −
+                        -
                     </button>
                     <input type="number"
                         class="w-20 h-10 text-center font-bold text-xl text-gray-800 border-2 border-gray-300 rounded-lg focus:outline-none focus:border-cyan-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
@@ -3726,7 +3774,7 @@ if (
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                                         </svg>
-                                        HSD: <span x-text="child.hsd_display || '—'"></span>
+                                        HSD: <span x-text="child.hsd_display || '-'"></span>
                                     </span>
                                     <span class="text-xs text-gray-500" x-show="child.days_remaining !== null">
                                         (còn <span x-text="child.days_remaining"></span> ngày)
@@ -3734,9 +3782,9 @@ if (
                                 </div>
                                 <div class="flex items-center gap-2 text-xs text-gray-500">
                                     <span x-text="child.sku"></span>
-                                    <span>•</span>
+                                    <span>⬢</span>
                                     <span>Tồn: <strong x-text="child.stock_qty"></strong></span>
-                                    <span>•</span>
+                                    <span>⬢</span>
                                     <span x-text="Number(child.price).toLocaleString('vi-VN') + 'đ'"></span>
                                 </div>
                             </div>
@@ -3746,7 +3794,7 @@ if (
                                 <button class="w-8 h-8 flex items-center justify-center rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-100 font-bold text-lg transition-colors"
                                     x-on:click="changeHsdChildQty(child.id, -1)"
                                     :disabled="(hsdChildQuantities[child.id] || 0) <= 0"
-                                    :class="(hsdChildQuantities[child.id] || 0) <= 0 ? 'opacity-30 cursor-not-allowed' : ''">−</button>
+                                    :class="(hsdChildQuantities[child.id] || 0) <= 0 ? 'opacity-30 cursor-not-allowed' : ''">-</button>
                                 <input type="number" min="0" :max="getHsdChildMaxQty(child.id)"
                                     class="w-12 h-8 text-center font-bold text-sm border border-gray-300 rounded-lg focus:outline-none focus:border-cyan-500 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                     :value="hsdChildQuantities[child.id] || 0"
@@ -3791,7 +3839,7 @@ if (
             <div class="sticky top-0 bg-orange-50 border-b border-orange-200 px-6 py-4 z-10">
                 <div class="flex items-center justify-between">
                     <div>
-                        <h2 class="text-lg font-bold text-orange-800 mb-1">🎁 Chọn HSD cho Quà Tặng</h2>
+                        <h2 class="text-lg font-bold text-orange-800 mb-1">* Chọn HSD cho Quà Tặng</h2>
                         <p class="text-xs text-orange-600" x-show="selectedGiftForHsd">
                             <span x-text="selectedGiftForHsd?.productName || ''"></span>
                             <span class="ml-2">
@@ -3842,7 +3890,7 @@ if (
                                             :disabled="(giftHsdChildQuantities[child.id] || 0) <= 0"
                                             :class="(giftHsdChildQuantities[child.id] || 0) <= 0 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-orange-100 text-orange-700 hover:bg-orange-200'"
                                             class="w-9 h-9 rounded-lg flex items-center justify-center text-lg font-bold transition-colors">
-                                            −
+                                            -
                                         </button>
                                         <input type="number" x-bind:value="giftHsdChildQuantities[child.id] || 0"
                                             x-on:change="setGiftHsdChildQty(child.id, $event.target.value)"
@@ -4047,7 +4095,7 @@ if (
             <div class="sticky top-0 bg-purple-50 border-b border-purple-200 px-6 py-4">
                 <div class="flex items-center justify-between">
                     <div>
-                        <h2 class="text-lg font-bold text-purple-800 mb-1">🎁 Chọn Mã Định Danh - Sản Phẩm Tặng</h2>
+                        <h2 class="text-lg font-bold text-purple-800 mb-1">* Chọn Mã Định Danh - Sản Phẩm Tặng</h2>
                         <p class="text-xs text-purple-600" x-show="selectedGiftForLotSelection">
                             <span x-text="selectedGiftForLotSelection?.productName || ''"></span>
                             <span class="ml-2">

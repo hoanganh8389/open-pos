@@ -225,7 +225,7 @@ window.posOrderMethods = {
       ),
     );
 
-    const giftProducts = this.getGiftProducts();
+    const giftProducts = this.getGiftProducts().filter((g) => !g.needsChoice);
     formData.append("gift_products", JSON.stringify(giftProducts));
     formData.append(
       "gift_product_lots",
