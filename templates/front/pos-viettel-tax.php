@@ -16,7 +16,9 @@ $nonce    = wp_create_nonce('tmd_pos_nonce');
 $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
 ?>
 
-<div id="tgs-pos-viettel-tax-page" class="flex-1 overflow-y-auto p-6" x-data="initViettelTaxPage()">
+<div id="tgs-pos-viettel-tax-page" class="flex-1 overflow-y-auto p-6"
+    x-data="initViettelTaxPage()"
+    x-init="init()">
 
     <!-- ── Header ─────────────────────────────────────────────────────── -->
     <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between mb-6">
