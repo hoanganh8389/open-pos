@@ -295,6 +295,372 @@ window.posPaymentMethods = {
     }
   },
 
+  // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START
+  // Mapping label/class cho trạng thái hóa đơn Viettel trong POS.
+  getViettelStateLabel(state) {
+    const normalized = String(state || "").toLowerCase();
+    if (normalized === "done") return "Thành công";
+    if (normalized === "issued") return "Đã phát hành";
+    if (normalized === "pending") return "Đang xử lý";
+    if (
+      normalized === "issue_error" ||
+      normalized === "cqt_error" ||
+      normalized === "validate_error" ||
+      normalized === "error"
+    ) {
+      return "Lỗi";
+    }
+    return normalized || "Chưa rõ";
+  },
+
+  getViettelStateClass(state) {
+    const normalized = String(state || "").toLowerCase();
+    if (normalized === "done") {
+      return "border-emerald-300 text-emerald-700 bg-emerald-50";
+    }
+    if (normalized === "issued" || normalized === "pending") {
+      return "border-amber-300 text-amber-700 bg-amber-50";
+    }
+    if (
+      normalized === "issue_error" ||
+      normalized === "cqt_error" ||
+      normalized === "validate_error" ||
+      normalized === "error"
+    ) {
+      return "border-red-300 text-red-700 bg-red-50";
+    }
+    return "border-gray-300 text-gray-700 bg-gray-50";
+  },
+
+  openViettelStatusPanel() {
+    this.viettelStatusPanel = {
+      ...(this.viettelStatusPanel || {}),
+      show: true,
+      message: "",
+    };
+    this.fetchViettelStatusPanel();
+  },
+
+  closeViettelStatusPanel() {
+    this.viettelStatusPanel = {
+      ...(this.viettelStatusPanel || {}),
+      show: false,
+      message: "",
+    };
+  },
+
+  async fetchViettelStatusPanel() {
+    this.viettelStatusPanel = {
+      ...(this.viettelStatusPanel || {}),
+      isLoading: true,
+      message: "",
+    };
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_pos_list_statuses");
+      formData.append(
+        "status",
+        this.viettelStatusPanel?.filter || "all",
+      );
+      formData.append("limit", "40");
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Không tải được danh sách.");
+      }
+
+      this.viettelStatusPanel = {
+        ...(this.viettelStatusPanel || {}),
+        isLoading: false,
+        items: Array.isArray(result?.data?.items) ? result.data.items : [],
+      };
+    } catch (error) {
+      console.error("Fetch viettel status panel error:", error);
+      this.viettelStatusPanel = {
+        ...(this.viettelStatusPanel || {}),
+        isLoading: false,
+        message: error?.message || "Không tải được danh sách gửi thuế.",
+      };
+    }
+  },
+
+  async setViettelStatusFilter(filter) {
+    this.viettelStatusPanel = {
+      ...(this.viettelStatusPanel || {}),
+      filter,
+    };
+    await this.fetchViettelStatusPanel();
+  },
+
+  // Mở popup xác nhận gửi CQT từ popup in hóa đơn POS.
+  openViettelCQTModal() {
+    const saleLedgerId = Number(
+      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
+    );
+
+    if (!saleLedgerId) {
+      this.showToast("error", "Không tìm thấy mã đơn bán để gửi cục thuế.");
+      return;
+    }
+
+    const under24Skus = Array.isArray(this.lastOrderInfo?.under24_main_skus)
+      ? this.lastOrderInfo.under24_main_skus
+      : [];
+
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      showModal: true,
+      isViewOnly: false,
+      isSending: false,
+      isLoadingLogs: false,
+      saleLedgerId,
+      hasUnder24: !!this.lastOrderInfo?.has_under24_main_items,
+      under24Skus,
+      forceUnder24: false,
+      statusMessage: "",
+      latestInvoice: null,
+      logs: [],
+      showDevLogs: false,
+    };
+
+    this.fetchViettelCQTLogs();
+  },
+
+  closeViettelCQTModal() {
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      showModal: false,
+      isSending: false,
+      isLoadingLogs: false,
+      forceUnder24: false,
+      statusMessage: "",
+      showDevLogs: false,
+    };
+  },
+
+  async fetchViettelCQTLogs() {
+    const saleLedgerId = Number(this.viettelCQT?.saleLedgerId || 0);
+    if (!saleLedgerId) return;
+
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      isLoadingLogs: true,
+    };
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_get_sale_debug_log");
+      formData.append("sale_ledger_id", String(saleLedgerId));
+      formData.append("limit", "20");
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Không thể tải log gửi thuế.");
+      }
+
+      const payload = result?.data || {};
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        isLoadingLogs: false,
+        latestInvoice: payload?.latest_invoice || null,
+        logs: Array.isArray(payload?.logs) ? payload.logs : [],
+      };
+    } catch (error) {
+      console.error("Fetch Viettel CQT logs error:", error);
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        isLoadingLogs: false,
+        statusMessage: error?.message || "Không thể tải log gửi thuế.",
+      };
+    }
+  },
+
+  // Gửi phát hành + gửi CQT qua AJAX của plugin tgs-viettel-invoice.
+  async sendViettelCQT() {
+    const saleLedgerId = Number(this.viettelCQT?.saleLedgerId || 0);
+    if (!saleLedgerId) {
+      this.showToast("error", "Thiếu mã đơn bán.");
+      return;
+    }
+
+    if (this.viettelCQT?.isSending) {
+      return;
+    }
+
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      isSending: true,
+      statusMessage: "",
+    };
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_send_from_sale");
+      formData.append("sale_ledger_id", String(saleLedgerId));
+      formData.append(
+        "force_under24",
+        this.viettelCQT?.forceUnder24 ? "1" : "0",
+      );
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        const payload = result?.data || {};
+        if (payload?.step === "under24_warning") {
+          this.viettelCQT = {
+            ...(this.viettelCQT || {}),
+            isSending: false,
+            hasUnder24: true,
+            under24Skus: Array.isArray(payload?.under24_skus)
+              ? payload.under24_skus
+              : [],
+            statusMessage:
+              payload?.message ||
+              "Đơn có sản phẩm dưới 24 tháng, cần xác nhận trước khi gửi.",
+          };
+          this.fetchViettelCQTLogs();
+          return;
+        }
+
+        throw new Error(payload?.message || "Không thể gửi hóa đơn lên cục thuế.");
+      }
+
+      const data = result?.data || {};
+      this.showToast(
+        "success",
+        data?.message || "Đã phát hành hóa đơn và gửi CQT thành công.",
+      );
+      await this.fetchViettelCQTLogs();
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        showModal: false,
+        isSending: false,
+        forceUnder24: false,
+        statusMessage: "",
+      };
+    } catch (error) {
+      console.error("Send Viettel CQT error:", error);
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        isSending: false,
+        statusMessage: error?.message || "Không thể gửi dữ liệu lên cục thuế.",
+      };
+      this.showToast(
+        "error",
+        error?.message || "Không thể gửi dữ liệu lên cục thuế.",
+      );
+      this.fetchViettelCQTLogs();
+    }
+  },
+
+  // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Xem chi tiết log từ sidebar
+  async viewViettelInvoiceDetail(item) {
+    const saleLedgerId = item?.sale_ledger_id;
+    if (!saleLedgerId) return;
+
+    // Đóng sidebar trước để không bị đè lên modal chi tiết
+    this.viettelStatusPanel = { ...(this.viettelStatusPanel || {}), show: false };
+
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      showModal: true,
+      isViewOnly: true,
+      saleLedgerId: saleLedgerId,
+      isSending: false,
+      isLoadingLogs: true,
+      hasUnder24: false,
+      under24Skus: [],
+      forceUnder24: false,
+      statusMessage: "",
+      latestInvoice: null,
+      logs: [],
+      showDevLogs: true,
+    };
+
+    await this.fetchViettelCQTLogs();
+  },
+
+  // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Gửi lại hóa đơn lỗi từ sidebar
+  async retryViettelInvoice(item) {
+    const saleLedgerId = item?.sale_ledger_id;
+    if (!saleLedgerId) return;
+
+    const confirmRetry = confirm(
+      'Gửi lại hóa đơn cho đơn "' +
+        (item.local_ledger_code || "Sale #" + saleLedgerId) +
+        '"?',
+    );
+    if (!confirmRetry) return;
+
+    this.viettelStatusPanel = {
+      ...(this.viettelStatusPanel || {}),
+      isLoading: true,
+      message: "",
+    };
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_send_from_sale");
+      formData.append("sale_ledger_id", saleLedgerId);
+      formData.append("force_under24", "1");
+      formData.append(
+        "nonce",
+        window.tgs_pos_params?.nonce ||
+          window.tmd_pos_params?.pos_nonce ||
+          "",
+      );
+
+      const resp = await fetch(
+        window.tgs_pos_params?.ajax_url ||
+          window.tmd_pos_params?.ajax_url ||
+          "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const result = await resp.json();
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Gửi lại thất bại.");
+      }
+
+      this.showToast("success", result?.data?.message || "Gửi lại thành công.");
+      await this.fetchViettelStatusPanel();
+    } catch (error) {
+      console.error("Retry Viettel invoice error:", error);
+      this.viettelStatusPanel = {
+        ...(this.viettelStatusPanel || {}),
+        isLoading: false,
+        message: error?.message || "Không thể gửi lại hóa đơn.",
+      };
+      this.showToast("error", error?.message || "Không thể gửi lại hóa đơn.");
+    }
+  },
+
+  // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
+
   closeQRModal() {
     this.stopPaymentAutoCheck();
     this.showQRModal = false;

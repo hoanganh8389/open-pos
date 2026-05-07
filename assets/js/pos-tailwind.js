@@ -204,6 +204,31 @@ function initPosApp() {
     isPrintPending: false,
     isReceiptLoading: false,
 
+    // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START
+    // Nhóm state riêng cho phần tích hợp POS <-> tgs-viettel-invoice.
+    viettelCQT: {
+      showModal: false,
+      isViewOnly: false,
+      isSending: false,
+      isLoadingLogs: false,
+      saleLedgerId: 0,
+      hasUnder24: false,
+      under24Skus: [],
+      forceUnder24: false,
+      statusMessage: "",
+      latestInvoice: null,
+      logs: [],
+      showDevLogs: false,
+    },
+    viettelStatusPanel: {
+      show: false,
+      isLoading: false,
+      filter: "all",
+      items: [],
+      message: "",
+    },
+    // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
+
     // UI / Modals
     showThemeModal: false,
     showOrderHistoryModal: false,

@@ -2881,31 +2881,249 @@ if (
                     </div>
                 </div>
 
-                <div class="flex flex-wrap gap-2">
+                <!-- Row 1: in hóa đơn + đã in xong + không in được -->
+                <div class="flex gap-2 mb-2">
                     <button x-on:click="printReceipt()" :disabled="isReceiptLoading"
                         :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
-                        class="flex-1 min-w-[120px] py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
+                        class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
                         In hóa đơn
                     </button>
-
-                    <?php
-                    // Hook cho plugin tgs_einvoice chèn nút "Xuất HĐĐT".
-                    // Nếu plugin chưa kích hoạt, hook không render gì.
-                    do_action('tgs_pos_receipt_footer_buttons');
-                    ?>
-
                     <button x-on:click="markPrinted()"
                         :disabled="isReceiptLoading || isMarkingPrinted || !(lastOrderInfo && lastOrderInfo.order_id)"
-                        class="flex-1 min-w-[110px] py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã
-                        in xong</button>
+                        class="flex-1 py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã in xong</button>
                     <button x-on:click="markNotPrinted()" :disabled="isReceiptLoading"
                         :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
-                        class="flex-1 min-w-[110px] py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
-                        in được</button>
+                        class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không in được</button>
+                </div>
+
+                <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế -->
+                <div class="flex gap-2">
+                    <?php
+                    // Hook để plugin tgs-viettel-invoice chèn nút gửi CQT.
+                    do_action('tgs_pos_receipt_footer_buttons');
+                    ?>
+                    <button type="button" x-on:click="openViettelStatusPanel()" :disabled="isReceiptLoading"
+                        :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
+                        class="flex-1 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-200">
+                        📋 DS hóa đơn
+                    </button>
                 </div>
             </div>
         </div>
     </div>
+
+    <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START: Viettel Status Sidebar Panel -->
+    <div x-show="viettelStatusPanel.show" class="fixed inset-0 z-[65]" x-cloak>
+        <div class="absolute inset-0 bg-black bg-opacity-40" x-on:click="closeViettelStatusPanel()"></div>
+        <div class="absolute top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
+            <div class="px-4 py-4 border-b bg-slate-50 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-semibold text-slate-900">Danh sách gửi hóa đơn thuế</h3>
+                    <p class="text-xs text-slate-500">Theo dõi nhanh đơn thành công/lỗi/chưa gửi</p>
+                </div>
+                <button type="button" x-on:click="closeViettelStatusPanel()" class="text-slate-400 hover:text-slate-700">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="px-4 pt-3 pb-2 border-b bg-white">
+                <div class="flex flex-wrap gap-2">
+                    <button type="button" x-on:click="setViettelStatusFilter('all')"
+                        :class="viettelStatusPanel.filter === 'all' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-300'"
+                        class="px-3 py-1.5 text-xs rounded-full border">Tất cả</button>
+                    <button type="button" x-on:click="setViettelStatusFilter('success')"
+                        :class="viettelStatusPanel.filter === 'success' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-300'"
+                        class="px-3 py-1.5 text-xs rounded-full border">Thành công</button>
+                    <button type="button" x-on:click="setViettelStatusFilter('failed')"
+                        :class="viettelStatusPanel.filter === 'failed' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-300'"
+                        class="px-3 py-1.5 text-xs rounded-full border">Lỗi</button>
+                    <button type="button" x-on:click="setViettelStatusFilter('unsent')"
+                        :class="viettelStatusPanel.filter === 'unsent' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-300'"
+                        class="px-3 py-1.5 text-xs rounded-full border">Chưa gửi</button>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto p-4">
+                <div x-show="viettelStatusPanel.isLoading" class="text-sm text-slate-500">Đang tải danh sách...</div>
+                <div x-show="viettelStatusPanel.message" class="mb-3 text-sm text-red-600" x-text="viettelStatusPanel.message"></div>
+
+                <template x-if="!viettelStatusPanel.isLoading && Array.isArray(viettelStatusPanel.items) && viettelStatusPanel.items.length === 0">
+                    <div class="text-sm text-slate-500">Không có hóa đơn nào theo bộ lọc hiện tại.</div>
+                </template>
+
+                <div class="space-y-3">
+                    <template x-for="item in (viettelStatusPanel.items || [])" :key="item.local_viettel_invoice_id">
+                        <div class="rounded-lg border border-slate-200 bg-white p-3">
+                            <div class="flex items-start justify-between gap-2">
+                                <div>
+                                    <p class="text-sm font-semibold text-slate-900" x-text="item.local_ledger_code || ('Sale #' + item.sale_ledger_id)"></p>
+                                    <p class="text-xs text-slate-500" x-text="item.updated_at || item.created_at || '-' "></p>
+                                </div>
+                                <span class="text-xs px-2 py-1 rounded-full border"
+                                    :class="getViettelStateClass(item.invoice_state)"
+                                    x-text="getViettelStateLabel(item.invoice_state)"></span>
+                            </div>
+
+                            <div class="mt-2 grid grid-cols-2 gap-2 text-xs text-slate-600">
+                                <div class="rounded bg-slate-50 px-2 py-1">Issue HTTP: <span class="font-medium" x-text="item.issue_http_code || '-' "></span></div>
+                                <div class="rounded bg-slate-50 px-2 py-1">CQT HTTP: <span class="font-medium" x-text="item.cqt_http_code || '-' "></span></div>
+                            </div>
+
+                            <p x-show="item.error_message" class="mt-2 text-xs text-rose-600" x-text="item.error_message"></p>
+
+                            <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Action buttons per sidebar item -->
+                            <div class="mt-3 flex items-center gap-2">
+                                <button type="button"
+                                    x-on:click="viewViettelInvoiceDetail(item)"
+                                    class="flex-1 text-xs px-3 py-1.5 rounded-md border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-medium">
+                                    🔍 Xem chi tiết
+                                </button>
+                                <button type="button"
+                                    x-show="['issue_error','cqt_error','validate_error','error'].includes(item.invoice_state)"
+                                    x-on:click="retryViettelInvoice(item)"
+                                    class="flex-1 text-xs px-3 py-1.5 rounded-md border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium">
+                                    🔄 Gửi lại
+                                </button>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Viettel CQT Confirm Modal -->
+    <div x-show="viettelCQT.showModal" class="fixed inset-0 z-[80] flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeViettelCQTModal()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-xl shadow-xl overflow-hidden">
+            <div class="px-6 py-4 border-b bg-gray-50">
+                <h3 class="text-lg font-semibold text-gray-900" x-text="viettelCQT.isViewOnly ? 'Chi tiết hóa đơn điện tử' : 'Bạn có muốn xuất hóa đơn lên cục thuế không?'"></h3>
+                <p class="text-sm text-gray-600 mt-1">Sale ID: <span class="font-medium" x-text="viettelCQT.saleLedgerId || receiptNo || lastOrderInfo?.sale_code || ''"></span></p>
+            </div>
+
+            <div class="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
+                <div x-show="!viettelCQT.isViewOnly" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
+                    Hệ thống sẽ thực hiện 2 bước: phát hành hóa đơn Viettel, sau đó gửi hóa đơn lên CQT.
+                </div>
+                <div x-show="viettelCQT.isViewOnly" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
+                    Xem trạng thái & lịch sử gửi hóa đơn của đơn hàng này.
+                </div>
+
+                <div class="rounded-lg border border-gray-200 bg-white px-4 py-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <p class="text-sm font-semibold text-gray-800">Trạng thái gần nhất</p>
+                        <button type="button" x-on:click="fetchViettelCQTLogs()" :disabled="viettelCQT.isLoadingLogs || viettelCQT.isSending"
+                            class="text-xs px-2 py-1 border border-gray-300 rounded text-gray-600 hover:bg-gray-100 disabled:opacity-60">
+                            Làm mới log
+                        </button>
+                    </div>
+
+                    <div x-show="viettelCQT.isLoadingLogs" class="mt-2 text-xs text-gray-500">Đang tải log...</div>
+
+                    <template x-if="viettelCQT.latestInvoice">
+                        <div class="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                            <div class="rounded border border-gray-100 bg-gray-50 px-3 py-2">
+                                <span class="text-gray-500">State:</span>
+                                <span class="ml-1 inline-flex items-center px-2 py-0.5 text-xs rounded-full border"
+                                    :class="getViettelStateClass(viettelCQT.latestInvoice.invoice_state)"
+                                    x-text="getViettelStateLabel(viettelCQT.latestInvoice.invoice_state)"></span>
+                            </div>
+                            <div class="rounded border border-gray-100 bg-gray-50 px-3 py-2">
+                                <span class="text-gray-500">Transaction:</span>
+                                <span class="font-medium ml-1" x-text="viettelCQT.latestInvoice.issue_transaction_uuid || '-'"></span>
+                            </div>
+                            <div class="rounded border border-gray-100 bg-gray-50 px-3 py-2">
+                                <span class="text-gray-500">Issue HTTP:</span>
+                                <span class="font-medium ml-1" x-text="viettelCQT.latestInvoice.issue_http_code || '-'"></span>
+                            </div>
+                            <div class="rounded border border-gray-100 bg-gray-50 px-3 py-2">
+                                <span class="text-gray-500">CQT HTTP:</span>
+                                <span class="font-medium ml-1" x-text="viettelCQT.latestInvoice.cqt_http_code || '-'"></span>
+                            </div>
+                        </div>
+                    </template>
+
+                    <template x-if="!viettelCQT.latestInvoice && !viettelCQT.isLoadingLogs">
+                        <p class="mt-2 text-xs text-gray-500">Chưa có log trước đó cho đơn này.</p>
+                    </template>
+                </div>
+
+                <div x-show="viettelCQT.hasUnder24" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
+                    <p class="text-sm font-semibold text-amber-900">Cảnh báo: Đơn có sản phẩm chính dưới 24 tháng tuổi</p>
+                    <p class="text-sm text-amber-800 mt-1">Vui lòng kiểm tra kỹ trước khi gửi. Nếu tiếp tục, nhân viên chịu trách nhiệm với thao tác này.</p>
+
+                    <template x-if="Array.isArray(viettelCQT.under24Skus) && viettelCQT.under24Skus.length > 0">
+                        <div class="mt-3">
+                            <p class="text-xs font-semibold text-amber-900 uppercase tracking-wide">SKU dưới 24 tháng phát hiện:</p>
+                            <div class="mt-2 flex flex-wrap gap-2">
+                                <template x-for="sku in viettelCQT.under24Skus" :key="sku">
+                                    <span class="px-2 py-1 text-xs bg-white border border-amber-300 text-amber-900 rounded" x-text="sku"></span>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+
+                    <label class="mt-4 flex items-start gap-2 cursor-pointer">
+                        <input type="checkbox" x-model="viettelCQT.forceUnder24" class="mt-1 h-4 w-4 text-amber-600 border-amber-300 rounded">
+                        <span class="text-sm text-amber-900">Tôi xác nhận vẫn gửi hóa đơn lên cục thuế cho đơn này.</span>
+                    </label>
+                </div>
+
+                <div x-show="viettelCQT.statusMessage" class="text-sm text-red-600" x-text="viettelCQT.statusMessage"></div>
+
+                <div class="rounded-lg border border-gray-200 bg-gray-50 overflow-hidden">
+                    <button type="button" x-on:click="viettelCQT.showDevLogs = !viettelCQT.showDevLogs"
+                        class="w-full px-4 py-3 text-left text-sm font-semibold text-gray-700 hover:bg-gray-100 flex items-center justify-between">
+                        <span>Nhật ký kỹ thuật (dev)</span>
+                        <span x-text="viettelCQT.showDevLogs ? 'Ẩn' : 'Hiện'"></span>
+                    </button>
+
+                    <div x-show="viettelCQT.showDevLogs" class="px-4 pb-4 space-y-2 max-h-56 overflow-y-auto">
+                        <template x-if="!Array.isArray(viettelCQT.logs) || viettelCQT.logs.length === 0">
+                            <p class="text-xs text-gray-500">Chưa có bản ghi log.</p>
+                        </template>
+
+                        <template x-for="log in (viettelCQT.logs || [])" :key="log.local_viettel_invoice_log_id">
+                            <div class="rounded border border-gray-200 bg-white p-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <div class="text-xs text-gray-500" x-text="log.created_at || '-'"></div>
+                                    <span class="text-xs px-2 py-0.5 rounded border"
+                                        :class="log.error_message ? 'border-red-300 text-red-700 bg-red-50' : 'border-emerald-300 text-emerald-700 bg-emerald-50'"
+                                        x-text="log.error_message ? 'Lỗi' : 'OK'"></span>
+                                </div>
+
+                                <div class="mt-2 text-sm text-gray-800">
+                                    <span class="font-medium" x-text="log.step_name || log.action_name || 'step'"></span>
+                                    <span class="text-gray-500"> · HTTP </span>
+                                    <span class="font-medium" x-text="log.http_code || '-' "></span>
+                                </div>
+
+                                <div x-show="log.error_message" class="mt-1 text-xs text-red-600" x-text="log.error_message"></div>
+                            </div>
+                        </template>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t bg-gray-50 flex flex-wrap gap-2 justify-end">
+                <button type="button" x-on:click="closeViettelCQTModal()" :disabled="viettelCQT.isSending"
+                    class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60">
+                    <span x-show="viettelCQT.isViewOnly">Đóng</span>
+                    <span x-show="!viettelCQT.isViewOnly">Để sau</span>
+                </button>
+                <button type="button" x-show="!viettelCQT.isViewOnly"
+                    x-on:click="sendViettelCQT()" :disabled="viettelCQT.isSending || (viettelCQT.hasUnder24 && !viettelCQT.forceUnder24)"
+                    :class="viettelCQT.isSending || (viettelCQT.hasUnder24 && !viettelCQT.forceUnder24) ? 'opacity-60 cursor-not-allowed' : ''"
+                    class="px-4 py-2 bg-green-600 rounded-lg text-sm font-medium text-white hover:bg-green-700">
+                    <span x-show="!viettelCQT.isSending">Xác nhận gửi cục thuế</span>
+                    <span x-show="viettelCQT.isSending">Đang gửi...</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END -->
 
     <!-- HTML5 Live Barcode Scanner Modal -->
     <div class="modal fade" id="barcodeCaptureModal" tabindex="-1" aria-labelledby="barcodeCaptureModalLabel"
