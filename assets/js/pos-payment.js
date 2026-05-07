@@ -302,6 +302,7 @@ window.posPaymentMethods = {
     if (normalized === "done") return "Thành công";
     if (normalized === "issued") return "Đã phát hành";
     if (normalized === "pending") return "Đang xử lý";
+    if (normalized === "unsent") return "Chưa gửi";
     if (
       normalized === "issue_error" ||
       normalized === "cqt_error" ||
@@ -317,6 +318,9 @@ window.posPaymentMethods = {
     const normalized = String(state || "").toLowerCase();
     if (normalized === "done") {
       return "border-emerald-300 text-emerald-700 bg-emerald-50";
+    }
+    if (normalized === "unsent") {
+      return "border-slate-300 text-slate-700 bg-slate-50";
     }
     if (normalized === "issued" || normalized === "pending") {
       return "border-amber-300 text-amber-700 bg-amber-50";
@@ -357,19 +361,31 @@ window.posPaymentMethods = {
     };
 
     try {
+      const ajaxUrl =
+        window.tgs_pos_params?.ajax_url ||
+        window.tmd_pos_params?.ajax_url ||
+        window.posTailwindConfig?.ajaxUrl ||
+        "/wp-admin/admin-ajax.php";
+      const nonce =
+        window.tgs_pos_params?.nonce ||
+        window.tmd_pos_params?.pos_nonce ||
+        window.posTailwindConfig?.nonce ||
+        "";
+
       const formData = new FormData();
       formData.append("action", "tgs_viettel_pos_list_statuses");
+      formData.append(
+        "age_filter",
+        this.viettelStatusPanel?.ageFilter || "all",
+      );
       formData.append(
         "status",
         this.viettelStatusPanel?.filter || "all",
       );
       formData.append("limit", "40");
-      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("nonce", nonce);
 
-      const response = await fetch(
-        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-        { method: "POST", body: formData },
-      );
+      const response = await fetch(ajaxUrl, { method: "POST", body: formData });
       const result = await response.json();
 
       if (!result?.success) {
@@ -380,6 +396,18 @@ window.posPaymentMethods = {
         ...(this.viettelStatusPanel || {}),
         isLoading: false,
         items: Array.isArray(result?.data?.items) ? result.data.items : [],
+        ageCounts: result?.data?.age_counts || {
+          all: 0,
+          under24: 0,
+          over24: 0,
+        },
+        statusCounts: result?.data?.status_counts || {
+          all: 0,
+          success: 0,
+          failed: 0,
+          pending: 0,
+          unsent: 0,
+        },
       };
     } catch (error) {
       console.error("Fetch viettel status panel error:", error);
@@ -395,6 +423,14 @@ window.posPaymentMethods = {
     this.viettelStatusPanel = {
       ...(this.viettelStatusPanel || {}),
       filter,
+    };
+    await this.fetchViettelStatusPanel();
+  },
+
+  async setViettelAgeFilter(ageFilter) {
+    this.viettelStatusPanel = {
+      ...(this.viettelStatusPanel || {}),
+      ageFilter,
     };
     await this.fetchViettelStatusPanel();
   },
@@ -623,30 +659,45 @@ window.posPaymentMethods = {
     };
 
     try {
-      const formData = new FormData();
-      formData.append("action", "tgs_viettel_send_from_sale");
-      formData.append("sale_ledger_id", saleLedgerId);
-      formData.append("force_under24", "1");
-      formData.append(
-        "nonce",
-        window.tgs_pos_params?.nonce ||
-          window.tmd_pos_params?.pos_nonce ||
-          "",
-      );
-
-      const resp = await fetch(
+      const ajaxUrl =
         window.tgs_pos_params?.ajax_url ||
-          window.tmd_pos_params?.ajax_url ||
-          "/wp-admin/admin-ajax.php",
-        { method: "POST", body: formData },
-      );
-      const result = await resp.json();
+        window.tmd_pos_params?.ajax_url ||
+        window.posTailwindConfig?.ajaxUrl ||
+        "/wp-admin/admin-ajax.php";
+      const nonce =
+        window.tgs_pos_params?.nonce ||
+        window.tmd_pos_params?.pos_nonce ||
+        window.posTailwindConfig?.nonce ||
+        "";
+
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_pos_retry_invoice");
+      formData.append("sale_ledger_id", saleLedgerId);
+      formData.append("nonce", nonce);
+
+      const resp = await fetch(ajaxUrl, { method: "POST", body: formData });
+      const rawText = await resp.text();
+      let result = null;
+      try {
+        result = JSON.parse(rawText);
+      } catch (parseError) {
+        const snippet = (rawText || "").slice(0, 120).replace(/\s+/g, " ");
+        throw new Error(
+          "Phản hồi không hợp lệ từ server (không phải JSON): " + snippet,
+        );
+      }
 
       if (!result?.success) {
         throw new Error(result?.data?.message || "Gửi lại thất bại.");
       }
 
-      this.showToast("success", result?.data?.message || "Gửi lại thành công.");
+      const mode = result?.data?.mode || "";
+      const successMessage =
+        mode === "send_cqt_only"
+          ? "Đã gửi lại CQT thành công (không tạo lại hóa đơn)."
+          : result?.data?.message || "Đã gửi lại thành công.";
+
+      this.showToast("success", successMessage);
       await this.fetchViettelStatusPanel();
     } catch (error) {
       console.error("Retry Viettel invoice error:", error);
@@ -657,6 +708,220 @@ window.posPaymentMethods = {
       };
       this.showToast("error", error?.message || "Không thể gửi lại hóa đơn.");
     }
+  },
+
+  // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Gửi email PDF hóa đơn đã thành công
+  async sendViettelInvoiceEmail(item) {
+    const saleLedgerId = Number(item?.sale_ledger_id || 0);
+    if (!saleLedgerId) return;
+
+    const defaultEmail = "thuy.nguyenvan2000hn@gmail.com";
+    const targetEmail = prompt(
+      "Bạn muốn gửi hóa đơn vào email nào?",
+      defaultEmail,
+    );
+    if (targetEmail === null) return;
+
+    const normalizedEmail = String(targetEmail || "").trim();
+    if (!normalizedEmail) {
+      this.showToast("error", "Email nhận hóa đơn không được để trống.");
+      return;
+    }
+
+    const confirmSend = confirm(
+      "Gửi email PDF hóa đơn cho đơn \"" +
+        (item.local_ledger_code || "Sale #" + saleLedgerId) +
+        "\" tới " +
+        normalizedEmail +
+        "?",
+    );
+    if (!confirmSend) return;
+
+    this.viettelStatusPanel = {
+      ...(this.viettelStatusPanel || {}),
+      emailSendingSaleLedgerId: saleLedgerId,
+      actionResult: {
+        saleLedgerId,
+        type: "success",
+        title: "Đang gửi email hóa đơn",
+        message: "Đang gửi tới " + normalizedEmail + "...",
+      },
+    };
+
+    try {
+      const ajaxUrl =
+        window.tgs_pos_params?.ajax_url ||
+        window.tmd_pos_params?.ajax_url ||
+        window.posTailwindConfig?.ajaxUrl ||
+        "/wp-admin/admin-ajax.php";
+      const nonce =
+        window.tgs_pos_params?.nonce ||
+        window.tmd_pos_params?.pos_nonce ||
+        window.posTailwindConfig?.nonce ||
+        "";
+
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_pos_send_invoice_email");
+      formData.append("sale_ledger_id", String(saleLedgerId));
+      formData.append("to_email", normalizedEmail);
+      formData.append("nonce", nonce);
+
+      const response = await fetch(ajaxUrl, { method: "POST", body: formData });
+      const rawText = await response.text();
+      let result = null;
+      try {
+        result = JSON.parse(rawText);
+      } catch (parseError) {
+        const snippet = (rawText || "").slice(0, 120).replace(/\s+/g, " ");
+        throw new Error(
+          "Phản hồi không hợp lệ từ server (không phải JSON): " + snippet,
+        );
+      }
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Gửi email hóa đơn thất bại.");
+      }
+
+      const detailLines = [
+        result?.data?.message || "Đã gửi email hóa đơn thành công.",
+        result?.data?.to_email ? "Email nhận: " + result.data.to_email : "",
+        result?.data?.invoice_no ? "InvoiceNo: " + result.data.invoice_no : "",
+        result?.data?.file_name ? "File: " + result.data.file_name : "",
+        result?.data?.api_http_code
+          ? "HTTP lấy file PDF: " + result.data.api_http_code
+          : "",
+      ].filter(Boolean);
+
+      this.viettelStatusPanel = {
+        ...(this.viettelStatusPanel || {}),
+        emailSendingSaleLedgerId: 0,
+        actionResult: {
+          saleLedgerId,
+          type: "success",
+          title: "Gửi email hóa đơn thành công",
+          message: detailLines.join("\n"),
+        },
+      };
+
+      this.showToast(
+        "success",
+        result?.data?.message || "Đã gửi email hóa đơn thành công.",
+      );
+      await this.fetchViettelStatusPanel();
+    } catch (error) {
+      console.error("Send Viettel invoice email error:", error);
+      this.viettelStatusPanel = {
+        ...(this.viettelStatusPanel || {}),
+        emailSendingSaleLedgerId: 0,
+        actionResult: {
+          saleLedgerId,
+          type: "error",
+          title: "Gửi email hóa đơn thất bại",
+          message: error?.message || "Không thể gửi email hóa đơn.",
+        },
+      };
+      this.showToast(
+        "error",
+        error?.message || "Không thể gửi email hóa đơn.",
+      );
+    }
+  },
+
+  // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Xem PDF hóa đơn ngay trên trình duyệt
+  async previewViettelInvoicePdf(item) {
+    const saleLedgerId = Number(item?.sale_ledger_id || 0);
+    if (!saleLedgerId) return;
+
+    this.viettelPdfPreview = {
+      ...(this.viettelPdfPreview || {}),
+      show: true,
+      isLoading: true,
+      saleLedgerId,
+      invoiceNo: item?.invoice_no || "",
+      fileName: "",
+      pdfDataUrl: "",
+      message: "Đang lấy file PDF từ Viettel...",
+      apiHttpCode: 0,
+    };
+
+    try {
+      const ajaxUrl =
+        window.tgs_pos_params?.ajax_url ||
+        window.tmd_pos_params?.ajax_url ||
+        window.posTailwindConfig?.ajaxUrl ||
+        "/wp-admin/admin-ajax.php";
+      const nonce =
+        window.tgs_pos_params?.nonce ||
+        window.tmd_pos_params?.pos_nonce ||
+        window.posTailwindConfig?.nonce ||
+        "";
+
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_pos_preview_invoice_pdf");
+      formData.append("sale_ledger_id", String(saleLedgerId));
+      formData.append("nonce", nonce);
+
+      const response = await fetch(ajaxUrl, { method: "POST", body: formData });
+      const rawText = await response.text();
+      let result = null;
+      try {
+        result = JSON.parse(rawText);
+      } catch (parseError) {
+        const snippet = (rawText || "").slice(0, 120).replace(/\s+/g, " ");
+        throw new Error(
+          "Phản hồi không hợp lệ từ server (không phải JSON): " + snippet,
+        );
+      }
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Không lấy được PDF hóa đơn.");
+      }
+
+      const data = result?.data || {};
+      const base64 = String(data?.file_bytes_base64 || "");
+      if (!base64) {
+        throw new Error("Server không trả về dữ liệu PDF để hiển thị.");
+      }
+
+      this.viettelPdfPreview = {
+        ...(this.viettelPdfPreview || {}),
+        show: true,
+        isLoading: false,
+        saleLedgerId,
+        invoiceNo: data?.invoice_no || item?.invoice_no || "",
+        fileName: data?.file_name || "invoice.pdf",
+        pdfDataUrl: "data:application/pdf;base64," + base64,
+        message:
+          (data?.message || "Đã lấy file PDF hóa đơn thành công.") +
+          (data?.api_http_code ? "\nHTTP API: " + data.api_http_code : ""),
+        apiHttpCode: Number(data?.api_http_code || 0),
+      };
+    } catch (error) {
+      console.error("Preview Viettel invoice PDF error:", error);
+      this.viettelPdfPreview = {
+        ...(this.viettelPdfPreview || {}),
+        show: true,
+        isLoading: false,
+        saleLedgerId,
+        pdfDataUrl: "",
+        message: error?.message || "Không thể lấy PDF hóa đơn.",
+      };
+      this.showToast("error", error?.message || "Không thể lấy PDF hóa đơn.");
+    }
+  },
+
+  closeViettelPdfPreview() {
+    this.viettelPdfPreview = {
+      ...(this.viettelPdfPreview || {}),
+      show: false,
+      isLoading: false,
+      saleLedgerId: 0,
+      invoiceNo: "",
+      fileName: "",
+      pdfDataUrl: "",
+      message: "",
+      apiHttpCode: 0,
+    };
   },
 
   // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END

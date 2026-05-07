@@ -2929,25 +2929,47 @@ if (
             </div>
 
             <div class="px-4 pt-3 pb-2 border-b bg-white">
+                <div class="mb-3">
+                    <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Nhóm đơn theo độ tuổi sữa</p>
+                    <div class="flex flex-wrap gap-2">
+                        <button type="button" x-on:click="setViettelAgeFilter('all')"
+                            :class="viettelStatusPanel.ageFilter === 'all' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300'"
+                            class="px-3 py-1.5 text-xs rounded-full border font-medium">Tất cả đơn (<span x-text="viettelStatusPanel.ageCounts?.all ?? 0"></span>)</button>
+                        <button type="button" x-on:click="setViettelAgeFilter('under24')"
+                            :class="viettelStatusPanel.ageFilter === 'under24' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-amber-700 border-amber-300'"
+                            class="px-3 py-1.5 text-xs rounded-full border font-medium">Có SP dưới 24 tháng (<span x-text="viettelStatusPanel.ageCounts?.under24 ?? 0"></span>)</button>
+                        <button type="button" x-on:click="setViettelAgeFilter('over24')"
+                            :class="viettelStatusPanel.ageFilter === 'over24' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-sky-700 border-sky-300'"
+                            class="px-3 py-1.5 text-xs rounded-full border font-medium">Chỉ SP trên 24 tháng (<span x-text="viettelStatusPanel.ageCounts?.over24 ?? 0"></span>)</button>
+                    </div>
+                </div>
+
+                <p class="mb-2 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Trạng thái gửi thuế</p>
                 <div class="flex flex-wrap gap-2">
                     <button type="button" x-on:click="setViettelStatusFilter('all')"
                         :class="viettelStatusPanel.filter === 'all' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-300'"
-                        class="px-3 py-1.5 text-xs rounded-full border">Tất cả</button>
+                        class="px-3 py-1.5 text-xs rounded-full border">Tất cả (<span x-text="viettelStatusPanel.statusCounts?.all ?? 0"></span>)</button>
                     <button type="button" x-on:click="setViettelStatusFilter('success')"
                         :class="viettelStatusPanel.filter === 'success' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-300'"
-                        class="px-3 py-1.5 text-xs rounded-full border">Thành công</button>
+                        class="px-3 py-1.5 text-xs rounded-full border">Thành công (<span x-text="viettelStatusPanel.statusCounts?.success ?? 0"></span>)</button>
                     <button type="button" x-on:click="setViettelStatusFilter('failed')"
                         :class="viettelStatusPanel.filter === 'failed' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-300'"
-                        class="px-3 py-1.5 text-xs rounded-full border">Lỗi</button>
+                        class="px-3 py-1.5 text-xs rounded-full border">Lỗi (<span x-text="viettelStatusPanel.statusCounts?.failed ?? 0"></span>)</button>
                     <button type="button" x-on:click="setViettelStatusFilter('unsent')"
                         :class="viettelStatusPanel.filter === 'unsent' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-300'"
-                        class="px-3 py-1.5 text-xs rounded-full border">Chưa gửi</button>
+                        class="px-3 py-1.5 text-xs rounded-full border">Chưa gửi (<span x-text="viettelStatusPanel.statusCounts?.unsent ?? 0"></span>)</button>
                 </div>
             </div>
 
             <div class="flex-1 overflow-y-auto p-4">
                 <div x-show="viettelStatusPanel.isLoading" class="text-sm text-slate-500">Đang tải danh sách...</div>
                 <div x-show="viettelStatusPanel.message" class="mb-3 text-sm text-red-600" x-text="viettelStatusPanel.message"></div>
+                <div x-show="viettelStatusPanel.actionResult"
+                    class="mb-3 rounded-lg border px-3 py-2 text-sm"
+                    :class="viettelStatusPanel.actionResult?.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'">
+                    <div class="font-semibold" x-text="viettelStatusPanel.actionResult?.title || 'Kết quả thao tác'"></div>
+                    <div class="mt-1 whitespace-pre-wrap break-words" x-text="viettelStatusPanel.actionResult?.message || ''"></div>
+                </div>
 
                 <template x-if="!viettelStatusPanel.isLoading && Array.isArray(viettelStatusPanel.items) && viettelStatusPanel.items.length === 0">
                     <div class="text-sm text-slate-500">Không có hóa đơn nào theo bộ lọc hiện tại.</div>
@@ -2960,6 +2982,9 @@ if (
                                 <div>
                                     <p class="text-sm font-semibold text-slate-900" x-text="item.local_ledger_code || ('Sale #' + item.sale_ledger_id)"></p>
                                     <p class="text-xs text-slate-500" x-text="item.updated_at || item.created_at || '-' "></p>
+                                    <p x-show="Number(item.contains_under24_main_item) === 1" class="mt-1 inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                                        Có SP dưới 24 tháng
+                                    </p>
                                 </div>
                                 <span class="text-xs px-2 py-1 rounded-full border"
                                     :class="getViettelStateClass(item.invoice_state)"
@@ -2981,14 +3006,102 @@ if (
                                     🔍 Xem chi tiết
                                 </button>
                                 <button type="button"
-                                    x-show="['issue_error','cqt_error','validate_error','error'].includes(item.invoice_state)"
+                                    x-show="item.invoice_state !== 'done'"
                                     x-on:click="retryViettelInvoice(item)"
                                     class="flex-1 text-xs px-3 py-1.5 rounded-md border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium">
                                     🔄 Gửi lại
                                 </button>
+                                <button type="button"
+                                    x-show="item.invoice_state === 'done' && item.invoice_no"
+                                    x-on:click="previewViettelInvoicePdf(item)"
+                                    class="flex-1 text-xs px-3 py-1.5 rounded-md border border-sky-400 bg-sky-50 text-sky-700 hover:bg-sky-100 font-medium">
+                                    PDF xem nhanh
+                                </button>
+                                <button type="button"
+                                    x-show="item.invoice_state === 'done' && item.invoice_no"
+                                    x-on:click="sendViettelInvoiceEmail(item)"
+                                    :disabled="viettelStatusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)"
+                                    class="flex-1 text-xs px-3 py-1.5 rounded-md border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-medium">
+                                    <span x-show="viettelStatusPanel.emailSendingSaleLedgerId !== Number(item.sale_ledger_id)">✉ Gửi email</span>
+                                    <span x-show="viettelStatusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)">Đang gửi email...</span>
+                                </button>
+                            </div>
+
+                            <div x-show="viettelStatusPanel.actionResult && Number(viettelStatusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)"
+                                class="mt-3 rounded-lg border px-3 py-2 text-xs"
+                                :class="viettelStatusPanel.actionResult?.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'">
+                                <div class="font-semibold" x-text="viettelStatusPanel.actionResult?.title || 'Kết quả gửi email'"></div>
+                                <div class="mt-1 whitespace-pre-wrap break-words" x-text="viettelStatusPanel.actionResult?.message || ''"></div>
+                                <button type="button" x-on:click="viewViettelInvoiceDetail(item)"
+                                    class="mt-2 inline-flex items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">
+                                    Xem log chi tiết
+                                </button>
                             </div>
                         </div>
                     </template>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Viettel PDF Preview Modal -->
+    <div x-show="viettelPdfPreview.show" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 1090;" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-60" x-on:click="closeViettelPdfPreview()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-5xl h-[88vh] shadow-2xl overflow-hidden flex flex-col">
+            <div class="px-6 py-4 border-b bg-slate-50 flex items-center justify-between gap-4">
+                <div>
+                    <h3 class="text-lg font-semibold text-slate-900">Xem file PDF hóa đơn</h3>
+                    <p class="text-sm text-slate-600">
+                        Sale ID: <span class="font-medium" x-text="viettelPdfPreview.saleLedgerId || '-'"></span>
+                        <span class="mx-2">·</span>
+                        InvoiceNo: <span class="font-medium" x-text="viettelPdfPreview.invoiceNo || '-'"></span>
+                    </p>
+                </div>
+                <button type="button" x-on:click="closeViettelPdfPreview()" class="text-slate-400 hover:text-slate-700">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+
+            <div class="px-6 py-3 border-b bg-white">
+                <div class="rounded-lg border px-3 py-2 text-sm whitespace-pre-wrap break-words"
+                    :class="viettelPdfPreview.pdfDataUrl ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'"
+                    x-text="viettelPdfPreview.message || ''"></div>
+            </div>
+
+            <div class="flex-1 min-h-0 bg-slate-100 p-4 overflow-hidden">
+                <div x-show="viettelPdfPreview.isLoading" class="h-full flex items-center justify-center text-slate-500 text-sm">
+                    Đang tải file PDF từ Viettel...
+                </div>
+
+                <div x-show="!viettelPdfPreview.isLoading && !viettelPdfPreview.pdfDataUrl" class="h-full flex items-center justify-center">
+                    <div class="max-w-lg rounded-xl border border-rose-300 bg-white p-6 text-center shadow-sm">
+                        <p class="text-sm font-semibold text-rose-700">Không thể hiển thị PDF</p>
+                        <p class="mt-2 text-sm text-slate-600 whitespace-pre-wrap break-words" x-text="viettelPdfPreview.message || 'Call API lấy PDF đang lỗi hoặc không có dữ liệu file.'"></p>
+                    </div>
+                </div>
+
+                <iframe x-show="!viettelPdfPreview.isLoading && viettelPdfPreview.pdfDataUrl"
+                    :src="viettelPdfPreview.pdfDataUrl"
+                    class="w-full h-full rounded-xl bg-white border border-slate-200"></iframe>
+            </div>
+
+            <div class="px-6 py-4 border-t bg-slate-50 flex items-center justify-between gap-3">
+                <div class="text-xs text-slate-500" x-show="viettelPdfPreview.fileName">
+                    File: <span class="font-medium" x-text="viettelPdfPreview.fileName"></span>
+                </div>
+                <div class="flex items-center gap-2 ml-auto">
+                    <a x-show="viettelPdfPreview.pdfDataUrl"
+                        :href="viettelPdfPreview.pdfDataUrl"
+                        :download="viettelPdfPreview.fileName || 'invoice.pdf'"
+                        class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        Tải PDF
+                    </a>
+                    <button type="button" x-on:click="closeViettelPdfPreview()"
+                        class="px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium text-white hover:bg-slate-900">
+                        Đóng
+                    </button>
                 </div>
             </div>
         </div>
