@@ -220,38 +220,6 @@ function initPosApp() {
       logs: [],
       showDevLogs: false,
     },
-    viettelStatusPanel: {
-      show: false,
-      isLoading: false,
-      ageFilter: "all",
-      filter: "all",
-      items: [],
-      ageCounts: {
-        all: 0,
-        under24: 0,
-        over24: 0,
-      },
-      statusCounts: {
-        all: 0,
-        success: 0,
-        failed: 0,
-        pending: 0,
-        unsent: 0,
-      },
-      message: "",
-      emailSendingSaleLedgerId: 0,
-      actionResult: null,
-    },
-    viettelPdfPreview: {
-      show: false,
-      isLoading: false,
-      saleLedgerId: 0,
-      invoiceNo: "",
-      fileName: "",
-      pdfDataUrl: "",
-      message: "",
-      apiHttpCode: 0,
-    },
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
 
     // UI / Modals

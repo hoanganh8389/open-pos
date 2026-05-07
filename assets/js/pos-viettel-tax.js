@@ -1,0 +1,309 @@
+// [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Standalone Viettel Tax Page Alpine component
+function initViettelTaxPage() {
+  return {
+    // ── State ──────────────────────────────────────────────────────────────
+    statusPanel: {
+      isLoading: false,
+      ageFilter: 'all',
+      filter: 'all',
+      items: [],
+      ageCounts: { all: 0, under24: 0, over24: 0 },
+      statusCounts: { all: 0, success: 0, failed: 0, pending: 0, unsent: 0 },
+      message: '',
+      emailSendingSaleLedgerId: 0,
+      actionResult: null,
+    },
+
+    pdfPreview: {
+      show: false,
+      isLoading: false,
+      saleLedgerId: 0,
+      invoiceNo: '',
+      fileName: '',
+      pdfDataUrl: '',
+      message: '',
+      apiHttpCode: 0,
+    },
+
+    cqt: {
+      showModal: false,
+      isViewOnly: true,
+      isSending: false,
+      isLoadingLogs: false,
+      saleLedgerId: 0,
+      hasUnder24: false,
+      under24Skus: [],
+      forceUnder24: false,
+      statusMessage: '',
+      latestInvoice: null,
+      logs: [],
+      showDevLogs: false,
+    },
+
+    toast: { show: false, type: 'success', message: '' },
+
+    // ── Bootstrap ──────────────────────────────────────────────────────────
+    init() {
+      this.fetchList();
+    },
+
+    // ── Helpers ────────────────────────────────────────────────────────────
+    get ajaxUrl() {
+      return (
+        window.posCommonConfig?.ajaxUrl ||
+        window.tgs_pos_params?.ajax_url ||
+        '/wp-admin/admin-ajax.php'
+      );
+    },
+    get nonce() {
+      return (
+        window.posCommonConfig?.nonce ||
+        window.tgs_pos_params?.nonce ||
+        ''
+      );
+    },
+
+    showToast(type, message) {
+      this.toast = { show: true, type, message };
+      setTimeout(() => { this.toast = { show: false, type: 'success', message: '' }; }, 3500);
+    },
+
+    getStateLabel(state) {
+      const n = String(state || '').toLowerCase();
+      if (n === 'done') return 'Thành công';
+      if (n === 'issued') return 'Đã phát hành';
+      if (n === 'pending') return 'Đang xử lý';
+      if (n === 'unsent') return 'Chưa gửi';
+      if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'Lỗi';
+      return n || 'Chưa rõ';
+    },
+
+    getStateClass(state) {
+      const n = String(state || '').toLowerCase();
+      if (n === 'done') return 'border-emerald-300 text-emerald-700 bg-emerald-50';
+      if (n === 'unsent') return 'border-slate-300 text-slate-700 bg-slate-50';
+      if (n === 'issued' || n === 'pending') return 'border-amber-300 text-amber-700 bg-amber-50';
+      if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'border-red-300 text-red-700 bg-red-50';
+      return 'border-gray-300 text-gray-700 bg-gray-50';
+    },
+
+    // ── List ───────────────────────────────────────────────────────────────
+    async fetchList() {
+      this.statusPanel.isLoading = true;
+      this.statusPanel.message = '';
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_list_statuses');
+        fd.append('age_filter', this.statusPanel.ageFilter);
+        fd.append('status', this.statusPanel.filter);
+        fd.append('limit', '100');
+        fd.append('nonce', this.nonce);
+
+        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const result = await res.json();
+
+        if (!result?.success) throw new Error(result?.data?.message || 'Không tải được danh sách.');
+
+        this.statusPanel.items = Array.isArray(result.data.items) ? result.data.items : [];
+        this.statusPanel.ageCounts = result.data.age_counts || { all: 0, under24: 0, over24: 0 };
+        this.statusPanel.statusCounts = result.data.status_counts || { all: 0, success: 0, failed: 0, pending: 0, unsent: 0 };
+      } catch (err) {
+        this.statusPanel.message = err.message || 'Không tải được danh sách.';
+      } finally {
+        this.statusPanel.isLoading = false;
+      }
+    },
+
+    async setAgeFilter(ageFilter) {
+      this.statusPanel.ageFilter = ageFilter;
+      await this.fetchList();
+    },
+
+    async setStatusFilter(filter) {
+      this.statusPanel.filter = filter;
+      await this.fetchList();
+    },
+
+    // ── Retry ──────────────────────────────────────────────────────────────
+    async retryInvoice(item) {
+      const saleLedgerId = item?.sale_ledger_id;
+      if (!saleLedgerId) return;
+      if (!confirm('Gửi lại hóa đơn cho đơn "' + (item.local_ledger_code || 'Sale #' + saleLedgerId) + '"?')) return;
+
+      this.statusPanel.isLoading = true;
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_retry_invoice');
+        fd.append('sale_ledger_id', saleLedgerId);
+        fd.append('nonce', this.nonce);
+
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const rawText = await resp.text();
+        let result;
+        try { result = JSON.parse(rawText); } catch (e) {
+          throw new Error('Phản hồi không hợp lệ từ server: ' + rawText.slice(0, 120));
+        }
+        if (!result?.success) throw new Error(result?.data?.message || 'Gửi lại thất bại.');
+
+        const mode = result?.data?.mode || '';
+        this.showToast('success', mode === 'send_cqt_only'
+          ? 'Đã gửi lại CQT thành công (không tạo lại hóa đơn).'
+          : result.data.message || 'Đã gửi lại thành công.');
+        await this.fetchList();
+      } catch (err) {
+        this.statusPanel.isLoading = false;
+        this.statusPanel.message = err.message || 'Không thể gửi lại hóa đơn.';
+        this.showToast('error', err.message || 'Không thể gửi lại hóa đơn.');
+      }
+    },
+
+    // ── Log detail modal ───────────────────────────────────────────────────
+    async viewDetail(item) {
+      const saleLedgerId = item?.sale_ledger_id;
+      if (!saleLedgerId) return;
+
+      this.cqt = {
+        showModal: true,
+        isViewOnly: true,
+        saleLedgerId,
+        isSending: false,
+        isLoadingLogs: true,
+        hasUnder24: false,
+        under24Skus: [],
+        forceUnder24: false,
+        statusMessage: '',
+        latestInvoice: null,
+        logs: [],
+        showDevLogs: true,
+      };
+      await this.fetchCqtLogs();
+    },
+
+    closeCqtModal() {
+      this.cqt = { ...this.cqt, showModal: false, isSending: false, statusMessage: '', showDevLogs: false };
+    },
+
+    async fetchCqtLogs() {
+      const saleLedgerId = Number(this.cqt.saleLedgerId || 0);
+      if (!saleLedgerId) return;
+
+      this.cqt.isLoadingLogs = true;
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_get_sale_debug_log');
+        fd.append('sale_ledger_id', String(saleLedgerId));
+        fd.append('limit', '20');
+        fd.append('nonce', this.nonce);
+
+        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const result = await res.json();
+        if (!result?.success) throw new Error(result?.data?.message || 'Không thể tải log.');
+
+        const payload = result?.data || {};
+        this.cqt.latestInvoice = payload?.latest_invoice || null;
+        this.cqt.logs = Array.isArray(payload?.logs) ? payload.logs : [];
+      } catch (err) {
+        this.cqt.statusMessage = err.message || 'Không thể tải log gửi thuế.';
+      } finally {
+        this.cqt.isLoadingLogs = false;
+      }
+    },
+
+    // ── Email ──────────────────────────────────────────────────────────────
+    async sendEmail(item) {
+      const saleLedgerId = Number(item?.sale_ledger_id || 0);
+      if (!saleLedgerId) return;
+
+      const defaultEmail = 'thuy.nguyenvan2000hn@gmail.com';
+      const targetEmail = prompt('Bạn muốn gửi hóa đơn vào email nào?', defaultEmail);
+      if (targetEmail === null) return;
+      const email = String(targetEmail || '').trim();
+      if (!email) { this.showToast('error', 'Email không được để trống.'); return; }
+      if (!confirm('Gửi email PDF hóa đơn "' + (item.local_ledger_code || 'Sale #' + saleLedgerId) + '" tới ' + email + '?')) return;
+
+      this.statusPanel.emailSendingSaleLedgerId = saleLedgerId;
+      this.statusPanel.actionResult = {
+        saleLedgerId, type: 'success', title: 'Đang gửi email hóa đơn', message: 'Đang gửi tới ' + email + '...',
+      };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_send_invoice_email');
+        fd.append('sale_ledger_id', String(saleLedgerId));
+        fd.append('to_email', email);
+        fd.append('nonce', this.nonce);
+
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const rawText = await resp.text();
+        let result;
+        try { result = JSON.parse(rawText); } catch (e) {
+          throw new Error('Phản hồi không hợp lệ từ server: ' + rawText.slice(0, 120));
+        }
+        if (!result?.success) throw new Error(result?.data?.message || 'Gửi email hóa đơn thất bại.');
+
+        const d = result?.data || {};
+        const lines = [
+          d.message || 'Đã gửi email hóa đơn thành công.',
+          d.to_email ? 'Email nhận: ' + d.to_email : '',
+          d.invoice_no ? 'InvoiceNo: ' + d.invoice_no : '',
+          d.file_name ? 'File: ' + d.file_name : '',
+        ].filter(Boolean);
+
+        this.statusPanel.emailSendingSaleLedgerId = 0;
+        this.statusPanel.actionResult = { saleLedgerId, type: 'success', title: 'Gửi email hóa đơn thành công', message: lines.join('\n') };
+        this.showToast('success', d.message || 'Đã gửi email hóa đơn thành công.');
+        await this.fetchList();
+      } catch (err) {
+        this.statusPanel.emailSendingSaleLedgerId = 0;
+        this.statusPanel.actionResult = { saleLedgerId, type: 'error', title: 'Gửi email hóa đơn thất bại', message: err.message || 'Không thể gửi email.' };
+        this.showToast('error', err.message || 'Không thể gửi email hóa đơn.');
+      }
+    },
+
+    // ── PDF Preview ────────────────────────────────────────────────────────
+    async previewPdf(item) {
+      const saleLedgerId = Number(item?.sale_ledger_id || 0);
+      if (!saleLedgerId) return;
+
+      this.pdfPreview = { show: true, isLoading: true, saleLedgerId, invoiceNo: item?.invoice_no || '', fileName: '', pdfDataUrl: '', message: 'Đang lấy file PDF từ Viettel...', apiHttpCode: 0 };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_preview_invoice_pdf');
+        fd.append('sale_ledger_id', String(saleLedgerId));
+        fd.append('nonce', this.nonce);
+
+        const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const rawText = await resp.text();
+        let result;
+        try { result = JSON.parse(rawText); } catch (e) {
+          throw new Error('Phản hồi không hợp lệ từ server: ' + rawText.slice(0, 120));
+        }
+        if (!result?.success) throw new Error(result?.data?.message || 'Không lấy được PDF.');
+
+        const d = result?.data || {};
+        const base64 = String(d?.file_bytes_base64 || '');
+        if (!base64) throw new Error('Server không trả về dữ liệu PDF.');
+
+        this.pdfPreview = {
+          show: true, isLoading: false, saleLedgerId,
+          invoiceNo: d.invoice_no || item?.invoice_no || '',
+          fileName: d.file_name || 'invoice.pdf',
+          pdfDataUrl: 'data:application/pdf;base64,' + base64,
+          message: (d.message || 'Đã lấy file PDF thành công.') + (d.api_http_code ? '\nHTTP API: ' + d.api_http_code : ''),
+          apiHttpCode: Number(d.api_http_code || 0),
+        };
+      } catch (err) {
+        this.pdfPreview = { ...this.pdfPreview, show: true, isLoading: false, pdfDataUrl: '', message: err.message || 'Không thể lấy PDF hóa đơn.' };
+        this.showToast('error', err.message || 'Không thể lấy PDF hóa đơn.');
+      }
+    },
+
+    closePdfPreview() {
+      this.pdfPreview = { show: false, isLoading: false, saleLedgerId: 0, invoiceNo: '', fileName: '', pdfDataUrl: '', message: '', apiHttpCode: 0 };
+    },
+  };
+}
