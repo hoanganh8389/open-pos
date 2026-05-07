@@ -6,6 +6,9 @@ function initViettelTaxPage() {
       isLoading: false,
       ageFilter: 'all',
       filter: 'all',
+      datePreset: 'today',
+      dateFrom: '',
+      dateTo: '',
       items: [],
       ageCounts: { all: 0, under24: 0, over24: 0 },
       statusCounts: { all: 0, success: 0, failed: 0, pending: 0, unsent: 0 },
@@ -44,6 +47,57 @@ function initViettelTaxPage() {
 
     // ── Bootstrap ──────────────────────────────────────────────────────────
     init() {
+      const now = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+      const t = fmt(now);
+      this.statusPanel.dateFrom = t;
+      this.statusPanel.dateTo = t;
+      // Gọi thẳng fetchList sau khi Alpine mount xong + posCommonConfig sẵn sàng
+      this.$nextTick(() => {
+        setTimeout(() => this.fetchList(), 300);
+      });
+    },
+
+    // ── Date preset helpers ──────────────────────────────────────────
+    _fmtDate(d) {
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+    },
+
+    setDatePreset(preset) {
+      this.statusPanel.datePreset = preset;
+      const now = new Date();
+      const fmt = d => this._fmtDate(d);
+      if (preset === 'today') {
+        const t = fmt(now);
+        this.statusPanel.dateFrom = t;
+        this.statusPanel.dateTo = t;
+      } else if (preset === 'yesterday') {
+        const y = new Date(now); y.setDate(y.getDate() - 1);
+        const t = fmt(y);
+        this.statusPanel.dateFrom = t;
+        this.statusPanel.dateTo = t;
+      } else if (preset === 'this_week') {
+        const day = now.getDay();
+        const mon = new Date(now); mon.setDate(now.getDate() - (day === 0 ? 6 : day - 1));
+        this.statusPanel.dateFrom = fmt(mon);
+        this.statusPanel.dateTo = fmt(now);
+      } else if (preset === 'this_month') {
+        const first = new Date(now.getFullYear(), now.getMonth(), 1);
+        this.statusPanel.dateFrom = fmt(first);
+        this.statusPanel.dateTo = fmt(now);
+      } else {
+        // 'all'
+        this.statusPanel.dateFrom = '';
+        this.statusPanel.dateTo = '';
+      }
+      this.fetchList();
+    },
+
+    onDateRangeChange() {
+      // Khi người dùng sửa tay date input, reset preset sang 'custom'
+      this.statusPanel.datePreset = 'custom';
       this.fetchList();
     },
 
@@ -97,7 +151,9 @@ function initViettelTaxPage() {
         fd.append('action', 'tgs_viettel_pos_list_statuses');
         fd.append('age_filter', this.statusPanel.ageFilter);
         fd.append('status', this.statusPanel.filter);
-        fd.append('limit', '100');
+        fd.append('date_from', this.statusPanel.dateFrom || '');
+        fd.append('date_to', this.statusPanel.dateTo || '');
+        fd.append('limit', '500');
         fd.append('nonce', this.nonce);
 
         const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });

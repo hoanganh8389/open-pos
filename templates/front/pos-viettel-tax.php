@@ -35,7 +35,7 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
             </div>
         </div>
         <div class="flex items-center gap-3">
-            <button type="button" x-on:click="fetchList()"
+            <button type="button" x-ref="refreshBtn" x-on:click="fetchList()"
                 :disabled="statusPanel.isLoading"
                 class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-60">
                 <span x-show="!statusPanel.isLoading">🔄 Làm mới</span>
@@ -55,22 +55,56 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
 
     <!-- ── Filter bar ─────────────────────────────────────────────────── -->
     <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 mb-6 space-y-4">
-        <!-- Age group tabs -->
+
+        <!-- Date preset tabs -->
+        <div>
+            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Khoảng thời gian</p>
+            <div class="flex flex-wrap gap-2 mb-3">
+                <button type="button" x-on:click="setDatePreset('today')"
+                    :style="statusPanel.datePreset === 'today' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
+                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Hôm nay</button>
+                <button type="button" x-on:click="setDatePreset('yesterday')"
+                    :style="statusPanel.datePreset === 'yesterday' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
+                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Hôm qua</button>
+                <button type="button" x-on:click="setDatePreset('this_week')"
+                    :style="statusPanel.datePreset === 'this_week' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
+                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Tuần này</button>
+                <button type="button" x-on:click="setDatePreset('this_month')"
+                    :style="statusPanel.datePreset === 'this_month' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
+                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Tháng này</button>
+                <button type="button" x-on:click="setDatePreset('all')"
+                    :style="statusPanel.datePreset === 'all' ? 'background:#374151;color:#fff;border-color:#374151;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
+                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Tất cả</button>
+            </div>
+            <!-- Date range inputs -->
+            <div class="flex flex-wrap items-center gap-3">
+                <div class="flex items-center gap-2">
+                    <label class="text-xs text-slate-500 whitespace-nowrap">Từ ngày</label>
+                    <input type="date" x-model="statusPanel.dateFrom" x-on:change="onDateRangeChange()"
+                        class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-700 focus:outline-none">
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="text-xs text-slate-500 whitespace-nowrap">Đến ngày</label>
+                    <input type="date" x-model="statusPanel.dateTo" x-on:change="onDateRangeChange()"
+                        class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-700 focus:outline-none">
+                </div>
+            </div>
+        </div>
         <div>
             <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Nhóm đơn theo độ tuổi sữa</p>
             <div class="flex flex-wrap gap-2">
                 <button type="button" x-on:click="setAgeFilter('all')"
-                    :class="statusPanel.ageFilter === 'all' ? 'bg-slate-800 text-white border-slate-800' : 'bg-white text-slate-600 border-slate-300'"
+                    :style="statusPanel.ageFilter === 'all' ? 'background:#1e293b;color:#fff;border-color:#1e293b;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
                     class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">
                     Tất cả đơn (<span x-text="statusPanel.ageCounts?.all ?? 0"></span>)
                 </button>
                 <button type="button" x-on:click="setAgeFilter('under24')"
-                    :class="statusPanel.ageFilter === 'under24' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-amber-700 border-amber-300'"
+                    :style="statusPanel.ageFilter === 'under24' ? 'background:#f59e0b;color:#fff;border-color:#f59e0b;' : 'background:#fff;color:#b45309;border-color:#fcd34d;'"
                     class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">
                     Có SP dưới 24 tháng (<span x-text="statusPanel.ageCounts?.under24 ?? 0"></span>)
                 </button>
                 <button type="button" x-on:click="setAgeFilter('over24')"
-                    :class="statusPanel.ageFilter === 'over24' ? 'bg-sky-600 text-white border-sky-600' : 'bg-white text-sky-700 border-sky-300'"
+                    :style="statusPanel.ageFilter === 'over24' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#0369a1;border-color:#7dd3fc;'"
                     class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">
                     Chỉ SP trên 24 tháng (<span x-text="statusPanel.ageCounts?.over24 ?? 0"></span>)
                 </button>
@@ -82,22 +116,22 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
             <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Trạng thái gửi thuế</p>
             <div class="flex flex-wrap gap-2">
                 <button type="button" x-on:click="setStatusFilter('all')"
-                    :class="statusPanel.filter === 'all' ? 'bg-slate-700 text-white border-slate-700' : 'bg-white text-slate-600 border-slate-300'"
+                    :style="statusPanel.filter === 'all' ? 'background:#374151;color:#fff;border-color:#374151;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
                     class="px-4 py-2 text-sm rounded-full border transition-colors">
                     Tất cả (<span x-text="statusPanel.statusCounts?.all ?? 0"></span>)
                 </button>
                 <button type="button" x-on:click="setStatusFilter('success')"
-                    :class="statusPanel.filter === 'success' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-slate-600 border-slate-300'"
+                    :style="statusPanel.filter === 'success' ? 'background:#059669;color:#fff;border-color:#059669;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
                     class="px-4 py-2 text-sm rounded-full border transition-colors">
                     Thành công (<span x-text="statusPanel.statusCounts?.success ?? 0"></span>)
                 </button>
                 <button type="button" x-on:click="setStatusFilter('failed')"
-                    :class="statusPanel.filter === 'failed' ? 'bg-rose-600 text-white border-rose-600' : 'bg-white text-slate-600 border-slate-300'"
+                    :style="statusPanel.filter === 'failed' ? 'background:#e11d48;color:#fff;border-color:#e11d48;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
                     class="px-4 py-2 text-sm rounded-full border transition-colors">
                     Lỗi (<span x-text="statusPanel.statusCounts?.failed ?? 0"></span>)
                 </button>
                 <button type="button" x-on:click="setStatusFilter('unsent')"
-                    :class="statusPanel.filter === 'unsent' ? 'bg-amber-500 text-white border-amber-500' : 'bg-white text-slate-600 border-slate-300'"
+                    :style="statusPanel.filter === 'unsent' ? 'background:#f59e0b;color:#fff;border-color:#f59e0b;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
                     class="px-4 py-2 text-sm rounded-full border transition-colors">
                     Chưa gửi (<span x-text="statusPanel.statusCounts?.unsent ?? 0"></span>)
                 </button>
