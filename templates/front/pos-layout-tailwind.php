@@ -2913,7 +2913,7 @@ if (
     </div>
 
     <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START: Viettel Status Sidebar Panel -->
-    <div x-show="viettelStatusPanel.show" class="fixed inset-0 z-[65]" x-cloak>
+    <div x-show="viettelStatusPanel.show" class="fixed inset-0" style="z-index: 1060;" x-cloak>
         <div class="absolute inset-0 bg-black bg-opacity-40" x-on:click="closeViettelStatusPanel()"></div>
         <div class="absolute top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl flex flex-col">
             <div class="px-4 py-4 border-b bg-slate-50 flex items-center justify-between">
@@ -2995,7 +2995,7 @@ if (
     </div>
 
     <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Viettel CQT Confirm Modal -->
-    <div x-show="viettelCQT.showModal" class="fixed inset-0 z-[80] flex items-center justify-center p-4" x-cloak>
+    <div x-show="viettelCQT.showModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 1080;" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeViettelCQTModal()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-xl shadow-xl overflow-hidden">
             <div class="px-6 py-4 border-b bg-gray-50">
@@ -3100,7 +3100,12 @@ if (
                                     <span class="font-medium" x-text="log.http_code || '-' "></span>
                                 </div>
 
+                                <div x-show="log.endpoint" class="mt-1 text-xs text-gray-400 break-all" x-text="log.endpoint"></div>
                                 <div x-show="log.error_message" class="mt-1 text-xs text-red-600" x-text="log.error_message"></div>
+                                <div x-show="log.response_payload" class="mt-2">
+                                    <div class="text-xs text-gray-500 mb-1">Response từ Viettel:</div>
+                                    <pre class="text-xs bg-gray-50 border border-gray-200 rounded p-2 overflow-x-auto whitespace-pre-wrap break-all max-h-40 overflow-y-auto" x-text="log.response_payload"></pre>
+                                </div>
                             </div>
                         </template>
                     </div>
