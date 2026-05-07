@@ -361,10 +361,11 @@ window.posPaymentMethods = {
       hasUnder24: !!this.lastOrderInfo?.has_under24_main_items,
       under24Skus,
       forceUnder24: false,
-      statusMessage: "",
+      statusMessage: '',
       latestInvoice: null,
       logs: [],
       showDevLogs: false,
+      cqtSentSuccess: false,
     };
 
     this.fetchViettelCQTLogs();
@@ -494,10 +495,11 @@ window.posPaymentMethods = {
       await this.fetchViettelCQTLogs();
       this.viettelCQT = {
         ...(this.viettelCQT || {}),
-        showModal: false,
+        isViewOnly: true,
         isSending: false,
         forceUnder24: false,
-        statusMessage: "",
+        statusMessage: data?.message || "Đã phát hành hóa đơn và gửi CQT thành công.",
+        cqtSentSuccess: true,
       };
     } catch (error) {
       console.error("Send Viettel CQT error:", error);

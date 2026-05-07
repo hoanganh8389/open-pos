@@ -3036,13 +3036,22 @@ if (
                     <span x-show="viettelCQT.isViewOnly">Đóng</span>
                     <span x-show="!viettelCQT.isViewOnly">Để sau</span>
                 </button>
-                <button type="button" x-show="!viettelCQT.isViewOnly"
+                <button type="button" x-show="!viettelCQT.isViewOnly && !viettelCQT.cqtSentSuccess"
                     x-on:click="sendViettelCQT()" :disabled="viettelCQT.isSending || (viettelCQT.hasUnder24 && !viettelCQT.forceUnder24)"
                     :class="viettelCQT.isSending || (viettelCQT.hasUnder24 && !viettelCQT.forceUnder24) ? 'opacity-60 cursor-not-allowed' : ''"
                     class="px-4 py-2 bg-green-600 rounded-lg text-sm font-medium text-white hover:bg-green-700">
                     <span x-show="!viettelCQT.isSending">Xác nhận gửi cục thuế</span>
                     <span x-show="viettelCQT.isSending">Đang gửi...</span>
                 </button>
+                <a x-show="viettelCQT.cqtSentSuccess"
+                    href="<?php echo esc_url(home_url('pos-viettel-tax')); ?>"
+                    target="_blank"
+                    class="px-4 py-2 bg-blue-600 rounded-lg text-sm font-medium text-white hover:bg-blue-700 inline-flex items-center gap-1.5">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                    Xem DS gửi thuế
+                </a>
             </div>
         </div>
     </div>

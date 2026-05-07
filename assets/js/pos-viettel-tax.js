@@ -47,16 +47,10 @@ function initViettelTaxPage() {
 
     // ── Bootstrap ──────────────────────────────────────────────────────────
     init() {
-      const now = new Date();
-      const pad = n => String(n).padStart(2, '0');
-      const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
-      const t = fmt(now);
+      const t = this._fmtDate(new Date());
       this.statusPanel.dateFrom = t;
       this.statusPanel.dateTo = t;
-      // Gọi thẳng fetchList sau khi Alpine mount xong + posCommonConfig sẵn sàng
-      this.$nextTick(() => {
-        setTimeout(() => this.fetchList(), 300);
-      });
+      this.$nextTick(() => setTimeout(() => this.fetchList(), 300));
     },
 
     // ── Date preset helpers ──────────────────────────────────────────

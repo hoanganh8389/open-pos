@@ -37,7 +37,7 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
             </div>
         </div>
         <div class="flex items-center gap-3">
-            <button type="button" x-ref="refreshBtn" x-on:click="fetchList()"
+            <button type="button" x-on:click="fetchList()"
                 :disabled="statusPanel.isLoading"
                 class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-60">
                 <span x-show="!statusPanel.isLoading">🔄 Làm mới</span>
