@@ -283,21 +283,27 @@ function initViettelTaxPage() {
           if (!result?.success) throw new Error(result?.data?.message || 'Không thể lưu cấu hình item.');
         }
 
+        // Thu thập danh sách item bị loại để truyền thẳng xuống API (belt-and-suspenders)
+        const excludedItemIds = Array.isArray(review.giftItems)
+          ? review.giftItems.filter(it => it.excluded).map(it => it.item_id)
+          : [];
+
         // Đóng review modal → thực hiện retry
         this.itemReview = { ...this.itemReview, showModal: false, isSaving: false, confirmStep: false };
-        await this._doRetryInvoice(saleLedgerId, review.saleCode);
+        await this._doRetryInvoice(saleLedgerId, review.saleCode, excludedItemIds);
       } catch (err) {
         this.itemReview = { ...this.itemReview, isSaving: false, confirmStep: false, message: err.message || 'Lỗi khi lưu dữ liệu.' };
       }
     },
 
-    async _doRetryInvoice(saleLedgerId, saleCode) {
+    async _doRetryInvoice(saleLedgerId, saleCode, excludedItemIds = []) {
       this.statusPanel.isLoading = true;
 
       try {
         const fd = new FormData();
         fd.append('action', 'tgs_viettel_pos_retry_invoice');
         fd.append('sale_ledger_id', saleLedgerId);
+        fd.append('excluded_item_ids', JSON.stringify(excludedItemIds || []));
         fd.append('nonce', this.nonce);
 
         const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });

@@ -233,6 +233,7 @@ function initPosApp() {
       statDangerFlaggedCount: 0,
       message: '',
       confirmStep: false,
+      excludedItemIds: [],
     },
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
 

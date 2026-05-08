@@ -468,8 +468,13 @@ window.posPaymentMethods = {
         }
       }
 
+      // Thu thập danh sách item bị loại để truyền thẳng xuống API send (belt-and-suspenders)
+      const excludedItemIds = Array.isArray(review.giftItems)
+        ? review.giftItems.filter(it => it.excluded).map(it => it.item_id)
+        : [];
+
       // Đóng review modal → mở CQT modal
-      this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false };
+      this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false, excludedItemIds };
       this.openViettelCQTModal();
     } catch (error) {
       this.viettelItemReview = {
@@ -599,6 +604,11 @@ window.posPaymentMethods = {
       formData.append(
         "force_under24",
         this.viettelCQT?.forceUnder24 ? "1" : "0",
+      );
+      // Truyền thẳng danh sách item bị loại từ review modal (belt-and-suspenders, độc lập với DB)
+      formData.append(
+        "excluded_item_ids",
+        JSON.stringify(this.viettelItemReview?.excludedItemIds || []),
       );
       formData.append("nonce", window.posTailwindConfig?.nonce || "");
 
