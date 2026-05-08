@@ -45,6 +45,23 @@ function initViettelTaxPage() {
 
     toast: { show: false, type: 'success', message: '' },
 
+    // State cho review modal trước khi gửi lại (retry)
+    itemReview: {
+      showModal: false,
+      isLoading: false,
+      isSaving: false,
+      saleLedgerId: 0,
+      saleCode: '',
+      hasUnder24Main: false,
+      under24MainSkus: [],
+      giftItems: [],
+      allItems: [],
+      statZSkuCount: 0,
+      statDangerFlaggedCount: 0,
+      message: '',
+      confirmStep: false,
+    },
+
     // ── Bootstrap ──────────────────────────────────────────────────────────
     init() {
       const t = this._fmtDate(new Date());
@@ -175,12 +192,106 @@ function initViettelTaxPage() {
       await this.fetchList();
     },
 
-    // ── Retry ──────────────────────────────────────────────────────────────
+    // ── Retry (entry point: mở review modal trước) ────────────────────────
     async retryInvoice(item) {
       const saleLedgerId = item?.sale_ledger_id;
       if (!saleLedgerId) return;
-      if (!confirm('Gửi lại hóa đơn cho đơn "' + (item.local_ledger_code || 'Sale #' + saleLedgerId) + '"?')) return;
 
+      this.itemReview = {
+        showModal: true,
+        isLoading: true,
+        isSaving: false,
+        saleLedgerId,
+        saleCode: item.local_ledger_code || ('Sale #' + saleLedgerId),
+        hasUnder24Main: false,
+        under24MainSkus: [],
+        giftItems: [],
+        allItems: [],
+        statZSkuCount: 0,
+        statDangerFlaggedCount: 0,
+        message: '',
+        confirmStep: false,
+      };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_pos_get_items_for_review');
+        fd.append('sale_ledger_id', saleLedgerId);
+        fd.append('nonce', this.nonce);
+
+        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const result = await res.json();
+        if (!result?.success) throw new Error(result?.data?.message || 'Không tải được danh sách sản phẩm.');
+
+        const data = result.data || {};
+        this.itemReview = {
+          ...this.itemReview,
+          isLoading: false,
+          hasUnder24Main: !!data.has_under24_main,
+          under24MainSkus: Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [],
+          // Pre-check excluded: SKU đuôi Z (phần mềm nghiệp vụ bên ngoài quy ước) HOẶC system flag danger
+          giftItems: Array.isArray(data.gift_items) ? data.gift_items.map(it => ({
+            ...it,
+            excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
+          })) : [],
+          allItems: Array.isArray(data.all_items) ? data.all_items : [],
+          statZSkuCount: Number(data.stat_z_sku_count || 0),
+          statDangerFlaggedCount: Number(data.stat_danger_flagged_count || 0),
+        };
+      } catch (err) {
+        this.itemReview = { ...this.itemReview, isLoading: false, message: err.message || 'Không thể tải dữ liệu sản phẩm.' };
+      }
+    },
+
+    closeItemReview() {
+      this.itemReview = { ...this.itemReview, showModal: false, isLoading: false, isSaving: false, confirmStep: false, message: '' };
+    },
+
+    async proceedItemReview() {
+      const review = this.itemReview;
+      if (!review?.saleLedgerId) return;
+
+      const hasExcluded = review.giftItems.some(it => it.excluded);
+      if (review.hasUnder24Main && hasExcluded && !review.confirmStep) {
+        this.itemReview = { ...this.itemReview, confirmStep: true, message: '' };
+        return;
+      }
+
+      // Lưu flags rồi gửi lại
+      await this._saveItemReviewFlagsAndRetry();
+    },
+
+    async _saveItemReviewFlagsAndRetry() {
+      const review = this.itemReview;
+      const saleLedgerId = review?.saleLedgerId;
+      if (!saleLedgerId) return;
+
+      this.itemReview = { ...this.itemReview, isSaving: true, message: '' };
+
+      try {
+        if (review.hasUnder24Main && Array.isArray(review.giftItems) && review.giftItems.length > 0) {
+          const flags = review.giftItems.map(it => ({ item_id: it.item_id, danger_flag: it.excluded ? 1 : 0 }));
+
+          const fd = new FormData();
+          fd.append('action', 'tgs_viettel_pos_update_danger_flags');
+          fd.append('sale_ledger_id', saleLedgerId);
+          fd.append('item_flags', JSON.stringify(flags));
+          fd.append('nonce', this.nonce);
+
+          const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+          const result = await res.json();
+          if (!result?.success) throw new Error(result?.data?.message || 'Không thể lưu cấu hình item.');
+        }
+
+        // Đóng review modal → thực hiện retry
+        this.itemReview = { ...this.itemReview, showModal: false, isSaving: false, confirmStep: false };
+        await this._doRetryInvoice(saleLedgerId, review.saleCode);
+      } catch (err) {
+        this.itemReview = { ...this.itemReview, isSaving: false, confirmStep: false, message: err.message || 'Lỗi khi lưu dữ liệu.' };
+      }
+    },
+
+    async _doRetryInvoice(saleLedgerId, saleCode) {
       this.statusPanel.isLoading = true;
 
       try {

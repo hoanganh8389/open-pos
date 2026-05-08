@@ -220,6 +220,20 @@ function initPosApp() {
       logs: [],
       showDevLogs: false,
     },
+    viettelItemReview: {
+      showModal: false,
+      isLoading: false,
+      isSaving: false,
+      saleLedgerId: 0,
+      hasUnder24Main: false,
+      under24MainSkus: [],
+      giftItems: [],
+      allItems: [],
+      statZSkuCount: 0,
+      statDangerFlaggedCount: 0,
+      message: '',
+      confirmStep: false,
+    },
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
 
     // UI / Modals

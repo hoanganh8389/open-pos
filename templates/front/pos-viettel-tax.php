@@ -244,6 +244,203 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
         </template>
     </div>
 
+    <!-- ── Item Review Modal (trước khi gửi lại / retry) ──────────────── -->
+    <div x-show="itemReview.showModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 1080;" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-60"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden flex flex-col" style="max-height:90vh;">
+
+            <!-- Header -->
+            <div class="px-5 py-4 border-b" style="background:linear-gradient(135deg,#1e3a5f,#2563eb);">
+                <h3 class="text-base font-bold text-white flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-yellow-300 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
+                    </svg>
+                    Kiểm tra hàng khuyến mãi trước khi gửi lại
+                </h3>
+                <p class="text-xs text-blue-200 mt-1">Đơn: <span class="font-semibold text-white" x-text="itemReview.saleCode || itemReview.saleLedgerId"></span></p>
+            </div>
+
+            <!-- Body -->
+            <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+
+                <div x-show="itemReview.isLoading" class="flex items-center justify-center py-8 gap-3 text-gray-500">
+                    <svg class="animate-spin h-5 w-5 text-blue-500" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                    </svg>
+                    <span class="text-sm">Đang tải danh sách sản phẩm...</span>
+                </div>
+
+                <template x-if="!itemReview.isLoading">
+                    <div class="space-y-4">
+
+                        <!-- Cảnh báo dưới 24 tháng -->
+                        <div x-show="itemReview.hasUnder24Main" class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3 flex gap-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                            </svg>
+                            <div>
+                                <p class="text-sm font-bold text-red-800">Đơn hàng có sản phẩm chính dưới 24 tháng tuổi!</p>
+                                <p class="text-xs text-red-700 mt-1">Cần kiểm tra kỹ các hàng khuyến mãi trước khi gửi lại lên cục thuế.</p>
+                                <template x-if="Array.isArray(itemReview.under24MainSkus) && itemReview.under24MainSkus.length > 0">
+                                    <div class="mt-2 flex flex-wrap gap-1.5">
+                                        <template x-for="sku in itemReview.under24MainSkus" :key="sku">
+                                            <span class="px-2 py-0.5 text-xs bg-white border border-red-300 text-red-800 rounded font-mono" x-text="sku"></span>
+                                        </template>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+
+                        <div x-show="!itemReview.hasUnder24Main" class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex gap-3">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                            </svg>
+                            <div>
+                                <p class="text-sm font-semibold text-emerald-800">Đơn hàng không có sản phẩm chính dưới 24 tháng</p>
+                                <p class="text-xs text-emerald-700 mt-0.5">Danh sách KM chỉ để tham khảo, không được phép thay đổi loại trừ.</p>
+                            </div>
+                        </div>
+
+                        <!-- Danh sách hàng khuyến mãi -->
+                        <div>
+                            <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
+                                <p class="text-sm font-semibold text-gray-800 flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                                    </svg>
+                                    Hàng khuyến mãi (<span x-text="(itemReview.giftItems || []).length"></span> mặt hàng)
+                                </p>
+                                <!-- Stats nhanh -->
+                                <div x-show="(itemReview.giftItems || []).length > 0" class="flex flex-wrap gap-1.5 text-xs">
+                                    <span class="px-2 py-0.5 rounded-full border border-purple-300 bg-purple-50 text-purple-800 font-medium" x-show="itemReview.statZSkuCount > 0">
+                                        Z: <span x-text="itemReview.statZSkuCount"></span> SKU
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 font-medium" x-show="itemReview.statDangerFlaggedCount > 0">
+                                        Hệ thống: <span x-text="itemReview.statDangerFlaggedCount"></span>
+                                    </span>
+                                    <span class="px-2 py-0.5 rounded-full border border-red-300 bg-red-50 text-red-800 font-medium">
+                                        Sẽ loại: <span x-text="(itemReview.giftItems || []).filter(g => g.excluded).length"></span>/<span x-text="(itemReview.giftItems || []).length"></span>
+                                    </span>
+                                </div>
+                            </div>
+
+                            <template x-if="!Array.isArray(itemReview.giftItems) || itemReview.giftItems.length === 0">
+                                <div class="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center">
+                                    <p class="text-sm text-gray-500">Đơn hàng này không có hàng khuyến mãi.</p>
+                                </div>
+                            </template>
+
+                            <template x-if="Array.isArray(itemReview.giftItems) && itemReview.giftItems.length > 0">
+                                <div class="space-y-2">
+                                    <template x-for="gift in itemReview.giftItems" :key="gift.item_id">
+                                        <div class="rounded-lg border px-4 py-3 flex items-start gap-3"
+                                             :style="gift.excluded ? 'border-color:#f59e0b;background:#fffbeb;' : 'border-color:#d1d5db;background:#fff;'">
+                                            <div class="flex-shrink-0 mt-0.5">
+                                                <input type="checkbox"
+                                                    x-model="gift.excluded"
+                                                    :disabled="!itemReview.hasUnder24Main"
+                                                    class="h-4 w-4 rounded border-gray-300 text-amber-500"
+                                                    :class="!itemReview.hasUnder24Main ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'">
+                                            </div>
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex items-center gap-2 flex-wrap">
+                                                    <p class="text-sm font-medium text-gray-800 truncate" x-text="gift.name || ('Item #' + gift.item_id)"></p>
+                                                    <span x-show="gift.sku" class="px-1.5 py-0.5 text-xs bg-gray-100 border border-gray-200 text-gray-600 rounded font-mono flex-shrink-0" x-text="gift.sku"></span>
+                                                    <!-- Badge SKU đuôi Z -->
+                                                    <span x-show="gift.is_sku_ends_z" class="px-1.5 py-0.5 text-xs bg-purple-100 border border-purple-300 text-purple-800 rounded font-semibold flex-shrink-0">Đuôi Z</span>
+                                                </div>
+                                                <p class="text-xs text-gray-500 mt-0.5">
+                                                    SL: <span class="font-medium" x-text="gift.quantity"></span>
+                                                    · Giá: <span class="font-medium" x-text="Number(gift.price).toLocaleString('vi-VN') + 'đ'"></span>
+                                                </p>
+                                                <!-- Cảnh báo SKU đuôi Z -->
+                                                <div x-show="gift.is_sku_ends_z"
+                                                     class="mt-1.5 flex items-center gap-1.5 text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded px-2 py-1">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                                    </svg>
+                                                    <span>Mã hàng đuôi Z — fill sẵn loại bỏ (phần mềm nghiệp vụ bên ngoài quy ước)</span>
+                                                </div>
+                                                <!-- Cảnh báo hệ thống gợi ý -->
+                                                <div x-show="gift.is_under24_promo_danger && !gift.is_sku_ends_z"
+                                                     class="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 bg-amber-100 border border-amber-200 rounded px-2 py-1">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                                                    </svg>
+                                                    <span>Hệ thống gợi ý loại bỏ (KM của SP dưới 24 tháng)</span>
+                                                </div>
+                                            </div>
+                                            <div x-show="gift.excluded" class="flex-shrink-0">
+                                                <span class="px-2 py-0.5 text-xs font-semibold bg-amber-500 text-white rounded-full">Loại bỏ</span>
+                                            </div>
+                                            <div x-show="!gift.excluded" class="flex-shrink-0">
+                                                <span class="px-2 py-0.5 text-xs font-semibold bg-emerald-500 text-white rounded-full">Gửi lên</span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
+                        </div>
+
+                        <div x-show="!itemReview.hasUnder24Main && (itemReview.giftItems || []).length > 0"
+                             class="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                            <span class="font-semibold">Lưu ý:</span> Không thể thay đổi danh sách loại trừ vì đơn không có sản phẩm chính dưới 24 tháng. Báo kế toán nếu cần điều chỉnh.
+                        </div>
+
+                        <!-- Bước xác nhận (step 2) -->
+                        <div x-show="itemReview.confirmStep" class="rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-4">
+                            <p class="text-sm font-bold text-orange-900 flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                                </svg>
+                                Xác nhận: Các hàng KM sau sẽ KHÔNG gửi lên cục thuế
+                            </p>
+                            <ul class="mt-3 space-y-1">
+                                <template x-for="gift in (itemReview.giftItems || []).filter(g => g.excluded)" :key="gift.item_id">
+                                    <li class="flex items-center gap-2 text-sm text-orange-800">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-orange-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                        </svg>
+                                        <span x-text="(gift.name || ('Item #' + gift.item_id)) + (gift.sku ? ' (' + gift.sku + ')' : '')"></span>
+                                    </li>
+                                </template>
+                            </ul>
+                            <p class="mt-3 text-xs text-orange-700 font-semibold">Nhân viên chịu trách nhiệm. Bấm "Xác nhận & Gửi lại" để lưu và tiến hành gửi lại.</p>
+                        </div>
+
+                        <div x-show="itemReview.message" class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" x-text="itemReview.message"></div>
+
+                    </div>
+                </template>
+            </div>
+
+            <!-- Footer -->
+            <div class="px-5 py-4 border-t bg-gray-50 flex flex-wrap gap-2 justify-end">
+                <button type="button" x-on:click="closeItemReview()" :disabled="itemReview.isSaving"
+                    class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60">
+                    Hủy
+                </button>
+                <button type="button" x-show="itemReview.confirmStep" x-on:click="itemReview.confirmStep = false" :disabled="itemReview.isSaving"
+                    class="px-4 py-2 border border-orange-300 bg-orange-50 rounded-lg text-sm font-medium text-orange-700 hover:bg-orange-100 disabled:opacity-60">
+                    Quay lại điều chỉnh
+                </button>
+                <button type="button" x-show="!itemReview.isLoading" x-on:click="proceedItemReview()" :disabled="itemReview.isSaving"
+                    :style="itemReview.confirmStep ? 'background:#ea580c;' : 'background:#2563eb;'"
+                    class="px-4 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60 flex items-center gap-2">
+                    <svg x-show="itemReview.isSaving" class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                    </svg>
+                    <span x-show="itemReview.isSaving">Đang xử lý...</span>
+                    <span x-show="!itemReview.isSaving && itemReview.confirmStep">Xác nhận &amp; Gửi lại</span>
+                    <span x-show="!itemReview.isSaving && !itemReview.confirmStep">Tiếp tục →</span>
+                </button>
+            </div>
+        </div>
+    </div>
+    <!-- ── Item Review Modal END ──────────────────────────────────────── -->
+
     <!-- ── PDF Preview Modal ──────────────────────────────────────────── -->
     <div x-show="pdfPreview.show" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 1090;" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-60" x-on:click="closePdfPreview()"></div>

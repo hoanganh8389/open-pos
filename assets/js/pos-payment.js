@@ -336,6 +336,151 @@ window.posPaymentMethods = {
     return "border-gray-300 text-gray-700 bg-gray-50";
   },
 
+  // Mở modal review items trước khi gửi CQT (entry point mới khi bấm "Gửi lên thuế").
+  async openItemReviewModal() {
+    const saleLedgerId = Number(
+      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
+    );
+
+    if (!saleLedgerId) {
+      this.showToast("error", "Không tìm thấy mã đơn bán để gửi cục thuế.");
+      return;
+    }
+
+    this.viettelItemReview = {
+      showModal: true,
+      isLoading: true,
+      isSaving: false,
+      saleLedgerId,
+      hasUnder24Main: false,
+      under24MainSkus: [],
+      giftItems: [],
+      allItems: [],
+      statZSkuCount: 0,
+      statDangerFlaggedCount: 0,
+      message: '',
+      confirmStep: false, // bước 2: hiển thị danh sách sẽ bị loại
+    };
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_pos_get_items_for_review");
+      formData.append("sale_ledger_id", String(saleLedgerId));
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Không thể tải danh sách sản phẩm.");
+      }
+
+      const data = result.data || {};
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isLoading: false,
+        hasUnder24Main: !!data.has_under24_main,
+        under24MainSkus: Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [],
+        // Pre-check excluded: SKU đuôi Z (phần mềm nghiệp vụ bên ngoài quy ước) HOẶC system flag danger
+        giftItems: Array.isArray(data.gift_items) ? data.gift_items.map(it => ({
+          ...it,
+          excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
+        })) : [],
+        allItems: Array.isArray(data.all_items) ? data.all_items : [],
+        statZSkuCount: Number(data.stat_z_sku_count || 0),
+        statDangerFlaggedCount: Number(data.stat_danger_flagged_count || 0),
+      };
+    } catch (error) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isLoading: false,
+        message: error?.message || "Không thể tải dữ liệu sản phẩm.",
+      };
+    }
+  },
+
+  closeItemReviewModal() {
+    this.viettelItemReview = {
+      ...(this.viettelItemReview || {}),
+      showModal: false,
+      isLoading: false,
+      isSaving: false,
+      confirmStep: false,
+      message: '',
+    };
+  },
+
+  // Bước 1 → 2 hoặc 2 → xác nhận
+  async proceedItemReview() {
+    const review = this.viettelItemReview;
+    if (!review?.saleLedgerId) return;
+
+    // Nếu có under24 main VÀ đang ở bước 1 → kiểm tra có item nào excluded không
+    // Nếu có item bị loại → sang bước xác nhận (step 2)
+    // Nếu không có item bị loại (hoặc không có under24 main) → lưu và chuyển sang CQT modal
+    const hasExcluded = review.giftItems.some(it => it.excluded);
+
+    if (review.hasUnder24Main && hasExcluded && !review.confirmStep) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        confirmStep: true,
+        message: '',
+      };
+      return;
+    }
+
+    // Lưu flags rồi mở CQT modal
+    await this._saveItemReviewFlagsAndOpenCQT();
+  },
+
+  async _saveItemReviewFlagsAndOpenCQT() {
+    const review = this.viettelItemReview;
+    const saleLedgerId = review?.saleLedgerId;
+    if (!saleLedgerId) return;
+
+    this.viettelItemReview = { ...this.viettelItemReview, isSaving: true, message: '' };
+
+    try {
+      // Chỉ lưu nếu có under24 main (mới có quyền thay đổi)
+      if (review.hasUnder24Main && Array.isArray(review.giftItems) && review.giftItems.length > 0) {
+        const flags = review.giftItems.map(it => ({
+          item_id: it.item_id,
+          danger_flag: it.excluded ? 1 : 0,
+        }));
+
+        const formData = new FormData();
+        formData.append("action", "tgs_viettel_pos_update_danger_flags");
+        formData.append("sale_ledger_id", String(saleLedgerId));
+        formData.append("item_flags", JSON.stringify(flags));
+        formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+        const response = await fetch(
+          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+          { method: "POST", body: formData },
+        );
+        const result = await response.json();
+
+        if (!result?.success) {
+          throw new Error(result?.data?.message || "Không thể lưu cấu hình item.");
+        }
+      }
+
+      // Đóng review modal → mở CQT modal
+      this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false };
+      this.openViettelCQTModal();
+    } catch (error) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isSaving: false,
+        confirmStep: false,
+        message: error?.message || "Lỗi khi lưu dữ liệu.",
+      };
+    }
+  },
+
   // Mở popup xác nhận gửi CQT từ popup in hóa đơn POS.
   openViettelCQTModal() {
     const saleLedgerId = Number(
