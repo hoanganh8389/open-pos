@@ -85,7 +85,9 @@ window.posCategoryMethods = {
     }
 
     if (this.productFilterMode === "under_24m") {
-      return products.filter((product) => this.isUnder24mProduct(product));
+      // Server đã lọc theo wp_global_milk_under24m, không lọc lại client-side
+      // (cột is_under_24m trên local_product_name có thể = 0 dù sản phẩm thuộc danh mục < 24m)
+      return products;
     }
 
     return products;

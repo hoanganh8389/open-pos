@@ -1172,7 +1172,21 @@ class TGS_POS_Ajax_Product
         }
 
         if ($product_filter === 'under_24m') {
-            $sql .= ' AND is_under_24m = 1';
+            $under24m_table = defined('TGS_TABLE_GLOBAL_MILK_UNDER24M')
+                ? TGS_TABLE_GLOBAL_MILK_UNDER24M
+                : $wpdb->base_prefix . 'global_milk_under24m';
+
+            $table_exists = $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $under24m_table)) === $under24m_table;
+            $row_count = $table_exists ? intval($wpdb->get_var("SELECT COUNT(*) FROM {$under24m_table} WHERE is_deleted = 0 OR is_deleted IS NULL")) : 0;
+
+            if ($table_exists && $row_count > 0) {
+                $sql .= " AND local_product_sku IS NOT NULL AND local_product_sku != ''
+                          AND local_product_sku IN (SELECT global_product_sku FROM {$under24m_table} WHERE is_deleted = 0 OR is_deleted IS NULL)";
+            } else {
+                // Fallback: bảng chưa tồn tại hoặc chưa có data → dùng cờ cũ trên sản phẩm
+                error_log("[TGS POS] under_24m filter fallback: table_exists=$table_exists row_count=$row_count → dùng is_under_24m=1");
+                $sql .= ' AND is_under_24m = 1';
+            }
         }
 
         if ($category_filter['sql'] !== '1=1') {
