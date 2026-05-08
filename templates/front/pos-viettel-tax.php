@@ -49,9 +49,11 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
 
     <!-- ── Toast ──────────────────────────────────────────────────────── -->
     <div x-show="toast.show" x-transition
-        class="fixed top-4 right-4 z-50 rounded-xl px-5 py-3 text-sm font-medium shadow-lg"
-        :class="toast.type === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'"
-        style="max-width: 380px;" x-cloak>
+        class="fixed rounded-xl px-5 py-3 text-sm font-medium"
+        :style="toast.type === 'success'
+            ? 'top:1rem;right:1rem;z-index:9999;max-width:380px;background:#059669;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,0.25);border:1px solid #047857;'
+            : 'top:1rem;right:1rem;z-index:9999;max-width:380px;background:#dc2626;color:#fff;box-shadow:0 4px 20px rgba(0,0,0,0.25);border:1px solid #b91c1c;'"
+        x-cloak>
         <span x-text="toast.message"></span>
     </div>
 
