@@ -618,7 +618,7 @@ window.posPromotionMethods = {
    * Điều chỉnh số lượng quà theo từng option khi có nhiều lựa chọn.
    * Cashier có thể phân bổ tự do: tổng số lần chọn không vượt quá gift.times.
    */
-  adjustGiftOptionQty(promoId, optionIndex, delta, totalTimes, optionCount) {
+  adjustGiftOptionQty(promoId, optionIndex, delta, totalTimes, optionCount, opt = null) {
     if (!this.giftOptionQtys) this.giftOptionQtys = {};
     const qtys = this.giftOptionQtys[promoId]
       ? [...this.giftOptionQtys[promoId]]
@@ -627,6 +627,10 @@ window.posPromotionMethods = {
 
     const currentTotal = qtys.reduce((s, q) => s + q, 0);
     const currentQty = qtys[optionIndex] || 0;
+    if (delta > 0 && opt) {
+      const stockQty = this.getGiftOptionStockQty(opt);
+      if (stockQty !== null && stockQty <= 0) return; // option hết quà
+    }
     if (delta > 0 && currentTotal >= totalTimes) return; // đã chọn đủ
     const newQty = Math.max(0, currentQty + delta);
     if (newQty === currentQty) return;
