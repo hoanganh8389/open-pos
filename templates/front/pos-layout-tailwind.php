@@ -3153,13 +3153,13 @@ if (
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeViettelCQTModal()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-xl shadow-xl overflow-hidden">
             <div class="px-6 py-4 border-b bg-gray-50">
-                <h3 class="text-lg font-semibold text-gray-900" x-text="viettelCQT.isViewOnly ? 'Chi tiết hóa đơn điện tử' : 'Bạn có muốn xuất hóa đơn lên cục thuế không?'"></h3>
+                <h3 class="text-lg font-semibold text-gray-900" x-text="viettelCQT.isViewOnly ? 'Chi tiết hóa đơn điện tử' : 'Đang gửi hóa đơn lên cục thuế'"></h3>
                 <p class="text-sm text-gray-600 mt-1">Sale ID: <span class="font-medium" x-text="viettelCQT.saleLedgerId || receiptNo || lastOrderInfo?.sale_code || ''"></span></p>
             </div>
 
             <div class="p-6 space-y-4 max-h-[60vh] overflow-y-auto">
                 <div x-show="!viettelCQT.isViewOnly" class="rounded-lg border border-blue-200 bg-blue-50 px-4 py-3 text-sm text-blue-800">
-                    Hệ thống sẽ thực hiện 2 bước: phát hành hóa đơn Viettel, sau đó gửi hóa đơn lên CQT.
+                    Hệ thống tự động thực hiện 2 bước: phát hành hóa đơn Viettel, sau đó gửi hóa đơn lên CQT. Bạn chỉ cần theo dõi log.
                 </div>
                 <div x-show="viettelCQT.isViewOnly" class="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-700">
                     Xem trạng thái & lịch sử gửi hóa đơn của đơn hàng này.
@@ -3202,27 +3202,6 @@ if (
                     <template x-if="!viettelCQT.latestInvoice && !viettelCQT.isLoadingLogs">
                         <p class="mt-2 text-xs text-gray-500">Chưa có log trước đó cho đơn này.</p>
                     </template>
-                </div>
-
-                <div x-show="viettelCQT.hasUnder24" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3">
-                    <p class="text-sm font-semibold text-amber-900">Cảnh báo: Đơn có sản phẩm chính dưới 24 tháng tuổi</p>
-                    <p class="text-sm text-amber-800 mt-1">Vui lòng kiểm tra kỹ trước khi gửi. Nếu tiếp tục, nhân viên chịu trách nhiệm với thao tác này.</p>
-
-                    <template x-if="Array.isArray(viettelCQT.under24Skus) && viettelCQT.under24Skus.length > 0">
-                        <div class="mt-3">
-                            <p class="text-xs font-semibold text-amber-900 uppercase tracking-wide">SKU dưới 24 tháng phát hiện:</p>
-                            <div class="mt-2 flex flex-wrap gap-2">
-                                <template x-for="sku in viettelCQT.under24Skus" :key="sku">
-                                    <span class="px-2 py-1 text-xs bg-white border border-amber-300 text-amber-900 rounded" x-text="sku"></span>
-                                </template>
-                            </div>
-                        </div>
-                    </template>
-
-                    <label class="mt-4 flex items-start gap-2 cursor-pointer">
-                        <input type="checkbox" x-model="viettelCQT.forceUnder24" class="mt-1 h-4 w-4 text-amber-600 border-amber-300 rounded">
-                        <span class="text-sm text-amber-900">Tôi xác nhận vẫn gửi hóa đơn lên cục thuế cho đơn này.</span>
-                    </label>
                 </div>
 
                 <div x-show="viettelCQT.statusMessage" class="text-sm text-red-600" x-text="viettelCQT.statusMessage"></div>
@@ -3273,10 +3252,10 @@ if (
                     <span x-show="!viettelCQT.isViewOnly">Để sau</span>
                 </button>
                 <button type="button" x-show="!viettelCQT.isViewOnly && !viettelCQT.cqtSentSuccess"
-                    x-on:click="sendViettelCQT()" :disabled="viettelCQT.isSending || (viettelCQT.hasUnder24 && !viettelCQT.forceUnder24)"
-                    :class="viettelCQT.isSending || (viettelCQT.hasUnder24 && !viettelCQT.forceUnder24) ? 'opacity-60 cursor-not-allowed' : ''"
+                    x-on:click="sendViettelCQT()" :disabled="viettelCQT.isSending"
+                    :class="viettelCQT.isSending ? 'opacity-60 cursor-not-allowed' : ''"
                     class="px-4 py-2 bg-green-600 rounded-lg text-sm font-medium text-white hover:bg-green-700">
-                    <span x-show="!viettelCQT.isSending">Xác nhận gửi cục thuế</span>
+                    <span x-show="!viettelCQT.isSending">Gửi lại cục thuế</span>
                     <span x-show="viettelCQT.isSending">Đang gửi...</span>
                 </button>
                 <a x-show="viettelCQT.cqtSentSuccess"

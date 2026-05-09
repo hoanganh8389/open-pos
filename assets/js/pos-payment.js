@@ -473,9 +473,9 @@ window.posPaymentMethods = {
         ? review.giftItems.filter(it => it.excluded).map(it => it.item_id)
         : [];
 
-      // Đóng review modal → mở CQT modal
+      // Đóng review modal → mở CQT modal và tự động gửi ngay
       this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false, excludedItemIds };
-      this.openViettelCQTModal();
+      this.openViettelCQTModal({ autoSend: true });
     } catch (error) {
       this.viettelItemReview = {
         ...this.viettelItemReview,
@@ -486,8 +486,8 @@ window.posPaymentMethods = {
     }
   },
 
-  // Mở popup xác nhận gửi CQT từ popup in hóa đơn POS.
-  openViettelCQTModal() {
+  // Mở popup theo dõi gửi CQT từ popup in hóa đơn POS.
+  openViettelCQTModal(options = {}) {
     const saleLedgerId = Number(
       this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
     );
@@ -497,6 +497,7 @@ window.posPaymentMethods = {
       return;
     }
 
+    const autoSend = !!options?.autoSend;
     const under24Skus = Array.isArray(this.lastOrderInfo?.under24_main_skus)
       ? this.lastOrderInfo.under24_main_skus
       : [];
@@ -510,7 +511,6 @@ window.posPaymentMethods = {
       saleLedgerId,
       hasUnder24: !!this.lastOrderInfo?.has_under24_main_items,
       under24Skus,
-      forceUnder24: false,
       statusMessage: '',
       latestInvoice: null,
       logs: [],
@@ -519,6 +519,17 @@ window.posPaymentMethods = {
     };
 
     this.fetchViettelCQTLogs();
+
+    // Sau khi nhân viên xác nhận ở modal review, hệ thống tự gửi luôn để giảm thao tác.
+    if (autoSend) {
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        statusMessage: "Đang tự động gửi hóa đơn lên cục thuế...",
+      };
+      setTimeout(() => {
+        this.sendViettelCQT();
+      }, 0);
+    }
   },
 
   closeViettelCQTModal() {
@@ -527,7 +538,6 @@ window.posPaymentMethods = {
       showModal: false,
       isSending: false,
       isLoadingLogs: false,
-      forceUnder24: false,
       statusMessage: "",
       showDevLogs: false,
     };
@@ -601,10 +611,8 @@ window.posPaymentMethods = {
       const formData = new FormData();
       formData.append("action", "tgs_viettel_send_from_sale");
       formData.append("sale_ledger_id", String(saleLedgerId));
-      formData.append(
-        "force_under24",
-        this.viettelCQT?.forceUnder24 ? "1" : "0",
-      );
+      // Quyết định under24 đã được xử lý ở bước review item trước đó.
+      formData.append("force_under24", "1");
       // Truyền thẳng danh sách item bị loại từ review modal (belt-and-suspenders, độc lập với DB)
       formData.append(
         "excluded_item_ids",
@@ -623,22 +631,6 @@ window.posPaymentMethods = {
 
       if (!result?.success) {
         const payload = result?.data || {};
-        if (payload?.step === "under24_warning") {
-          this.viettelCQT = {
-            ...(this.viettelCQT || {}),
-            isSending: false,
-            hasUnder24: true,
-            under24Skus: Array.isArray(payload?.under24_skus)
-              ? payload.under24_skus
-              : [],
-            statusMessage:
-              payload?.message ||
-              "Đơn có sản phẩm dưới 24 tháng, cần xác nhận trước khi gửi.",
-          };
-          this.fetchViettelCQTLogs();
-          return;
-        }
-
         throw new Error(payload?.message || "Không thể gửi hóa đơn lên cục thuế.");
       }
 
@@ -652,7 +644,6 @@ window.posPaymentMethods = {
         ...(this.viettelCQT || {}),
         isViewOnly: true,
         isSending: false,
-        forceUnder24: false,
         statusMessage: data?.message || "Đã phát hành hóa đơn và gửi CQT thành công.",
         cqtSentSuccess: true,
       };
