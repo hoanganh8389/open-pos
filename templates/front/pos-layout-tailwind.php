@@ -90,6 +90,11 @@ if (
         };
     </script>
 
+    <!-- TEMP DEBUG CACHE FIX START: remove this block after local testing -->
+    <?php $pos_debug_cache_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-debug-cache-reset.js'); ?>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-debug-cache-reset.js'); ?>?ver=<?php echo $pos_debug_cache_ver; ?>"></script>
+    <!-- TEMP DEBUG CACHE FIX END -->
+
     <!-- POS Module Scripts (load before main app) -->
     <?php $pos_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'); ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
