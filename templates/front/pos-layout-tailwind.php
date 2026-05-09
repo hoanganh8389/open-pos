@@ -702,7 +702,7 @@ if (
                                                         <div class="space-y-1">
                                                             <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
                                                                 <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1">
-                                                                    <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                    <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')" x-show="getGiftOptionStockQty(opt) != null"></span>
                                                                     <div class="flex items-center gap-1 flex-shrink-0">
                                                                         <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
                                                                         <span class="text-[11px] font-bold text-amber-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
@@ -784,7 +784,7 @@ if (
                                                                     <div class="space-y-1">
                                                                         <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
                                                                             <div class="flex items-center justify-between gap-2 rounded border border-purple-200 bg-white px-2 py-1">
-                                                                                <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                                <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')" x-show="getGiftOptionStockQty(opt) != null"></span>
                                                                                 <div class="flex items-center gap-1 flex-shrink-0">
                                                                                     <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">-</button>
                                                                                     <span class="text-[11px] font-bold text-purple-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
@@ -1468,7 +1468,7 @@ if (
                                                     <div class="space-y-1">
                                                         <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
                                                             <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1">
-                                                                <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')" x-show="getGiftOptionStockQty(opt) != null"></span>
                                                                 <div class="flex items-center gap-1 flex-shrink-0">
                                                                     <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
                                                                     <span class="text-[11px] font-bold text-amber-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
@@ -1550,7 +1550,7 @@ if (
                                                                 <div class="space-y-1">
                                                                     <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
                                                                         <div class="flex items-center justify-between gap-2 rounded border border-purple-200 bg-white px-2 py-1">
-                                                                            <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                            <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')" x-show="getGiftOptionStockQty(opt) != null"></span>
                                                                             <div class="flex items-center gap-1 flex-shrink-0">
                                                                                 <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">-</button>
                                                                                 <span class="text-[11px] font-bold text-purple-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
@@ -2092,7 +2092,7 @@ if (
                                             <div class="space-y-1">
                                                 <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
                                                     <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1">
-                                                        <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                        <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')" x-show="getGiftOptionStockQty(opt) != null"></span>
                                                         <div class="flex items-center gap-1 flex-shrink-0">
                                                             <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
                                                             <span class="text-[11px] font-bold text-amber-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>
@@ -2174,7 +2174,7 @@ if (
                                                         <div class="space-y-1">
                                                             <template x-for="(opt, idx) in gift.giftOptions" :key="idx">
                                                                 <div class="flex items-center justify-between gap-2 rounded border border-purple-200 bg-white px-2 py-1">
-                                                                    <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(opt.stock_qty != null ? '(còn ' + opt.stock_qty + ')' : '')" x-show="opt.stock_qty != null"></span>
+                                                                    <span class="text-[10px] text-gray-700 flex-1 min-w-0 truncate" x-text="opt.product_name"></span><span class="text-[10px] text-gray-400 flex-shrink-0 ml-1" x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')" x-show="getGiftOptionStockQty(opt) != null"></span>
                                                                     <div class="flex items-center gap-1 flex-shrink-0">
                                                                         <button @click="adjustGiftOptionQty(gift.promoId, idx, -1, gift.times, gift.optionCount)" :disabled="getGiftOptionQty(gift.promoId, idx) <= 0" class="w-5 h-5 flex items-center justify-center rounded border border-purple-300 text-purple-700 hover:bg-purple-100 disabled:opacity-30 text-xs">-</button>
                                                                         <span class="text-[11px] font-bold text-purple-700 w-4 text-center" x-text="getGiftOptionQty(gift.promoId, idx)"></span>

@@ -663,6 +663,301 @@ window.posPromotionMethods = {
     return Math.max(0, totalTimes - total);
   },
 
+  _normalizeGiftLookupText(value) {
+    return String(value || "").trim().toLowerCase();
+  },
+
+  _pickGiftOptionStock(source, sourceName) {
+    if (!source || typeof source !== "object") {
+      return { qty: null, source: null };
+    }
+
+    const candidates = [
+      ["stock_qty", source.stock_qty],
+      ["stockQty", source.stockQty],
+      ["qty", source.qty],
+      ["quantity", source.quantity],
+      ["remaining_qty", source.remaining_qty],
+      ["remainingQty", source.remainingQty],
+      ["max_qty", source.max_qty],
+      ["maxQty", source.maxQty],
+      ["max_quantity", source.max_quantity],
+      ["maxQuantity", source.maxQuantity],
+      ["available_qty", source.available_qty],
+      ["availableQty", source.availableQty],
+      ["available_stock", source.available_stock],
+      ["availableStock", source.availableStock],
+      ["inventory_quantity", source.inventory_quantity],
+      ["inventoryQuantity", source.inventoryQuantity],
+      ["current_stock", source.current_stock],
+      ["currentStock", source.currentStock],
+      ["local_product_quantity_no_tracking", source.local_product_quantity_no_tracking],
+      ["stock", source.stock],
+    ];
+
+    for (const [field, value] of candidates) {
+      if (value === null || value === undefined || value === "") {
+        continue;
+      }
+
+      const parsed = parseInt(value, 10);
+      if (Number.isFinite(parsed) && parsed >= 0) {
+        return { qty: parsed, source: `${sourceName}.${field}` };
+      }
+    }
+
+    return { qty: null, source: null };
+  },
+
+  _getGiftOptionIdCandidates(opt) {
+    if (!opt || typeof opt !== "object") {
+      return [];
+    }
+
+    return [
+      ["product_id", opt.product_id],
+      ["productId", opt.productId],
+      ["tgs_product_id", opt.tgs_product_id],
+      ["tgsProductId", opt.tgsProductId],
+      ["free_product_id", opt.free_product_id],
+      ["freeProductId", opt.freeProductId],
+      ["gift_product_id", opt.gift_product_id],
+      ["giftProductId", opt.giftProductId],
+      ["id", opt.id],
+      ["product.id", opt.product?.id],
+      ["product.product_id", opt.product?.product_id],
+      ["product.productId", opt.product?.productId],
+      ["product.tgs_product_id", opt.product?.tgs_product_id],
+      ["product.tgsProductId", opt.product?.tgsProductId],
+    ];
+  },
+
+  _matchGiftProductById(item, productId) {
+    if (!item || typeof item !== "object" || !productId) {
+      return false;
+    }
+
+    const itemIds = [
+      item.tgsProductId,
+      item.tgs_product_id,
+      item.productId,
+      item.product_id,
+      item.id,
+    ];
+
+    for (const rawId of itemIds) {
+      const parsedId = parseInt(rawId, 10);
+      if (Number.isFinite(parsedId) && parsedId === productId) {
+        return true;
+      }
+    }
+
+    return false;
+  },
+
+  _getGiftOptionApiLookup(opt, productId) {
+    if (!opt || typeof opt !== "object") {
+      return { qty: null, source: null, matchedProductId: 0, matchedName: "" };
+    }
+
+    if (!this._giftOptionStockLookupCache) {
+      this._giftOptionStockLookupCache = {};
+    }
+    if (!this._giftOptionStockLookupPending) {
+      this._giftOptionStockLookupPending = {};
+    }
+
+    const targetName = String(opt.product_name || opt.name || "").trim();
+    const targetSku = String(opt.sku || opt.product_sku || "").trim();
+    const key = `${productId || 0}|${this._normalizeGiftLookupText(targetSku)}|${this._normalizeGiftLookupText(targetName)}`;
+
+    if (this._giftOptionStockLookupCache[key]) {
+      return this._giftOptionStockLookupCache[key];
+    }
+
+    if (this._giftOptionStockLookupPending[key]) {
+      return { qty: null, source: null, matchedProductId: 0, matchedName: "" };
+    }
+
+    const query = targetName || targetSku;
+    if (query.length < 2) {
+      return { qty: null, source: null, matchedProductId: 0, matchedName: "" };
+    }
+
+    this._giftOptionStockLookupPending[key] = true;
+
+    (async () => {
+      try {
+        const formData = new FormData();
+        formData.append("action", "tgs_pos_search_products");
+        formData.append("query", query);
+        formData.append(
+          "nonce",
+          window.posTailwindConfig?.tgsNonce ||
+            window.posTailwindConfig?.nonce ||
+            "",
+        );
+
+        const response = await fetch(
+          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+          {
+            method: "POST",
+            body: formData,
+          },
+        );
+        const data = await response.json();
+
+        const products = Array.isArray(data?.data?.products) ? data.data.products : [];
+
+        const targetNameNorm = this._normalizeGiftLookupText(targetName);
+        const targetSkuNorm = this._normalizeGiftLookupText(targetSku);
+
+        const pickByMatch = () => {
+          if (!products.length) {
+            return null;
+          }
+
+          if (productId > 0) {
+            const byId = products.find((item) => this._matchGiftProductById(item, productId));
+            if (byId) {
+              return byId;
+            }
+          }
+
+          if (targetSkuNorm) {
+            const bySku = products.find(
+              (item) => this._normalizeGiftLookupText(item?.sku) === targetSkuNorm,
+            );
+            if (bySku) {
+              return bySku;
+            }
+          }
+
+          if (targetNameNorm) {
+            const byExactName = products.find(
+              (item) =>
+                this._normalizeGiftLookupText(item?.name || item?.product_name) === targetNameNorm,
+            );
+            if (byExactName) {
+              return byExactName;
+            }
+
+            const byContains = products.find((item) => {
+              const name = this._normalizeGiftLookupText(item?.name || item?.product_name);
+              return !!name && (name.includes(targetNameNorm) || targetNameNorm.includes(name));
+            });
+            if (byContains) {
+              return byContains;
+            }
+          }
+
+          return products[0] || null;
+        };
+
+        const matchedProduct = pickByMatch();
+        const stockInfo = this._pickGiftOptionStock(matchedProduct, "search_api");
+        this._giftOptionStockLookupCache[key] = {
+          qty: stockInfo.qty,
+          source: stockInfo.source,
+          matchedProductId: parseInt(
+            matchedProduct?.tgs_product_id || matchedProduct?.tgsProductId || matchedProduct?.id || 0,
+            10,
+          ) || 0,
+          matchedName: String(matchedProduct?.name || matchedProduct?.product_name || ""),
+        };
+
+        this.availablePromotions = Array.isArray(this.availablePromotions)
+          ? [...this.availablePromotions]
+          : [];
+      } catch (error) {
+        this._giftOptionStockLookupCache[key] = {
+          qty: null,
+          source: null,
+          matchedProductId: 0,
+          matchedName: "",
+        };
+      } finally {
+        this._giftOptionStockLookupPending[key] = false;
+      }
+    })();
+
+    return { qty: null, source: null, matchedProductId: 0, matchedName: "" };
+  },
+
+  getGiftOptionStockResolved(opt) {
+    if (!opt || typeof opt !== "object") {
+      return {
+        finalQty: null,
+        source: null,
+        productId: 0,
+        optionQty: null,
+        searchQty: null,
+        categoryQty: null,
+        apiQty: null,
+      };
+    }
+
+    const optionInfo = this._pickGiftOptionStock(opt, "option");
+    const idPairs = this._getGiftOptionIdCandidates(opt);
+    const idCandidates = idPairs.map((entry) => entry[1]);
+    let productId = 0;
+    for (const idValue of idCandidates) {
+      const parsedId = parseInt(idValue, 10);
+      if (Number.isFinite(parsedId) && parsedId > 0) {
+        productId = parsedId;
+        break;
+      }
+    }
+
+    let searchInfo = { qty: null, source: null };
+    let categoryInfo = { qty: null, source: null };
+    let apiInfo = { qty: null, source: null, matchedProductId: 0, matchedName: "" };
+
+    if (productId > 0) {
+      const fromSearch = (this.searchResults || []).find((item) => this._matchGiftProductById(item, productId));
+      const fromCategory = (this.categoryProducts || []).find((item) => this._matchGiftProductById(item, productId));
+      const fromQuick = (this.productQuickResults || []).find((item) => this._matchGiftProductById(item, productId));
+      const fromCart = ((this.getCurrentTab?.()?.cart) || []).find((item) => this._matchGiftProductById(item, productId));
+
+      searchInfo = this._pickGiftOptionStock(
+        fromSearch || fromQuick || fromCart,
+        fromSearch ? "search" : (fromQuick ? "quick" : (fromCart ? "cart" : "search")),
+      );
+      categoryInfo = this._pickGiftOptionStock(fromCategory, "category");
+    }
+
+    apiInfo = this._getGiftOptionApiLookup(opt, productId);
+
+    const fallbackInfo =
+      searchInfo.qty !== null
+        ? searchInfo
+        : (categoryInfo.qty !== null ? categoryInfo : apiInfo);
+    let finalQty = optionInfo.qty;
+    let source = optionInfo.source;
+
+    if (optionInfo.qty === 0 && fallbackInfo.qty !== null && fallbackInfo.qty > 0) {
+      finalQty = fallbackInfo.qty;
+      source = `${fallbackInfo.source} (override option=0)`;
+    } else if (optionInfo.qty === null && fallbackInfo.qty !== null) {
+      finalQty = fallbackInfo.qty;
+      source = fallbackInfo.source;
+    }
+
+    return {
+      finalQty,
+      source,
+      productId,
+      optionQty: optionInfo.qty,
+      searchQty: searchInfo.qty,
+      categoryQty: categoryInfo.qty,
+      apiQty: apiInfo.qty,
+    };
+  },
+
+  getGiftOptionStockQty(opt) {
+    return this.getGiftOptionStockResolved(opt).finalQty;
+  },
+
   /** Reset qty của 1 option cụ thể về 0, trả lại vào pool chưa chọn */
   resetGiftOptionQty(promoId, optionIndex) {
     if (!this.giftOptionQtys || !this.giftOptionQtys[promoId]) return;
@@ -1059,7 +1354,19 @@ window.posPromotionMethods = {
         finalGifts.push(gift);
       }
     }
-    return finalGifts;
+    return finalGifts.map((gift) => ({
+      ...gift,
+      quantity: this.getGiftRequiredQty(gift),
+    }));
+  },
+
+  getGiftRequiredQty(gift) {
+    const rawQty =
+      gift?.quantity ??
+      gift?.gift_quantity ??
+      gift?.qty;
+    const parsedQty = parseInt(rawQty, 10);
+    return Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
   },
 
   getPromotionDetailItems() {
@@ -1075,7 +1382,7 @@ window.posPromotionMethods = {
 
   getTotalGiftQuantity() {
     return this.getGiftProducts().reduce(
-      (total, gift) => total + (parseInt(gift.quantity, 10) || 0),
+      (total, gift) => total + this.getGiftRequiredQty(gift),
       0,
     );
   },
@@ -1098,11 +1405,16 @@ window.posPromotionMethods = {
       return true;
     }
 
-    if (!this.checkIfGiftHasTracking(gift)) {
+    const isTrackingGift =
+      gift?.isTracking === true ||
+      gift?.isTracking === 1 ||
+      gift?.isTracking === "1";
+
+    if (!isTrackingGift) {
       return false;
     }
 
-    return this.getGiftProductLots(gift).length < (parseInt(gift.quantity, 10) || 0);
+    return this.getGiftProductLots(gift).length < this.getGiftRequiredQty(gift);
   },
 
   getIncompleteGiftLots() {

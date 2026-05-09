@@ -21,12 +21,18 @@ window.posPaymentMethods = {
     const total = this.getTotalWithTax();
     if (tab.cart.length === 0 || total <= 0) return false;
 
-    // Kiểm tra quà tặng tracking
+    // Kiểm tra quà tặng tracking bằng trạng thái đã chuẩn hóa trong gift object,
+    // tránh suy luận lại từ cart/search có thể gây false disable.
     const gifts = this.getGiftProducts();
     for (const gift of gifts) {
-      if (this.checkIfGiftHasTracking(gift)) {
+      const isTrackingGift =
+        gift?.isTracking === true ||
+        gift?.isTracking === 1 ||
+        gift?.isTracking === "1";
+      if (isTrackingGift) {
         const selectedLots = this.getGiftProductLots(gift);
-        if (selectedLots.length < gift.quantity) {
+        const requiredQty = parseInt(gift?.quantity, 10) || 0;
+        if (selectedLots.length < requiredQty) {
           return false;
         }
       }
