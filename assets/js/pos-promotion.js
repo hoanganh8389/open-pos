@@ -1073,6 +1073,7 @@ window.posPromotionMethods = {
           isGift: true,
           isTracking: isTracking,
           hasChildrenHsd: !isTracking && (result.has_children_hsd === true),
+          hsdFilter: result.hsd_filter || null,
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -1104,6 +1105,7 @@ window.posPromotionMethods = {
             isGift: true,
             isTracking: isTracking,
             hasChildrenHsd: !isTracking && (opt.has_children_hsd === true),
+            hsdFilter: opt.hsd_filter || null,
             price: 0,
             lotDetails: isTracking ? getGiftLotDetails(optPromoId, productId) : [],
             // For UI — allow decrement
@@ -1155,6 +1157,7 @@ window.posPromotionMethods = {
               isGift: true,
               isTracking: isTracking,
               hasChildrenHsd: !isTracking && (eg.has_children_hsd === true),
+              hsdFilter: eg.hsd_filter || null,
               price: 0,
               lotDetails: isTracking ? getGiftLotDetails(egPromoId, productId) : [],
             });
@@ -1183,6 +1186,7 @@ window.posPromotionMethods = {
                 isGift: true,
                 isTracking: isTracking,
                 hasChildrenHsd: !isTracking && (opt.has_children_hsd === true),
+                hsdFilter: opt.hsd_filter || null,
                 price: 0,
                 lotDetails: isTracking ? getGiftLotDetails(subOptPromoId, productId) : [],
                 parentPromoId: egPromoId,
@@ -1237,6 +1241,7 @@ window.posPromotionMethods = {
           isGift: true,
           isTracking: isTracking,
           hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
+          hsdFilter: result.gift_hsd_filter || null,
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -1264,6 +1269,7 @@ window.posPromotionMethods = {
           isGift: true,
           isTracking: isTracking,
           hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
+          hsdFilter: result.gift_hsd_filter || null,
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -1295,6 +1301,7 @@ window.posPromotionMethods = {
           isGift: true,
           isTracking: isTracking,
           hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
+          hsdFilter: result.gift_hsd_filter || null,
           price: 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],
         });
@@ -1326,6 +1333,7 @@ window.posPromotionMethods = {
           isGift: true,
           isTracking: isTracking,
           hasChildrenHsd: !isTracking && (result.gift_has_children_hsd === true),
+          hsdFilter: result.gift_hsd_filter || null,
           price: 0,
           pointsUsed: result.points_used || 0,
           lotDetails: isTracking ? getGiftLotDetails(promo.id, productId) : [],

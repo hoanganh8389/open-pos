@@ -5,6 +5,64 @@
 
 // Export methods to be mixed into main Alpine component
 window.posGiftLotMethods = {
+
+    normalizeGiftHsdFilter(filter) {
+        if (!filter || typeof filter !== 'object') return null;
+        const mode = String(filter.mode || '').trim();
+        const year = parseInt(filter.year, 10);
+        if (!year || year < 1900 || year > 2100) return null;
+        if (mode === 'year') {
+            return { mode: 'year', year };
+        }
+        if (mode === 'month_year') {
+            const month = parseInt(filter.month, 10);
+            if (!month || month < 1 || month > 12) return null;
+            return { mode: 'month_year', year, month };
+        }
+        return null;
+    },
+
+    parseGiftDateParts(rawDate) {
+        const raw = String(rawDate || '').trim();
+        if (!raw) return null;
+
+        let match = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+        if (match) {
+            return {
+                year: parseInt(match[1], 10),
+                month: parseInt(match[2], 10),
+            };
+        }
+
+        match = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (match) {
+            return {
+                year: parseInt(match[3], 10),
+                month: parseInt(match[2], 10),
+            };
+        }
+
+        const dateObj = new Date(raw);
+        if (!Number.isNaN(dateObj.getTime())) {
+            return {
+                year: dateObj.getFullYear(),
+                month: dateObj.getMonth() + 1,
+            };
+        }
+
+        return null;
+    },
+
+    doesGiftDateMatchFilter(rawDate, filter) {
+        const normalizedFilter = this.normalizeGiftHsdFilter(filter);
+        if (!normalizedFilter) return true;
+        const parts = this.parseGiftDateParts(rawDate);
+        if (!parts) return false;
+        if (normalizedFilter.mode === 'year') {
+            return parts.year === normalizedFilter.year;
+        }
+        return parts.year === normalizedFilter.year && parts.month === normalizedFilter.month;
+    },
     
     /**
      * Check if a gift product has tracking enabled (SYNC function for x-if)
@@ -108,7 +166,9 @@ window.posGiftLotMethods = {
             
             const data = await response.json();            
             if (data && data.success && data.data) {
-                this.giftAvailableLots = data.data.lots || [];
+                const lots = Array.isArray(data.data.lots) ? data.data.lots : [];
+                const filter = this.selectedGiftForLotSelection?.hsdFilter || null;
+                this.giftAvailableLots = lots.filter((lot) => this.doesGiftDateMatchFilter(lot?.exp_date, filter));
                 return true;
             } else {
                 this.giftAvailableLots = [];
@@ -272,7 +332,9 @@ window.posGiftLotMethods = {
 
             const data = await response.json();
             if (data && data.success && data.data?.children) {
-                this.giftHsdChildren = data.data.children;
+                const children = Array.isArray(data.data.children) ? data.data.children : [];
+                const filter = this.selectedGiftForHsd?.hsdFilter || null;
+                this.giftHsdChildren = children.filter((child) => this.doesGiftDateMatchFilter(child?.hsd, filter));
                 // Initialize quantities to 0
                 for (const child of this.giftHsdChildren) {
                     if (!(child.id in this.giftHsdChildQuantities)) {
