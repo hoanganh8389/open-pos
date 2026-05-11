@@ -114,7 +114,9 @@ class TGS_POS_Ajax_Order
         // Bỏ chặn cứng; do_action_ref_array() an toàn ngay cả khi chưa có hook
 
         // Chuẩn bị payload cho TGS hook
-        $sale_code = !empty($receipt_no) ? $receipt_no : 'POS-' . date('YmdHis') . '-' . rand(1000, 9999);
+        $receipt_no_normalized = strtoupper(trim((string) $receipt_no));
+        $is_receipt_sale_code = (bool) preg_match('/^HD\d+_[A-Z0-9]+$/', $receipt_no_normalized);
+        $sale_code = $is_receipt_sale_code ? $receipt_no_normalized : self::generate_sale_code();
 
         // Lấy thông tin khách hàng từ TGS (ưu tiên) hoặc từ form gửi lên
         $person_table = $wpdb->prefix . 'local_ledger_person';
@@ -607,6 +609,30 @@ class TGS_POS_Ajax_Order
         ]));
 
         return $response_data;
+    }
+
+    /**
+     * Tạo mã bán hàng fallback theo chuẩn mới HD{blog_id}_{alnum-ngan}.
+     * Nếu plugin shop đã load helper thì dùng helper để đồng bộ tuyệt đối.
+     *
+     * @return string
+     */
+    private static function generate_sale_code()
+    {
+        if (function_exists('tgs_shop_generate_sale_invoice_code')) {
+            return tgs_shop_generate_sale_invoice_code();
+        }
+
+        $blog_id = get_current_blog_id();
+        $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $suffix = '';
+        $max = strlen($chars) - 1;
+
+        for ($i = 0; $i < 5; $i++) {
+            $suffix .= $chars[random_int(0, $max)];
+        }
+
+        return 'HD' . $blog_id . '_' . $suffix;
     }
 
 
