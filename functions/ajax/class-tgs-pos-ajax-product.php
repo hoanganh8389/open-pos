@@ -99,12 +99,17 @@ class TGS_POS_Ajax_Product
                 ON (psku.local_product_name_id IS NULL)
                AND l.local_product_name_id = pid.local_product_name_id
                AND pid.is_deleted = 0
-             WHERE (l.global_product_lot_barcode = %s OR l.global_product_lot_barcode = %s)
+                         WHERE (
+                                        l.global_product_lot_barcode = %s
+                                        OR l.global_product_lot_barcode = %s
+                                        OR l.lot_code = %s
+                                    )
              AND l.to_blog_id = %d
              AND l.is_deleted = 0
              LIMIT 1",
             $barcode,
             $barcode_with_prefix,
+            $barcode,
             $blog_id
         ));
 

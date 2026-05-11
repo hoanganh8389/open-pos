@@ -151,7 +151,7 @@ function initPosApp() {
     couponError: "",
     isCheckingPromotions: false,
     isApplyingCoupon: false,
-    showPromotionDetails: false,
+    showPromotionDetails: true,
 
     // Rewards / Points
     showRewardsModal: false,

@@ -18,8 +18,8 @@ window.posPaymentMethods = {
 
   canSubmit() {
     const tab = this.getCurrentTab();
-    const total = this.getTotalWithTax();
-    if (tab.cart.length === 0 || total <= 0) return false;
+    const subtotal = this.getTotalPrice();
+    if (tab.cart.length === 0 || subtotal <= 0) return false;
 
     // Kiểm tra quà tặng tracking bằng trạng thái đã chuẩn hóa trong gift object,
     // tránh suy luận lại từ cart/search có thể gây false disable.

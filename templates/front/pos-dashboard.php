@@ -34,47 +34,55 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6 space-y-4">
-        <div class="flex flex-wrap gap-2" id="dashboard-presets">
-            <button type="button" data-preset="today" class="dashboard-preset">Hôm nay</button>
-            <button type="button" data-preset="yesterday" class="dashboard-preset">Hôm qua</button>
-            <button type="button" data-preset="7days" class="dashboard-preset">7 ngày</button>
-            <button type="button" data-preset="month" class="dashboard-preset">Tháng này</button>
-        </div>
+    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6 space-y-3">
+        <div class="overflow-x-auto">
+            <div class="flex items-center gap-3 min-w-max pb-1">
+                <div class="flex gap-2 shrink-0" id="dashboard-presets">
+                    <button type="button" data-preset="today" class="dashboard-preset">Hôm nay</button>
+                    <button type="button" data-preset="yesterday" class="dashboard-preset">Hôm qua</button>
+                    <button type="button" data-preset="7days" class="dashboard-preset">7 ngày</button>
+                    <button type="button" data-preset="month" class="dashboard-preset">Tháng này</button>
+                </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1fr_1fr_auto] gap-3 items-end">
-            <label class="block">
-                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Từ ngày</span>
-                <input id="dashboard-start-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
-                    class="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <label class="block">
-                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Đến ngày</span>
-                <input id="dashboard-end-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
-                    class="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <div class="flex gap-2">
+                <div class="h-8 w-px bg-gray-200 shrink-0"></div>
+
                 <button id="dashboard-apply-filter"
-                    class="flex-1 rounded-xl px-4 py-2.5 text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-500 transition-colors">
+                    class="rounded-xl px-5 py-2.5 text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-500 transition-colors whitespace-nowrap shrink-0">
                     Xem thống kê
                 </button>
+
                 <button id="dashboard-refresh"
-                    class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors">
+                    class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0">
                     Làm mới
                 </button>
+
+                <div id="dashboard-loading" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">
+                    <div class="spinner"></div>
+                    <span>Đang tải dữ liệu...</span>
+                </div>
             </div>
         </div>
 
-        <div class="flex flex-col gap-2 text-sm text-gray-500 md:flex-row md:items-center md:justify-between">
-            <p id="dashboard-range-label" class="mb-0">Đang hiển thị dữ liệu hôm nay.</p>
-            <div id="dashboard-loading" class="hidden items-center gap-2 text-sm text-gray-500">
-                <div class="spinner"></div>
-                <span>Đang tải dữ liệu...</span>
+        <div class="overflow-x-auto">
+            <div class="flex items-end gap-3 min-w-max pb-1">
+                <label class="block w-52 shrink-0">
+                    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Từ ngày</span>
+                    <input id="dashboard-start-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
+                        class="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                </label>
+
+                <label class="block w-52 shrink-0">
+                    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Đến ngày</span>
+                    <input id="dashboard-end-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
+                        class="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                </label>
+
+                <p id="dashboard-range-label" class="mb-2 text-sm text-gray-500 whitespace-nowrap">Đang hiển thị dữ liệu hôm nay.</p>
             </div>
         </div>
     </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-4">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Doanh thu</span>
             <strong id="dashboard-total-revenue" class="dashboard-card__value">0đ</strong>
@@ -85,82 +93,111 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <strong id="dashboard-total-orders" class="dashboard-card__value">0</strong>
             <span class="dashboard-card__hint">Tổng số đơn POS</span>
         </div>
-        <div class="dashboard-card">
-            <span class="dashboard-card__label">TB / đơn</span>
-            <strong id="dashboard-average-order" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Giá trị trung bình mỗi đơn</span>
-        </div>
-        <div class="dashboard-card">
-            <span class="dashboard-card__label">Tổng số món</span>
-            <strong id="dashboard-total-items" class="dashboard-card__value">0</strong>
-            <span class="dashboard-card__hint">Số món đã bán ra</span>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-4 mb-6">
-        <div class="dashboard-card dashboard-card--soft">
-            <span class="dashboard-card__label">Đơn chưa in</span>
-            <strong id="dashboard-unprinted-orders" class="dashboard-card__value">0</strong>
-        </div>
-        <div class="dashboard-card dashboard-card--soft">
-            <span class="dashboard-card__label">Đơn chờ duyệt</span>
-            <strong id="dashboard-pending-orders" class="dashboard-card__value">0</strong>
-        </div>
         <div class="dashboard-card dashboard-card--soft">
             <span class="dashboard-card__label">Đơn có khuyến mãi</span>
             <strong id="dashboard-promo-orders" class="dashboard-card__value">0</strong>
         </div>
-        <div class="dashboard-card dashboard-card--soft">
-            <span class="dashboard-card__label">Khách lẻ</span>
-            <strong id="dashboard-guest-orders" class="dashboard-card__value">0</strong>
-        </div>
-        <div class="dashboard-card dashboard-card--soft">
-            <span class="dashboard-card__label">Thành viên</span>
-            <strong id="dashboard-member-orders" class="dashboard-card__value">0</strong>
-        </div>
     </div>
 
-    <div class="grid grid-cols-1 2xl:grid-cols-[1.45fr_1fr] gap-6">
-        <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-            <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-800 mb-1">Khung giờ đông khách</h2>
-                    <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.</p>
-                </div>
-                <div class="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2">
-                    <p class="text-xs text-gray-500 mb-1">Giờ cao điểm</p>
-                    <p id="dashboard-peak-hour" class="text-sm font-semibold text-gray-800 mb-0">Chưa có dữ liệu</p>
-                </div>
+    <!-- All Sold Products Section -->
+    <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
+        <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">Tất cả sản phẩm đã bán</h2>
+                <p class="text-sm text-gray-500 mb-0">Danh sách tất cả sản phẩm đã được bán, hỗ trợ kiểm kê hàng hóa.</p>
             </div>
-            <div id="dashboard-hourly-empty" class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
-                Chưa có đơn hàng trong khoảng thời gian đã chọn.
-            </div>
-            <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
-        </section>
+            <button id="dashboard-export-products-btn" 
+                class="h-10 px-4 rounded-lg border border-amber-200 text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 whitespace-nowrap">
+                📊 Xuất Excel
+            </button>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
+                        <th class="px-3 py-3">#</th>
+                        <th class="px-3 py-3">Sản phẩm</th>
+                        <th class="px-3 py-3">Barcode</th>
+                        <th class="px-3 py-3 text-right">Tồn đầu</th>
+                        <th class="px-3 py-3 text-right">SL bán</th>
+                        <th class="px-3 py-3 text-right">Tồn cuối</th>
+                        <th class="px-3 py-3 text-right">Doanh thu</th>
+                    </tr>
+                </thead>
+                <tbody id="dashboard-all-products"></tbody>
+            </table>
+        </div>
+    </section>
 
-        <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-            <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-800 mb-1">Top sản phẩm bán chạy</h2>
-                    <p class="text-sm text-gray-500 mb-0">Xếp theo số lượng bán ra trong khoảng đã chọn.</p>
-                </div>
-                <span class="inline-flex items-center rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-600">Top 10</span>
+    <!-- Peak Hours Section -->
+    <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
+        <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
+            <div>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">Khung giờ đông khách</h2>
+                <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.</p>
             </div>
-            <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
-                    <thead>
-                        <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
-                            <th class="px-3 py-3">#</th>
-                            <th class="px-3 py-3">Sản phẩm</th>
-                            <th class="px-3 py-3">Barcode</th>
-                            <th class="px-3 py-3 text-right">SL bán</th>
-                            <th class="px-3 py-3 text-right">Doanh thu</th>
-                        </tr>
-                    </thead>
-                    <tbody id="dashboard-top-products"></tbody>
-                </table>
+            <div class="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2">
+                <p class="text-xs text-gray-500 mb-1">Giờ cao điểm</p>
+                <p id="dashboard-peak-hour" class="text-sm font-semibold text-gray-800 mb-0">Chưa có dữ liệu</p>
             </div>
-        </section>
+        </div>
+        <div id="dashboard-hourly-empty" class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
+            Chưa có đơn hàng trong khoảng thời gian đã chọn.
+        </div>
+        <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
+    </section>
+</div>
+
+<!-- Excel Export Modal -->
+<div id="dashboard-export-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
+    <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeDashboardExportModal()"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-md">
+        <div class="p-6 border-b border-gray-200">
+            <h3 class="text-lg font-semibold text-gray-900 mb-1">Chọn cột để xuất Excel</h3>
+            <p class="text-sm text-gray-500 mb-0">Chọn các cột bạn muốn xuất vào file Excel</p>
+        </div>
+
+        <div class="p-6 space-y-3 max-h-80 overflow-y-auto">
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="export-col-stt" class="dashboard-export-checkbox" checked data-col="stt">
+                <span class="text-sm text-gray-700"># (STT)</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="export-col-product" class="dashboard-export-checkbox" checked data-col="product_name">
+                <span class="text-sm text-gray-700">Sản phẩm</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="export-col-barcode" class="dashboard-export-checkbox" checked data-col="barcode_main">
+                <span class="text-sm text-gray-700">Barcode</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="export-col-beginning" class="dashboard-export-checkbox" checked data-col="beginning_inventory">
+                <span class="text-sm text-gray-700">Tồn đầu</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="export-col-qty" class="dashboard-export-checkbox" checked data-col="qty_sold">
+                <span class="text-sm text-gray-700">SL bán</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="export-col-ending" class="dashboard-export-checkbox" checked data-col="ending_inventory">
+                <span class="text-sm text-gray-700">Tồn cuối</span>
+            </label>
+            <label class="flex items-center gap-3 cursor-pointer">
+                <input type="checkbox" id="export-col-revenue" class="dashboard-export-checkbox" checked data-col="revenue">
+                <span class="text-sm text-gray-700">Doanh thu</span>
+            </label>
+        </div>
+
+        <div class="p-6 bg-gray-50 border-t border-gray-200 flex gap-3">
+            <button onclick="closeDashboardExportModal()"
+                class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
+                Hủy
+            </button>
+            <button onclick="exportDashboardProductsToExcel()"
+                class="flex-1 py-3 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600">
+                Xuất Excel
+            </button>
+        </div>
     </div>
 </div>
 
@@ -200,9 +237,9 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     .dashboard-card {
         display: flex;
         flex-direction: column;
-        gap: 0.35rem;
-        min-height: 8.75rem;
-        padding: 1rem 1.1rem;
+        gap: 0.25rem;
+        min-height: 6.5rem;
+        padding: 0.75rem 0.9rem;
         border-radius: 1.15rem;
         border: 1px solid rgba(148, 163, 184, 0.18);
         background: linear-gradient(145deg, color-mix(in srgb, var(--pos-accent) 7%, white), #ffffff 52%);
@@ -210,7 +247,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     }
 
     .dashboard-card--soft {
-        min-height: 7.5rem;
+        min-height: 6.5rem;
         background: #ffffff;
     }
 
@@ -223,14 +260,14 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     }
 
     .dashboard-card__value {
-        font-size: clamp(1.65rem, 2.8vw, 2.2rem);
+        font-size: clamp(1.4rem, 2.2vw, 1.9rem);
         line-height: 1.1;
         color: #0f172a;
     }
 
     .dashboard-card__hint {
         margin-top: auto;
-        font-size: 0.8rem;
+        font-size: 0.75rem;
         color: #64748b;
     }
 

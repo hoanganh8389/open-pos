@@ -329,10 +329,12 @@ class TGS_POS_Ajax_Order
                 : ' | Chuyển khoản thành công';
         }
 
-        // Thêm sản phẩm tặng vào danh sách products với giá = 0
+        // Thêm sản phẩm tặng vào danh sách products với giá = 0.
+        // Nếu quà hết hàng thì bỏ qua quà và vẫn cho tạo đơn bán bình thường.
         if (!empty($gift_products)) {
             foreach ($gift_products as $gift) {
                 if (!empty($gift['productId'])) {
+                    $gift_product_id = intval($gift['productId']);
                     $key = ($gift['promoId'] ?? '') . '_' . $gift['productId'];
                     $raw_lots = isset($gift_product_lots[$key]) && is_array($gift_product_lots[$key])
                         ? $gift_product_lots[$key]
@@ -348,9 +350,30 @@ class TGS_POS_Ajax_Order
                     }
 
                     $gift_qty = !empty($lot_barcodes) ? count($lot_barcodes) : intval($gift['quantity'] ?? 1);
+                    if ($gift_qty <= 0) {
+                        continue;
+                    }
+
+                    $current_stock = self::get_product_stock_for_pos_order($gift_product_id);
+                    if ($current_stock !== null) {
+                        if ($current_stock <= 0) {
+                            continue;
+                        }
+
+                        if ($gift_qty > $current_stock) {
+                            $gift_qty = $current_stock;
+                            if (!empty($lot_barcodes)) {
+                                $lot_barcodes = array_slice($lot_barcodes, 0, $gift_qty);
+                            }
+                        }
+                    }
+
+                    if ($gift_qty <= 0) {
+                        continue;
+                    }
 
                     $products_data[] = [
-                        'product_id' => $gift['productId'],
+                        'product_id' => $gift_product_id,
                         'quantity' => $gift_qty,
                         'price' => 0,
                         'tax' => 0,
@@ -826,6 +849,27 @@ class TGS_POS_Ajax_Order
         $decoded = json_decode($raw, true);
 
         return is_array($decoded) ? $decoded : [];
+    }
+
+    private static function get_product_stock_for_pos_order($product_id)
+    {
+        $product_id = intval($product_id);
+        if ($product_id <= 0) {
+            return null;
+        }
+
+        if (!class_exists('TGS_POS_Ajax_Product')) {
+            $product_ajax_file = WP_PLUGIN_DIR . '/tgs_pos/functions/ajax/class-tgs-pos-ajax-product.php';
+            if (file_exists($product_ajax_file)) {
+                require_once $product_ajax_file;
+            }
+        }
+
+        if (class_exists('TGS_POS_Ajax_Product') && method_exists('TGS_POS_Ajax_Product', 'get_current_stock')) {
+            return max(0, intval(TGS_POS_Ajax_Product::get_current_stock($product_id)));
+        }
+
+        return null;
     }
 
     private static function has_matching_payment_receipt($receipts, $candidate)
@@ -1717,17 +1761,10 @@ class TGS_POS_Ajax_Order
             $orders[] = self::format_list_order_row($row, $status_map);
         }
 
-        $pending_status = defined('TGS_LEDGER_STATUS_PENDING') ? intval(TGS_LEDGER_STATUS_PENDING) : 1;
         $summary = [
             'total_revenue' => 0,
             'total_orders' => count($orders),
-            'average_order_value' => 0,
-            'total_items' => 0,
-            'unprinted_orders' => 0,
-            'pending_orders' => 0,
             'promo_orders' => 0,
-            'guest_orders' => 0,
-            'member_orders' => 0,
         ];
 
         $hourly_breakdown = [];
@@ -1740,22 +1777,9 @@ class TGS_POS_Ajax_Order
             ];
         }
 
-        foreach ($orders as $index => $order) {
+        foreach ($orders as $order) {
             $summary['total_revenue'] += floatval($order['total'] ?? 0);
-            $summary['total_items'] += intval($order['item_count'] ?? 0);
-            $summary['unprinted_orders'] += intval($order['printed'] ?? 0) === 1 ? 0 : 1;
             $summary['promo_orders'] += intval($order['has_promotions'] ?? 0) === 1 ? 1 : 0;
-
-            if (($order['customer_type'] ?? 'guest') === 'member') {
-                $summary['member_orders']++;
-            } else {
-                $summary['guest_orders']++;
-            }
-
-            $row_status = intval($rows[$index]['local_ledger_status'] ?? -1);
-            if ($row_status === $pending_status) {
-                $summary['pending_orders']++;
-            }
 
             $timestamp = strtotime((string) ($order['created_at'] ?? ''));
             if ($timestamp !== false) {
@@ -1772,11 +1796,6 @@ class TGS_POS_Ajax_Order
                 $hourly_breakdown[$hour_key]['revenue'] += floatval($order['total'] ?? 0);
             }
         }
-
-        if ($summary['total_orders'] > 0) {
-            $summary['average_order_value'] = $summary['total_revenue'] / $summary['total_orders'];
-        }
-
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
         foreach ($hourly_breakdown as $bucket) {
             if (
@@ -1963,7 +1982,7 @@ class TGS_POS_Ajax_Order
         return $wpdb->get_results($wpdb->prepare($sql, [$type_sale, $type_sale_order, $source_pos, $start, $end]), ARRAY_A);
     }
 
-    private static function get_dashboard_top_products($start, $end)
+    private static function get_dashboard_all_sold_products($start, $end)
     {
         global $wpdb;
 
@@ -1984,7 +2003,8 @@ class TGS_POS_Ajax_Order
                     pn.local_product_name AS product_name,
                     pn.local_product_barcode_main AS barcode_main,
                     pn.local_product_price AS local_product_price,
-                    pn.local_product_price_after_tax AS local_product_price_after_tax
+                    pn.local_product_price_after_tax AS local_product_price_after_tax,
+                    pn.local_product_sku AS product_sku
                 FROM $ledger_table parent_l
                 LEFT JOIN $item_table li ON li.local_ledger_id = COALESCE(
                     (
@@ -2043,10 +2063,13 @@ class TGS_POS_Ajax_Order
             if (!isset($products[$product_key])) {
                 $products[$product_key] = [
                     'product_id' => intval($row['local_product_name_id'] ?? 0),
+                    'product_sku' => sanitize_text_field($row['product_sku'] ?? ''),
                     'product_name' => $product_name,
                     'barcode_main' => sanitize_text_field($row['barcode_main'] ?? ''),
                     'qty_sold' => 0,
                     'revenue' => 0,
+                    'beginning_inventory' => 0,
+                    'ending_inventory' => 0,
                 ];
             }
 
@@ -2054,7 +2077,51 @@ class TGS_POS_Ajax_Order
             $products[$product_key]['revenue'] += $unit_price * $qty_sold;
         }
 
+        // Get WooCommerce stock data for inventory tracking (batch lookup by SKU)
         $products = array_values($products);
+        $skus_to_lookup = [];
+        foreach ($products as $p) {
+            $sku = trim((string) ($p['product_sku'] ?? ''));
+            if ($sku !== '') {
+                $skus_to_lookup[] = $sku;
+            }
+        }
+
+        $sku_to_wp_id = [];
+        if (!empty($skus_to_lookup)) {
+            global $wpdb;
+            $placeholders = implode(',', array_fill(0, count($skus_to_lookup), '%s'));
+            $sku_rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT p.ID, pm.meta_value AS sku
+                     FROM {$wpdb->posts} p
+                     INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_sku'
+                     WHERE p.post_type IN ('product','product_variation')
+                       AND p.post_status != 'trash'
+                       AND pm.meta_value IN ($placeholders)",
+                    $skus_to_lookup
+                ),
+                ARRAY_A
+            );
+            foreach ($sku_rows as $sr) {
+                $sku_to_wp_id[trim((string) $sr['sku'])] = intval($sr['ID']);
+            }
+        }
+
+        foreach ($products as &$product) {
+            $sku = trim((string) ($product['product_sku'] ?? ''));
+            $wp_product_id = $sku !== '' ? ($sku_to_wp_id[$sku] ?? 0) : 0;
+
+            if ($wp_product_id > 0) {
+                $ending_stock = (int) get_post_meta($wp_product_id, '_stock', true);
+                $ending_stock = max(0, $ending_stock);
+                $product['ending_inventory'] = $ending_stock;
+                $product['beginning_inventory'] = $ending_stock + intval($product['qty_sold']);
+            }
+        }
+        unset($product);
+
+        // Sort by qty_sold descending
         usort($products, static function ($left, $right) {
             if (intval($left['qty_sold']) === intval($right['qty_sold'])) {
                 if (floatval($left['revenue']) === floatval($right['revenue'])) {
@@ -2067,7 +2134,14 @@ class TGS_POS_Ajax_Order
             return intval($right['qty_sold']) <=> intval($left['qty_sold']);
         });
 
-        return array_slice($products, 0, 10);
+        // Return all products (not just top 10)
+        return $products;
+    }
+
+    private static function get_dashboard_top_products($start, $end)
+    {
+        // Return all sold products (for inventory tracking purposes)
+        return self::get_dashboard_all_sold_products($start, $end);
     }
 
     private static function get_list_order_status_map()

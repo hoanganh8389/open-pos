@@ -23,17 +23,14 @@
     rangeLabel: document.getElementById("dashboard-range-label"),
     totalRevenue: document.getElementById("dashboard-total-revenue"),
     totalOrders: document.getElementById("dashboard-total-orders"),
-    averageOrder: document.getElementById("dashboard-average-order"),
-    totalItems: document.getElementById("dashboard-total-items"),
-    unprintedOrders: document.getElementById("dashboard-unprinted-orders"),
-    pendingOrders: document.getElementById("dashboard-pending-orders"),
     promoOrders: document.getElementById("dashboard-promo-orders"),
-    guestOrders: document.getElementById("dashboard-guest-orders"),
-    memberOrders: document.getElementById("dashboard-member-orders"),
     peakHour: document.getElementById("dashboard-peak-hour"),
     hourlyEmpty: document.getElementById("dashboard-hourly-empty"),
     hourlyChart: document.getElementById("dashboard-hourly-chart"),
-    topProducts: document.getElementById("dashboard-top-products"),
+    allProducts: document.getElementById("dashboard-all-products"),
+    exportProductsBtn: document.getElementById("dashboard-export-products-btn"),
+    exportModal: document.getElementById("dashboard-export-modal"),
+    exportCheckboxes: Array.from(document.querySelectorAll(".dashboard-export-checkbox")),
   };
 
   bindEvents();
@@ -64,6 +61,10 @@
     elements.refreshButton.addEventListener("click", () => {
       loadDashboard();
     });
+    
+    if (elements.exportProductsBtn) {
+      elements.exportProductsBtn.addEventListener("click", openDashboardExportModal);
+    }
   }
 
   function handleCustomDateChange() {
@@ -149,23 +150,10 @@
       summary.total_revenue || 0,
     );
     elements.totalOrders.textContent = formatNumber(summary.total_orders || 0);
-    elements.averageOrder.textContent = formatCurrency(
-      summary.average_order_value || 0,
-    );
-    elements.totalItems.textContent = formatNumber(summary.total_items || 0);
-    elements.unprintedOrders.textContent = formatNumber(
-      summary.unprinted_orders || 0,
-    );
-    elements.pendingOrders.textContent = formatNumber(
-      summary.pending_orders || 0,
-    );
     elements.promoOrders.textContent = formatNumber(summary.promo_orders || 0);
-    elements.guestOrders.textContent = formatNumber(summary.guest_orders || 0);
-    elements.memberOrders.textContent = formatNumber(
-      summary.member_orders || 0,
-    );
 
     renderHourly(hourlyBreakdown, data.peak_hour || null);
+    storeProductsForExport(topProducts);
     renderTopProducts(topProducts);
   }
 
@@ -215,16 +203,19 @@
 
   function renderTopProducts(items) {
     if (!items.length) {
-      elements.topProducts.innerHTML =
-        '<tr><td colspan="5" class="px-3 py-8 text-center text-sm text-gray-400">Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.</td></tr>';
+      elements.allProducts.innerHTML =
+        '<tr><td colspan="7" class="px-3 py-8 text-center text-sm text-gray-400">Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.</td></tr>';
       return;
     }
 
-    elements.topProducts.innerHTML = items
+    elements.allProducts.innerHTML = items
       .map((item, index) => {
         const barcode = item.barcode_main
           ? escapeHtml(item.barcode_main)
           : '<span class="text-gray-300">-</span>';
+        const beginningInv = formatNumber(item.beginning_inventory || 0);
+        const endingInv = formatNumber(item.ending_inventory || 0);
+        const qtySold = formatNumber(item.qty_sold || 0);
         return `
           <tr class="border-b border-gray-100 last:border-b-0">
             <td class="px-3 py-3 font-semibold text-gray-600">${index + 1}</td>
@@ -232,9 +223,9 @@
               <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
             </td>
             <td class="px-3 py-3 text-gray-500">${barcode}</td>
-            <td class="px-3 py-3 text-right font-semibold text-gray-700">${escapeHtml(
-              formatNumber(item.qty_sold || 0),
-            )}</td>
+            <td class="px-3 py-3 text-right font-semibold text-gray-700">${beginningInv}</td>
+            <td class="px-3 py-3 text-right font-semibold text-gray-700">${qtySold}</td>
+            <td class="px-3 py-3 text-right font-semibold text-gray-700">${endingInv}</td>
             <td class="px-3 py-3 text-right font-semibold text-cyan-600">${escapeHtml(
               formatCurrency(item.revenue || 0),
             )}</td>
@@ -371,4 +362,114 @@
       .replace(/\"/g, "&quot;")
       .replace(/'/g, "&#39;");
   }
+
+  // Store current products data for export
+  let dashboardProductsData = [];
+
+  function storeProductsForExport(items) {
+    dashboardProductsData = items || [];
+  }
+
+  // Make functions available globally for HTML onclick handlers
+  window.openDashboardExportModal = function() {
+    if (elements.exportModal) {
+      elements.exportModal.classList.remove("hidden");
+      elements.exportModal.classList.add("flex");
+    }
+  };
+
+  window.closeDashboardExportModal = function() {
+    if (elements.exportModal) {
+      elements.exportModal.classList.add("hidden");
+      elements.exportModal.classList.remove("flex");
+    }
+  };
+
+  window.exportDashboardProductsToExcel = function() {
+    const selectedColumns = [];
+    const columnLabels = {
+      "stt": "#",
+      "product_name": "Sản phẩm",
+      "barcode_main": "Barcode",
+      "beginning_inventory": "Tồn đầu",
+      "qty_sold": "SL bán",
+      "ending_inventory": "Tồn cuối",
+      "revenue": "Doanh thu",
+    };
+
+    // Get selected columns
+    elements.exportCheckboxes.forEach((checkbox) => {
+      if (checkbox.checked) {
+        selectedColumns.push(checkbox.dataset.col);
+      }
+    });
+
+    if (selectedColumns.length === 0) {
+      alert("Vui lòng chọn ít nhất một cột để xuất");
+      return;
+    }
+
+    // Prepare CSV data
+    const headers = selectedColumns.map((col) => columnLabels[col] || col);
+    const rows = [headers];
+
+    dashboardProductsData.forEach((item, index) => {
+      const row = [];
+      selectedColumns.forEach((col) => {
+        if (col === "stt") {
+          row.push(index + 1);
+        } else if (col === "product_name") {
+          row.push(item.product_name || "");
+        } else if (col === "barcode_main") {
+          row.push(item.barcode_main || "");
+        } else if (col === "beginning_inventory") {
+          row.push(item.beginning_inventory || 0);
+        } else if (col === "qty_sold") {
+          row.push(item.qty_sold || 0);
+        } else if (col === "ending_inventory") {
+          row.push(item.ending_inventory || 0);
+        } else if (col === "revenue") {
+          row.push(item.revenue || 0);
+        }
+      });
+      rows.push(row);
+    });
+
+    // Convert to CSV
+    const csv = rows
+      .map((row) =>
+        row
+          .map((cell) => {
+            const cellStr = String(cell || "");
+            if (cellStr.includes(",") || cellStr.includes('"') || cellStr.includes("\n")) {
+              return `"${cellStr.replace(/"/g, '""')}"`;
+            }
+            return cellStr;
+          })
+          .join(","),
+      )
+      .join("\n");
+
+    // Add UTF-8 BOM for proper Vietnamese character handling in Excel
+    const bom = "\uFEFF";
+    const csvWithBom = bom + csv;
+
+    // Create download link
+    const blob = new Blob([csvWithBom], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    const url = URL.createObjectURL(blob);
+
+    const now = new Date();
+    const dateStr = `${String(now.getDate()).padStart(2, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${now.getFullYear()}`;
+    link.setAttribute("href", url);
+    link.setAttribute("download", `san-pham-da-ban-${dateStr}.csv`);
+    link.style.visibility = "hidden";
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    // Close modal
+    window.closeDashboardExportModal();
+  };
 })();

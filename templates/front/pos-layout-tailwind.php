@@ -2250,7 +2250,7 @@ if (
                 <div x-show="isCheckingPromotions" class="cart-content-section-inner p-2 mb-2">
                     <div class="flex items-center gap-2 text-gray-500 text-xs">
                         <div class="spinner"></div>
-                        <span>Đang kiỒm tra khuyến mãi...</span>
+                        <span>Đang kiểm tra khuyến mãi...</span>
                     </div>
                 </div>
 

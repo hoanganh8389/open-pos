@@ -185,7 +185,15 @@ window.posBarcodeMethods = {
       // Nhập thủ công: tìm kiếm like ngay (không cần qua barcode lookup)
       if (isManual) {
         if (trimmedKeyword.length >= 1) {
-          this.searchProducts();
+          // Với chuỗi dạng mã định danh, ưu tiên lookup lot để không bỏ sót dữ liệu global_product_lots.
+          if (
+            trimmedKeyword.length >= 4 &&
+            this.isLikelyProductCode(trimmedKeyword)
+          ) {
+            this.processBarcodeInput(trimmedKeyword);
+          } else {
+            this.searchProducts();
+          }
         } else {
           this.searchResults = [];
         }
