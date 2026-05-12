@@ -166,29 +166,29 @@ class TGS_POS_Ajax_Order
         }
 
         // STEP 1: Create WooCommerce order if using WC gateway
-        $is_woo_gateway = !empty($payment_plan['online_gateway_id']);
-        $wc_order_id = 0;
-        $qr_data = [];
+                    $ledger_table = $wpdb->prefix . 'local_ledger';
+                    $item_table = $wpdb->prefix . 'local_ledger_item';
+                    $product_table = $wpdb->prefix . 'local_product_name';
+                    $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
+                    $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+                    $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+                    $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
-        if ($is_woo_gateway && !function_exists('WC')) {
-            wp_send_json_error(['message' => 'WooCommerce chưa sẵn sàng để tạo mã QR thanh toán']);
-        }
-
-        if ($is_woo_gateway && function_exists('WC')) {
-            $wc_order_id = self::create_woocommerce_order([
-                'items' => $items,
-                'products_data' => $products_data,
-                'total' => $total,
-                'payment_method' => $payment_plan['online_gateway_id'],
-                'customer_name' => $customer_name,
-                'customer_phone' => $customer_phone,
-                'customer_email' => $customer_email,
-                'customer_address' => $customer_address,
-                'receipt_no' => $receipt_no,
-            ]);
-
-            if (is_wp_error($wc_order_id)) {
-                wp_send_json_error(['message' => 'Lỗi tạo WC order: ' . $wc_order_id->get_error_message()]);
+                    $sql = "SELECT
+                            parent_l.local_ledger_id AS order_id,
+                            li.local_product_name_id,
+                            li.local_ledger_item_meta,
+                            li.local_ledger_item_note,
+                            li.price AS item_price_snapshot,
+                            li.local_ledger_item_price_after_discount AS item_price_after_discount,
+                            li.local_ledger_item_tax_amount AS item_tax_amount,
+                            $item_qty_expression AS item_qty,
+                            pn.local_product_name AS product_name,
+                            pn.local_product_barcode_main AS barcode_main,
+                            pn.local_product_price AS local_product_price,
+                            pn.local_product_price_after_tax AS local_product_price_after_tax,
+                            pn.local_product_sku AS product_sku,
+                            pn.local_product_id AS wp_product_id
             }
 
             // Get QR code from TTCK gateway
@@ -2020,21 +2020,28 @@ class TGS_POS_Ajax_Order
         $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
-        $sql = "SELECT
-                    parent_l.local_ledger_id AS order_id,
-                    li.local_product_name_id,
-                    li.local_ledger_item_meta,
-                    li.local_ledger_item_note,
-                    li.price AS item_price_snapshot,
-                    li.local_ledger_item_price_after_discount AS item_price_after_discount,
-                    li.local_ledger_item_tax_amount AS item_tax_amount,
-                    $item_qty_expression AS item_qty,
-                    pn.local_product_name AS product_name,
-                    pn.local_product_barcode_main AS barcode_main,
-                    pn.local_product_price AS local_product_price,
-                    pn.local_product_price_after_tax AS local_product_price_after_tax,
-                    pn.local_product_sku AS product_sku,
-                    pn.local_product_id AS wp_product_id
+            // Safely check if local_product_id column exists (it links to WC product ID for stock lookup)
+            $has_wp_product_id_col = (bool) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'local_product_id'",
+                $product_table
+            ));
+            $wp_product_id_select = $has_wp_product_id_col ? 'pn.local_product_id AS wp_product_id' : 'NULL AS wp_product_id';
+
+            $sql = "SELECT
+                        parent_l.local_ledger_id AS order_id,
+                        li.local_product_name_id,
+                        li.local_ledger_item_meta,
+                        li.local_ledger_item_note,
+                        li.price AS item_price_snapshot,
+                        li.local_ledger_item_price_after_discount AS item_price_after_discount,
+                        li.local_ledger_item_tax_amount AS item_tax_amount,
+                        $item_qty_expression AS item_qty,
+                        pn.local_product_name AS product_name,
+                        pn.local_product_barcode_main AS barcode_main,
+                        pn.local_product_price AS local_product_price,
+                        pn.local_product_price_after_tax AS local_product_price_after_tax,
+                        pn.local_product_sku AS product_sku,
+                        $wp_product_id_select
                 FROM $ledger_table parent_l
                 LEFT JOIN $item_table li ON li.local_ledger_id = COALESCE(
                     (
