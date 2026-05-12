@@ -204,7 +204,7 @@
   function renderTopProducts(items) {
     if (!items.length) {
       elements.allProducts.innerHTML =
-        '<tr><td colspan="7" class="px-3 py-8 text-center text-sm text-gray-400">Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.</td></tr>';
+        '<tr><td colspan="6" class="px-3 py-8 text-center text-sm text-gray-400">Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.</td></tr>';
       return;
     }
 
@@ -226,9 +226,6 @@
             <td class="px-3 py-3 text-right font-semibold text-gray-700">${beginningInv}</td>
             <td class="px-3 py-3 text-right font-semibold text-gray-700">${qtySold}</td>
             <td class="px-3 py-3 text-right font-semibold text-gray-700">${endingInv}</td>
-            <td class="px-3 py-3 text-right font-semibold text-cyan-600">${escapeHtml(
-              formatCurrency(item.revenue || 0),
-            )}</td>
           </tr>
         `;
       })
@@ -393,7 +390,6 @@
       "beginning_inventory": "Tồn đầu",
       "qty_sold": "SL bán",
       "ending_inventory": "Tồn cuối",
-      "revenue": "Doanh thu",
     };
 
     // Get selected columns
@@ -427,8 +423,6 @@
           row.push(item.qty_sold || 0);
         } else if (col === "ending_inventory") {
           row.push(item.ending_inventory || 0);
-        } else if (col === "revenue") {
-          row.push(item.revenue || 0);
         }
       });
       rows.push(row);

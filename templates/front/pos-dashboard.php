@@ -121,7 +121,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                         <th class="px-3 py-3 text-right">Tồn đầu</th>
                         <th class="px-3 py-3 text-right">SL bán</th>
                         <th class="px-3 py-3 text-right">Tồn cuối</th>
-                        <th class="px-3 py-3 text-right">Doanh thu</th>
                     </tr>
                 </thead>
                 <tbody id="dashboard-all-products"></tbody>
@@ -182,10 +181,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <input type="checkbox" id="export-col-ending" class="dashboard-export-checkbox" checked data-col="ending_inventory">
                 <span class="text-sm text-gray-700">Tồn cuối</span>
             </label>
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="export-col-revenue" class="dashboard-export-checkbox" checked data-col="revenue">
-                <span class="text-sm text-gray-700">Doanh thu</span>
-            </label>
+
         </div>
 
         <div class="p-6 bg-gray-50 border-t border-gray-200 flex gap-3">
