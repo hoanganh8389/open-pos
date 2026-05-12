@@ -9,7 +9,7 @@ window.posPromotionMethods = {
       totalDiscount: 0,
       couponCode: "",
       couponError: "",
-``      showPromotionDetails: true,
+      showPromotionDetails: true,
       giftProductLots: {},
       giftOptionChoices: {},
       giftOptionQtys: {},

@@ -370,22 +370,21 @@
     dashboardProductsData = items || [];
   }
 
-  // Make functions available globally for HTML onclick handlers
-  window.openDashboardExportModal = function() {
+  function openDashboardExportModal() {
     if (elements.exportModal) {
       elements.exportModal.classList.remove("hidden");
       elements.exportModal.classList.add("flex");
     }
-  };
+  }
 
-  window.closeDashboardExportModal = function() {
+  function closeDashboardExportModal() {
     if (elements.exportModal) {
       elements.exportModal.classList.add("hidden");
       elements.exportModal.classList.remove("flex");
     }
-  };
+  }
 
-  window.exportDashboardProductsToExcel = function() {
+  function exportDashboardProductsToExcel() {
     const selectedColumns = [];
     const columnLabels = {
       "stt": "#",
@@ -470,6 +469,11 @@
     document.body.removeChild(link);
 
     // Close modal
-    window.closeDashboardExportModal();
-  };
+    closeDashboardExportModal();
+  }
+
+  // Make functions available globally for HTML onclick handlers
+  window.openDashboardExportModal = openDashboardExportModal;
+  window.closeDashboardExportModal = closeDashboardExportModal;
+  window.exportDashboardProductsToExcel = exportDashboardProductsToExcel;
 })();
