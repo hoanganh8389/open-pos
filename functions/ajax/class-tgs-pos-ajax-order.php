@@ -2110,29 +2110,41 @@ class TGS_POS_Ajax_Order
                 continue;
             }
 
-            // Priority: use actual transaction price (item_price_after_discount or item_price_snapshot)
-            // NOT list price from product table which may be pre-tax
-            $unit_price = floatval($row['item_price_after_discount'] ?? 0);
-            if ($unit_price <= 0) {
-                // Fallback: use item snapshot price (actual price at transaction time)
-                $unit_price = floatval($row['item_price_snapshot'] ?? 0);
-            }
-            if ($unit_price <= 0) {
-                // Last resort: try metadata
+            // Determine if this row has a valid JOIN to local_product_name
+            $has_product_join = trim((string) ($row['product_name'] ?? '')) !== '';
+
+            if ($has_product_join) {
+                // Product found in local_product_name: use after-tax list price
+                $unit_price = floatval($row['local_product_price_after_tax'] ?? 0);
+                if ($unit_price <= 0) {
+                    $unit_price = floatval($row['local_product_price'] ?? 0);
+                }
+                if ($unit_price <= 0) {
+                    $unit_price = floatval($row['item_price_after_discount'] ?? 0);
+                }
+                if ($unit_price <= 0) {
+                    $unit_price = floatval($row['item_price_snapshot'] ?? 0);
+                }
+            } else {
+                // No product JOIN (product deleted or id mismatch): get price from metadata or item columns
+                $unit_price = 0;
                 if (!empty($item_meta) && is_array($item_meta)) {
                     $unit_price = floatval(
-                        $item_meta['unit_price_effective']
+                        $item_meta['unit_price_after_tax']
+                        ?? $item_meta['price_after_tax']
+                        ?? $item_meta['unit_price_effective']
                         ?? $item_meta['unit_price_input_raw']
                         ?? $item_meta['price']
                         ?? 0
                     );
                 }
-            }
-            if ($unit_price <= 0) {
-                // If still no price, calculate from item price + tax
-                $price_snapshot = floatval($row['item_price_snapshot'] ?? 0);
-                $tax_amount = floatval($row['item_tax_amount'] ?? 0);
-                if ($price_snapshot > 0 || $tax_amount > 0) {
+                if ($unit_price <= 0) {
+                    $unit_price = floatval($row['item_price_after_discount'] ?? 0);
+                }
+                if ($unit_price <= 0) {
+                    // Calculate from snapshot + tax
+                    $price_snapshot = floatval($row['item_price_snapshot'] ?? 0);
+                    $tax_amount = floatval($row['item_tax_amount'] ?? 0);
                     $unit_price = $price_snapshot + $tax_amount;
                 }
             }
