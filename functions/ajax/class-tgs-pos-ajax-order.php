@@ -2033,7 +2033,8 @@ class TGS_POS_Ajax_Order
                     pn.local_product_barcode_main AS barcode_main,
                     pn.local_product_price AS local_product_price,
                     pn.local_product_price_after_tax AS local_product_price_after_tax,
-                    pn.local_product_sku AS product_sku
+                    pn.local_product_sku AS product_sku,
+                    pn.local_product_id AS wp_product_id
                 FROM $ledger_table parent_l
                 LEFT JOIN $item_table li ON li.local_ledger_id = COALESCE(
                     (
@@ -2152,6 +2153,7 @@ class TGS_POS_Ajax_Order
             if (!isset($products[$product_key])) {
                 $products[$product_key] = [
                     'product_id' => intval($row['local_product_name_id'] ?? 0),
+                    'wp_product_id' => intval($row['wp_product_id'] ?? 0),
                     'product_sku' => sanitize_text_field($row['product_sku'] ?? ''),
                     'product_name' => $product_name,
                     'barcode_main' => sanitize_text_field($row['barcode_main'] ?? ''),
@@ -2195,19 +2197,28 @@ class TGS_POS_Ajax_Order
         }
         unset($p);
 
-        // Get WooCommerce stock data for inventory tracking (batch lookup by SKU)
+        // Get WooCommerce stock data for inventory tracking
         $products = array_values($products);
+
+        // Collect WP product IDs directly from local_product_name.local_product_id
+        // and also collect SKUs for products where local_product_id is not set
+        $direct_wp_ids = [];
         $skus_to_lookup = [];
         foreach ($products as $p) {
-            $sku = trim((string) ($p['product_sku'] ?? ''));
-            if ($sku !== '') {
-                $skus_to_lookup[] = $sku;
+            $wp_id = intval($p['wp_product_id'] ?? 0);
+            if ($wp_id > 0) {
+                $direct_wp_ids[] = $wp_id;
+            } else {
+                $sku = trim((string) ($p['product_sku'] ?? ''));
+                if ($sku !== '') {
+                    $skus_to_lookup[] = $sku;
+                }
             }
         }
 
+        // Batch fetch _stock for all known WP IDs via SKU lookup fallback
         $sku_to_wp_id = [];
         if (!empty($skus_to_lookup)) {
-            global $wpdb;
             $placeholders = implode(',', array_fill(0, count($skus_to_lookup), '%s'));
             $sku_rows = $wpdb->get_results(
                 $wpdb->prepare(
@@ -2226,13 +2237,36 @@ class TGS_POS_Ajax_Order
             }
         }
 
-        foreach ($products as &$product) {
-            $sku = trim((string) ($product['product_sku'] ?? ''));
-            $wp_product_id = $sku !== '' ? ($sku_to_wp_id[$sku] ?? 0) : 0;
+        // Batch fetch _stock for all WP IDs at once
+        $all_wp_ids = array_unique(array_merge($direct_wp_ids, array_values($sku_to_wp_id)));
+        $wp_id_to_stock = [];
+        if (!empty($all_wp_ids)) {
+            $id_placeholders = implode(',', array_fill(0, count($all_wp_ids), '%d'));
+            $stock_rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT post_id, meta_value AS stock
+                     FROM {$wpdb->postmeta}
+                     WHERE meta_key = '_stock'
+                       AND post_id IN ($id_placeholders)",
+                    $all_wp_ids
+                ),
+                ARRAY_A
+            );
+            foreach ($stock_rows as $sr) {
+                $wp_id_to_stock[intval($sr['post_id'])] = max(0, intval($sr['stock']));
+            }
+        }
 
-            if ($wp_product_id > 0) {
-                $ending_stock = (int) get_post_meta($wp_product_id, '_stock', true);
-                $ending_stock = max(0, $ending_stock);
+        foreach ($products as &$product) {
+            // Prefer direct WP product ID from local_product_name table
+            $wp_product_id = intval($product['wp_product_id'] ?? 0);
+            if ($wp_product_id <= 0) {
+                $sku = trim((string) ($product['product_sku'] ?? ''));
+                $wp_product_id = $sku !== '' ? ($sku_to_wp_id[$sku] ?? 0) : 0;
+            }
+
+            if ($wp_product_id > 0 && isset($wp_id_to_stock[$wp_product_id])) {
+                $ending_stock = $wp_id_to_stock[$wp_product_id];
                 $product['ending_inventory'] = $ending_stock;
                 $product['beginning_inventory'] = $ending_stock + intval($product['qty_sold']);
             }
