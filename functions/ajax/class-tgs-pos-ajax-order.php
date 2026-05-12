@@ -2026,6 +2026,45 @@ class TGS_POS_Ajax_Order
                 $product_table
             ));
             $wp_product_id_select = $has_wp_product_id_col ? 'pn.local_product_id AS wp_product_id' : 'NULL AS wp_product_id';
+            $has_local_stock_col = (bool) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'local_product_quantity_no_tracking'",
+                $product_table
+            ));
+            $local_stock_select = $has_local_stock_col ? 'pn.local_product_quantity_no_tracking AS local_product_quantity_no_tracking' : '0 AS local_product_quantity_no_tracking';
+            $has_parent_sku_col = (bool) $wpdb->get_var($wpdb->prepare(
+                "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'local_product_parent_sku'",
+                $product_table
+            ));
+
+            if ($has_parent_sku_col) {
+                $group_product_select = "
+                        COALESCE(parent_pn.local_product_name_id, pn.local_product_name_id) AS group_product_id,
+                        COALESCE(parent_pn.local_product_name, pn.local_product_name) AS group_product_name,
+                        COALESCE(parent_pn.local_product_barcode_main, pn.local_product_barcode_main) AS group_barcode_main,
+                        COALESCE(parent_pn.local_product_sku, pn.local_product_sku) AS group_product_sku,";
+                $group_wp_product_id_select = $has_wp_product_id_col
+                    ? 'COALESCE(parent_pn.local_product_id, pn.local_product_id) AS group_wp_product_id'
+                    : 'NULL AS group_wp_product_id';
+                $group_local_stock_select = $has_local_stock_col
+                    ? 'COALESCE(parent_pn.local_product_quantity_no_tracking, pn.local_product_quantity_no_tracking) AS group_local_stock_qty'
+                    : '0 AS group_local_stock_qty';
+                $parent_join_sql = "
+                LEFT JOIN $product_table parent_pn
+                    ON pn.local_product_parent_sku IS NOT NULL
+                   AND pn.local_product_parent_sku != ''
+                   AND parent_pn.local_product_sku = pn.local_product_parent_sku
+                   AND (parent_pn.local_product_parent_sku IS NULL OR parent_pn.local_product_parent_sku = '')
+                   AND (parent_pn.is_deleted = 0 OR parent_pn.is_deleted IS NULL)";
+            } else {
+                $group_product_select = "
+                        pn.local_product_name_id AS group_product_id,
+                        pn.local_product_name AS group_product_name,
+                        pn.local_product_barcode_main AS group_barcode_main,
+                        pn.local_product_sku AS group_product_sku,";
+                $group_wp_product_id_select = $has_wp_product_id_col ? 'pn.local_product_id AS group_wp_product_id' : 'NULL AS group_wp_product_id';
+                $group_local_stock_select = $has_local_stock_col ? 'pn.local_product_quantity_no_tracking AS group_local_stock_qty' : '0 AS group_local_stock_qty';
+                $parent_join_sql = '';
+            }
 
             $sql = "SELECT
                         parent_l.local_ledger_id AS order_id,
@@ -2040,6 +2079,10 @@ class TGS_POS_Ajax_Order
                         pn.local_product_barcode_main AS barcode_main,
                         pn.local_product_price AS local_product_price,
                         pn.local_product_price_after_tax AS local_product_price_after_tax,
+                        $group_product_select
+                        $group_wp_product_id_select,
+                        $group_local_stock_select,
+                        $local_stock_select,
                         pn.local_product_sku AS product_sku,
                         $wp_product_id_select
                 FROM $ledger_table parent_l
@@ -2056,6 +2099,7 @@ class TGS_POS_Ajax_Order
                     parent_l.local_ledger_id
                 )
                 LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
+                                $parent_join_sql
                 WHERE parent_l.local_ledger_type = %d
                   AND parent_l.local_ledger_source = %d
                   AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
@@ -2098,21 +2142,24 @@ class TGS_POS_Ajax_Order
                 }
             }
 
-            // Priority: database local_product_name > item metadata > fallback ID
-            $product_name = trim((string) ($row['product_name'] ?? ''));
+            $group_product_id = intval($row['group_product_id'] ?? 0);
+            $group_product_sku = trim((string) ($row['group_product_sku'] ?? $row['product_sku'] ?? ''));
+
+            // Priority: grouped parent product name > current product name > item metadata > fallback ID
+            $product_name = trim((string) ($row['group_product_name'] ?? $row['product_name'] ?? ''));
             // If product_name from JOIN is empty, try metadata
             if ($product_name === '') {
                 $product_name = $meta_product_name;
             }
             // Last resort: use product ID
             if ($product_name === '') {
-                $product_id = intval($row['local_product_name_id'] ?? 0);
+                $product_id = $group_product_id > 0 ? $group_product_id : intval($row['local_product_name_id'] ?? 0);
                 $product_name = $product_id > 0 ? "Sản phẩm #$product_id" : 'Sản phẩm';
             }
 
-            $product_key = intval($row['local_product_name_id'] ?? 0) > 0
-                ? 'product_' . intval($row['local_product_name_id'])
-                : 'name_' . md5($product_name);
+            $product_key = $group_product_id > 0
+                ? 'product_' . $group_product_id
+                : ($group_product_sku !== '' ? 'sku_' . md5($group_product_sku) : 'name_' . md5($product_name));
             $qty_sold = max(0, intval($row['item_qty'] ?? 0));
             if ($qty_sold <= 0) {
                 continue;
@@ -2159,11 +2206,12 @@ class TGS_POS_Ajax_Order
 
             if (!isset($products[$product_key])) {
                 $products[$product_key] = [
-                    'product_id' => intval($row['local_product_name_id'] ?? 0),
-                    'wp_product_id' => intval($row['wp_product_id'] ?? 0),
-                    'product_sku' => sanitize_text_field($row['product_sku'] ?? ''),
+                    'product_id' => $group_product_id > 0 ? $group_product_id : intval($row['local_product_name_id'] ?? 0),
+                    'wp_product_id' => intval($row['group_wp_product_id'] ?? $row['wp_product_id'] ?? 0),
+                    'local_stock_qty' => max(0, intval($row['group_local_stock_qty'] ?? $row['local_product_quantity_no_tracking'] ?? 0)),
+                    'product_sku' => sanitize_text_field($row['group_product_sku'] ?? $row['product_sku'] ?? ''),
                     'product_name' => $product_name,
-                    'barcode_main' => sanitize_text_field($row['barcode_main'] ?? ''),
+                    'barcode_main' => sanitize_text_field($row['group_barcode_main'] ?? $row['barcode_main'] ?? ''),
                     'qty_sold' => 0,
                     'revenue' => 0.0,
                     'beginning_inventory' => 0,
@@ -2178,12 +2226,22 @@ class TGS_POS_Ajax_Order
                     $products[$product_key]['product_name'] = $product_name;
                 }
 
-                if (empty($products[$product_key]['barcode_main']) && !empty($row['barcode_main'])) {
+                if (empty($products[$product_key]['barcode_main']) && !empty($row['group_barcode_main'])) {
+                    $products[$product_key]['barcode_main'] = sanitize_text_field($row['group_barcode_main']);
+                } elseif (empty($products[$product_key]['barcode_main']) && !empty($row['barcode_main'])) {
                     $products[$product_key]['barcode_main'] = sanitize_text_field($row['barcode_main']);
                 }
 
-                if (empty($products[$product_key]['product_sku']) && !empty($row['product_sku'])) {
+                if (empty($products[$product_key]['product_sku']) && !empty($row['group_product_sku'])) {
+                    $products[$product_key]['product_sku'] = sanitize_text_field($row['group_product_sku']);
+                } elseif (empty($products[$product_key]['product_sku']) && !empty($row['product_sku'])) {
                     $products[$product_key]['product_sku'] = sanitize_text_field($row['product_sku']);
+                }
+
+                if (empty($products[$product_key]['local_stock_qty']) && !empty($row['group_local_stock_qty'])) {
+                    $products[$product_key]['local_stock_qty'] = max(0, intval($row['group_local_stock_qty']));
+                } elseif (empty($products[$product_key]['local_stock_qty']) && !empty($row['local_product_quantity_no_tracking'])) {
+                    $products[$product_key]['local_stock_qty'] = max(0, intval($row['local_product_quantity_no_tracking']));
                 }
             }
 
@@ -2264,6 +2322,8 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        $can_use_pos_stock_helper = class_exists('TGS_POS_Ajax_Product') && method_exists('TGS_POS_Ajax_Product', 'get_current_stock');
+
         foreach ($products as &$product) {
             // Prefer direct WP product ID from local_product_name table
             $wp_product_id = intval($product['wp_product_id'] ?? 0);
@@ -2276,6 +2336,16 @@ class TGS_POS_Ajax_Order
                 $ending_stock = $wp_id_to_stock[$wp_product_id];
                 $product['ending_inventory'] = $ending_stock;
                 $product['beginning_inventory'] = $ending_stock + intval($product['qty_sold']);
+            } elseif ($can_use_pos_stock_helper && intval($product['product_id'] ?? 0) > 0) {
+                // Use POS stock calculation for tracking products / child-SKU (HSD) products
+                $ending_stock = max(0, intval(TGS_POS_Ajax_Product::get_current_stock(intval($product['product_id']))));
+                $product['ending_inventory'] = $ending_stock;
+                $product['beginning_inventory'] = $ending_stock + intval($product['qty_sold']);
+            } else {
+                // Fallback to local POS stock when Woo stock is unavailable or cannot be mapped
+                $local_stock = max(0, intval($product['local_stock_qty'] ?? 0));
+                $product['ending_inventory'] = $local_stock;
+                $product['beginning_inventory'] = $local_stock + intval($product['qty_sold']);
             }
         }
         unset($product);
