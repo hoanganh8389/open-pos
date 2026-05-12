@@ -2025,6 +2025,9 @@ class TGS_POS_Ajax_Order
                     li.local_product_name_id,
                     li.local_ledger_item_meta,
                     li.local_ledger_item_note,
+                    li.price AS item_price_snapshot,
+                    li.local_ledger_item_price_after_discount AS item_price_after_discount,
+                    li.local_ledger_item_tax_amount AS item_tax_amount,
                     $item_qty_expression AS item_qty,
                     pn.local_product_name AS product_name,
                     pn.local_product_barcode_main AS barcode_main,
@@ -2068,9 +2071,35 @@ class TGS_POS_Ajax_Order
                 continue;
             }
 
+            $meta_product_name = '';
+            if (!empty($item_meta) && is_array($item_meta)) {
+                $meta_product_name = trim((string) (
+                    $item_meta['product_name']
+                    ?? $item_meta['name']
+                    ?? $item_meta['title']
+                    ?? $item_meta['product_title']
+                    ?? ''
+                ));
+
+                if ($meta_product_name === '' && !empty($item_meta['product']) && is_array($item_meta['product'])) {
+                    $meta_product_name = trim((string) (
+                        $item_meta['product']['name']
+                        ?? $item_meta['product']['title']
+                        ?? ''
+                    ));
+                }
+            }
+
+            // Priority: database local_product_name > item metadata > fallback ID
             $product_name = trim((string) ($row['product_name'] ?? ''));
+            // If product_name from JOIN is empty, try metadata
             if ($product_name === '') {
-                $product_name = 'Sản phẩm #' . intval($row['local_product_name_id'] ?? 0);
+                $product_name = $meta_product_name;
+            }
+            // Last resort: use product ID
+            if ($product_name === '') {
+                $product_id = intval($row['local_product_name_id'] ?? 0);
+                $product_name = $product_id > 0 ? "Sản phẩm #$product_id" : 'Sản phẩm';
             }
 
             $product_key = intval($row['local_product_name_id'] ?? 0) > 0
@@ -2081,9 +2110,31 @@ class TGS_POS_Ajax_Order
                 continue;
             }
 
-            $unit_price = floatval($row['local_product_price_after_tax'] ?? 0);
+            // Priority: use actual transaction price (item_price_after_discount or item_price_snapshot)
+            // NOT list price from product table which may be pre-tax
+            $unit_price = floatval($row['item_price_after_discount'] ?? 0);
             if ($unit_price <= 0) {
-                $unit_price = floatval($row['local_product_price'] ?? 0);
+                // Fallback: use item snapshot price (actual price at transaction time)
+                $unit_price = floatval($row['item_price_snapshot'] ?? 0);
+            }
+            if ($unit_price <= 0) {
+                // Last resort: try metadata
+                if (!empty($item_meta) && is_array($item_meta)) {
+                    $unit_price = floatval(
+                        $item_meta['unit_price_effective']
+                        ?? $item_meta['unit_price_input_raw']
+                        ?? $item_meta['price']
+                        ?? 0
+                    );
+                }
+            }
+            if ($unit_price <= 0) {
+                // If still no price, calculate from item price + tax
+                $price_snapshot = floatval($row['item_price_snapshot'] ?? 0);
+                $tax_amount = floatval($row['item_tax_amount'] ?? 0);
+                if ($price_snapshot > 0 || $tax_amount > 0) {
+                    $unit_price = $price_snapshot + $tax_amount;
+                }
             }
 
             if (!isset($products[$product_key])) {
@@ -2093,15 +2144,44 @@ class TGS_POS_Ajax_Order
                     'product_name' => $product_name,
                     'barcode_main' => sanitize_text_field($row['barcode_main'] ?? ''),
                     'qty_sold' => 0,
-                    'revenue' => 0,
+                    'revenue' => 0.0,
                     'beginning_inventory' => 0,
                     'ending_inventory' => 0,
                 ];
+            } else {
+                $existing_name = (string) ($products[$product_key]['product_name'] ?? '');
+                $existing_is_placeholder = (bool) preg_match('/^Sản phẩm #\d+$/', $existing_name);
+                $current_is_placeholder = (bool) preg_match('/^Sản phẩm #\d+$/', $product_name);
+
+                if ($existing_is_placeholder && !$current_is_placeholder) {
+                    $products[$product_key]['product_name'] = $product_name;
+                }
+
+                if (empty($products[$product_key]['barcode_main']) && !empty($row['barcode_main'])) {
+                    $products[$product_key]['barcode_main'] = sanitize_text_field($row['barcode_main']);
+                }
+
+                if (empty($products[$product_key]['product_sku']) && !empty($row['product_sku'])) {
+                    $products[$product_key]['product_sku'] = sanitize_text_field($row['product_sku']);
+                }
             }
 
             $products[$product_key]['qty_sold'] += $qty_sold;
-            $products[$product_key]['revenue'] += $unit_price * $qty_sold;
+            $products[$product_key]['revenue'] += floatval($unit_price * $qty_sold);
         }
+        
+        // Ensure all products have inventory fields set for proper display
+        foreach ($products as &$p) {
+            if (!isset($p['beginning_inventory']) || $p['beginning_inventory'] === null) {
+                $p['beginning_inventory'] = 0;
+            }
+            if (!isset($p['ending_inventory']) || $p['ending_inventory'] === null) {
+                $p['ending_inventory'] = 0;
+            }
+            // Ensure revenue is a float
+            $p['revenue'] = floatval($p['revenue'] ?? 0);
+        }
+        unset($p);
 
         // Get WooCommerce stock data for inventory tracking (batch lookup by SKU)
         $products = array_values($products);
