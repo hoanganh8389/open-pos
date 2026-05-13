@@ -80,12 +80,12 @@ if (!defined('ABSPATH'))
     <div class="space-y-2 mb-2">
         <template x-for="item in getDisplayReceiptItems()" :key="item.displayKey || item.cartKey || ((item.productId || item.product_id || 'item') + '_' + (item.barcodeMain || item.barcode_main || ''))">
             <div class="text-xs">
-                <!-- Row 1: Product Name -->
+                <!-- Row 1: Product Name + SKU -->
                 <div class="font-medium uppercase" x-text="item.name"></div>
 
-                <!-- Row 2: Barcode + VAT -->
+                <!-- Row 2: SKU + VAT -->
                 <div class="flex justify-between text-gray-600">
-                    <span x-text="item.barcodeMain || '—'"></span>
+                    <span x-text="item.sku || '—'"></span>
                     <span x-show="item.tax > 0">VAT <span x-text="item.tax"></span>%</span>
                     <span x-show="!item.tax || item.tax == 0"></span>
                 </div>
@@ -244,17 +244,31 @@ if (!defined('ABSPATH'))
 
     <hr class="border-dashed border-gray-400 my-2">
 
-    <!-- 8. Total -->
+    <!-- 8. Total + Cash breakdown -->
     <div class="flex justify-between text-sm font-bold mb-1">
         <span>Tổng thanh toán:</span>
         <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
     </div>
 
-    <!-- Change (if cash payment) -->
-    <div x-show="paymentMethod === 'cash'" class="flex justify-between text-xs mb-1">
-        <span>Tiền thối lại:</span>
-        <span x-text="formatNumber(getReceiptChange() > 0 ? getReceiptChange() : 0)"></span>
-    </div>
+    <!-- 4-line cash breakdown (tiền mặt) -->
+    <template x-if="lastOrderPayment?.paymentMethod === 'cash' || paymentMethod === 'cash'">
+        <div>
+            <div class="flex justify-between text-xs mb-1">
+                <span>Khách thanh toán:</span>
+                <span x-text="formatNumber(lastOrderPayment?.customerCashGiven || 0)"></span>
+            </div>
+            <div class="flex justify-between text-xs mb-1">
+                <span>Tiền trả lại khách:</span>
+                <span class="font-medium"
+                    x-text="formatNumber(Math.max((lastOrderPayment?.customerCashGiven || 0) - getReceiptTotalWithTax(), 0))"></span>
+            </div>
+            <div class="flex justify-between text-xs mb-1">
+                <span>Chưa thanh toán:</span>
+                <span class="font-medium"
+                    x-text="formatNumber(Math.max(getReceiptTotalWithTax() - (lastOrderPayment?.customerCashGiven || 0), 0))"></span>
+            </div>
+        </div>
+    </template>
 
     <!-- Loyalty Points Earned -->
     <template x-if="getReceiptLoyaltyPoints() > 0">

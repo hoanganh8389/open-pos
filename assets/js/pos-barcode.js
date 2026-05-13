@@ -55,25 +55,10 @@ window.posBarcodeMethods = {
       _refocusProductSearchAfterAdd: true,
     };
 
-    if (
-      typeof this.isTrackingProduct === "function" &&
-      this.isTrackingProduct(nextProduct)
-    ) {
-      await this.prepareTrackingProductSelection(nextProduct);
-      return true;
-    }
-
-    // Sản phẩm không tracking có con HSD → mở modal chọn HSD
-    if (
-      product.has_children_hsd &&
-      typeof this.prepareHsdChildSelection === "function"
-    ) {
-      await this.prepareHsdChildSelection(nextProduct);
-      return true;
-    }
-
-    if (typeof this.addProductWithNearestLot === "function") {
-      await this.addProductWithNearestLot(nextProduct);
+    // Đồng bộ hành vi với click từ danh sách: tracking => modal lot,
+    // có HSD con => modal HSD, không tracking => modal số lượng.
+    if (typeof this.selectProductFromSearch === "function") {
+      await this.selectProductFromSearch(nextProduct, { source: "search" });
       return true;
     }
 

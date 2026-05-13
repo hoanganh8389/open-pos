@@ -188,13 +188,18 @@ function initPosApp() {
     qrCheckAttempts: 0,
     isVerifyingBankTransfer: false,
 
+    // Cash input modal
+    showCashInputModal: false,
+    cashInputValue: "",
+    customerCashGiven: 0,
+
     // Receipt
     showReceiptModal: false,
     receiptNo: null,
     receiptDate: null,
     lastOrderCart: [],
     lastOrderCustomer: null,
-    lastOrderPayment: { cash: 0, change: 0, paymentMethod: "cash" },
+    lastOrderPayment: { cash: 0, change: 0, paymentMethod: "cash", customerCashGiven: 0 },
     lastOrderPromotions: [],
     lastOrderDiscount: 0,
     lastOrderLoyaltyPoints: 0,

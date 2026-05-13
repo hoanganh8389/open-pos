@@ -25,6 +25,14 @@ window.posPaymentMethods = {
     // tránh suy luận lại từ cart/search có thể gây false disable.
     const gifts = this.getGiftProducts();
     for (const gift of gifts) {
+      const stockQty = parseInt(gift?.stockQty, 10);
+      const shouldAutoSkipUnavailable =
+        gift?.autoSkipOutOfStock === true &&
+        (!gift?.productId || (Number.isFinite(stockQty) && stockQty <= 0));
+      if (shouldAutoSkipUnavailable) {
+        continue;
+      }
+
       const isTrackingGift =
         gift?.isTracking === true ||
         gift?.isTracking === 1 ||

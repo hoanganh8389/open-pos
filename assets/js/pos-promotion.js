@@ -14,6 +14,8 @@ window.posPromotionMethods = {
       giftOptionChoices: {},
       giftOptionQtys: {},
       giftHsdSelections: {},
+      manualGiftEnabled: {},
+      manualGiftQty: {},
       selectedRewards: [],
       customerPoints: 0,
       pointsToDeduct: 0,
@@ -44,6 +46,12 @@ window.posPromotionMethods = {
       giftHsdSelections: JSON.parse(
         JSON.stringify(state?.giftHsdSelections || defaults.giftHsdSelections),
       ),
+      manualGiftEnabled: JSON.parse(
+        JSON.stringify(state?.manualGiftEnabled || defaults.manualGiftEnabled),
+      ),
+      manualGiftQty: JSON.parse(
+        JSON.stringify(state?.manualGiftQty || defaults.manualGiftQty),
+      ),
       selectedRewards: JSON.parse(
         JSON.stringify(state?.selectedRewards || defaults.selectedRewards),
       ),
@@ -73,6 +81,8 @@ window.posPromotionMethods = {
       giftOptionChoices: this.giftOptionChoices,
       giftOptionQtys: this.giftOptionQtys,
       giftHsdSelections: this.giftHsdSelections,
+      manualGiftEnabled: this.manualGiftEnabled,
+      manualGiftQty: this.manualGiftQty,
       selectedRewards: this.selectedRewards,
       customerPoints: this.customerPoints,
       pointsToDeduct: this.pointsToDeduct,
@@ -102,6 +112,8 @@ window.posPromotionMethods = {
     this.giftOptionChoices = state.giftOptionChoices;
     this.giftOptionQtys = state.giftOptionQtys || {};
     this.giftHsdSelections = state.giftHsdSelections;
+    this.manualGiftEnabled = state.manualGiftEnabled || {};
+    this.manualGiftQty = state.manualGiftQty || {};
     this.selectedRewards = state.selectedRewards;
     this.customerPoints = state.customerPoints;
     this.pointsToDeduct = state.pointsToDeduct;
@@ -962,6 +974,48 @@ window.posPromotionMethods = {
     return this.getGiftOptionStockResolved(opt).finalQty;
   },
 
+  // ── Manual gift (non-tracking, non-HSD) toggle & qty ───────────────────────
+
+  /**
+   * Key duy nhất cho 1 quà auto (đủ để phân biệt promoId + productId).
+   */
+  _manualGiftKey(gift) {
+    return `${gift.promoId}_${gift.productId || 'noProduct'}`;
+  },
+
+  /**
+   * Nhân viên chủ động bật/tắt tặng quà auto.
+   * Khi bật lần đầu, khởi tạo số lượng gợi ý từ policy.
+   */
+  toggleManualGift(gift) {
+    const key = this._manualGiftKey(gift);
+    const current = this.manualGiftEnabled[key] ?? false;
+    this.manualGiftEnabled = { ...this.manualGiftEnabled, [key]: !current };
+    if (!current && !(key in this.manualGiftQty)) {
+      this.manualGiftQty = { ...this.manualGiftQty, [key]: gift.suggestedQty ?? gift.quantity ?? 1 };
+    }
+    this.togglePromotionDetails(true);
+  },
+
+  isManualGiftEnabled(gift) {
+    const key = this._manualGiftKey(gift);
+    return this.manualGiftEnabled[key] ?? false;
+  },
+
+  getManualGiftQty(gift) {
+    const key = this._manualGiftKey(gift);
+    return this.manualGiftQty[key] ?? (gift.suggestedQty ?? gift.quantity ?? 1);
+  },
+
+  setManualGiftQty(gift, value) {
+    const key = this._manualGiftKey(gift);
+    const max = gift.suggestedQty ?? gift.quantity ?? 1;
+    const parsed = parseInt(value, 10);
+    const clamped = Number.isFinite(parsed) ? Math.max(0, Math.min(parsed, max)) : max;
+    this.manualGiftQty = { ...this.manualGiftQty, [key]: clamped };
+    this.togglePromotionDetails(true);
+  },
+
   /** Reset qty của 1 option cụ thể về 0, trả lại vào pool chưa chọn */
   resetGiftOptionQty(promoId, optionIndex) {
     if (!this.giftOptionQtys || !this.giftOptionQtys[promoId]) return;
@@ -1054,6 +1108,7 @@ window.posPromotionMethods = {
       // buy_x_get_y — single gift (old format or new format with 1 option)
       if (promo.type === "buy_x_get_y" && result.free_items > 0 && !result.pending_gift_choice) {
         const productId = result.free_product_id || null;
+        const stockQty = parseInt(result.stock_qty, 10);
         const isTracking =
           result.is_tracking !== undefined ||
           result.gift_is_tracking !== undefined
@@ -1063,16 +1118,21 @@ window.posPromotionMethods = {
               result.gift_is_tracking === true
             : getProductTracking(productId);
 
+        const isManualGift = !isTracking && !(result.has_children_hsd === true);
+        const suggestedQty = parseInt(result.free_items, 10) || 1;
+
         gifts.push({
           promoId: promo.id,
           promoName: promo.name,
           promoType: promo.type,
           productId: productId,
           productName: result.free_product_name || "Sản phẩm tặng",
-          quantity: result.free_items,
+          quantity: suggestedQty,
+          suggestedQty: suggestedQty,
           isGift: true,
           isTracking: isTracking,
-          stockQty: result.stock_qty,
+          isManualGift: isManualGift,
+          stockQty: stockQty,
           autoSkipOutOfStock: true,
           hasChildrenHsd: !isTracking && (result.has_children_hsd === true),
           hsdFilter: result.hsd_filter || null,
@@ -1119,7 +1179,7 @@ window.posPromotionMethods = {
         }
 
         // If still remaining → show pending placeholder
-        if (remaining > 0) {
+        if (remaining > 0 && optionCount > 0) {
           gifts.push({
             promoId: promo.id,
             promoName: promo.name,
@@ -1148,17 +1208,22 @@ window.posPromotionMethods = {
           const egPromoId = `${promo.id}_eg${egIdx}`;
           if (eg.free_items > 0 && !eg.pending_gift_choice) {
             const productId = eg.free_product_id || null;
+            const stockQty = parseInt(eg.stock_qty, 10);
             const isTracking = eg.is_tracking === true || eg.is_tracking == 1;
+            const isManualGift = !isTracking && !(eg.has_children_hsd === true);
+            const suggestedQty = parseInt(eg.free_items, 10) || 1;
             gifts.push({
               promoId: egPromoId,
               promoName: promo.name,
               promoType: promo.type,
               productId: productId,
               productName: eg.free_product_name || "Sản phẩm tặng",
-              quantity: eg.free_items,
+              quantity: suggestedQty,
+              suggestedQty: suggestedQty,
               isGift: true,
               isTracking: isTracking,
-              stockQty: eg.stock_qty,
+              isManualGift: isManualGift,
+              stockQty: stockQty,
               autoSkipOutOfStock: true,
               hasChildrenHsd: !isTracking && (eg.has_children_hsd === true),
               hsdFilter: eg.hsd_filter || null,
@@ -1199,7 +1264,7 @@ window.posPromotionMethods = {
                 times: egTotalTimes,
               });
             }
-            if (egRemaining > 0) {
+            if (egRemaining > 0 && egOptCount > 0) {
               gifts.push({
                 promoId: egPromoId,
                 promoName: promo.name,
@@ -1354,6 +1419,14 @@ window.posPromotionMethods = {
     // Post-process: thay thế gift parent HSD bằng child selections
     const finalGifts = [];
     for (const gift of gifts) {
+      // Quà "manual": luôn hiện trên UI, nhưng quantity = 0 nếu checkbox chưa tích
+      // Khi build order, quà có quantity = 0 sẽ bị lọc ra
+      if (gift.isManualGift) {
+        const manualQty = this.isManualGiftEnabled(gift) ? this.getManualGiftQty(gift) : 0;
+        finalGifts.push({ ...gift, quantity: manualQty });
+        continue;
+      }
+
       if (gift.hasChildrenHsd) {
         const key = `${gift.promoId}_${gift.productId}`;
         const hsdSelections = this.giftHsdSelections?.[key];
@@ -1410,7 +1483,19 @@ window.posPromotionMethods = {
   },
 
   getPendingGiftChoices() {
-    return this.getGiftProducts().filter((gift) => gift?.needsChoice);
+    return this.getGiftProducts().filter(
+      (gift) => {
+        if (!gift?.needsChoice || !Array.isArray(gift.giftOptions) || gift.giftOptions.length <= 0) {
+          return false;
+        }
+
+        // Nếu toàn bộ options đều hết hàng local, vẫn hiển thị ở UI nhưng không tính là pending action chặn submit.
+        return gift.giftOptions.some((opt) => {
+          const stock = this.getGiftOptionStockQty(opt);
+          return stock == null || stock > 0;
+        });
+      },
+    );
   },
 
   isBlockingPromotionGift(gift) {
@@ -1418,7 +1503,25 @@ window.posPromotionMethods = {
       return false;
     }
 
+    const stockQty = parseInt(gift?.stockQty, 10);
+    const shouldAutoSkipUnavailable =
+      gift?.autoSkipOutOfStock === true &&
+      (!gift?.productId || (Number.isFinite(stockQty) && stockQty <= 0));
+    if (shouldAutoSkipUnavailable) {
+      return false;
+    }
+
     if (gift.needsChoice) {
+      if (Array.isArray(gift.giftOptions) && gift.giftOptions.length > 0) {
+        const hasSelectableOption = gift.giftOptions.some((opt) => {
+          const stock = this.getGiftOptionStockQty(opt);
+          return stock == null || stock > 0;
+        });
+
+        if (!hasSelectableOption) {
+          return false;
+        }
+      }
       return true;
     }
 

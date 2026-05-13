@@ -4277,6 +4277,10 @@ class TGS_POS_Ajax_Order
                 $promotions = [];
             }
 
+            // Multisite-safe: remap gift products to current shop local_product_name.
+            // Gifts unavailable in this shop must not block POS checkout.
+            $promotions = self::normalize_promotions_for_local_shop($promotions);
+
             $promotion_discount_total = max(0, $extra_discount_total);
             foreach ($promotions as $promotion) {
                 if (($promotion['type'] ?? '') === 'loyalty_points') {
@@ -4346,6 +4350,279 @@ class TGS_POS_Ajax_Order
         } catch (Exception $e) {
             wp_send_json_error(['message' => 'Lỗi kiểm tra khuyến mãi: ' . $e->getMessage()]);
         }
+    }
+
+    private static function normalize_promotions_for_local_shop(array $promotions): array
+    {
+        $normalized = [];
+        foreach ($promotions as $promotion) {
+            if (!is_array($promotion)) {
+                continue;
+            }
+            $normalized[] = self::normalize_single_promotion_for_local_shop($promotion);
+        }
+        return $normalized;
+    }
+
+    private static function normalize_single_promotion_for_local_shop(array $promotion): array
+    {
+        if (empty($promotion['calculated_result']) || !is_array($promotion['calculated_result'])) {
+            return $promotion;
+        }
+
+        $result = $promotion['calculated_result'];
+
+        $result = self::normalize_pending_choice_result_for_local_shop($result);
+        $result = self::normalize_single_gift_result_for_local_shop($result, 'free_product_id', 'free_product_name', 'free_product_sku', 'is_tracking', 'stock_qty', 'has_children_hsd', 'hsd_filter');
+        $result = self::normalize_single_gift_result_for_local_shop($result, 'gift_product_id', 'gift_product_name', 'gift_sku', 'gift_is_tracking', 'gift_stock_qty', 'gift_has_children_hsd', 'gift_hsd_filter');
+        $result = self::normalize_single_gift_result_for_local_shop($result, 'gift_id', 'gift_name', 'gift_sku', 'gift_is_tracking', 'gift_stock_qty', 'gift_has_children_hsd', 'gift_hsd_filter');
+
+        if (!empty($result['extra_gifts']) && is_array($result['extra_gifts'])) {
+            $extra = [];
+            foreach ($result['extra_gifts'] as $eg) {
+                if (!is_array($eg)) {
+                    continue;
+                }
+                $eg = self::normalize_pending_choice_result_for_local_shop($eg);
+                $eg = self::normalize_single_gift_result_for_local_shop($eg, 'free_product_id', 'free_product_name', 'free_product_sku', 'is_tracking', 'stock_qty', 'has_children_hsd', 'hsd_filter');
+                $extra[] = $eg;
+            }
+            $result['extra_gifts'] = $extra;
+        }
+
+        $promotion['calculated_result'] = $result;
+        return $promotion;
+    }
+
+    private static function normalize_pending_choice_result_for_local_shop(array $result): array
+    {
+        if (empty($result['pending_gift_choice']) || !is_array($result['gift_options'])) {
+            return $result;
+        }
+
+        $normalized_options = [];
+        foreach ($result['gift_options'] as $opt) {
+            if (!is_array($opt)) {
+                continue;
+            }
+
+            $sku = trim((string) ($opt['sku'] ?? ''));
+            $local = $sku !== '' ? self::find_local_product_by_sku($sku) : null;
+            if (!$local && !empty($opt['product_id'])) {
+                $local = self::find_local_product_by_id(intval($opt['product_id']));
+            }
+
+            if (!$local) {
+                continue;
+            }
+
+            $product_id = intval($local['id'] ?? 0);
+            if ($product_id <= 0) {
+                continue;
+            }
+
+            $stock_qty = self::get_product_stock_for_pos_order($product_id);
+            $stock_qty = $stock_qty === null ? 0 : max(0, intval($stock_qty));
+
+            $is_tracking = intval($local['is_tracking'] ?? 0) === 1;
+            $resolved_sku = trim((string) ($local['sku'] ?? $sku));
+
+            $opt['product_id'] = $product_id;
+            $opt['product_name'] = (string) ($local['name'] ?? ($opt['product_name'] ?? $resolved_sku));
+            $opt['sku'] = $resolved_sku;
+            $opt['is_tracking'] = $is_tracking;
+            $opt['stock_qty'] = $stock_qty;
+            $opt['has_children_hsd'] = !$is_tracking && self::has_local_hsd_children($resolved_sku);
+
+            $normalized_options[] = $opt;
+        }
+
+        $result['gift_options'] = array_values($normalized_options);
+        if (empty($result['gift_options'])) {
+            $result['pending_gift_choice'] = false;
+            $result['times'] = 0;
+        }
+
+        return $result;
+    }
+
+    private static function normalize_single_gift_result_for_local_shop(
+        array $result,
+        string $id_field,
+        string $name_field,
+        string $sku_field,
+        string $tracking_field,
+        string $stock_field,
+        string $children_hsd_field,
+        string $hsd_filter_field
+    ): array {
+        if (empty($result[$id_field])) {
+            return $result;
+        }
+
+        $sku = trim((string) ($result[$sku_field] ?? ''));
+        $local = $sku !== '' ? self::find_local_product_by_sku($sku) : null;
+        if (!$local) {
+            $local = self::find_local_product_by_id(intval($result[$id_field]));
+        }
+
+        if (!$local) {
+            $result[$id_field] = 0;
+            $result[$tracking_field] = false;
+            $result[$stock_field] = 0;
+            $result[$children_hsd_field] = false;
+            if (!isset($result[$hsd_filter_field])) {
+                $result[$hsd_filter_field] = null;
+            }
+            return $result;
+        }
+
+        $product_id = intval($local['id'] ?? 0);
+        if ($product_id <= 0) {
+            $result[$id_field] = 0;
+            $result[$tracking_field] = false;
+            $result[$stock_field] = 0;
+            $result[$children_hsd_field] = false;
+            return $result;
+        }
+
+        $resolved_sku = trim((string) ($local['sku'] ?? $sku));
+        $is_tracking = intval($local['is_tracking'] ?? 0) === 1;
+        $stock_qty = self::get_product_stock_for_pos_order($product_id);
+        $stock_qty = $stock_qty === null ? 0 : max(0, intval($stock_qty));
+
+        $result[$id_field] = $product_id;
+        $result[$name_field] = (string) ($local['name'] ?? ($result[$name_field] ?? $resolved_sku));
+        $result[$sku_field] = $resolved_sku;
+        $result[$tracking_field] = $is_tracking;
+        $result[$stock_field] = $stock_qty;
+        $result[$children_hsd_field] = !$is_tracking && self::has_local_hsd_children($resolved_sku);
+        if (!isset($result[$hsd_filter_field])) {
+            $result[$hsd_filter_field] = null;
+        }
+
+        return $result;
+    }
+
+    private static function find_local_product_by_sku(string $sku): ?array
+    {
+        global $wpdb;
+
+        $sku = trim($sku);
+        if ($sku === '') {
+            return null;
+        }
+
+        $table = $wpdb->prefix . 'local_product_name';
+        if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) !== $table) {
+            return null;
+        }
+
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_product_name_id, local_product_name, local_product_sku, local_product_is_tracking
+             FROM {$table}
+             WHERE local_product_sku = %s
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+               AND (local_product_status IS NULL OR local_product_status != 'inactive')
+             LIMIT 1",
+            $sku
+        ));
+
+        if (!$row) {
+            return null;
+        }
+
+        return [
+            'id' => intval($row->local_product_name_id),
+            'name' => (string) ($row->local_product_name ?? ''),
+            'sku' => (string) ($row->local_product_sku ?? ''),
+            'is_tracking' => intval($row->local_product_is_tracking ?? 0),
+        ];
+    }
+
+    private static function find_local_product_by_id(int $product_id): ?array
+    {
+        global $wpdb;
+
+        $product_id = intval($product_id);
+        if ($product_id <= 0) {
+            return null;
+        }
+
+        $table = $wpdb->prefix . 'local_product_name';
+        if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) !== $table) {
+            return null;
+        }
+
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_product_name_id, local_product_name, local_product_sku, local_product_is_tracking
+             FROM {$table}
+             WHERE local_product_name_id = %d
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+               AND (local_product_status IS NULL OR local_product_status != 'inactive')
+             LIMIT 1",
+            $product_id
+        ));
+
+        if (!$row) {
+            return null;
+        }
+
+        return [
+            'id' => intval($row->local_product_name_id),
+            'name' => (string) ($row->local_product_name ?? ''),
+            'sku' => (string) ($row->local_product_sku ?? ''),
+            'is_tracking' => intval($row->local_product_is_tracking ?? 0),
+        ];
+    }
+
+    private static function has_local_hsd_children(string $sku): bool
+    {
+        global $wpdb;
+
+        $sku = trim($sku);
+        if ($sku === '') {
+            return false;
+        }
+
+        $table = $wpdb->prefix . 'local_product_name';
+        if ($wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $wpdb->esc_like($table))) !== $table) {
+            return false;
+        }
+
+        $hsd_where = "
+            local_product_hsd IS NOT NULL
+            AND TRIM(CAST(local_product_hsd AS CHAR)) <> ''
+            AND local_product_hsd <> '0000-00-00'
+            AND local_product_hsd <> '0000-00-00 00:00:00'
+        ";
+
+        $has_anchor = (bool) $wpdb->get_var($wpdb->prepare(
+            "SELECT 1
+             FROM {$table}
+             WHERE local_product_sku = %s
+               AND local_product_parent_sku = %s
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+             LIMIT 1",
+            $sku,
+            $sku
+        ));
+
+        if (!$has_anchor) {
+            return false;
+        }
+
+        return (bool) $wpdb->get_var($wpdb->prepare(
+            "SELECT 1
+             FROM {$table}
+             WHERE local_product_parent_sku = %s
+               AND local_product_sku <> %s
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+               AND {$hsd_where}
+             LIMIT 1",
+            $sku,
+            $sku
+        ));
     }
 
     /**

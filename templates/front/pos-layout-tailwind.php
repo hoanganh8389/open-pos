@@ -829,7 +829,21 @@ if (
                                                                             </button>
                                                                         </template>
                                                                         <template x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
-                                                                            <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
+                                                                            <div class="mt-1 space-y-1">
+                                                                                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                                    <input type="checkbox" :checked="isManualGiftEnabled(gift)" @change="toggleManualGift(gift)" class="w-3.5 h-3.5 accent-green-600 cursor-pointer">
+                                                                                    <span class="text-[10px] font-medium text-green-700">Tặng quà</span>
+                                                                                    <span class="text-[9px] text-gray-400">(gợi ý: <span x-text="gift.suggestedQty || gift.quantity"></span>)</span>
+                                                                                </label>
+                                                                                <template x-if="isManualGiftEnabled(gift)">
+                                                                                    <div class="flex items-center gap-1">
+                                                                                        <span class="text-[10px] text-gray-500">SL:</span>
+                                                                                        <button @click="setManualGiftQty(gift, getManualGiftQty(gift) - 1)" :disabled="getManualGiftQty(gift) <= 1" class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">-</button>
+                                                                                        <span class="text-[11px] font-bold text-green-700 w-5 text-center" x-text="getManualGiftQty(gift)"></span>
+                                                                                        <button @click="setManualGiftQty(gift, getManualGiftQty(gift) + 1)" :disabled="getManualGiftQty(gift) >= (gift.suggestedQty || gift.quantity)" class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">+</button>
+                                                                                    </div>
+                                                                                </template>
+                                                                            </div>
                                                                         </template>
                                                                     </div>
                                                                     <template x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
@@ -1595,7 +1609,21 @@ if (
                                                                         </button>
                                                                     </template>
                                                                     <template x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
-                                                                        <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
+                                                                        <div class="mt-1 space-y-1">
+                                                                            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                                <input type="checkbox" :checked="isManualGiftEnabled(gift)" @change="toggleManualGift(gift)" class="w-3.5 h-3.5 accent-green-600 cursor-pointer">
+                                                                                <span class="text-[10px] font-medium text-green-700">Tặng quà</span>
+                                                                                <span class="text-[9px] text-gray-400">(gợi ý: <span x-text="gift.suggestedQty || gift.quantity"></span>)</span>
+                                                                            </label>
+                                                                            <template x-if="isManualGiftEnabled(gift)">
+                                                                                <div class="flex items-center gap-1">
+                                                                                    <span class="text-[10px] text-gray-500">SL:</span>
+                                                                                    <button @click="setManualGiftQty(gift, getManualGiftQty(gift) - 1)" :disabled="getManualGiftQty(gift) <= 1" class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">-</button>
+                                                                                    <span class="text-[11px] font-bold text-green-700 w-5 text-center" x-text="getManualGiftQty(gift)"></span>
+                                                                                    <button @click="setManualGiftQty(gift, getManualGiftQty(gift) + 1)" :disabled="getManualGiftQty(gift) >= (gift.suggestedQty || gift.quantity)" class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">+</button>
+                                                                                </div>
+                                                                            </template>
+                                                                        </div>
                                                                     </template>
                                                                 </div>
                                                                 <template x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
@@ -2219,7 +2247,21 @@ if (
                                                                 </button>
                                                             </template>
                                                             <template x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
-                                                                <span class="inline-flex items-center rounded-md border border-green-200 bg-green-100 px-2 py-1 text-[10px] font-medium text-green-700">Tự động cấp quà</span>
+                                                                <div class="mt-1 space-y-1">
+                                                                    <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                        <input type="checkbox" :checked="isManualGiftEnabled(gift)" @change="toggleManualGift(gift)" class="w-3.5 h-3.5 accent-green-600 cursor-pointer">
+                                                                        <span class="text-[10px] font-medium text-green-700">Tặng quà</span>
+                                                                        <span class="text-[9px] text-gray-400">(gợi ý: <span x-text="gift.suggestedQty || gift.quantity"></span>)</span>
+                                                                    </label>
+                                                                    <template x-if="isManualGiftEnabled(gift)">
+                                                                        <div class="flex items-center gap-1">
+                                                                            <span class="text-[10px] text-gray-500">SL:</span>
+                                                                            <button @click="setManualGiftQty(gift, getManualGiftQty(gift) - 1)" :disabled="getManualGiftQty(gift) <= 1" class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">-</button>
+                                                                            <span class="text-[11px] font-bold text-green-700 w-5 text-center" x-text="getManualGiftQty(gift)"></span>
+                                                                            <button @click="setManualGiftQty(gift, getManualGiftQty(gift) + 1)" :disabled="getManualGiftQty(gift) >= (gift.suggestedQty || gift.quantity)" class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">+</button>
+                                                                        </div>
+                                                                    </template>
+                                                                </div>
                                                             </template>
                                                         </div>
                                                         <template x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
@@ -2862,6 +2904,77 @@ if (
                         Xác nhận (<span x-text="selectedRewards.length"></span> quà)
                     </button>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Cash Input Modal (tiền mặt) -->
+    <div x-show="showCashInputModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showCashInputModal = false"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-sm shadow-xl p-6">
+            <h3 class="text-lg font-bold text-gray-800 mb-1">Khách đưa tiền mặt</h3>
+            <p class="text-sm text-gray-500 mb-4">
+                Tổng cần thanh toán:
+                <span class="font-bold text-cyan-600" x-text="formatNumber(getTotalWithTax())"></span>
+            </p>
+
+            <!-- Ô nhập -->
+            <div class="mb-3">
+                <label class="block text-xs text-gray-500 mb-1">Số tiền khách đưa</label>
+                <input type="number" inputmode="numeric" min="0" step="1000"
+                    class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                    placeholder="0"
+                    x-model="cashInputValue"
+                    x-on:keydown.enter="confirmCashInput()"
+                    x-ref="cashInputField"
+                    x-effect="if (showCashInputModal) $nextTick(() => $refs.cashInputField && $refs.cashInputField.focus())" />
+            </div>
+
+            <!-- Phím tắt số tiền -->
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <template x-for="preset in [50000, 100000, 200000, 500000, 1000000, 2000000]" :key="preset">
+                    <button class="py-2 text-sm rounded-lg border border-gray-200 bg-gray-50 hover:bg-cyan-50 hover:border-cyan-300 text-gray-700 font-medium"
+                        x-on:click="cashInputValue = String(preset)"
+                        x-text="formatNumber(preset)">
+                    </button>
+                </template>
+                <button class="py-2 text-sm rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 font-medium col-span-3"
+                    x-on:click="cashInputValue = String(getTotalWithTax())">
+                    Đúng tiền (<span x-text="formatNumber(getTotalWithTax())"></span>)
+                </button>
+            </div>
+
+            <!-- Preview tiền thối / còn thiếu -->
+            <div class="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 mb-5 space-y-1 text-sm">
+                <div class="flex justify-between">
+                    <span class="text-gray-500">Tổng thanh toán</span>
+                    <span class="font-semibold" x-text="formatNumber(getTotalWithTax())"></span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-500">Khách thanh toán</span>
+                    <span class="font-semibold text-cyan-700"
+                        x-text="cashInputValue ? formatNumber(parseFloat(cashInputValue) || 0) : '—'"></span>
+                </div>
+                <template x-if="cashInputValue && (parseFloat(cashInputValue) || 0) >= getTotalWithTax()">
+                    <div class="flex justify-between text-green-700">
+                        <span>Tiền trả lại khách</span>
+                        <span class="font-bold" x-text="formatNumber((parseFloat(cashInputValue) || 0) - getTotalWithTax())"></span>
+                    </div>
+                </template>
+                <template x-if="cashInputValue && (parseFloat(cashInputValue) || 0) < getTotalWithTax()">
+                    <div class="flex justify-between text-red-600">
+                        <span>Chưa thanh toán</span>
+                        <span class="font-bold" x-text="formatNumber(getTotalWithTax() - (parseFloat(cashInputValue) || 0))"></span>
+                    </div>
+                </template>
+            </div>
+
+            <!-- Nút -->
+            <div class="flex gap-3">
+                <button class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
+                    x-on:click="showCashInputModal = false">Hủy</button>
+                <button class="flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600"
+                    x-on:click="confirmCashInput()">Xác nhận &amp; Thanh toán</button>
             </div>
         </div>
     </div>

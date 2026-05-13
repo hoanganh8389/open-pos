@@ -5,6 +5,14 @@ window.posOrderMethods = {
   submitOrder() {
     if (!this.canSubmit()) return;
 
+    // Với tiền mặt: mở modal nhập tiền khách đưa trước
+    if (this.paymentMethod === 'cash' && !this.isSplitPayment) {
+      this.cashInputValue = '';
+      this.customerCashGiven = 0;
+      this.showCashInputModal = true;
+      return;
+    }
+
     const isGuestCheckout = !this.hasIdentifiedCustomer();
     const title = isGuestCheckout
       ? "Thanh toán cho khách lẻ?"
@@ -17,6 +25,23 @@ window.posOrderMethods = {
     this.showConfirm(title, message, () => this.processSubmitOrder());
   },
 
+  confirmCashInput() {
+    this.showCashInputModal = false;
+    const given = parseFloat(String(this.cashInputValue).replace(/[^0-9.]/g, '')) || 0;
+    this.customerCashGiven = given;
+
+    const isGuestCheckout = !this.hasIdentifiedCustomer();
+    if (isGuestCheckout) {
+      this.showConfirm(
+        'Thanh toán cho khách lẻ?',
+        'Đơn này đang để khách lẻ. Nếu cần tích điểm, áp ưu đãi theo khách hoặc lưu đúng lịch sử mua, hãy bấm Hủy để nhập SĐT trước. Vẫn muốn tiếp tục thanh toán?',
+        () => this.processSubmitOrder()
+      );
+    } else {
+      this.processSubmitOrder();
+    }
+  },
+
   processSubmitOrder() {
     const time = new Date();
     this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
@@ -24,8 +49,9 @@ window.posOrderMethods = {
 
     const total = this.getTotalWithTax();
     if (this.paymentMethod === "cash") {
-      this.cash = total;
-      this.change = 0;
+      const given = this.customerCashGiven || 0;
+      this.cash = given > 0 ? given : total;
+      this.change = given > 0 ? given - total : 0;
     }
 
     this.isSavingOrder = true;
@@ -52,6 +78,7 @@ window.posOrderMethods = {
         this.lastOrderPayment = {
           cash: this.cash,
           change: this.change,
+          customerCashGiven: this.customerCashGiven || 0,
           paymentMethod: this.paymentMethod,
           isSplitPayment: this.isSplitPayment || false,
           splitPayments: this.isSplitPayment
@@ -225,7 +252,7 @@ window.posOrderMethods = {
       ),
     );
 
-    const giftProducts = this.getGiftProducts().filter((g) => !g.needsChoice);
+    const giftProducts = this.getGiftProducts().filter((g) => !g.needsChoice && g.quantity > 0);
     formData.append("gift_products", JSON.stringify(giftProducts));
     formData.append(
       "gift_product_lots",
