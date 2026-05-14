@@ -11,6 +11,58 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
         public static function init()
         {
             add_action('wp_ajax_tgs_pos_get_policy_stats', [__CLASS__, 'get_policy_stats']);
+            add_action('wp_ajax_tgs_pos_get_policy_orders', [__CLASS__, 'get_policy_orders']);
+        }
+
+        public static function get_policy_orders()
+        {
+            check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+            global $wpdb;
+
+            $policy_id = intval(wp_unslash($_REQUEST['policy_id'] ?? 0));
+            if ($policy_id <= 0) {
+                wp_send_json_error(['message' => 'Thiếu policy_id']);
+                return;
+            }
+
+            $timezone = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone(wp_timezone_string() ?: 'Asia/Ho_Chi_Minh');
+            $date_range = self::get_date_range_from_request($timezone);
+
+            $ledger_table = $wpdb->prefix . 'local_ledger';
+            $product_table = $wpdb->prefix . 'local_product_name';
+
+            if (!$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ledger_table))) {
+                wp_send_json_success([
+                    'policy_id' => $policy_id,
+                    'date_range' => $date_range,
+                    'summary' => [
+                        'total_orders' => 0,
+                        'total_revenue' => 0,
+                        'total_gifts' => 0,
+                        'total_gift_value' => 0,
+                        'total_discount' => 0,
+                    ],
+                    'orders' => [],
+                ]);
+                return;
+            }
+
+            $stats = self::build_policy_stats($ledger_table, $product_table, [$policy_id], $date_range['start'], $date_range['end']);
+            $row = $stats[$policy_id] ?? self::empty_policy_stats();
+
+            wp_send_json_success([
+                'policy_id' => $policy_id,
+                'date_range' => $date_range,
+                'summary' => [
+                    'total_orders' => $row['order_count'],
+                    'total_revenue' => $row['total_revenue'],
+                    'total_gifts' => $row['total_gifts'],
+                    'total_gift_value' => $row['total_gift_value'],
+                    'total_discount' => $row['total_discount'],
+                ],
+                'orders' => $row['orders'],
+            ]);
         }
 
         public static function get_policy_stats()
@@ -182,6 +234,9 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
         {
             global $wpdb;
 
+            $person_table = $wpdb->prefix . 'local_ledger_person';
+            $person_table_exists = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $person_table));
+
             $stats = [];
             foreach ($policy_ids as $policy_id) {
                 $stats[intval($policy_id)] = self::empty_policy_stats();
@@ -192,7 +247,9 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             }
 
             $sql = $wpdb->prepare(
-                "SELECT local_ledger_id, local_ledger_code, local_ledger_total_amount, created_at, local_ledger_applied_policies_meta
+                "SELECT local_ledger_id, local_ledger_code, local_ledger_total_amount, created_at,
+                        local_ledger_applied_policies_meta,
+                                                local_ledger_person_id
                  FROM {$ledger_table}
                  WHERE is_deleted = 0
                    AND created_at >= %s
@@ -205,6 +262,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
             $orders = $wpdb->get_results($sql, ARRAY_A);
             $product_cache = [];
+            $person_cache = [];
 
             foreach ($orders as $order) {
                 $total = floatval($order['local_ledger_total_amount'] ?? 0);
@@ -262,6 +320,14 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     $stats[$policy_id]['order_count']++;
                     $stats[$policy_id]['total_revenue'] += $total;
                     $stats[$policy_id]['total_discount'] += $discount;
+
+                    $person = self::resolve_customer_from_order(
+                        $person_table_exists,
+                        $person_table,
+                        intval($order['local_ledger_person_id'] ?? 0),
+                        $person_cache
+                    );
+
                     $stats[$policy_id]['orders'][] = [
                         'ledger_id' => intval($order['local_ledger_id'] ?? 0),
                         'ledger_code' => trim((string) ($order['local_ledger_code'] ?? '')),
@@ -270,6 +336,8 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                         'discount_amount' => $discount,
                         'gift_qty' => $order_gift_qty,
                         'gift_value' => $order_gift_value,
+                        'customer_name' => $person['name'],
+                        'customer_phone' => $person['phone'],
                     ];
                 }
             }
@@ -288,6 +356,37 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             }
 
             return $stats;
+        }
+
+        private static function resolve_customer_from_order($person_table_exists, $person_table, $person_id, array &$person_cache)
+        {
+            global $wpdb;
+
+            $person_id = intval($person_id);
+            if (!$person_table_exists || $person_id <= 0) {
+                return ['name' => 'Khách lẻ', 'phone' => ''];
+            }
+
+            if (isset($person_cache[$person_id])) {
+                return $person_cache[$person_id];
+            }
+
+            $person = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_person_name, local_ledger_person_phone
+                 FROM {$person_table}
+                 WHERE local_ledger_person_id = %d
+                   AND is_deleted = 0
+                 LIMIT 1",
+                $person_id
+            ), ARRAY_A);
+
+            $resolved = [
+                'name' => trim((string) ($person['local_ledger_person_name'] ?? '')) ?: 'Khách lẻ',
+                'phone' => trim((string) ($person['local_ledger_person_phone'] ?? '')),
+            ];
+
+            $person_cache[$person_id] = $resolved;
+            return $resolved;
         }
 
         private static function normalize_policy_row(array $row)

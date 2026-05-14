@@ -4054,18 +4054,9 @@ class TGS_POS_Ajax_Order
             $price_after_tax = floatval($item['local_product_price_after_tax'] ?? $price_before_tax);
             $tax = floatval($item['tax'] ?? 0);
 
-            // Kiểm tra xem có phải quà tặng không
-            // Cách 1: Check is_gift trong meta
-            // Cách 2: Check note có chứa "Quà tặng KM"
-            $is_gift = false;
+            // Phân loại quà tặng theo cột local_ledger_item_gift_type (1 = quà KM)
+            $is_gift = intval($item['local_ledger_item_gift_type'] ?? 0) === 1;
             $item_note = $item['local_ledger_item_note'] ?? '';
-
-            if (!empty($item_meta['is_gift'])) {
-                $is_gift = true;
-            }
-            if (stripos($item_note, 'Quà tặng KM') !== false) {
-                $is_gift = true;
-            }
 
             $item_qty = intval($item['local_ledger_item_qty'] ?? $item['quantity'] ?? 1);
 
