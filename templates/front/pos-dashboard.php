@@ -103,13 +103,17 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
         <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
             <div>
-                <h2 class="text-lg font-semibold text-gray-800 mb-1">Tất cả sản phẩm đã bán</h2>
-                <p class="text-sm text-gray-500 mb-0">Danh sách tất cả sản phẩm đã được bán, hỗ trợ kiểm kê hàng hóa.</p>
+                <h2 class="text-lg font-semibold text-gray-800 mb-1">Thống kê sản phẩm</h2>
+                <p class="text-sm text-gray-500 mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
             </div>
             <button id="dashboard-export-products-btn" 
                 class="h-10 px-4 rounded-lg border border-amber-200 text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 whitespace-nowrap">
                 📊 Xuất Excel
             </button>
+        </div>
+        <div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">
+            <button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab is-active">Hàng bán</button>
+            <button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>
         </div>
         <div class="overflow-x-auto">
             <table class="min-w-full text-sm">
@@ -228,6 +232,25 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         background: color-mix(in srgb, var(--pos-accent) 12%, white);
         border-color: color-mix(in srgb, var(--pos-accent) 35%, transparent);
         color: var(--pos-accent);
+    }
+
+    .dashboard-products-tab {
+        border: 1px solid transparent;
+        background: transparent;
+        color: #475569;
+        border-radius: 0.75rem;
+        padding: 0.45rem 0.9rem;
+        font-size: 0.875rem;
+        font-weight: 600;
+        transition: all 0.18s ease;
+    }
+
+    .dashboard-products-tab:hover,
+    .dashboard-products-tab.is-active {
+        background: #ffffff;
+        border-color: color-mix(in srgb, var(--pos-accent) 35%, transparent);
+        color: var(--pos-accent);
+        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
     }
 
     .dashboard-card {

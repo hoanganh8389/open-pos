@@ -314,6 +314,14 @@ class TGS_POS_Ajax_Order
             return new WP_Error('tgs_hook_missing', 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)');
         }
 
+        $effective_applied_promotions = self::filter_effective_applied_promotions(
+            $applied_promotions,
+            $gift_products,
+            $selected_rewards,
+            $points_used
+        );
+        $applied_promotions = $effective_applied_promotions;
+
         // Chuẩn bị ghi chú khuyến mãi
         $promotion_note = '';
         if (!empty($applied_promotions)) {
@@ -596,6 +604,7 @@ class TGS_POS_Ajax_Order
         }
 
         self::merge_order_meta($sale_ledger_id, array_merge($payment_meta_updates, [
+            'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
             'selected_rewards' => $response_data['selected_rewards'] ?? [],
             'points_used' => $points_used,
             'points_redeemed' => $response_data['points_redeemed'] ?? 0,
@@ -1141,6 +1150,69 @@ class TGS_POS_Ajax_Order
         ]);
 
         return $inserted ? intval($wpdb->insert_id) : 0;
+    }
+
+    private static function has_effective_gift_for_promo(array $promo, array $gift_products)
+    {
+        $promo_id = (string) ($promo['id'] ?? '');
+        if ($promo_id === '') {
+            return false;
+        }
+
+        foreach ($gift_products as $gift) {
+            $gift_promo_id = (string) ($gift['promoId'] ?? '');
+            if ($gift_promo_id === '') {
+                continue;
+            }
+
+            if ($gift_promo_id === $promo_id || strpos($gift_promo_id, $promo_id . '_') === 0) {
+                if (intval($gift['quantity'] ?? 0) > 0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static function filter_effective_applied_promotions(array $applied_promotions, array $gift_products, array $selected_rewards = [], $points_used = 0)
+    {
+        $filtered = [];
+
+        foreach ($applied_promotions as $promo) {
+            if (!is_array($promo)) {
+                continue;
+            }
+
+            $type = (string) ($promo['type'] ?? '');
+            $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+            $discount_amount = floatval($result['discount_amount'] ?? 0);
+            $points_earned = intval($result['points_earned'] ?? 0);
+            $promo_points_used = intval($promo['points_used'] ?? ($result['points_used'] ?? 0));
+            $gift_quantity = intval($result['gift_quantity'] ?? 0);
+
+            $has_effect = false;
+
+            if ($type === 'buy_x_get_y') {
+                $has_effect = self::has_effective_gift_for_promo($promo, $gift_products);
+            } elseif ($type === 'points_redemption') {
+                $has_effect = !empty($selected_rewards) || $promo_points_used > 0 || intval($points_used) > 0;
+            } else {
+                $has_effect = $discount_amount > 0 || $points_earned > 0 || $promo_points_used > 0 || $gift_quantity > 0;
+                if (!$has_effect && !empty($result['gift_product_id'])) {
+                    $has_effect = true;
+                }
+                if (!$has_effect && !empty($result['redeemed'])) {
+                    $has_effect = true;
+                }
+            }
+
+            if ($has_effect) {
+                $filtered[] = $promo;
+            }
+        }
+
+        return $filtered;
     }
 
     private static function is_woo_gateway($method)
@@ -1839,6 +1911,7 @@ class TGS_POS_Ajax_Order
             'peak_hour' => $peak_hour,
             'hourly_breakdown' => array_values($hourly_breakdown),
             'top_products' => self::get_dashboard_top_products($date_range['start'], $date_range['end']),
+            'gift_products' => self::get_dashboard_gift_products($date_range['start'], $date_range['end']),
         ]);
     }
 
@@ -2008,7 +2081,7 @@ class TGS_POS_Ajax_Order
         return $wpdb->get_results($wpdb->prepare($sql, [$type_sale, $type_sale_order, $source_pos, $start, $end]), ARRAY_A);
     }
 
-    private static function get_dashboard_all_sold_products($start, $end)
+    private static function get_dashboard_all_sold_products($start, $end, $only_gift = false)
     {
         global $wpdb;
 
@@ -2119,7 +2192,7 @@ class TGS_POS_Ajax_Order
 
             $item_note = (string) ($row['local_ledger_item_note'] ?? '');
             $is_gift = !empty($item_meta['is_gift']) || stripos($item_note, 'Quà tặng KM') !== false;
-            if ($is_gift) {
+            if ($only_gift ? !$is_gift : $is_gift) {
                 continue;
             }
 
@@ -2371,6 +2444,12 @@ class TGS_POS_Ajax_Order
     {
         // Return all sold products (for inventory tracking purposes)
         return self::get_dashboard_all_sold_products($start, $end);
+    }
+
+    private static function get_dashboard_gift_products($start, $end)
+    {
+        // Return all gifted products in period
+        return self::get_dashboard_all_sold_products($start, $end, true);
     }
 
     private static function get_list_order_status_map()

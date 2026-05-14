@@ -1449,10 +1449,7 @@ window.posPromotionMethods = {
         finalGifts.push(gift);
       }
     }
-    return finalGifts.map((gift) => ({
-      ...gift,
-      quantity: this.getGiftRequiredQty(gift),
-    }));
+    return finalGifts;
   },
 
   getGiftRequiredQty(gift) {
@@ -1461,7 +1458,7 @@ window.posPromotionMethods = {
       gift?.gift_quantity ??
       gift?.qty;
     const parsedQty = parseInt(rawQty, 10);
-    return Number.isFinite(parsedQty) && parsedQty > 0 ? parsedQty : 1;
+    return Number.isFinite(parsedQty) ? parsedQty : 1;
   },
 
   getPromotionDetailItems() {

@@ -10,6 +10,7 @@
     preset: "today",
     startDate: formatDateInput(today),
     endDate: formatDateInput(today),
+    productsTab: "sold",
     isLoading: false,
   };
 
@@ -28,6 +29,7 @@
     hourlyEmpty: document.getElementById("dashboard-hourly-empty"),
     hourlyChart: document.getElementById("dashboard-hourly-chart"),
     allProducts: document.getElementById("dashboard-all-products"),
+    productsTabs: Array.from(document.querySelectorAll(".dashboard-products-tab")),
     exportProductsBtn: document.getElementById("dashboard-export-products-btn"),
     exportModal: document.getElementById("dashboard-export-modal"),
     exportCheckboxes: Array.from(document.querySelectorAll(".dashboard-export-checkbox")),
@@ -60,6 +62,19 @@
     });
     elements.refreshButton.addEventListener("click", () => {
       loadDashboard();
+    });
+
+    elements.productsTabs.forEach((button) => {
+      button.addEventListener("click", () => {
+        const tab = button.dataset.tab === "gift" ? "gift" : "sold";
+        if (state.productsTab === tab) {
+          return;
+        }
+
+        state.productsTab = tab;
+        syncProductsTabs();
+        renderProductsByActiveTab();
+      });
     });
     
     if (elements.exportProductsBtn) {
@@ -142,6 +157,9 @@
     const topProducts = Array.isArray(data.top_products)
       ? data.top_products
       : [];
+    const giftProducts = Array.isArray(data.gift_products)
+      ? data.gift_products
+      : [];
 
     elements.rangeLabel.textContent =
       data.range_label ||
@@ -153,8 +171,18 @@
     elements.promoOrders.textContent = formatNumber(summary.promo_orders || 0);
 
     renderHourly(hourlyBreakdown, data.peak_hour || null);
-    storeProductsForExport(topProducts);
-    renderTopProducts(topProducts);
+    storeProductsForExport(topProducts, giftProducts);
+    syncProductsTabs();
+    renderProductsByActiveTab();
+  }
+
+  function renderProductsByActiveTab() {
+    const isGiftTab = state.productsTab === "gift";
+    const items = isGiftTab ? dashboardProductsData.gift : dashboardProductsData.sold;
+    const emptyMessage = isGiftTab
+      ? "Chưa có dữ liệu hàng tặng trong khoảng thời gian đã chọn."
+      : "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.";
+    renderTopProducts(items, emptyMessage);
   }
 
   function renderHourly(items, peakHour) {
@@ -201,10 +229,10 @@
     }
   }
 
-  function renderTopProducts(items) {
+  function renderTopProducts(items, emptyMessage) {
     if (!items.length) {
       elements.allProducts.innerHTML =
-        '<tr><td colspan="6" class="px-3 py-8 text-center text-sm text-gray-400">Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.</td></tr>';
+        `<tr><td colspan="6" class="px-3 py-8 text-center text-sm text-gray-400">${escapeHtml(emptyMessage || "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.")}</td></tr>`;
       return;
     }
 
@@ -237,6 +265,15 @@
       button.classList.toggle(
         "is-active",
         button.dataset.preset === state.preset,
+      );
+    });
+  }
+
+  function syncProductsTabs() {
+    elements.productsTabs.forEach((button) => {
+      button.classList.toggle(
+        "is-active",
+        button.dataset.tab === state.productsTab,
       );
     });
   }
@@ -361,10 +398,22 @@
   }
 
   // Store current products data for export
-  let dashboardProductsData = [];
+  let dashboardProductsData = {
+    sold: [],
+    gift: [],
+  };
 
-  function storeProductsForExport(items) {
-    dashboardProductsData = items || [];
+  function storeProductsForExport(soldItems, giftItems) {
+    dashboardProductsData = {
+      sold: Array.isArray(soldItems) ? soldItems : [],
+      gift: Array.isArray(giftItems) ? giftItems : [],
+    };
+  }
+
+  function getActiveProductsForExport() {
+    return state.productsTab === "gift"
+      ? dashboardProductsData.gift
+      : dashboardProductsData.sold;
   }
 
   function openDashboardExportModal() {
@@ -407,8 +456,9 @@
     // Prepare CSV data
     const headers = selectedColumns.map((col) => columnLabels[col] || col);
     const rows = [headers];
+    const exportItems = getActiveProductsForExport();
 
-    dashboardProductsData.forEach((item, index) => {
+    exportItems.forEach((item, index) => {
       const row = [];
       selectedColumns.forEach((col) => {
         if (col === "stt") {
@@ -454,8 +504,9 @@
 
     const now = new Date();
     const dateStr = `${String(now.getDate()).padStart(2, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${now.getFullYear()}`;
+    const filePrefix = state.productsTab === "gift" ? "hang-tang" : "san-pham-da-ban";
     link.setAttribute("href", url);
-    link.setAttribute("download", `san-pham-da-ban-${dateStr}.csv`);
+    link.setAttribute("download", `${filePrefix}-${dateStr}.csv`);
     link.style.visibility = "hidden";
 
     document.body.appendChild(link);
