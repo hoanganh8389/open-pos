@@ -64,6 +64,432 @@ class TGS_POS_Ajax_Order
 
         // Customer orders history
         add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
+
+        // Selling policy summary for POS screen
+        add_action('wp_ajax_tgs_pos_get_selling_policies', [__CLASS__, 'get_selling_policies']);
+    }
+
+    public static function get_selling_policies()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        if (!current_user_can('read')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền truy cập.']);
+        }
+
+        global $wpdb;
+        $policy_table = 'wp_global_selling_policy';
+        $store_id = get_current_blog_id();
+        $now_ts = time();
+
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $policy_table)) !== $policy_table) {
+            wp_send_json_success([
+                'groups' => [
+                    'not_direct' => [],
+                    'global' => [],
+                    'product_specific' => [],
+                ],
+                'summary' => [
+                    'total' => 0,
+                    'store_id' => $store_id,
+                ],
+            ]);
+        }
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT selling_policy_id, selling_policy_code, selling_policy_title,
+                    selling_policy_type, selling_policy_status, selling_policy_priority,
+                    selling_policy_start_date, selling_policy_end_date,
+                    auto_apply, product_skus, apply_to_blog_ids, selling_rules
+             FROM {$policy_table}
+             WHERE is_deleted = 0
+               AND selling_policy_status = 1
+               AND (selling_policy_start_date IS NULL OR selling_policy_start_date <= %d)
+               AND (selling_policy_end_date IS NULL OR selling_policy_end_date >= %d)
+             ORDER BY selling_policy_priority ASC, selling_policy_id DESC",
+            $now_ts,
+            $now_ts
+        ), ARRAY_A) ?: [];
+
+        $all_skus = [];
+        foreach ($rows as $row) {
+            $rules = json_decode((string) ($row['selling_rules'] ?? '[]'), true);
+            $all_skus = array_merge($all_skus, self::collect_policy_skus(is_array($rules) ? $rules : []));
+            $product_skus = json_decode((string) ($row['product_skus'] ?? '[]'), true);
+            if (is_array($product_skus)) {
+                $all_skus = array_merge($all_skus, array_map('strval', $product_skus));
+            }
+        }
+
+        $product_name_map = self::get_product_name_map(array_values(array_unique(array_filter(array_map('strval', $all_skus)))), $store_id);
+
+        $groups = [
+            'not_direct' => [],
+            'global' => [],
+            'product_specific' => [],
+        ];
+
+        foreach ($rows as $row) {
+            $blog_ids = json_decode((string) ($row['apply_to_blog_ids'] ?? '[]'), true);
+            $blog_ids = is_array($blog_ids) ? array_values(array_filter(array_map('intval', $blog_ids))) : [];
+            $product_skus = json_decode((string) ($row['product_skus'] ?? '[]'), true);
+            $product_skus = is_array($product_skus) ? array_values(array_filter(array_map('strval', $product_skus))) : [];
+            $rules = json_decode((string) ($row['selling_rules'] ?? '[]'), true);
+            $rules = is_array($rules) ? $rules : [];
+
+            $is_global_scope = empty($blog_ids);
+            $is_direct_for_store = in_array($store_id, $blog_ids, true);
+            $is_product_specific = !empty($product_skus);
+
+            $context = self::build_policy_card_context($row, $rules, $product_name_map);
+
+            $item = [
+                'id' => intval($row['selling_policy_id'] ?? 0),
+                'code' => (string) ($row['selling_policy_code'] ?? ''),
+                'title' => (string) ($row['selling_policy_title'] ?? ''),
+                'type' => intval($row['selling_policy_type'] ?? 0),
+                'priority' => intval($row['selling_policy_priority'] ?? 0),
+                'auto_apply' => intval($row['auto_apply'] ?? 0),
+                'start_date' => intval($row['selling_policy_start_date'] ?? 0),
+                'end_date' => intval($row['selling_policy_end_date'] ?? 0),
+                'blog_ids' => $blog_ids,
+                'product_skus' => $product_skus,
+                'product_count' => intval($context['product_count'] ?? count($product_skus)),
+                'display_sections' => $context['display_sections'] ?? [],
+                'sku_summary' => (string) ($context['sku_summary'] ?? ''),
+                'search_text' => (string) ($context['search_text'] ?? ''),
+            ];
+
+            $item['rule_summary'] = (string) ($context['rule_summary'] ?? '');
+
+            if (!$is_global_scope && !$is_direct_for_store) {
+                $groups['not_direct'][] = $item;
+                continue;
+            }
+
+            if ($is_product_specific) {
+                $groups['product_specific'][] = $item;
+                continue;
+            }
+
+            $groups['global'][] = $item;
+        }
+
+        wp_send_json_success([
+            'groups' => $groups,
+            'summary' => [
+                'total' => count($rows),
+                'store_id' => $store_id,
+                'store_name' => get_bloginfo('name'),
+            ],
+        ]);
+    }
+
+    private static function collect_policy_skus(array $rules)
+    {
+        $skus = [];
+
+        foreach ($rules as $rule) {
+            if (!is_array($rule)) {
+                continue;
+            }
+
+            foreach (['sku', 'gift_sku', 'product_sku'] as $key) {
+                if (!empty($rule[$key]) && is_string($rule[$key])) {
+                    $skus[] = trim((string) $rule[$key]);
+                }
+            }
+
+            foreach (['buy_skus', 'product_skus', 'pool_skus'] as $key) {
+                if (!empty($rule[$key]) && is_array($rule[$key])) {
+                    foreach ($rule[$key] as $sku) {
+                        if (is_string($sku) && trim($sku) !== '') {
+                            $skus[] = trim($sku);
+                        }
+                    }
+                }
+            }
+
+            foreach (['buy_items', 'gift_options', 'items', 'gifts'] as $key) {
+                if (!empty($rule[$key]) && is_array($rule[$key])) {
+                    foreach ($rule[$key] as $entry) {
+                        if (is_array($entry) && !empty($entry['sku']) && is_string($entry['sku'])) {
+                            $skus[] = trim((string) $entry['sku']);
+                        }
+                    }
+                }
+            }
+
+            if (!empty($rule['buy']) && is_array($rule['buy']) && !empty($rule['buy']['sku'])) {
+                $skus[] = trim((string) $rule['buy']['sku']);
+            }
+            if (!empty($rule['get']) && is_array($rule['get']) && !empty($rule['get']['sku'])) {
+                $skus[] = trim((string) $rule['get']['sku']);
+            }
+        }
+
+        return array_values(array_unique(array_filter(array_map('strval', $skus))));
+    }
+
+    private static function get_product_name_map(array $skus, $store_id = null)
+    {
+        global $wpdb;
+
+        $skus = array_values(array_unique(array_filter(array_map('strval', $skus))));
+        if (empty($skus)) {
+            return [];
+        }
+
+        $blog_id = $store_id ? intval($store_id) : get_current_blog_id();
+        $table = $wpdb->get_blog_prefix($blog_id) . 'local_product_name';
+        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+        $sql = $wpdb->prepare(
+            "SELECT local_product_sku, local_product_name FROM `{$table}` WHERE local_product_sku IN ($placeholders) AND (is_deleted IS NULL OR is_deleted = 0)",
+            $skus
+        );
+        $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
+        $map = [];
+        foreach ($rows as $row) {
+            $sku = trim((string) ($row['local_product_sku'] ?? ''));
+            if ($sku === '') {
+                continue;
+            }
+            $map[$sku] = trim((string) ($row['local_product_name'] ?? ''));
+        }
+
+        return $map;
+    }
+
+    private static function build_policy_card_context(array $row, array $rules, array $product_name_map)
+    {
+        $type = intval($row['selling_policy_type'] ?? 0);
+        $display_sections = [];
+        $display_tokens = [];
+        $all_skus = [];
+
+        $push_item = function (&$section_items, $sku, $qty = 1) use (&$display_tokens, &$all_skus, $product_name_map) {
+            $sku = trim((string) $sku);
+            if ($sku === '') {
+                return;
+            }
+            $all_skus[] = $sku;
+            $name = trim((string) ($product_name_map[$sku] ?? ''));
+            $display_tokens[] = $sku;
+            if ($name !== '') {
+                $display_tokens[] = $name;
+            }
+            $section_items[] = [
+                'sku' => $sku,
+                'name' => $name,
+                'qty' => max(1, intval($qty)),
+            ];
+        };
+
+        $add_section = function (&$display_sections, $label, array $items) {
+            if (!empty($items)) {
+                $display_sections[] = [
+                    'label' => $label,
+                    'items' => $items,
+                ];
+            }
+        };
+
+        $rule_summary = '';
+        if (class_exists('TGS_Selling_Policy_Engine') && method_exists('TGS_Selling_Policy_Engine', 'get_policy_display_meta')) {
+            $meta = TGS_Selling_Policy_Engine::get_policy_display_meta($type, $rules);
+            $rule_summary = (string) ($meta['summary'] ?? '');
+        }
+
+        switch ($type) {
+            case 2:
+                $buy_items = [];
+                $gift_items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'buy_x_get_y') {
+                        continue;
+                    }
+                    if (!empty($rule['buy_items']) && is_array($rule['buy_items'])) {
+                        foreach ($rule['buy_items'] as $entry) {
+                            if (!is_array($entry)) {
+                                continue;
+                            }
+                            $push_item($buy_items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
+                        }
+                    } elseif (!empty($rule['buy_skus']) && is_array($rule['buy_skus'])) {
+                        $qty = intval($rule['buy_qty'] ?? 1);
+                        foreach ($rule['buy_skus'] as $sku) {
+                            $push_item($buy_items, $sku, $qty);
+                        }
+                    } elseif (!empty($rule['buy']) && is_array($rule['buy'])) {
+                        $push_item($buy_items, $rule['buy']['sku'] ?? '', $rule['buy']['qty'] ?? 1);
+                    }
+
+                    if (!empty($rule['gift_options']) && is_array($rule['gift_options'])) {
+                        foreach ($rule['gift_options'] as $entry) {
+                            if (!is_array($entry)) {
+                                continue;
+                            }
+                            $push_item($gift_items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
+                        }
+                    } elseif (!empty($rule['get']) && is_array($rule['get'])) {
+                        $push_item($gift_items, $rule['get']['sku'] ?? '', $rule['get']['qty'] ?? 1);
+                    }
+                }
+                $add_section($display_sections, 'Mua', $buy_items);
+                $add_section($display_sections, 'Quà', $gift_items);
+                break;
+
+            case 1:
+                $items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'fixed_price') {
+                        continue;
+                    }
+                    $push_item($items, $rule['sku'] ?? '', 1);
+                }
+                $add_section($display_sections, 'San pham', $items);
+                break;
+
+            case 3:
+                $items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'combo') {
+                        continue;
+                    }
+                    foreach ((array) ($rule['items'] ?? []) as $entry) {
+                        if (is_array($entry)) {
+                            $push_item($items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
+                        }
+                    }
+                }
+                $add_section($display_sections, 'Combo', $items);
+                break;
+
+            case 5:
+                $items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'percent_discount') {
+                        continue;
+                    }
+                    $push_item($items, $rule['sku'] ?? '', intval($rule['min_qty'] ?? 1));
+                }
+                $add_section($display_sections, 'Giam %', $items);
+                break;
+
+            case 6:
+                $items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'grand_opening') {
+                        continue;
+                    }
+                    foreach ((array) ($rule['gifts'] ?? []) as $entry) {
+                        if (is_array($entry)) {
+                            $push_item($items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
+                        }
+                    }
+                }
+                $add_section($display_sections, 'Qua tang', $items);
+                break;
+
+            case 8:
+                $items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'flash_sale') {
+                        continue;
+                    }
+                    foreach ((array) ($rule['items'] ?? []) as $entry) {
+                        if (is_array($entry)) {
+                            $push_item($items, $entry['sku'] ?? '', intval($entry['limit_qty'] ?? 1));
+                        }
+                    }
+                }
+                $add_section($display_sections, 'Flash sale', $items);
+                break;
+
+            case 11:
+                $items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'birthday') {
+                        continue;
+                    }
+                    foreach ((array) ($rule['gifts'] ?? []) as $entry) {
+                        if (is_array($entry)) {
+                            $push_item($items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
+                        }
+                    }
+                }
+                $add_section($display_sections, 'Sinh nhat', $items);
+                break;
+
+            case 13:
+                $items = [];
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'pool_combo_discount') {
+                        continue;
+                    }
+                    foreach ((array) ($rule['pool_skus'] ?? []) as $sku) {
+                        $push_item($items, $sku, 1);
+                    }
+                }
+                $add_section($display_sections, 'Pool SKU', $items);
+                break;
+        }
+
+        if (empty($display_sections)) {
+            foreach ($all_skus as $sku) {
+                $name = trim((string) ($product_name_map[$sku] ?? ''));
+                $display_tokens[] = $sku;
+                if ($name !== '') {
+                    $display_tokens[] = $name;
+                }
+            }
+        }
+
+        $sku_summary = '';
+        if (!empty($display_sections)) {
+            $parts = [];
+            foreach ($display_sections as $section) {
+                $section_parts = [];
+                foreach (($section['items'] ?? []) as $entry) {
+                    $sku = trim((string) ($entry['sku'] ?? ''));
+                    if ($sku === '') {
+                        continue;
+                    }
+                    $name = trim((string) ($entry['name'] ?? ''));
+                    $qty = max(1, intval($entry['qty'] ?? 1));
+                    $label = $name !== '' ? $name . ' (SKU ' . $sku . ')' : 'SKU ' . $sku;
+                    if ($qty > 1) {
+                        $label .= ' x' . $qty;
+                    }
+                    $section_parts[] = $label;
+                }
+                if (!empty($section_parts)) {
+                    $parts[] = ($section['label'] ?? 'SP') . ': ' . implode(', ', $section_parts);
+                }
+            }
+            $sku_summary = implode(' | ', $parts);
+        }
+
+        $search_text_parts = array_filter([
+            (string) ($row['selling_policy_code'] ?? ''),
+            (string) ($row['selling_policy_title'] ?? ''),
+            (string) $rule_summary,
+            $sku_summary,
+            implode(' ', $display_tokens),
+            implode(' ', $all_skus),
+        ]);
+
+        return [
+            'display_sections' => $display_sections,
+            'product_count' => count(array_unique($all_skus)),
+            'sku_summary' => $sku_summary,
+            'search_text' => implode(' ', $search_text_parts),
+            'rule_summary' => $rule_summary,
+        ];
     }
 
     /**

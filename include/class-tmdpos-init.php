@@ -341,6 +341,20 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
+            // Page "Pos Selling Policies"
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Selling Policies'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Selling Policies',
+                    'post_name' => 'pos-selling-policies',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
             // Page "Pos Dashboard"
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Dashboard'));
             $page = !empty($query->post) ? $query->post : null;
@@ -388,7 +402,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -436,6 +450,12 @@ if (!class_exists('Tmdpos_Init')) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php';
             }
 
+            // Pos Selling Policies
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Selling Policies'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-selling-policies.php';
+            }
             // Pos Dashboard
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Dashboard'));
             $page = !empty($query->post) ? $query->post : null;
