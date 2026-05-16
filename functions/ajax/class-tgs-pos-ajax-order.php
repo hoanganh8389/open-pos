@@ -4395,33 +4395,9 @@ class TGS_POS_Ajax_Order
     private static function create_woocommerce_order($data)
     {
         try {
-            // -----------------------------------------------------------------------
-            // [TGS] TẮT EMAIL "New Order" CỦA WOOCOMMERCE CHO ĐƠN POS
-            //
-            // Nguyên nhân: khi TTCK (thanh-toan-chuyen-khoan) xác nhận thanh toán
-            // thành công, nó gọi $order->payment_complete() → WooCommerce tự động
-            // fire hook woocommerce_order_status_pending_to_completed_notification
-            // → WC_Email_New_Order gửi email "Bạn có một đơn hàng mới" về admin_email.
-            //
-            // Với hệ thống POS, email WooCommerce này thừa và gây nhầm lẫn vì TGS
-            // đã có hệ thống báo cáo riêng (tgs_email_report, Zalo ZNS...).
-            //
-            // ĐỂ BẬT LẠI: comment toàn bộ khối add_filter bên dưới là xong.
-            // -----------------------------------------------------------------------
-            add_filter(
-                'woocommerce_email_enabled_new_order',
-                function ( $enabled, $email_object ) {
-                    // Kiểm tra order có phải tạo từ POS không (meta _pos_order = 'yes')
-                    $order = $email_object->object ?? null;
-                    if ( $order instanceof WC_Abstract_Order && $order->get_meta( '_pos_order' ) === 'yes' ) {
-                        return false; // Tắt email cho đơn POS
-                    }
-                    return $enabled;
-                },
-                10,
-                2
-            );
-            // -----------------------------------------------------------------------
+            // [TGS] Filter tắt email "New Order" cho đơn POS đã được chuyển vào
+            // Tmdpos_Init::__construct() để chạy mọi request (kể cả TTCK webhook).
+            // Xem: include/class-tmdpos-init.php
 
             $order = wc_create_order(['status' => 'pending', 'created_via' => 'tgs_pos']);
 
