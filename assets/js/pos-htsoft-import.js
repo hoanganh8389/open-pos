@@ -30,6 +30,10 @@ window.posHtSoftImportMethods = {
   openHtSoftImportModal() {
     this._htSoftReset();
     this.showHtSoftImportModal = true;
+    // Auto-focus drop zone so Ctrl+V paste works immediately
+    this.$nextTick(() => {
+      this.$refs?.htSoftDropZone?.focus();
+    });
   },
 
   closeHtSoftImportModal() {
@@ -39,24 +43,63 @@ window.posHtSoftImportMethods = {
   // ─── PASTE LISTENER ─────────────────────────────────────────────────
 
   /**
-   * Gắn sự kiện Ctrl+V để dán ảnh khi modal đang mở.
+   * Gắn sự kiện paste và Ctrl+V keydown khi modal đang mở.
    * Được gọi từ init() trong pos-tailwind.js.
    */
   initHtSoftPasteListener() {
+    // Cách 1: paste event (khi drop zone đang có focus)
     document.addEventListener('paste', (e) => {
       if (!this.showHtSoftImportModal) return;
-      const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
-      if (!items) return;
-      for (let i = 0; i < items.length; i++) {
-        if (items[i].type.startsWith('image/')) {
-          const file = items[i].getAsFile();
-          if (file) {
-            this._htSoftLoadFile(file);
-          }
-          break;
-        }
-      }
+      this._htSoftExtractImageFromPaste(e);
     });
+
+    // Cách 2: Ctrl+V keydown → Clipboard API
+    // Hoạt động ngay cả khi focus đang ở nơi khác (input khác, không có focus...)
+    document.addEventListener('keydown', (e) => {
+      if (!this.showHtSoftImportModal) return;
+      if (!e.ctrlKey || e.key.toLowerCase() !== 'v') return;
+      // Bỏ qua nếu đang gõ trong text input/textarea (để không chặn paste text)
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (!navigator.clipboard?.read) return;
+      e.preventDefault();
+      navigator.clipboard.read().then((clipItems) => {
+        for (const clipItem of clipItems) {
+          const imageType = clipItem.types.find((t) => t.startsWith('image/'));
+          if (imageType) {
+            clipItem.getType(imageType).then((blob) => {
+              const file = new File([blob], 'paste.png', { type: imageType });
+              this._htSoftLoadFile(file);
+            });
+            break;
+          }
+        }
+      }).catch(() => {
+        // Clipboard API bị từ chối — paste event sẽ xử lý nếu có focus
+      });
+    });
+  },
+
+  /**
+   * Handler gắn trực tiếp vào drop zone (@paste) để đảm bảo
+   * Chrome nhận ảnh khi drop zone có focus.
+   */
+  htSoftHandlePasteEvent(e) {
+    this._htSoftExtractImageFromPaste(e);
+  },
+
+  _htSoftExtractImageFromPaste(e) {
+    const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        const file = items[i].getAsFile();
+        if (file) {
+          this._htSoftLoadFile(file);
+        }
+        break;
+      }
+    }
   },
 
   // ─── FILE HANDLING ──────────────────────────────────────────────────

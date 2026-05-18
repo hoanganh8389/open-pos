@@ -96,7 +96,7 @@ if (
     <!-- TEMP DEBUG CACHE FIX END -->
 
     <!-- POS Module Scripts (load before main app) -->
-    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js')); ?>
+    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js')); ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-keyboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
@@ -3728,10 +3728,13 @@ if (
             <div class="p-4 space-y-4">
                 <!-- Drop Zone -->
                 <div x-show="!htSoftImagePreview"
-                     class="border-2 border-dashed border-orange-300 rounded-xl p-8 text-center bg-orange-50 cursor-pointer hover:bg-orange-100 transition-colors"
+                     x-ref="htSoftDropZone"
+                     tabindex="0"
+                     class="border-2 border-dashed border-orange-300 rounded-xl p-8 text-center bg-orange-50 cursor-pointer hover:bg-orange-100 transition-colors outline-none focus:border-orange-500"
                      @click="$refs.htSoftFileInput.click()"
                      @dragover="htSoftHandleDragOver($event)"
-                     @drop="htSoftHandleDrop($event)">
+                     @drop="htSoftHandleDrop($event)"
+                     @paste.stop="htSoftHandlePasteEvent($event)">
                     <div class="text-4xl mb-2">📷</div>
                     <p class="text-sm font-semibold text-orange-700 mb-1">Chọn ảnh hoặc kéo thả vào đây</p>
                     <p class="text-xs text-gray-500">Hoặc nhấn <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-xs">Ctrl+V</kbd> để dán ảnh từ clipboard</p>
