@@ -63,7 +63,7 @@ if (
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <!-- Custom POS Tailwind Styles -->
-    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
+    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
     <!-- BarcodeDetector polyfill (uses native API when available, ZXing otherwise) -->
@@ -96,7 +96,7 @@ if (
     <!-- TEMP DEBUG CACHE FIX END -->
 
     <!-- POS Module Scripts (load before main app) -->
-    <?php $pos_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'); ?>
+    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js')); ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-keyboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
@@ -990,7 +990,7 @@ if (
                             <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
                                 <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
                                     <div class="bg-gray-50 rounded-lg p-2.5 border"
-                                        :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'border-orange-400 ring-1 ring-orange-200 bg-orange-50' : 'border-gray-200')">
+                                        :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
                                         <div class="flex items-start gap-2">
                                             <img :src="item.image"
                                                 class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
@@ -1144,7 +1144,7 @@ if (
                                                     </div>
                                                     <div class="flex items-center gap-1.5">
                                                         <span class="text-[10px] shrink-0"
-                                                            :class="(item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'text-orange-500 font-semibold' : 'text-gray-500'"
+                                                            :class="(item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-dd-warning' : 'text-gray-500'"
                                                             x-text="'ĐD: ' + (item.lotBarcodes?.length || 0) + '/' + (item.qty || 0)"></span>
                                                         <button x-show="htSoftImportMode" @click="openLotModalFromCart(item)"
                                                             :disabled="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0"
@@ -1195,7 +1195,7 @@ if (
 
                     <!-- Cảnh báo mã định danh chưa đầy đủ -->
                     <div x-show="hasIncompleteTrackingItems()" class="px-3 pb-2">
-                        <div class="flex items-start gap-2 p-2 bg-orange-50 border border-orange-400 rounded-lg text-xs text-orange-700">
+                        <div class="tracking-warning-banner">
                             <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
                             </svg>
@@ -1801,6 +1801,15 @@ if (
 
 
                 </div>
+                <!-- Cảnh báo mã định danh chưa đầy đủ (step 2) -->
+                <div x-show="hasIncompleteTrackingItems()" class="px-3 pb-2">
+                    <div class="tracking-warning-banner">
+                        <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                        <span>Có sản phẩm theo dõi lô chưa nhập đủ mã định danh. Vui lòng nhập đầy đủ trước khi thanh toán.</span>
+                    </div>
+                </div>
                 <!-- Step 2 Action Buttons -->
                 <div class="p-3 border-gray-100 bg-blue-gray-50 checkout-section">
                     <div class="flex gap-2 cart-payment-section">
@@ -2067,7 +2076,7 @@ if (
                     <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
                         <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
                             <div class="bg-gray-50 rounded-lg p-2 border"
-                                :class="flashedProductId === item.productId ? 'pos-cart-flash' : 'border-gray-200'">
+                                :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
                                 <div class="flex items-start gap-2">
                                     <img :src="item.image"
                                         class="w-11 h-11 rounded-lg object-cover bg-white flex-shrink-0 mb-0" />
