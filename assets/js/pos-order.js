@@ -219,6 +219,8 @@ window.posOrderMethods = {
           tax_amount_before_discount: taxBeforeDisc,     // tiền thuế trước CK × SL
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "HTSoft import",
+          is_gift: item.gift_type ? 1 : 0,                     // mã Z → local_ledger_item_gift_type=1
+          is_under24_promo_danger: item.gift_type ? 1 : 0,     // mã Z → loại khỏi API cục thuế
           _is_htsoft: true,
         });
       } else {

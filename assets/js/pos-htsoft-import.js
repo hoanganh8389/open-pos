@@ -253,13 +253,17 @@ window.posHtSoftImportMethods = {
 
       this.htSoftMappingDone = true;
 
-      // Cảnh báo nếu có SKU không tìm thấy
+      // Cảnh báo nếu có SKU không tìm thấy hoặc bị bỏ suffix
       const notFound = this.htSoftMapResult.filter((r) => !r.found);
+      const stripped = this.htSoftMapResult.filter((r) => r.found && r.suffix_stripped);
+      const warnings = [];
       if (notFound.length > 0) {
-        this.htSoftDiffWarning = `⚠️ ${notFound.length} SKU chưa tìm thấy: ${notFound.map((r) => r.htsoft_sku).join(', ')}`;
-      } else {
-        this.htSoftDiffWarning = '';
+        warnings.push(`⚠️ ${notFound.length} SKU chưa tìm thấy: ${notFound.map((r) => r.htsoft_sku).join(', ')}`);
       }
+      if (stripped.length > 0) {
+        warnings.push(`🔄 ${stripped.length} SKU đã bỏ đuôi: ${stripped.map((r) => r.note).join(' | ')}`);
+      }
+      this.htSoftDiffWarning = warnings.join('\n');
 
     } catch (err) {
       this.htSoftImportError = 'Lỗi kết nối khi map SKU: ' + (err.message || err);
@@ -347,7 +351,7 @@ window.posHtSoftImportMethods = {
         cartKey:         cartKey,
         productId:       item.product_id,
         tgsProductId:    item.product_id,
-        image:           '',
+        image:           item.thumbnail || '',
         name:            item.product_name,
         sku:             item.mapped_sku,
         unit:            item.unit || '',
@@ -361,7 +365,7 @@ window.posHtSoftImportMethods = {
         qty:             qty,
         lotBarcodes:     [],
         lotDetails:      [],
-        stockQty:        0,
+        stockQty:        item.stock_qty ?? 0,
         isTracking:      isTracking,
         is_hsd_child:    false,
         parentProductId: null,

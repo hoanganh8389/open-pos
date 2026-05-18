@@ -3760,7 +3760,7 @@ if (
                 <!-- Map Result Table -->
                 <div x-show="htSoftMappingDone && htSoftMapResult.length > 0">
                     <!-- Warning -->
-                    <div x-show="htSoftDiffWarning" class="mb-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700" x-text="htSoftDiffWarning"></div>
+                    <div x-show="htSoftDiffWarning" class="mb-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700 whitespace-pre-line" x-text="htSoftDiffWarning"></div>
                     <!-- Customer -->
                     <div x-show="htSoftImportCustomer && htSoftImportCustomer.phone"
                          class="mb-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-800">
@@ -3792,13 +3792,16 @@ if (
                                         <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-center">
                                             <template x-if="item.found && item.is_tracking">
-                                                <span class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-medium">📦 Theo dõi</span>
+                                                <span class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-medium">📦 Theo dõi (scan <span x-text="item.display_qty"></span> lot)</span>
                                             </template>
                                             <template x-if="item.found && !item.is_tracking">
                                                 <span class="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-medium">✓ OK</span>
                                             </template>
                                             <template x-if="!item.found">
                                                 <span class="inline-block px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-[10px] font-medium">⚠ Không tìm thấy</span>
+                                            </template>
+                                            <template x-if="item.note">
+                                                <div class="mt-0.5 text-[10px] text-amber-700 italic" x-text="item.note"></div>
                                             </template>
                                         </td>
                                     </tr>
