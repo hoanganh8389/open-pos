@@ -65,10 +65,10 @@ window.posPaymentMethods = {
       return false;
     }
 
-    // HTSoft mode: số mã định danh đã chọn phải khớp đúng với qty
-    if (this.htSoftImportMode) {
-      const htTab = this.getCurrentTab();
-      for (const item of htTab.cart) {
+    // Kiểm tra mã định danh phải chọn đủ với qty (cả tab thường và Nâng cao)
+    {
+      const currentTab = this.getCurrentTab();
+      for (const item of currentTab.cart) {
         const isTrack =
           item.isTracking === true ||
           item.isTracking === 1 ||

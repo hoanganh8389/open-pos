@@ -90,11 +90,15 @@ if (!defined('ABSPATH'))
                     <span x-show="!item.tax || item.tax == 0"></span>
                 </div>
 
-                <!-- Row 3: Qty, Unit Price (before tax), Total (after tax) -->
+                <!-- Row 3: Qty, Unit Price (after VAT), Total (after VAT & CK) -->
                 <div class="flex">
                     <span class="w-1/3" x-text="'×' + item.qty"></span>
-                    <span class="w-1/3 text-center" x-text="formatNumber(item.priceBeforeTax || item.price)"></span>
-                    <span class="w-1/3 text-right font-medium" x-text="formatNumber(item.qty * item.price)"></span>
+                    <span class="w-1/3 text-center" x-text="formatNumber(item.price)"></span>
+                    <span class="w-1/3 text-right font-medium" x-text="formatNumber(item.htsoft_discount != null ? Math.round(item.qty * item.price * (1 - (item.htsoft_discount || 0) / 100)) : item.qty * item.price)"></span>
+                </div>
+                <!-- CK%: chỉ hiện cho HTSoft items có chiết khấu -->
+                <div x-show="item.htsoft_discount != null && item.htsoft_discount > 0" class="flex justify-end text-gray-500">
+                    <span>CK <span x-text="item.htsoft_discount"></span>% (−<span x-text="formatNumber(Math.round(item.qty * item.price * (item.htsoft_discount || 0) / 100))"></span>)</span>
                 </div>
                 <!-- Lot Details for Tracking Products -->
                 <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">

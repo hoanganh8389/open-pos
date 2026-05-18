@@ -1098,7 +1098,7 @@ if (
                                             </div>
                                         </div>
                                         <!-- Nâng cao / HTSoft Mode: per-item edit panel -->
-                                        <template x-if="htSoftImportMode">
+                                        <template x-if="htSoftImportMode || item.htsoft_discount != null">
                                             <div class="mt-1.5 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5 text-xs space-y-1.5">
                                                 <div class="flex items-center gap-1.5">
                                                     <span class="text-gray-400 shrink-0">SKU:</span>
@@ -1109,12 +1109,16 @@ if (
                                                     <span class="text-gray-400 shrink-0 w-8">Đ.giá:</span>
                                                     <input type="text" inputmode="numeric"
                                                         :value="Number(item.price).toLocaleString('vi-VN')"
-                                                        @change="updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
-                                                        @focus="$event.target.select()"
+                                                        @change="htSoftImportMode && updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
+                                                        @focus="htSoftImportMode && $event.target.select()"
+                                                        :disabled="!htSoftImportMode"
+                                                        :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
                                                         class="flex-1 min-w-0 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none">
                                                     <span class="text-gray-400 shrink-0 text-[10px]">CK:</span>
                                                     <input type="number" :value="item.htsoft_discount || 0"
-                                                        @change="updateHtSoftItemDiscount(item.cartKey, parseFloat($event.target.value) || 0)"
+                                                        @change="htSoftImportMode && updateHtSoftItemDiscount(item.cartKey, parseFloat($event.target.value) || 0)"
+                                                        :disabled="!htSoftImportMode"
+                                                        :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
                                                         class="w-12 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none"
                                                         min="0" max="100" step="0.1">
                                                     <span class="text-gray-400 text-[10px] shrink-0">%</span>
@@ -1122,7 +1126,7 @@ if (
                                                 <div x-show="item.isTracking" class="space-y-1">
                                                     <div class="flex items-center gap-1.5">
                                                         <span class="text-gray-400 shrink-0 w-8">SL:</span>
-                                                        <div class="flex items-center gap-1">
+                                                        <div x-show="htSoftImportMode" class="flex items-center gap-1">
                                                             <button @click="decreaseHtSoftQty(item)"
                                                                 :disabled="(item.qty || 0) <= 0"
                                                                 :class="(item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
@@ -1136,10 +1140,11 @@ if (
                                                                 :class="(item.qty || 0) >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
                                                                 class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
                                                         </div>
+                                                        <span x-show="!htSoftImportMode" x-text="item.qty || 0" class="font-semibold text-xs px-1"></span>
                                                     </div>
                                                     <div class="flex items-center gap-1.5">
                                                         <span class="text-[10px] text-gray-500 shrink-0" x-text="'ĐD: ' + (item.lotBarcodes?.length || 0) + '/' + (item.qty || 0)"></span>
-                                                        <button @click="openLotModalFromCart(item)"
+                                                        <button x-show="htSoftImportMode" @click="openLotModalFromCart(item)"
                                                             :disabled="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0"
                                                             :class="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
                                                             class="flex-1 flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded px-2 py-0.5 text-xs font-medium transition-colors">
@@ -1150,7 +1155,7 @@ if (
                                                         <template x-for="(lot, idx) in (item.lotDetails?.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
                                                             <div class="flex items-center justify-between bg-white rounded border border-gray-100 px-1.5 py-0.5">
                                                                 <span class="text-[10px] text-gray-600 truncate flex-1" x-text="(lot.barcode || lot) + (lot.exp_date ? ' (HSD: '+lot.exp_date+')' : '')"></span>
-                                                                <button class="text-red-400 hover:text-red-600 text-[10px] ml-1 shrink-0"
+                                                                <button x-show="htSoftImportMode" class="text-red-400 hover:text-red-600 text-[10px] ml-1 shrink-0"
                                                                     @click="removeLot(item, lot.barcode || lot)">✕</button>
                                                             </div>
                                                         </template>
@@ -1158,13 +1163,14 @@ if (
                                                 </div>
                                                 <div x-show="!item.isTracking" class="flex items-center gap-1.5">
                                                     <span class="text-gray-400 shrink-0 w-8">SL:</span>
-                                                    <div class="flex items-center gap-1">
+                                                    <div x-show="htSoftImportMode" class="flex items-center gap-1">
                                                         <button @click="decreaseQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded font-bold leading-none">-</button>
                                                         <input type="number" :value="item.lotBarcodes.length || item.qty || 1"
                                                             @change="setQtyNonTracking(item, $event.target.value)"
                                                             class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
                                                         <button @click="addQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
                                                     </div>
+                                                    <span x-show="!htSoftImportMode" x-text="item.lotBarcodes.length || item.qty || 1" class="font-semibold text-xs px-1"></span>
                                                 </div>
                                                 <div class="flex items-center justify-between border-t border-orange-200 pt-1">
                                                     <span class="text-gray-600 font-medium">Thành tiền:</span>
@@ -2157,7 +2163,7 @@ if (
                                     </div>
                                 </div>
                                 <!-- Nâng cao / HTSoft Mode: per-item edit panel (Desktop) -->
-                                <template x-if="htSoftImportMode">
+                                <template x-if="htSoftImportMode || item.htsoft_discount != null">
                                     <div class="mt-1.5 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5 text-xs space-y-1.5">
                                         <div class="flex items-center gap-1.5">
                                             <span class="text-gray-400 shrink-0">SKU:</span>
@@ -2168,12 +2174,16 @@ if (
                                             <span class="text-gray-400 shrink-0 w-8">Đ.giá:</span>
                                             <input type="text" inputmode="numeric"
                                                 :value="Number(item.price).toLocaleString('vi-VN')"
-                                                @change="updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
-                                                @focus="$event.target.select()"
+                                                @change="htSoftImportMode && updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
+                                                @focus="htSoftImportMode && $event.target.select()"
+                                                :disabled="!htSoftImportMode"
+                                                :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
                                                 class="flex-1 min-w-0 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none">
                                             <span class="text-gray-400 shrink-0 text-[10px]">CK:</span>
                                             <input type="number" :value="item.htsoft_discount || 0"
-                                                @change="updateHtSoftItemDiscount(item.cartKey, parseFloat($event.target.value) || 0)"
+                                                @change="htSoftImportMode && updateHtSoftItemDiscount(item.cartKey, parseFloat($event.target.value) || 0)"
+                                                :disabled="!htSoftImportMode"
+                                                :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
                                                 class="w-12 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none"
                                                 min="0" max="100" step="0.1">
                                             <span class="text-gray-400 text-[10px] shrink-0">%</span>
@@ -2181,7 +2191,7 @@ if (
                                         <div x-show="item.isTracking" class="space-y-1">
                                             <div class="flex items-center gap-1.5">
                                                 <span class="text-gray-400 shrink-0 w-8">SL:</span>
-                                                <div class="flex items-center gap-1">
+                                                <div x-show="htSoftImportMode" class="flex items-center gap-1">
                                                     <button @click="decreaseHtSoftQty(item)"
                                                         :disabled="(item.qty || 0) <= 0"
                                                         :class="(item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
@@ -2195,10 +2205,11 @@ if (
                                                         :class="(item.qty || 0) >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
                                                         class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
                                                 </div>
+                                                <span x-show="!htSoftImportMode" x-text="item.qty || 0" class="font-semibold text-xs px-1"></span>
                                             </div>
                                             <div class="flex items-center gap-1.5">
                                                 <span class="text-[10px] text-gray-500 shrink-0" x-text="'ĐD: ' + (item.lotBarcodes?.length || 0) + '/' + (item.qty || 0)"></span>
-                                                <button @click="openLotModalFromCart(item)"
+                                                <button x-show="htSoftImportMode" @click="openLotModalFromCart(item)"
                                                     :disabled="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0"
                                                     :class="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
                                                     class="flex-1 flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded px-2 py-0.5 text-xs font-medium transition-colors">
@@ -2209,7 +2220,7 @@ if (
                                                 <template x-for="(lot, idx) in (item.lotDetails?.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
                                                     <div class="flex items-center justify-between bg-white rounded border border-gray-100 px-1.5 py-0.5">
                                                         <span class="text-[10px] text-gray-600 truncate flex-1" x-text="(lot.barcode || lot) + (lot.exp_date ? ' (HSD: '+lot.exp_date+')' : '')"></span>
-                                                        <button class="text-red-400 hover:text-red-600 text-[10px] ml-1 shrink-0"
+                                                        <button x-show="htSoftImportMode" class="text-red-400 hover:text-red-600 text-[10px] ml-1 shrink-0"
                                                             @click="removeLot(item, lot.barcode || lot)">✕</button>
                                                     </div>
                                                 </template>
@@ -2217,13 +2228,14 @@ if (
                                         </div>
                                         <div x-show="!item.isTracking" class="flex items-center gap-1.5">
                                             <span class="text-gray-400 shrink-0 w-8">SL:</span>
-                                            <div class="flex items-center gap-1">
+                                            <div x-show="htSoftImportMode" class="flex items-center gap-1">
                                                 <button @click="decreaseQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded font-bold leading-none">-</button>
                                                 <input type="number" :value="item.lotBarcodes.length || item.qty || 1"
                                                     @change="setQtyNonTracking(item, $event.target.value)"
                                                     class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
                                                 <button @click="addQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
                                             </div>
+                                            <span x-show="!htSoftImportMode" x-text="item.lotBarcodes.length || item.qty || 1" class="font-semibold text-xs px-1"></span>
                                         </div>
                                         <div class="flex items-center justify-between border-t border-orange-200 pt-1">
                                             <span class="text-gray-600 font-medium">Thành tiền:</span>

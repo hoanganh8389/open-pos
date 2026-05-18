@@ -174,7 +174,13 @@ window.posOrderMethods = {
     const products = [];
     for (const item of tab.cart) {
       const tgs_product_id = item.tgsProductId || item.productId;
-      const existing = products.find((p) => p.product_id === tgs_product_id);
+      const isHtSoft = item.htsoft_discount != null;
+
+      // HTSoft items: không gộp (mỗi dòng có CK% riêng)
+      // Normal items: gộp các dòng cùng product_id
+      const existing = isHtSoft
+        ? null
+        : products.find((p) => p.product_id === tgs_product_id && !p._is_htsoft);
 
       if (existing) {
         existing.quantity += item.qty;
@@ -184,6 +190,37 @@ window.posOrderMethods = {
           );
           existing.lot_barcodes = [...new Set(existing.lot_barcodes)];
         }
+      } else if (isHtSoft) {
+        // HTSoft item: tính sẵn các giá trị trước thuế để TGS API lưu đúng
+        const priceWithTax = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        const qty = parseFloat(item.qty || 0);
+        const taxPct = parseFloat(item.tax || 8);
+        const divisor = 1 + taxPct / 100;
+        const priceBeforeTax = Math.round(priceWithTax / divisor);
+        const priceAfterDiscBefore = Math.round(priceBeforeTax * (1 - ck / 100));
+        const discAmountBefore = Math.round(priceBeforeTax * (ck / 100)) * qty;
+        const taxAfterDisc = Math.round(priceAfterDiscBefore * (taxPct / 100) * qty);
+        const taxBeforeDisc = Math.round((priceWithTax - priceBeforeTax) * qty);
+        const discAmountAfterTax = Math.round(priceWithTax * (ck / 100) * qty);
+
+        products.push({
+          product_id: tgs_product_id,
+          quantity: qty,
+          price: priceBeforeTax,          // đơn giá trước thuế → cột price trong DB
+          tax_percent: taxPct,
+          tax_amount: taxAfterDisc,       // tiền thuế sau CK × SL
+          subtotal_no_vat: priceBeforeTax * qty, // để TGS API không auto-tách giá
+          discount_value: ck,             // CK%
+          discount_type: "percent",
+          discount_amount: discAmountBefore, // tiền CK trước thuế × SL
+          discount_after_tax: ck,         // CK% tính trên giá sau thuế (bằng CK% trước thuế)
+          discount_amount_after_tax: discAmountAfterTax, // tiền CK sau thuế × SL
+          tax_amount_before_discount: taxBeforeDisc,     // tiền thuế trước CK × SL
+          lot_barcodes: item.lotBarcodes || [],
+          note: item.note || "HTSoft import",
+          _is_htsoft: true,
+        });
       } else {
         products.push({
           product_id: tgs_product_id,

@@ -4047,12 +4047,17 @@ class TGS_POS_Ajax_Order
                 }
             }
 
-            // Lấy giá từ product table (giống như pos-tailwind.js)
-            // local_product_price = giá trước thuế
-            // local_product_price_after_tax = giá sau thuế
-            $price_before_tax = floatval($item['local_product_price'] ?? $item['price'] ?? 0);
-            $price_after_tax = floatval($item['local_product_price_after_tax'] ?? $price_before_tax);
-            $tax = floatval($item['tax'] ?? 0);
+            // Lấy giá từ local_ledger_item (giá thực tế của dòng hàng trong phiếu)
+            // price = đơn giá trước thuế (cột price trong local_ledger_item)
+            $price_before_tax = floatval($item['price'] ?? 0);
+            // Lấy tax% từ local_ledger_item, fallback về local_product_tax nếu cột chưa có
+            $tax = floatval($item['local_ledger_item_tax_percent'] ?? $item['tax'] ?? 0);
+            // Tính đơn giá sau thuế từ giá trước thuế thực tế
+            $price_with_tax = round($price_before_tax * (1 + $tax / 100));
+            // Chiết khấu của dòng hàng
+            $discount_pct = floatval($item['local_ledger_item_discount'] ?? 0);
+            $discount_after_tax = floatval($item['local_ledger_item_discount_after_tax'] ?? $discount_pct);
+            $discount_amount_after_tax = floatval($item['local_ledger_item_discount_amount_after_tax'] ?? 0);
 
             // Phân loại quà tặng theo cột local_ledger_item_gift_type (1 = quà KM)
             $is_gift = intval($item['local_ledger_item_gift_type'] ?? 0) === 1;
@@ -4074,9 +4079,13 @@ class TGS_POS_Ajax_Order
                 $result_items[] = [
                     'name' => $item['product_name'] ?? $item['local_product_name'] ?? 'Sản phẩm',
                     'qty' => $item_qty,
-                    'price' => $price_after_tax, // Giá sau thuế (từ local_product_price_after_tax)
-                    'price_before_tax' => $price_before_tax, // Giá trước thuế (từ local_product_price)
+                    'price' => $price_with_tax,          // Đơn giá sau thuế (tính từ price thực tế trong ledger)
+                    'price_before_tax' => $price_before_tax, // Đơn giá trước thuế thực tế
                     'tax' => $tax,
+                    'htsoft_discount' => $discount_after_tax > 0 ? $discount_after_tax : null, // CK% cho hiển thị bill
+                    'discount' => $discount_pct,
+                    'discount_after_tax' => $discount_after_tax,
+                    'discount_amount_after_tax' => $discount_amount_after_tax,
                     'barcode_main' => $item['barcode_main'] ?? '',
                     'lot_barcodes' => $lot_barcodes,
                     'lot_details' => $lot_details,

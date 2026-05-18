@@ -6,22 +6,21 @@ window.posUiMethods = {
     const tab = this.getCurrentTab();
     if (tab.cart.length === 0) return;
 
-    if (this.htSoftImportMode) {
-      const mismatch = tab.cart.find(
-        (item) =>
-          item.isTracking &&
-          (item.lotBarcodes?.length || 0) !== (item.qty || 0)
+    // Kiểm tra mã định danh phải chọn đủ (cả tab thường và Nâng cao)
+    const mismatch = tab.cart.find(
+      (item) =>
+        item.isTracking &&
+        (item.lotBarcodes?.length || 0) !== (item.qty || 0)
+    );
+    if (mismatch) {
+      const name = mismatch.name || mismatch.productName || "Sản phẩm";
+      const have = mismatch.lotBarcodes?.length || 0;
+      const need = mismatch.qty || 0;
+      this.showToast(
+        "warning",
+        `"${name}": cần chọn đủ ${need} mã định danh (đang có ${have}).`
       );
-      if (mismatch) {
-        const name = mismatch.name || mismatch.productName || "Sản phẩm";
-        const have = mismatch.lotBarcodes?.length || 0;
-        const need = mismatch.qty || 0;
-        this.showToast(
-          "warning",
-          `"${name}": cần chọn đủ ${need} mã định danh (đang có ${have}).`
-        );
-        return;
-      }
+      return;
     }
 
     this.checkoutStep = 2;

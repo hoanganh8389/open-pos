@@ -37,7 +37,8 @@ window.posCartMethods = {
       );
       // HTSoft mode: mỗi cart item = 1 dòng riêng (không group gì cả)
       // Bình thường: cùng sản phẩm + cùng giá mới gộp
-      const groupKey = this.htSoftImportMode
+      // HTSoft items (even in normal mode) always separate rows; normal items group by product+price
+      const groupKey = (this.htSoftImportMode || item?.htsoft_discount != null)
         ? (item?.cartKey || String(itemIndex))
         : `${baseGroupKey}_p${String(item?.price || 0)}`;
       const effectiveLotBarcodes = Array.isArray(item?.lotBarcodes)
@@ -57,7 +58,7 @@ window.posCartMethods = {
           sourceItems: [item],
           lotDetails: effectiveLotDetails,
           lotBarcodes: initialLotBarcodes,
-          qty: this.htSoftImportMode
+          qty: (this.htSoftImportMode || item?.htsoft_discount != null)
             ? (item?.qty ?? initialLotBarcodes.length)
             : (initialLotBarcodes.length || item?.qty || 0),
           stockQty: Number(item?.stockQty || 0),
@@ -995,7 +996,12 @@ window.posCartMethods = {
     }
     return tab.cart.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
-      return total + qty * item.price;
+      const price = parseFloat(item.price || 0);
+      if (item.htsoft_discount != null) {
+        const ck = parseFloat(item.htsoft_discount || 0);
+        return total + Math.round(price * qty * (1 - ck / 100));
+      }
+      return total + qty * price;
     }, 0);
   },
 
@@ -1003,6 +1009,7 @@ window.posCartMethods = {
     if (this.htSoftImportMode) return 0; // VAT already inside price_with_tax
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
+      if (item.htsoft_discount != null) return total; // HTSoft item: VAT inside price_with_tax
       const qty = item.lotBarcodes?.length || item.qty || 0;
       const priceAfterTax = parseFloat(item.price || 0);
       const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
@@ -1015,6 +1022,11 @@ window.posCartMethods = {
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
+      if (item.htsoft_discount != null) {
+        const price = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        return total + Math.round(price * qty * (1 - ck / 100));
+      }
       const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
       return total + priceBeforeTax * qty;
     }, 0);
