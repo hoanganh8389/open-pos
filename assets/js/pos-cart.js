@@ -23,7 +23,11 @@ window.posCartMethods = {
     const groupMap = new Map();
 
     sourceItems.forEach((item, itemIndex) => {
-      const groupKey = String(
+      const isTrackingItem =
+        item?.isTracking === true ||
+        item?.isTracking === 1 ||
+        item?.isTracking === "1";
+      const baseGroupKey = String(
         item?.tgsProductId ||
           item?.productId ||
           item?.barcodeMain ||
@@ -31,6 +35,8 @@ window.posCartMethods = {
           item?.name ||
           itemIndex,
       );
+      // Sản phẩm có giá khác nhau không được gộp chung (tracking hay không tracking)
+      const groupKey = `${baseGroupKey}_p${String(item?.price || 0)}`;
       const effectiveLotBarcodes = Array.isArray(item?.lotBarcodes)
         ? item.lotBarcodes
         : [];

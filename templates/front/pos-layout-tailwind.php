@@ -112,6 +112,7 @@ if (
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-htsoft-import.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <!-- POS App Script (main - must load after modules) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <?php tgs_pos_render_theme_accent_bootstrap(); ?>
@@ -654,7 +655,7 @@ if (
                             </template>
                         </div>
                         <?php if (!wp_is_mobile()) { ?>
-                            <div x-show="!isMobile && appliedPromotions.length > 0"
+                            <div x-show="!isMobile && appliedPromotions.length > 0 && !htSoftImportMode"
                                 x-transition:enter="pos-desktop-promo-float-enter"
                                 x-transition:enter-start="pos-desktop-promo-float-enter-start"
                                 x-transition:enter-end="pos-desktop-promo-float-enter-end"
@@ -936,6 +937,27 @@ if (
 
                 <!-- STEP 1: Cart Items -->
                 <div class="checkout-step">
+                    <!-- HTSoft Import Controls -->
+                    <div class="px-3 pt-2 pb-1 flex items-center gap-2 border-b border-gray-100">
+                        <button type="button"
+                            @click="toggleHtSoftMode()"
+                            :class="htSoftImportMode ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-gray-600 border-gray-300'"
+                            class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium border rounded-lg transition-colors hover:shadow-sm">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                            <span x-text="htSoftImportMode ? 'HTSoft: BẬT' : 'Nâng cao'"></span>
+                        </button>
+                        <button type="button" x-show="htSoftImportMode"
+                            @click="openHtSoftImportModal()"
+                            class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            📋 Import HTSoft
+                        </button>
+                    </div>
+                    <!-- [END HTSoft Controls] -->
                     <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto h-100">
                         <!-- Cart Items -->
                         <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
@@ -1440,7 +1462,7 @@ if (
                         </div> -->
 
                         <!-- Applied Promotions -->
-                        <div x-show="appliedPromotions.length > 0" class="cart-content-section-inner p-2 mb-2">
+                        <div x-show="appliedPromotions.length > 0 && !htSoftImportMode" class="cart-content-section-inner p-2 mb-2">
                             <div class="rounded-lg border border-green-200 bg-green-50">
                                 <button type="button" class="w-full p-2 text-left"
                                     @click="togglePromotionDetails()">
@@ -1897,6 +1919,28 @@ if (
                     </div>
                 </div>
 
+                <!-- HTSoft Import Controls (Desktop) -->
+                <div class="px-3 pt-2 pb-1 flex items-center gap-2 border-b border-gray-100">
+                    <button type="button"
+                        @click="toggleHtSoftMode()"
+                        :class="htSoftImportMode ? 'bg-orange-500 text-white border-orange-500' : 'bg-white text-gray-600 border-gray-300'"
+                        class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium border rounded-lg transition-colors hover:shadow-sm">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        <span x-text="htSoftImportMode ? 'HTSoft: BẬT' : 'Nâng cao'"></span>
+                    </button>
+                    <button type="button" x-show="htSoftImportMode"
+                        @click="openHtSoftImportModal()"
+                        class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        📋 Import HTSoft
+                    </button>
+                </div>
+                <!-- [END HTSoft Controls Desktop] -->
+
                 <!-- Cart Items -->
                 <div class="flex-1 overflow-auto p-0 cart-content-section-inner mx-2 cart-iten-section">
                     <!-- Cart summary -->
@@ -2079,7 +2123,7 @@ if (
                 </div> -->
 
                 <!-- Applied Promotions -->
-                <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0)" class="cart-content-section-inner p-2 mb-2">
+                <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0) && !htSoftImportMode" class="cart-content-section-inner p-2 mb-2">
                     <div class="rounded-lg border border-green-200 bg-green-50">
                         <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
                             <div class="flex items-start justify-between gap-2">
@@ -3471,6 +3515,147 @@ if (
         </div>
     </div>
     <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END -->
+
+    <!-- HTSoft Import Modal (Alpine.js) -->
+    <div x-show="showHtSoftImportModal" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center"
+         @keydown.escape.window="closeHtSoftImportModal()">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black bg-opacity-50" @click="closeHtSoftImportModal()"></div>
+        <!-- Modal Panel -->
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-screen overflow-y-auto">
+            <!-- Header -->
+            <div class="flex items-center justify-between p-4 border-b border-gray-200 bg-orange-50 rounded-t-2xl">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">📋</span>
+                    <h3 class="text-base font-bold text-orange-800">Import hóa đơn HTSoft</h3>
+                </div>
+                <button @click="closeHtSoftImportModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 space-y-4">
+                <!-- Drop Zone -->
+                <div x-show="!htSoftImagePreview"
+                     class="border-2 border-dashed border-orange-300 rounded-xl p-8 text-center bg-orange-50 cursor-pointer hover:bg-orange-100 transition-colors"
+                     @click="$refs.htSoftFileInput.click()"
+                     @dragover="htSoftHandleDragOver($event)"
+                     @drop="htSoftHandleDrop($event)">
+                    <div class="text-4xl mb-2">📷</div>
+                    <p class="text-sm font-semibold text-orange-700 mb-1">Chọn ảnh hoặc kéo thả vào đây</p>
+                    <p class="text-xs text-gray-500">Hoặc nhấn <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-xs">Ctrl+V</kbd> để dán ảnh từ clipboard</p>
+                    <input type="file" x-ref="htSoftFileInput" class="hidden" accept="image/*" @change="htSoftHandleFileInput($event)">
+                </div>
+
+                <!-- Image Preview -->
+                <div x-show="htSoftImagePreview" class="relative">
+                    <img :src="htSoftImagePreview" class="w-full max-h-48 object-contain rounded-xl border border-gray-200 bg-gray-50">
+                    <button @click="htSoftRawFile=null; htSoftImagePreview=null; htSoftImportItems=[]; htSoftMapResult=[]; htSoftMappingDone=false;"
+                            class="absolute top-2 right-2 w-7 h-7 flex items-center justify-center bg-red-500 text-white rounded-full hover:bg-red-600 text-xs">✕</button>
+                </div>
+
+                <!-- Error -->
+                <div x-show="htSoftImportError" class="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm text-red-700" x-text="htSoftImportError"></div>
+
+                <!-- Processing state -->
+                <div x-show="htSoftIsProcessing" class="flex items-center gap-2 text-sm text-orange-600">
+                    <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span>Đang phân tích ảnh với AI...</span>
+                </div>
+
+                <!-- Map Result Table -->
+                <div x-show="htSoftMappingDone && htSoftMapResult.length > 0">
+                    <!-- Warning -->
+                    <div x-show="htSoftDiffWarning" class="mb-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700" x-text="htSoftDiffWarning"></div>
+                    <!-- Customer -->
+                    <div x-show="htSoftImportCustomer && htSoftImportCustomer.phone"
+                         class="mb-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-800">
+                        👤 Khách: <span class="font-semibold" x-text="htSoftImportCustomer?.name || '(chưa có tên)'"></span>
+                        — SĐT: <span class="font-mono font-semibold" x-text="htSoftImportCustomer?.phone"></span>
+                    </div>
+                    <!-- Items table -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-orange-100 text-orange-800">
+                                    <th class="px-2 py-1.5 text-left border border-orange-200">Mã HTSoft</th>
+                                    <th class="px-2 py-1.5 text-left border border-orange-200">Mã nội bộ</th>
+                                    <th class="px-2 py-1.5 text-left border border-orange-200">Tên sản phẩm</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">SL</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">Đơn giá</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">CK%</th>
+                                    <th class="px-2 py-1.5 text-center border border-orange-200">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(item, idx) in htSoftMapResult" :key="idx">
+                                    <tr :class="item.found ? 'bg-white' : 'bg-red-50'">
+                                        <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600" x-text="item.htsoft_sku"></td>
+                                        <td class="px-2 py-1 border border-gray-200 font-mono" :class="item.found ? 'text-green-700 font-semibold' : 'text-red-500'" x-text="item.found ? item.mapped_sku : '—'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-gray-800 max-w-32 truncate" x-text="item.found ? item.product_name : item.name || '—'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_qty"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_unit_price_vat ? item.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-center">
+                                            <template x-if="item.found && item.is_tracking">
+                                                <span class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-medium">📦 Theo dõi</span>
+                                            </template>
+                                            <template x-if="item.found && !item.is_tracking">
+                                                <span class="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-medium">✓ OK</span>
+                                            </template>
+                                            <template x-if="!item.found">
+                                                <span class="inline-block px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-[10px] font-medium">⚠ Không tìm thấy</span>
+                                            </template>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-4 border-t border-gray-200 flex gap-3 justify-end">
+                <button @click="closeHtSoftImportModal()" class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors">
+                    Hủy
+                </button>
+                <!-- Phân tích ảnh -->
+                <button x-show="htSoftImagePreview && !htSoftMappingDone"
+                        @click="processHtSoftImage()"
+                        :disabled="htSoftIsProcessing"
+                        :class="htSoftIsProcessing ? 'bg-gray-300 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'"
+                        class="px-4 py-2 text-sm font-bold text-white rounded-xl transition-colors">
+                    <span x-show="!htSoftIsProcessing">🔍 Phân tích với AI</span>
+                    <span x-show="htSoftIsProcessing">⏳ Đang xử lý...</span>
+                </button>
+                <!-- Fill vào giỏ hàng: khi giỏ trống -->
+                <button x-show="htSoftMappingDone && htSoftMapResult.filter(r => r.found).length > 0 && getCurrentTab().cart.length === 0"
+                        @click="fillHtSoftItemsToCart(false)"
+                        class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors">
+                    ✅ Fill <span x-text="htSoftMapResult.filter(r => r.found).length"></span> sản phẩm vào giỏ
+                </button>
+                <!-- Fill vào giỏ hàng: khi giỏ đã có hàng (nhiều ảnh) -->
+                <template x-if="htSoftMappingDone && htSoftMapResult.filter(r => r.found).length > 0 && getCurrentTab().cart.length > 0">
+                    <div class="flex gap-2">
+                        <button @click="fillHtSoftItemsToCart(true)"
+                                class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors"
+                                title="Thêm tiếp vào hóa đơn đang mở (chụp nhiều ảnh)">
+                            ➕ Thêm <span x-text="htSoftMapResult.filter(r => r.found).length"></span> SP vào giỏ
+                        </button>
+                        <button @click="fillHtSoftItemsToCart(false)"
+                                class="px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                                title="Xóa giỏ hiện tại và import lại từ đầu">
+                            🔄 Import lại
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+    <!-- [END HTSoft Import Modal] -->
 
     <!-- HTML5 Live Barcode Scanner Modal -->
     <div class="modal fade" id="barcodeCaptureModal" tabindex="-1" aria-labelledby="barcodeCaptureModalLabel"

@@ -24,6 +24,7 @@ function initPosApp() {
   const paymentMethods = window.posPaymentMethods || {};
   const orderMethods = window.posOrderMethods || {};
   const uiMethods = window.posUiMethods || {};
+  const htSoftImportMethods = window.posHtSoftImportMethods || {};
 
   return {
     // Include all mixin modules
@@ -41,6 +42,7 @@ function initPosApp() {
     ...paymentMethods,
     ...orderMethods,
     ...uiMethods,
+    ...htSoftImportMethods,
 
     // ===== STATE =====
 
@@ -245,6 +247,21 @@ function initPosApp() {
     },
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
 
+    // ===== HTSOFT IMPORT STATE =====
+    htSoftImportMode: false,          // toggle chế độ nâng cao / kết nối HTSoft
+    showHtSoftImportModal: false,     // hiện modal import ảnh HTSoft
+    htSoftImportItems: [],            // danh sách item AI trả về (raw)
+    htSoftMapResult: [],              // kết quả map SKU
+    htSoftImportCustomer: null,       // thông tin khách hàng từ ảnh
+    htSoftImportTotal: 0,             // tổng tiền HTSoft (sau thuế)
+    htSoftIsProcessing: false,        // đang gọi AI / đang map SKU
+    htSoftImportError: '',            // thông báo lỗi
+    htSoftDiffWarning: '',            // cảnh báo chênh lệch giá
+    htSoftRawFile: null,              // File object ảnh đang import
+    htSoftImagePreview: null,         // data URL preview ảnh
+    htSoftMappingDone: false,         // đã map SKU xong, sẵn sàng fill
+    // [END HTSOFT IMPORT STATE]
+
     // UI / Modals
     showThemeModal: false,
     showOrderHistoryModal: false,
@@ -282,6 +299,9 @@ function initPosApp() {
       }
       if (typeof this.initGlobalScannerListener === "function") {
         this.initGlobalScannerListener();
+      }
+      if (typeof this.initHtSoftPasteListener === "function") {
+        this.initHtSoftPasteListener();
       }
       if (typeof this.startStockPolling === "function") {
         this.startStockPolling();

@@ -262,6 +262,10 @@ window.posOrderMethods = {
     formData.append("points_used", this.pointsToDeduct);
     formData.append("selected_rewards", JSON.stringify(this.selectedRewards));
 
+    if (this.htSoftImportMode) {
+      formData.append("is_htsoft_import", "1");
+    }
+
     return fetch(
       window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
       {

@@ -65,6 +65,20 @@ window.posPaymentMethods = {
       return false;
     }
 
+    // HTSoft mode: tất cả sản phẩm tracking phải có ít nhất 1 lot đã quét
+    if (this.htSoftImportMode) {
+      const htTab = this.getCurrentTab();
+      for (const item of htTab.cart) {
+        const isTrack =
+          item.isTracking === true ||
+          item.isTracking === 1 ||
+          item.isTracking === "1";
+        if (isTrack && (!item.lotBarcodes || item.lotBarcodes.length === 0)) {
+          return false;
+        }
+      }
+    }
+
     return true;
   },
 
