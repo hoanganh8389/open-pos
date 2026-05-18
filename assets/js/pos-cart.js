@@ -750,10 +750,14 @@ window.posCartMethods = {
           (lot) => (lot?.barcode || "") !== lotBarcode,
         );
       }
-      rawItem.qty = rawItem.lotBarcodes.length;
+      // HTSoft mode: qty được set độc lập, không đồng bộ theo lotBarcodes
+      if (!this.htSoftImportMode) {
+        rawItem.qty = rawItem.lotBarcodes.length;
+      }
     }
 
-    if (rawItem.lotBarcodes.length === 0) {
+    // HTSoft mode: không bao giờ xóa item khi lot codes rỗng
+    if (!this.htSoftImportMode && rawItem.lotBarcodes.length === 0) {
       const index = tab.cart.findIndex((cartItem) => cartItem.cartKey === rawItem.cartKey);
       if (index > -1) {
         tab.cart.splice(index, 1);
@@ -980,6 +984,19 @@ window.posCartMethods = {
     if (typeof this.clearCartStorage === "function") {
       this.clearCartStorage();
     }
+  },
+
+  // Kiểm tra có item theo dõi nào chưa nhập đủ mã định danh không
+  hasIncompleteTrackingItems() {
+    const tab = this.getCurrentTab();
+    if (!tab || !Array.isArray(tab.cart)) return false;
+    return tab.cart.some((item) => {
+      const isTrack =
+        item.isTracking === true ||
+        item.isTracking === 1 ||
+        item.isTracking === "1";
+      return isTrack && (item.lotBarcodes?.length || 0) < (item.qty || 0);
+    });
   },
 
   // === CART TOTALS ===

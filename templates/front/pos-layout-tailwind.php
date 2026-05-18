@@ -990,7 +990,7 @@ if (
                             <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
                                 <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
                                     <div class="bg-gray-50 rounded-lg p-2.5 border"
-                                        :class="flashedProductId === item.productId ? 'pos-cart-flash' : 'border-gray-200'">
+                                        :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'border-orange-400 ring-1 ring-orange-200 bg-orange-50' : 'border-gray-200')">
                                         <div class="flex items-start gap-2">
                                             <img :src="item.image"
                                                 class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
@@ -1143,7 +1143,9 @@ if (
                                                         <span x-show="!htSoftImportMode" x-text="item.qty || 0" class="font-semibold text-xs px-1"></span>
                                                     </div>
                                                     <div class="flex items-center gap-1.5">
-                                                        <span class="text-[10px] text-gray-500 shrink-0" x-text="'ĐD: ' + (item.lotBarcodes?.length || 0) + '/' + (item.qty || 0)"></span>
+                                                        <span class="text-[10px] shrink-0"
+                                                            :class="(item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'text-orange-500 font-semibold' : 'text-gray-500'"
+                                                            x-text="'ĐD: ' + (item.lotBarcodes?.length || 0) + '/' + (item.qty || 0)"></span>
                                                         <button x-show="htSoftImportMode" @click="openLotModalFromCart(item)"
                                                             :disabled="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0"
                                                             :class="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
@@ -1191,6 +1193,16 @@ if (
                         </div>
                     </div>
 
+                    <!-- Cảnh báo mã định danh chưa đầy đủ -->
+                    <div x-show="hasIncompleteTrackingItems()" class="px-3 pb-2">
+                        <div class="flex items-start gap-2 p-2 bg-orange-50 border border-orange-400 rounded-lg text-xs text-orange-700">
+                            <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                            <span>Có sản phẩm theo dõi lô chưa nhập đủ mã định danh. Vui lòng nhập đầy đủ để tiếp tục.</span>
+                        </div>
+                    </div>
+
                     <!-- Step 1 Action Buttons -->
                     <div class="p-3 border-gray-100 bg-blue-gray-50 checkout-section">
                         <div class="flex gap-2 cart-payment-section">
@@ -1203,8 +1215,8 @@ if (
                                         d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                 </svg>
                             </button>
-                            <button x-on:click="goToCheckoutStep2()" :disabled="getCurrentTab().cart.length === 0"
-                                :class="getCurrentTab().cart.length > 0 ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
+                            <button x-on:click="goToCheckoutStep2()" :disabled="getCurrentTab().cart.length === 0 || hasIncompleteTrackingItems()"
+                                :class="getCurrentTab().cart.length > 0 && !hasIncompleteTrackingItems() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
                                 class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
                                 TIẾP TỤC
                             </button>
