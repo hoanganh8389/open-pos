@@ -65,7 +65,7 @@ window.posPaymentMethods = {
       return false;
     }
 
-    // HTSoft mode: tất cả sản phẩm tracking phải có ít nhất 1 lot đã quét
+    // HTSoft mode: số mã định danh đã chọn phải khớp đúng với qty
     if (this.htSoftImportMode) {
       const htTab = this.getCurrentTab();
       for (const item of htTab.cart) {
@@ -73,7 +73,7 @@ window.posPaymentMethods = {
           item.isTracking === true ||
           item.isTracking === 1 ||
           item.isTracking === "1";
-        if (isTrack && (!item.lotBarcodes || item.lotBarcodes.length === 0)) {
+        if (isTrack && (item.lotBarcodes?.length || 0) !== (item.qty || 0)) {
           return false;
         }
       }

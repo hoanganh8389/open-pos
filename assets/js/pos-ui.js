@@ -3,9 +3,28 @@
  */
 window.posUiMethods = {
   goToCheckoutStep2() {
-    if (this.getCurrentTab().cart.length > 0) {
-      this.checkoutStep = 2;
+    const tab = this.getCurrentTab();
+    if (tab.cart.length === 0) return;
+
+    if (this.htSoftImportMode) {
+      const mismatch = tab.cart.find(
+        (item) =>
+          item.isTracking &&
+          (item.lotBarcodes?.length || 0) !== (item.qty || 0)
+      );
+      if (mismatch) {
+        const name = mismatch.name || mismatch.productName || "Sản phẩm";
+        const have = mismatch.lotBarcodes?.length || 0;
+        const need = mismatch.qty || 0;
+        this.showToast(
+          "warning",
+          `"${name}": cần chọn đủ ${need} mã định danh (đang có ${have}).`
+        );
+        return;
+      }
     }
+
+    this.checkoutStep = 2;
   },
 
   goToCheckoutStep1() {

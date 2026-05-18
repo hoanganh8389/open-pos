@@ -368,6 +368,101 @@ window.posHtSoftImportMethods = {
     }
   },
 
+  // ─── PER-ITEM EDIT ──────────────────────────────────────────────────
+
+  /**
+   * Tính thành tiền hiển thị cho 1 dòng (giá có VAT × SL × (1 - CK%)).
+   */
+  calcHtSoftLineTotal(item) {
+    const qty         = item?.qty || item?.lotBarcodes?.length || 0;
+    const priceVat    = item?.price || 0;
+    const discountPct = item?.htsoft_discount || 0;
+    return Math.round(priceVat * qty * (1 - discountPct / 100));
+  },
+
+  /**
+   * Cập nhật đơn giá (có VAT 8%) cho 1 cart item.
+   * Tự động recalc db_price, db_price_after_discount.
+   */
+  updateHtSoftItemPrice(cartKey, newPriceWithTax) {
+    if (!cartKey || newPriceWithTax <= 0) return;
+    const tab = this.getCurrentTab();
+    if (!tab) return;
+    const item = tab.cart.find((i) => i.cartKey === cartKey);
+    if (!item) return;
+
+    const discPct            = item.htsoft_discount || 0;
+    const priceBeforeTax     = newPriceWithTax / 1.08;
+    const priceAfterDiscount = priceBeforeTax * (1 - discPct / 100);
+
+    item.price                  = newPriceWithTax;
+    item.priceBeforeTax         = Math.round(priceBeforeTax);
+    item.db_price               = Math.round(priceBeforeTax);
+    item.db_price_after_discount = Math.round(priceAfterDiscount);
+
+    if (typeof this.updateChange === 'function') this.updateChange();
+    if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
+  },
+
+  /**
+   * Cập nhật chiết khấu % cho 1 cart item. Recalc db_price_after_discount.
+   */
+  updateHtSoftItemDiscount(cartKey, newDiscountPct) {
+    const pct = Math.max(0, Math.min(100, newDiscountPct || 0));
+    const tab = this.getCurrentTab();
+    if (!tab) return;
+    const item = tab.cart.find((i) => i.cartKey === cartKey);
+    if (!item) return;
+
+    const priceBeforeTax     = (item.price || 0) / 1.08;
+    const priceAfterDiscount = priceBeforeTax * (1 - pct / 100);
+
+    item.htsoft_discount         = pct;
+    item.db_discount_percent     = pct;
+    item.db_price                = Math.round(priceBeforeTax);
+    item.db_price_after_discount = Math.round(priceAfterDiscount);
+
+    if (typeof this.updateChange === 'function') this.updateChange();
+    if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
+  },
+
+  /**
+   * Tách 1 mã định danh cuối ra thành dòng cart mới.
+   * Dùng khi cùng SKU nhưng cần bán với giá/CK khác nhau.
+   */
+  splitCartItem(cartKey) {
+    const tab = this.getCurrentTab();
+    if (!tab) return;
+    const itemIdx = tab.cart.findIndex((i) => i.cartKey === cartKey);
+    if (itemIdx === -1) return;
+    const orig = tab.cart[itemIdx];
+    if ((orig.lotBarcodes?.length || 0) <= 1) return;
+
+    // Lấy mã định danh cuối ra
+    const lastBarcode = orig.lotBarcodes[orig.lotBarcodes.length - 1];
+    const lastDetail  = orig.lotDetails?.length
+      ? orig.lotDetails[orig.lotDetails.length - 1]
+      : null;
+
+    // Bớt 1 khỏi dòng gốc
+    orig.lotBarcodes = orig.lotBarcodes.slice(0, -1);
+    if (orig.lotDetails?.length) {
+      orig.lotDetails = orig.lotDetails.slice(0, -1);
+    }
+
+    // Tạo dòng mới với cartKey riêng
+    const newCartKey = cartKey + '_s' + Date.now();
+    const newItem = Object.assign({}, orig, {
+      cartKey:    newCartKey,
+      lotBarcodes: [lastBarcode],
+      lotDetails:  lastDetail ? [lastDetail] : [],
+    });
+    tab.cart.splice(itemIdx + 1, 0, newItem);
+
+    if (typeof this.updateChange === 'function') this.updateChange();
+    if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
+  },
+
   // ─── RESET ──────────────────────────────────────────────────────────
 
   _htSoftReset() {

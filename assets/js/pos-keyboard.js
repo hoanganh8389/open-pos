@@ -149,6 +149,7 @@ window.posKeyboardMethods = {
       return;
     }
     if (this.showLotSelectionModal) {
+      this._htSoftTargetCartKey = null; // cancel via Escape
       this.showLotSelectionModal = false;
       return;
     }
