@@ -723,7 +723,12 @@ window.posOrderMethods = {
     const list = this.getReceiptItems();
     return list.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
-      return total + qty * item.price;
+      const price = parseFloat(item.price || 0);
+      const ck = item.htsoft_discount != null ? parseFloat(item.htsoft_discount || 0) : 0;
+      const itemTotal = ck > 0
+        ? Math.round(qty * price * (1 - ck / 100))
+        : qty * price;
+      return total + itemTotal;
     }, 0);
   },
 
@@ -754,9 +759,13 @@ window.posOrderMethods = {
     const list = this.getReceiptItems();
     return list.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
-      const priceAfterTax = parseFloat(item.price || 0);
-      const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
-      return total + (priceAfterTax - priceBeforeTax) * qty;
+      const priceWithTax = parseFloat(item.price || 0);
+      const ck = item.htsoft_discount != null ? parseFloat(item.htsoft_discount || 0) : 0;
+      // Tính thuế trên giá sau CK
+      const priceAfterCk = ck > 0 ? priceWithTax * (1 - ck / 100) : priceWithTax;
+      const priceBeforeTax = parseFloat(item.priceBeforeTax || 0) || (priceWithTax / (1 + (parseFloat(item.tax || 0) / 100)));
+      const priceBeforeTaxAfterCk = ck > 0 ? priceBeforeTax * (1 - ck / 100) : priceBeforeTax;
+      return total + (priceAfterCk - priceBeforeTaxAfterCk) * qty;
     }, 0);
   },
 

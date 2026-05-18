@@ -1767,11 +1767,11 @@ if (
                         <!-- Totals -->
                         <div class="space-y-1 mb-2 cart-content-section-inner p-2">
                             <div class="flex justify-between text-sm">
-                                <span class="text-gray-500">Tổng tiền hàng</span>
+                                <span class="text-gray-500">Tổng tiền trước thuế</span>
                                 <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                             </div>
                             <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
-                                <span class="text-orange-500">VAT</span>
+                                <span class="text-orange-500">VAT 8%</span>
                                 <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
                             </div>
                             <!-- Discount -->
@@ -2602,11 +2602,11 @@ if (
                 <!-- Totals -->
                 <div class="space-y-1 cart-content-section-inner p-2">
                     <div class="flex justify-between text-sm">
-                        <span class="text-gray-500">Tổng tiền hàng</span>
+                        <span class="text-gray-500">Tổng tiền trước thuế</span>
                         <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                     </div>
                     <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
-                        <span class="text-orange-500">Tổng tiền thuế (VAT)</span>
+                        <span class="text-orange-500">VAT 8%</span>
                         <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
                     </div>
                     <!-- Discount -->

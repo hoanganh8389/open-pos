@@ -1006,11 +1006,18 @@ window.posCartMethods = {
   },
 
   getTotalTax() {
-    if (this.htSoftImportMode) return 0; // VAT already inside price_with_tax
+    // Trích VAT từ tổng thành tiền các dòng (cả htSoftImportMode — VAT đã nằm trong price_with_tax)
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
-      if (item.htsoft_discount != null) return total; // HTSoft item: VAT inside price_with_tax
       const qty = item.lotBarcodes?.length || item.qty || 0;
+      if (item.htsoft_discount != null) {
+        // HTSoft: price = price_with_tax (VAT included) → trích VAT từ thành tiền sau CK
+        const price = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        const taxRate = parseFloat(item.tax || 8);
+        const lineTotal = Math.round(price * qty * (1 - ck / 100));
+        return total + Math.round(lineTotal * taxRate / (100 + taxRate));
+      }
       const priceAfterTax = parseFloat(item.price || 0);
       const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
       return total + (priceAfterTax - priceBeforeTax) * qty;
@@ -1018,7 +1025,18 @@ window.posCartMethods = {
   },
 
   getSubtotalBeforeTax() {
-    if (this.htSoftImportMode) return this.getTotalPrice(); // price_with_tax, discount already applied
+    if (this.htSoftImportMode) {
+      // price = price_with_tax (VAT included) → tính phần trước thuế từng dòng
+      const tab = this.getCurrentTab();
+      return tab.cart.reduce((total, item) => {
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        const price = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        const taxRate = parseFloat(item.tax || 8);
+        const lineTotal = Math.round(price * qty * (1 - ck / 100));
+        return total + Math.round(lineTotal * 100 / (100 + taxRate));
+      }, 0);
+    }
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;

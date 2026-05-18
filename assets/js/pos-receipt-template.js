@@ -266,11 +266,13 @@ window.TGSReceiptTemplate = {
                     <div class="font-medium uppercase">${item.name || ""}</div>
                     <div class="flex justify-between text-gray-600">
                         <span>${item.barcode_main || item.barcodeMain || "—"}</span>
-                        ${Number(item.tax || 0) > 0 ? `<span>VAT ${item.tax}%</span>` : "<span></span>"}
                     </div>
                     <div class="flex">
                         <span class="w-1/3">${qty}</span>
-                        <span class="w-1/3 text-center">${this.formatNumber(price)}</span>
+                        <div class="w-1/3 text-center">
+                            <div>${this.formatNumber(price)}</div>
+                            ${Number(item.tax || 0) > 0 ? `<div class="text-gray-500">VAT ${item.tax}%</div>` : ""}
+                        </div>
                         <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
                     </div>
                     ${discountPct > 0 ? `<div class="flex justify-end text-gray-500">CK ${discountPct}% (−${this.formatNumber(Math.round(qty * price * discountPct / 100))})</div>` : ""}
@@ -406,7 +408,9 @@ window.TGSReceiptTemplate = {
         : "";
 
     const computedTotal = Math.max(0, subtotalAmount - Number(discount || 0));
-    const finalTotal = Number(total || 0) > 0 ? Number(total) : computedTotal;
+    // Ưu tiên computedTotal (tính từ các dòng SP có áp CK) hơn giá trị DB
+    // vì các đơn cũ có thể lưu total chưa áp CK
+    const finalTotal = computedTotal > 0 ? computedTotal : Number(total || 0);
     const paymentLines =
       Array.isArray(payment_receipts) && payment_receipts.length > 0
         ? payment_receipts
@@ -520,13 +524,12 @@ window.TGSReceiptTemplate = {
                     <div class="flex">
                         <span class="w-1/3">Sản phẩm</span>
                     </div>
-                    <div class="flex justify-between">
+                    <div class="flex">
                         <span class="w-1/3">Mã hàng</span>
-                        <span class="w-1/3 text-right">VAT</span>
                     </div>
                     <div class="flex">
                         <span class="w-1/3">Số lượng</span>
-                        <span class="w-1/3 text-center">Đơn giá</span>
+                        <span class="w-1/3 text-center">Đơn giá sau thuế</span>
                         <span class="w-1/3 text-right">Thành tiền</span>
                     </div>
                 </div>
