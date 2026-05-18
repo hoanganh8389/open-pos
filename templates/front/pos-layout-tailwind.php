@@ -3712,12 +3712,15 @@ if (
         <!-- Backdrop -->
         <div class="absolute inset-0 bg-black bg-opacity-50" @click="closeHtSoftImportModal()"></div>
         <!-- Modal Panel -->
-        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-screen overflow-y-auto">
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl mx-4 max-h-screen overflow-y-auto">
             <!-- Header -->
             <div class="flex items-center justify-between p-4 border-b border-gray-200 bg-orange-50 rounded-t-2xl">
-                <div class="flex items-center gap-2">
+                <div class="flex items-center gap-3">
                     <span class="text-xl">📋</span>
-                    <h3 class="text-base font-bold text-orange-800">Import hóa đơn HTSoft</h3>
+                    <div>
+                        <h3 class="text-base font-bold text-orange-800">Import hóa đơn HTSoft</h3>
+                        <p class="text-[11px] text-orange-600 mt-0.5">Mã đuôi <strong>B</strong> → tự bỏ B, so khớp mã gốc &nbsp;·&nbsp; Mã <strong>Z</strong> = hàng KM &nbsp;·&nbsp; Mã khác → so khớp <em>chính xác</em>, không khớp cần can thiệp thủ công</p>
+                    </div>
                 </div>
                 <button @click="closeHtSoftImportModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
@@ -3726,6 +3729,21 @@ if (
 
             <!-- Body -->
             <div class="p-4 space-y-4">
+                <!-- Tab selector -->
+                <div class="flex rounded-lg overflow-hidden border border-orange-200 text-sm font-medium">
+                    <button type="button"
+                            class="flex-1 py-2 transition-colors"
+                            :class="htSoftScanMode === 'htsoft' ? 'bg-orange-500 text-white' : 'bg-white text-gray-600 hover:bg-orange-50'"
+                            @click="if(htSoftScanMode !== 'htsoft'){ htSoftScanMode = 'htsoft'; _htSoftReset(); }">
+                        📊 Ảnh HTSoft (bảng)
+                    </button>
+                    <button type="button"
+                            class="flex-1 py-2 transition-colors border-l border-orange-200"
+                            :class="htSoftScanMode === 'invoice' ? 'bg-orange-500 text-white' : 'bg-white text-gray-600 hover:bg-orange-50'"
+                            @click="if(htSoftScanMode !== 'invoice'){ htSoftScanMode = 'invoice'; _htSoftReset(); }">
+                        🧾 Ảnh Phếu bán hàng in
+                    </button>
+                </div>
                 <!-- Drop Zone -->
                 <div x-show="!htSoftImagePreview"
                      x-ref="htSoftDropZone"
@@ -3754,7 +3772,7 @@ if (
                 <!-- Processing state -->
                 <div x-show="htSoftIsProcessing" class="flex items-center gap-2 text-sm text-orange-600">
                     <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                    <span>Đang phân tích ảnh với AI...</span>
+                    <span x-text="htSoftScanMode === 'invoice' ? 'Đang đọc phiếu bán hàng với AI...' : 'Đang phân tích ảnh với AI...'"></span>
                 </div>
 
                 <!-- Map Result Table -->
@@ -3786,7 +3804,7 @@ if (
                                     <tr :class="item.found ? 'bg-white' : 'bg-red-50'">
                                         <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600" x-text="item.htsoft_sku"></td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono" :class="item.found ? 'text-green-700 font-semibold' : 'text-red-500'" x-text="item.found ? item.mapped_sku : '—'"></td>
-                                        <td class="px-2 py-1 border border-gray-200 text-gray-800 max-w-32 truncate" x-text="item.found ? item.product_name : item.name || '—'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-gray-800" x-text="item.found ? item.product_name : item.name || '—'"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_qty"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_unit_price_vat ? item.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></td>

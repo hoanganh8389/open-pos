@@ -147,7 +147,7 @@ window.posHtSoftImportMethods = {
    */
   async processHtSoftImage() {
     if (!this.htSoftRawFile) {
-      this.htSoftImportError = 'Vui lòng chọn ảnh hóa đơn HTSoft trước.';
+      this.htSoftImportError = 'Vui lòng chọn ảnh trước.';
       return;
     }
 
@@ -161,6 +161,7 @@ window.posHtSoftImportMethods = {
     const formData = new FormData();
     formData.append('action', 'tgs_ai_process_pos_file');
     formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
+    formData.append('scan_mode', this.htSoftScanMode || 'htsoft');
     formData.append('file', this.htSoftRawFile, this.htSoftRawFile.name);
 
     try {
@@ -432,7 +433,7 @@ window.posHtSoftImportMethods = {
    * Tự động recalc db_price, db_price_after_discount.
    */
   updateHtSoftItemPrice(cartKey, newPriceWithTax) {
-    if (!cartKey || newPriceWithTax <= 0) return;
+    if (!cartKey || newPriceWithTax < 0) return;
     const tab = this.getCurrentTab();
     if (!tab) return;
     const item = tab.cart.find((i) => i.cartKey === cartKey);
@@ -526,5 +527,6 @@ window.posHtSoftImportMethods = {
     this.htSoftRawFile        = null;
     this.htSoftImagePreview   = null;
     this.htSoftMappingDone    = false;
+    // htSoftScanMode giữ nguyên (tab chọn bởi người dùng, không reset theo từng ảnh)
   },
 };

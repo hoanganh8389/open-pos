@@ -250,6 +250,7 @@ function initPosApp() {
     // ===== HTSOFT IMPORT STATE =====
     htSoftImportMode: false,          // toggle chế độ nâng cao / kết nối HTSoft
     showHtSoftImportModal: false,     // hiện modal import ảnh HTSoft
+    htSoftScanMode: 'htsoft',         // 'htsoft' = ảnh bảng HTSoft | 'invoice' = ảnh phiếu bán hàng in
     htSoftImportItems: [],            // danh sách item AI trả về (raw)
     htSoftMapResult: [],              // kết quả map SKU
     htSoftImportCustomer: null,       // thông tin khách hàng từ ảnh

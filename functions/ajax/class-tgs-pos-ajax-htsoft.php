@@ -87,10 +87,11 @@ class TGS_POS_Ajax_HTSoft
     /**
      * Map một SKU từ HTSoft sang sản phẩm nội bộ.
      *
-     * Logic:
-     * - Mã kết thúc B → luôn bỏ B, tìm base (không thử exact)
-     * - Mã kết thúc Z → is_gift_type=1
-     * - Các mã khác: thử exact → nếu ko có thì bỏ suffix → thử lại
+     * Luật:
+     * - Mã kết thúc B → tự động bỏ B rồi tìm (do HTSoft thêm B cho dạng hộp).
+     * - Mã kết thúc Z → is_gift_type=1 (hàng KM), so khớp chính xác.
+     * - Tất cả mã còn lại (T, Q, M…) → so khớp chính xác tuyệt đối, không bỏ ký tự.
+     * - Không tìm thấy → found=false + note để cảnh báo, nhân viên tự can thiệp.
      */
     private static function map_single_sku($htsoft_sku, $table, $wpdb, $lot_table, $blog_id)
     {
@@ -107,45 +108,31 @@ class TGS_POS_Ajax_HTSoft
             'stock_qty'       => 0,
             'thumbnail'       => '',
             'found'           => false,
-            'is_gift_type'    => (bool) preg_match('/Z$/i', $htsoft_sku) ? 1 : 0,
+            'is_gift_type'    => preg_match('/Z$/i', $htsoft_sku) ? 1 : 0,
             'suffix_stripped' => false,
             'note'            => '',
         ];
 
-        // ── Mã kết thúc B: bỏ B ngay, không thử exact ──────────────
+        // ── Mã kết thúc B: bỏ B rồi so khớp ───────────────────────
         if (preg_match('/B$/i', $htsoft_sku)) {
             $base_sku = preg_replace('/B$/i', '', $htsoft_sku);
             $row = self::find_product($base_sku, $table, $wpdb);
             if ($row) {
                 $base_result['suffix_stripped'] = true;
-                $base_result['note'] = 'Bỏ đuôi B: ' . $htsoft_sku . ' → ' . $base_sku;
+                $base_result['note'] = 'Đuôi B đã bỏ: ' . $htsoft_sku . ' → ' . $base_sku;
                 return self::fill_result($base_result, $row, $lot_table, $wpdb, $blog_id, $active_status, $default_image);
             }
-            $base_result['note'] = 'Không tìm thấy "' . esc_html($htsoft_sku) . '" (đã thử bỏ B: "' . esc_html($base_sku) . '")';
+            $base_result['note'] = 'Không tìm thấy "' . esc_html($base_sku) . '" (đã bỏ B từ "' . esc_html($htsoft_sku) . '") — cần can thiệp.';
             return $base_result;
         }
 
-        // ── Thử exact match ─────────────────────────────────────────
+        // ── Tất cả mã khác: so khớp chính xác tuyệt đối ────────────
         $row = self::find_product($htsoft_sku, $table, $wpdb);
         if ($row) {
             return self::fill_result($base_result, $row, $lot_table, $wpdb, $blog_id, $active_status, $default_image);
         }
 
-        // ── Bỏ suffix cuối, thử lại ─────────────────────────────────
-        $base_sku = preg_replace('/[A-Z]+\d*$/i', '', $htsoft_sku);
-        if ($base_sku === $htsoft_sku || empty($base_sku)) {
-            $base_result['note'] = 'Không tìm thấy SKU "' . esc_html($htsoft_sku) . '" trong hệ thống.';
-            return $base_result;
-        }
-
-        $row = self::find_product($base_sku, $table, $wpdb);
-        if ($row) {
-            $base_result['suffix_stripped'] = true;
-            $base_result['note'] = 'Bỏ đuôi: ' . $htsoft_sku . ' → ' . $base_sku;
-            return self::fill_result($base_result, $row, $lot_table, $wpdb, $blog_id, $active_status, $default_image);
-        }
-
-        $base_result['note'] = 'Không tìm thấy "' . esc_html($htsoft_sku) . '" (đã thử bỏ đuôi: "' . esc_html($base_sku) . '")';
+        $base_result['note'] = 'Không tìm thấy SKU "' . esc_html($htsoft_sku) . '" — cần can thiệp thủ công.';
         return $base_result;
     }
 
