@@ -364,12 +364,18 @@ window.posHtSoftImportMethods = {
         name:            item.product_name,
         sku:             item.mapped_sku,
         unit:            item.unit || '',
-        // Giá hiển thị (sau thuế)
+        // Giá hiển thị gần tên SP = giá sau thuế từ DB (local_product_price_after_tax)
         price:           item.display_unit_price_vat,
+        // Giá trên phiếu (HTSoft/hoá đơn in) — dùng cho Đ.giá input
+        htsoft_invoice_price: item.display_unit_price_vat,
+        // Giá sau thuế từ DB website — để so sánh
+        db_price_after_tax:   item.db_price_after_tax != null ? item.db_price_after_tax : null,
+        // Cờ cảnh báo: giá trên phiếu ≠ giá DB
+        htsoft_price_differs: item.db_price_after_tax != null && item.display_unit_price_vat !== item.db_price_after_tax,
         // Giá lưu DB (trước thuế)
         priceBeforeTax:  item.db_price,
         tax:             8,
-        regularPrice:    item.display_unit_price_vat,
+        regularPrice:    item.db_price_after_tax != null ? item.db_price_after_tax : item.display_unit_price_vat,
         salePrice:       null,
         qty:             qty,
         lotBarcodes:     [],
@@ -452,9 +458,12 @@ window.posHtSoftImportMethods = {
     const priceAfterDiscount = priceBeforeTax * (1 - discPct / 100);
 
     item.price                  = newPriceWithTax;
+    item.htsoft_invoice_price   = newPriceWithTax;
     item.priceBeforeTax         = Math.round(priceBeforeTax);
     item.db_price               = Math.round(priceBeforeTax);
     item.db_price_after_discount = Math.round(priceAfterDiscount);
+    // Recalc cờ cảnh báo sau khi giá thay đổi
+    item.htsoft_price_differs   = item.db_price_after_tax != null && newPriceWithTax !== item.db_price_after_tax;
 
     if (typeof this.updateChange === 'function') this.updateChange();
     if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();

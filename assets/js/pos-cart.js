@@ -689,6 +689,7 @@ window.posCartMethods = {
         image: product.image,
         name: product.name,
         price: product.price,
+        db_price_after_tax: product.price || null,
         priceBeforeTax:
           product.priceBeforeTax || product.price_before_tax || product.price,
         tax: product.tax ?? 0,

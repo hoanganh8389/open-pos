@@ -1001,7 +1001,14 @@ if (
                                                             style="width: calc(100% - 80px);" x-text="item.name">
                                                         </p>
                                                         <p class="text-xs text-cyan-600 font-bold mb-2"
-                                                            x-text="formatPrice(item.price)">
+                                                            x-text="item.db_price_after_tax != null ? formatPrice(item.db_price_after_tax) : formatPrice(item.price)">
+                                                        </p>
+                                                        <p x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax"
+                                                            class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-300 rounded px-1.5 py-0.5 mb-1.5 inline-flex items-center gap-1">
+                                                            <span>⚠️ Giá TT</span>
+                                                            <span x-text="Number(item.price || 0).toLocaleString('vi-VN') + 'đ'"></span>
+                                                            <span class="text-red-400">≠ web</span>
+                                                            <span x-text="item.db_price_after_tax != null ? Number(item.db_price_after_tax).toLocaleString('vi-VN') + 'đ' : ''"></span>
                                                         </p>
                                                         <p class="text-xs text-gray-500 mb-2" x-show="item.sku">
                                                             SKU: <span class="" x-text="item.sku"></span>
@@ -1105,10 +1112,18 @@ if (
                                                     <span class="font-mono font-semibold text-orange-700 flex-1" x-text="item.sku || '—'"></span>
                                                     <span x-show="item.gift_type == 1" class="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[9px] font-bold">🎁 KM</span>
                                                 </div>
+                                                <!-- Cảnh báo giá phiếu ≠ giá DB -->
+                                                <div x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax" class="flex items-center gap-1.5 bg-red-50 border border-red-300 rounded px-1.5 py-1">
+                                                    <span class="text-red-600 font-bold text-[10px] shrink-0">⚠️ Giá phiếu ≠ giá web</span>
+                                                    <span class="text-red-500 text-[10px] flex-1 text-right">
+                                                        Phiếu: <strong x-text="Number(item.price || 0).toLocaleString('vi-VN') + 'đ'"></strong>
+                                                        · Web: <strong x-text="item.db_price_after_tax != null ? Number(item.db_price_after_tax).toLocaleString('vi-VN') + 'đ' : '—'"></strong>
+                                                    </span>
+                                                </div>
                                                 <div class="flex items-center gap-1.5">
                                                     <span class="text-gray-400 shrink-0 w-8">Đ.giá:</span>
                                                     <input type="text" inputmode="numeric"
-                                                        :value="Number(item.price).toLocaleString('vi-VN')"
+                                                        :value="Number(item.htsoft_invoice_price != null ? item.htsoft_invoice_price : item.price).toLocaleString('vi-VN')"
                                                         @change="htSoftImportMode && updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
                                                         @focus="htSoftImportMode && $event.target.select()"
                                                         :disabled="!htSoftImportMode"
@@ -2086,7 +2101,14 @@ if (
                                                 <p class="text-sm font-semibold text-gray-800 mb-0"
                                                     style="width: calc(100% - 80px);" x-text="item.name"></p>
                                                 <p class="text-xs text-cyan-600 font-bold mb-0"
-                                                    x-text="formatPrice(item.price)">
+                                                    x-text="item.db_price_after_tax != null ? formatPrice(item.db_price_after_tax) : formatPrice(item.price)">
+                                                </p>
+                                                <p x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax"
+                                                    class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-300 rounded px-1.5 py-0.5 mb-0.5 inline-flex items-center gap-1">
+                                                    <span>⚠️ Giá TT</span>
+                                                    <span x-text="Number(item.price || 0).toLocaleString('vi-VN') + 'đ'"></span>
+                                                    <span class="text-red-400">≠ web</span>
+                                                    <span x-text="item.db_price_after_tax != null ? Number(item.db_price_after_tax).toLocaleString('vi-VN') + 'đ' : ''"></span>
                                                 </p>
                                                 <p class="text-xs text-gray-500 mb-0" x-show="item.barcodeMain">
                                                     Mã vạch nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
@@ -2191,10 +2213,18 @@ if (
                                             <span class="font-mono font-semibold text-orange-700 flex-1" x-text="item.sku || '—'"></span>
                                             <span x-show="item.gift_type == 1" class="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[9px] font-bold">🎁 KM</span>
                                         </div>
+                                        <!-- Cảnh báo giá phiếu ≠ giá DB -->
+                                        <div x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax" class="flex items-center gap-1.5 bg-red-50 border border-red-300 rounded px-1.5 py-1">
+                                            <span class="text-red-600 font-bold text-[10px] shrink-0">⚠️ Giá phiếu ≠ giá web</span>
+                                            <span class="text-red-500 text-[10px] flex-1 text-right">
+                                                Phiếu: <strong x-text="Number(item.price || 0).toLocaleString('vi-VN') + 'đ'"></strong>
+                                                · Web: <strong x-text="item.db_price_after_tax != null ? Number(item.db_price_after_tax).toLocaleString('vi-VN') + 'đ' : '—'"></strong>
+                                            </span>
+                                        </div>
                                         <div class="flex items-center gap-1.5">
                                             <span class="text-gray-400 shrink-0 w-8">Đ.giá:</span>
                                             <input type="text" inputmode="numeric"
-                                                :value="Number(item.price).toLocaleString('vi-VN')"
+                                                :value="Number(item.htsoft_invoice_price != null ? item.htsoft_invoice_price : item.price).toLocaleString('vi-VN')"
                                                 @change="htSoftImportMode && updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
                                                 @focus="htSoftImportMode && $event.target.select()"
                                                 :disabled="!htSoftImportMode"
