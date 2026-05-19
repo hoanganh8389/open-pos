@@ -305,9 +305,18 @@ window.posOrderMethods = {
       formData.append("is_htsoft_import", "1");
 
       // ── HTSoft log payload ──────────────────────────────────────────
-      const _priceDiff = (this.htSoftMapResult || [])
-        .filter((r) => r.found && r.db_price_after_tax != null && r.display_unit_price_vat !== r.db_price_after_tax)
-        .map((r) => ({ sku: r.mapped_sku, name: r.product_name, invoice_price: r.display_unit_price_vat, db_price: r.db_price_after_tax }));
+      // Lệch giá: so sánh giá thực tế trong giỏ vs db_price_after_tax lúc thêm sản phẩm.
+      // Bắt được cả trường hợp scan HTSoft thành công lẫn trường hợp upload ảnh thủ công
+      // (server scan lỗi) mà nhân viên tự nhập/điều chỉnh giá khác giá DB.
+      const _priceDiff = (tab.cart || [])
+        .filter((item) => item.db_price_after_tax != null
+          && parseFloat(item.price) !== parseFloat(item.db_price_after_tax))
+        .map((item) => ({
+          sku:           item.sku   || '',
+          name:          item.name  || '',
+          invoice_price: parseFloat(item.price),
+          db_price:      parseFloat(item.db_price_after_tax),
+        }));
 
       const _unmatched = (this.htSoftMapResult || [])
         .filter((r) => !r.found)
