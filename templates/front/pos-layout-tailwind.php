@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 /**
  * POS Layout Tailwind - Enhanced Modern POS Interface v2
@@ -63,7 +63,7 @@ if (
     <!-- Bootstrap CSS -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <!-- Custom POS Tailwind Styles -->
-    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
+    <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
     <!-- BarcodeDetector polyfill (uses native API when available, ZXing otherwise) -->
@@ -96,7 +96,7 @@ if (
     <!-- TEMP DEBUG CACHE FIX END -->
 
     <!-- POS Module Scripts (load before main app) -->
-    <?php $pos_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'); ?>
+    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js')); ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-keyboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-dashboard.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
@@ -112,6 +112,7 @@ if (
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-htsoft-import.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <!-- POS App Script (main - must load after modules) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <?php tgs_pos_render_theme_accent_bootstrap(); ?>
@@ -654,7 +655,7 @@ if (
                             </template>
                         </div>
                         <?php if (!wp_is_mobile()) { ?>
-                            <div x-show="!isMobile && appliedPromotions.length > 0"
+                            <div x-show="!isMobile && appliedPromotions.length > 0 && !htSoftImportMode"
                                 x-transition:enter="pos-desktop-promo-float-enter"
                                 x-transition:enter-start="pos-desktop-promo-float-enter-start"
                                 x-transition:enter-end="pos-desktop-promo-float-enter-end"
@@ -936,6 +937,30 @@ if (
 
                 <!-- STEP 1: Cart Items -->
                 <div class="checkout-step">
+                    <!-- HTSoft Import Controls -->
+                    <div class="px-3 pt-2 pb-1 flex items-center gap-2 border-b border-gray-100">
+                        <button type="button"
+                            @click="toggleHtSoftMode()"
+                            :style="htSoftImportMode
+                                ? 'background:#f97316;color:#fff;border-color:#f97316'
+                                : 'background:#f3f4f6;color:#374151;border-color:#d1d5db'"
+                            class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium border rounded-lg transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                            </svg>
+                            <span x-show="!htSoftImportMode">Nâng cao</span>
+                            <span x-show="htSoftImportMode">HTSoft: BẬT</span>
+                        </button>
+                        <button type="button" x-show="htSoftImportMode"
+                            @click="openHtSoftImportModal()"
+                            class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                            </svg>
+                            📋 Import HTSoft
+                        </button>
+                    </div>
+                    <!-- [END HTSoft Controls] -->
                     <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto h-100">
                         <!-- Cart Items -->
                         <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
@@ -965,7 +990,7 @@ if (
                             <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
                                 <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
                                     <div class="bg-gray-50 rounded-lg p-2.5 border"
-                                        :class="flashedProductId === item.productId ? 'pos-cart-flash' : 'border-gray-200'">
+                                        :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
                                         <div class="flex items-start gap-2">
                                             <img :src="item.image"
                                                 class="w-14 h-14 rounded-lg object-cover bg-white flex-shrink-0" />
@@ -996,7 +1021,7 @@ if (
                                                         </div>
                                                     </div>
                                                     <div class="flex items-center gap-2 absolute top-0 right-0">
-                                                        <button x-show="item.isTracking"
+                                                        <button x-show="item.isTracking && !htSoftImportMode"
                                                             class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-2 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1 py-2 text-xs font-medium transition-colors"
                                                             x-on:click="openLotModalFromCart(item)"
                                                             :disabled="item.lotBarcodes.length >= item.stockQty"
@@ -1024,7 +1049,7 @@ if (
                                         </div>
 
                                         <!-- Controls for Non-Tracking Products (quantity +/-) -->
-                                        <div x-show="!item.isTracking"
+                                        <div x-show="!item.isTracking && !htSoftImportMode"
                                             class="mt-2 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-2">
                                             <span class="text-xs text-gray-600">Số lượng:</span>
                                             <div class="flex items-center gap-2">
@@ -1050,7 +1075,7 @@ if (
                                         </div>
 
                                         <!-- Controls for Tracking Products (lot selection button + lot list) -->
-                                        <div x-show="item.isTracking" class="mt-2">
+                                        <div x-show="item.isTracking && !htSoftImportMode" class="mt-2">
                                             <p class="text-xs font-semibold text-gray-700 mb-1">Mã định danh:</p>
                                             <div class="space-y-1 max-h-60 overflow-y-auto">
                                                 <template x-for="(lot, idx) in (item.lotDetails && item.lotDetails.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
@@ -1072,6 +1097,89 @@ if (
                                                 </template>
                                             </div>
                                         </div>
+                                        <!-- Nâng cao / HTSoft Mode: per-item edit panel -->
+                                        <template x-if="htSoftImportMode || item.htsoft_discount != null">
+                                            <div class="mt-1.5 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5 text-xs space-y-1.5">
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="text-gray-400 shrink-0">SKU:</span>
+                                                    <span class="font-mono font-semibold text-orange-700 flex-1" x-text="item.sku || '—'"></span>
+                                                    <span x-show="item.gift_type == 1" class="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[9px] font-bold">🎁 KM</span>
+                                                </div>
+                                                <div class="flex items-center gap-1.5">
+                                                    <span class="text-gray-400 shrink-0 w-8">Đ.giá:</span>
+                                                    <input type="text" inputmode="numeric"
+                                                        :value="Number(item.price).toLocaleString('vi-VN')"
+                                                        @change="htSoftImportMode && updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
+                                                        @focus="htSoftImportMode && $event.target.select()"
+                                                        :disabled="!htSoftImportMode"
+                                                        :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
+                                                        class="flex-1 min-w-0 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none">
+                                                    <span class="text-gray-400 shrink-0 text-[10px]">CK:</span>
+                                                    <input type="number" :value="item.htsoft_discount || 0"
+                                                        @change="htSoftImportMode && updateHtSoftItemDiscount(item.cartKey, parseFloat($event.target.value) || 0)"
+                                                        :disabled="!htSoftImportMode"
+                                                        :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
+                                                        class="w-12 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none"
+                                                        min="0" max="100" step="0.1">
+                                                    <span class="text-gray-400 text-[10px] shrink-0">%</span>
+                                                </div>
+                                                <div x-show="item.isTracking" class="space-y-1">
+                                                    <div class="flex items-center gap-1.5">
+                                                        <span class="text-gray-400 shrink-0 w-8">SL:</span>
+                                                        <div x-show="htSoftImportMode" class="flex items-center gap-1">
+                                                            <button @click="decreaseHtSoftQty(item)"
+                                                                :disabled="(item.qty || 0) <= 0"
+                                                                :class="(item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
+                                                                class="w-5 h-5 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded font-bold leading-none">-</button>
+                                                            <input type="number" :value="item.qty || 0"
+                                                                @change="setHtSoftQty(item, $event.target.value)"
+                                                                @keydown.enter="$event.target.blur()"
+                                                                class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
+                                                            <button @click="increaseHtSoftQty(item)"
+                                                                :disabled="(item.qty || 0) >= item.stockQty"
+                                                                :class="(item.qty || 0) >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
+                                                                class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
+                                                        </div>
+                                                        <span x-show="!htSoftImportMode" x-text="item.qty || 0" class="font-semibold text-xs px-1"></span>
+                                                    </div>
+                                                    <div class="flex items-center gap-1.5">
+                                                        <span class="text-[10px] shrink-0"
+                                                            :class="(item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-dd-warning' : 'text-gray-500'"
+                                                            x-text="'ĐD: ' + (item.lotBarcodes?.length || 0) + '/' + (item.qty || 0)"></span>
+                                                        <button x-show="htSoftImportMode" @click="openLotModalFromCart(item)"
+                                                            :disabled="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0"
+                                                            :class="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
+                                                            class="flex-1 flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded px-2 py-0.5 text-xs font-medium transition-colors">
+                                                            + Chọn mã định danh
+                                                        </button>
+                                                    </div>
+                                                    <div x-show="item.lotBarcodes.length > 0" class="space-y-0.5">
+                                                        <template x-for="(lot, idx) in (item.lotDetails?.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
+                                                            <div class="flex items-center justify-between bg-white rounded border border-gray-100 px-1.5 py-0.5">
+                                                                <span class="text-[10px] text-gray-600 truncate flex-1" x-text="(lot.barcode || lot) + (lot.exp_date ? ' (HSD: '+lot.exp_date+')' : '')"></span>
+                                                                <button x-show="htSoftImportMode" class="text-red-400 hover:text-red-600 text-[10px] ml-1 shrink-0"
+                                                                    @click="removeLot(item, lot.barcode || lot)">✕</button>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </div>
+                                                <div x-show="!item.isTracking" class="flex items-center gap-1.5">
+                                                    <span class="text-gray-400 shrink-0 w-8">SL:</span>
+                                                    <div x-show="htSoftImportMode" class="flex items-center gap-1">
+                                                        <button @click="decreaseQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded font-bold leading-none">-</button>
+                                                        <input type="number" :value="item.lotBarcodes.length || item.qty || 1"
+                                                            @change="setQtyNonTracking(item, $event.target.value)"
+                                                            class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
+                                                        <button @click="addQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
+                                                    </div>
+                                                    <span x-show="!htSoftImportMode" x-text="item.lotBarcodes.length || item.qty || 1" class="font-semibold text-xs px-1"></span>
+                                                </div>
+                                                <div class="flex items-center justify-between border-t border-orange-200 pt-1">
+                                                    <span class="text-gray-600 font-medium">Thành tiền:</span>
+                                                    <span class="font-bold text-orange-700" x-text="formatPrice(calcHtSoftLineTotal(item))"></span>
+                                                </div>
+                                            </div>
+                                        </template>
                                         <!-- Item Note -->
                                         <div class="mt-1">
                                             <input type="text" :value="getGroupedItemNote(item)"
@@ -1082,6 +1190,16 @@ if (
                                     </div>
                                 </template>
                             </div>
+                        </div>
+                    </div>
+
+                    <!-- Cảnh báo mã định danh chưa đầy đủ -->
+                    <div x-show="hasIncompleteTrackingItems()" class="px-3 pb-2">
+                        <div class="tracking-warning-banner">
+                            <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                            <span>Có sản phẩm theo dõi lô chưa nhập đủ mã định danh. Vui lòng nhập đầy đủ để tiếp tục.</span>
                         </div>
                     </div>
 
@@ -1097,8 +1215,8 @@ if (
                                         d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
                                 </svg>
                             </button>
-                            <button x-on:click="goToCheckoutStep2()" :disabled="getCurrentTab().cart.length === 0"
-                                :class="getCurrentTab().cart.length > 0 ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
+                            <button x-on:click="goToCheckoutStep2()" :disabled="getCurrentTab().cart.length === 0 || hasIncompleteTrackingItems()"
+                                :class="getCurrentTab().cart.length > 0 && !hasIncompleteTrackingItems() ? 'bg-cyan-500 hover:bg-cyan-600' : 'bg-gray-300 cursor-not-allowed'"
                                 class="cart-submit-btn flex-grow h-12 rounded-xl text-white font-bold text-lg transition-colors">
                                 TIẾP TỤC
                             </button>
@@ -1440,7 +1558,7 @@ if (
                         </div> -->
 
                         <!-- Applied Promotions -->
-                        <div x-show="appliedPromotions.length > 0" class="cart-content-section-inner p-2 mb-2">
+                        <div x-show="appliedPromotions.length > 0 && !htSoftImportMode" class="cart-content-section-inner p-2 mb-2">
                             <div class="rounded-lg border border-green-200 bg-green-50">
                                 <button type="button" class="w-full p-2 text-left"
                                     @click="togglePromotionDetails()">
@@ -1661,11 +1779,11 @@ if (
                         <!-- Totals -->
                         <div class="space-y-1 mb-2 cart-content-section-inner p-2">
                             <div class="flex justify-between text-sm">
-                                <span class="text-gray-500">Tổng tiền hàng</span>
+                                <span class="text-gray-500">Tổng tiền trước thuế</span>
                                 <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                             </div>
                             <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
-                                <span class="text-orange-500">VAT</span>
+                                <span class="text-orange-500">VAT 8%</span>
                                 <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
                             </div>
                             <!-- Discount -->
@@ -1682,6 +1800,15 @@ if (
                     </div>
 
 
+                </div>
+                <!-- Cảnh báo mã định danh chưa đầy đủ (step 2) -->
+                <div x-show="hasIncompleteTrackingItems()" class="px-3 pb-2">
+                    <div class="tracking-warning-banner">
+                        <svg class="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                        </svg>
+                        <span>Có sản phẩm theo dõi lô chưa nhập đủ mã định danh. Vui lòng nhập đầy đủ trước khi thanh toán.</span>
+                    </div>
                 </div>
                 <!-- Step 2 Action Buttons -->
                 <div class="p-3 border-gray-100 bg-blue-gray-50 checkout-section">
@@ -1897,6 +2024,31 @@ if (
                     </div>
                 </div>
 
+                <!-- HTSoft Import Controls (Desktop) -->
+                <div class="px-3 pt-2 pb-1 flex items-center gap-2 border-b border-gray-100">
+                    <button type="button"
+                        @click="toggleHtSoftMode()"
+                        :style="htSoftImportMode
+                            ? 'background:#f97316;color:#fff;border-color:#f97316'
+                            : 'background:#f3f4f6;color:#374151;border-color:#d1d5db'"
+                        class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium border rounded-lg transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        <span x-show="!htSoftImportMode">Nâng cao</span>
+                        <span x-show="htSoftImportMode">HTSoft: BẬT</span>
+                    </button>
+                    <button type="button" x-show="htSoftImportMode"
+                        @click="openHtSoftImportModal()"
+                        class="flex items-center gap-1.5 px-2 py-1 text-xs font-medium bg-orange-100 text-orange-700 border border-orange-300 rounded-lg hover:bg-orange-200 transition-colors">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/>
+                        </svg>
+                        📋 Import HTSoft
+                    </button>
+                </div>
+                <!-- [END HTSoft Controls Desktop] -->
+
                 <!-- Cart Items -->
                 <div class="flex-1 overflow-auto p-0 cart-content-section-inner mx-2 cart-iten-section">
                     <!-- Cart summary -->
@@ -1924,7 +2076,7 @@ if (
                     <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
                         <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
                             <div class="bg-gray-50 rounded-lg p-2 border"
-                                :class="flashedProductId === item.productId ? 'pos-cart-flash' : 'border-gray-200'">
+                                :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
                                 <div class="flex items-start gap-2">
                                     <img :src="item.image"
                                         class="w-11 h-11 rounded-lg object-cover bg-white flex-shrink-0 mb-0" />
@@ -1953,7 +2105,7 @@ if (
                                                 </div>
                                             </div>
                                             <div class="flex items-center gap-1.5 absolute top-0 right-0">
-                                                <button x-show="item.isTracking"
+                                                <button x-show="item.isTracking && !htSoftImportMode"
                                                     class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1.5 py-1 text-[11px] font-medium transition-colors"
                                                     x-on:click="openLotModalFromCart(item)"
                                                     :disabled="item.lotBarcodes.length >= item.stockQty"
@@ -1981,7 +2133,7 @@ if (
                                 </div>
 
                                 <!-- Controls for Non-Tracking Products (quantity +/-) -->
-                                <div x-show="!item.isTracking"
+                                <div x-show="!item.isTracking && !htSoftImportMode"
                                     class="mt-1.5 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-1">
                                     <span class="text-xs text-gray-600">Số lượng:</span>
                                     <div class="flex items-center gap-2">
@@ -2007,7 +2159,7 @@ if (
                                 </div>
 
                                 <!-- Controls for Tracking Products (lot selection button + lot list) -->
-                                <div x-show="item.isTracking" class="mt-2">
+                                <div x-show="item.isTracking && !htSoftImportMode" class="mt-2">
                                     <p class="text-xs font-semibold text-gray-700 mb-1">Mã định danh:</p>
                                     <div class="space-y-1 max-h-40 overflow-y-auto">
                                         <template x-for="(lot, idx) in (item.lotDetails && item.lotDetails.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
@@ -2031,6 +2183,87 @@ if (
                                         </template>
                                     </div>
                                 </div>
+                                <!-- Nâng cao / HTSoft Mode: per-item edit panel (Desktop) -->
+                                <template x-if="htSoftImportMode || item.htsoft_discount != null">
+                                    <div class="mt-1.5 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5 text-xs space-y-1.5">
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-gray-400 shrink-0">SKU:</span>
+                                            <span class="font-mono font-semibold text-orange-700 flex-1" x-text="item.sku || '—'"></span>
+                                            <span x-show="item.gift_type == 1" class="px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded-full text-[9px] font-bold">🎁 KM</span>
+                                        </div>
+                                        <div class="flex items-center gap-1.5">
+                                            <span class="text-gray-400 shrink-0 w-8">Đ.giá:</span>
+                                            <input type="text" inputmode="numeric"
+                                                :value="Number(item.price).toLocaleString('vi-VN')"
+                                                @change="htSoftImportMode && updateHtSoftItemPrice(item.cartKey, parseInt($event.target.value.replace(/\./g,'')) || 0)"
+                                                @focus="htSoftImportMode && $event.target.select()"
+                                                :disabled="!htSoftImportMode"
+                                                :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
+                                                class="flex-1 min-w-0 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none">
+                                            <span class="text-gray-400 shrink-0 text-[10px]">CK:</span>
+                                            <input type="number" :value="item.htsoft_discount || 0"
+                                                @change="htSoftImportMode && updateHtSoftItemDiscount(item.cartKey, parseFloat($event.target.value) || 0)"
+                                                :disabled="!htSoftImportMode"
+                                                :style="!htSoftImportMode ? 'background:#f9fafb;cursor:default' : ''"
+                                                class="w-12 px-1.5 py-0.5 border border-gray-300 rounded text-right text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none"
+                                                min="0" max="100" step="0.1">
+                                            <span class="text-gray-400 text-[10px] shrink-0">%</span>
+                                        </div>
+                                        <div x-show="item.isTracking" class="space-y-1">
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-gray-400 shrink-0 w-8">SL:</span>
+                                                <div x-show="htSoftImportMode" class="flex items-center gap-1">
+                                                    <button @click="decreaseHtSoftQty(item)"
+                                                        :disabled="(item.qty || 0) <= 0"
+                                                        :class="(item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
+                                                        class="w-5 h-5 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded font-bold leading-none">-</button>
+                                                    <input type="number" :value="item.qty || 0"
+                                                        @change="setHtSoftQty(item, $event.target.value)"
+                                                        @keydown.enter="$event.target.blur()"
+                                                        class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
+                                                    <button @click="increaseHtSoftQty(item)"
+                                                        :disabled="(item.qty || 0) >= item.stockQty"
+                                                        :class="(item.qty || 0) >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
+                                                        class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
+                                                </div>
+                                                <span x-show="!htSoftImportMode" x-text="item.qty || 0" class="font-semibold text-xs px-1"></span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5">
+                                                <span class="text-[10px] text-gray-500 shrink-0" x-text="'ĐD: ' + (item.lotBarcodes?.length || 0) + '/' + (item.qty || 0)"></span>
+                                                <button x-show="htSoftImportMode" @click="openLotModalFromCart(item)"
+                                                    :disabled="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0"
+                                                    :class="(item.lotBarcodes?.length || 0) >= (item.qty || 0) || (item.qty || 0) <= 0 ? 'opacity-50 cursor-not-allowed' : ''"
+                                                    class="flex-1 flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded px-2 py-0.5 text-xs font-medium transition-colors">
+                                                    + Chọn mã định danh
+                                                </button>
+                                            </div>
+                                            <div x-show="item.lotBarcodes.length > 0" class="space-y-0.5">
+                                                <template x-for="(lot, idx) in (item.lotDetails?.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
+                                                    <div class="flex items-center justify-between bg-white rounded border border-gray-100 px-1.5 py-0.5">
+                                                        <span class="text-[10px] text-gray-600 truncate flex-1" x-text="(lot.barcode || lot) + (lot.exp_date ? ' (HSD: '+lot.exp_date+')' : '')"></span>
+                                                        <button x-show="htSoftImportMode" class="text-red-400 hover:text-red-600 text-[10px] ml-1 shrink-0"
+                                                            @click="removeLot(item, lot.barcode || lot)">✕</button>
+                                                    </div>
+                                                </template>
+                                            </div>
+                                        </div>
+                                        <div x-show="!item.isTracking" class="flex items-center gap-1.5">
+                                            <span class="text-gray-400 shrink-0 w-8">SL:</span>
+                                            <div x-show="htSoftImportMode" class="flex items-center gap-1">
+                                                <button @click="decreaseQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-gray-200 hover:bg-gray-300 rounded font-bold leading-none">-</button>
+                                                <input type="number" :value="item.lotBarcodes.length || item.qty || 1"
+                                                    @change="setQtyNonTracking(item, $event.target.value)"
+                                                    class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
+                                                <button @click="addQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
+                                            </div>
+                                            <span x-show="!htSoftImportMode" x-text="item.lotBarcodes.length || item.qty || 1" class="font-semibold text-xs px-1"></span>
+                                        </div>
+                                        <div class="flex items-center justify-between border-t border-orange-200 pt-1">
+                                            <span class="text-gray-600 font-medium">Thành tiền:</span>
+                                            <span class="font-bold text-orange-700" x-text="formatPrice(calcHtSoftLineTotal(item))"></span>
+                                        </div>
+                                    </div>
+                                </template>
                                 <!-- Item Note (Desktop) -->
                                 <div class="mt-1">
                                     <input type="text" :value="getGroupedItemNote(item)"
@@ -2079,7 +2312,7 @@ if (
                 </div> -->
 
                 <!-- Applied Promotions -->
-                <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0)" class="cart-content-section-inner p-2 mb-2">
+                <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0) && !htSoftImportMode" class="cart-content-section-inner p-2 mb-2">
                     <div class="rounded-lg border border-green-200 bg-green-50">
                         <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
                             <div class="flex items-start justify-between gap-2">
@@ -2390,11 +2623,11 @@ if (
                 <!-- Totals -->
                 <div class="space-y-1 cart-content-section-inner p-2">
                     <div class="flex justify-between text-sm">
-                        <span class="text-gray-500">Tổng tiền hàng</span>
+                        <span class="text-gray-500">Tổng tiền trước thuế</span>
                         <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                     </div>
                     <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
-                        <span class="text-orange-500">Tổng tiền thuế (VAT)</span>
+                        <span class="text-orange-500">VAT 8%</span>
                         <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
                     </div>
                     <!-- Discount -->
@@ -3041,13 +3274,15 @@ if (
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-yellow-300 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                     </svg>
-                    Kiểm tra hàng khuyến mãi trước khi gửi thuế
+                    Kiểm tra hàng trước khi gửi thuế
                 </h3>
-                <p class="text-xs text-blue-200 mt-1">Sale ID: <span class="font-semibold text-white" x-text="viettelItemReview.saleLedgerId"></span></p>
+                <p class="text-xs text-blue-200 mt-1">Sale ID: <span class="font-semibold text-white" x-text="viettelItemReview.saleLedgerId"></span>
+                    <span class="ml-3 opacity-75">✓ Gửi lên &nbsp;✗ Bỏ qua</span>
+                </p>
             </div>
 
             <!-- Body -->
-            <div class="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+            <div class="flex-1 overflow-y-auto px-5 py-4 space-y-3">
 
                 <!-- Đang tải -->
                 <div x-show="viettelItemReview.isLoading" class="flex items-center justify-center py-8 gap-3 text-gray-500">
@@ -3060,17 +3295,17 @@ if (
 
                 <!-- Nội dung khi đã tải xong -->
                 <template x-if="!viettelItemReview.isLoading">
-                    <div class="space-y-4">
+                    <div class="space-y-3">
 
-                        <!-- Cảnh báo dưới 24 tháng -->
+                        <!-- Cảnh báo nguy hiểm: có SP chính dưới 24 tháng -->
                         <div x-show="viettelItemReview.hasUnder24Main"
                              class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3 flex gap-3">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                             </svg>
                             <div>
-                                <p class="text-sm font-bold text-red-800">Đơn hàng có sản phẩm chính dưới 24 tháng tuổi!</p>
-                                <p class="text-xs text-red-700 mt-1">Nhân viên cần kiểm tra kỹ các hàng khuyến mãi bên dưới trước khi gửi lên cục thuế.</p>
+                                <p class="text-sm font-bold text-red-800">⚠ Đơn hàng có sản phẩm chính dưới 24 tháng tuổi!</p>
+                                <p class="text-xs text-red-700 mt-1">Nhân viên cần kiểm tra kỹ các hàng bên dưới trước khi gửi lên cục thuế.</p>
                                 <template x-if="Array.isArray(viettelItemReview.under24MainSkus) && viettelItemReview.under24MainSkus.length > 0">
                                     <div class="mt-2 flex flex-wrap gap-1.5">
                                         <template x-for="sku in viettelItemReview.under24MainSkus" :key="sku">
@@ -3081,39 +3316,71 @@ if (
                             </div>
                         </div>
 
-                        <!-- Thông báo khi không có dưới 24 tháng -->
-                        <div x-show="!viettelItemReview.hasUnder24Main"
-                             class="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-3 flex gap-3">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-emerald-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
-                            </svg>
-                            <div>
-                                <p class="text-sm font-semibold text-emerald-800">Đơn hàng không có sản phẩm chính dưới 24 tháng</p>
-                                <p class="text-xs text-emerald-700 mt-0.5">Danh sách hàng khuyến mãi chỉ để tham khảo, không được phép thay đổi loại trừ.</p>
-                            </div>
+                        <!-- Tabs: KM trước, Chính sau -->
+                        <div class="flex gap-1 border-b border-gray-200 pb-0">
+                            <!-- Tab KM -->
+                            <button type="button"
+                                x-on:click="viettelItemReview.activeTab = 'gift'"
+                                class="px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors flex items-center gap-1.5"
+                                :style="viettelItemReview.activeTab === 'gift'
+                                    ? 'border-color:#059669;color:#065f46;background:#ecfdf5;'
+                                    : 'border-color:transparent;color:#6b7280;background:transparent;'">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                                </svg>
+                                Hàng KM
+                                <span class="px-1.5 py-0.5 rounded-full text-xs font-bold"
+                                    :style="viettelItemReview.activeTab === 'gift' ? 'background:#059669;color:#fff;' : 'background:#e5e7eb;color:#374151;'"
+                                    x-text="(viettelItemReview.giftItems || []).length"></span>
+                                <!-- Badge loại -->
+                                <span x-show="(viettelItemReview.giftItems || []).filter(g => g.excluded).length > 0"
+                                    class="px-1.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
+                                    ✗ <span x-text="(viettelItemReview.giftItems || []).filter(g => g.excluded).length"></span>
+                                </span>
+                            </button>
+                            <!-- Tab Chính -->
+                            <button type="button"
+                                x-on:click="viettelItemReview.activeTab = 'main'"
+                                class="px-4 py-2 text-sm font-semibold rounded-t-lg border-b-2 transition-colors flex items-center gap-1.5"
+                                :style="viettelItemReview.activeTab === 'main'
+                                    ? 'border-color:#2563eb;color:#1e40af;background:#eff6ff;'
+                                    : 'border-color:transparent;color:#6b7280;background:transparent;'">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                                </svg>
+                                Hàng chính
+                                <span class="px-1.5 py-0.5 rounded-full text-xs font-bold"
+                                    :style="viettelItemReview.activeTab === 'main' ? 'background:#2563eb;color:#fff;' : 'background:#e5e7eb;color:#374151;'"
+                                    x-text="(viettelItemReview.mainItems || []).length"></span>
+                                <!-- Badge Z ở tab chính -->
+                                <span x-show="viettelItemReview.statZMainCount > 0"
+                                    class="px-1.5 py-0.5 rounded-full text-xs font-bold bg-orange-100 text-orange-700">
+                                    Z <span x-text="viettelItemReview.statZMainCount"></span>
+                                </span>
+                                <!-- Badge loại -->
+                                <span x-show="(viettelItemReview.mainItems || []).filter(g => g.excluded).length > 0"
+                                    class="px-1.5 py-0.5 rounded-full text-xs font-bold bg-red-100 text-red-700">
+                                    ✗ <span x-text="(viettelItemReview.mainItems || []).filter(g => g.excluded).length"></span>
+                                </span>
+                            </button>
                         </div>
 
-                        <!-- Danh sách hàng khuyến mãi -->
-                        <div>
-                            <div class="flex items-center justify-between mb-2 flex-wrap gap-2">
-                                <p class="text-sm font-semibold text-gray-800 flex items-center gap-2">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                                    </svg>
-                                    Hàng khuyến mãi trong đơn (<span x-text="(viettelItemReview.giftItems || []).length"></span> mặt hàng)
-                                </p>
-                                <!-- Stats nhanh -->
-                                <div x-show="(viettelItemReview.giftItems || []).length > 0" class="flex flex-wrap gap-1.5 text-xs">
-                                    <span class="px-2 py-0.5 rounded-full border border-purple-300 bg-purple-50 text-purple-800 font-medium" x-show="viettelItemReview.statZSkuCount > 0">
-                                        Z: <span x-text="viettelItemReview.statZSkuCount"></span> SKU
-                                    </span>
-                                    <span class="px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 font-medium" x-show="viettelItemReview.statDangerFlaggedCount > 0">
-                                        Hệ thống: <span x-text="viettelItemReview.statDangerFlaggedCount"></span>
-                                    </span>
-                                    <span class="px-2 py-0.5 rounded-full border border-red-300 bg-red-50 text-red-800 font-medium">
-                                        Sẽ loại: <span x-text="(viettelItemReview.giftItems || []).filter(g => g.excluded).length"></span>/<span x-text="(viettelItemReview.giftItems || []).length"></span>
-                                    </span>
-                                </div>
+                        <!-- ─── Tab: Hàng KM ─── -->
+                        <div x-show="viettelItemReview.activeTab === 'gift'">
+
+                            <!-- Stats nhanh KM -->
+                            <div x-show="(viettelItemReview.giftItems || []).length > 0" class="flex flex-wrap gap-1.5 text-xs mb-2">
+                                <span x-show="viettelItemReview.statZSkuCount > 0"
+                                    class="px-2 py-0.5 rounded-full border border-purple-300 bg-purple-50 text-purple-800 font-medium">
+                                    Đuôi Z: <span x-text="viettelItemReview.statZSkuCount"></span>
+                                </span>
+                                <span x-show="viettelItemReview.statDangerFlaggedCount > 0"
+                                    class="px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 font-medium">
+                                    Hệ thống cờ: <span x-text="viettelItemReview.statDangerFlaggedCount"></span>
+                                </span>
+                                <span class="px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-medium">
+                                    Sẽ bỏ: <span x-text="(viettelItemReview.giftItems || []).filter(g => g.excluded).length"></span>/<span x-text="(viettelItemReview.giftItems || []).length"></span>
+                                </span>
                             </div>
 
                             <template x-if="!Array.isArray(viettelItemReview.giftItems) || viettelItemReview.giftItems.length === 0">
@@ -3124,63 +3391,48 @@ if (
 
                             <template x-if="Array.isArray(viettelItemReview.giftItems) && viettelItemReview.giftItems.length > 0">
                                 <div class="space-y-2">
-                                    <template x-for="(gift, idx) in viettelItemReview.giftItems" :key="gift.item_id">
-                                        <div class="rounded-lg border px-4 py-3 flex items-start gap-3"
-                                             :style="gift.excluded ? 'border-color:#f59e0b;background:#fffbeb;' : 'border-color:#d1d5db;background:#fff;'">
-
-                                            <!-- Checkbox (chỉ cho phép nếu có under24 main) -->
-                                            <div class="flex-shrink-0 mt-0.5">
+                                    <template x-for="gift in viettelItemReview.giftItems" :key="gift.item_id">
+                                        <div class="rounded-lg border px-3 py-2.5 flex items-start gap-3"
+                                             :style="gift.excluded
+                                                 ? 'border-color:#fca5a5;background:#fff1f2;'
+                                                 : 'border-color:#6ee7b7;background:#f0fdf4;'">
+                                            <!-- Icon ✓/✗ + checkbox -->
+                                            <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
+                                                <span class="text-lg font-bold leading-none"
+                                                    :style="gift.excluded ? 'color:#dc2626;' : 'color:#059669;'"
+                                                    x-text="gift.excluded ? '✗' : '✓'"></span>
                                                 <input type="checkbox"
                                                     x-model="gift.excluded"
-                                                    :disabled="!viettelItemReview.hasUnder24Main"
-                                                    class="h-4 w-4 rounded border-gray-300 text-amber-500"
-                                                    :class="!viettelItemReview.hasUnder24Main ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'">
+                                                    class="h-3.5 w-3.5 rounded border-gray-300 cursor-pointer"
+                                                    title="Tích = bỏ qua khi gửi thuế">
                                             </div>
-
                                             <!-- Thông tin item -->
                                             <div class="flex-1 min-w-0">
-                                                <div class="flex items-center gap-2 flex-wrap">
+                                                <div class="flex items-center gap-1.5 flex-wrap">
                                                     <p class="text-sm font-medium text-gray-800 truncate" x-text="gift.name || ('Item #' + gift.item_id)"></p>
-                                                    <span x-show="gift.sku" class="px-1.5 py-0.5 text-xs bg-gray-100 border border-gray-200 text-gray-600 rounded font-mono flex-shrink-0" x-text="gift.sku"></span>
-                                                    <!-- Badge SKU đuôi Z -->
-                                                    <span x-show="gift.is_sku_ends_z" class="px-1.5 py-0.5 text-xs bg-purple-100 border border-purple-300 text-purple-800 rounded font-semibold flex-shrink-0">Đuôi Z</span>
+                                                    <span x-show="gift.sku" class="px-1 py-0 text-xs bg-white border border-gray-200 text-gray-500 rounded font-mono flex-shrink-0" x-text="gift.sku"></span>
+                                                    <span x-show="gift.is_sku_ends_z" class="px-1.5 py-0.5 text-xs bg-purple-100 border border-purple-300 text-purple-800 rounded font-bold flex-shrink-0">Z</span>
                                                 </div>
                                                 <p class="text-xs text-gray-500 mt-0.5">
                                                     SL: <span class="font-medium" x-text="gift.quantity"></span>
-                                                    · Giá: <span class="font-medium" x-text="Number(gift.price).toLocaleString('vi-VN') + 'đ'"></span>
+                                                    · <span class="font-medium" x-text="Number(gift.price).toLocaleString('vi-VN') + 'đ'"></span>
                                                 </p>
-
-                                                <!-- Cảnh báo SKU đuôi Z -->
                                                 <div x-show="gift.is_sku_ends_z"
-                                                     class="mt-1.5 flex items-center gap-1.5 text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded px-2 py-1">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                                                    </svg>
-                                                    <span>Mã hàng đuôi Z — fill sẵn loại bỏ (phần mềm nghiệp vụ bên ngoài quy ước)</span>
+                                                     class="mt-1 text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded px-2 py-0.5">
+                                                    Mã đuôi Z — mặc định bỏ qua gửi thuế
                                                 </div>
-
-                                                <!-- Cảnh báo hệ thống gợi ý loại bỏ -->
                                                 <div x-show="gift.is_under24_promo_danger && !gift.is_sku_ends_z"
-                                                     class="mt-1.5 flex items-center gap-1.5 text-xs text-amber-700 bg-amber-100 border border-amber-200 rounded px-2 py-1">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                                    </svg>
-                                                    <span>Hệ thống gợi ý loại bỏ (KM của sản phẩm dưới 24 tháng)</span>
-                                                </div>
-
-                                                <!-- Trạng thái sẽ bị loại -->
-                                                <div x-show="gift.excluded && !gift.is_under24_promo_danger && !gift.is_sku_ends_z"
-                                                     class="mt-1.5 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1">
-                                                    Đã đánh dấu loại bỏ bởi nhân viên
+                                                     class="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
+                                                    Hệ thống gợi ý loại bỏ (KM của SP dưới 24 tháng)
                                                 </div>
                                             </div>
-
-                                            <!-- Badge loại bỏ -->
-                                            <div x-show="gift.excluded" class="flex-shrink-0">
-                                                <span class="px-2 py-0.5 text-xs font-semibold bg-amber-500 text-white rounded-full">Loại bỏ</span>
-                                            </div>
-                                            <div x-show="!gift.excluded" class="flex-shrink-0">
-                                                <span class="px-2 py-0.5 text-xs font-semibold bg-emerald-500 text-white rounded-full">Gửi lên</span>
+                                            <!-- Label trạng thái -->
+                                            <div class="flex-shrink-0 self-center">
+                                                <span class="px-2 py-0.5 text-xs font-bold rounded-full"
+                                                    :style="gift.excluded
+                                                        ? 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;'
+                                                        : 'background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;'"
+                                                    x-text="gift.excluded ? 'Bỏ qua' : 'Gửi lên'"></span>
                                             </div>
                                         </div>
                                     </template>
@@ -3188,28 +3440,96 @@ if (
                             </template>
                         </div>
 
-                        <!-- Cảnh báo không được phép thay đổi -->
-                        <div x-show="!viettelItemReview.hasUnder24Main && (viettelItemReview.giftItems || []).length > 0"
-                             class="rounded-xl border border-slate-300 bg-slate-50 px-4 py-3 text-xs text-slate-600">
-                            <span class="font-semibold">Lưu ý:</span> Đơn hàng không có sản phẩm chính dưới 24 tháng nên không thể thay đổi danh sách loại trừ. Nếu cần điều chỉnh, vui lòng báo kế toán.
+                        <!-- ─── Tab: Hàng chính ─── -->
+                        <div x-show="viettelItemReview.activeTab === 'main'">
+
+                            <!-- Cảnh báo nếu tab chính có SKU đuôi Z -->
+                            <div x-show="viettelItemReview.statZMainCount > 0"
+                                 class="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-xs text-orange-800 mb-2 flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                                </svg>
+                                Phát hiện <strong x-text="viettelItemReview.statZMainCount"></strong> hàng chính có SKU đuôi Z — đã mặc định đánh dấu bỏ qua.
+                            </div>
+
+                            <!-- Stats nhanh hàng chính -->
+                            <div x-show="(viettelItemReview.mainItems || []).length > 0" class="flex flex-wrap gap-1.5 text-xs mb-2">
+                                <span class="px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-medium">
+                                    Sẽ bỏ: <span x-text="(viettelItemReview.mainItems || []).filter(g => g.excluded).length"></span>/<span x-text="(viettelItemReview.mainItems || []).length"></span>
+                                </span>
+                            </div>
+
+                            <template x-if="!Array.isArray(viettelItemReview.mainItems) || viettelItemReview.mainItems.length === 0">
+                                <div class="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center">
+                                    <p class="text-sm text-gray-500">Không có hàng chính nào.</p>
+                                </div>
+                            </template>
+
+                            <template x-if="Array.isArray(viettelItemReview.mainItems) && viettelItemReview.mainItems.length > 0">
+                                <div class="space-y-2">
+                                    <template x-for="item in viettelItemReview.mainItems" :key="item.item_id">
+                                        <div class="rounded-lg border px-3 py-2.5 flex items-start gap-3"
+                                             :style="item.excluded
+                                                 ? 'border-color:#fca5a5;background:#fff1f2;'
+                                                 : 'border-color:#bfdbfe;background:#eff6ff;'">
+                                            <!-- Icon ✓/✗ + checkbox -->
+                                            <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
+                                                <span class="text-lg font-bold leading-none"
+                                                    :style="item.excluded ? 'color:#dc2626;' : 'color:#2563eb;'"
+                                                    x-text="item.excluded ? '✗' : '✓'"></span>
+                                                <input type="checkbox"
+                                                    x-model="item.excluded"
+                                                    class="h-3.5 w-3.5 rounded border-gray-300 cursor-pointer"
+                                                    title="Tích = bỏ qua khi gửi thuế">
+                                            </div>
+                                            <!-- Thông tin item -->
+                                            <div class="flex-1 min-w-0">
+                                                <div class="flex items-center gap-1.5 flex-wrap">
+                                                    <p class="text-sm font-medium text-gray-800 truncate" x-text="item.name || ('Item #' + item.item_id)"></p>
+                                                    <span x-show="item.sku" class="px-1 py-0 text-xs bg-white border border-gray-200 text-gray-500 rounded font-mono flex-shrink-0" x-text="item.sku"></span>
+                                                    <span x-show="item.is_sku_ends_z" class="px-1.5 py-0.5 text-xs bg-orange-100 border border-orange-300 text-orange-800 rounded font-bold flex-shrink-0">Z</span>
+                                                    <span x-show="item.is_under24_promo_danger"
+                                                        class="px-1.5 py-0.5 text-xs bg-red-100 border border-red-300 text-red-800 rounded font-semibold flex-shrink-0">
+                                                        &lt;24m
+                                                    </span>
+                                                </div>
+                                                <p class="text-xs text-gray-500 mt-0.5">
+                                                    SL: <span class="font-medium" x-text="item.quantity"></span>
+                                                    · <span class="font-medium" x-text="Number(item.price).toLocaleString('vi-VN') + 'đ'"></span>
+                                                </p>
+                                                <div x-show="item.is_sku_ends_z"
+                                                     class="mt-1 text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-0.5">
+                                                    Mã đuôi Z — mặc định bỏ qua gửi thuế
+                                                </div>
+                                            </div>
+                                            <!-- Label trạng thái -->
+                                            <div class="flex-shrink-0 self-center">
+                                                <span class="px-2 py-0.5 text-xs font-bold rounded-full"
+                                                    :style="item.excluded
+                                                        ? 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;'
+                                                        : 'background:#dbeafe;color:#1e40af;border:1px solid #bfdbfe;'"
+                                                    x-text="item.excluded ? 'Bỏ qua' : 'Gửi lên'"></span>
+                                            </div>
+                                        </div>
+                                    </template>
+                                </div>
+                            </template>
                         </div>
 
-                        <!-- Bước xác nhận (step 2) — hiển thị danh sách sẽ bị loại -->
+                        <!-- Bước xác nhận (step 2) — tất cả items sẽ bị loại -->
                         <div x-show="viettelItemReview.confirmStep"
                              class="rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-4">
                             <p class="text-sm font-bold text-orange-900 flex items-center gap-2">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                                 </svg>
-                                Xác nhận: Các hàng KM sau sẽ KHÔNG gửi lên cục thuế
+                                Xác nhận: Các hàng sau sẽ KHÔNG gửi lên cục thuế
                             </p>
-                            <ul class="mt-3 space-y-1">
-                                <template x-for="gift in (viettelItemReview.giftItems || []).filter(g => g.excluded)" :key="gift.item_id">
+                            <ul class="mt-2 space-y-1">
+                                <template x-for="it in [...(viettelItemReview.giftItems || []), ...(viettelItemReview.mainItems || [])].filter(x => x.excluded)" :key="it.item_id">
                                     <li class="flex items-center gap-2 text-sm text-orange-800">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-orange-500 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                        </svg>
-                                        <span x-text="(gift.name || ('Item #' + gift.item_id)) + (gift.sku ? ' (' + gift.sku + ')' : '')"></span>
+                                        <span class="font-bold text-red-600">✗</span>
+                                        <span x-text="(it.name || ('Item #' + it.item_id)) + (it.sku ? ' (' + it.sku + ')' : '') + (it.is_gift ? '' : ' [Chính]')"></span>
                                     </li>
                                 </template>
                             </ul>
@@ -3384,6 +3704,171 @@ if (
         </div>
     </div>
     <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END -->
+
+    <!-- HTSoft Import Modal (Alpine.js) -->
+    <div x-show="showHtSoftImportModal" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center"
+         @keydown.escape.window="closeHtSoftImportModal()">
+        <!-- Backdrop -->
+        <div class="absolute inset-0 bg-black bg-opacity-50" @click="closeHtSoftImportModal()"></div>
+        <!-- Modal Panel -->
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl mx-4 max-h-screen overflow-y-auto">
+            <!-- Header -->
+            <div class="flex items-center justify-between p-4 border-b border-gray-200 bg-orange-50 rounded-t-2xl">
+                <div class="flex items-center gap-3">
+                    <span class="text-xl">📋</span>
+                    <div>
+                        <h3 class="text-base font-bold text-orange-800">Import hóa đơn HTSoft</h3>
+                        <p class="text-[11px] text-orange-600 mt-0.5">Mã đuôi <strong>B</strong> → tự bỏ B, so khớp mã gốc &nbsp;·&nbsp; Mã <strong>Z</strong> = hàng KM &nbsp;·&nbsp; Mã khác → so khớp <em>chính xác</em>, không khớp cần can thiệp thủ công</p>
+                    </div>
+                </div>
+                <button @click="closeHtSoftImportModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Body -->
+            <div class="p-4 space-y-4">
+                <!-- Tab selector -->
+                <div class="flex rounded-lg overflow-hidden border border-orange-200 text-sm font-medium">
+                    <button type="button"
+                            class="flex-1 py-2 transition-colors"
+                            :class="htSoftScanMode === 'htsoft' ? 'bg-orange-500 text-white' : 'bg-white text-gray-600 hover:bg-orange-50'"
+                            @click="if(htSoftScanMode !== 'htsoft'){ htSoftScanMode = 'htsoft'; _htSoftReset(); }">
+                        📊 Ảnh HTSoft (bảng)
+                    </button>
+                    <button type="button"
+                            class="flex-1 py-2 transition-colors border-l border-orange-200"
+                            :class="htSoftScanMode === 'invoice' ? 'bg-orange-500 text-white' : 'bg-white text-gray-600 hover:bg-orange-50'"
+                            @click="if(htSoftScanMode !== 'invoice'){ htSoftScanMode = 'invoice'; _htSoftReset(); }">
+                        🧾 Ảnh Phếu bán hàng in
+                    </button>
+                </div>
+                <!-- Drop Zone -->
+                <div x-show="!htSoftImagePreview"
+                     x-ref="htSoftDropZone"
+                     tabindex="0"
+                     class="border-2 border-dashed border-orange-300 rounded-xl p-8 text-center bg-orange-50 cursor-pointer hover:bg-orange-100 transition-colors outline-none focus:border-orange-500"
+                     @click="$refs.htSoftFileInput.click()"
+                     @dragover="htSoftHandleDragOver($event)"
+                     @drop="htSoftHandleDrop($event)"
+                     @paste.stop="htSoftHandlePasteEvent($event)">
+                    <div class="text-4xl mb-2">📷</div>
+                    <p class="text-sm font-semibold text-orange-700 mb-1">Chọn ảnh hoặc kéo thả vào đây</p>
+                    <p class="text-xs text-gray-500">Hoặc nhấn <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-xs">Ctrl+V</kbd> để dán ảnh từ clipboard</p>
+                    <input type="file" x-ref="htSoftFileInput" class="hidden" accept="image/*" @change="htSoftHandleFileInput($event)">
+                </div>
+
+                <!-- Image Preview -->
+                <div x-show="htSoftImagePreview" class="relative">
+                    <img :src="htSoftImagePreview" class="w-full max-h-48 object-contain rounded-xl border border-gray-200 bg-gray-50">
+                    <button @click="htSoftRawFile=null; htSoftImagePreview=null; htSoftImportItems=[]; htSoftMapResult=[]; htSoftMappingDone=false;"
+                            class="absolute top-2 right-2 w-7 h-7 flex items-center justify-center bg-red-500 text-white rounded-full hover:bg-red-600 text-xs">✕</button>
+                </div>
+
+                <!-- Error -->
+                <div x-show="htSoftImportError" class="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm text-red-700" x-text="htSoftImportError"></div>
+
+                <!-- Processing state -->
+                <div x-show="htSoftIsProcessing" class="flex items-center gap-2 text-sm text-orange-600">
+                    <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
+                    <span x-text="htSoftScanMode === 'invoice' ? 'Đang đọc phiếu bán hàng với AI...' : 'Đang phân tích ảnh với AI...'"></span>
+                </div>
+
+                <!-- Map Result Table -->
+                <div x-show="htSoftMappingDone && htSoftMapResult.length > 0">
+                    <!-- Warning -->
+                    <div x-show="htSoftDiffWarning" class="mb-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700 whitespace-pre-line" x-text="htSoftDiffWarning"></div>
+                    <!-- Customer -->
+                    <div x-show="htSoftImportCustomer && htSoftImportCustomer.phone"
+                         class="mb-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-800">
+                        👤 Khách: <span class="font-semibold" x-text="htSoftImportCustomer?.name || '(chưa có tên)'"></span>
+                        — SĐT: <span class="font-mono font-semibold" x-text="htSoftImportCustomer?.phone"></span>
+                    </div>
+                    <!-- Items table -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-orange-100 text-orange-800">
+                                    <th class="px-2 py-1.5 text-left border border-orange-200">Mã HTSoft</th>
+                                    <th class="px-2 py-1.5 text-left border border-orange-200">Mã nội bộ</th>
+                                    <th class="px-2 py-1.5 text-left border border-orange-200">Tên sản phẩm</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">SL</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">Đơn giá</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">CK%</th>
+                                    <th class="px-2 py-1.5 text-center border border-orange-200">Trạng thái</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(item, idx) in htSoftMapResult" :key="idx">
+                                    <tr :class="item.found ? 'bg-white' : 'bg-red-50'">
+                                        <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600" x-text="item.htsoft_sku"></td>
+                                        <td class="px-2 py-1 border border-gray-200 font-mono" :class="item.found ? 'text-green-700 font-semibold' : 'text-red-500'" x-text="item.found ? item.mapped_sku : '—'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-gray-800" x-text="item.found ? item.product_name : item.name || '—'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_qty"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_unit_price_vat ? item.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></td>
+                                        <td class="px-2 py-1 border border-gray-200 text-center">
+                                            <template x-if="item.found && item.is_tracking">
+                                                <span class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-medium">📦 Theo dõi (scan <span x-text="item.display_qty"></span> lot)</span>
+                                            </template>
+                                            <template x-if="item.found && !item.is_tracking">
+                                                <span class="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-medium">✓ OK</span>
+                                            </template>
+                                            <template x-if="!item.found">
+                                                <span class="inline-block px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-[10px] font-medium">⚠ Không tìm thấy</span>
+                                            </template>
+                                            <template x-if="item.note">
+                                                <div class="mt-0.5 text-[10px] text-amber-700 italic" x-text="item.note"></div>
+                                            </template>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Footer -->
+            <div class="p-4 border-t border-gray-200 flex gap-3 justify-end">
+                <button @click="closeHtSoftImportModal()" class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors">
+                    Hủy
+                </button>
+                <!-- Phân tích ảnh -->
+                <button x-show="htSoftImagePreview && !htSoftMappingDone"
+                        @click="processHtSoftImage()"
+                        :disabled="htSoftIsProcessing"
+                        :class="htSoftIsProcessing ? 'bg-gray-300 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'"
+                        class="px-4 py-2 text-sm font-bold text-white rounded-xl transition-colors">
+                    <span x-show="!htSoftIsProcessing">🔍 Phân tích với AI</span>
+                    <span x-show="htSoftIsProcessing">⏳ Đang xử lý...</span>
+                </button>
+                <!-- Fill vào giỏ hàng: khi giỏ trống -->
+                <button x-show="htSoftMappingDone && htSoftMapResult.filter(r => r.found).length > 0 && getCurrentTab().cart.length === 0"
+                        @click="fillHtSoftItemsToCart(false)"
+                        class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors">
+                    ✅ Fill <span x-text="htSoftMapResult.filter(r => r.found).length"></span> sản phẩm vào giỏ
+                </button>
+                <!-- Fill vào giỏ hàng: khi giỏ đã có hàng (nhiều ảnh) -->
+                <template x-if="htSoftMappingDone && htSoftMapResult.filter(r => r.found).length > 0 && getCurrentTab().cart.length > 0">
+                    <div class="flex gap-2">
+                        <button @click="fillHtSoftItemsToCart(true)"
+                                class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors"
+                                title="Thêm tiếp vào hóa đơn đang mở (chụp nhiều ảnh)">
+                            ➕ Thêm <span x-text="htSoftMapResult.filter(r => r.found).length"></span> SP vào giỏ
+                        </button>
+                        <button @click="fillHtSoftItemsToCart(false)"
+                                class="px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"
+                                title="Xóa giỏ hiện tại và import lại từ đầu">
+                            🔄 Import lại
+                        </button>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </div>
+    <!-- [END HTSoft Import Modal] -->
 
     <!-- HTML5 Live Barcode Scanner Modal -->
     <div class="modal fade" id="barcodeCaptureModal" tabindex="-1" aria-labelledby="barcodeCaptureModalLabel"

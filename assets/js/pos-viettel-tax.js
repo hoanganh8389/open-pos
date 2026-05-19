@@ -55,9 +55,12 @@ function initViettelTaxPage() {
       hasUnder24Main: false,
       under24MainSkus: [],
       giftItems: [],
+      mainItems: [],
       allItems: [],
+      activeTab: 'gift',
       statZSkuCount: 0,
       statDangerFlaggedCount: 0,
+      statZMainCount: 0,
       message: '',
       confirmStep: false,
     },
@@ -206,9 +209,12 @@ function initViettelTaxPage() {
         hasUnder24Main: false,
         under24MainSkus: [],
         giftItems: [],
+        mainItems: [],
         allItems: [],
+        activeTab: 'gift',
         statZSkuCount: 0,
         statDangerFlaggedCount: 0,
+        statZMainCount: 0,
         message: '',
         confirmStep: false,
       };
@@ -224,19 +230,22 @@ function initViettelTaxPage() {
         if (!result?.success) throw new Error(result?.data?.message || 'Không tải được danh sách sản phẩm.');
 
         const data = result.data || {};
+        const mapItem = it => ({
+          ...it,
+          excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
+        });
         this.itemReview = {
           ...this.itemReview,
           isLoading: false,
           hasUnder24Main: !!data.has_under24_main,
           under24MainSkus: Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [],
-          // Pre-check excluded: SKU đuôi Z (phần mềm nghiệp vụ bên ngoài quy ước) HOẶC system flag danger
-          giftItems: Array.isArray(data.gift_items) ? data.gift_items.map(it => ({
-            ...it,
-            excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
-          })) : [],
+          giftItems: Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [],
+          mainItems: Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [],
           allItems: Array.isArray(data.all_items) ? data.all_items : [],
+          activeTab: (Array.isArray(data.gift_items) && data.gift_items.length > 0) ? 'gift' : 'main',
           statZSkuCount: Number(data.stat_z_sku_count || 0),
           statDangerFlaggedCount: Number(data.stat_danger_flagged_count || 0),
+          statZMainCount: Number(data.stat_z_main_count || 0),
         };
       } catch (err) {
         this.itemReview = { ...this.itemReview, isLoading: false, message: err.message || 'Không thể tải dữ liệu sản phẩm.' };
@@ -251,8 +260,9 @@ function initViettelTaxPage() {
       const review = this.itemReview;
       if (!review?.saleLedgerId) return;
 
-      const hasExcluded = review.giftItems.some(it => it.excluded);
-      if (review.hasUnder24Main && hasExcluded && !review.confirmStep) {
+      const allReviewItems = [...(review.giftItems || []), ...(review.mainItems || [])];
+      const hasExcluded = allReviewItems.some(it => it.excluded);
+      if (hasExcluded && !review.confirmStep) {
         this.itemReview = { ...this.itemReview, confirmStep: true, message: '' };
         return;
       }
@@ -269,8 +279,10 @@ function initViettelTaxPage() {
       this.itemReview = { ...this.itemReview, isSaving: true, message: '' };
 
       try {
-        if (review.hasUnder24Main && Array.isArray(review.giftItems) && review.giftItems.length > 0) {
-          const flags = review.giftItems.map(it => ({ item_id: it.item_id, danger_flag: it.excluded ? 1 : 0 }));
+        // Luôn lưu flags cho TẤT CẢ items (hàng chính + hàng KM)
+        const allReviewItems = [...(review.giftItems || []), ...(review.mainItems || [])];
+        if (allReviewItems.length > 0) {
+          const flags = allReviewItems.map(it => ({ item_id: it.item_id, danger_flag: it.excluded ? 1 : 0 }));
 
           const fd = new FormData();
           fd.append('action', 'tgs_viettel_pos_update_danger_flags');
@@ -284,9 +296,8 @@ function initViettelTaxPage() {
         }
 
         // Thu thập danh sách item bị loại để truyền thẳng xuống API (belt-and-suspenders)
-        const excludedItemIds = Array.isArray(review.giftItems)
-          ? review.giftItems.filter(it => it.excluded).map(it => it.item_id)
-          : [];
+        const allForExclude = [...(review.giftItems || []), ...(review.mainItems || [])];
+        const excludedItemIds = allForExclude.filter(it => it.excluded).map(it => it.item_id);
 
         // Đóng review modal → thực hiện retry
         this.itemReview = { ...this.itemReview, showModal: false, isSaving: false, confirmStep: false };

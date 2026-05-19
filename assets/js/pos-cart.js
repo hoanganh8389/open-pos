@@ -23,7 +23,11 @@ window.posCartMethods = {
     const groupMap = new Map();
 
     sourceItems.forEach((item, itemIndex) => {
-      const groupKey = String(
+      const isTrackingItem =
+        item?.isTracking === true ||
+        item?.isTracking === 1 ||
+        item?.isTracking === "1";
+      const baseGroupKey = String(
         item?.tgsProductId ||
           item?.productId ||
           item?.barcodeMain ||
@@ -31,6 +35,12 @@ window.posCartMethods = {
           item?.name ||
           itemIndex,
       );
+      // HTSoft mode: mỗi cart item = 1 dòng riêng (không group gì cả)
+      // Bình thường: cùng sản phẩm + cùng giá mới gộp
+      // HTSoft items (even in normal mode) always separate rows; normal items group by product+price
+      const groupKey = (this.htSoftImportMode || item?.htsoft_discount != null)
+        ? (item?.cartKey || String(itemIndex))
+        : `${baseGroupKey}_p${String(item?.price || 0)}`;
       const effectiveLotBarcodes = Array.isArray(item?.lotBarcodes)
         ? item.lotBarcodes
         : [];
@@ -48,7 +58,9 @@ window.posCartMethods = {
           sourceItems: [item],
           lotDetails: effectiveLotDetails,
           lotBarcodes: initialLotBarcodes,
-          qty: initialLotBarcodes.length || item?.qty || 0,
+          qty: (this.htSoftImportMode || item?.htsoft_discount != null)
+            ? (item?.qty ?? initialLotBarcodes.length)
+            : (initialLotBarcodes.length || item?.qty || 0),
           stockQty: Number(item?.stockQty || 0),
         };
 
@@ -305,6 +317,7 @@ window.posCartMethods = {
     if (this.availableLots.length > 0) {
       this.showLotSelectionModal = true;
     } else {
+      this._htSoftTargetCartKey = null; // cancel: no lots available
       this.showLotSelectionModal = false;
       this.showToast("warning", "Không còn mã nào khả dụng");
     }
@@ -491,6 +504,7 @@ window.posCartMethods = {
       const product = this.buildProductForSelectedLot(lotDetail);
       this.addToCartWithLot(product, lotBarcode, lotDetail);
     });
+    this._htSoftTargetCartKey = null; // clear after all lots processed
 
     this.showLotSelectionModal = false;
     this.selectedProductForLot = null;
@@ -616,9 +630,27 @@ window.posCartMethods = {
 
   addToCartWithLot(product, lotBarcode, lotDetail = null) {
     const tab = this.getCurrentTab();
-    const existingIndex = tab.cart.findIndex(
-      (item) => item.productId === product.id,
-    );
+    // Nâng cao mode + có targetCartKey: thêm barcode vào item hiện tại (openLotModalFromCart)
+    if (this.htSoftImportMode && this._htSoftTargetCartKey && lotBarcode) {
+      const targetItem = tab.cart.find(i => i.cartKey === this._htSoftTargetCartKey);
+      // Do NOT clear _htSoftTargetCartKey here: confirmLotSelection may add multiple lots
+      // to the same target in a forEach — all must land on the same row.
+      if (targetItem && !targetItem.lotBarcodes.includes(lotBarcode)) {
+        targetItem.lotBarcodes.push(lotBarcode);
+        if (lotDetail) {
+          if (!targetItem.lotDetails) targetItem.lotDetails = [];
+          targetItem.lotDetails.push(lotDetail);
+        }
+      }
+      this.updateChange();
+      if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
+      this.checkPromotions();
+      return;
+    }
+    // Nâng cao mode: luôn tạo dòng mới, không gộp vào item cũ
+    const existingIndex = this.htSoftImportMode
+      ? -1
+      : tab.cart.findIndex((item) => item.productId === product.id);
 
     if (lotBarcode && this.isLotUsedInOtherTabs(lotBarcode, tab.id)) {
       this.showToast("warning", "Mã này đang ở hóa đơn khác, không thể thêm.");
@@ -718,10 +750,14 @@ window.posCartMethods = {
           (lot) => (lot?.barcode || "") !== lotBarcode,
         );
       }
-      rawItem.qty = rawItem.lotBarcodes.length;
+      // HTSoft mode: qty được set độc lập, không đồng bộ theo lotBarcodes
+      if (!this.htSoftImportMode) {
+        rawItem.qty = rawItem.lotBarcodes.length;
+      }
     }
 
-    if (rawItem.lotBarcodes.length === 0) {
+    // HTSoft mode: không bao giờ xóa item khi lot codes rỗng
+    if (!this.htSoftImportMode && rawItem.lotBarcodes.length === 0) {
       const index = tab.cart.findIndex((cartItem) => cartItem.cartKey === rawItem.cartKey);
       if (index > -1) {
         tab.cart.splice(index, 1);
@@ -756,6 +792,9 @@ window.posCartMethods = {
   },
 
   async openLotModalFromCart(item) {
+    if (this.htSoftImportMode) {
+      this._htSoftTargetCartKey = item.cartKey;
+    }
     const product = {
       id: item.productId,
       tgs_product_id: item.tgsProductId || item.productId,
@@ -769,6 +808,42 @@ window.posCartMethods = {
     };
 
     await this.prepareTrackingProductSelection(product);
+    // NOTE: _htSoftTargetCartKey intentionally NOT cleared here.
+    // prepareTrackingProductSelection returns when modal OPENS, not when user confirms.
+    // Clearing happens in confirmLotSelection (success) or cancel handlers.
+  },
+
+  // Nâng cao mode: đặt SL mục tiêu cho tracking item (độc lập với lotBarcodes)
+  setHtSoftQty(item, newQty) {
+    const qty = Math.max(0, parseInt(newQty) || 0);
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (!rawItems.length) return;
+    const rawItem = rawItems[0];
+    // Nếu giảm xuống dưới số barcodes đã chọn, xóa bớt barcode
+    while (rawItem.lotBarcodes && rawItem.lotBarcodes.length > qty) {
+      const removed = rawItem.lotBarcodes.pop();
+      if (rawItem.lotDetails) {
+        const idx = rawItem.lotDetails.findIndex((d) => d.barcode === removed);
+        if (idx !== -1) rawItem.lotDetails.splice(idx, 1);
+      }
+    }
+    rawItem.qty = qty;
+    this.updateChange();
+    if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
+  },
+
+  increaseHtSoftQty(item) {
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (!rawItems.length) return;
+    const current = rawItems[0].qty || rawItems[0].lotBarcodes?.length || 0;
+    this.setHtSoftQty(item, current + 1);
+  },
+
+  decreaseHtSoftQty(item) {
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (!rawItems.length) return;
+    const current = rawItems[0].qty || rawItems[0].lotBarcodes?.length || 0;
+    this.setHtSoftQty(item, current - 1);
   },
 
   async addQtyNonTracking(item, qtyToAdd = 1) {
@@ -911,20 +986,55 @@ window.posCartMethods = {
     }
   },
 
+  // Kiểm tra có item theo dõi nào chưa nhập đủ mã định danh không
+  hasIncompleteTrackingItems() {
+    const tab = this.getCurrentTab();
+    if (!tab || !Array.isArray(tab.cart)) return false;
+    return tab.cart.some((item) => {
+      const isTrack =
+        item.isTracking === true ||
+        item.isTracking === 1 ||
+        item.isTracking === "1";
+      return isTrack && (item.lotBarcodes?.length || 0) < (item.qty || 0);
+    });
+  },
+
   // === CART TOTALS ===
 
   getTotalPrice() {
     const tab = this.getCurrentTab();
+    if (this.htSoftImportMode) {
+      return tab.cart.reduce((total, item) => {
+        const qty = item.qty || item.lotBarcodes?.length || 0;
+        const price = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        return total + Math.round(price * qty * (1 - ck / 100));
+      }, 0);
+    }
     return tab.cart.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
-      return total + qty * item.price;
+      const price = parseFloat(item.price || 0);
+      if (item.htsoft_discount != null) {
+        const ck = parseFloat(item.htsoft_discount || 0);
+        return total + Math.round(price * qty * (1 - ck / 100));
+      }
+      return total + qty * price;
     }, 0);
   },
 
   getTotalTax() {
+    // Trích VAT từ tổng thành tiền các dòng (cả htSoftImportMode — VAT đã nằm trong price_with_tax)
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
+      if (item.htsoft_discount != null) {
+        // HTSoft: price = price_with_tax (VAT included) → trích VAT từ thành tiền sau CK
+        const price = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        const taxRate = parseFloat(item.tax || 8);
+        const lineTotal = Math.round(price * qty * (1 - ck / 100));
+        return total + Math.round(lineTotal * taxRate / (100 + taxRate));
+      }
       const priceAfterTax = parseFloat(item.price || 0);
       const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
       return total + (priceAfterTax - priceBeforeTax) * qty;
@@ -932,15 +1042,33 @@ window.posCartMethods = {
   },
 
   getSubtotalBeforeTax() {
+    if (this.htSoftImportMode) {
+      // price = price_with_tax (VAT included) → tính phần trước thuế từng dòng
+      const tab = this.getCurrentTab();
+      return tab.cart.reduce((total, item) => {
+        const qty = item.lotBarcodes?.length || item.qty || 0;
+        const price = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        const taxRate = parseFloat(item.tax || 8);
+        const lineTotal = Math.round(price * qty * (1 - ck / 100));
+        return total + Math.round(lineTotal * 100 / (100 + taxRate));
+      }, 0);
+    }
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
+      if (item.htsoft_discount != null) {
+        const price = parseFloat(item.price || 0);
+        const ck = parseFloat(item.htsoft_discount || 0);
+        return total + Math.round(price * qty * (1 - ck / 100));
+      }
       const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
       return total + priceBeforeTax * qty;
     }, 0);
   },
 
   getTotalWithTax() {
+    if (this.htSoftImportMode) return this.getTotalPrice(); // price_with_tax, no extra tax needed
     const subtotal = this.getTotalPrice();
     const afterDiscount = subtotal - (this.totalDiscount || 0);
     return Math.max(0, afterDiscount);

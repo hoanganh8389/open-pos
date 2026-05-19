@@ -1,0 +1,540 @@
+/**
+ * POS HTSoft Import Module
+ *
+ * Xử lý chế độ nâng cao: Import hóa đơn HTSoft bằng AI nhận diện ảnh.
+ * - Toggle chế độ HTSoft (ẩn/hiện khuyến mãi)
+ * - Upload / paste ảnh hóa đơn
+ * - Gọi AI phân tích → nhận list sản phẩm + khách hàng
+ * - Map SKU HTSoft sang sản phẩm nội bộ
+ * - Fill cart + fill khách hàng
+ *
+ * Expose: window.posHtSoftImportMethods
+ */
+
+window.posHtSoftImportMethods = {
+  // ─── TOGGLE MODE ────────────────────────────────────────────────────
+
+  /**
+   * Bật/tắt chế độ HTSoft Import.
+   * Khi tắt: reset toàn bộ state HTSoft.
+   */
+  toggleHtSoftMode() {
+    this.htSoftImportMode = !this.htSoftImportMode;
+    if (!this.htSoftImportMode) {
+      this._htSoftReset();
+    }
+  },
+
+  // ─── MODAL ──────────────────────────────────────────────────────────
+
+  openHtSoftImportModal() {
+    this._htSoftReset();
+    this.showHtSoftImportModal = true;
+    // Auto-focus drop zone so Ctrl+V paste works immediately
+    this.$nextTick(() => {
+      this.$refs?.htSoftDropZone?.focus();
+    });
+  },
+
+  closeHtSoftImportModal() {
+    this.showHtSoftImportModal = false;
+  },
+
+  // ─── PASTE LISTENER ─────────────────────────────────────────────────
+
+  /**
+   * Gắn sự kiện paste và Ctrl+V keydown khi modal đang mở.
+   * Được gọi từ init() trong pos-tailwind.js.
+   */
+  initHtSoftPasteListener() {
+    // Cách 1: paste event (khi drop zone đang có focus)
+    document.addEventListener('paste', (e) => {
+      if (!this.showHtSoftImportModal) return;
+      this._htSoftExtractImageFromPaste(e);
+    });
+
+    // Cách 2: Ctrl+V keydown → Clipboard API
+    // Hoạt động ngay cả khi focus đang ở nơi khác (input khác, không có focus...)
+    document.addEventListener('keydown', (e) => {
+      if (!this.showHtSoftImportModal) return;
+      if (!e.ctrlKey || e.key.toLowerCase() !== 'v') return;
+      // Bỏ qua nếu đang gõ trong text input/textarea (để không chặn paste text)
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (!navigator.clipboard?.read) return;
+      e.preventDefault();
+      navigator.clipboard.read().then((clipItems) => {
+        for (const clipItem of clipItems) {
+          const imageType = clipItem.types.find((t) => t.startsWith('image/'));
+          if (imageType) {
+            clipItem.getType(imageType).then((blob) => {
+              const file = new File([blob], 'paste.png', { type: imageType });
+              this._htSoftLoadFile(file);
+            });
+            break;
+          }
+        }
+      }).catch(() => {
+        // Clipboard API bị từ chối — paste event sẽ xử lý nếu có focus
+      });
+    });
+  },
+
+  /**
+   * Handler gắn trực tiếp vào drop zone (@paste) để đảm bảo
+   * Chrome nhận ảnh khi drop zone có focus.
+   */
+  htSoftHandlePasteEvent(e) {
+    this._htSoftExtractImageFromPaste(e);
+  },
+
+  _htSoftExtractImageFromPaste(e) {
+    const items = (e.clipboardData || e.originalEvent?.clipboardData)?.items;
+    if (!items) return;
+    for (let i = 0; i < items.length; i++) {
+      if (items[i].type.startsWith('image/')) {
+        const file = items[i].getAsFile();
+        if (file) {
+          this._htSoftLoadFile(file);
+        }
+        break;
+      }
+    }
+  },
+
+  // ─── FILE HANDLING ──────────────────────────────────────────────────
+
+  /** Xử lý file chọn từ input hoặc drop zone */
+  htSoftHandleFileInput(event) {
+    const file = event.target?.files?.[0];
+    if (file) this._htSoftLoadFile(file);
+    // Reset value để có thể chọn lại cùng file lần sau
+    if (event.target) event.target.value = '';
+  },
+
+  htSoftHandleDrop(event) {
+    event.preventDefault();
+    const file = event.dataTransfer?.files?.[0];
+    if (file) this._htSoftLoadFile(file);
+  },
+
+  htSoftHandleDragOver(event) {
+    event.preventDefault();
+  },
+
+  _htSoftLoadFile(file) {
+    const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
+    if (!allowed.includes(file.type)) {
+      this.htSoftImportError = 'Chỉ hỗ trợ ảnh JPG, PNG, WEBP, GIF.';
+      return;
+    }
+    // Revoke previous blob URL để tránh memory leak
+    if (this.htSoftImagePreview && this.htSoftImagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(this.htSoftImagePreview);
+    }
+    this.htSoftRawFile = file;
+    this.htSoftImportError = '';
+    this.htSoftMappingDone = false;
+    // Dùng createObjectURL (synchronous) thay FileReader async để Alpine reactive trigger đúng
+    this.htSoftImagePreview = URL.createObjectURL(file);
+  },
+
+  // ─── AI PROCESSING ──────────────────────────────────────────────────
+
+  /**
+   * Gọi AJAX: tgs_ai_process_pos_file
+   * Upload ảnh lên server, AI phân tích, trả về items + customer
+   */
+  async processHtSoftImage() {
+    if (!this.htSoftRawFile) {
+      this.htSoftImportError = 'Vui lòng chọn ảnh trước.';
+      return;
+    }
+
+    this.htSoftIsProcessing = true;
+    this.htSoftImportError = '';
+    this.htSoftImportItems = [];
+    this.htSoftMapResult = [];
+    this.htSoftMappingDone = false;
+    this.htSoftImportCustomer = null;
+
+    const formData = new FormData();
+    formData.append('action', 'tgs_ai_process_pos_file');
+    formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
+    formData.append('scan_mode', this.htSoftScanMode || 'htsoft');
+    formData.append('file', this.htSoftRawFile, this.htSoftRawFile.name);
+
+    try {
+      const resp = await fetch(window.posTailwindConfig?.ajaxUrl, {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin',
+      });
+      // PHP deprecated notices / warnings may be prepended before JSON —
+      // read as text, strip everything before first '{' then parse.
+      const rawText = await resp.text();
+      const jsonStart = rawText.indexOf('{');
+      if (jsonStart < 0) throw new Error('Phản hồi không hợp lệ từ server.');
+      const json = JSON.parse(rawText.slice(jsonStart));
+
+      if (!json.success) {
+        this.htSoftImportError = json.data?.message || 'AI không xử lý được ảnh này.';
+        return;
+      }
+
+      const rawData = json.data?.raw_data;
+      if (!rawData || !Array.isArray(rawData.items) || rawData.items.length === 0) {
+        this.htSoftImportError = 'AI không tìm thấy sản phẩm nào trong ảnh.';
+        return;
+      }
+
+      this.htSoftImportItems    = rawData.items;
+      this.htSoftImportCustomer = rawData.customer || null;
+      this.htSoftImportTotal    = rawData.htsoft_total || 0;
+
+      // Tự động map SKU sau khi nhận được kết quả AI
+      await this.mapHtSoftSkus(rawData.items);
+
+    } catch (err) {
+      this.htSoftImportError = 'Lỗi kết nối: ' + (err.message || err);
+    } finally {
+      this.htSoftIsProcessing = false;
+    }
+  },
+
+  // ─── SKU MAPPING ────────────────────────────────────────────────────
+
+  /**
+   * Gọi AJAX: tgs_pos_htsoft_map_skus
+   * Nhận danh sách SKU từ AI, map sang sản phẩm nội bộ.
+   * @param {Array} aiItems - array item từ AI {sku, name, quantity, unit_price, discount_percent, total_amount}
+   */
+  async mapHtSoftSkus(aiItems) {
+    const skus = aiItems.map((item) => item.sku).filter(Boolean);
+    if (skus.length === 0) {
+      this.htSoftImportError = 'Không có SKU nào để map.';
+      return;
+    }
+
+    this.htSoftIsProcessing = true;
+    this.htSoftImportError  = '';
+
+    const formData = new FormData();
+    formData.append('action', 'tgs_pos_htsoft_map_skus');
+    formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
+    formData.append('skus', JSON.stringify(skus));
+
+    try {
+      const resp = await fetch(window.posTailwindConfig?.ajaxUrl, {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin',
+      });
+      const rawText = await resp.text();
+      const jsonStart = rawText.indexOf('{');
+      if (jsonStart < 0) throw new Error('Phản hồi map SKU không hợp lệ.');
+      const json = JSON.parse(rawText.slice(jsonStart));
+
+      if (!json.success) {
+        this.htSoftImportError = json.data?.message || 'Lỗi khi map SKU.';
+        return;
+      }
+
+      const mapResults = json.data?.results || [];
+
+      // Ghép AI items với map results
+      this.htSoftMapResult = aiItems.map((aiItem) => {
+        const mapped = mapResults.find((r) => r.htsoft_sku === aiItem.sku) || {
+          htsoft_sku: aiItem.sku,
+          found: false,
+          note: 'SKU không có trong phản hồi map.',
+        };
+
+        // Tính giá theo công thức HTSoft (giá đã có VAT 8%)
+        const pricing = this._calcHtSoftPricing(aiItem);
+
+        return {
+          ...aiItem,
+          ...mapped,
+          ...pricing,
+        };
+      });
+
+      this.htSoftMappingDone = true;
+
+      // Cảnh báo nếu có SKU không tìm thấy hoặc bị bỏ suffix
+      const notFound = this.htSoftMapResult.filter((r) => !r.found);
+      const stripped = this.htSoftMapResult.filter((r) => r.found && r.suffix_stripped);
+      const warnings = [];
+      if (notFound.length > 0) {
+        warnings.push(`⚠️ ${notFound.length} SKU chưa tìm thấy: ${notFound.map((r) => r.htsoft_sku).join(', ')}`);
+      }
+      if (stripped.length > 0) {
+        warnings.push(`🔄 ${stripped.length} SKU đã bỏ đuôi: ${stripped.map((r) => r.note).join(' | ')}`);
+      }
+      this.htSoftDiffWarning = warnings.join('\n');
+
+    } catch (err) {
+      this.htSoftImportError = 'Lỗi kết nối khi map SKU: ' + (err.message || err);
+    } finally {
+      this.htSoftIsProcessing = false;
+    }
+  },
+
+  // ─── PRICING ────────────────────────────────────────────────────────
+
+  /**
+   * Tính giá lưu DB từ giá HTSoft (đã bao gồm VAT 8%).
+   *
+   * price_with_tax   = unit_price (HTSoft)
+   * price_before_tax = unit_price / 1.08
+   * discount_amount  = price_before_tax * discount_percent / 100
+   * price_after_discount = price_before_tax * (1 - discount_percent/100)
+   *                      = (total_amount / quantity) / 1.08
+   * tax_amount       = price_after_discount * 0.08 * quantity
+   *
+   * @param {Object} aiItem
+   * @returns {Object} pricing fields
+   */
+  _calcHtSoftPricing(aiItem) {
+    const qty              = parseFloat(aiItem.quantity)         || 1;
+    const unitPriceVat     = parseFloat(aiItem.unit_price)       || 0;
+    const discountPercent  = parseFloat(aiItem.discount_percent) || 0;
+    const totalAmountVat   = parseFloat(aiItem.total_amount)     || 0;
+
+    const priceBeforeTax       = unitPriceVat / 1.08;
+    const discountAmountPerUnit = priceBeforeTax * (discountPercent / 100);
+    const priceAfterDiscount   = priceBeforeTax - discountAmountPerUnit;
+    const taxAmount            = priceAfterDiscount * 0.08 * qty;
+
+    return {
+      // Dùng cho DB (ledger_item)
+      db_price:                    Math.round(priceBeforeTax),
+      db_price_after_discount:     Math.round(priceAfterDiscount),
+      db_discount_percent:         discountPercent,
+      db_discount_type:            'percent',
+      db_discount_amount:          Math.round(discountAmountPerUnit * qty),
+      db_tax_percent:              8,
+      db_tax_amount:               Math.round(taxAmount),
+      // Hiển thị
+      display_unit_price_vat:      unitPriceVat,
+      display_total_amount_vat:    totalAmountVat,
+      display_qty:                 qty,
+    };
+  },
+
+  // ─── FILL CART ──────────────────────────────────────────────────────
+
+  /**
+   * Fill các sản phẩm đã map vào cart.
+   * - Xóa cart hiện tại (dùng clearCart() có sẵn)
+   * - Chỉ fill sản phẩm đã tìm thấy (found=true)
+   * - Sản phẩm is_tracking=1: fill vào cart với qty=0 và lotBarcodes=[] (cần chọn lot trước checkout)
+   * - Sản phẩm is_gift_type=1 (mã Z): gift_type=1
+   */
+  /**
+   * @param {boolean} appendMode - true = thêm vào giỏ hiện tại (không xóa), false = xóa giỏ rồi fill
+   */
+  fillHtSoftItemsToCart(appendMode = false) {
+    if (!this.htSoftMappingDone || !this.htSoftMapResult.length) return;
+
+    const tab = this.getCurrentTab();
+    if (!tab) return;
+
+    // Xóa giỏ chỉ khi không phải append mode
+    if (!appendMode) {
+      tab.cart = [];
+    }
+
+    for (const item of this.htSoftMapResult) {
+      if (!item.found) continue;
+
+      // Với sản phẩm không theo dõi: qty = số lượng HTSoft
+      // Với sản phẩm theo dõi: qty=0, lotBarcodes=[] vì cần quét lot barcode trước
+      const isTracking = item.is_tracking ? true : false;
+      const qty = isTracking ? 0 : Math.max(1, item.display_qty || 1);
+
+      const cartKey = `htsoft_${item.product_id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const cartItem = {
+        cartKey:         cartKey,
+        productId:       item.product_id,
+        tgsProductId:    item.product_id,
+        image:           item.thumbnail || '',
+        name:            item.product_name,
+        sku:             item.mapped_sku,
+        unit:            item.unit || '',
+        // Giá hiển thị (sau thuế)
+        price:           item.display_unit_price_vat,
+        // Giá lưu DB (trước thuế)
+        priceBeforeTax:  item.db_price,
+        tax:             8,
+        regularPrice:    item.display_unit_price_vat,
+        salePrice:       null,
+        qty:             qty,
+        lotBarcodes:     [],
+        lotDetails:      [],
+        stockQty:        item.stock_qty ?? 0,
+        isTracking:      isTracking,
+        is_hsd_child:    false,
+        parentProductId: null,
+        isUnder24m:      false,
+        // Dữ liệu HTSoft thêm để saveOrder xử lý đúng
+        htsoft_mode:          true,
+        htsoft_discount:      item.db_discount_percent,
+        htsoft_discount_type: 'percent',
+        htsoft_tax_percent:   8,
+        gift_type:            item.is_gift_type || 0,
+        _needs_lot_selection: isTracking,
+      };
+
+      tab.cart.push(cartItem);
+    }
+
+    // Trigger recalculate
+    if (typeof this.updateChange === 'function') this.updateChange();
+    if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
+    if (typeof this.checkPromotions === 'function') this.checkPromotions();
+
+    // Fill khách hàng nếu có
+    if (this.htSoftImportCustomer?.phone) {
+      this.fillHtSoftCustomer(this.htSoftImportCustomer);
+    }
+
+    this.closeHtSoftImportModal();
+    this.htSoftDiffWarning = '';
+  },
+
+  // ─── CUSTOMER FILL ──────────────────────────────────────────────────
+
+  /**
+   * Tìm khách hàng theo SĐT, hoặc pre-fill form tạo mới nếu chưa có.
+   * @param {{phone: string, name: string}} customerData
+   */
+  fillHtSoftCustomer(customerData) {
+    if (!customerData?.phone) return;
+
+    const phone = customerData.phone.replace(/\D/g, '');
+    if (!phone) return;
+
+    // Dùng customerSearch state để trigger tìm khách (pos-customer.js)
+    this.customerSearch = phone;
+    if (typeof this.searchCustomer === 'function') {
+      this.searchCustomer();
+    }
+  },
+
+  // ─── PER-ITEM EDIT ──────────────────────────────────────────────────
+
+  /**
+   * Tính thành tiền hiển thị cho 1 dòng (giá có VAT × SL × (1 - CK%)).
+   */
+  calcHtSoftLineTotal(item) {
+    const qty         = item?.qty || item?.lotBarcodes?.length || 0;
+    const priceVat    = item?.price || 0;
+    const discountPct = item?.htsoft_discount || 0;
+    return Math.round(priceVat * qty * (1 - discountPct / 100));
+  },
+
+  /**
+   * Cập nhật đơn giá (có VAT 8%) cho 1 cart item.
+   * Tự động recalc db_price, db_price_after_discount.
+   */
+  updateHtSoftItemPrice(cartKey, newPriceWithTax) {
+    if (!cartKey || newPriceWithTax < 0) return;
+    const tab = this.getCurrentTab();
+    if (!tab) return;
+    const item = tab.cart.find((i) => i.cartKey === cartKey);
+    if (!item) return;
+
+    const discPct            = item.htsoft_discount || 0;
+    const priceBeforeTax     = newPriceWithTax / 1.08;
+    const priceAfterDiscount = priceBeforeTax * (1 - discPct / 100);
+
+    item.price                  = newPriceWithTax;
+    item.priceBeforeTax         = Math.round(priceBeforeTax);
+    item.db_price               = Math.round(priceBeforeTax);
+    item.db_price_after_discount = Math.round(priceAfterDiscount);
+
+    if (typeof this.updateChange === 'function') this.updateChange();
+    if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
+  },
+
+  /**
+   * Cập nhật chiết khấu % cho 1 cart item. Recalc db_price_after_discount.
+   */
+  updateHtSoftItemDiscount(cartKey, newDiscountPct) {
+    const pct = Math.max(0, Math.min(100, newDiscountPct || 0));
+    const tab = this.getCurrentTab();
+    if (!tab) return;
+    const item = tab.cart.find((i) => i.cartKey === cartKey);
+    if (!item) return;
+
+    const priceBeforeTax     = (item.price || 0) / 1.08;
+    const priceAfterDiscount = priceBeforeTax * (1 - pct / 100);
+
+    item.htsoft_discount         = pct;
+    item.db_discount_percent     = pct;
+    item.db_price                = Math.round(priceBeforeTax);
+    item.db_price_after_discount = Math.round(priceAfterDiscount);
+
+    if (typeof this.updateChange === 'function') this.updateChange();
+    if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
+  },
+
+  /**
+   * Tách 1 mã định danh cuối ra thành dòng cart mới.
+   * Dùng khi cùng SKU nhưng cần bán với giá/CK khác nhau.
+   */
+  splitCartItem(cartKey) {
+    const tab = this.getCurrentTab();
+    if (!tab) return;
+    const itemIdx = tab.cart.findIndex((i) => i.cartKey === cartKey);
+    if (itemIdx === -1) return;
+    const orig = tab.cart[itemIdx];
+    if ((orig.lotBarcodes?.length || 0) <= 1) return;
+
+    // Lấy mã định danh cuối ra
+    const lastBarcode = orig.lotBarcodes[orig.lotBarcodes.length - 1];
+    const lastDetail  = orig.lotDetails?.length
+      ? orig.lotDetails[orig.lotDetails.length - 1]
+      : null;
+
+    // Bớt 1 khỏi dòng gốc
+    orig.lotBarcodes = orig.lotBarcodes.slice(0, -1);
+    if (orig.lotDetails?.length) {
+      orig.lotDetails = orig.lotDetails.slice(0, -1);
+    }
+
+    // Tạo dòng mới với cartKey riêng
+    const newCartKey = cartKey + '_s' + Date.now();
+    const newItem = Object.assign({}, orig, {
+      cartKey:    newCartKey,
+      lotBarcodes: [lastBarcode],
+      lotDetails:  lastDetail ? [lastDetail] : [],
+    });
+    tab.cart.splice(itemIdx + 1, 0, newItem);
+
+    if (typeof this.updateChange === 'function') this.updateChange();
+    if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
+  },
+
+  // ─── RESET ──────────────────────────────────────────────────────────
+
+  _htSoftReset() {
+    if (this.htSoftImagePreview && this.htSoftImagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(this.htSoftImagePreview);
+    }
+    this.htSoftImportItems    = [];
+    this.htSoftMapResult      = [];
+    this.htSoftImportCustomer = null;
+    this.htSoftImportTotal    = 0;
+    this.htSoftIsProcessing   = false;
+    this.htSoftImportError    = '';
+    this.htSoftDiffWarning    = '';
+    this.htSoftRawFile        = null;
+    this.htSoftImagePreview   = null;
+    this.htSoftMappingDone    = false;
+    // htSoftScanMode giữ nguyên (tab chọn bởi người dùng, không reset theo từng ảnh)
+  },
+};

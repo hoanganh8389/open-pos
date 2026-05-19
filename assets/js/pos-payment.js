@@ -65,6 +65,20 @@ window.posPaymentMethods = {
       return false;
     }
 
+    // Kiểm tra mã định danh phải chọn đủ với qty (cả tab thường và Nâng cao)
+    {
+      const currentTab = this.getCurrentTab();
+      for (const item of currentTab.cart) {
+        const isTrack =
+          item.isTracking === true ||
+          item.isTracking === 1 ||
+          item.isTracking === "1";
+        if (isTrack && (item.lotBarcodes?.length || 0) !== (item.qty || 0)) {
+          return false;
+        }
+      }
+    }
+
     return true;
   },
 
@@ -369,11 +383,14 @@ window.posPaymentMethods = {
       hasUnder24Main: false,
       under24MainSkus: [],
       giftItems: [],
+      mainItems: [],
       allItems: [],
+      activeTab: 'gift',
       statZSkuCount: 0,
       statDangerFlaggedCount: 0,
+      statZMainCount: 0,
       message: '',
-      confirmStep: false, // bước 2: hiển thị danh sách sẽ bị loại
+      confirmStep: false,
     };
 
     try {
@@ -393,19 +410,22 @@ window.posPaymentMethods = {
       }
 
       const data = result.data || {};
+      const mapItem = it => ({
+        ...it,
+        excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
+      });
       this.viettelItemReview = {
         ...this.viettelItemReview,
         isLoading: false,
         hasUnder24Main: !!data.has_under24_main,
         under24MainSkus: Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [],
-        // Pre-check excluded: SKU đuôi Z (phần mềm nghiệp vụ bên ngoài quy ước) HOẶC system flag danger
-        giftItems: Array.isArray(data.gift_items) ? data.gift_items.map(it => ({
-          ...it,
-          excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
-        })) : [],
+        giftItems: Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [],
+        mainItems: Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [],
         allItems: Array.isArray(data.all_items) ? data.all_items : [],
+        activeTab: (Array.isArray(data.gift_items) && data.gift_items.length > 0) ? 'gift' : 'main',
         statZSkuCount: Number(data.stat_z_sku_count || 0),
         statDangerFlaggedCount: Number(data.stat_danger_flagged_count || 0),
+        statZMainCount: Number(data.stat_z_main_count || 0),
       };
     } catch (error) {
       this.viettelItemReview = {
@@ -432,12 +452,11 @@ window.posPaymentMethods = {
     const review = this.viettelItemReview;
     if (!review?.saleLedgerId) return;
 
-    // Nếu có under24 main VÀ đang ở bước 1 → kiểm tra có item nào excluded không
-    // Nếu có item bị loại → sang bước xác nhận (step 2)
-    // Nếu không có item bị loại (hoặc không có under24 main) → lưu và chuyển sang CQT modal
-    const hasExcluded = review.giftItems.some(it => it.excluded);
+    const allReviewItems = [...(review.giftItems || []), ...(review.mainItems || [])];
+    const hasExcluded = allReviewItems.some(it => it.excluded);
 
-    if (review.hasUnder24Main && hasExcluded && !review.confirmStep) {
+    // Luôn hiển thị bước xác nhận nếu có item bị loại và chưa ở bước xác nhận
+    if (hasExcluded && !review.confirmStep) {
       this.viettelItemReview = {
         ...this.viettelItemReview,
         confirmStep: true,
@@ -458,9 +477,10 @@ window.posPaymentMethods = {
     this.viettelItemReview = { ...this.viettelItemReview, isSaving: true, message: '' };
 
     try {
-      // Chỉ lưu nếu có under24 main (mới có quyền thay đổi)
-      if (review.hasUnder24Main && Array.isArray(review.giftItems) && review.giftItems.length > 0) {
-        const flags = review.giftItems.map(it => ({
+      // Luôn lưu flags cho TẤT CẢ items (cả hàng chính lẫn hàng KM)
+      const allReviewItems = [...(review.giftItems || []), ...(review.mainItems || [])];
+      if (allReviewItems.length > 0) {
+        const flags = allReviewItems.map(it => ({
           item_id: it.item_id,
           danger_flag: it.excluded ? 1 : 0,
         }));
@@ -483,9 +503,8 @@ window.posPaymentMethods = {
       }
 
       // Thu thập danh sách item bị loại để truyền thẳng xuống API send (belt-and-suspenders)
-      const excludedItemIds = Array.isArray(review.giftItems)
-        ? review.giftItems.filter(it => it.excluded).map(it => it.item_id)
-        : [];
+      const allForExclude = [...(review.giftItems || []), ...(review.mainItems || [])];
+      const excludedItemIds = allForExclude.filter(it => it.excluded).map(it => it.item_id);
 
       // Đóng review modal → mở CQT modal và tự động gửi ngay
       this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false, excludedItemIds };

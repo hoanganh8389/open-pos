@@ -55,6 +55,34 @@ if (!class_exists('Tmdpos_Init')) {
             // add pos template to poss menu
             add_filter('page_template', array($this, 'tmdpos_screen_template'));
 
+            // -----------------------------------------------------------------------
+            // [TGS] TẮt EMAIL "New Order" của WooCommerce cho đơn POS
+            //
+            // Filter được đăng ký tại đây (plugin init) để hoạt động ở MỌI request,
+            // kể cả khi TTCK gọi webhook xác nhận thanh toán (request riêng biệt).
+            //
+            // Nếu đăng ký trong create_woocommerce_order() thì filter chỉ sống trong
+            // request tạo đơn, sẽ biến mất khi TTCK webhook gọi đến.
+            //
+            // ĐỂ BẬT LẠI: comment toàn bộ khối add_filter bên dưới là xong.
+            // -----------------------------------------------------------------------
+            add_filter(
+                'woocommerce_email_enabled_new_order',
+                function ( $enabled, $order ) {
+                    // WooCommerce phiên bản mới truyền $order trực tiếp (tham số 2)
+                    // thay vì $email_object như phiên bản cũ
+                    if ( $order instanceof WC_Abstract_Order ) {
+                        $created_via = method_exists( $order, 'get_created_via' ) ? $order->get_created_via() : '';
+                        if ( $created_via === 'tgs_pos' || $order->get_meta( '_pos_order' ) === 'yes' ) {
+                            return false; // Tắt email "New Order" cho đơn tạo từ POS
+                        }
+                    }
+                    return $enabled;
+                },
+                10,
+                2
+            );
+            // -----------------------------------------------------------------------
 
             // Bỏ các hook không cần thiết
         }
@@ -71,6 +99,13 @@ if (!class_exists('Tmdpos_Init')) {
 
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php';
+                TGS_POS_Ajax_HTSoft::register();
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-policy-stats.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-policy-stats.php';
             }
 
             // TGS POS Expiring Products
@@ -341,6 +376,20 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
+            // Page "Pos Selling Policies"
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Selling Policies'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Selling Policies',
+                    'post_name' => 'pos-selling-policies',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
             // Page "Pos Dashboard"
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Dashboard'));
             $page = !empty($query->post) ? $query->post : null;
@@ -388,7 +437,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -436,6 +485,12 @@ if (!class_exists('Tmdpos_Init')) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php';
             }
 
+            // Pos Selling Policies
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Selling Policies'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-selling-policies.php';
+            }
             // Pos Dashboard
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Dashboard'));
             $page = !empty($query->post) ? $query->post : null;
