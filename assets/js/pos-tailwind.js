@@ -261,6 +261,9 @@ function initPosApp() {
     htSoftRawFile: null,              // File object ảnh đang import
     htSoftImagePreview: null,         // data URL preview ảnh
     htSoftMappingDone: false,         // đã map SKU xong, sẵn sàng fill
+    htSoftInvoiceImages: [],          // [{url, name}] — ảnh bill đã upload (cho log)
+    htSoftInvoiceNo: '',              // mã hóa đơn HTSoft (nếu AI đọc được)
+    htSoftImageUploading: 0,          // số upload đang chạy (cho spinner)
     // [END HTSOFT IMPORT STATE]
 
     // UI / Modals

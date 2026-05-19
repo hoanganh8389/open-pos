@@ -86,7 +86,8 @@ if (
             storeLogo: '<?php echo esc_js($store_logo); ?>',
             cashierName: '<?php echo esc_js($current_user->display_name); ?>',
             bankInfo: <?php echo wp_json_encode($bank_info); ?>,
-            selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>
+            selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>,
+            blogId: <?php echo intval(get_current_blog_id()); ?>
         };
     </script>
 
@@ -959,6 +960,30 @@ if (
                             </svg>
                             📋 Import HTSoft
                         </button>
+                        <!-- Ảnh bill: upload thêm + thumbnail strip -->
+                        <span x-show="htSoftImportMode" class="flex items-center gap-1 flex-wrap">
+                            <label class="flex items-center gap-1 px-2 py-1 text-xs font-medium bg-gray-100 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-200 cursor-pointer transition-colors" title="Đính kèm ảnh bill thêm">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                                + Ảnh bill
+                                <input type="file" accept="image/*" multiple class="hidden"
+                                    @change="htSoftHandleExtraImages($event)">
+                            </label>
+                            <!-- Spinner khi đang upload -->
+                            <span x-show="htSoftImageUploading > 0"
+                                class="inline-block h-4 w-4 border-2 border-orange-400 border-t-transparent rounded-full animate-spin"
+                                title="Đang upload..."></span>
+                            <!-- Thumbnail list -->
+                            <template x-for="(img, idx) in htSoftInvoiceImages" :key="idx">
+                                <span class="relative inline-block">
+                                    <a :href="img.url" target="_blank">
+                                        <img :src="img.url" class="h-7 w-10 object-cover rounded border border-gray-300" :title="img.name">
+                                    </a>
+                                    <button type="button" @click.stop="htSoftRemoveInvoiceImage(idx)"
+                                        class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-3.5 h-3.5 text-xs leading-none flex items-center justify-center"
+                                        title="Xoá">&#215;</button>
+                                </span>
+                            </template>
+                        </span>
                     </div>
                     <!-- [END HTSoft Controls] -->
                     <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto h-100">
@@ -2061,6 +2086,30 @@ if (
                         </svg>
                         📋 Import HTSoft
                     </button>
+                    <!-- Ảnh bill: upload thêm + thumbnail strip (Desktop) -->
+                    <span x-show="htSoftImportMode" class="flex items-center gap-1 flex-wrap">
+                        <label class="flex items-center gap-1 px-2 py-1 text-xs font-medium bg-gray-100 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-200 cursor-pointer transition-colors" title="Đính kèm ảnh bill thêm">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.172 7l-6.586 6.586a2 2 0 102.828 2.828l6.414-6.586a4 4 0 00-5.656-5.656l-6.415 6.585a6 6 0 108.486 8.486L20.5 13"/></svg>
+                            + Ảnh bill
+                            <input type="file" accept="image/*" multiple class="hidden"
+                                @change="htSoftHandleExtraImages($event)">
+                        </label>
+                        <!-- Spinner khi đang upload -->
+                        <span x-show="htSoftImageUploading > 0"
+                            class="inline-block h-4 w-4 border-2 border-orange-400 border-t-transparent rounded-full animate-spin"
+                            title="Đang upload..."></span>
+                        <!-- Thumbnail list -->
+                        <template x-for="(img, idx) in htSoftInvoiceImages" :key="idx">
+                            <span class="relative inline-block">
+                                <a :href="img.url" target="_blank">
+                                    <img :src="img.url" class="h-7 w-10 object-cover rounded border border-gray-300" :title="img.name">
+                                </a>
+                                <button type="button" @click.stop="htSoftRemoveInvoiceImage(idx)"
+                                    class="absolute -top-1 -right-1 bg-red-500 text-white rounded-full w-3.5 h-3.5 text-xs leading-none flex items-center justify-center"
+                                    title="Xoá">&#215;</button>
+                            </span>
+                        </template>
+                    </span>
                 </div>
                 <!-- [END HTSoft Controls Desktop] -->
 

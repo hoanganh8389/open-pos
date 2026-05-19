@@ -191,6 +191,12 @@ window.posHtSoftImportMethods = {
       this.htSoftImportItems    = rawData.items;
       this.htSoftImportCustomer = rawData.customer || null;
       this.htSoftImportTotal    = rawData.htsoft_total || 0;
+      this.htSoftInvoiceNo      = rawData.invoice_no || '';
+
+      // Auto-upload scan image to monitor log storage (background, non-blocking)
+      if (this.htSoftRawFile) {
+        this._htSoftUploadInvoiceImage(this.htSoftRawFile);
+      }
 
       // Tự động map SKU sau khi nhận được kết quả AI
       await this.mapHtSoftSkus(rawData.items);
@@ -545,6 +551,69 @@ window.posHtSoftImportMethods = {
     this.htSoftRawFile        = null;
     this.htSoftImagePreview   = null;
     this.htSoftMappingDone    = false;
+    this.htSoftInvoiceImages   = [];
+    this.htSoftInvoiceNo       = '';
+    this.htSoftImageUploading  = 0;
     // htSoftScanMode giữ nguyên (tab chọn bởi người dùng, không reset theo từng ảnh)
+  },
+
+  // ─── INVOICE IMAGE HELPERS ──────────────────────────────────────────
+
+  /**
+   * Upload một file ảnh lên wp-content/uploads/htsoft-invoices/{blog_id}/{date}/
+   * và thêm URL kết quả vào htSoftInvoiceImages.
+   * @param {File} file
+   */
+  async _htSoftUploadInvoiceImage(file) {
+    this.htSoftImageUploading = (this.htSoftImageUploading || 0) + 1;
+    const fd = new FormData();
+    fd.append('action', 'tgs_htsoft_monitor_upload_image');
+    // Dùng nonce (tmd_pos_nonce) — PHP verify khớp action này
+    fd.append('nonce', window.posTailwindConfig?.nonce || '');
+    fd.append('blog_id', window.posTailwindConfig?.blogId || '');
+    fd.append('file', file, file.name || 'invoice.jpg');
+    try {
+      const resp = await fetch(window.posTailwindConfig?.ajaxUrl, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      });
+      const json = await resp.json();
+      if (json.success && json.data?.url) {
+        // Spread thay vì push() để đảm bảo Alpine.js v2 detect thay đổi
+        this.htSoftInvoiceImages = [
+          ...this.htSoftInvoiceImages,
+          { url: json.data.url, name: json.data.filename || file.name },
+        ];
+      } else {
+        console.warn('[HTSoft Monitor] Upload thất bại:', json.data?.message || 'Lỗi không xác định');
+      }
+    } catch (e) {
+      console.warn('[HTSoft Monitor] Upload error:', e);
+    } finally {
+      this.htSoftImageUploading = Math.max(0, (this.htSoftImageUploading || 1) - 1);
+    }
+  },
+
+  /**
+   * Handler nút "+ Ảnh bill" — cho phép chọn nhiều ảnh bổ sung
+   * @param {Event} e - change event của <input type="file">
+   */
+  htSoftHandleExtraImages(e) {
+    const files = Array.from(e.target.files || []);
+    const input = e.target;
+    files.forEach((f) => this._htSoftUploadInvoiceImage(f));
+    // setTimeout để tránh conflict với Alpine.js event cycle;
+    // không reset đồng bộ ngay trong handler — gây block lần click tiếp theo
+    setTimeout(() => { input.value = ''; }, 0);
+  },
+
+  /**
+   * Xoá ảnh bill khỏi htSoftInvoiceImages (không xoá file server)
+   * @param {number} index
+   */
+  htSoftRemoveInvoiceImage(index) {
+    // filter thay vì splice() để Alpine.js v2 detect thay đổi
+    this.htSoftInvoiceImages = this.htSoftInvoiceImages.filter((_, i) => i !== index);
   },
 };

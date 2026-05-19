@@ -303,6 +303,27 @@ window.posOrderMethods = {
 
     if (this.htSoftImportMode) {
       formData.append("is_htsoft_import", "1");
+
+      // ── HTSoft log payload ──────────────────────────────────────────
+      const _priceDiff = (this.htSoftMapResult || [])
+        .filter((r) => r.found && r.db_price_after_tax != null && r.display_unit_price_vat !== r.db_price_after_tax)
+        .map((r) => ({ sku: r.mapped_sku, name: r.product_name, invoice_price: r.display_unit_price_vat, db_price: r.db_price_after_tax }));
+
+      const _unmatched = (this.htSoftMapResult || [])
+        .filter((r) => !r.found)
+        .map((r) => r.ai_sku || r.sku || r.mapped_sku || '');
+
+      const _selected = (this.htSoftMapResult || [])
+        .filter((r) => r.found && r.selected)
+        .map((r) => ({ sku: r.mapped_sku, name: r.product_name, qty: r.display_qty, unit_price: r.display_unit_price_vat, discount: r.db_discount_percent || 0 }));
+
+      formData.append("htsoft_invoice_images",  JSON.stringify((this.htSoftInvoiceImages || []).map((img) => img.url || img)));
+      formData.append("htsoft_map_result",       JSON.stringify(this.htSoftMapResult || []));
+      formData.append("htsoft_price_diff_items", JSON.stringify(_priceDiff));
+      formData.append("htsoft_unmatched_skus",   JSON.stringify(_unmatched));
+      formData.append("htsoft_selected_items",   JSON.stringify(_selected));
+      formData.append("htsoft_invoice_no",       this.htSoftInvoiceNo || "");
+      // ── END HTSoft log payload ──────────────────────────────────────
     }
 
     return fetch(
