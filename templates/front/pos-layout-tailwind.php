@@ -3749,7 +3749,7 @@ if (
                     <span class="text-xl">📋</span>
                     <div>
                         <h3 class="text-base font-bold text-orange-800">Import hóa đơn HTSoft</h3>
-                        <p class="text-[11px] text-orange-600 mt-0.5">Mã đuôi <strong>B</strong> → tự bỏ B, so khớp mã gốc &nbsp;·&nbsp; Mã <strong>Z</strong> = hàng KM &nbsp;·&nbsp; Mã khác → so khớp <em>chính xác</em>, không khớp cần can thiệp thủ công</p>
+                        <p class="text-[11px] text-orange-600 mt-0.5">Mã <strong>Z</strong> = hàng KM &nbsp;·&nbsp; Mọi mã so khớp <em>chính xác</em>, không khớp cần can thiệp thủ công</p>
                     </div>
                 </div>
                 <button @click="closeHtSoftImportModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 transition-colors">
@@ -3820,24 +3820,65 @@ if (
                         <table class="w-full text-xs border-collapse">
                             <thead>
                                 <tr class="bg-orange-100 text-orange-800">
+                                    <th class="px-1.5 py-1.5 text-center border border-orange-200 w-7">
+                                        <input type="checkbox"
+                                            :checked="htSoftMapResult.filter(r=>r.found).length > 0 && htSoftMapResult.filter(r=>r.found).every(r=>r.selected)"
+                                            @change="htSoftMapResult.filter(r=>r.found).forEach(r => { r.selected = $event.target.checked })"
+                                            title="Chọn/bỏ tất cả">
+                                    </th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Mã HTSoft</th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Mã nội bộ</th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Tên sản phẩm</th>
                                     <th class="px-2 py-1.5 text-right border border-orange-200">SL</th>
                                     <th class="px-2 py-1.5 text-right border border-orange-200">Đơn giá</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">Giá web</th>
                                     <th class="px-2 py-1.5 text-right border border-orange-200">CK%</th>
                                     <th class="px-2 py-1.5 text-center border border-orange-200">Trạng thái</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <template x-for="(item, idx) in htSoftMapResult" :key="idx">
-                                    <tr :class="item.found ? 'bg-white' : 'bg-red-50'">
+                                    <tr :class="item.found ? (item.selected ? 'bg-white' : 'bg-gray-100 opacity-60') : 'bg-red-50'">
+                                        <!-- Checkbox -->
+                                        <td class="px-1.5 py-1 border border-gray-200 text-center">
+                                            <input type="checkbox"
+                                                :checked="item.selected"
+                                                @change="item.selected = $event.target.checked"
+                                                :disabled="!item.found">
+                                        </td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600" x-text="item.htsoft_sku"></td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono" :class="item.found ? 'text-green-700 font-semibold' : 'text-red-500'" x-text="item.found ? item.mapped_sku : '—'"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-gray-800" x-text="item.found ? item.product_name : item.name || '—'"></td>
-                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_qty"></td>
-                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.display_unit_price_vat ? item.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></td>
-                                        <td class="px-2 py-1 border border-gray-200 text-right" x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></td>
+                                        <!-- SL (editable nếu found) -->
+                                        <td class="px-2 py-1 border border-gray-200 text-right">
+                                            <input x-show="item.found" type="number" :value="item.display_qty" min="1" step="1"
+                                                @change="item.display_qty = parseFloat($event.target.value) || item.display_qty"
+                                                class="w-12 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                            <span x-show="!item.found" x-text="item.display_qty"></span>
+                                        </td>
+                                        <!-- Đơn giá (editable nếu found) -->
+                                        <td class="px-2 py-1 border border-gray-200 text-right">
+                                            <input x-show="item.found" type="number" :value="item.display_unit_price_vat" min="0" step="500"
+                                                @change="item.display_unit_price_vat = parseFloat($event.target.value) || 0"
+                                                class="w-20 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                            <span x-show="!item.found" x-text="item.display_unit_price_vat ? item.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></span>
+                                        </td>
+                                        <!-- Giá web (từ DB, cảnh báo nếu lệch) -->
+                                        <td class="px-2 py-1 border border-gray-200 text-right whitespace-nowrap">
+                                            <span x-show="item.found && item.db_price_after_tax != null"
+                                                :class="item.display_unit_price_vat !== item.db_price_after_tax ? 'text-white bg-red-500 font-bold rounded px-1' : 'text-green-700'"
+                                                x-text="item.db_price_after_tax ? Number(item.db_price_after_tax).toLocaleString('vi-VN') : ''"></span>
+                                            <span x-show="item.found && item.db_price_after_tax != null && item.display_unit_price_vat !== item.db_price_after_tax" class="text-[10px] text-red-600 font-bold ml-0.5">⚠️</span>
+                                            <span x-show="!item.found || item.db_price_after_tax == null" class="text-gray-400">—</span>
+                                        </td>
+                                        <!-- CK% (editable nếu found) -->
+                                        <td class="px-2 py-1 border border-gray-200 text-right">
+                                            <input x-show="item.found" type="number" :value="item.db_discount_percent || 0" min="0" max="100" step="0.1"
+                                                @change="item.db_discount_percent = parseFloat($event.target.value) || 0"
+                                                class="w-14 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
+                                            <span x-show="!item.found" x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></span>
+                                        </td>
+                                        <!-- Trạng thái -->
                                         <td class="px-2 py-1 border border-gray-200 text-center">
                                             <template x-if="item.found && item.is_tracking">
                                                 <span class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-medium">📦 Theo dõi (scan <span x-text="item.display_qty"></span> lot)</span>
@@ -3875,18 +3916,18 @@ if (
                     <span x-show="htSoftIsProcessing">⏳ Đang xử lý...</span>
                 </button>
                 <!-- Fill vào giỏ hàng: khi giỏ trống -->
-                <button x-show="htSoftMappingDone && htSoftMapResult.filter(r => r.found).length > 0 && getCurrentTab().cart.length === 0"
+                <button x-show="htSoftMappingDone && htSoftMapResult.filter(r => r.selected).length > 0 && getCurrentTab().cart.length === 0"
                         @click="fillHtSoftItemsToCart(false)"
                         class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors">
-                    ✅ Fill <span x-text="htSoftMapResult.filter(r => r.found).length"></span> sản phẩm vào giỏ
+                    ✅ Fill <span x-text="htSoftMapResult.filter(r => r.selected).length"></span> sản phẩm vào giỏ
                 </button>
                 <!-- Fill vào giỏ hàng: khi giỏ đã có hàng (nhiều ảnh) -->
-                <template x-if="htSoftMappingDone && htSoftMapResult.filter(r => r.found).length > 0 && getCurrentTab().cart.length > 0">
+                <template x-if="htSoftMappingDone && htSoftMapResult.filter(r => r.selected).length > 0 && getCurrentTab().cart.length > 0">
                     <div class="flex gap-2">
                         <button @click="fillHtSoftItemsToCart(true)"
                                 class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors"
                                 title="Thêm tiếp vào hóa đơn đang mở (chụp nhiều ảnh)">
-                            ➕ Thêm <span x-text="htSoftMapResult.filter(r => r.found).length"></span> SP vào giỏ
+                            ➕ Thêm <span x-text="htSoftMapResult.filter(r => r.selected).length"></span> SP vào giỏ
                         </button>
                         <button @click="fillHtSoftItemsToCart(false)"
                                 class="px-4 py-2 text-sm font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl transition-colors"

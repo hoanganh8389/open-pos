@@ -257,6 +257,7 @@ window.posHtSoftImportMethods = {
           ...aiItem,
           ...mapped,
           ...pricing,
+          selected: !!mapped.found,
         };
       });
 
@@ -347,7 +348,7 @@ window.posHtSoftImportMethods = {
     }
 
     for (const item of this.htSoftMapResult) {
-      if (!item.found) continue;
+      if (!item.found || !item.selected) continue;
 
       // Với sản phẩm không theo dõi: qty = số lượng HTSoft
       // Với sản phẩm theo dõi: qty=0, lotBarcodes=[] vì cần quét lot barcode trước
