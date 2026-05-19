@@ -988,6 +988,8 @@ window.posCartMethods = {
     this.htSoftInvoiceImages  = [];
     this.htSoftInvoiceNo      = '';
     this.htSoftImageUploading = 0;
+    this.htSoftMapResult      = [];
+    this.htSoftImportMode     = false;
     if (typeof this.clearCartStorage === "function") {
       this.clearCartStorage();
     }
