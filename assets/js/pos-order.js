@@ -322,9 +322,12 @@ window.posOrderMethods = {
         .filter((r) => !r.found)
         .map((r) => r.ai_sku || r.sku || r.mapped_sku || '');
 
-      const _selected = (this.htSoftMapResult || [])
-        .filter((r) => r.found && r.selected)
-        .map((r) => ({ sku: r.mapped_sku, name: r.product_name, qty: r.display_qty, unit_price: r.display_unit_price_vat, discount: r.db_discount_percent || 0 }));
+      // _selected: dựa trên cart items có htsoft_mode=true (thực tế đã import vào giỏ),
+      // KHÔNG dùng htSoftMapResult để tránh log stale data khi user đóng modal mà không import,
+      // hoặc khi user xóa bớt sản phẩm sau khi import.
+      const _selected = (tab.cart || [])
+        .filter((item) => item.htsoft_mode)
+        .map((item) => ({ sku: item.sku || '', name: item.name || '', qty: item.qty || 1, unit_price: item.price || 0, discount: item.htsoft_discount || 0 }));
 
       formData.append("htsoft_invoice_images",  JSON.stringify((this.htSoftInvoiceImages || []).map((img) => img.url || img)));
       formData.append("htsoft_map_result",       JSON.stringify(this.htSoftMapResult || []));
