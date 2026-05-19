@@ -170,7 +170,12 @@ window.posHtSoftImportMethods = {
         body: formData,
         credentials: 'same-origin',
       });
-      const json = await resp.json();
+      // PHP deprecated notices / warnings may be prepended before JSON —
+      // read as text, strip everything before first '{' then parse.
+      const rawText = await resp.text();
+      const jsonStart = rawText.indexOf('{');
+      if (jsonStart < 0) throw new Error('Phản hồi không hợp lệ từ server.');
+      const json = JSON.parse(rawText.slice(jsonStart));
 
       if (!json.success) {
         this.htSoftImportError = json.data?.message || 'AI không xử lý được ảnh này.';
@@ -225,7 +230,10 @@ window.posHtSoftImportMethods = {
         body: formData,
         credentials: 'same-origin',
       });
-      const json = await resp.json();
+      const rawText = await resp.text();
+      const jsonStart = rawText.indexOf('{');
+      if (jsonStart < 0) throw new Error('Phản hồi map SKU không hợp lệ.');
+      const json = JSON.parse(rawText.slice(jsonStart));
 
       if (!json.success) {
         this.htSoftImportError = json.data?.message || 'Lỗi khi map SKU.';
