@@ -329,6 +329,9 @@ function initPosApp() {
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }
+      if (currentTab && typeof this.syncHtSoftImagesToTab === "function") {
+        this.syncHtSoftImagesToTab(currentTab);
+      }
 
       this.tabCounter++;
       const newTab = {
@@ -339,6 +342,8 @@ function initPosApp() {
           typeof this.createPromotionState === "function"
             ? this.createPromotionState()
             : null,
+        htSoftImages: [],
+        htSoftInvoiceNo: '',
       };
       this.orderTabs.push(newTab);
       this.activeTabId = newTab.id;
@@ -346,6 +351,9 @@ function initPosApp() {
       this.customerSearch = "";
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(newTab);
+      }
+      if (typeof this.restoreHtSoftImagesFromTab === "function") {
+        this.restoreHtSoftImagesFromTab(newTab);
       }
       if (this.isMobile && this.mobileCartExpanded) {
         this.collapseMobileCart();
@@ -362,6 +370,9 @@ function initPosApp() {
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }
+      if (currentTab && typeof this.syncHtSoftImagesToTab === "function") {
+        this.syncHtSoftImagesToTab(currentTab);
+      }
 
       this.activeTabId = tabId;
       const tab = this.getCurrentTab();
@@ -371,6 +382,9 @@ function initPosApp() {
       this.customerSearch = "";
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(tab);
+      }
+      if (typeof this.restoreHtSoftImagesFromTab === "function") {
+        this.restoreHtSoftImagesFromTab(tab);
       }
       if (typeof this.queueCartStateSave === "function") {
         this.queueCartStateSave();
@@ -388,6 +402,9 @@ function initPosApp() {
       );
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
+      }
+      if (currentTab && typeof this.syncHtSoftImagesToTab === "function") {
+        this.syncHtSoftImagesToTab(currentTab);
       }
 
       if (this.tabToClose) {
@@ -409,6 +426,9 @@ function initPosApp() {
         this.customerSearch = "";
         if (typeof this.restorePromotionStateFromTab === "function") {
           this.restorePromotionStateFromTab(activeTab);
+        }
+        if (typeof this.restoreHtSoftImagesFromTab === "function") {
+          this.restoreHtSoftImagesFromTab(activeTab);
         }
         if (typeof this.queueCartStateSave === "function") {
           this.queueCartStateSave();

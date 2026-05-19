@@ -982,6 +982,12 @@ window.posCartMethods = {
     this.orderNote = "";
     this.resetPromotions();
     this.giftProductLots = {};
+    // Xóa ảnh bill sau khi thanh toán thành công
+    tab.htSoftImages      = [];
+    tab.htSoftInvoiceNo   = '';
+    this.htSoftInvoiceImages  = [];
+    this.htSoftInvoiceNo      = '';
+    this.htSoftImageUploading = 0;
     if (typeof this.clearCartStorage === "function") {
       this.clearCartStorage();
     }

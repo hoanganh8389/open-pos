@@ -616,4 +616,27 @@ window.posHtSoftImportMethods = {
     // filter thay vì splice() để Alpine.js v2 detect thay đổi
     this.htSoftInvoiceImages = this.htSoftInvoiceImages.filter((_, i) => i !== index);
   },
+
+  // ─── PER-TAB IMAGE STATE ─────────────────────────────────────────────────
+
+  /**
+   * Lưu ảnh bill hiện tại vào tab object (gọi trước khi switch sang tab khác).
+   * @param {object} tab
+   */
+  syncHtSoftImagesToTab(tab) {
+    if (!tab) return;
+    tab.htSoftImages    = [...(this.htSoftInvoiceImages || [])];
+    tab.htSoftInvoiceNo = this.htSoftInvoiceNo || '';
+  },
+
+  /**
+   * Phục hồi ảnh bill từ tab object (gọi sau khi switch vào tab mới).
+   * @param {object} tab
+   */
+  restoreHtSoftImagesFromTab(tab) {
+    if (!tab) return;
+    this.htSoftInvoiceImages = [...(tab.htSoftImages || [])];
+    this.htSoftInvoiceNo     = tab.htSoftInvoiceNo || '';
+    this.htSoftImageUploading = 0;
+  },
 };

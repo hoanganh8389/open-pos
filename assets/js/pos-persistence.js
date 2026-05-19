@@ -98,6 +98,9 @@ window.posPersistenceMethods = {
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(activeTab);
       }
+      if (typeof this.restoreHtSoftImagesFromTab === "function") {
+        this.restoreHtSoftImagesFromTab(activeTab);
+      }
 
       return true;
     } catch (e) {
