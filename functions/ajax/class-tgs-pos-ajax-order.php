@@ -2885,6 +2885,7 @@ class TGS_POS_Ajax_Order
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
+        $customer_cash_given = 0;
         $is_split_payment = false;
         $applied_promotions = [];
         $selected_rewards = [];
@@ -3570,7 +3571,8 @@ class TGS_POS_Ajax_Order
 
         // Lấy các item của ledger (từ phiếu xuất hàng ngầm)
         $items = $wpdb->get_results($wpdb->prepare(
-            "SELECT li.*, pn.local_product_name AS product_name, pn.local_product_barcode_main AS barcode_main, 
+            "SELECT li.*, pn.local_product_name AS product_name, pn.local_product_barcode_main AS barcode_main,
+                    pn.local_product_sku AS product_sku,
                     pn.local_product_tax AS tax, pn.local_product_price, pn.local_product_price_after_tax
              FROM $item_table li
              LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
@@ -3663,7 +3665,7 @@ class TGS_POS_Ajax_Order
                     'barcode_main' => $item['barcode_main'] ?? '',
                     'lot_barcodes' => $lot_barcodes,
                     'lot_details' => $lot_details,
-                    'sku' => $item_meta['sku'] ?? '',
+                    'sku' => $item_meta['sku'] ?? ($item['product_sku'] ?? ''),
                     'unit' => $item_meta['unit'] ?? '',
                 ];
             }
@@ -3724,6 +3726,7 @@ class TGS_POS_Ajax_Order
                     $payment_method = $payment_snapshot['payment_method'];
                     $payment_method_label = $payment_snapshot['payment_method_label'];
                     $payment_receipts = $payment_snapshot['payment_receipts'];
+                    $customer_cash_given = floatval($meta_data['customer_cash_given'] ?? 0);
 
                     // Tính tổng điểm tích lũy từ applied_promotions
                     if ($loyalty_points_earned <= 0) {
@@ -3799,6 +3802,7 @@ class TGS_POS_Ajax_Order
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
             'payment_receipts' => $payment_receipts,
+            'customer_cash_given' => $customer_cash_given,
             'sale_ledger_id' => $items_ledger_id,
         ]);
     }

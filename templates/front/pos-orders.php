@@ -206,7 +206,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 <div id="order-detail-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
     <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeOrderDetail()"></div>
     <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
-        <div id="order-detail-content" class="p-6 text-sm overflow-y-auto flex-1">
+        <div id="order-detail-content" class="overflow-y-auto flex-1">
             <!-- Loading -->
             <div id="order-detail-loading" class="text-center text-gray-500 py-8">
                 <div class="spinner mx-auto mb-2"></div>
@@ -640,7 +640,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         const h = date.getHours().toString().padStart(2, '0');
         const min = date.getMinutes().toString().padStart(2, '0');
         const sec = date.getSeconds().toString().padStart(2, '0');
-        return `${h}:${min}:${sec} - ${d}/${m}/${y}`;
+        return `${d}/${m}/${y} ${h}:${min}:${sec}`;
     }
 
     function parseOrderDate(dateStr) {
@@ -1193,7 +1193,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
     function renderReceiptContent(order) {
         const normalizedOrder = {
             ...order,
-            created_at: formatDateTime(order.created_at),
             payment_method_label: order.payment_method_label || getPaymentMethodText(order.payment_method),
         };
 

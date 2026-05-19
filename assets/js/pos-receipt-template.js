@@ -29,7 +29,9 @@ window.TGSReceiptTemplate = {
 
   formatDateTime: function (dateStr) {
     if (!dateStr) return "";
-    const date = new Date(dateStr);
+    const normalized =
+      typeof dateStr === "string" ? dateStr.replace(" ", "T") : dateStr;
+    const date = new Date(normalized);
     if (Number.isNaN(date.getTime())) return dateStr;
 
     const d = String(date.getDate()).padStart(2, "0");
@@ -190,6 +192,7 @@ window.TGSReceiptTemplate = {
       payment_method_label = "",
       payment_receipts = [],
       cashier_name = "",
+      customer_cash_given = 0,
       change_amount = 0,
       gift_products = [],
       applied_promotions = [],
@@ -257,21 +260,21 @@ window.TGSReceiptTemplate = {
         });
       }
 
-      itemsHtml += `
-                <div class="text-xs">
-                    <div class="font-medium uppercase">${item.name || ""}</div>
-                    <div class="flex justify-between text-gray-600">
-                        <span>${item.barcode_main || item.barcodeMain || "—"}</span>
-                        ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
-                    </div>
-                    <div class="flex">
-                        <span class="w-1/3">${qty}</span>
-                        <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
-                        <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
-                    </div>
-                    ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ""}
-                </div>
-            `;
+        itemsHtml += `
+            <div class="text-xs">
+              <div class="font-medium uppercase">${item.name || ""}</div>
+              <div class="flex justify-between text-gray-600">
+                <span>${item.sku || item.product_sku || "—"}</span>
+                ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
+              </div>
+              <div class="flex">
+                <span class="w-1/3">×${qty}</span>
+                <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
+                <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
+              </div>
+              ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ""}
+            </div>
+          `;
     });
 
     let giftProductsHtml = "";
@@ -317,7 +320,7 @@ window.TGSReceiptTemplate = {
                         return `
                             <div>
                                 <div class="flex justify-between">
-                                    <span>${gift.productName || gift.product_name || ""} x${gift.quantity || 1}</span>
+                                    <span>${gift.productName || gift.product_name || ""} ×${gift.quantity || 1}</span>
                                     <span>Tặng</span>
                                 </div>
                                 ${lotDetailsHtml}
@@ -415,9 +418,15 @@ window.TGSReceiptTemplate = {
               amount: finalTotal,
             },
           ];
+    const cashReceiptLine = paymentLines.find(
+      (line) => String(line?.method || "").toLowerCase() === "cash",
+    );
+    const customerCashGiven = Number(
+      customer_cash_given || cashReceiptLine?.amount || 0,
+    );
 
     return `
-            <div id="receipt-content" class="p-4 text-sm font-mono">
+            <div id="receipt-content" class="p-6 text-sm">
                 <!-- 1. Logo -->
                 ${
                   normalizedStoreLogo
@@ -604,23 +613,31 @@ window.TGSReceiptTemplate = {
 
                 <hr class="border-dashed border-gray-400 my-2">
 
-                <!-- 8. Total -->
+                <!-- 8. Total + Cash breakdown -->
                 <div class="flex justify-between text-sm font-bold mb-1">
                     <span>Tổng thanh toán:</span>
                     <span>${this.formatNumber(finalTotal)}</span>
                 </div>
 
-                <!-- Change (if cash payment) -->
                 ${
-                  (payment_method === "cash" || payment_method === "card") &&
-                  change_amount > 0
-                    ? `
-                <div class="flex justify-between text-xs mb-1">
-                    <span>Tiền thối lại:</span>
-                    <span>${this.formatNumber(change_amount)}</span>
+                  payment_method === "cash"
+                  ? `
+                <div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span>Khách thanh toán:</span>
+                    <span>${this.formatNumber(customerCashGiven)}</span>
+                  </div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span>Tiền trả lại khách:</span>
+                    <span class="font-medium">${this.formatNumber(Math.max(customerCashGiven - finalTotal, 0))}</span>
+                  </div>
+                  <div class="flex justify-between text-xs mb-1">
+                    <span>Chưa thanh toán:</span>
+                    <span class="font-medium">${this.formatNumber(Math.max(finalTotal - customerCashGiven, 0))}</span>
+                  </div>
                 </div>
                 `
-                    : ""
+                  : ""
                 }
 
                 ${
@@ -652,8 +669,8 @@ window.TGSReceiptTemplate = {
                 <hr class="border-dashed border-gray-400 my-2">
 
                 <!-- 9. VAT Note -->
-                <div class="text-xs text-center font-bold mb-2">
-                    Giá trên đã bao gồm thuế GTGT
+                <div class="text-xs text-center font-bold mb-2 font-mono">
+                  GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
                 </div>
 
                 <hr class="border-dashed border-gray-400 my-2">
@@ -678,14 +695,14 @@ window.TGSReceiptTemplate = {
                 <hr class="border-dashed border-gray-400 my-2">
 
                 <!-- 12. Return Policy -->
-                <div class="text-xs text-center mb-3 leading-tight">
+                <div class="text-xs text-center mb-3 leading-tight font-mono">
                     VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
                 </div>
 
                 <hr class="border-dashed border-gray-400 my-2">
 
                 <!-- 13. Thank You -->
-                <div class="text-center text-sm font-bold">
+                <div class="text-center text-sm font-bold font-mono">
                     Cảm ơn Quý Khách!
                 </div>
             </div>
