@@ -264,23 +264,6 @@ window.TGSReceiptTemplate = {
         });
       }
 
-<<<<<<< HEAD
-        itemsHtml += `
-            <div class="text-xs">
-              <div class="font-medium uppercase">${item.name || ""}</div>
-              <div class="flex justify-between text-gray-600">
-                <span>${item.sku || item.product_sku || "—"}</span>
-                ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
-              </div>
-              <div class="flex">
-                <span class="w-1/3">×${qty}</span>
-                <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
-                <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
-              </div>
-              ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ""}
-            </div>
-          `;
-=======
       itemsHtml += `
                 <div class="text-xs">
                     <div class="font-medium uppercase">${item.name || ""}</div>
@@ -299,7 +282,6 @@ window.TGSReceiptTemplate = {
                     ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ""}
                 </div>
             `;
->>>>>>> 2e76d0151281b8e6832b9f5085ebdca8633c5bde
     });
 
     let giftProductsHtml = "";
