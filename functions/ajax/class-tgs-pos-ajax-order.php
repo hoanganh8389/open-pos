@@ -644,6 +644,16 @@ class TGS_POS_Ajax_Order
             'selected_rewards' => $selected_rewards,
             'payment_plan' => $payment_plan,
             'wc_order_id' => $wc_order_id,
+            // HTSoft import data: lưu vào đây để khi commit deferred (QR gateway)
+            // vẫn có thể ghi log vào tgs_htsoft_monitor (không còn dựa vào $_POST).
+            'htsoft' => empty($_POST['is_htsoft_import']) ? null : [
+                'invoice_images'   => $_POST['htsoft_invoice_images']   ?? '[]',
+                'map_result'       => $_POST['htsoft_map_result']        ?? '[]',
+                'price_diff_items' => $_POST['htsoft_price_diff_items']  ?? '[]',
+                'unmatched_skus'   => $_POST['htsoft_unmatched_skus']    ?? '[]',
+                'selected_items'   => $_POST['htsoft_selected_items']    ?? '[]',
+                'invoice_no'       => $_POST['htsoft_invoice_no']        ?? '',
+            ],
         ];
 
         // Đối với cổng thanh toán online (QR ngân hàng/ví) qua WooCommerce:
@@ -892,6 +902,8 @@ class TGS_POS_Ajax_Order
         do_action('tgs_pos_order_committed', $sale_ledger_id, $sale_code_res, $payload, [
             'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
             'gift_products'      => is_array($gift_products) ? array_values($gift_products) : [],
+            // Truyền HTSoft data qua $extra để tgs_htsoft_monitor có thể đọc khi commit deferred (QR gateway).
+            'htsoft'             => $args['htsoft'] ?? null,
         ]);
 
         $response_data = [

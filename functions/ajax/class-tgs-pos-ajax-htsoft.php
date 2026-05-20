@@ -143,7 +143,8 @@ class TGS_POS_Ajax_HTSoft
             $wpdb->prepare(
                 "SELECT local_product_name_id, local_product_name, local_product_sku,
                         local_product_unit, local_product_is_tracking,
-                        local_product_quantity_no_tracking, local_product_thumbnail
+                        local_product_quantity_no_tracking, local_product_thumbnail,
+                        local_product_price_after_tax
                  FROM {$table}
                  WHERE local_product_sku = %s
                    AND (is_deleted IS NULL OR is_deleted != 1)
@@ -157,14 +158,15 @@ class TGS_POS_Ajax_HTSoft
     /** Fill $base_result với dữ liệu từ $row tìm được */
     private static function fill_result($base, $row, $lot_table, $wpdb, $blog_id, $active_status, $default_image)
     {
-        $base['product_id']   = (int) $row['local_product_name_id'];
-        $base['mapped_sku']   = $row['local_product_sku'];
-        $base['product_name'] = $row['local_product_name'];
-        $base['unit']         = $row['local_product_unit'] ?? '';
-        $base['is_tracking']  = (int) $row['local_product_is_tracking'];
-        $base['thumbnail']    = !empty($row['local_product_thumbnail']) ? $row['local_product_thumbnail'] : $default_image;
-        $base['stock_qty']    = self::get_stock($row, $lot_table, $wpdb, $blog_id, $active_status);
-        $base['found']        = true;
+        $base['product_id']       = (int) $row['local_product_name_id'];
+        $base['mapped_sku']       = $row['local_product_sku'];
+        $base['product_name']     = $row['local_product_name'];
+        $base['unit']             = $row['local_product_unit'] ?? '';
+        $base['is_tracking']      = (int) $row['local_product_is_tracking'];
+        $base['thumbnail']        = !empty($row['local_product_thumbnail']) ? $row['local_product_thumbnail'] : $default_image;
+        $base['stock_qty']        = self::get_stock($row, $lot_table, $wpdb, $blog_id, $active_status);
+        $base['db_price_after_tax'] = isset($row['local_product_price_after_tax']) ? (float) $row['local_product_price_after_tax'] : null;
+        $base['found']            = true;
         return $base;
     }
 

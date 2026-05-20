@@ -303,6 +303,39 @@ window.posOrderMethods = {
 
     if (this.htSoftImportMode) {
       formData.append("is_htsoft_import", "1");
+
+      // ── HTSoft log payload ──────────────────────────────────────────
+      // Lệch giá: so sánh giá thực tế trong giỏ vs db_price_after_tax lúc thêm sản phẩm.
+      // Bắt được cả trường hợp scan HTSoft thành công lẫn trường hợp upload ảnh thủ công
+      // (server scan lỗi) mà nhân viên tự nhập/điều chỉnh giá khác giá DB.
+      const _priceDiff = (tab.cart || [])
+        .filter((item) => item.db_price_after_tax != null
+          && parseFloat(item.price) !== parseFloat(item.db_price_after_tax))
+        .map((item) => ({
+          sku:           item.sku   || '',
+          name:          item.name  || '',
+          invoice_price: parseFloat(item.price),
+          db_price:      parseFloat(item.db_price_after_tax),
+        }));
+
+      const _unmatched = (this.htSoftMapResult || [])
+        .filter((r) => !r.found)
+        .map((r) => r.ai_sku || r.sku || r.mapped_sku || '');
+
+      // _selected: dựa trên cart items có htsoft_mode=true (thực tế đã import vào giỏ),
+      // KHÔNG dùng htSoftMapResult để tránh log stale data khi user đóng modal mà không import,
+      // hoặc khi user xóa bớt sản phẩm sau khi import.
+      const _selected = (tab.cart || [])
+        .filter((item) => item.htsoft_mode)
+        .map((item) => ({ sku: item.sku || '', name: item.name || '', qty: item.qty || 1, unit_price: item.price || 0, discount: item.htsoft_discount || 0 }));
+
+      formData.append("htsoft_invoice_images",  JSON.stringify((this.htSoftInvoiceImages || []).map((img) => img.url || img)));
+      formData.append("htsoft_map_result",       JSON.stringify(this.htSoftMapResult || []));
+      formData.append("htsoft_price_diff_items", JSON.stringify(_priceDiff));
+      formData.append("htsoft_unmatched_skus",   JSON.stringify(_unmatched));
+      formData.append("htsoft_selected_items",   JSON.stringify(_selected));
+      formData.append("htsoft_invoice_no",       this.htSoftInvoiceNo || "");
+      // ── END HTSoft log payload ──────────────────────────────────────
     }
 
     return fetch(

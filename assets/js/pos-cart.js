@@ -689,6 +689,7 @@ window.posCartMethods = {
         image: product.image,
         name: product.name,
         price: product.price,
+        db_price_after_tax: product.price || null,
         priceBeforeTax:
           product.priceBeforeTax || product.price_before_tax || product.price,
         tax: product.tax ?? 0,
@@ -981,6 +982,14 @@ window.posCartMethods = {
     this.orderNote = "";
     this.resetPromotions();
     this.giftProductLots = {};
+    // Xóa ảnh bill sau khi thanh toán thành công
+    tab.htSoftImages      = [];
+    tab.htSoftInvoiceNo   = '';
+    this.htSoftInvoiceImages  = [];
+    this.htSoftInvoiceNo      = '';
+    this.htSoftImageUploading = 0;
+    this.htSoftMapResult      = [];
+    this.htSoftImportMode     = false;
     if (typeof this.clearCartStorage === "function") {
       this.clearCartStorage();
     }

@@ -191,6 +191,12 @@ window.posHtSoftImportMethods = {
       this.htSoftImportItems    = rawData.items;
       this.htSoftImportCustomer = rawData.customer || null;
       this.htSoftImportTotal    = rawData.htsoft_total || 0;
+      this.htSoftInvoiceNo      = rawData.invoice_no || '';
+
+      // Auto-upload scan image to monitor log storage (background, non-blocking)
+      if (this.htSoftRawFile) {
+        this._htSoftUploadInvoiceImage(this.htSoftRawFile);
+      }
 
       // Tự động map SKU sau khi nhận được kết quả AI
       await this.mapHtSoftSkus(rawData.items);
@@ -257,6 +263,7 @@ window.posHtSoftImportMethods = {
           ...aiItem,
           ...mapped,
           ...pricing,
+          selected: !!mapped.found,
         };
       });
 
@@ -347,7 +354,7 @@ window.posHtSoftImportMethods = {
     }
 
     for (const item of this.htSoftMapResult) {
-      if (!item.found) continue;
+      if (!item.found || !item.selected) continue;
 
       // Với sản phẩm không theo dõi: qty = số lượng HTSoft
       // Với sản phẩm theo dõi: qty=0, lotBarcodes=[] vì cần quét lot barcode trước
@@ -364,12 +371,18 @@ window.posHtSoftImportMethods = {
         name:            item.product_name,
         sku:             item.mapped_sku,
         unit:            item.unit || '',
-        // Giá hiển thị (sau thuế)
+        // Giá hiển thị gần tên SP = giá sau thuế từ DB (local_product_price_after_tax)
         price:           item.display_unit_price_vat,
+        // Giá trên phiếu (HTSoft/hoá đơn in) — dùng cho Đ.giá input
+        htsoft_invoice_price: item.display_unit_price_vat,
+        // Giá sau thuế từ DB website — để so sánh
+        db_price_after_tax:   item.db_price_after_tax != null ? item.db_price_after_tax : null,
+        // Cờ cảnh báo: giá trên phiếu ≠ giá DB
+        htsoft_price_differs: item.db_price_after_tax != null && item.display_unit_price_vat !== item.db_price_after_tax,
         // Giá lưu DB (trước thuế)
         priceBeforeTax:  item.db_price,
         tax:             8,
-        regularPrice:    item.display_unit_price_vat,
+        regularPrice:    item.db_price_after_tax != null ? item.db_price_after_tax : item.display_unit_price_vat,
         salePrice:       null,
         qty:             qty,
         lotBarcodes:     [],
@@ -452,9 +465,12 @@ window.posHtSoftImportMethods = {
     const priceAfterDiscount = priceBeforeTax * (1 - discPct / 100);
 
     item.price                  = newPriceWithTax;
+    item.htsoft_invoice_price   = newPriceWithTax;
     item.priceBeforeTax         = Math.round(priceBeforeTax);
     item.db_price               = Math.round(priceBeforeTax);
     item.db_price_after_discount = Math.round(priceAfterDiscount);
+    // Recalc cờ cảnh báo sau khi giá thay đổi
+    item.htsoft_price_differs   = item.db_price_after_tax != null && newPriceWithTax !== item.db_price_after_tax;
 
     if (typeof this.updateChange === 'function') this.updateChange();
     if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
@@ -535,6 +551,92 @@ window.posHtSoftImportMethods = {
     this.htSoftRawFile        = null;
     this.htSoftImagePreview   = null;
     this.htSoftMappingDone    = false;
+    this.htSoftInvoiceImages   = [];
+    this.htSoftInvoiceNo       = '';
+    this.htSoftImageUploading  = 0;
     // htSoftScanMode giữ nguyên (tab chọn bởi người dùng, không reset theo từng ảnh)
+  },
+
+  // ─── INVOICE IMAGE HELPERS ──────────────────────────────────────────
+
+  /**
+   * Upload một file ảnh lên wp-content/uploads/htsoft-invoices/{blog_id}/{date}/
+   * và thêm URL kết quả vào htSoftInvoiceImages.
+   * @param {File} file
+   */
+  async _htSoftUploadInvoiceImage(file) {
+    this.htSoftImageUploading = (this.htSoftImageUploading || 0) + 1;
+    const fd = new FormData();
+    fd.append('action', 'tgs_htsoft_monitor_upload_image');
+    // Dùng nonce (tmd_pos_nonce) — PHP verify khớp action này
+    fd.append('nonce', window.posTailwindConfig?.nonce || '');
+    fd.append('blog_id', window.posTailwindConfig?.blogId || '');
+    fd.append('file', file, file.name || 'invoice.jpg');
+    try {
+      const resp = await fetch(window.posTailwindConfig?.ajaxUrl, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin',
+      });
+      const json = await resp.json();
+      if (json.success && json.data?.url) {
+        // Spread thay vì push() để đảm bảo Alpine.js v2 detect thay đổi
+        this.htSoftInvoiceImages = [
+          ...this.htSoftInvoiceImages,
+          { url: json.data.url, name: json.data.filename || file.name },
+        ];
+      } else {
+        console.warn('[HTSoft Monitor] Upload thất bại:', json.data?.message || 'Lỗi không xác định');
+      }
+    } catch (e) {
+      console.warn('[HTSoft Monitor] Upload error:', e);
+    } finally {
+      this.htSoftImageUploading = Math.max(0, (this.htSoftImageUploading || 1) - 1);
+    }
+  },
+
+  /**
+   * Handler nút "+ Ảnh bill" — cho phép chọn nhiều ảnh bổ sung
+   * @param {Event} e - change event của <input type="file">
+   */
+  htSoftHandleExtraImages(e) {
+    const files = Array.from(e.target.files || []);
+    const input = e.target;
+    files.forEach((f) => this._htSoftUploadInvoiceImage(f));
+    // setTimeout để tránh conflict với Alpine.js event cycle;
+    // không reset đồng bộ ngay trong handler — gây block lần click tiếp theo
+    setTimeout(() => { input.value = ''; }, 0);
+  },
+
+  /**
+   * Xoá ảnh bill khỏi htSoftInvoiceImages (không xoá file server)
+   * @param {number} index
+   */
+  htSoftRemoveInvoiceImage(index) {
+    // filter thay vì splice() để Alpine.js v2 detect thay đổi
+    this.htSoftInvoiceImages = this.htSoftInvoiceImages.filter((_, i) => i !== index);
+  },
+
+  // ─── PER-TAB IMAGE STATE ─────────────────────────────────────────────────
+
+  /**
+   * Lưu ảnh bill hiện tại vào tab object (gọi trước khi switch sang tab khác).
+   * @param {object} tab
+   */
+  syncHtSoftImagesToTab(tab) {
+    if (!tab) return;
+    tab.htSoftImages    = [...(this.htSoftInvoiceImages || [])];
+    tab.htSoftInvoiceNo = this.htSoftInvoiceNo || '';
+  },
+
+  /**
+   * Phục hồi ảnh bill từ tab object (gọi sau khi switch vào tab mới).
+   * @param {object} tab
+   */
+  restoreHtSoftImagesFromTab(tab) {
+    if (!tab) return;
+    this.htSoftInvoiceImages = [...(tab.htSoftImages || [])];
+    this.htSoftInvoiceNo     = tab.htSoftInvoiceNo || '';
+    this.htSoftImageUploading = 0;
   },
 };
