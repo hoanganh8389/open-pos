@@ -216,9 +216,16 @@ window.posHtSoftImportMethods = {
    * @param {Array} aiItems - array item từ AI {sku, name, quantity, unit_price, discount_percent, total_amount}
    */
   async mapHtSoftSkus(aiItems) {
-    const skus = aiItems.map((item) => item.sku).filter(Boolean);
-    if (skus.length === 0) {
-      this.htSoftImportError = 'Không có SKU nào để map.';
+    const items = aiItems
+      .map((item, index) => ({
+        index,
+        sku: item.sku || '',
+        name: item.name || '',
+      }))
+      .filter((item) => item.sku || item.name);
+
+    if (items.length === 0) {
+      this.htSoftImportError = 'Không có SKU/tên sản phẩm để map.';
       return;
     }
 
@@ -228,7 +235,7 @@ window.posHtSoftImportMethods = {
     const formData = new FormData();
     formData.append('action', 'tgs_pos_htsoft_map_skus');
     formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
-    formData.append('skus', JSON.stringify(skus));
+    formData.append('items', JSON.stringify(items));
 
     try {
       const resp = await fetch(window.posTailwindConfig?.ajaxUrl, {
@@ -249,11 +256,15 @@ window.posHtSoftImportMethods = {
       const mapResults = json.data?.results || [];
 
       // Ghép AI items với map results
-      this.htSoftMapResult = aiItems.map((aiItem) => {
-        const mapped = mapResults.find((r) => r.htsoft_sku === aiItem.sku) || {
-          htsoft_sku: aiItem.sku,
+      this.htSoftMapResult = aiItems.map((aiItem, index) => {
+        const mapped = mapResults.find((r) => Number(r.ai_index) === index) || {
+          ai_index: index,
+          htsoft_sku: aiItem.sku || '',
+          ai_name: aiItem.name || '',
           found: false,
           note: 'SKU không có trong phản hồi map.',
+          ambiguous: false,
+          candidates: [],
         };
 
         // Tính giá theo công thức HTSoft (giá đã có VAT 8%)
@@ -263,23 +274,13 @@ window.posHtSoftImportMethods = {
           ...aiItem,
           ...mapped,
           ...pricing,
+          manual_choice: false,
           selected: !!mapped.found,
         };
       });
 
       this.htSoftMappingDone = true;
-
-      // Cảnh báo nếu có SKU không tìm thấy hoặc bị bỏ suffix
-      const notFound = this.htSoftMapResult.filter((r) => !r.found);
-      const stripped = this.htSoftMapResult.filter((r) => r.found && r.suffix_stripped);
-      const warnings = [];
-      if (notFound.length > 0) {
-        warnings.push(`⚠️ ${notFound.length} SKU chưa tìm thấy: ${notFound.map((r) => r.htsoft_sku).join(', ')}`);
-      }
-      if (stripped.length > 0) {
-        warnings.push(`🔄 ${stripped.length} SKU đã bỏ đuôi: ${stripped.map((r) => r.note).join(' | ')}`);
-      }
-      this.htSoftDiffWarning = warnings.join('\n');
+      this.rebuildHtSoftWarnings();
 
     } catch (err) {
       this.htSoftImportError = 'Lỗi kết nối khi map SKU: ' + (err.message || err);
@@ -287,6 +288,90 @@ window.posHtSoftImportMethods = {
       this.htSoftIsProcessing = false;
     }
   },
+
+    rebuildHtSoftWarnings() {
+      const warnings = [];
+      const notFound = this.htSoftMapResult.filter((r) => !r.found && !r.ambiguous);
+      const stripped = this.htSoftMapResult.filter((r) => r.found && r.suffix_stripped);
+      const fuzzy = this.htSoftMapResult.filter((r) => r.found && r.is_fuzzy_warning);
+      const ambiguous = this.htSoftMapResult.filter((r) => r.ambiguous);
+
+      if (notFound.length > 0) {
+        warnings.push(`⚠️ ${notFound.length} dòng chưa tìm thấy: ${notFound.map((r) => r.htsoft_sku || r.ai_name || 'N/A').join(', ')}`);
+      }
+      if (stripped.length > 0) {
+        warnings.push(`🔄 ${stripped.length} SKU đã bỏ đuôi B: ${stripped.map((r) => r.note).join(' | ')}`);
+      }
+      if (fuzzy.length > 0) {
+        warnings.push(`🟠 ${fuzzy.length} dòng khớp gần đúng (fuzzy >= 0.70). Cần kiểm tra lại trước khi fill.`);
+      }
+      if (ambiguous.length > 0) {
+        warnings.push(`❗ ${ambiguous.length} dòng đang mơ hồ (ambiguous). Vui lòng chọn đúng sản phẩm trong bảng.`);
+      }
+
+      this.htSoftDiffWarning = warnings.join('\n');
+    },
+
+    applyHtSoftSuggestion(rowIndex, candidateIndex) {
+      const item = this.htSoftMapResult[rowIndex];
+      if (!item || !Array.isArray(item.candidates)) return;
+
+      const chosen = item.candidates[candidateIndex];
+      if (!chosen) return;
+
+      Object.assign(item, {
+        found: true,
+        ambiguous: false,
+        selected: true,
+        manual_choice: true,
+        manual_candidates: Array.isArray(item.candidates) ? item.candidates.slice() : [],
+        mapped_sku: chosen.mapped_sku,
+        product_id: chosen.product_id,
+        product_name: chosen.product_name,
+        unit: chosen.unit,
+        is_tracking: chosen.is_tracking,
+        stock_qty: chosen.stock_qty,
+        thumbnail: chosen.thumbnail,
+        db_price_after_tax: chosen.db_price_after_tax ?? null,
+        confidence: chosen.confidence,
+        match_type: 'manual_ambiguous_choice',
+        is_fuzzy_warning: true,
+        note: `Đã chọn thủ công: ${chosen.product_name} (${(chosen.confidence || 0).toFixed(2)}%)`,
+        candidates: [],
+      });
+
+      this.rebuildHtSoftWarnings();
+    },
+
+    reselectHtSoftSuggestion(rowIndex) {
+      const item = this.htSoftMapResult[rowIndex];
+      if (!item) return;
+
+      const backupCandidates = Array.isArray(item.manual_candidates) && item.manual_candidates.length
+        ? item.manual_candidates.slice()
+        : (Array.isArray(item.candidates) ? item.candidates.slice() : []);
+
+      Object.assign(item, {
+        found: false,
+        ambiguous: true,
+        selected: false,
+        manual_choice: false,
+        mapped_sku: item.htsoft_sku || '',
+        product_id: null,
+        product_name: '',
+        unit: '',
+        is_tracking: 0,
+        stock_qty: 0,
+        thumbnail: '',
+        db_price_after_tax: null,
+        confidence: 0,
+        match_type: 'manual_reselect',
+        note: 'Đã hủy chọn thủ công. Vui lòng chọn lại sản phẩm.',
+        candidates: backupCandidates,
+      });
+
+      this.rebuildHtSoftWarnings();
+    },
 
   // ─── PRICING ────────────────────────────────────────────────────────
 

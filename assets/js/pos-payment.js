@@ -95,7 +95,12 @@ window.posPaymentMethods = {
         { method: "POST", body: formData },
       );
 
-      const data = await response.json();
+      const rawText = await response.text();
+      const jsonStart = rawText.indexOf("{");
+      if (jsonStart < 0) {
+        throw new Error("Phản hồi không hợp lệ khi tải cổng thanh toán.");
+      }
+      const data = JSON.parse(rawText.slice(jsonStart));
 
       if (data.success) {
         this.wooGateways = data.data || [];
