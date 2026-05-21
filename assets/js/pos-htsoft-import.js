@@ -421,7 +421,8 @@ window.posHtSoftImportMethods = {
    * Fill các sản phẩm đã map vào cart.
    * - Xóa cart hiện tại (dùng clearCart() có sẵn)
    * - Chỉ fill sản phẩm đã tìm thấy (found=true)
-   * - Sản phẩm is_tracking=1: fill vào cart với qty=0 và lotBarcodes=[] (cần chọn lot trước checkout)
+    * - Sản phẩm is_tracking=1: vẫn giữ qty theo hóa đơn để tính tiền ngay,
+    *   nhưng đặt cờ _needs_lot_selection để buộc quét/chọn lot trước khi hoàn tất.
    * - Sản phẩm is_gift_type=1 (mã Z): gift_type=1
    */
   /**
@@ -441,10 +442,10 @@ window.posHtSoftImportMethods = {
     for (const item of this.htSoftMapResult) {
       if (!item.found || !item.selected) continue;
 
-      // Với sản phẩm không theo dõi: qty = số lượng HTSoft
-      // Với sản phẩm theo dõi: qty=0, lotBarcodes=[] vì cần quét lot barcode trước
+      // Giữ SL theo hóa đơn cho cả hàng tracking để tổng tiền hiển thị đúng ngay sau khi fill.
+      // Việc bắt buộc quét/chọn lot vẫn kiểm soát bằng _needs_lot_selection.
       const isTracking = item.is_tracking ? true : false;
-      const qty = isTracking ? 0 : Math.max(1, item.display_qty || 1);
+      const qty = Math.max(1, item.display_qty || 1);
 
       const cartKey = `htsoft_${item.product_id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
