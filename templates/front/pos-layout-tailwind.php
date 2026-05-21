@@ -35,6 +35,7 @@ $store_phone = get_option('tgs_shop_phone', '1900636605');
 $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
 $store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
+$startup_logo = TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
 $bank_info = [
     'bankId' => (string) get_option('tgs_bank_id', ''),
     'accountNo' => (string) get_option('tgs_bank_account_no', ''),
@@ -259,7 +260,21 @@ if (
     </style>
 </head>
 
-<body class="bg-blue-gray-50" x-data="initPosApp()" x-init="init()">
+<body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()">
+
+    <div id="pos-startup-splash" role="status" aria-live="polite" aria-label="Đang tải hệ thống POS">
+        <div class="pos-startup-splash__panel">
+            <img class="pos-startup-splash__logo" src="<?php echo esc_url($startup_logo); ?>" alt="Logo cửa hàng">
+            <div class="pos-startup-splash__progress-row">
+                <div class="pos-startup-splash__progress-track">
+                    <div id="pos-startup-progress-bar" class="pos-startup-splash__progress-bar"></div>
+                </div>
+                <span class="pos-startup-splash__amp">&amp;</span>
+                <span id="pos-startup-progress-label" class="pos-startup-splash__percent">0%</span>
+            </div>
+            <p id="pos-startup-progress-text" class="pos-startup-splash__hint">Đang chuẩn bị dữ liệu bán hàng...</p>
+        </div>
+    </div>
 
     <!-- Main Container -->
     <div id="pos-tailwind-app" class="hide-print flex h-screen antialiased text-blue-gray-800">
@@ -5397,7 +5412,206 @@ if (
         .pos-cart-flash {
             animation: pos-cart-flash-anim 1.4s ease-out forwards;
         }
+
+        body.pos-splash-active {
+            overflow: hidden;
+        }
+
+        body.pos-splash-active #pos-tailwind-app {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        #pos-startup-splash {
+            position: fixed;
+            inset: 0;
+            z-index: 3500;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1.5rem;
+            background: radial-gradient(circle at 20% 20%, #f6fbff 0%, #eef5ff 45%, #eaf2ff 100%);
+            transition: opacity 320ms ease, visibility 320ms ease;
+        }
+
+        #pos-startup-splash.pos-startup-splash--hidden {
+            opacity: 0;
+            visibility: hidden;
+        }
+
+        .pos-startup-splash__panel {
+            width: min(26rem, 100%);
+            text-align: center;
+            background: rgba(255, 255, 255, 0.88);
+            border: 1px solid rgba(148, 163, 184, 0.32);
+            border-radius: 1.1rem;
+            padding: 1.35rem 1.2rem 1rem;
+            box-shadow: 0 24px 62px rgba(15, 23, 42, 0.14);
+            backdrop-filter: blur(8px);
+        }
+
+        .pos-startup-splash__logo {
+            width: min(11.5rem, 62vw);
+            max-width: 100%;
+            height: auto;
+            display: block;
+            margin: 0 auto 1rem;
+            object-fit: contain;
+        }
+
+        .pos-startup-splash__progress-row {
+            display: flex;
+            align-items: center;
+            gap: 0.45rem;
+            margin-bottom: 0.5rem;
+        }
+
+        .pos-startup-splash__progress-track {
+            position: relative;
+            flex: 1;
+            height: 0.5rem;
+            border-radius: 999px;
+            background: #dbeafe;
+            overflow: hidden;
+        }
+
+        .pos-startup-splash__progress-bar {
+            width: 0;
+            height: 100%;
+            border-radius: inherit;
+            background: linear-gradient(90deg, #0ea5e9 0%, #0284c7 100%);
+            transition: width 180ms ease;
+        }
+
+        .pos-startup-splash__amp {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #0369a1;
+            line-height: 1;
+        }
+
+        .pos-startup-splash__percent {
+            min-width: 2.5rem;
+            text-align: right;
+            font-size: 0.74rem;
+            font-weight: 700;
+            color: #0f172a;
+        }
+
+        .pos-startup-splash__hint {
+            margin: 0;
+            font-size: 0.69rem;
+            color: #64748b;
+            letter-spacing: 0.01em;
+        }
+
+        @media (max-width: 640px) {
+            .pos-startup-splash__panel {
+                width: min(22rem, 100%);
+            }
+
+            .pos-startup-splash__logo {
+                width: min(10rem, 62vw);
+            }
+        }
     </style>
+
+    <script>
+        (function() {
+            var body = document.body;
+            var splash = document.getElementById('pos-startup-splash');
+            var bar = document.getElementById('pos-startup-progress-bar');
+            var percent = document.getElementById('pos-startup-progress-label');
+            var hint = document.getElementById('pos-startup-progress-text');
+
+            if (!body || !splash || !bar || !percent || !hint) {
+                return;
+            }
+
+            var progress = 4;
+            var isPageLoaded = false;
+            var isFinished = false;
+            var startedAt = Date.now();
+
+            function renderState(message) {
+                var safeProgress = Math.max(0, Math.min(100, Math.round(progress)));
+                bar.style.width = safeProgress + '%';
+                percent.textContent = safeProgress + '%';
+                if (message) {
+                    hint.textContent = message;
+                }
+            }
+
+            function closeSplash() {
+                if (isFinished) {
+                    return;
+                }
+                isFinished = true;
+                clearInterval(progressTimer);
+
+                var minimumVisibleMs = 900;
+                var delay = Math.max(0, minimumVisibleMs - (Date.now() - startedAt));
+                setTimeout(function() {
+                    splash.classList.add('pos-startup-splash--hidden');
+                    body.classList.remove('pos-splash-active');
+                    setTimeout(function() {
+                        if (splash.parentNode) {
+                            splash.parentNode.removeChild(splash);
+                        }
+                    }, 360);
+                }, delay);
+            }
+
+            function markLoaded() {
+                isPageLoaded = true;
+                if (progress < 94) {
+                    progress = 94;
+                }
+                renderState('Đang hoàn tất khởi tạo giao diện...');
+            }
+
+            var progressTimer = setInterval(function() {
+                if (isFinished) {
+                    return;
+                }
+
+                if (!isPageLoaded) {
+                    if (progress < 52) {
+                        progress += 3;
+                    } else if (progress < 80) {
+                        progress += 2;
+                    } else if (progress < 92) {
+                        progress += 1;
+                    }
+                    renderState('Đang tải dữ liệu sản phẩm và cấu hình...');
+                    return;
+                }
+
+                progress = Math.min(100, progress + (progress < 98 ? 2 : 1));
+                renderState('Sẵn sàng phục vụ bán hàng.');
+
+                if (progress >= 100) {
+                    closeSplash();
+                }
+            }, 90);
+
+            window.addEventListener('load', markLoaded, {
+                once: true
+            });
+
+            if (document.readyState === 'complete') {
+                markLoaded();
+            }
+
+            setTimeout(function() {
+                if (!isPageLoaded) {
+                    markLoaded();
+                }
+            }, 6500);
+
+            renderState('Đang chuẩn bị dữ liệu bán hàng...');
+        })();
+    </script>
 
     <?php wp_footer(); ?>
 
