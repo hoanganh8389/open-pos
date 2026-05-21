@@ -65,18 +65,9 @@ window.posPaymentMethods = {
       return false;
     }
 
-    // Kiểm tra mã định danh phải chọn đủ với qty (cả tab thường và Nâng cao)
-    {
-      const currentTab = this.getCurrentTab();
-      for (const item of currentTab.cart) {
-        const isTrack =
-          item.isTracking === true ||
-          item.isTracking === 1 ||
-          item.isTracking === "1";
-        if (isTrack && (item.lotBarcodes?.length || 0) !== (item.qty || 0)) {
-          return false;
-        }
-      }
+    // Đồng bộ điều kiện với UI warning của cart.
+    if (typeof this.hasIncompleteTrackingItems === "function" && this.hasIncompleteTrackingItems()) {
+      return false;
     }
 
     return true;
@@ -95,7 +86,12 @@ window.posPaymentMethods = {
         { method: "POST", body: formData },
       );
 
-      const data = await response.json();
+      const rawText = await response.text();
+      const jsonStart = rawText.indexOf("{");
+      if (jsonStart < 0) {
+        throw new Error("Phản hồi không hợp lệ khi tải cổng thanh toán.");
+      }
+      const data = JSON.parse(rawText.slice(jsonStart));
 
       if (data.success) {
         this.wooGateways = data.data || [];

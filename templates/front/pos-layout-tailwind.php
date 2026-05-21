@@ -67,8 +67,7 @@ if (
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
-    <!-- BarcodeDetector polyfill (uses native API when available, ZXing otherwise) -->
-    <script src="https://unpkg.com/barcode-detector@2.2.7/dist/cjs/index.min.js"></script>
+    <!-- Barcode detector uses native API when available, ZXing fallback is loaded below -->
     <!-- Bootstrap JS Bundle (includes Popper) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
@@ -3858,7 +3857,7 @@ if (
             <!-- Body -->
             <div class="p-4 space-y-4">
                 <!-- Tab selector -->
-                <div class="flex rounded-lg overflow-hidden border border-orange-200 text-sm font-medium">
+                <div class="flex rounded-lg overflow-hidden border border-blue-200 bg-gray-50 p-0.5 text-sm font-medium">
                     <button type="button"
                             class="flex-1 py-2 transition-colors"
                             :class="htSoftScanMode === 'htsoft' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 hover:bg-cyan-50'"
@@ -3953,7 +3952,7 @@ if (
                             </thead>
                             <tbody>
                                 <template x-for="(item, idx) in htSoftMapResult" :key="idx">
-                                    <tr :class="item.found ? (item.selected ? 'bg-white' : 'bg-gray-100 opacity-60') : 'bg-red-50'">
+                                    <tr :class="item.ambiguous ? 'bg-amber-50 ring-2 ring-amber-300' : (item.manual_choice ? 'bg-orange-50 ring-2 ring-orange-400 shadow-inner' : (item.found ? (item.selected ? 'bg-white' : 'bg-gray-100 opacity-60') : 'bg-red-50'))">
                                         <!-- Checkbox -->
                                         <td class="px-1.5 py-1 border border-gray-200 text-center">
                                             <input type="checkbox"
@@ -3961,7 +3960,12 @@ if (
                                                 @change="item.selected = $event.target.checked"
                                                 :disabled="!item.found">
                                         </td>
-                                        <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600" x-text="item.htsoft_sku"></td>
+                                        <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600">
+                                            <span class="inline-flex items-center gap-1.5">
+                                                <span x-show="Boolean(item.manual_choice || item.is_fuzzy_warning || item.ambiguous)" class="inline-flex items-center justify-center text-[18px] leading-none" title="Dòng fuzzy / chọn thủ công">🟠</span>
+                                                <span x-text="item.htsoft_sku"></span>
+                                            </span>
+                                        </td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono" :class="item.found ? 'text-green-700 font-semibold' : 'text-red-500'" x-text="item.found ? item.mapped_sku : '—'"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-gray-800" x-text="item.found ? item.product_name : item.name || '—'"></td>
                                         <!-- SL (editable nếu found) -->
@@ -3995,14 +3999,41 @@ if (
                                         </td>
                                         <!-- Trạng thái -->
                                         <td class="px-2 py-1 border border-gray-200 text-center">
+                                            <template x-if="item.ambiguous">
+                                                <span class="inline-block px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-medium">❗ Ambiguous - Chọn thủ công</span>
+                                            </template>
                                             <template x-if="item.found && item.is_tracking">
                                                 <span class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-medium">📦 Theo dõi (scan <span x-text="item.display_qty"></span> lot)</span>
                                             </template>
                                             <template x-if="item.found && !item.is_tracking">
                                                 <span class="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-medium">✓ OK</span>
                                             </template>
-                                            <template x-if="!item.found">
+                                            <template x-if="!item.found && !item.ambiguous">
                                                 <span class="inline-block px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-[10px] font-medium">⚠ Không tìm thấy</span>
+                                            </template>
+                                            <template x-if="item.found && item.is_fuzzy_warning">
+                                                <div class="mt-0.5 text-[10px] text-amber-700 font-medium">
+                                                    Fuzzy match: <span x-text="Math.round((item.confidence || 0) * 100)"></span>%
+                                                </div>
+                                            </template>
+                                            <template x-if="item.ambiguous && item.candidates && item.candidates.length">
+                                                <div class="mt-1 space-y-1 text-left">
+                                                    <template x-for="(cand, cidx) in item.candidates" :key="cidx">
+                                                        <button @click="applyHtSoftSuggestion(idx, cidx)"
+                                                                class="block w-full rounded border border-amber-300 bg-white px-2 py-1 text-[10px] text-amber-800 hover:bg-amber-100 transition-colors">
+                                                            <span class="font-semibold" x-text="cand.mapped_sku"></span>
+                                                            <span class="mx-1">-</span>
+                                                            <span x-text="cand.product_name"></span>
+                                                            <span class="ml-1 text-amber-600" x-text="'(' + Math.round((cand.confidence || 0) * 100) + '%)'"></span>
+                                                        </button>
+                                                    </template>
+                                                </div>
+                                            </template>
+                                            <template x-if="item.manual_choice">
+                                                <button @click="reselectHtSoftSuggestion(idx)"
+                                                        class="mt-1 inline-flex items-center gap-1 rounded border border-orange-300 bg-orange-100 px-2 py-1 text-[10px] font-semibold text-orange-800 hover:bg-orange-200 transition-colors">
+                                                    ↺ Chọn lại
+                                                </button>
                                             </template>
                                             <template x-if="item.note">
                                                 <div class="mt-0.5 text-[10px] text-amber-700 italic" x-text="item.note"></div>

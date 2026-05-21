@@ -1008,6 +1008,12 @@ window.posCartMethods = {
     });
   },
 
+  roundUpToHundred(amount) {
+    const value = Number(amount) || 0;
+    if (value <= 0) return 0;
+    return Math.ceil(value / 100) * 100;
+  },
+
   // === CART TOTALS ===
 
   getTotalPrice() {
@@ -1077,7 +1083,10 @@ window.posCartMethods = {
   },
 
   getTotalWithTax() {
-    if (this.htSoftImportMode) return this.getTotalPrice(); // price_with_tax, no extra tax needed
+    if (this.htSoftImportMode) {
+      // HTSoft: làm tròn tổng thanh toán lên bậc 100 (vd 11.199 -> 11.200)
+      return this.roundUpToHundred(this.getTotalPrice());
+    }
     const subtotal = this.getTotalPrice();
     const afterDiscount = subtotal - (this.totalDiscount || 0);
     return Math.max(0, afterDiscount);
