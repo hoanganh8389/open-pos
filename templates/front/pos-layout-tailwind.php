@@ -3554,7 +3554,11 @@ if (
                                                      :style="gift.excluded ? 'border-color:#fca5a5;background:#fff1f2;' : 'border-color:#6ee7b7;background:#f0fdf4;'">
                                                     <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
                                                         <span class="text-lg font-bold leading-none" :style="gift.excluded ? 'color:#dc2626;' : 'color:#059669;'" x-text="gift.excluded ? '✗' : '✓'"></span>
-                                                        <input type="checkbox" x-model="gift.excluded" class="h-3.5 w-3.5 rounded border-gray-300 cursor-pointer" title="Tích = bỏ qua khi gửi thuế">
+                                                        <input type="checkbox" x-model="gift.excluded"
+                                                               :disabled="!gift.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
+                                                               :class="!gift.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
+                                                               :title="!gift.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
+                                                               class="h-3.5 w-3.5 rounded border-gray-300">
                                                     </div>
                                                     <div class="flex-1 min-w-0">
                                                         <div class="flex items-center gap-1.5 flex-wrap">
@@ -3603,7 +3607,11 @@ if (
                                                      :style="item.excluded ? 'border-color:#fca5a5;background:#fff1f2;' : 'border-color:#bfdbfe;background:#eff6ff;'">
                                                     <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
                                                         <span class="text-lg font-bold leading-none" :style="item.excluded ? 'color:#dc2626;' : 'color:#2563eb;'" x-text="item.excluded ? '✗' : '✓'"></span>
-                                                        <input type="checkbox" x-model="item.excluded" class="h-3.5 w-3.5 rounded border-gray-300 cursor-pointer" title="Tích = bỏ qua khi gửi thuế">
+                                                        <input type="checkbox" x-model="item.excluded"
+                                                               :disabled="!item.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
+                                                               :class="!item.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
+                                                               :title="!item.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
+                                                               class="h-3.5 w-3.5 rounded border-gray-300">
                                                     </div>
                                                     <div class="flex-1 min-w-0">
                                                         <div class="flex items-center gap-1.5 flex-wrap">

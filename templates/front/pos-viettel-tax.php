@@ -380,8 +380,10 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
                                                     x-text="gift.excluded ? '✗' : '✓'"></span>
                                                 <input type="checkbox"
                                                     x-model="gift.excluded"
-                                                    class="h-3.5 w-3.5 rounded border-gray-300 cursor-pointer"
-                                                    title="Tích = bỏ qua khi gửi thuế">
+                                                    :disabled="!gift.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
+                                                    :class="!gift.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
+                                                    :title="!gift.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
+                                                    class="h-3.5 w-3.5 rounded border-gray-300">
                                             </div>
                                             <div class="flex-1 min-w-0">
                                                 <div class="flex items-center gap-1.5 flex-wrap">
@@ -450,8 +452,10 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
                                                     x-text="item.excluded ? '✗' : '✓'"></span>
                                                 <input type="checkbox"
                                                     x-model="item.excluded"
-                                                    class="h-3.5 w-3.5 rounded border-gray-300 cursor-pointer"
-                                                    title="Tích = bỏ qua khi gửi thuế">
+                                                    :disabled="!item.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
+                                                    :class="!item.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
+                                                    :title="!item.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
+                                                    class="h-3.5 w-3.5 rounded border-gray-300">
                                             </div>
                                             <div class="flex-1 min-w-0">
                                                 <div class="flex items-center gap-1.5 flex-wrap">
