@@ -268,7 +268,6 @@ if (
                 <div class="pos-startup-splash__progress-track">
                     <div id="pos-startup-progress-bar" class="pos-startup-splash__progress-bar"></div>
                 </div>
-                <span class="pos-startup-splash__amp">&amp;</span>
                 <span id="pos-startup-progress-label" class="pos-startup-splash__percent">0%</span>
             </div>
             <p id="pos-startup-progress-text" class="pos-startup-splash__hint">Đang chuẩn bị dữ liệu bán hàng...</p>
@@ -4730,67 +4729,6 @@ if (
                             </span>
 
                             <div class="flex items-start gap-3 mb-2">
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
                                 <div
                                     class="w-12 h-12 rounded-lg bg-yellow-100 flex items-center justify-center flex-shrink-0 text-2xl">
                                     *

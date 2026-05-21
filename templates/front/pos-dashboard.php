@@ -68,7 +68,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <label class="block w-52 shrink-0">
                     <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Từ ngày</span>
                     <input id="dashboard-start-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
-                        class="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                        class="mt-1 ml-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
                 </label>
 
                 <label class="block w-52 shrink-0">
@@ -107,7 +107,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <p class="text-sm text-gray-500 mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
             </div>
             <button id="dashboard-export-products-btn" 
-                class="h-10 px-4 rounded-lg border border-amber-200 text-sm font-medium text-amber-700 bg-amber-50 hover:bg-amber-100 whitespace-nowrap">
+                class="h-10 px-4 rounded-lg border border-amber-200 text-sm text-white font-medium bg-cyan-500 hover:bg-cyan-600 whitespace-nowrap">
                 📊 Xuất Excel
             </button>
         </div>
@@ -381,8 +381,29 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     }
 </style>
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
+
 <script>
+    // Datepicker cho dashboard
+    document.addEventListener('DOMContentLoaded', function() {
+        if (window.flatpickr) {
+            flatpickr('#dashboard-start-date', {
+                dateFormat: 'd/m/Y',
+                allowInput: true,
+                locale: 'vn',
+                disableMobile: true
+            });
+            flatpickr('#dashboard-end-date', {
+                dateFormat: 'd/m/Y',
+                allowInput: true,
+                locale: 'vn',
+                disableMobile: true
+            });
+        }
+    });
+
     function toggleMobileMenu() {
         const sidebar = document.querySelector('.sidebar-panel');
         const overlay = document.getElementById('mobile-menu-overlay');
