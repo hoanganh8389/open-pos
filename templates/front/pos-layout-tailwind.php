@@ -4016,7 +4016,7 @@ if (
                     </button>
                 </div>
                 <!-- Drop Zone -->
-                <div x-show="!htSoftImagePreview"
+                 <div x-show="(htSoftImagePreviews || []).length === 0"
                      x-ref="htSoftDropZone"
                      tabindex="0"
                      class="border-2 border-dashed border-cyan-300 rounded-xl p-8 text-center bg-cyan-50 cursor-pointer hover:bg-cyan-100 transition-colors outline-none focus:border-cyan-500"
@@ -4028,18 +4028,43 @@ if (
                     <p class="text-sm font-semibold text-orange-700 mb-1">Chọn ảnh hoặc kéo thả vào đây</p>
                     <p class="text-xs text-cyan-700 font-medium mb-2 lg:hidden">Trên mobile: bấm nút Chụp ảnh AI để mở camera nhanh</p>
                     <p class="text-xs text-gray-500">Hoặc nhấn <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-xs text-gray-500">Ctrl+V</kbd> để dán ảnh từ clipboard</p>
-                    <input type="file" x-ref="htSoftFileInput" class="hidden" accept="image/*" @change="htSoftHandleFileInput($event)">
+                    <input type="file" x-ref="htSoftFileInput" class="hidden" accept="image/*" multiple @change="htSoftHandleFileInput($event)">
                     <input type="file" x-ref="htSoftCameraInput" class="hidden" accept="image/*" capture="environment" @change="htSoftHandleCameraCapture($event)">
                 </div>
 
                 <!-- Image Preview -->
-                <div x-show="htSoftImagePreview" class="relative">
-                    <img :src="htSoftImagePreview" class="w-full max-h-48 object-contain rounded-xl border border-gray-200 bg-gray-50">
-                    <button @click="_htSoftClearSelectedImage()"
-                            class="absolute top-2 right-2 w-7 h-7 flex items-center justify-center bg-red-500 text-white rounded-full hover:bg-red-600 text-xs">✕</button>
+                <div x-show="(htSoftImagePreviews || []).length > 0" class="space-y-2">
+                    <div class="flex items-center justify-between">
+                        <p class="text-xs font-semibold text-cyan-700">
+                            Đã chọn <span x-text="(htSoftImagePreviews || []).length"></span> ảnh để gửi cùng 1 prompt
+                        </p>
+                        <button @click="_htSoftClearSelectedImage()"
+                                class="px-2 py-1 text-[11px] font-semibold text-red-600 bg-red-50 border border-red-200 rounded hover:bg-red-100 transition-colors">
+                            Xóa tất cả
+                        </button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                        <template x-for="(img, idx) in htSoftImagePreviews" :key="idx">
+                            <div class="relative rounded-xl border border-gray-200 bg-gray-50 p-1">
+                                <img :src="img" class="w-full h-24 object-cover rounded-lg">
+                                <button @click="htSoftRemoveSelectedImage(idx)"
+                                        class="absolute -top-1 -right-1 w-5 h-5 flex items-center justify-center bg-red-500 text-white rounded-full hover:bg-red-600 text-[10px]">✕</button>
+                            </div>
+                        </template>
+                    </div>
                 </div>
 
-                <div x-show="htSoftImagePreview && htSoftShowCaptureConfirm && !htSoftIsProcessing"
+                <label class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                    <input type="checkbox"
+                           x-model="htSoftSendHighQualityImage"
+                           class="h-4 w-4 rounded border-blue-300 text-blue-600 focus:ring-blue-500">
+                    <span>
+                        Gửi ảnh chất lượng cao
+                        <span class="text-blue-600">(mặc định chất lượng thường, bật khi ảnh mờ)</span>
+                    </span>
+                </label>
+
+                 <div x-show="(htSoftImagePreviews || []).length > 0 && htSoftShowCaptureConfirm && !htSoftIsProcessing"
                      class="rounded-xl border border-cyan-200 bg-cyan-50 p-3">
                     <p class="text-sm font-semibold text-cyan-800 mb-2">Ảnh đã chụp xong. Bạn muốn làm gì tiếp?</p>
                     <div class="flex gap-2">
@@ -4084,6 +4109,7 @@ if (
                                             @change="htSoftMapResult.filter(r=>r.found).forEach(r => { r.selected = $event.target.checked })"
                                             title="Chọn/bỏ tất cả">
                                     </th>
+                                    <th class="px-1.5 py-1.5 text-center border border-orange-200 w-8">#</th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Mã HTSoft</th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Mã nội bộ</th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Tên sản phẩm</th>
@@ -4104,6 +4130,7 @@ if (
                                                 @change="item.selected = $event.target.checked"
                                                 :disabled="!item.found">
                                         </td>
+                                        <td class="px-1.5 py-1 border border-gray-200 text-center text-gray-600" x-text="idx + 1"></td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600">
                                             <span class="inline-flex items-center gap-1.5">
                                                 <span x-show="Boolean(item.manual_choice || item.is_fuzzy_warning || item.ambiguous)" class="inline-flex items-center justify-center text-[18px] leading-none" title="Dòng fuzzy / chọn thủ công">🟠</span>
@@ -4185,6 +4212,18 @@ if (
                                         </td>
                                     </tr>
                                 </template>
+                                <tr class="bg-cyan-50 font-semibold text-cyan-800">
+                                    <td class="px-1.5 py-1.5 border border-cyan-200"></td>
+                                    <td class="px-1.5 py-1.5 border border-cyan-200"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200" colspan="3">Tổng theo HTSoft</td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 text-right"
+                                        x-text="(htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + (parseFloat(r.display_qty) || 0), 0)"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 text-right"
+                                        x-text="Number(htSoftImportTotal || 0).toLocaleString('vi-VN')"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200"></td>
+                                </tr>
                             </tbody>
                         </table>
                     </div>
@@ -4197,7 +4236,7 @@ if (
                     Hủy
                 </button>
                 <!-- Phân tích ảnh -->
-                <button x-show="htSoftImagePreview && !htSoftMappingDone && !htSoftShowCaptureConfirm"
+                <button x-show="(htSoftImagePreviews || []).length > 0 && !htSoftMappingDone && !htSoftShowCaptureConfirm"
                         @click="processHtSoftImage()"
                         :disabled="htSoftIsProcessing"
                         :class="htSoftIsProcessing ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"

@@ -61,14 +61,15 @@ window.posHtSoftImportMethods = {
   htSoftHandleCameraCapture(event) {
     const file = event.target?.files?.[0];
     if (file) {
-      this._htSoftLoadFile(file);
+      this._htSoftLoadFiles([file], false);
       this.htSoftShowCaptureConfirm = true;
     }
     if (event.target) event.target.value = '';
   },
 
   async htSoftConfirmCapturedImage() {
-    if (!this.htSoftRawFile) {
+    const selectedCount = Array.isArray(this.htSoftRawFiles) ? this.htSoftRawFiles.length : 0;
+    if (selectedCount === 0) {
       this.htSoftImportError = 'Vui lòng chụp ảnh trước.';
       return;
     }
@@ -110,7 +111,7 @@ window.posHtSoftImportMethods = {
           if (imageType) {
             clipItem.getType(imageType).then((blob) => {
               const file = new File([blob], 'paste.png', { type: imageType });
-              this._htSoftLoadFile(file);
+              this._htSoftLoadFiles([file], false);
             });
             break;
           }
@@ -136,7 +137,7 @@ window.posHtSoftImportMethods = {
       if (items[i].type.startsWith('image/')) {
         const file = items[i].getAsFile();
         if (file) {
-          this._htSoftLoadFile(file);
+          this._htSoftLoadFiles([file], false);
         }
         break;
       }
@@ -147,16 +148,16 @@ window.posHtSoftImportMethods = {
 
   /** Xử lý file chọn từ input hoặc drop zone */
   htSoftHandleFileInput(event) {
-    const file = event.target?.files?.[0];
-    if (file) this._htSoftLoadFile(file);
+    const files = Array.from(event.target?.files || []);
+    if (files.length) this._htSoftLoadFiles(files, false);
     // Reset value để có thể chọn lại cùng file lần sau
     if (event.target) event.target.value = '';
   },
 
   htSoftHandleDrop(event) {
     event.preventDefault();
-    const file = event.dataTransfer?.files?.[0];
-    if (file) this._htSoftLoadFile(file);
+    const files = Array.from(event.dataTransfer?.files || []);
+    if (files.length) this._htSoftLoadFiles(files, false);
   },
 
   htSoftHandleDragOver(event) {
@@ -164,29 +165,83 @@ window.posHtSoftImportMethods = {
   },
 
   _htSoftLoadFile(file) {
+    this._htSoftLoadFiles([file], true);
+  },
+
+  _htSoftLoadFiles(files, replaceExisting = false) {
+    const incomingFiles = Array.isArray(files) ? files : [];
     const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif'];
-    if (!allowed.includes(file.type)) {
+    const validFiles = incomingFiles.filter((file) => file && allowed.includes(file.type));
+    if (!validFiles.length) {
       this.htSoftImportError = 'Chỉ hỗ trợ ảnh JPG, PNG, WEBP, GIF.';
       return;
     }
-    // Revoke previous blob URL để tránh memory leak
-    if (this.htSoftImagePreview && this.htSoftImagePreview.startsWith('blob:')) {
-      URL.revokeObjectURL(this.htSoftImagePreview);
+
+    if (replaceExisting) {
+      this._htSoftRevokeAllPreviewUrls();
+      this.htSoftRawFiles = [];
+      this.htSoftImagePreviews = [];
     }
-    this.htSoftRawFile = file;
+
+    const nextFiles = [...(this.htSoftRawFiles || []), ...validFiles];
+    const nextPreviews = [...(this.htSoftImagePreviews || [])];
+    validFiles.forEach((file) => {
+      nextPreviews.push(URL.createObjectURL(file));
+    });
+
+    this.htSoftRawFiles = nextFiles;
+    this.htSoftImagePreviews = nextPreviews;
+    this.htSoftRawFile = nextFiles[0] || null;
+    this.htSoftImagePreview = nextPreviews[0] || null;
+
     this.htSoftImportError = '';
     this.htSoftMappingDone = false;
     this.htSoftShowCaptureConfirm = false;
-    // Dùng createObjectURL (synchronous) thay FileReader async để Alpine reactive trigger đúng
-    this.htSoftImagePreview = URL.createObjectURL(file);
+  },
+
+  htSoftRemoveSelectedImage(index) {
+    const files = [...(this.htSoftRawFiles || [])];
+    const previews = [...(this.htSoftImagePreviews || [])];
+    if (index < 0 || index >= files.length) return;
+
+    const url = previews[index];
+    if (url && typeof url === 'string' && url.startsWith('blob:')) {
+      URL.revokeObjectURL(url);
+    }
+
+    files.splice(index, 1);
+    previews.splice(index, 1);
+
+    this.htSoftRawFiles = files;
+    this.htSoftImagePreviews = previews;
+    this.htSoftRawFile = files[0] || null;
+    this.htSoftImagePreview = previews[0] || null;
+    this.htSoftShowCaptureConfirm = false;
+
+    if (!files.length) {
+      this.htSoftImportItems = [];
+      this.htSoftMapResult = [];
+      this.htSoftMappingDone = false;
+      this.htSoftImportError = '';
+      this.htSoftDiffWarning = '';
+    }
+  },
+
+  _htSoftRevokeAllPreviewUrls() {
+    const previews = this.htSoftImagePreviews || [];
+    previews.forEach((url) => {
+      if (typeof url === 'string' && url.startsWith('blob:')) {
+        URL.revokeObjectURL(url);
+      }
+    });
   },
 
   _htSoftClearSelectedImage() {
-    if (this.htSoftImagePreview && this.htSoftImagePreview.startsWith('blob:')) {
-      URL.revokeObjectURL(this.htSoftImagePreview);
-    }
+    this._htSoftRevokeAllPreviewUrls();
     this.htSoftRawFile = null;
+    this.htSoftRawFiles = [];
     this.htSoftImagePreview = null;
+    this.htSoftImagePreviews = [];
     this.htSoftImportItems = [];
     this.htSoftMapResult = [];
     this.htSoftMappingDone = false;
@@ -202,8 +257,11 @@ window.posHtSoftImportMethods = {
    * Upload ảnh lên server, AI phân tích, trả về items + customer
    */
   async processHtSoftImage() {
-    if (!this.htSoftRawFile) {
-      this.htSoftImportError = 'Vui lòng chọn ảnh trước.';
+    const filesToSend = Array.isArray(this.htSoftRawFiles) && this.htSoftRawFiles.length
+      ? this.htSoftRawFiles
+      : (this.htSoftRawFile ? [this.htSoftRawFile] : []);
+    if (!filesToSend.length) {
+      this.htSoftImportError = 'Vui lòng chọn ít nhất 1 ảnh trước.';
       return;
     }
 
@@ -218,7 +276,10 @@ window.posHtSoftImportMethods = {
     formData.append('action', 'tgs_ai_process_pos_file');
     formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
     formData.append('scan_mode', this.htSoftScanMode || 'htsoft');
-    formData.append('file', this.htSoftRawFile, this.htSoftRawFile.name);
+    formData.append('image_quality', this.htSoftSendHighQualityImage ? 'high' : 'normal');
+    filesToSend.forEach((file) => {
+      formData.append('files[]', file, file.name);
+    });
 
     try {
       const resp = await fetch(window.posTailwindConfig?.ajaxUrl, {
@@ -250,9 +311,7 @@ window.posHtSoftImportMethods = {
       this.htSoftInvoiceNo      = rawData.invoice_no || '';
 
       // Auto-upload scan image to monitor log storage (background, non-blocking)
-      if (this.htSoftRawFile) {
-        this._htSoftUploadInvoiceImage(this.htSoftRawFile);
-      }
+      filesToSend.forEach((file) => this._htSoftUploadInvoiceImage(file));
 
       // Tự động map SKU sau khi nhận được kết quả AI
       await this.mapHtSoftSkus(rawData.items);
@@ -680,9 +739,7 @@ window.posHtSoftImportMethods = {
   // ─── RESET ──────────────────────────────────────────────────────────
 
   _htSoftReset() {
-    if (this.htSoftImagePreview && this.htSoftImagePreview.startsWith('blob:')) {
-      URL.revokeObjectURL(this.htSoftImagePreview);
-    }
+    this._htSoftRevokeAllPreviewUrls();
     this.htSoftImportItems    = [];
     this.htSoftMapResult      = [];
     this.htSoftImportCustomer = null;
@@ -690,8 +747,11 @@ window.posHtSoftImportMethods = {
     this.htSoftIsProcessing   = false;
     this.htSoftImportError    = '';
     this.htSoftDiffWarning    = '';
+    this.htSoftSendHighQualityImage = false;
     this.htSoftRawFile        = null;
+    this.htSoftRawFiles       = [];
     this.htSoftImagePreview   = null;
+    this.htSoftImagePreviews  = [];
     this.htSoftShowCaptureConfirm = false;
     this.htSoftMappingDone    = false;
     this.htSoftInvoiceImages   = [];

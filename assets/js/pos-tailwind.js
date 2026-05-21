@@ -258,8 +258,11 @@ function initPosApp() {
     htSoftIsProcessing: false,        // đang gọi AI / đang map SKU
     htSoftImportError: '',            // thông báo lỗi
     htSoftDiffWarning: '',            // cảnh báo chênh lệch giá
+    htSoftSendHighQualityImage: false,// gửi ảnh chất lượng cao khi AI phân tích
     htSoftRawFile: null,              // File object ảnh đang import
+    htSoftRawFiles: [],               // Danh sách file ảnh đang import (đa ảnh)
     htSoftImagePreview: null,         // data URL preview ảnh
+    htSoftImagePreviews: [],          // Danh sách preview URL (đa ảnh)
     htSoftShowCaptureConfirm: false,  // modal xác nhận ảnh camera (tiếp tục/chụp lại)
     htSoftMappingDone: false,         // đã map SKU xong, sẵn sàng fill
     htSoftInvoiceImages: [],          // [{url, name}] — ảnh bill đã upload (cho log)
