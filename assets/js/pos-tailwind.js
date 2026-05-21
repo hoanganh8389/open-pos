@@ -260,6 +260,7 @@ function initPosApp() {
     htSoftDiffWarning: '',            // cảnh báo chênh lệch giá
     htSoftRawFile: null,              // File object ảnh đang import
     htSoftImagePreview: null,         // data URL preview ảnh
+    htSoftShowCaptureConfirm: false,  // modal xác nhận ảnh camera (tiếp tục/chụp lại)
     htSoftMappingDone: false,         // đã map SKU xong, sẵn sàng fill
     htSoftInvoiceImages: [],          // [{url, name}] — ảnh bill đã upload (cho log)
     htSoftInvoiceNo: '',              // mã hóa đơn HTSoft (nếu AI đọc được)

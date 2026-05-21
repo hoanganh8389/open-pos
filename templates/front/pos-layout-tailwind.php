@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 /**
  * POS Layout Tailwind - Enhanced Modern POS Interface v2
@@ -286,7 +286,7 @@ if (
             <!-- Top Bar: Search + Order Tabs -->
             <div class="top-bar flex items-center bg-white px-3 py-2 gap-1 overflow-hidden min-h-16" style="min-height: 52px;">
 
-                <div class="flex flex-row gap-1 w-72 2xl:w-80 flex-shrink-0">
+                <div class="flex flex-row gap-1 w-72 2xl:w-80 flex-shrink-0 search-cart-row">
                     <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
                     <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
                         class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
@@ -908,7 +908,24 @@ if (
             </button>
 
             <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
+            <div class="scanner-mobile-only hidden absolute z-10" style="left: 8px; right: auto; top: -40px;">
+                <p class="absolute -top-4 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[9px] font-semibold text-white bg-blue-500/90 rounded whitespace-nowrap">
+                    Chụp ảnh AI
+                </p>
+                <button type="button"
+                    class="w-16 h-16 flex items-center justify-center bg-blue-500 text-white rounded-full hover:bg-blue-600 transition-colors"
+                    x-on:click="openHtSoftCameraCaptureFromMobile()" title="Chụp ảnh hóa đơn để AI phân tích">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 7h4l2-2h6l2 2h4v12H3V7zm9 3a4 4 0 100 8 4 4 0 000-8z" />
+                    </svg>
+                </button>
+            </div>
             <div class="scanner-mobile-only hidden absolute z-10">
+                <p class="absolute -top-4 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[9px] font-semibold text-white bg-cyan-500/90 rounded whitespace-nowrap">
+                    Quét barcode
+                </p>
                 <button type="button"
                     class="w-16 h-16 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
                     x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
@@ -1885,7 +1902,24 @@ if (
             </button>
 
             <!-- Mobile Scanner Button (shown only on tablet/mobile) -->
+            <div class="scanner-mobile-only hidden absolute z-10" style="left: 8px; right: auto; top: -40px;">
+                <p class="absolute -top-4 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[9px] font-semibold text-white bg-blue-500/90 rounded whitespace-nowrap">
+                    Chụp ảnh AI
+                </p>
+                <button type="button"
+                    class="w-12 h-12 flex items-center justify-center bg-blue-500 text-white rounded-full hover:bg-blue-600 transition-colors"
+                    x-on:click="openHtSoftCameraCaptureFromMobile()" title="Chụp ảnh hóa đơn để AI phân tích">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 7h4l2-2h6l2 2h4v12H3V7zm9 3a4 4 0 100 8 4 4 0 000-8z" />
+                    </svg>
+                </button>
+            </div>
             <div class="scanner-mobile-only hidden absolute z-10">
+                <p class="absolute -top-4 left-1/2 -translate-x-1/2 px-2 py-0.5 text-[9px] font-semibold text-white bg-cyan-500/90 rounded whitespace-nowrap">
+                    Quét barcode
+                </p>
                 <button type="button"
                     class="w-12 h-12 flex items-center justify-center bg-cyan-500 text-white rounded-full hover:bg-cyan-600 transition-colors"
                     x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
@@ -3812,37 +3846,54 @@ if (
                 <div class="flex rounded-lg overflow-hidden border border-orange-200 text-sm font-medium">
                     <button type="button"
                             class="flex-1 py-2 transition-colors"
-                            :class="htSoftScanMode === 'htsoft' ? 'bg-orange-500 text-white' : 'bg-white text-gray-600 hover:bg-orange-50'"
+                            :class="htSoftScanMode === 'htsoft' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 hover:bg-cyan-50'"
                             @click="if(htSoftScanMode !== 'htsoft'){ htSoftScanMode = 'htsoft'; _htSoftReset(); }">
-                        📊 Ảnh HTSoft (bảng)
+                        Ảnh HTSoft (bảng trên phần mềm)
                     </button>
                     <button type="button"
-                            class="flex-1 py-2 transition-colors border-l border-orange-200"
-                            :class="htSoftScanMode === 'invoice' ? 'bg-orange-500 text-white' : 'bg-white text-gray-600 hover:bg-orange-50'"
+                            class="flex-1 py-2 transition-colors border-l border-cyan-200"
+                            :class="htSoftScanMode === 'invoice' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 hover:bg-cyan-50'"
                             @click="if(htSoftScanMode !== 'invoice'){ htSoftScanMode = 'invoice'; _htSoftReset(); }">
-                        🧾 Ảnh Phếu bán hàng in
+                        Ảnh Phiếu bán hàng (đã in)
                     </button>
                 </div>
                 <!-- Drop Zone -->
                 <div x-show="!htSoftImagePreview"
                      x-ref="htSoftDropZone"
                      tabindex="0"
-                     class="border-2 border-dashed border-orange-300 rounded-xl p-8 text-center bg-orange-50 cursor-pointer hover:bg-orange-100 transition-colors outline-none focus:border-orange-500"
+                     class="border-2 border-dashed border-cyan-300 rounded-xl p-8 text-center bg-cyan-50 cursor-pointer hover:bg-cyan-100 transition-colors outline-none focus:border-cyan-500"
                      @click="$refs.htSoftFileInput.click()"
                      @dragover="htSoftHandleDragOver($event)"
                      @drop="htSoftHandleDrop($event)"
                      @paste.stop="htSoftHandlePasteEvent($event)">
                     <div class="text-4xl mb-2">📷</div>
                     <p class="text-sm font-semibold text-orange-700 mb-1">Chọn ảnh hoặc kéo thả vào đây</p>
-                    <p class="text-xs text-gray-500">Hoặc nhấn <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-xs">Ctrl+V</kbd> để dán ảnh từ clipboard</p>
+                    <p class="text-xs text-cyan-700 font-medium mb-2 lg:hidden">Trên mobile: bấm nút Chụp ảnh AI để mở camera nhanh</p>
+                    <p class="text-xs text-gray-500">Hoặc nhấn <kbd class="px-1 py-0.5 bg-white border border-gray-300 rounded text-xs text-gray-500">Ctrl+V</kbd> để dán ảnh từ clipboard</p>
                     <input type="file" x-ref="htSoftFileInput" class="hidden" accept="image/*" @change="htSoftHandleFileInput($event)">
+                    <input type="file" x-ref="htSoftCameraInput" class="hidden" accept="image/*" capture="environment" @change="htSoftHandleCameraCapture($event)">
                 </div>
 
                 <!-- Image Preview -->
                 <div x-show="htSoftImagePreview" class="relative">
                     <img :src="htSoftImagePreview" class="w-full max-h-48 object-contain rounded-xl border border-gray-200 bg-gray-50">
-                    <button @click="htSoftRawFile=null; htSoftImagePreview=null; htSoftImportItems=[]; htSoftMapResult=[]; htSoftMappingDone=false;"
+                    <button @click="_htSoftClearSelectedImage()"
                             class="absolute top-2 right-2 w-7 h-7 flex items-center justify-center bg-red-500 text-white rounded-full hover:bg-red-600 text-xs">✕</button>
+                </div>
+
+                <div x-show="htSoftImagePreview && htSoftShowCaptureConfirm && !htSoftIsProcessing"
+                     class="rounded-xl border border-cyan-200 bg-cyan-50 p-3">
+                    <p class="text-sm font-semibold text-cyan-800 mb-2">Ảnh đã chụp xong. Bạn muốn làm gì tiếp?</p>
+                    <div class="flex gap-2">
+                        <button type="button" @click="htSoftConfirmCapturedImage()"
+                                class="flex-1 px-3 py-2 text-sm font-bold text-white bg-cyan-500 hover:bg-cyan-600 rounded-lg transition-colors">
+                            Tiếp tục
+                        </button>
+                        <button type="button" @click="htSoftRetakeCapturedImage()"
+                                class="flex-1 px-3 py-2 text-sm font-semibold text-cyan-700 bg-white border border-cyan-300 hover:bg-cyan-100 rounded-lg transition-colors">
+                            Chụp lại
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Error -->
@@ -3956,12 +4007,12 @@ if (
                     Hủy
                 </button>
                 <!-- Phân tích ảnh -->
-                <button x-show="htSoftImagePreview && !htSoftMappingDone"
+                <button x-show="htSoftImagePreview && !htSoftMappingDone && !htSoftShowCaptureConfirm"
                         @click="processHtSoftImage()"
                         :disabled="htSoftIsProcessing"
-                        :class="htSoftIsProcessing ? 'bg-gray-300 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'"
+                        :class="htSoftIsProcessing ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                         class="px-4 py-2 text-sm font-bold text-white rounded-xl transition-colors">
-                    <span x-show="!htSoftIsProcessing">🔍 Phân tích với AI</span>
+                    <span x-show="!htSoftIsProcessing" class="">🔍 Phân tích với AI</span>
                     <span x-show="htSoftIsProcessing">⏳ Đang xử lý...</span>
                 </button>
                 <!-- Fill vào giỏ hàng: khi giỏ trống -->

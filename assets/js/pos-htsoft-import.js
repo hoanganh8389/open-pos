@@ -40,6 +40,47 @@ window.posHtSoftImportMethods = {
     this.showHtSoftImportModal = false;
   },
 
+  openHtSoftCameraCaptureFromMobile() {
+    this.htSoftImportMode = true;
+    this.openHtSoftImportModal();
+    this.$nextTick(() => {
+      this.htSoftTriggerCameraCapture();
+    });
+  },
+
+  htSoftTriggerCameraCapture() {
+    const cameraInput = this.$refs?.htSoftCameraInput;
+    if (!cameraInput) {
+      this.htSoftImportError = 'Không tìm thấy camera trên thiết bị này.';
+      return;
+    }
+    this.htSoftShowCaptureConfirm = false;
+    cameraInput.click();
+  },
+
+  htSoftHandleCameraCapture(event) {
+    const file = event.target?.files?.[0];
+    if (file) {
+      this._htSoftLoadFile(file);
+      this.htSoftShowCaptureConfirm = true;
+    }
+    if (event.target) event.target.value = '';
+  },
+
+  async htSoftConfirmCapturedImage() {
+    if (!this.htSoftRawFile) {
+      this.htSoftImportError = 'Vui lòng chụp ảnh trước.';
+      return;
+    }
+    this.htSoftShowCaptureConfirm = false;
+    await this.processHtSoftImage();
+  },
+
+  htSoftRetakeCapturedImage() {
+    this._htSoftClearSelectedImage();
+    this.htSoftTriggerCameraCapture();
+  },
+
   // ─── PASTE LISTENER ─────────────────────────────────────────────────
 
   /**
@@ -135,8 +176,23 @@ window.posHtSoftImportMethods = {
     this.htSoftRawFile = file;
     this.htSoftImportError = '';
     this.htSoftMappingDone = false;
+    this.htSoftShowCaptureConfirm = false;
     // Dùng createObjectURL (synchronous) thay FileReader async để Alpine reactive trigger đúng
     this.htSoftImagePreview = URL.createObjectURL(file);
+  },
+
+  _htSoftClearSelectedImage() {
+    if (this.htSoftImagePreview && this.htSoftImagePreview.startsWith('blob:')) {
+      URL.revokeObjectURL(this.htSoftImagePreview);
+    }
+    this.htSoftRawFile = null;
+    this.htSoftImagePreview = null;
+    this.htSoftImportItems = [];
+    this.htSoftMapResult = [];
+    this.htSoftMappingDone = false;
+    this.htSoftImportError = '';
+    this.htSoftDiffWarning = '';
+    this.htSoftShowCaptureConfirm = false;
   },
 
   // ─── AI PROCESSING ──────────────────────────────────────────────────
@@ -550,6 +606,7 @@ window.posHtSoftImportMethods = {
     this.htSoftDiffWarning    = '';
     this.htSoftRawFile        = null;
     this.htSoftImagePreview   = null;
+    this.htSoftShowCaptureConfirm = false;
     this.htSoftMappingDone    = false;
     this.htSoftInvoiceImages   = [];
     this.htSoftInvoiceNo       = '';

@@ -194,7 +194,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 Hủy
             </button>
             <button onclick="exportDashboardProductsToExcel()"
-                class="flex-1 py-3 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600">
+                class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600">
                 Xuất Excel
             </button>
         </div>
