@@ -83,7 +83,7 @@ defined( 'ABSPATH' ) || exit;
         <li>
             <a href="<?php echo esc_url( home_url('pos-expiring') ); ?>" class="<?php if($slug == 'pos-expiring'){ echo esc_html('current-menu'); } ?>">
                 <i class="material-icons">schedule</i>
-                <span class="link_name"><?php esc_html_e( 'Sắp hết hạn', 'tmdpos' ); ?></span>
+                <span class="link_name"><?php esc_html_e( 'Theo dõi sản phẩm', 'tmdpos' ); ?></span>
             </a>
         </li>
         <li>

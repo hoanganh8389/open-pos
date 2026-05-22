@@ -1,18 +1,14 @@
 <?php
 
 /**
- * Template: POS Frontend - Sản phẩm sắp hết hạn
- * 
+ * Template: POS Frontend - Theo dõi sản phẩm
+ *
  * @package WooCommerce Point Of Sale
  * @since 1.0.2
  */
 
-// Exit if accessed directly
 defined('ABSPATH') || exit;
 
-global $wpdb, $current_user;
-
-// Kiểm tra đăng nhập
 if (!is_user_logged_in()) {
     wp_redirect(home_url('pos-login'));
     exit;
@@ -22,128 +18,248 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 ?>
 
-<?php tgs_pos_layout_header('POS Expiring', 'expiring'); ?>
+<?php tgs_pos_layout_header('Theo dõi sản phẩm', 'expiring'); ?>
 
 <style>
-    .tgs-expiring-pos-container {
-        padding: 20px;
-        max-width: 1400px;
+    .tgs-date-monitor {
+        max-width: 1520px;
         margin: 0 auto;
         min-height: calc(100vh - 80px);
     }
 
-    .tgs-expiring-pos-header {
-        /* background: #fff; */
-        /* padding: 20px; */
-        /* border-radius: 8px; */
-        margin-bottom: 20px;
-        /* box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); */
-    }
-
-    .tgs-expiring-pos-filters {
-        display: flex;
-        gap: 15px;
-        align-items: center;
-        flex-wrap: wrap;
-    }
-
-    .tgs-expiring-pos-filters select,
-    .tgs-expiring-pos-filters input {
-        padding: 8px 12px;
-        border: 1px solid #ddd;
-        border-radius: 4px;
-        font-size: 14px;
-    }
-
-    .tgs-expiring-pos-table {
-        background: #fff;
-        border-radius: 8px;
+    .tgs-date-monitor-hero {
+        background:
+            radial-gradient(circle at top left, rgba(255, 255, 255, 0.55), transparent 35%),
+            linear-gradient(135deg, #eefaf4 0%, #f9fcff 45%, #fff8ee 100%);
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 28px;
+        box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
         overflow: hidden;
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        position: relative;
     }
 
-    .tgs-expiring-pos-table table {
+    .tgs-date-monitor-hero::after {
+        content: '';
+        position: absolute;
+        inset: auto -40px -60px auto;
+        width: 220px;
+        height: 220px;
+        background: radial-gradient(circle, rgba(34, 197, 94, 0.18), transparent 65%);
+        pointer-events: none;
+    }
+
+    .tgs-section-card {
+        background: #fff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 26px;
+        box-shadow: 0 18px 44px rgba(15, 23, 42, 0.06);
+        overflow: hidden;
+    }
+
+    .tgs-table-wrap {
+        overflow-x: auto;
+    }
+
+    .tgs-monitor-table {
         width: 100%;
-        border-collapse: collapse;
+        min-width: 980px;
+        border-collapse: separate;
+        border-spacing: 0;
     }
 
-    .tgs-expiring-pos-table th {
-        background: #2271b1;
-        color: white;
-        padding: 12px;
+    .tgs-monitor-table th {
+        background: #eff8f2;
+        color: #31524a;
+        padding: 14px 16px;
         text-align: left;
-        font-weight: 600;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
     }
 
-    .tgs-expiring-pos-table td {
-        padding: 12px;
-        border-bottom: 1px solid #eee;
+    .tgs-monitor-table td {
+        padding: 18px 16px;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+        vertical-align: top;
     }
 
-    .tgs-expiring-pos-table tr:hover {
-        background: #f9f9f9;
+    .tgs-monitor-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .tgs-product-cell {
+        min-width: 280px;
+    }
+
+    .tgs-product-thumb {
+        width: 52px;
+        height: 52px;
+        border-radius: 16px;
+        object-fit: cover;
+        flex-shrink: 0;
+        background: #fff;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .tgs-product-meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 8px;
+    }
+
+    .tgs-meta-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: #f6f7f8;
+        color: #475569;
+        font-size: 12px;
+        line-height: 1.2;
+    }
+
+    .tgs-entry-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-width: 300px;
+    }
+
+    .tgs-entry-card {
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        background: #fafcfb;
+        border-radius: 16px;
+        padding: 10px 12px;
+    }
+
+    .tgs-entry-card strong {
+        color: #0f172a;
+    }
+
+    .tgs-entry-card small {
+        display: block;
+        color: #64748b;
+        margin-top: 4px;
+    }
+
+    .tgs-entry-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px 12px;
+        margin-top: 8px;
+    }
+
+    .tgs-entry-grid span {
+        font-size: 12px;
+        color: #475569;
     }
 
     .tgs-days-badge {
-        display: inline-block;
-        padding: 4px 8px;
-        border-radius: 4px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 6px 10px;
+        border-radius: 999px;
         font-size: 12px;
-        font-weight: bold;
+        font-weight: 700;
+        white-space: nowrap;
     }
 
     .tgs-days-critical {
-        background: #dc3545;
-        color: white;
+        background: #fee2e2;
+        color: #b91c1c;
     }
 
     .tgs-days-warning {
-        background: #ffc107;
-        color: #000;
+        background: #fef3c7;
+        color: #b45309;
     }
 
     .tgs-days-normal {
-        background: #28a745;
-        color: white;
+        background: #dcfce7;
+        color: #166534;
     }
 
-    .tgs-barcode {
-        font-weight: bold;
-        color: #2271b1;
+    .tgs-entry-details {
+        margin-top: 8px;
     }
 
-    .tgs-loading {
-        text-align: center;
-        padding: 40px;
-        color: #666;
-    }
-
-    .tgs-empty {
-        text-align: center;
-        padding: 60px;
-        color: #999;
-    }
-
-    .tgs-product-name {
-        font-weight: 600;
-        color: #1d2327;
-    }
-
-    .tgs-view-lots-btn {
-        padding: 6px 12px;
-        background: #2271b1;
-        color: white;
-        border: none;
-        border-radius: 4px;
+    .tgs-entry-details summary {
         cursor: pointer;
+        color: var(--pos-accent);
         font-size: 12px;
+        font-weight: 700;
+        list-style: none;
     }
 
-    .tgs-view-lots-btn:hover {
-        background: #135e96;
+    .tgs-entry-details summary::-webkit-details-marker {
+        display: none;
     }
 
-    /* Mobile Menu Overlay */
+    .tgs-detail-trigger {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 34px;
+        height: 34px;
+        border-radius: 10px;
+        border: 1px solid rgba(15, 23, 42, 0.15);
+        background: #ffffff;
+        color: #0f172a;
+        transition: all 0.2s ease;
+    }
+
+    .tgs-detail-trigger:hover {
+        border-color: var(--pos-accent);
+        color: var(--pos-accent);
+        background: #f8fafc;
+    }
+
+    .tgs-detail-modal {
+        position: fixed;
+        inset: 0;
+        display: none;
+        z-index: 80;
+    }
+
+    .tgs-detail-modal.active {
+        display: block;
+    }
+
+    .tgs-detail-modal-backdrop {
+        position: absolute;
+        inset: 0;
+        background: rgba(15, 23, 42, 0.45);
+    }
+
+    .tgs-detail-modal-card {
+        position: relative;
+        width: min(760px, calc(100% - 24px));
+        margin: 6vh auto;
+        border-radius: 22px;
+        border: 1px solid rgba(15, 23, 42, 0.15);
+        background: #fff;
+        box-shadow: 0 24px 56px rgba(15, 23, 42, 0.24);
+        overflow: hidden;
+    }
+
+    .tgs-detail-modal-list {
+        max-height: 58vh;
+        overflow-y: auto;
+    }
+
+    .tgs-section-tone-nontracking {
+        background: linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%);
+    }
+
+    .tgs-section-tone-tracking {
+        background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
+    }
+
     .mobile-menu-overlay {
         display: none;
         position: fixed;
@@ -156,7 +272,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         display: block;
     }
 
-    /* Mobile sidebar styles */
     @media (max-width: 1024px) {
         .sidebar-panel {
             position: fixed !important;
@@ -182,79 +297,122 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             display: none !important;
         }
     }
+
+    @media (max-width: 768px) {
+        .tgs-date-monitor-hero,
+        .tgs-section-card {
+            border-radius: 20px;
+        }
+
+        .tgs-entry-grid {
+            grid-template-columns: 1fr;
+        }
+    }
 </style>
 
-<!-- Mobile Menu Overlay -->
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
-<div class="tgs-expiring-pos-container p-3 sm:p-4 md:p-5 lg:p-6 min-h-screen">
-    <div class="tgs-expiring-pos-header">
-        <div class="flex items-center justify-between mb-4">
-            <div class="flex items-center gap-3">
-                <!-- Mobile Menu Toggle Button -->
-                <button id="mobile-menu-toggle"
-                    class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                    style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
-                <h1 class="text-xl font-bold pos-accent mb-0">Sản phẩm sắp hết hạn</h1>
+<div class="tgs-date-monitor p-3 sm:p-4 md:p-5 lg:p-6">
+    <section class="tgs-date-monitor-hero p-4 sm:p-5 md:p-6 lg:p-7 mb-5">
+        <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+            <div class="min-w-0">
+                <div class="flex items-center gap-3 mb-3">
+                    <button id="mobile-menu-toggle"
+                        class="w-10 h-10 bg-cyan-600 text-white rounded-xl flex items-center justify-center lg:hidden"
+                        style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                        </svg>
+                    </button>
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700 mb-1">Quản lý tồn kho tại shop</p>
+                        <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 mb-0">Theo dõi sản phẩm</h1>
+                    </div>
+                </div>
+                <p class="text-sm sm:text-base text-slate-600 mb-0 max-w-3xl">
+                    Danh sách này hiển thị toàn bộ sản phẩm đang còn hàng. Bấm vào kính lúp để xem rõ số lượng theo từng hạn dùng.
+                </p>
             </div>
-            <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay
-                về
-                POS</a>
-        </div>
 
-        <div class="tgs-expiring-pos-filters flex flex-col sm:flex-row flex-wrap gap-3 items-start sm:items-center">
-            <label class="flex flex-col sm:flex-row sm:items-center gap-2 w-full sm:w-auto">
-                <strong class="text-sm md:text-base whitespace-nowrap">Hiển thị sản phẩm hết hạn trong:</strong>
-                <select id="tgs-days-filter" class="border rounded-lg px-3 py-2 text-sm w-full sm:w-auto">
-                    <option value="7">7 ngày</option>
-                    <option value="15">15 ngày</option>
-                    <option value="30" selected>30 ngày</option>
-                    <option value="60">60 ngày</option>
-                    <option value="90">90 ngày</option>
-                </select>
-            </label>
-            <button type="button"
-                class="pos-accent-bg text-white rounded-lg px-4 py-3 text-sm font-medium hover:opacity-90 transition w-full sm:w-auto"
-                id="tgs-refresh-btn">Làm mới</button>
+            <div class="flex w-full xl:w-auto flex-col sm:flex-row gap-3 xl:items-start">
+                <label class="flex flex-col gap-2 min-w-[190px]">
+                    <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Bộ lọc HSD</span>
+                    <select id="tgs-hsd-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
+                        <option value="all" selected>Tất cả</option>
+                        <option value="has_hsd">Có HSD</option>
+                    </select>
+                </label>
+                <label class="flex flex-col gap-2 min-w-[190px]">
+                    <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Tình trạng theo dõi</span>
+                    <select id="tgs-tracking-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
+                        <option value="all" selected>Tất cả</option>
+                        <option value="tracking">Có theo dõi</option>
+                        <option value="non_tracking">Không theo dõi</option>
+                    </select>
+                </label>
+                <div class="flex flex-col gap-2 min-w-[170px]">
+                    <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Cập nhật dữ liệu</span>
+                    <button type="button" id="tgs-refresh-btn" class="rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--pos-accent);">
+                        Làm mới ngay
+                    </button>
+                </div>
+            </div>
         </div>
+        <div class="mt-4 text-xs sm:text-sm text-slate-500 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
+            <span id="tgs-total-count" class="font-semibold text-slate-700"></span>
+            <span id="tgs-last-updated">Chưa tải dữ liệu</span>
+        </div>
+    </section>
+
+    <div id="tgs-loading" class="tgs-section-card p-10 text-center text-slate-500" style="display: none;">
+        <p class="text-base font-medium mb-2">Đang tổng hợp dữ liệu sản phẩm...</p>
+        <p class="text-sm mb-0">Vui lòng chờ trong giây lát.</p>
     </div>
-    <span id="tgs-total-count" class="font-bold text-cyan-600 text-sm md:text-base sm:ml-auto"></span>
 
-    <div class="tgs-expiring-pos-table bg-white rounded-lg shadow overflow-hidden">
-        <div id="tgs-loading" class="tgs-loading p-8 md:p-10 text-center text-gray-500" style="display: none;">
-            <p class="text-sm md:text-base">Đang tải dữ liệu...</p>
-        </div>
-        <div id="tgs-empty" class="tgs-empty p-8 md:p-12 text-center text-gray-400" style="display: none;">
-            <p class="text-sm md:text-base">Không có sản phẩm phù hợp.</p>
-        </div>
-        <div id="tgs-table-container" class="overflow-x-auto" style="display: none;">
-            <table id="tgs-expiring-table" class="min-w-full text-xs sm:text-sm">
-                <thead class="bg-cyan-500 text-white">
-                    <tr>
-                        <th class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap">STT</th>
-                        <th class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap">Tên sản phẩm
-                        </th>
-                        <th
-                            class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap hidden sm:table-cell">
-                            Barcode nhà sản xuất</th>
-                        <th
-                            class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap hidden md:table-cell">
-                            Số lot</th>
-                        <th class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap">Hết hạn</th>
-                        <th class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap">Còn lại</th>
-                        <th class="px-2 py-2 md:px-3 md:py-3 text-left font-semibold whitespace-nowrap">Chi tiết</th>
-                    </tr>
-                </thead>
-                <tbody id="tgs-expiring-tbody" class="divide-y divide-gray-200">
-                    <!-- Dữ liệu sẽ được load bằng AJAX -->
-                </tbody>
-            </table>
+    <div id="tgs-empty" class="tgs-section-card p-10 text-center text-slate-400" style="display: none;">
+        <p class="text-base font-medium text-slate-600 mb-2">Không có sản phẩm phù hợp bộ lọc đang chọn.</p>
+        <p class="text-sm mb-0">Thử chuyển bộ lọc hoặc làm mới lại dữ liệu.</p>
+    </div>
+
+    <div id="tgs-sections" style="display: none;" class="space-y-5">
+        <section class="tgs-section-card">
+            <div class="px-4 sm:px-5 md:px-6 py-5 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+                <div>
+                    <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-1">Bảng theo dõi toàn bộ sản phẩm</h2>
+                    <p class="text-sm text-slate-600 mb-0">Gồm cả sản phẩm có theo dõi và không theo dõi. Bấm kính lúp để xem chi tiết theo hạn dùng.</p>
+                </div>
+                <div id="tgs-unified-meta" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div class="tgs-table-wrap">
+                <table class="tgs-monitor-table">
+                    <thead>
+                        <tr>
+                            <th>Sản phẩm</th>
+                            <th>Theo dõi</th>
+                            <th>Giá bán</th>
+                            <th>Tổng số lượng</th>
+                            <th>Hạn dùng</th>
+                            <th>Hạn gần nhất</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tgs-unified-body"></tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+
+    <div id="tgs-detail-modal" class="tgs-detail-modal" aria-hidden="true">
+        <div class="tgs-detail-modal-backdrop" id="tgs-detail-modal-backdrop"></div>
+        <div class="tgs-detail-modal-card">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-start justify-between gap-3">
+                <div>
+                    <p id="tgs-detail-modal-type" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 mb-1"></p>
+                    <h3 id="tgs-detail-modal-title" class="text-lg font-bold text-slate-900 mb-0"></h3>
+                </div>
+                <button type="button" id="tgs-detail-modal-close" class="rounded-lg px-3 py-2 text-sm border border-slate-200 hover:bg-slate-50">Đóng</button>
+            </div>
+            <div id="tgs-detail-modal-summary" class="px-5 py-3 bg-slate-50 text-sm text-slate-600"></div>
+            <div id="tgs-detail-modal-list" class="tgs-detail-modal-list p-5 space-y-2"></div>
         </div>
     </div>
 </div>
@@ -264,89 +422,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         var nonce = '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>';
         var ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
 
-        function loadExpiringProducts() {
-            var days = $('#tgs-days-filter').val();
-
-            $('#tgs-loading').show();
-            $('#tgs-empty').hide();
-            $('#tgs-table-container').hide();
-            $('#tgs-expiring-tbody').empty();
-
-            $.ajax({
-                url: ajaxUrl,
-                type: 'POST',
-                data: {
-                    action: 'tgs_pos_get_expiring_products',
-                    days: days,
-                    nonce: nonce
-                },
-                success: function(response) {
-                    $('#tgs-loading').hide();
-
-                    if (!response.success || !response.data || !response.data.products) {
-                        $('#tgs-empty').show();
-                        $('#tgs-total-count').text('0 sản phẩm');
-                        return;
-                    }
-
-                    var products = response.data.products;
-                    $('#tgs-total-count').text(products.length + ' sản phẩm');
-
-                    if (products.length === 0) {
-                        $('#tgs-empty').show();
-                        return;
-                    }
-
-                    $('#tgs-table-container').show();
-
-                    products.forEach(function(product, index) {
-                        var daysClass = 'tgs-days-normal';
-                        var daysText = product.min_days_remaining + ' ngày';
-
-                        if (product.min_days_remaining < 0) {
-                            daysClass = 'tgs-days-critical';
-                            daysText = 'Đã hết hạn (' + Math.abs(product.min_days_remaining) + ' ngày)';
-                        } else if (product.min_days_remaining <= 7) {
-                            daysClass = 'tgs-days-critical';
-                        } else if (product.min_days_remaining <= 15) {
-                            daysClass = 'tgs-days-warning';
-                        }
-
-                        // Tìm ngày hết hạn sớm nhất
-                        var earliestExp = product.lots[0].exp_date_formatted;
-                        var earliestDays = product.lots[0].days_remaining;
-                        product.lots.forEach(function(lot) {
-                            if (lot.days_remaining < earliestDays) {
-                                earliestExp = lot.exp_date_formatted;
-                                earliestDays = lot.days_remaining;
-                            }
-                        });
-
-                        var row = '<tr class="hover:bg-gray-50">';
-                        row += '<td class="px-2 py-2 md:px-3 md:py-3 whitespace-nowrap">' + (index + 1) + '</td>';
-                        row += '<td class="px-2 py-2 md:px-3 md:py-3"><span class="tgs-product-name font-semibold text-gray-800">' + escapeHtml(product.product_name) + '</span>';
-                        if (product.is_tracking) {
-                            row += ' <small class="text-gray-500 text-xs">(Theo dõi lô)</small>';
-                        }
-                        row += '</td>';
-                        row += '<td class="px-2 py-2 md:px-3 md:py-3 hidden sm:table-cell"><span class="tgs-barcode font-mono font-bold text-cyan-600">' + (product.barcode_main || '—') + '</span></td>';
-                        row += '<td class="px-2 py-2 md:px-3 md:py-3 hidden md:table-cell"><strong>' + product.total_lots + '</strong> lot</td>';
-                        row += '<td class="px-2 py-2 md:px-3 md:py-3 whitespace-nowrap">' + earliestExp + '</td>';
-                        row += '<td class="px-2 py-2 md:px-3 md:py-3"><span class="tgs-days-badge ' + daysClass + ' inline-block px-2 py-1 rounded text-xs font-bold whitespace-nowrap">' + daysText + '</span></td>';
-                        row += '<td class="px-2 py-2 md:px-3 md:py-3"><button type="button" class="tgs-view-lots-btn pos-accent-bg text-white px-2 py-1 md:px-3 md:py-1.5 rounded text-xs font-medium hover:opacity-90 transition" data-product-id="' + product.product_id + '" data-woo-id="' + (product.woo_product_id || '') + '">Xem</button></td>';
-                        row += '</tr>';
-
-                        $('#tgs-expiring-tbody').append(row);
-                    });
-                },
-                error: function() {
-                    $('#tgs-loading').hide();
-                    $('#tgs-empty').show();
-                    $('#tgs-empty').html('<p style="color: #dc3545;">❌ Lỗi khi tải dữ liệu. Vui lòng thử lại.</p>');
-                }
-            });
-        }
-
         function escapeHtml(text) {
             var map = {
                 '&': '&amp;',
@@ -355,32 +430,243 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                 '"': '&quot;',
                 "'": '&#039;'
             };
-            return text ? text.replace(/[&<>"']/g, function(m) {
+            return String(text || '').replace(/[&<>"']/g, function(m) {
                 return map[m];
-            }) : '';
+            });
         }
 
-        // Load dữ liệu khi trang load
-        loadExpiringProducts();
+        function formatNumber(value) {
+            return Number(value || 0).toLocaleString('vi-VN');
+        }
 
-        // Filter khi thay đổi
-        $('#tgs-days-filter').on('change', function() {
-            loadExpiringProducts();
-        });
+        function formatPrice(value) {
+            return Number(value || 0).toLocaleString('vi-VN') + ' đ';
+        }
 
-        // Refresh button
-        $('#tgs-refresh-btn').on('click', function() {
-            loadExpiringProducts();
-        });
+        function getDaysMeta(daysRemaining) {
+            if (daysRemaining === null || daysRemaining === undefined || isNaN(daysRemaining)) {
+                return {
+                    className: 'tgs-days-normal',
+                    text: 'Chưa có date'
+                };
+            }
 
-        // View lots detail
-        $(document).on('click', '.tgs-view-lots-btn', function() {
-            var $btn = $(this);
-            var productId = $btn.data('product-id');
-            var wooId = $btn.data('woo-id');
+            if (Number(daysRemaining) < 0) {
+                return {
+                    className: 'tgs-days-critical',
+                    text: 'Đã quá hạn ' + Math.abs(Number(daysRemaining)) + ' ngày'
+                };
+            }
 
-            // Tìm product trong data
-            var days = $('#tgs-days-filter').val();
+            if (Number(daysRemaining) <= 7) {
+                return {
+                    className: 'tgs-days-critical',
+                    text: 'Còn ' + daysRemaining + ' ngày'
+                };
+            }
+
+            if (Number(daysRemaining) <= 15) {
+                return {
+                    className: 'tgs-days-warning',
+                    text: 'Còn ' + daysRemaining + ' ngày'
+                };
+            }
+
+            return {
+                className: 'tgs-days-normal',
+                text: 'Còn ' + daysRemaining + ' ngày'
+            };
+        }
+
+        function renderMetaChip(label, value) {
+            return '<span class="tgs-meta-chip"><strong>' + escapeHtml(label) + ':</strong> ' + escapeHtml(value) + '</span>';
+        }
+
+        function renderProductCell(product) {
+            var meta = '';
+            if (product.sku) {
+                meta += renderMetaChip('SKU', product.sku);
+            }
+            if (product.barcode_main) {
+                meta += renderMetaChip('Mã NSX', product.barcode_main);
+            }
+
+            return '<div class="tgs-product-cell flex items-start gap-3">'
+                + '<img class="tgs-product-thumb" src="' + escapeHtml(product.image) + '" alt="' + escapeHtml(product.product_name) + '" onerror="this.onerror=null;this.src=\'' + '<?php echo esc_js(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>' + '\';">'
+                + '<div class="min-w-0">'
+                + '<p class="text-sm sm:text-base font-semibold text-slate-900 mb-1">' + escapeHtml(product.product_name) + '</p>'
+                + '<div class="tgs-product-meta">' + meta + '</div>'
+                + '</div>'
+                + '</div>';
+        }
+
+        function renderAlertCell(product) {
+            var daysMeta = getDaysMeta(product.min_days_remaining);
+            var nearestExpiry = product.earliest_exp_date_formatted || '—';
+            var showNearestExpiry = nearestExpiry && nearestExpiry !== 'Không HSD';
+            var nearestExpiryLine = showNearestExpiry
+                ? '<p class="text-xs text-slate-500 mb-0">HSD gần nhất: <strong class="text-slate-700">' + escapeHtml(nearestExpiry) + '</strong></p>'
+                : '';
+            return '<div class="space-y-2">'
+                + '<span class="tgs-days-badge ' + daysMeta.className + '">' + escapeHtml(daysMeta.text) + '</span>'
+                + nearestExpiryLine
+                + '</div>';
+        }
+
+        function renderTypeCell(product) {
+            var isTracking = !!product.is_tracking;
+            var badgeClass = isTracking
+                ? 'bg-blue-50 text-blue-700 border border-blue-200'
+                : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
+            return '<span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' + badgeClass + '">'
+                + (isTracking ? 'Có theo dõi' : 'Không theo dõi')
+                + '</span>';
+        }
+
+        function getProductAggregateQty(product) {
+            if (product.is_tracking) {
+                return Number(product.total_qty || product.total_entries || 0);
+            }
+            return Number(product.total_qty || 0);
+        }
+
+        function renderLotHsdSummaryCell(product, index) {
+            var aggregateQty = getProductAggregateQty(product);
+            return '<div class="flex items-center gap-3">'
+                + '<div>'
+                + '<p class="text-sm font-semibold text-slate-900 mb-0">' + formatNumber(aggregateQty) + ' sản phẩm</p>'
+                + '<p class="text-xs text-slate-500 mb-0">' + formatNumber((product.expiry_entries || []).length) + ' mốc HSD</p>'
+                + '</div>'
+                + '<button type="button" class="tgs-detail-trigger tgs-open-detail" data-index="' + index + '" title="Xem chi tiết hạn dùng">'
+                + '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">'
+                + '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z" />'
+                + '</svg>'
+                + '</button>'
+                + '</div>';
+        }
+
+        function renderUnifiedRows(items) {
+            if (!items.length) {
+                return '<tr><td colspan="6" class="text-center text-slate-400">Không có sản phẩm trong nhóm này.</td></tr>';
+            }
+
+            return items.map(function(product, index) {
+                var totalQty = getProductAggregateQty(product);
+                return '<tr>'
+                    + '<td>' + renderProductCell(product) + '</td>'
+                    + '<td>' + renderTypeCell(product) + '</td>'
+                    + '<td><p class="text-base font-semibold text-slate-900 mb-1">' + formatPrice(product.sale_price) + '</p><p class="text-xs text-slate-500 mb-0">Giá bán hiện tại</p></td>'
+                    + '<td><p class="text-base font-bold text-slate-900 mb-1">' + formatNumber(totalQty) + '</p><p class="text-xs text-slate-500 mb-0">Tổng hàng đang theo dõi</p></td>'
+                    + '<td>' + renderLotHsdSummaryCell(product, index) + '</td>'
+                    + '<td>' + renderAlertCell(product) + '</td>'
+                    + '</tr>';
+            }).join('');
+        }
+
+        function renderUnifiedMeta(target, summary, products) {
+            var totalQty = products.reduce(function(sum, item) {
+                return sum + getProductAggregateQty(item);
+            }, 0);
+            target.html(
+                renderMetaChip('Tổng SKU', formatNumber(summary.total_products || 0))
+                + renderMetaChip('Có theo dõi', formatNumber(summary.tracking_products || 0))
+                + renderMetaChip('Không theo dõi', formatNumber(summary.non_tracking_products || 0))
+                + renderMetaChip('Tổng hàng', formatNumber(totalQty))
+            );
+        }
+
+        function buildDetailRows(product) {
+            var bucket = {};
+            (product.expiry_entries || []).forEach(function(entry) {
+                var key = entry.exp_date || entry.exp_date_formatted || 'unknown';
+                if (!bucket[key]) {
+                    bucket[key] = {
+                        exp_date_formatted: entry.exp_date_formatted || '—',
+                        days_remaining: entry.days_remaining,
+                        quantity: 0
+                    };
+                }
+
+                var qty = Number(entry.quantity || 0);
+                if (!qty || qty < 0) {
+                    qty = product.is_tracking ? 1 : 0;
+                }
+                bucket[key].quantity += qty;
+            });
+
+            var rows = Object.keys(bucket).map(function(key) {
+                return bucket[key];
+            });
+
+            rows.sort(function(left, right) {
+                var leftDays = Number(left.days_remaining || 99999);
+                var rightDays = Number(right.days_remaining || 99999);
+                return leftDays - rightDays;
+            });
+
+            return rows;
+        }
+
+        function openDetailModal(product) {
+            var rows = buildDetailRows(product);
+            var totalQty = rows.reduce(function(sum, row) {
+                return sum + Number(row.quantity || 0);
+            }, 0);
+
+            $('#tgs-detail-modal-type').text(product.is_tracking ? 'Có theo dõi' : 'Không theo dõi');
+            $('#tgs-detail-modal-title').text(product.product_name || 'Chi tiết hạn dùng');
+            $('#tgs-detail-modal-summary').html(
+                '<strong>' + formatNumber(totalQty) + ' sản phẩm</strong>'
+                + ' trên <strong>' + formatNumber(rows.length) + ' mốc HSD</strong>'
+            );
+
+            if (!rows.length) {
+                $('#tgs-detail-modal-list').html('<p class="text-sm text-slate-400 mb-0">Không có dữ liệu chi tiết.</p>');
+            } else {
+                var html = rows.map(function(row) {
+                    var badge = getDaysMeta(row.days_remaining);
+                    var expDateLabel = row.exp_date_formatted || 'Không HSD';
+                    return '<div class="rounded-xl border border-slate-200 p-3">'
+                        + '<div class="flex items-start justify-between gap-3">'
+                        + '<div>'
+                        + '<p class="text-sm font-semibold text-slate-900 mb-1">Hạn dùng: ' + escapeHtml(expDateLabel) + '</p>'
+                        + '<p class="text-sm text-slate-600 mb-0">Số lượng: <strong class="text-slate-900">' + formatNumber(row.quantity) + '</strong></p>'
+                        + '</div>'
+                        + '<span class="tgs-days-badge ' + badge.className + '">' + escapeHtml(badge.text) + '</span>'
+                        + '</div>'
+                        + '</div>';
+                }).join('');
+
+                $('#tgs-detail-modal-list').html(html);
+            }
+
+            $('#tgs-detail-modal').addClass('active').attr('aria-hidden', 'false');
+        }
+
+        function closeDetailModal() {
+            $('#tgs-detail-modal').removeClass('active').attr('aria-hidden', 'true');
+        }
+
+        var unifiedProducts = [];
+
+        function setLastUpdated() {
+            var now = new Date();
+            $('#tgs-last-updated').text('Cập nhật lúc ' + now.toLocaleTimeString('vi-VN', {
+                hour: '2-digit',
+                minute: '2-digit'
+            }) + ' - ' + now.toLocaleDateString('vi-VN'));
+        }
+
+        function loadDateMonitor() {
+            var days = 0;
+            var hsdFilter = $('#tgs-hsd-filter').val();
+            var trackingFilter = $('#tgs-tracking-filter').val();
+
+            $('#tgs-loading').show();
+            $('#tgs-empty').hide().html('<p class="text-base font-medium text-slate-600 mb-2">Không có sản phẩm phù hợp bộ lọc đang chọn.</p><p class="text-sm mb-0">Thử chuyển bộ lọc hoặc làm mới lại dữ liệu.</p>');
+            $('#tgs-sections').hide();
+            $('#tgs-unified-body').empty();
+            unifiedProducts = [];
 
             $.ajax({
                 url: ajaxUrl,
@@ -388,80 +674,76 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                 data: {
                     action: 'tgs_pos_get_expiring_products',
                     days: days,
+                    hsd_filter: hsdFilter,
+                    tracking_filter: trackingFilter,
                     nonce: nonce
                 },
                 success: function(response) {
-                    if (!response.success || !response.data) return;
+                    $('#tgs-loading').hide();
 
-                    var product = response.data.products.find(function(p) {
-                        return p.product_id == productId;
-                    });
-
-                    if (!product) return;
-
-                    // Tạo modal hiển thị chi tiết lot
-                    var modalHtml = '<div id="tgs-lots-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 99999;">';
-                    modalHtml += '<div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 20px; border-radius: 8px; max-width: 800px; width: 90%; max-height: 80vh; overflow-y: auto;">';
-                    modalHtml += '<h2 class="text-lg" style="margin-top: 0;">Chi tiết Lô hàng: ' + escapeHtml(product.product_name) + '</h2>';
-                    modalHtml += '<p><strong>Tổng số lot:</strong> ' + product.total_lots + '</p>';
-                    modalHtml += '<table style="width: 100%; border-collapse: collapse; margin-top: 15px;">';
-                    modalHtml += '<thead><tr style="background: #f5f5f5;"><th style="padding: 8px; text-align: left;">Mã định danh</th><th style="padding: 8px; text-align: left;">Mã Lô</th><th style="padding: 8px; text-align: left;">HSD</th><th style="padding: 8px; text-align: left;">Còn lại</th></tr></thead>';
-                    modalHtml += '<tbody>';
-
-                    product.lots.forEach(function(lot) {
-                        var daysClass = '';
-                        var daysText = '';
-                        if (lot.days_remaining < 0) {
-                            daysClass = 'tgs-days-critical';
-                            daysText = 'Đã hết hạn (' + Math.abs(lot.days_remaining) + ' ngày)';
-                        } else if (lot.days_remaining <= 7) {
-                            daysClass = 'tgs-days-critical';
-                            daysText = lot.days_remaining + ' ngày';
-                        } else if (lot.days_remaining <= 15) {
-                            daysClass = 'tgs-days-warning';
-                            daysText = lot.days_remaining + ' ngày';
-                        } else {
-                            daysClass = 'tgs-days-normal';
-                            daysText = lot.days_remaining + ' ngày';
-                        }
-
-                        modalHtml += '<tr>';
-                        modalHtml += '<td style="padding: 8px; font-family: monospace; font-weight: bold; color: #2271b1;">' + (lot.barcode || '—') + '</td>';
-                        modalHtml += '<td style="padding: 8px;">' + (lot.lot_code || '—') + '</td>';
-                        modalHtml += '<td style="padding: 8px;">' + lot.exp_date_formatted + '</td>';
-                        modalHtml += '<td style="padding: 8px;"><span class="tgs-days-badge whitespace-nowrap ' + daysClass + '">' + daysText + '</span></td>';
-                        modalHtml += '</tr>';
-                    });
-
-                    modalHtml += '</tbody></table>';
-                    modalHtml += '<div style="margin-top: 20px; text-align: right;">';
-                    modalHtml += '<button type="button" class="button" id="tgs-close-modal">Đóng</button>';
-                    if (wooId) {
-                        modalHtml += '<a href="' + '<?php echo admin_url('post.php?post='); ?>' + wooId + '&action=edit" target="_blank" class="button button-primary" style="margin-left: 10px;">Sửa sản phẩm WooCommerce</a>';
+                    if (!response.success || !response.data || !response.data.summary) {
+                        $('#tgs-empty').show();
+                        $('#tgs-total-count').text('0 SKU phù hợp bộ lọc đang xem');
+                        return;
                     }
-                    modalHtml += '</div>';
-                    modalHtml += '</div></div>';
 
-                    $('body').append(modalHtml);
-                    $('#tgs-lots-modal').fadeIn(200);
+                    var data = response.data;
+                    var summary = data.summary || {};
+                    var nonTracking = Array.isArray(data.non_tracking_products) ? data.non_tracking_products : [];
+                    var tracking = Array.isArray(data.tracking_products) ? data.tracking_products : [];
+                    var products = Array.isArray(data.products) ? data.products : nonTracking.concat(tracking);
+                    var hsdLabel = (data.hsd_filter || hsdFilter) === 'has_hsd' ? 'Có HSD' : 'Tất cả HSD';
+                    var trackingLabel = 'Có theo dõi + Không theo dõi';
+                    if ((data.tracking_filter || trackingFilter) === 'tracking') {
+                        trackingLabel = 'Có theo dõi';
+                    } else if ((data.tracking_filter || trackingFilter) === 'non_tracking') {
+                        trackingLabel = 'Không theo dõi';
+                    }
 
-                    $('#tgs-close-modal').on('click', function() {
-                        $('#tgs-lots-modal').fadeOut(200, function() {
-                            $(this).remove();
-                        });
+                    unifiedProducts = products.sort(function(left, right) {
+                        return String(left.product_name || '').localeCompare(String(right.product_name || ''));
                     });
 
-                    $(document).on('keydown', function(e) {
-                        if (e.keyCode === 27) {
-                            $('#tgs-close-modal').click();
-                        }
-                    });
+                    $('#tgs-total-count').text(formatNumber(summary.total_products || 0) + ' SKU | ' + hsdLabel + ' | ' + trackingLabel);
+                    setLastUpdated();
+
+                    if (!unifiedProducts.length) {
+                        $('#tgs-empty').show();
+                        return;
+                    }
+
+                    renderUnifiedMeta($('#tgs-unified-meta'), summary, unifiedProducts);
+                    $('#tgs-unified-body').html(renderUnifiedRows(unifiedProducts));
+                    $('#tgs-sections').show();
+                },
+                error: function() {
+                    $('#tgs-loading').hide();
+                    $('#tgs-empty').show().html('<p class="text-base font-medium text-red-600 mb-2">Lỗi khi tải dữ liệu sản phẩm.</p><p class="text-sm text-slate-500 mb-0">Kiểm tra lại kết nối hoặc thử làm mới sau.</p>');
+                    $('#tgs-total-count').text('Không thể tải dữ liệu');
                 }
             });
+        }
+
+        loadDateMonitor();
+
+        $('#tgs-hsd-filter, #tgs-tracking-filter').on('change', loadDateMonitor);
+        $('#tgs-refresh-btn').on('click', loadDateMonitor);
+
+        $(document).on('click', '.tgs-open-detail', function() {
+            var index = Number($(this).data('index'));
+            if (!isNaN(index) && unifiedProducts[index]) {
+                openDetailModal(unifiedProducts[index]);
+            }
+        });
+
+        $('#tgs-detail-modal-close, #tgs-detail-modal-backdrop').on('click', closeDetailModal);
+        $(document).on('keydown', function(event) {
+            if (event.key === 'Escape') {
+                closeDetailModal();
+            }
         });
     });
 
-    // Mobile menu functions
     function toggleMobileMenu() {
         const sidebar = document.querySelector('.sidebar-panel');
         const overlay = document.getElementById('mobile-menu-overlay');
