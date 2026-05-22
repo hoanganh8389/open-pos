@@ -387,6 +387,10 @@ window.posPaymentMethods = {
       statZMainCount: 0,
       message: '',
       confirmStep: false,
+      sale_code: '',
+      sale_date: '',
+      customer: {},
+      _preview: null,
     };
 
     try {
@@ -410,18 +414,25 @@ window.posPaymentMethods = {
         ...it,
         excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
       });
+      const _gi = Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [];
+      const _mi = Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [];
+      const _u24 = Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [];
       this.viettelItemReview = {
         ...this.viettelItemReview,
         isLoading: false,
         hasUnder24Main: !!data.has_under24_main,
-        under24MainSkus: Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [],
-        giftItems: Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [],
-        mainItems: Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [],
+        under24MainSkus: _u24,
+        giftItems: _gi,
+        mainItems: _mi,
         allItems: Array.isArray(data.all_items) ? data.all_items : [],
-        activeTab: (Array.isArray(data.gift_items) && data.gift_items.length > 0) ? 'gift' : 'main',
+        activeTab: (_gi.length > 0) ? 'gift' : 'main',
         statZSkuCount: Number(data.stat_z_sku_count || 0),
         statDangerFlaggedCount: Number(data.stat_danger_flagged_count || 0),
         statZMainCount: Number(data.stat_z_main_count || 0),
+        sale_code: String(data.sale_code || ''),
+        sale_date: String(data.sale_date || ''),
+        customer: data.customer || {},
+        _preview: window.tgsCalcInvoicePreview ? window.tgsCalcInvoicePreview(_gi, _mi, _u24) : null,
       };
     } catch (error) {
       this.viettelItemReview = {
