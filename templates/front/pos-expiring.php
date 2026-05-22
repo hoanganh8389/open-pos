@@ -390,8 +390,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                             <th>Sản phẩm</th>
                             <th>Theo dõi</th>
                             <th>Giá bán</th>
-                            <th>Tổng số lượng</th>
-                            <th>Hạn dùng</th>
+                            <th>Số lượng</th>
                             <th>Hạn gần nhất</th>
                         </tr>
                     </thead>
@@ -534,7 +533,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             var aggregateQty = getProductAggregateQty(product);
             return '<div class="flex items-center gap-3">'
                 + '<div>'
-                + '<p class="text-sm font-semibold text-slate-900 mb-0">' + formatNumber(aggregateQty) + ' sản phẩm</p>'
+                + '<p class="text-sm font-semibold text-slate-900 mb-1">' + formatNumber(aggregateQty) + ' sản phẩm</p>'
                 + '<p class="text-xs text-slate-500 mb-0">' + formatNumber((product.expiry_entries || []).length) + ' mốc HSD</p>'
                 + '</div>'
                 + '<button type="button" class="tgs-detail-trigger tgs-open-detail" data-index="' + index + '" title="Xem chi tiết hạn dùng">'
@@ -547,16 +546,14 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         function renderUnifiedRows(items) {
             if (!items.length) {
-                return '<tr><td colspan="6" class="text-center text-slate-400">Không có sản phẩm trong nhóm này.</td></tr>';
+                return '<tr><td colspan="5" class="text-center text-slate-400">Không có sản phẩm trong nhóm này.</td></tr>';
             }
 
             return items.map(function(product, index) {
-                var totalQty = getProductAggregateQty(product);
                 return '<tr>'
                     + '<td>' + renderProductCell(product) + '</td>'
                     + '<td>' + renderTypeCell(product) + '</td>'
-                    + '<td><p class="text-base font-semibold text-slate-900 mb-1">' + formatPrice(product.sale_price) + '</p><p class="text-xs text-slate-500 mb-0">Giá bán hiện tại</p></td>'
-                    + '<td><p class="text-base font-bold text-slate-900 mb-1">' + formatNumber(totalQty) + '</p><p class="text-xs text-slate-500 mb-0">Tổng hàng đang theo dõi</p></td>'
+                    + '<td><p class="text-sm font-semibold text-slate-900 mb-1">' + formatPrice(product.sale_price) + '</p><p class="text-xs text-slate-500 mb-0">Giá bán hiện tại</p></td>'
                     + '<td>' + renderLotHsdSummaryCell(product, index) + '</td>'
                     + '<td>' + renderAlertCell(product) + '</td>'
                     + '</tr>';
