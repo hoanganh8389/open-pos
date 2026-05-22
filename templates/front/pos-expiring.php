@@ -313,8 +313,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <div class="tgs-date-monitor p-3 sm:p-4 md:p-5 lg:p-6">
+    <div class="mb-4" id="tgs-unified-meta"></div>
+
     <section class="tgs-date-monitor-hero p-4 sm:p-5 md:p-6 lg:p-7 mb-5">
-        <div class="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+        <div class="flex flex-col gap-5">
             <div class="min-w-0">
                 <div class="flex items-center gap-3 mb-3">
                     <button id="mobile-menu-toggle"
@@ -330,33 +332,11 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     </div>
                 </div>
                 <p class="text-sm sm:text-base text-slate-600 mb-0 max-w-3xl">
-                    Danh sách này hiển thị toàn bộ sản phẩm đang còn hàng. Bấm vào kính lúp để xem rõ số lượng theo từng hạn dùng.
+                    Danh sách này hiển thị toàn bộ sản phẩm đang còn hàng.
                 </p>
             </div>
 
-            <div class="flex w-full xl:w-auto flex-col sm:flex-row gap-3 xl:items-start">
-                <label class="flex flex-col gap-2 min-w-[190px]">
-                    <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Bộ lọc HSD</span>
-                    <select id="tgs-hsd-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
-                        <option value="all" selected>Tất cả</option>
-                        <option value="has_hsd">Có HSD</option>
-                    </select>
-                </label>
-                <label class="flex flex-col gap-2 min-w-[190px]">
-                    <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Tình trạng theo dõi</span>
-                    <select id="tgs-tracking-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
-                        <option value="all" selected>Tất cả</option>
-                        <option value="tracking">Có theo dõi</option>
-                        <option value="non_tracking">Không theo dõi</option>
-                    </select>
-                </label>
-                <div class="flex flex-col gap-2 min-w-[170px]">
-                    <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Cập nhật dữ liệu</span>
-                    <button type="button" id="tgs-refresh-btn" class="rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--pos-accent);">
-                        Làm mới ngay
-                    </button>
-                </div>
-            </div>
+
         </div>
         <div class="mt-4 text-xs sm:text-sm text-slate-500 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
             <span id="tgs-total-count" class="font-semibold text-slate-700"></span>
@@ -379,9 +359,46 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             <div class="px-4 sm:px-5 md:px-6 py-5 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
                 <div>
                     <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-1">Bảng theo dõi toàn bộ sản phẩm</h2>
-                    <p class="text-sm text-slate-600 mb-0">Gồm cả sản phẩm có theo dõi và không theo dõi. Bấm kính lúp để xem chi tiết theo hạn dùng.</p>
+                    <p class="text-sm text-slate-600 mb-0">Bấm kính lúp để xem chi tiết theo hạn dùng.</p>
                 </div>
-                <div id="tgs-unified-meta" class="flex flex-wrap gap-2"></div>
+            </div>
+            <div class="px-4 sm:px-5 md:px-6 py-5 flex w-full flex-col xl:flex-row xl:items-end gap-3">
+                <div class="w-full xl:flex-1 min-w-0">
+                    <label for="tgs-search-input" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 block mb-2">Tìm sản phẩm</label>
+                    <div class="flex w-full items-center gap-2">
+                        <input
+                            id="tgs-search-input"
+                            type="text"
+                            placeholder="Nhập tên sản phẩm hoặc SKU"
+                            class="flex-1 min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
+                        <button type="button" id="tgs-search-btn" class="shrink-0 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--pos-accent);">
+                            Tìm kiếm
+                        </button>
+                    </div>
+                </div>
+                <div class="flex w-full xl:w-auto flex-col sm:flex-row gap-3 xl:items-end">
+                    <label class="flex flex-col gap-2 w-full sm:w-auto min-w-[190px]">
+                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Bộ lọc HSD</span>
+                        <select id="tgs-hsd-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
+                            <option value="all" selected>Tất cả</option>
+                            <option value="has_hsd">Có HSD</option>
+                        </select>
+                    </label>
+                    <label class="flex flex-col gap-2 w-full sm:w-auto min-w-[190px]">
+                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Tình trạng theo dõi</span>
+                        <select id="tgs-tracking-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
+                            <option value="all" selected>Tất cả</option>
+                            <option value="tracking">Có theo dõi</option>
+                            <option value="non_tracking">Không theo dõi</option>
+                        </select>
+                    </label>
+                    <div class="flex flex-col gap-2 w-full sm:w-auto min-w-[170px]">
+                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Cập nhật dữ liệu</span>
+                        <button type="button" id="tgs-refresh-btn" class="rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--pos-accent);">
+                            Làm mới ngay
+                        </button>
+                    </div>
+                </div>
             </div>
             <div class="tgs-table-wrap">
                 <table class="tgs-monitor-table">
@@ -646,6 +663,33 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         var unifiedProducts = [];
 
+        function normalizeSearchText(value) {
+            return String(value || '').toLowerCase().trim();
+        }
+
+        function getVisibleProducts() {
+            var query = normalizeSearchText($('#tgs-search-input').val());
+            if (!query) {
+                return unifiedProducts;
+            }
+
+            return unifiedProducts.filter(function(product) {
+                var name = normalizeSearchText(product.product_name || '');
+                var sku = normalizeSearchText(product.sku || '');
+                return name.indexOf(query) !== -1 || sku.indexOf(query) !== -1;
+            });
+        }
+
+        function renderVisibleProducts() {
+            var visibleProducts = getVisibleProducts();
+            $('#tgs-unified-body').html(renderUnifiedRows(visibleProducts));
+            renderUnifiedMeta($('#tgs-unified-meta'), {
+                total_products: visibleProducts.length,
+                tracking_products: visibleProducts.filter(function(item) { return !!item.is_tracking; }).length,
+                non_tracking_products: visibleProducts.filter(function(item) { return !item.is_tracking; }).length
+            }, visibleProducts);
+        }
+
         function setLastUpdated() {
             var now = new Date();
             $('#tgs-last-updated').text('Cập nhật lúc ' + now.toLocaleTimeString('vi-VN', {
@@ -709,8 +753,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                         return;
                     }
 
-                    renderUnifiedMeta($('#tgs-unified-meta'), summary, unifiedProducts);
-                    $('#tgs-unified-body').html(renderUnifiedRows(unifiedProducts));
+                    renderVisibleProducts();
                     $('#tgs-sections').show();
                 },
                 error: function() {
@@ -725,6 +768,16 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         $('#tgs-hsd-filter, #tgs-tracking-filter').on('change', loadDateMonitor);
         $('#tgs-refresh-btn').on('click', loadDateMonitor);
+        $('#tgs-search-btn').on('click', renderVisibleProducts);
+        $('#tgs-search-input').on('keydown', function(event) {
+            if (event.key === 'Enter') {
+                event.preventDefault();
+                renderVisibleProducts();
+            }
+        });
+        $('#tgs-search-input').on('input', function() {
+            renderVisibleProducts();
+        });
 
         $(document).on('click', '.tgs-open-detail', function() {
             var index = Number($(this).data('index'));
