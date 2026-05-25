@@ -3983,7 +3983,7 @@ if (
         <!-- Backdrop -->
         <div class="absolute inset-0 bg-black bg-opacity-50" @click="closeHtSoftImportModal()"></div>
         <!-- Modal Panel -->
-        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl mx-4 max-h-screen overflow-y-auto">
+        <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-[95vw] mx-4 max-h-screen overflow-y-auto">
             <!-- Header -->
             <div class="flex items-center justify-between p-4 border-b border-gray-200 bg-orange-50 rounded-t-2xl">
                 <div class="flex items-center gap-3">
@@ -4113,8 +4113,13 @@ if (
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Mã HTSoft</th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Mã nội bộ</th>
                                     <th class="px-2 py-1.5 text-left border border-orange-200">Tên sản phẩm</th>
-                                    <th class="px-2 py-1.5 text-right border border-orange-200">SL</th>
-                                    <th class="px-2 py-1.5 text-right border border-orange-200">Đơn giá</th>
+                                    <th class="px-2 py-1.5 text-center border border-orange-200 bg-indigo-100 text-indigo-800">ĐVT ảnh</th>
+                                    <th class="px-2 py-1.5 text-center border border-orange-200 bg-indigo-100 text-indigo-800">Tỷ lệ</th>
+                                    <th class="px-2 py-1.5 text-center border border-orange-200 bg-indigo-100 text-indigo-800">ĐVT cuối</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">SL ảnh</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200 bg-blue-100 text-blue-800">SL thực</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200">Đ.giá ảnh</th>
+                                    <th class="px-2 py-1.5 text-right border border-orange-200 bg-blue-100 text-blue-800">Đ.giá cuối</th>
                                     <th class="px-2 py-1.5 text-right border border-orange-200">Giá web</th>
                                     <th class="px-2 py-1.5 text-right border border-orange-200">CK%</th>
                                     <th class="px-2 py-1.5 text-center border border-orange-200">Trạng thái</th>
@@ -4139,26 +4144,57 @@ if (
                                         </td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono" :class="item.found ? 'text-green-700 font-semibold' : 'text-red-500'" x-text="item.found ? item.mapped_sku : '—'"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-gray-800" x-text="item.found ? item.product_name : item.name || '—'"></td>
-                                        <!-- SL (editable nếu found) -->
+                                        <!-- ĐVT ảnh: select từ config nếu có, txt nếu không -->
+                                        <td class="px-1.5 py-1 border border-gray-200 text-center bg-indigo-50">
+                                            <template x-if="item.found && item.img_unit_configs && item.img_unit_configs.length > 0">
+                                                <select @change="htSoftChangeImgUnit(idx, $event.target.value)"
+                                                        class="w-16 border border-indigo-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-indigo-400 focus:outline-none bg-white">
+                                                    <template x-for="cfg in item.img_unit_configs" :key="cfg.unit">
+                                                        <option :value="cfg.unit" :selected="cfg.unit === item.img_unit" x-text="cfg.unit"></option>
+                                                    </template>
+                                                </select>
+                                            </template>
+                                            <template x-if="!item.found || !item.img_unit_configs || item.img_unit_configs.length === 0">
+                                                <span class="text-gray-500" x-text="item.img_unit || item.unit || '—'"></span>
+                                            </template>
+                                        </td>
+                                        <!-- Tỷ lệ (auto, disabled) -->
+                                        <td class="px-1.5 py-1 border border-gray-200 text-center text-indigo-700 font-semibold bg-indigo-50">
+                                            <span x-text="item.found ? (item.img_unit_ratio ?? 1) : '—'"></span>
+                                        </td>
+                                        <!-- ĐVT cuối (đơn vị nhỏ nhất, disabled) -->
+                                        <td class="px-1.5 py-1 border border-gray-200 text-center text-indigo-700 bg-indigo-50">
+                                            <span x-text="item.found ? (item.img_base_unit || item.unit || '—') : '—'"></span>
+                                        </td>
+                                        <!-- SL ảnh (editable, cập nhật SL thực) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right">
                                             <input x-show="item.found" type="number" :value="item.display_qty" min="1" step="1"
-                                                @change="item.display_qty = parseFloat($event.target.value) || item.display_qty"
+                                                @change="htSoftUpdateImgQty(idx, $event.target.value)"
                                                 class="w-12 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
                                             <span x-show="!item.found" x-text="item.display_qty"></span>
                                         </td>
-                                        <!-- Đơn giá (editable nếu found) -->
+                                        <!-- SL thực (auto = SL ảnh × Tỷ lệ, disabled) -->
+                                        <td class="px-2 py-1 border border-gray-200 text-right font-semibold text-blue-700 bg-blue-50">
+                                            <span x-text="item.found ? (item.img_actual_qty ?? item.display_qty ?? '—') : '—'"></span>
+                                        </td>
+                                        <!-- Đ.giá ảnh (editable, cập nhật Đ.giá cuối) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right">
                                             <input x-show="item.found" type="number" :value="item.display_unit_price_vat" min="0" step="500"
-                                                @change="item.display_unit_price_vat = parseFloat($event.target.value) || 0"
+                                                @change="htSoftUpdateImgPrice(idx, $event.target.value)"
                                                 class="w-20 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
                                             <span x-show="!item.found" x-text="item.display_unit_price_vat ? item.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></span>
+                                        </td>
+                                        <!-- Đ.giá cuối (= Đ.giá ảnh / Tỷ lệ, auto, disabled) -->
+                                        <td class="px-2 py-1 border border-gray-200 text-right font-semibold text-blue-700 bg-blue-50">
+                                            <span x-show="item.found" x-text="item.img_actual_price != null ? Number(item.img_actual_price).toLocaleString('vi-VN') : '—'"></span>
+                                            <span x-show="!item.found">—</span>
                                         </td>
                                         <!-- Giá web (từ DB, cảnh báo nếu lệch) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right whitespace-nowrap">
                                             <span x-show="item.found && item.db_price_after_tax != null"
-                                                :class="item.display_unit_price_vat !== item.db_price_after_tax ? 'text-white bg-red-500 font-bold rounded px-1' : 'text-green-700'"
+                                                :class="(item.img_actual_price ?? item.display_unit_price_vat) !== item.db_price_after_tax ? 'text-white bg-red-500 font-bold rounded px-1' : 'text-green-700'"
                                                 x-text="item.db_price_after_tax ? Number(item.db_price_after_tax).toLocaleString('vi-VN') : ''"></span>
-                                            <span x-show="item.found && item.db_price_after_tax != null && item.display_unit_price_vat !== item.db_price_after_tax" class="text-[10px] text-red-600 font-bold ml-0.5">⚠️</span>
+                                            <span x-show="item.found && item.db_price_after_tax != null && (item.img_actual_price ?? item.display_unit_price_vat) !== item.db_price_after_tax" class="text-[10px] text-red-600 font-bold ml-0.5">⚠️</span>
                                             <span x-show="!item.found || item.db_price_after_tax == null" class="text-gray-400">—</span>
                                         </td>
                                         <!-- CK% (editable nếu found) -->
@@ -4215,13 +4251,19 @@ if (
                                 <tr class="bg-cyan-50 font-semibold text-cyan-800">
                                     <td class="px-1.5 py-1.5 border border-cyan-200"></td>
                                     <td class="px-1.5 py-1.5 border border-cyan-200"></td>
-                                    <td class="px-2 py-1.5 border border-cyan-200" colspan="3">Tổng các dòng đã chọn (Đơn giá x SL)</td>
+                                    <td class="px-2 py-1.5 border border-cyan-200" colspan="3">Tổng các dòng đã chọn</td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 bg-indigo-50"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 bg-indigo-50"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 bg-indigo-50"></td>
                                     <td class="px-2 py-1.5 border border-cyan-200 text-right"
                                         x-text="(htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + (parseFloat(r.display_qty) || 0), 0)"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 text-right bg-blue-50 text-blue-800"
+                                        x-text="(htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + (parseFloat(r.img_actual_qty ?? r.display_qty) || 0), 0)"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 text-right bg-blue-50 text-blue-800"
+                                        x-text="Number((htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + ((parseFloat(r.img_actual_price ?? r.display_unit_price_vat) || 0) * (parseFloat(r.img_actual_qty ?? r.display_qty) || 0)), 0)).toLocaleString('vi-VN')"></td>
                                     <td class="px-2 py-1.5 border border-cyan-200 text-right"
-                                        x-text="Number((htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + ((parseFloat(r.display_unit_price_vat) || 0) * (parseFloat(r.display_qty) || 0)), 0)).toLocaleString('vi-VN')"></td>
-                                    <td class="px-2 py-1.5 border border-cyan-200 text-right"
-                                        x-text="Number((htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + ((parseFloat(r.db_price_after_tax) || 0) * (parseFloat(r.display_qty) || 0)), 0)).toLocaleString('vi-VN')"></td>
+                                        x-text="Number((htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + ((parseFloat(r.db_price_after_tax) || 0) * (parseFloat(r.img_actual_qty ?? r.display_qty) || 0)), 0)).toLocaleString('vi-VN')"></td>
                                     <td class="px-2 py-1.5 border border-cyan-200"></td>
                                     <td class="px-2 py-1.5 border border-cyan-200"></td>
                                 </tr>

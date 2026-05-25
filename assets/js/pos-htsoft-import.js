@@ -394,6 +394,21 @@ window.posHtSoftImportMethods = {
         };
       });
 
+      // Fetch cấu hình quy đổi ĐVT cho các SKU đã map được
+      const scanMode  = this.htSoftScanMode || 'htsoft';
+      const foundSkus = [...new Set(
+        this.htSoftMapResult
+          .filter(r => r.found && r.mapped_sku)
+          .map(r => r.mapped_sku)
+      )];
+      const converterConfigs = await this._htSoftFetchConverterConfigs(foundSkus);
+      this.htSoftMapResult.forEach(item => {
+        const skuCfgs = (item.found && item.mapped_sku)
+          ? (converterConfigs[item.mapped_sku] || [])
+          : [];
+        this._htSoftApplyConverterConfig(item, skuCfgs, scanMode);
+      });
+
       this.htSoftMappingDone = true;
       this.rebuildHtSoftWarnings();
 
@@ -404,7 +419,141 @@ window.posHtSoftImportMethods = {
     }
   },
 
-    rebuildHtSoftWarnings() {
+  // ─── UNIT CONVERSION ────────────────────────────────────────────────
+
+  /**
+   * Gọi AJAX lấy cấu hình quy đổi đơn vị từ wp_global_htsoft_stock_convert.
+   * @param  {string[]} mappedSkus  — mảng mapped_sku (mã nội bộ)
+   * @returns {Promise<Object>}     — { [sku]: [{unit, ratio, unit_price}] }
+   */
+  async _htSoftFetchConverterConfigs(mappedSkus) {
+    if (!Array.isArray(mappedSkus) || mappedSkus.length === 0) return {};
+    const formData = new FormData();
+    formData.append('action', 'tgs_pos_get_converter_configs');
+    formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
+    formData.append('skus', JSON.stringify(mappedSkus));
+    try {
+      const resp = await fetch(window.posTailwindConfig?.ajaxUrl, {
+        method: 'POST',
+        body: formData,
+        credentials: 'same-origin',
+      });
+      const rawText  = await resp.text();
+      const jsonStart = rawText.indexOf('{');
+      if (jsonStart < 0) return {};
+      const json = JSON.parse(rawText.slice(jsonStart));
+      return json.success ? (json.data?.configs || {}) : {};
+    } catch (e) {
+      return {};
+    }
+  },
+
+  /**
+   * Áp dụng cấu hình quy đổi đơn vị lên 1 item trong htSoftMapResult.
+   * Điền: img_unit, img_unit_ratio, img_base_unit, img_unit_configs,
+   *        img_actual_qty, img_actual_price.
+   *
+   * @param {Object} item        — item (mutable) trong htSoftMapResult
+   * @param {Array}  unitConfigs — [{unit, ratio, unit_price}] sorted ratio ASC
+   * @param {string} scanMode    — 'htsoft' | 'invoice'
+   */
+  _htSoftApplyConverterConfig(item, unitConfigs, scanMode) {
+    const configs = Array.isArray(unitConfigs) ? unitConfigs : [];
+    item.img_unit_configs = configs;
+
+    // Đơn vị nhỏ nhất = config có ratio = 1
+    const baseConfig = configs.find(c => c.ratio === 1) || configs[0] || null;
+    item.img_base_unit = baseConfig ? baseConfig.unit : (item.unit || '');
+
+    const aiUnit  = (item.unit || '').trim();
+    const aiPrice = parseFloat(item.display_unit_price_vat) || 0;
+    let matchedCfg = null;
+
+    if (configs.length > 0) {
+      // HTSoft mode: ưu tiên khớp theo tên ĐVT từ AI
+      if (scanMode === 'htsoft' && aiUnit) {
+        matchedCfg = configs.find(c =>
+          c.unit.trim().toLowerCase() === aiUnit.toLowerCase()
+        );
+      }
+      // Nếu không tìm được theo tên → guess từ đơn giá (cả 2 mode)
+      if (!matchedCfg && aiPrice > 0) {
+        let minDiff = Infinity;
+        for (const c of configs) {
+          if (c.unit_price == null) continue;
+          const diff = Math.abs(c.unit_price - aiPrice);
+          if (diff < minDiff) { minDiff = diff; matchedCfg = c; }
+        }
+      }
+      // Cuối cùng: lấy config đầu tiên nếu vẫn chưa có
+      if (!matchedCfg) matchedCfg = configs[0];
+    }
+
+    if (matchedCfg) {
+      item.img_unit       = matchedCfg.unit;
+      item.img_unit_ratio = matchedCfg.ratio;
+    } else {
+      // Không có config nào → ratio = 1, không quy đổi
+      item.img_unit       = aiUnit;
+      item.img_unit_ratio = 1;
+    }
+
+    const rawQty   = parseFloat(item.display_qty)            || 1;
+    const rawPrice = parseFloat(item.display_unit_price_vat) || 0;
+    item.img_actual_qty   = Math.round(rawQty * item.img_unit_ratio);
+    item.img_actual_price = item.img_unit_ratio > 0
+      ? Math.round(rawPrice / item.img_unit_ratio)
+      : rawPrice;
+  },
+
+  /**
+   * Gọi khi người dùng thay đổi select ĐVT ảnh.
+   * Tự cập nhật ratio → SL thực, Đ.giá cuối.
+   * @param {number} idx     — index trong htSoftMapResult
+   * @param {string} newUnit — unit mới
+   */
+  htSoftChangeImgUnit(idx, newUnit) {
+    const item = this.htSoftMapResult[idx];
+    if (!item) return;
+    const matched  = (item.img_unit_configs || []).find(c => c.unit === newUnit);
+    const newRatio = matched ? matched.ratio : 1;
+    item.img_unit       = newUnit;
+    item.img_unit_ratio = newRatio;
+    const rawQty   = parseFloat(item.display_qty)            || 1;
+    const rawPrice = parseFloat(item.display_unit_price_vat) || 0;
+    item.img_actual_qty   = Math.round(rawQty * newRatio);
+    item.img_actual_price = newRatio > 0 ? Math.round(rawPrice / newRatio) : rawPrice;
+  },
+
+  /**
+   * Gọi khi người dùng sửa SL ảnh. Cập nhật SL thực.
+   * @param {number} idx    — index trong htSoftMapResult
+   * @param {number|string} newQty
+   */
+  htSoftUpdateImgQty(idx, newQty) {
+    const item = this.htSoftMapResult[idx];
+    if (!item) return;
+    const qty   = parseFloat(newQty) || 1;
+    const ratio = item.img_unit_ratio ?? 1;
+    item.display_qty    = qty;
+    item.img_actual_qty = Math.round(qty * ratio);
+  },
+
+  /**
+   * Gọi khi người dùng sửa Đ.giá ảnh. Cập nhật Đ.giá cuối.
+   * @param {number} idx        — index trong htSoftMapResult
+   * @param {number|string} newPrice — giá mới (VAT, theo ĐVT ảnh)
+   */
+  htSoftUpdateImgPrice(idx, newPrice) {
+    const item = this.htSoftMapResult[idx];
+    if (!item) return;
+    const price = parseFloat(newPrice) || 0;
+    const ratio = item.img_unit_ratio ?? 1;
+    item.display_unit_price_vat = price;
+    item.img_actual_price = ratio > 0 ? Math.round(price / ratio) : price;
+  },
+
+  rebuildHtSoftWarnings() {
       const warnings = [];
       const notFound = this.htSoftMapResult.filter((r) => !r.found && !r.ambiguous);
       const stripped = this.htSoftMapResult.filter((r) => r.found && r.suffix_stripped);
@@ -557,10 +706,14 @@ window.posHtSoftImportMethods = {
     for (const item of this.htSoftMapResult) {
       if (!item.found || !item.selected) continue;
 
-      // Giữ SL theo hóa đơn cho cả hàng tracking để tổng tiền hiển thị đúng ngay sau khi fill.
-      // Việc bắt buộc quét/chọn lot vẫn kiểm soát bằng _needs_lot_selection.
       const isTracking = item.is_tracking ? true : false;
-      const qty = Math.max(1, item.display_qty || 1);
+      // Dùng SL thực (sau quy đổi ĐVT) nếu đã tính, fallback về display_qty
+      const qty = Math.max(1, item.img_actual_qty ?? item.display_qty ?? 1);
+      // Dùng Đ.giá cuối (giá đơn vị nhỏ nhất sau quy đổi) nếu đã tính
+      const actualPriceVat      = item.img_actual_price ?? item.display_unit_price_vat;
+      const actualPriceBeforeTax = Math.round(actualPriceVat / 1.08);
+      // Đơn vị cuối cùng (đơn vị nhỏ nhất)
+      const finalUnit = item.img_base_unit || item.unit || '';
 
       const cartKey = `htsoft_${item.product_id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
@@ -571,19 +724,19 @@ window.posHtSoftImportMethods = {
         image:           item.thumbnail || '',
         name:            item.product_name,
         sku:             item.mapped_sku,
-        unit:            item.unit || '',
-        // Giá hiển thị gần tên SP = giá sau thuế từ DB (local_product_price_after_tax)
-        price:           item.display_unit_price_vat,
-        // Giá trên phiếu (HTSoft/hoá đơn in) — dùng cho Đ.giá input
-        htsoft_invoice_price: item.display_unit_price_vat,
-        // Giá sau thuế từ DB website — để so sánh
+        unit:            finalUnit,
+        // Giá hiển thị = giá sau thuế (đơn vị nhỏ nhất)
+        price:           actualPriceVat,
+        // Giá trên phiếu — dùng cho Đ.giá input
+        htsoft_invoice_price: actualPriceVat,
+        // Giá sau thuế từ DB website — để so sánh (đơn vị nhỏ nhất)
         db_price_after_tax:   item.db_price_after_tax != null ? item.db_price_after_tax : null,
-        // Cờ cảnh báo: giá trên phiếu ≠ giá DB
-        htsoft_price_differs: item.db_price_after_tax != null && item.display_unit_price_vat !== item.db_price_after_tax,
-        // Giá lưu DB (trước thuế)
-        priceBeforeTax:  item.db_price,
+        // Cờ cảnh báo: Đ.giá cuối (đã quy đổi) ≠ giá DB (cùng đơn vị nhỏ nhất)
+        htsoft_price_differs: item.db_price_after_tax != null && actualPriceVat !== item.db_price_after_tax,
+        // Giá lưu DB (trước thuế, đơn vị nhỏ nhất)
+        priceBeforeTax:  actualPriceBeforeTax,
         tax:             8,
-        regularPrice:    item.db_price_after_tax != null ? item.db_price_after_tax : item.display_unit_price_vat,
+        regularPrice:    item.db_price_after_tax != null ? item.db_price_after_tax : actualPriceVat,
         salePrice:       null,
         qty:             qty,
         lotBarcodes:     [],

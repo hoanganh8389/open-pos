@@ -20,7 +20,74 @@ class TGS_POS_Ajax_HTSoft
      */
     public static function register()
     {
-        add_action('wp_ajax_tgs_pos_htsoft_map_skus', [self::class, 'map_skus']);
+        add_action('wp_ajax_tgs_pos_htsoft_map_skus',         [self::class, 'map_skus']);
+        add_action('wp_ajax_tgs_pos_get_converter_configs',   [self::class, 'get_converter_configs']);
+    }
+
+    /**
+     * Lấy cấu hình quy đổi đơn vị từ bảng wp_global_htsoft_stock_convert
+     *
+     * Input POST:
+     *   nonce  — tgs_pos_nonce
+     *   skus   — JSON array of internal product SKUs (mapped_sku)
+     *
+     * Output JSON:
+     *   { "configs": { "<sku>": [ { "unit": "Hộp", "ratio": 6, "unit_price": 120000 }, ... ] } }
+     *   Mảng mỗi SKU được sắp xếp theo ratio ASC (đơn vị nhỏ nhất trước).
+     */
+    public static function get_converter_configs()
+    {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Chưa đăng nhập.']);
+        }
+
+        $raw  = isset($_POST['skus']) ? wp_unslash($_POST['skus']) : '[]';
+        $skus = json_decode($raw, true);
+
+        if (!is_array($skus) || empty($skus)) {
+            wp_send_json_success(['configs' => (object) []]);
+        }
+
+        $skus = array_values(array_unique(array_filter(array_map('sanitize_text_field', $skus))));
+
+        if (empty($skus)) {
+            wp_send_json_success(['configs' => (object) []]);
+        }
+
+        global $wpdb;
+        $converter_table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT global_product_sku, convert_unit, convert_to_htsoft, unit_price
+                 FROM {$converter_table}
+                 WHERE global_product_sku IN ({$placeholders})
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 ORDER BY global_product_sku, convert_to_htsoft ASC",
+                ...$skus
+            ),
+            ARRAY_A
+        );
+
+        $configs = [];
+        foreach ($rows as $row) {
+            $sku = $row['global_product_sku'];
+            if (!isset($configs[$sku])) {
+                $configs[$sku] = [];
+            }
+            $configs[$sku][] = [
+                'unit'       => $row['convert_unit'],
+                'ratio'      => (float) $row['convert_to_htsoft'],
+                'unit_price' => $row['unit_price'] !== null ? (float) $row['unit_price'] : null,
+            ];
+        }
+
+        wp_send_json_success(['configs' => $configs]);
     }
 
 
