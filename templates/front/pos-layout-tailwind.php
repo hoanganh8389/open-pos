@@ -4215,12 +4215,13 @@ if (
                                 <tr class="bg-cyan-50 font-semibold text-cyan-800">
                                     <td class="px-1.5 py-1.5 border border-cyan-200"></td>
                                     <td class="px-1.5 py-1.5 border border-cyan-200"></td>
-                                    <td class="px-2 py-1.5 border border-cyan-200" colspan="3">Tổng theo HTSoft</td>
+                                    <td class="px-2 py-1.5 border border-cyan-200" colspan="3">Tổng các dòng đã chọn (Đơn giá x SL)</td>
                                     <td class="px-2 py-1.5 border border-cyan-200 text-right"
                                         x-text="(htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + (parseFloat(r.display_qty) || 0), 0)"></td>
                                     <td class="px-2 py-1.5 border border-cyan-200 text-right"
-                                        x-text="Number(htSoftImportTotal || 0).toLocaleString('vi-VN')"></td>
-                                    <td class="px-2 py-1.5 border border-cyan-200"></td>
+                                        x-text="Number((htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + ((parseFloat(r.display_unit_price_vat) || 0) * (parseFloat(r.display_qty) || 0)), 0)).toLocaleString('vi-VN')"></td>
+                                    <td class="px-2 py-1.5 border border-cyan-200 text-right"
+                                        x-text="Number((htSoftMapResult || []).filter(r => r.selected && r.found).reduce((sum, r) => sum + ((parseFloat(r.db_price_after_tax) || 0) * (parseFloat(r.display_qty) || 0)), 0)).toLocaleString('vi-VN')"></td>
                                     <td class="px-2 py-1.5 border border-cyan-200"></td>
                                     <td class="px-2 py-1.5 border border-cyan-200"></td>
                                 </tr>
