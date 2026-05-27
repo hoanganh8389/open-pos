@@ -255,6 +255,7 @@ function initPosApp() {
     htSoftMapResult: [],              // kết quả map SKU
     htSoftImportCustomer: null,       // thông tin khách hàng từ ảnh
     htSoftImportTotal: 0,             // tổng tiền HTSoft (sau thuế)
+    htSoftImportSource: 'image',      // image | excel
     htSoftIsProcessing: false,        // đang gọi AI / đang map SKU
     htSoftImportError: '',            // thông báo lỗi
     htSoftDiffWarning: '',            // cảnh báo chênh lệch giá
@@ -267,7 +268,19 @@ function initPosApp() {
     htSoftMappingDone: false,         // đã map SKU xong, sẵn sàng fill
     htSoftInvoiceImages: [],          // [{url, name}] — ảnh bill đã upload (cho log)
     htSoftInvoiceNo: '',              // mã hóa đơn HTSoft (nếu AI đọc được)
+    htSoftInvoiceDateTime: '',        // ngày giờ bill HTSoft (nếu có)
     htSoftImageUploading: 0,          // số upload đang chạy (cho spinner)
+    htSoftExcelSalesFile: null,       // File excel bán hàng
+    htSoftExcelCustomerFile: null,    // File excel khách hàng
+    htSoftExcelSalesFileName: '',
+    htSoftExcelCustomerFileName: '',
+    htSoftExcelHeaders: { sales: [], customer: [] },
+    htSoftExcelBatchResult: [],       // danh sách bill đã parse từ excel
+    htSoftExcelBatchSummary: null,    // thống kê parse batch excel
+    htSoftExcelSelectedBillKey: '',   // bill đang xem trong batch excel
+    htSoftExcelProcessedBillKeys: [], // bill đã fill/tab hóa đơn tạo xong
+    htSoftExcelBillMapCache: {},      // cache map theo bill key
+    htSoftExcelBillTabMap: {},        // map bill key -> tab id
     // [END HTSOFT IMPORT STATE]
 
     // UI / Modals
@@ -330,6 +343,9 @@ function initPosApp() {
       const currentTab = this.orderTabs.find(
         (tab) => tab.id === this.activeTabId,
       );
+      if (currentTab) {
+        this.syncCustomerSearchToTab(currentTab);
+      }
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }
@@ -341,18 +357,23 @@ function initPosApp() {
       const newTab = {
         id: this.tabCounter,
         cart: [],
+        title: '',
         customer: this.createGuestCustomer(),
+        customerSearchDraft: '',
         promotionState:
           typeof this.createPromotionState === "function"
             ? this.createPromotionState()
             : null,
         htSoftImages: [],
         htSoftInvoiceNo: '',
+        htSoftInvoiceDateTime: '',
+        htSoftImportSource: 'image',
+        htSoftMapResult: [],
       };
       this.orderTabs.push(newTab);
       this.activeTabId = newTab.id;
       this.selectedCustomer = newTab.customer;
-      this.customerSearch = "";
+      this.restoreCustomerSearchFromTab(newTab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(newTab);
       }
@@ -371,6 +392,9 @@ function initPosApp() {
       const currentTab = this.orderTabs.find(
         (tab) => tab.id === this.activeTabId,
       );
+      if (currentTab) {
+        this.syncCustomerSearchToTab(currentTab);
+      }
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }
@@ -383,7 +407,7 @@ function initPosApp() {
       const normalizedCustomer = this.normalizeCustomer(tab.customer);
       tab.customer = normalizedCustomer;
       this.selectedCustomer = normalizedCustomer;
-      this.customerSearch = "";
+      this.restoreCustomerSearchFromTab(tab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(tab);
       }
@@ -404,6 +428,9 @@ function initPosApp() {
       const currentTab = this.orderTabs.find(
         (tab) => tab.id === this.activeTabId,
       );
+      if (currentTab) {
+        this.syncCustomerSearchToTab(currentTab);
+      }
       if (currentTab && typeof this.syncPromotionStateToTab === "function") {
         this.syncPromotionStateToTab(currentTab);
       }
@@ -427,7 +454,7 @@ function initPosApp() {
         const normalizedCustomer = this.normalizeCustomer(activeTab.customer);
         activeTab.customer = normalizedCustomer;
         this.selectedCustomer = normalizedCustomer;
-        this.customerSearch = "";
+        this.restoreCustomerSearchFromTab(activeTab);
         if (typeof this.restorePromotionStateFromTab === "function") {
           this.restorePromotionStateFromTab(activeTab);
         }
@@ -450,8 +477,33 @@ function initPosApp() {
     getCurrentTab() {
       return (
         this.orderTabs.find((t) => t.id === this.activeTabId) ||
-        this.orderTabs[0] || { cart: [], customer: this.createGuestCustomer() }
+        this.orderTabs[0] || { cart: [], customer: this.createGuestCustomer(), customerSearchDraft: '' }
       );
+    },
+
+    syncCustomerSearchToTab(tab) {
+      if (!tab) return;
+      tab.customerSearchDraft = String(this.customerSearch || '');
+    },
+
+    restoreCustomerSearchFromTab(tab) {
+      if (!tab) return;
+      this.customerSearch = String(tab.customerSearchDraft || '');
+      this.showCustomerDropdown = false;
+    },
+
+    setTabTitle(tabId, title = '') {
+      const tab = this.orderTabs.find((item) => item.id === tabId);
+      if (!tab) return;
+      tab.title = title || '';
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
+    },
+
+    getTabDisplayLabel(tab, index) {
+      if (tab?.title) return tab.title;
+      return 'Hóa đơn ' + (index + 1);
     },
   };
 }

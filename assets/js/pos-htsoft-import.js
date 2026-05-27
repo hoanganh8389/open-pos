@@ -40,6 +40,12 @@ window.posHtSoftImportMethods = {
     this.showHtSoftImportModal = false;
   },
 
+  requestCloseHtSoftImportModal() {
+    const confirmed = window.confirm('Bạn có chắc muốn tắt modal HTSoft? Dữ liệu import hiện tại sẽ được làm mới khi mở lại.');
+    if (!confirmed) return;
+    this.closeHtSoftImportModal();
+  },
+
   openHtSoftCameraCaptureFromMobile() {
     this.htSoftImportMode = true;
     this.openHtSoftImportModal();
@@ -250,6 +256,490 @@ window.posHtSoftImportMethods = {
     this.htSoftShowCaptureConfirm = false;
   },
 
+  // ─── EXCEL IMPORT ───────────────────────────────────────────────────
+
+  htSoftHandleExcelSalesFileInput(event) {
+    const file = event?.target?.files?.[0] || null;
+    this.htSoftExcelSalesFile = file;
+    this.htSoftExcelSalesFileName = file?.name || '';
+    if (event?.target) event.target.value = '';
+  },
+
+  htSoftHandleExcelCustomerFileInput(event) {
+    const file = event?.target?.files?.[0] || null;
+    this.htSoftExcelCustomerFile = file;
+    this.htSoftExcelCustomerFileName = file?.name || '';
+    if (event?.target) event.target.value = '';
+  },
+
+  clearHtSoftExcelBatch() {
+    this.htSoftExcelSalesFile = null;
+    this.htSoftExcelCustomerFile = null;
+    this.htSoftExcelSalesFileName = '';
+    this.htSoftExcelCustomerFileName = '';
+    this.htSoftExcelHeaders = { sales: [], customer: [] };
+    this.htSoftExcelBatchResult = [];
+    this.htSoftExcelBatchSummary = null;
+    this.htSoftExcelSelectedBillKey = '';
+    this.htSoftExcelProcessedBillKeys = [];
+    this.htSoftExcelBillMapCache = {};
+    this.htSoftExcelBillTabMap = {};
+    this.htSoftImportItems = [];
+    this.htSoftMapResult = [];
+    this.htSoftImportCustomer = null;
+    this.htSoftImportTotal = 0;
+    this.htSoftInvoiceNo = '';
+    this.htSoftInvoiceDateTime = '';
+    this.htSoftImportSource = 'image';
+    this.htSoftMappingDone = false;
+    this.htSoftImportError = '';
+    this.htSoftDiffWarning = '';
+  },
+
+  async processHtSoftExcelFiles() {
+    if (!this.htSoftExcelSalesFile) {
+      this.htSoftImportError = 'Vui lòng chọn file bán hàng trước.';
+      return;
+    }
+
+    this.htSoftIsProcessing = true;
+    this.htSoftImportError = '';
+    this.htSoftDiffWarning = '';
+
+    try {
+      this._htSoftEnsureXlsxReady();
+      const salesSheet = await this._htSoftReadWorkbookRows(this.htSoftExcelSalesFile);
+      const customerSheet = this.htSoftExcelCustomerFile
+        ? await this._htSoftReadWorkbookRows(this.htSoftExcelCustomerFile)
+        : [];
+
+      const customerParse = customerSheet.length
+        ? this._htSoftParseCustomerExcelRows(customerSheet)
+        : { headers: [], map: {}, totalRows: 0 };
+      const salesParse = this._htSoftParseSalesExcelRows(salesSheet, customerParse.map || {});
+
+      this.htSoftExcelHeaders = {
+        sales: salesParse.headers,
+        customer: customerParse.headers,
+      };
+      this.htSoftExcelBatchResult = salesParse.bills;
+      this.htSoftExcelBatchSummary = {
+        bill_count: salesParse.bills.length,
+        line_count: salesParse.totalRows,
+        matched_customer_count: salesParse.bills.filter((bill) => !!bill.customer.phone).length,
+        customer_row_count: customerParse.totalRows || 0,
+      };
+      this.htSoftExcelProcessedBillKeys = [];
+      this.htSoftExcelBillMapCache = {};
+      this.htSoftExcelBillTabMap = {};
+      this.htSoftImportSource = 'excel';
+
+      if (!salesParse.bills.length) {
+        this.htSoftImportError = 'Không đọc được bill nào từ file bán hàng.';
+        this.htSoftMapResult = [];
+        this.htSoftMappingDone = false;
+        return;
+      }
+
+      this.selectHtSoftExcelBill(salesParse.bills[0].bill_key, { autoMap: false });
+      await this.mapHtSoftExcelBill(salesParse.bills[0].bill_key);
+    } catch (error) {
+      this.htSoftImportError = error?.message || 'Không thể đọc file Excel.';
+    } finally {
+      this.htSoftIsProcessing = false;
+    }
+  },
+
+  selectHtSoftExcelBill(billKey, options = {}) {
+    const bill = (this.htSoftExcelBatchResult || []).find((item) => item.bill_key === billKey);
+    if (!bill) return;
+
+    this.htSoftExcelSelectedBillKey = bill.bill_key;
+    this.htSoftImportItems = bill.items || [];
+    this.htSoftImportCustomer = bill.customer || null;
+    this.htSoftImportTotal = bill.htsoft_total || 0;
+    this.htSoftInvoiceNo = bill.invoice_no || '';
+    this.htSoftInvoiceDateTime = bill.invoice_datetime || '';
+    this.htSoftImportSource = 'excel';
+    this.htSoftImportError = '';
+
+    const cachedMap = this.htSoftExcelBillMapCache?.[bill.bill_key];
+    if (Array.isArray(cachedMap) && cachedMap.length) {
+      this.htSoftMapResult = cachedMap.map((item) => ({ ...item }));
+      this.htSoftMappingDone = true;
+      this.rebuildHtSoftWarnings();
+      return;
+    }
+
+    this.htSoftMapResult = [];
+    this.htSoftMappingDone = false;
+    if (options.autoMap) {
+      this.mapHtSoftExcelBill(bill.bill_key);
+    }
+  },
+
+  async mapHtSoftExcelBill(billKey = '') {
+    const targetKey = billKey || this.htSoftExcelSelectedBillKey;
+    const bill = (this.htSoftExcelBatchResult || []).find((item) => item.bill_key === targetKey);
+    if (!bill) {
+      this.htSoftImportError = 'Không tìm thấy bill để map.';
+      return;
+    }
+
+    this.htSoftExcelSelectedBillKey = bill.bill_key;
+    this.htSoftImportItems = bill.items || [];
+    this.htSoftImportCustomer = bill.customer || null;
+    this.htSoftImportTotal = bill.htsoft_total || 0;
+    this.htSoftInvoiceNo = bill.invoice_no || '';
+    this.htSoftInvoiceDateTime = bill.invoice_datetime || '';
+    this.htSoftImportSource = 'excel';
+
+    await this.mapHtSoftSkus(bill.items || []);
+
+    if (Array.isArray(this.htSoftMapResult) && this.htSoftMapResult.length) {
+      this.htSoftExcelBillMapCache = {
+        ...(this.htSoftExcelBillMapCache || {}),
+        [bill.bill_key]: this.htSoftMapResult.map((item) => ({ ...item })),
+      };
+
+      this.htSoftExcelBatchResult = (this.htSoftExcelBatchResult || []).map((row) => {
+        if (row.bill_key !== bill.bill_key) return row;
+        const selectedCount = this.htSoftMapResult.filter((item) => item.found && item.selected).length;
+        const mappedCount = this.htSoftMapResult.filter((item) => item.found).length;
+        const ambiguousCount = this.htSoftMapResult.filter((item) => item.ambiguous).length;
+        const unmatchedCount = this.htSoftMapResult.filter((item) => !item.found && !item.ambiguous).length;
+        return {
+          ...row,
+          mapped_count: mappedCount,
+          selected_count: selectedCount,
+          ambiguous_count: ambiguousCount,
+          unmatched_count: unmatchedCount,
+          map_ready: true,
+        };
+      });
+    }
+  },
+
+  openHtSoftExcelBillTab(billKey = '') {
+    const targetKey = billKey || this.htSoftExcelSelectedBillKey;
+    const bill = (this.htSoftExcelBatchResult || []).find((item) => item.bill_key === targetKey);
+    if (!bill) {
+      this.htSoftImportError = 'Không tìm thấy bill để mở tab.';
+      return null;
+    }
+
+    const existingTabId = this.htSoftExcelBillTabMap?.[targetKey];
+    const existingTab = existingTabId
+      ? (this.orderTabs || []).find((tab) => tab.id === existingTabId)
+      : null;
+
+    if (existingTab) {
+      this.switchTab(existingTab.id);
+      return existingTab.id;
+    }
+
+    this.addNewTab();
+    const tab = this.getCurrentTab();
+    if (!tab) return null;
+
+    const title = bill.invoice_no ? `HT ${bill.invoice_no}` : `HT ${targetKey}`;
+    if (typeof this.setTabTitle === 'function') {
+      this.setTabTitle(tab.id, title);
+    }
+    tab.htSoftInvoiceNo = bill.invoice_no || '';
+    tab.htSoftInvoiceDateTime = bill.invoice_datetime || '';
+
+    this.htSoftExcelBillTabMap = {
+      ...(this.htSoftExcelBillTabMap || {}),
+      [targetKey]: tab.id,
+    };
+
+    return tab.id;
+  },
+
+  async fillHtSoftExcelBillToTab(billKey = '', appendMode = false) {
+    const targetKey = billKey || this.htSoftExcelSelectedBillKey;
+    const bill = (this.htSoftExcelBatchResult || []).find((item) => item.bill_key === targetKey);
+    if (!bill) {
+      this.htSoftImportError = 'Không tìm thấy bill để fill vào tab.';
+      return;
+    }
+
+    if (!this.htSoftExcelBillMapCache?.[targetKey]?.length) {
+      await this.mapHtSoftExcelBill(targetKey);
+    } else {
+      this.selectHtSoftExcelBill(targetKey);
+    }
+
+    if (!this.htSoftMapResult.length) {
+      this.htSoftImportError = 'Bill này chưa có dữ liệu map hợp lệ để fill.';
+      return;
+    }
+
+    const fillableItems = this.htSoftMapResult.filter((item) => item.found && item.selected);
+    if (fillableItems.length === 0) {
+      const mappedCount = this.htSoftMapResult.filter((item) => item.found).length;
+      this.htSoftImportError = `Bill này chưa có dòng nào sẵn sàng để fill (mapped: ${mappedCount}/${this.htSoftMapResult.length}).`;
+      return;
+    }
+
+    const tabId = this.openHtSoftExcelBillTab(targetKey);
+    if (!tabId) {
+      this.htSoftImportError = 'Không tạo được tab hóa đơn cho bill này.';
+      return;
+    }
+
+    this.switchTab(tabId);
+
+    // switchTab() sẽ restore state theo tab và có thể làm rỗng htSoftMapResult ở tab mới.
+    // Nạp lại bill đang xử lý từ cache để đảm bảo fill dùng đúng dữ liệu map.
+    this.selectHtSoftExcelBill(targetKey, { autoMap: false });
+    if (!this.htSoftMapResult.length && this.htSoftExcelBillMapCache?.[targetKey]?.length) {
+      this.htSoftMapResult = this.htSoftExcelBillMapCache[targetKey].map((item) => ({ ...item }));
+      this.htSoftMappingDone = true;
+    }
+
+    if (!this.htSoftMapResult.length) {
+      this.htSoftImportError = 'Mất dữ liệu map sau khi chuyển tab. Vui lòng bấm Map lại bill rồi thử Fill.';
+      return;
+    }
+
+    const targetTab = (this.orderTabs || []).find((tab) => tab.id === tabId);
+    if (!targetTab) {
+      this.htSoftImportError = 'Không tìm thấy tab đích để fill bill.';
+      return;
+    }
+
+    // Dùng chung pipeline fill đã ổn định của luồng AI để tránh lệch hành vi cart/customer.
+    this.htSoftImportSource = 'excel';
+    this.htSoftImportCustomer = bill.customer || null;
+    this.htSoftInvoiceNo = bill.invoice_no || '';
+    this.htSoftInvoiceDateTime = bill.invoice_datetime || '';
+    this.fillHtSoftItemsToCart(appendMode);
+
+    this.htSoftExcelProcessedBillKeys = [...new Set([...(this.htSoftExcelProcessedBillKeys || []), targetKey])];
+    this.htSoftExcelBatchResult = (this.htSoftExcelBatchResult || []).map((row) => {
+      if (row.bill_key !== targetKey) return row;
+      return {
+        ...row,
+        processed: true,
+      };
+    });
+
+    this.htSoftImportError = '';
+  },
+
+  _htSoftEnsureXlsxReady() {
+    if (!window.XLSX) {
+      throw new Error('Thư viện XLSX chưa sẵn sàng. Vui lòng tải lại trang.');
+    }
+  },
+
+  async _htSoftReadWorkbookRows(file) {
+    this._htSoftEnsureXlsxReady();
+    const buffer = await file.arrayBuffer();
+    const workbook = window.XLSX.read(buffer, {
+      type: 'array',
+      raw: false,
+      cellDates: false,
+      dense: true,
+    });
+    const firstSheetName = workbook.SheetNames?.[0];
+    if (!firstSheetName) {
+      throw new Error(`File ${file.name} không có sheet dữ liệu.`);
+    }
+    const sheet = workbook.Sheets[firstSheetName];
+    return window.XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false, defval: '' }) || [];
+  },
+
+  _htSoftNormalizeExcelHeader(value) {
+    return String(value || '')
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '')
+      .replace(/đ/gi, 'd')
+      .replace(/[^a-z0-9]+/gi, ' ')
+      .trim()
+      .toLowerCase();
+  },
+
+  _htSoftFindHeaderIndex(headerRow, aliases) {
+    const normalizedHeaders = (headerRow || []).map((header) => this._htSoftNormalizeExcelHeader(header));
+    return normalizedHeaders.findIndex((header) => aliases.includes(header));
+  },
+
+  _htSoftNormalizePhone(phone) {
+    return String(phone || '').replace(/\D+/g, '');
+  },
+
+  _htSoftNormalizeMoney(value) {
+    if (value == null || value === '') return 0;
+    const normalized = String(value)
+      .trim()
+      .replace(/[^0-9,.-]/g, '')
+      .replace(/[.,](?=\d{3}(\D|$))/g, '')
+      .replace(/,(?=\d{1,2}$)/g, '.')
+      .replace(/\.(?=\d{1,2}$)/g, '.');
+    const parsed = Number(normalized);
+    return Number.isFinite(parsed) ? parsed : 0;
+  },
+
+  _htSoftRoundDiscount(value) {
+    return Math.round((Number(value) || 0) * 10000) / 10000;
+  },
+
+  _htSoftDeriveDiscountPercent(quantity, unitPrice, totalAmount) {
+    const qty = Number(quantity) || 0;
+    const price = Number(unitPrice) || 0;
+    const total = Number(totalAmount) || 0;
+    if (qty <= 0 || price <= 0 || total <= 0) return 0;
+    const gross = qty * price;
+    if (gross <= 0) return 0;
+    const percent = ((gross - total) / gross) * 100;
+    if (!Number.isFinite(percent) || percent < 0) return 0;
+    return this._htSoftRoundDiscount(percent);
+  },
+
+  _htSoftParseCustomerLabel(rawValue) {
+    const raw = String(rawValue || '').trim();
+    if (!raw) {
+      return { code: '', name: '' };
+    }
+    const colonIndex = raw.indexOf(':');
+    if (colonIndex === -1) {
+      return { code: raw, name: raw };
+    }
+    return {
+      code: raw.slice(0, colonIndex).trim(),
+      name: raw.slice(colonIndex + 1).trim(),
+    };
+  },
+
+  _htSoftNormalizeCustomerCode(value) {
+    return String(value || '').trim().replace(/\s+/g, '').toUpperCase();
+  },
+
+  _htSoftParseCustomerExcelRows(rows) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('File khách hàng không có dữ liệu.');
+    }
+
+    const headerRow = rows[0] || [];
+    const codeIndex = this._htSoftFindHeaderIndex(headerRow, ['ma kh', 'ma khach hang', 'ma khach']);
+    const phoneIndex = this._htSoftFindHeaderIndex(headerRow, ['khcs mobile', 'mobile', 'so dien thoai', 'sdt', 'dien thoai']);
+
+    if (codeIndex === -1 || phoneIndex === -1) {
+      throw new Error('File khách hàng thiếu cột Mã KH hoặc KHCS_Mobile.');
+    }
+
+    const map = {};
+    let totalRows = 0;
+    rows.slice(1).forEach((row) => {
+      const rawCode = String(row?.[codeIndex] || '').trim();
+      const code = this._htSoftNormalizeCustomerCode(rawCode);
+      if (!code) return;
+      totalRows += 1;
+      map[code] = this._htSoftNormalizePhone(row?.[phoneIndex] || '');
+    });
+
+    return {
+      headers: headerRow,
+      map,
+      totalRows,
+    };
+  },
+
+  _htSoftParseSalesExcelRows(rows, customerPhoneMap = {}) {
+    if (!Array.isArray(rows) || rows.length === 0) {
+      throw new Error('File bán hàng không có dữ liệu.');
+    }
+
+    const headerRow = rows[0] || [];
+    const indexes = {
+      date: this._htSoftFindHeaderIndex(headerRow, ['ngay ct', 'ngay chung tu']),
+      billNo: this._htSoftFindHeaderIndex(headerRow, ['so ct', 'so chung tu']),
+      customer: this._htSoftFindHeaderIndex(headerRow, ['khach hang', 'khachhang']),
+      sku: this._htSoftFindHeaderIndex(headerRow, ['ma hang', 'sku', 'ma sp', 'ma san pham']),
+      name: this._htSoftFindHeaderIndex(headerRow, ['ten hang', 'ten san pham', 'dien giai']),
+      quantity: this._htSoftFindHeaderIndex(headerRow, ['so luong', 'sl']),
+      unit: this._htSoftFindHeaderIndex(headerRow, ['dvt', 'don vi tinh', 'don vi']),
+      unitPrice: this._htSoftFindHeaderIndex(headerRow, ['don gia', 'gia ban']),
+      total: this._htSoftFindHeaderIndex(headerRow, ['thanh tien', 'tong tien']),
+    };
+
+    const required = ['billNo', 'customer', 'sku', 'quantity', 'unitPrice', 'total'];
+    const missing = required.filter((key) => indexes[key] === -1);
+    if (missing.length > 0) {
+      throw new Error('File bán hàng thiếu các cột bắt buộc: ' + missing.join(', '));
+    }
+
+    const bills = new Map();
+    let totalRows = 0;
+
+    rows.slice(1).forEach((row, rowIndex) => {
+      const invoiceNo = String(row?.[indexes.billNo] || '').trim();
+      const sku = String(row?.[indexes.sku] || '').trim();
+      if (!invoiceNo || !sku) return;
+
+      totalRows += 1;
+      const customerMeta = this._htSoftParseCustomerLabel(row?.[indexes.customer] || '');
+      const customerCode = this._htSoftNormalizeCustomerCode(customerMeta.code || '');
+      const customerPhone = customerCode && customerCode !== 'KL'
+        ? (customerPhoneMap?.[customerCode] || '')
+        : '';
+      const quantity = this._htSoftNormalizeMoney(row?.[indexes.quantity] || 0);
+      const unitPrice = Math.round(this._htSoftNormalizeMoney(row?.[indexes.unitPrice] || 0));
+      const totalAmount = Math.round(this._htSoftNormalizeMoney(row?.[indexes.total] || 0));
+      const item = {
+        sku,
+        name: String(indexes.name > -1 ? row?.[indexes.name] || '' : '').trim(),
+        quantity: quantity || 0,
+        unit: String(indexes.unit > -1 ? row?.[indexes.unit] || '' : '').trim(),
+        unit_price: unitPrice || 0,
+        discount_percent: this._htSoftDeriveDiscountPercent(quantity, unitPrice, totalAmount),
+        total_amount: totalAmount || 0,
+        source_row_index: rowIndex + 2,
+      };
+
+      const existing = bills.get(invoiceNo) || {
+        bill_key: invoiceNo,
+        invoice_no: invoiceNo,
+        invoice_datetime: String(indexes.date > -1 ? row?.[indexes.date] || '' : '').trim(),
+        customer: {
+          code: customerCode,
+          name: customerMeta.name || customerMeta.code || '',
+          phone: customerPhone,
+        },
+        items: [],
+        htsoft_total: 0,
+        mapped_count: 0,
+        selected_count: 0,
+        ambiguous_count: 0,
+        unmatched_count: 0,
+        processed: false,
+        map_ready: false,
+      };
+
+      existing.items.push(item);
+      existing.htsoft_total += item.total_amount || 0;
+      if (!existing.customer.phone && customerPhone) {
+        existing.customer.phone = customerPhone;
+      }
+      if (!existing.customer.name && customerMeta.name) {
+        existing.customer.name = customerMeta.name;
+      }
+      if (!existing.invoice_datetime && indexes.date > -1) {
+        existing.invoice_datetime = String(row?.[indexes.date] || '').trim();
+      }
+      bills.set(invoiceNo, existing);
+    });
+
+    return {
+      headers: headerRow,
+      totalRows,
+      bills: Array.from(bills.values()),
+    };
+  },
+
   // ─── AI PROCESSING ──────────────────────────────────────────────────
 
   /**
@@ -271,6 +761,8 @@ window.posHtSoftImportMethods = {
     this.htSoftMapResult = [];
     this.htSoftMappingDone = false;
     this.htSoftImportCustomer = null;
+    this.htSoftImportSource = 'image';
+    this.htSoftInvoiceDateTime = '';
 
     const formData = new FormData();
     formData.append('action', 'tgs_ai_process_pos_file');
@@ -309,6 +801,7 @@ window.posHtSoftImportMethods = {
       this.htSoftImportCustomer = rawData.customer || null;
       this.htSoftImportTotal    = rawData.htsoft_total || 0;
       this.htSoftInvoiceNo      = rawData.invoice_no || '';
+      this.htSoftInvoiceDateTime = rawData.invoice_datetime || rawData.invoice_date || '';
 
       // Auto-upload scan image to monitor log storage (background, non-blocking)
       filesToSend.forEach((file) => this._htSoftUploadInvoiceImage(file));
@@ -523,6 +1016,7 @@ window.posHtSoftImportMethods = {
     const rawPrice = parseFloat(item.display_unit_price_vat) || 0;
     item.img_actual_qty   = Math.round(rawQty * newRatio);
     item.img_actual_price = newRatio > 0 ? Math.round(rawPrice / newRatio) : rawPrice;
+    this._htSoftSyncCurrentExcelMapCache();
   },
 
   /**
@@ -537,6 +1031,7 @@ window.posHtSoftImportMethods = {
     const ratio = item.img_unit_ratio ?? 1;
     item.display_qty    = qty;
     item.img_actual_qty = Math.round(qty * ratio);
+    this._htSoftSyncCurrentExcelMapCache();
   },
 
   /**
@@ -551,6 +1046,37 @@ window.posHtSoftImportMethods = {
     const ratio = item.img_unit_ratio ?? 1;
     item.display_unit_price_vat = price;
     item.img_actual_price = ratio > 0 ? Math.round(price / ratio) : price;
+    this._htSoftSyncCurrentExcelMapCache();
+  },
+
+  htSoftUpdateRowDiscount(idx, newDiscount) {
+    const item = this.htSoftMapResult[idx];
+    if (!item) return;
+    item.db_discount_percent = Math.max(0, parseFloat(newDiscount) || 0);
+    this._htSoftSyncCurrentExcelMapCache();
+  },
+
+  htSoftToggleRowSelected(idx, checked) {
+    const item = this.htSoftMapResult[idx];
+    if (!item || !item.found) return;
+    item.selected = !!checked;
+    this._htSoftSyncCurrentExcelMapCache();
+  },
+
+  htSoftToggleSelectAllFound(checked) {
+    (this.htSoftMapResult || []).filter((item) => item.found).forEach((item) => {
+      item.selected = !!checked;
+    });
+    this._htSoftSyncCurrentExcelMapCache();
+  },
+
+  _htSoftSyncCurrentExcelMapCache() {
+    if (this.htSoftImportSource !== 'excel' || !this.htSoftExcelSelectedBillKey) return;
+    if (!Array.isArray(this.htSoftMapResult) || this.htSoftMapResult.length === 0) return;
+    this.htSoftExcelBillMapCache = {
+      ...(this.htSoftExcelBillMapCache || {}),
+      [this.htSoftExcelSelectedBillKey]: this.htSoftMapResult.map((item) => ({ ...item })),
+    };
   },
 
   rebuildHtSoftWarnings() {
@@ -605,6 +1131,7 @@ window.posHtSoftImportMethods = {
       });
 
       this.rebuildHtSoftWarnings();
+      this._htSoftSyncCurrentExcelMapCache();
     },
 
     reselectHtSoftSuggestion(rowIndex) {
@@ -635,6 +1162,7 @@ window.posHtSoftImportMethods = {
       });
 
       this.rebuildHtSoftWarnings();
+      this._htSoftSyncCurrentExcelMapCache();
     },
 
   // ─── PRICING ────────────────────────────────────────────────────────
@@ -698,12 +1226,30 @@ window.posHtSoftImportMethods = {
     const tab = this.getCurrentTab();
     if (!tab) return;
 
+    this._fillHtSoftMappedItemsToTab(tab, this.htSoftMapResult, {
+      appendMode,
+      customerData: this.htSoftImportCustomer,
+      invoiceNo: this.htSoftInvoiceNo,
+      invoiceDateTime: this.htSoftInvoiceDateTime,
+    });
+    this.htSoftDiffWarning = '';
+  },
+
+  _fillHtSoftMappedItemsToTab(tab, mapResult, options = {}) {
+    if (!tab || !Array.isArray(mapResult) || mapResult.length === 0) return;
+
+    const appendMode = !!options.appendMode;
+    const customerData = options.customerData || null;
+    const invoiceNo = options.invoiceNo || '';
+    const invoiceDateTime = options.invoiceDateTime || '';
+    const importSource = options.importSource || this.htSoftImportSource || 'image';
+
     // Xóa giỏ chỉ khi không phải append mode
     if (!appendMode) {
       tab.cart = [];
     }
 
-    for (const item of this.htSoftMapResult) {
+    for (const item of mapResult) {
       if (!item.found || !item.selected) continue;
 
       const isTracking = item.is_tracking ? true : false;
@@ -758,18 +1304,20 @@ window.posHtSoftImportMethods = {
       tab.cart.push(cartItem);
     }
 
+    tab.htSoftInvoiceNo = invoiceNo || tab.htSoftInvoiceNo || '';
+    tab.htSoftInvoiceDateTime = invoiceDateTime || tab.htSoftInvoiceDateTime || '';
+    tab.htSoftImportSource = importSource;
+    tab.htSoftMapResult = mapResult.map((item) => ({ ...item }));
+
     // Trigger recalculate
     if (typeof this.updateChange === 'function') this.updateChange();
     if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
     if (typeof this.checkPromotions === 'function') this.checkPromotions();
 
     // Fill khách hàng nếu có
-    if (this.htSoftImportCustomer?.phone) {
-      this.fillHtSoftCustomer(this.htSoftImportCustomer);
+    if (customerData?.phone) {
+      this.fillHtSoftCustomer(customerData);
     }
-
-    this.closeHtSoftImportModal();
-    this.htSoftDiffWarning = '';
   },
 
   // ─── CUSTOMER FILL ──────────────────────────────────────────────────
@@ -786,9 +1334,32 @@ window.posHtSoftImportMethods = {
 
     // Dùng customerSearch state để trigger tìm khách (pos-customer.js)
     this.customerSearch = phone;
-    if (typeof this.searchCustomer === 'function') {
-      this.searchCustomer();
-    }
+
+    const syncCustomerInputs = () => {
+      const ref = this.$refs?.customerSearchInput;
+      const refInputs = Array.isArray(ref) ? ref : (ref ? [ref] : []);
+      const queriedInputs = Array.from(document.querySelectorAll('.customer-search-container input[x-ref="customerSearchInput"]'));
+      const inputs = [...new Set([...refInputs, ...queriedInputs].filter(Boolean))];
+
+      inputs.forEach((input) => {
+        input.value = phone;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    };
+
+    this.$nextTick(() => {
+      syncCustomerInputs();
+      this.showCustomerDropdown = phone.length >= 2 || (this.customerResults || []).length > 0;
+
+      // Delay nhẹ để tránh bị ghi đè bởi các cập nhật state ngay sau switchTab/fill.
+      setTimeout(() => {
+        this.customerSearch = phone;
+        syncCustomerInputs();
+        if (typeof this.searchCustomer === 'function') {
+          this.searchCustomer();
+        }
+      }, 0);
+    });
   },
 
   // ─── PER-ITEM EDIT ──────────────────────────────────────────────────
@@ -901,6 +1472,7 @@ window.posHtSoftImportMethods = {
     this.htSoftImportError    = '';
     this.htSoftDiffWarning    = '';
     this.htSoftSendHighQualityImage = false;
+    this.htSoftImportSource   = 'image';
     this.htSoftRawFile        = null;
     this.htSoftRawFiles       = [];
     this.htSoftImagePreview   = null;
@@ -909,7 +1481,19 @@ window.posHtSoftImportMethods = {
     this.htSoftMappingDone    = false;
     this.htSoftInvoiceImages   = [];
     this.htSoftInvoiceNo       = '';
+    this.htSoftInvoiceDateTime = '';
     this.htSoftImageUploading  = 0;
+    this.htSoftExcelSalesFile = null;
+    this.htSoftExcelCustomerFile = null;
+    this.htSoftExcelSalesFileName = '';
+    this.htSoftExcelCustomerFileName = '';
+    this.htSoftExcelHeaders = { sales: [], customer: [] };
+    this.htSoftExcelBatchResult = [];
+    this.htSoftExcelBatchSummary = null;
+    this.htSoftExcelSelectedBillKey = '';
+    this.htSoftExcelProcessedBillKeys = [];
+    this.htSoftExcelBillMapCache = {};
+    this.htSoftExcelBillTabMap = {};
     // htSoftScanMode giữ nguyên (tab chọn bởi người dùng, không reset theo từng ảnh)
   },
 
@@ -983,6 +1567,9 @@ window.posHtSoftImportMethods = {
     if (!tab) return;
     tab.htSoftImages    = [...(this.htSoftInvoiceImages || [])];
     tab.htSoftInvoiceNo = this.htSoftInvoiceNo || '';
+    tab.htSoftInvoiceDateTime = this.htSoftInvoiceDateTime || '';
+    tab.htSoftImportSource = this.htSoftImportSource || tab.htSoftImportSource || 'image';
+    tab.htSoftMapResult = [...(this.htSoftMapResult || [])];
   },
 
   /**
@@ -993,6 +1580,9 @@ window.posHtSoftImportMethods = {
     if (!tab) return;
     this.htSoftInvoiceImages = [...(tab.htSoftImages || [])];
     this.htSoftInvoiceNo     = tab.htSoftInvoiceNo || '';
+    this.htSoftInvoiceDateTime = tab.htSoftInvoiceDateTime || '';
+    this.htSoftImportSource = tab.htSoftImportSource || 'image';
+    this.htSoftMapResult = [...(tab.htSoftMapResult || [])];
     this.htSoftImageUploading = 0;
   },
 };

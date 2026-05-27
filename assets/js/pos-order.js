@@ -301,7 +301,8 @@ window.posOrderMethods = {
     formData.append("points_used", this.pointsToDeduct);
     formData.append("selected_rewards", JSON.stringify(this.selectedRewards));
 
-    if (this.htSoftImportMode) {
+    const hasHtSoftItems = (tab.cart || []).some((item) => item.htsoft_mode);
+    if (this.htSoftImportMode || hasHtSoftItems) {
       formData.append("is_htsoft_import", "1");
 
       // ── HTSoft log payload ──────────────────────────────────────────
@@ -318,7 +319,11 @@ window.posOrderMethods = {
           db_price:      parseFloat(item.db_price_after_tax),
         }));
 
-      const _unmatched = (this.htSoftMapResult || [])
+      const activeHtSoftMap = Array.isArray(tab.htSoftMapResult) && tab.htSoftMapResult.length
+        ? tab.htSoftMapResult
+        : (this.htSoftMapResult || []);
+
+      const _unmatched = activeHtSoftMap
         .filter((r) => !r.found)
         .map((r) => r.ai_sku || r.sku || r.mapped_sku || '');
 
@@ -329,12 +334,14 @@ window.posOrderMethods = {
         .filter((item) => item.htsoft_mode)
         .map((item) => ({ sku: item.sku || '', name: item.name || '', qty: item.qty || 1, unit_price: item.price || 0, discount: item.htsoft_discount || 0 }));
 
-      formData.append("htsoft_invoice_images",  JSON.stringify((this.htSoftInvoiceImages || []).map((img) => img.url || img)));
-      formData.append("htsoft_map_result",       JSON.stringify(this.htSoftMapResult || []));
+      formData.append("htsoft_invoice_images",  JSON.stringify(((tab.htSoftImages || this.htSoftInvoiceImages || [])).map((img) => img.url || img)));
+      formData.append("htsoft_map_result",       JSON.stringify(activeHtSoftMap || []));
       formData.append("htsoft_price_diff_items", JSON.stringify(_priceDiff));
       formData.append("htsoft_unmatched_skus",   JSON.stringify(_unmatched));
       formData.append("htsoft_selected_items",   JSON.stringify(_selected));
-      formData.append("htsoft_invoice_no",       this.htSoftInvoiceNo || "");
+      formData.append("htsoft_invoice_no",       tab.htSoftInvoiceNo || this.htSoftInvoiceNo || "");
+      formData.append("htsoft_invoice_datetime", tab.htSoftInvoiceDateTime || this.htSoftInvoiceDateTime || "");
+      formData.append("htsoft_import_source",    tab.htSoftImportSource || this.htSoftImportSource || "image");
       // ── END HTSoft log payload ──────────────────────────────────────
     }
 
@@ -506,7 +513,7 @@ window.posOrderMethods = {
         this.isReceiptLoading = false;
         if (data.success) {
           this.isPrintPending = false;
-          this.showReceiptModal = false;
+          this.closeReceiptModalAndMaybeCloseTab();
           this.refreshProductStock();
           this.$nextTick(() => {
             this.showToast("success", "Đã đánh dấu hóa đơn đã in");
@@ -528,12 +535,56 @@ window.posOrderMethods = {
   markNotPrinted() {
     this.isReceiptLoading = true;
     this.isPrintPending = false;
-    this.showReceiptModal = false;
+    this.closeReceiptModalAndMaybeCloseTab();
     this.isReceiptLoading = false;
     this.refreshProductStock();
     this.$nextTick(() => {
       this.showToast("warning", "Đã ghi nhận: chưa in được hóa đơn");
     });
+  },
+
+  closeReceiptModalAndMaybeCloseTab() {
+    this.showReceiptModal = false;
+
+    if (!Array.isArray(this.orderTabs) || this.orderTabs.length <= 1) {
+      return;
+    }
+
+    const closingTabId = this.activeTabId;
+    const closingIndex = this.orderTabs.findIndex((tab) => tab.id === closingTabId);
+    if (closingIndex < 0) {
+      return;
+    }
+
+    this.orderTabs.splice(closingIndex, 1);
+
+    if (this.orderTabs.length === 0) {
+      this.addNewTab();
+      return;
+    }
+
+    const nextTab = this.orderTabs[Math.min(closingIndex, this.orderTabs.length - 1)] || this.orderTabs[0];
+    this.activeTabId = nextTab.id;
+
+    const normalizedCustomer = this.normalizeCustomer(nextTab.customer);
+    nextTab.customer = normalizedCustomer;
+    this.selectedCustomer = normalizedCustomer;
+
+    if (typeof this.restoreCustomerSearchFromTab === "function") {
+      this.restoreCustomerSearchFromTab(nextTab);
+    } else {
+      this.customerSearch = "";
+    }
+
+    if (typeof this.restorePromotionStateFromTab === "function") {
+      this.restorePromotionStateFromTab(nextTab);
+    }
+    if (typeof this.restoreHtSoftImagesFromTab === "function") {
+      this.restoreHtSoftImagesFromTab(nextTab);
+    }
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
   },
 
   async refreshProductStock() {

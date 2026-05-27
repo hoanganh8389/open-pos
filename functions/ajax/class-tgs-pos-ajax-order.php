@@ -653,6 +653,8 @@ class TGS_POS_Ajax_Order
                 'unmatched_skus'   => $_POST['htsoft_unmatched_skus']    ?? '[]',
                 'selected_items'   => $_POST['htsoft_selected_items']    ?? '[]',
                 'invoice_no'       => $_POST['htsoft_invoice_no']        ?? '',
+                'invoice_datetime' => $_POST['htsoft_invoice_datetime']  ?? '',
+                'import_source'    => $_POST['htsoft_import_source']     ?? 'image',
             ],
         ];
 

@@ -113,6 +113,7 @@ if (
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-payment.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-htsoft-import.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
     <!-- POS App Script (main - must load after modules) -->
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
@@ -352,7 +353,7 @@ if (
                         <div class="tab-cart-btn relative flex flex-shrink-0 items-center px-2 py-1.5 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
                             :class="activeTabId === tab.id ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
                             x-on:click="switchTab(tab.id)">
-                            <span x-text="'Hóa đơn ' + (index + 1)"></span>
+                            <span x-text="getTabDisplayLabel(tab, index)"></span>
                             <span x-show="tab.cart.length > 0"
                                 class="ml-2 bg-white bg-opacity-30 text-xs rounded-full flex items-center justify-center text-gray-800"
                                 style="width: 16px; height: 16px;" x-text="tab.cart.length"></span>
@@ -3978,28 +3979,27 @@ if (
 
     <!-- HTSoft Import Modal (Alpine.js) -->
     <div x-show="showHtSoftImportModal" x-cloak
-         class="fixed inset-0 z-50 flex items-center justify-center"
-         @keydown.escape.window="closeHtSoftImportModal()">
+         class="fixed inset-0 z-50 flex items-center justify-center">
         <!-- Backdrop -->
-        <div class="absolute inset-0 bg-black bg-opacity-50" @click="closeHtSoftImportModal()"></div>
+        <div class="absolute inset-0 bg-black bg-opacity-50"></div>
         <!-- Modal Panel -->
         <div class="relative bg-white rounded-2xl shadow-2xl w-full max-w-[95vw] mx-4 max-h-screen overflow-y-auto">
             <!-- Header -->
-            <div class="flex items-center justify-between p-4 border-b border-gray-200 bg-orange-50 rounded-t-2xl">
+            <div class="flex items-center justify-between p-3 border-b border-gray-200 bg-orange-50 rounded-t-2xl">
                 <div class="flex items-center gap-3">
                     <span class="text-xl">📋</span>
                     <div>
                         <h3 class="text-base font-bold text-orange-800">Import hóa đơn HTSoft</h3>
-                        <p class="text-[11px] text-orange-600 mt-0.5">Mã <strong>Z</strong> = hàng KM &nbsp;·&nbsp; Mọi mã so khớp <em>chính xác</em>, không khớp cần can thiệp thủ công</p>
+                        <p class="text-[11px] text-orange-600 mt-0.5 mb-0">Mã <strong>Z</strong> = hàng KM &nbsp;·&nbsp; Mọi mã so khớp <em>chính xác</em>, không khớp cần can thiệp thủ công</p>
                     </div>
                 </div>
-                <button @click="closeHtSoftImportModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 transition-colors">
+                <button @click="requestCloseHtSoftImportModal()" class="w-8 h-8 flex items-center justify-center rounded-full bg-gray-200 hover:bg-gray-300 text-gray-600 transition-colors">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
                 </button>
             </div>
 
             <!-- Body -->
-            <div class="p-4 space-y-4">
+            <div class="p-3 space-y-4">
                 <!-- Tab selector -->
                 <div class="flex rounded-lg overflow-hidden border border-blue-200 bg-gray-50 p-0.5 text-sm font-medium">
                     <button type="button"
@@ -4014,9 +4014,15 @@ if (
                             @click="if(htSoftScanMode !== 'invoice'){ htSoftScanMode = 'invoice'; _htSoftReset(); }">
                         Ảnh Phiếu bán hàng (đã in)
                     </button>
+                    <button type="button"
+                            class="flex-1 py-2 transition-colors border-l border-cyan-200"
+                            :class="htSoftScanMode === 'excel' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 hover:bg-cyan-50'"
+                            @click="if(htSoftScanMode !== 'excel'){ htSoftScanMode = 'excel'; _htSoftReset(); }">
+                        Excel HTSoft
+                    </button>
                 </div>
                 <!-- Drop Zone -->
-                 <div x-show="(htSoftImagePreviews || []).length === 0"
+                 <div x-show="htSoftScanMode !== 'excel' && (htSoftImagePreviews || []).length === 0"
                      x-ref="htSoftDropZone"
                      tabindex="0"
                      class="border-2 border-dashed border-cyan-300 rounded-xl p-8 text-center bg-cyan-50 cursor-pointer hover:bg-cyan-100 transition-colors outline-none focus:border-cyan-500"
@@ -4033,7 +4039,7 @@ if (
                 </div>
 
                 <!-- Image Preview -->
-                <div x-show="(htSoftImagePreviews || []).length > 0" class="space-y-2">
+                <div x-show="htSoftScanMode !== 'excel' && (htSoftImagePreviews || []).length > 0" class="space-y-2">
                     <div class="flex items-center justify-between">
                         <p class="text-xs font-semibold text-cyan-700">
                             Đã chọn <span x-text="(htSoftImagePreviews || []).length"></span> ảnh để gửi cùng 1 prompt
@@ -4054,7 +4060,7 @@ if (
                     </div>
                 </div>
 
-                <label class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
+                <label x-show="htSoftScanMode !== 'excel'" class="inline-flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800">
                     <input type="checkbox"
                            x-model="htSoftSendHighQualityImage"
                            class="h-4 w-4 rounded border-blue-300 text-blue-600 focus:ring-blue-500">
@@ -4064,7 +4070,7 @@ if (
                     </span>
                 </label>
 
-                 <div x-show="(htSoftImagePreviews || []).length > 0 && htSoftShowCaptureConfirm && !htSoftIsProcessing"
+                 <div x-show="htSoftScanMode !== 'excel' && (htSoftImagePreviews || []).length > 0 && htSoftShowCaptureConfirm && !htSoftIsProcessing"
                      class="rounded-xl border border-cyan-200 bg-cyan-50 p-3">
                     <p class="text-sm font-semibold text-cyan-800 mb-2">Ảnh đã chụp xong. Bạn muốn làm gì tiếp?</p>
                     <div class="flex gap-2">
@@ -4079,19 +4085,142 @@ if (
                     </div>
                 </div>
 
+                <div x-show="htSoftScanMode === 'excel'" class="space-y-4 rounded-xl border border-cyan-200 bg-cyan-50 p-3">
+                    <div class="flex items-start justify-between gap-4">
+                        <div>
+                            <p class="text-sm font-semibold text-cyan-900">Import batch bill từ 2 file Excel</p>
+                            <p class="text-xs text-cyan-700 mt-1">File bán hàng là bắt buộc. File khách hàng dùng để map <strong>Mã KH → SĐT</strong>. Kết quả được giữ trong modal để duyệt lần lượt từng bill.</p>
+                        </div>
+                        <button x-show="(htSoftExcelBatchResult || []).length > 0"
+                                type="button"
+                                @click="clearHtSoftExcelBatch()"
+                                class="shrink-0 px-3 py-1.5 text-xs font-semibold text-red-700 bg-white border border-red-200 rounded-lg hover:bg-red-50 transition-colors">
+                            Xóa batch
+                        </button>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <label class="block rounded-xl border border-white bg-white p-3 shadow-sm">
+                            <span class="block text-xs font-semibold text-gray-700 mb-2">1. File bán hàng HTSoft</span>
+                            <input type="file"
+                                   accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+                                   @change="htSoftHandleExcelSalesFileInput($event)"
+                                   class="block w-full text-xs text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-cyan-500 file:px-3 file:py-2 file:text-xs file:font-semibold file:text-white hover:file:bg-cyan-600">
+                            <span class="mt-2 block text-xs text-cyan-700" x-text="htSoftExcelSalesFileName || 'Chưa chọn file bán hàng'"></span>
+                        </label>
+
+                        <label class="block rounded-xl border border-white bg-white p-3 shadow-sm">
+                            <span class="block text-xs font-semibold text-gray-700 mb-2">2. File khách hàng để lấy SĐT</span>
+                            <input type="file"
+                                   accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv"
+                                   @change="htSoftHandleExcelCustomerFileInput($event)"
+                                   class="block w-full text-xs text-gray-700 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-xs file:font-semibold file:text-cyan-700 border border-cyan-200 rounded-lg hover:bg-cyan-50">
+                            <span class="mt-2 block text-xs text-cyan-700" x-text="htSoftExcelCustomerFileName || 'Không bắt buộc - để trống nếu chưa có'"></span>
+                        </label>
+                    </div>
+
+                    <div x-show="htSoftExcelBatchSummary" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+                        <div class="rounded-lg bg-white border border-cyan-100 px-3 py-2">
+                            <div class="text-gray-500">Số bill</div>
+                            <div class="text-base font-bold text-cyan-800" x-text="htSoftExcelBatchSummary?.bill_count || 0"></div>
+                        </div>
+                        <div class="rounded-lg bg-white border border-cyan-100 px-3 py-2">
+                            <div class="text-gray-500">Số dòng</div>
+                            <div class="text-base font-bold text-cyan-800" x-text="htSoftExcelBatchSummary?.line_count || 0"></div>
+                        </div>
+                        <div class="rounded-lg bg-white border border-cyan-100 px-3 py-2">
+                            <div class="text-gray-500">Bill có SĐT</div>
+                            <div class="text-base font-bold text-cyan-800" x-text="htSoftExcelBatchSummary?.matched_customer_count || 0"></div>
+                        </div>
+                        <div class="rounded-lg bg-white border border-cyan-100 px-3 py-2">
+                            <div class="text-gray-500">Dòng KH</div>
+                            <div class="text-base font-bold text-cyan-800" x-text="htSoftExcelBatchSummary?.customer_row_count || 0"></div>
+                        </div>
+                    </div>
+                </div>
+
                 <!-- Error -->
                 <div x-show="htSoftImportError" class="bg-red-50 border border-red-200 rounded-lg px-3 py-2 text-sm text-red-700" x-text="htSoftImportError"></div>
 
                 <!-- Processing state -->
                 <div x-show="htSoftIsProcessing" class="flex items-center gap-2 text-sm text-orange-600">
                     <svg class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
-                    <span x-text="htSoftScanMode === 'invoice' ? 'Đang đọc phiếu bán hàng với AI...' : 'Đang phân tích ảnh với AI...'"></span>
+                    <span x-text="htSoftScanMode === 'excel' ? 'Đang đọc file Excel và gom bill...' : (htSoftScanMode === 'invoice' ? 'Đang đọc phiếu bán hàng với AI...' : 'Đang phân tích ảnh với AI...')"></span>
+                </div>
+
+                <div x-show="htSoftScanMode === 'excel' && (htSoftExcelBatchResult || []).length > 0" class="rounded-xl border border-gray-200 bg-white p-3 shadow-sm space-y-3">
+                    <div class="flex items-center justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-gray-800">Danh sách bill đã đọc từ Excel</p>
+                            <p class="text-xs text-gray-500">Chọn bill để map và fill vào tab POS. Dữ liệu batch được giữ lại đến khi bạn bấm xóa batch.</p>
+                        </div>
+                        <div class="text-xs text-gray-500" x-show="htSoftExcelSelectedBillKey">
+                            Đang xem bill: <span class="font-semibold text-cyan-700" x-text="htSoftExcelSelectedBillKey"></span>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto max-h-72 border border-gray-100 rounded-lg">
+                        <table class="w-full text-xs border-collapse">
+                            <thead class="sticky top-0 bg-gray-50 text-gray-700">
+                                <tr>
+                                    <th class="px-2 py-2 text-left border-b border-gray-200">Số CT</th>
+                                    <th class="px-2 py-2 text-left border-b border-gray-200">Ngày CT</th>
+                                    <th class="px-2 py-2 text-left border-b border-gray-200">Khách hàng</th>
+                                    <th class="px-2 py-2 text-right border-b border-gray-200">Dòng</th>
+                                    <th class="px-2 py-2 text-right border-b border-gray-200">Tổng tiền</th>
+                                    <th class="px-2 py-2 text-center border-b border-gray-200">Map</th>
+                                    <th class="px-2 py-2 text-center border-b border-gray-200">Trạng thái</th>
+                                    <th class="px-2 py-2 text-right border-b border-gray-200">Thao tác</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="bill in htSoftExcelBatchResult" :key="bill.bill_key">
+                                    <tr :class="htSoftExcelSelectedBillKey === bill.bill_key ? 'bg-cyan-50' : 'bg-white'">
+                                        <td class="px-2 py-2 border-b border-gray-100 font-semibold text-gray-800" x-text="bill.invoice_no"></td>
+                                        <td class="px-2 py-2 border-b border-gray-100 text-gray-600" x-text="bill.invoice_datetime || '—'"></td>
+                                        <td class="px-2 py-2 border-b border-gray-100">
+                                            <div class="font-medium text-gray-700" x-text="bill.customer?.name || bill.customer?.code || 'Khách lẻ'"></div>
+                                            <div class="text-[11px] text-gray-500" x-text="bill.customer?.phone || 'Không có SĐT'"></div>
+                                        </td>
+                                        <td class="px-2 py-2 border-b border-gray-100 text-right text-gray-700" x-text="bill.items?.length || 0"></td>
+                                        <td class="px-2 py-2 border-b border-gray-100 text-right text-gray-700" x-text="Number(bill.htsoft_total || 0).toLocaleString('vi-VN')"></td>
+                                        <td class="px-2 py-2 border-b border-gray-100 text-center">
+                                            <div class="text-[11px] text-gray-600" x-show="bill.map_ready">
+                                                <span class="font-semibold text-green-700" x-text="bill.mapped_count || 0"></span>/<span x-text="bill.items?.length || 0"></span>
+                                            </div>
+                                            <div class="text-[11px] text-gray-400" x-show="!bill.map_ready">Chưa map</div>
+                                        </td>
+                                        <td class="px-2 py-2 border-b border-gray-100 text-center">
+                                            <span x-show="bill.processed" class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold text-green-700">Đã fill</span>
+                                            <span x-show="!bill.processed && bill.map_ready && (bill.ambiguous_count || 0) > 0" class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Mơ hồ</span>
+                                            <span x-show="!bill.processed && bill.map_ready && (bill.unmatched_count || 0) > 0 && !(bill.ambiguous_count || 0)" class="inline-flex items-center rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-semibold text-red-700">Thiếu SKU</span>
+                                            <span x-show="!bill.processed && bill.map_ready && !(bill.ambiguous_count || 0) && !(bill.unmatched_count || 0)" class="inline-flex items-center rounded-full bg-cyan-100 px-2 py-0.5 text-[10px] font-semibold text-cyan-700">Sẵn sàng</span>
+                                            <span x-show="!bill.map_ready" class="inline-flex items-center rounded-full bg-gray-100 px-2 py-0.5 text-[10px] font-semibold text-gray-600">Chưa map</span>
+                                        </td>
+                                        <td class="px-2 py-2 border-b border-gray-100 text-right">
+                                            <div class="flex flex-wrap justify-end gap-1">
+                                                <button type="button" @click="selectHtSoftExcelBill(bill.bill_key, { autoMap: !bill.map_ready })" class="px-2 py-1 rounded border border-cyan-200 bg-cyan-50 text-cyan-700 hover:bg-cyan-100">Xem</button>
+                                                <button type="button" @click="mapHtSoftExcelBill(bill.bill_key)" class="px-2 py-1 rounded border border-orange-200 bg-orange-50 text-orange-700 hover:bg-orange-100">Map</button>
+                                                <button type="button" @click="openHtSoftExcelBillTab(bill.bill_key)" class="px-2 py-1 rounded border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100">Tạo tab</button>
+                                                <button type="button" @click="fillHtSoftExcelBillToTab(bill.bill_key, false)" class="px-2 py-1 rounded border border-green-200 bg-green-50 text-green-700 hover:bg-green-100">Fill</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
                 </div>
 
                 <!-- Map Result Table -->
                 <div x-show="htSoftMappingDone && htSoftMapResult.length > 0">
                     <!-- Warning -->
                     <div x-show="htSoftDiffWarning" class="mb-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-700 whitespace-pre-line" x-text="htSoftDiffWarning"></div>
+                    <div x-show="htSoftScanMode === 'excel'" class="mb-2 bg-cyan-50 border border-cyan-200 rounded-lg px-3 py-2 text-xs text-cyan-800">
+                        Bill Excel đang duyệt: <span class="font-semibold" x-text="htSoftInvoiceNo || htSoftExcelSelectedBillKey || '—'"></span>
+                        <span class="mx-2">·</span>
+                        Ngày CT: <span class="font-semibold" x-text="htSoftInvoiceDateTime || '—'"></span>
+                    </div>
                     <!-- Customer -->
                     <div x-show="htSoftImportCustomer && htSoftImportCustomer.phone"
                          class="mb-2 bg-blue-50 border border-blue-200 rounded-lg px-3 py-2 text-xs text-blue-800">
@@ -4106,7 +4235,7 @@ if (
                                     <th class="px-1.5 py-1.5 text-center border border-orange-200 w-7">
                                         <input type="checkbox"
                                             :checked="htSoftMapResult.filter(r=>r.found).length > 0 && htSoftMapResult.filter(r=>r.found).every(r=>r.selected)"
-                                            @change="htSoftMapResult.filter(r=>r.found).forEach(r => { r.selected = $event.target.checked })"
+                                            @change="htSoftToggleSelectAllFound($event.target.checked)"
                                             title="Chọn/bỏ tất cả">
                                     </th>
                                     <th class="px-1.5 py-1.5 text-center border border-orange-200 w-8">#</th>
@@ -4132,7 +4261,7 @@ if (
                                         <td class="px-1.5 py-1 border border-gray-200 text-center">
                                             <input type="checkbox"
                                                 :checked="item.selected"
-                                                @change="item.selected = $event.target.checked"
+                                                @change="htSoftToggleRowSelected(idx, $event.target.checked)"
                                                 :disabled="!item.found">
                                         </td>
                                         <td class="px-1.5 py-1 border border-gray-200 text-center text-gray-600" x-text="idx + 1"></td>
@@ -4200,7 +4329,7 @@ if (
                                         <!-- CK% (editable nếu found) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right">
                                             <input x-show="item.found" type="number" :value="item.db_discount_percent || 0" min="0" max="100" step="0.1"
-                                                @change="item.db_discount_percent = parseFloat($event.target.value) || 0"
+                                                @change="htSoftUpdateRowDiscount(idx, $event.target.value)"
                                                 class="w-14 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
                                             <span x-show="!item.found" x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></span>
                                         </td>
@@ -4274,12 +4403,10 @@ if (
             </div>
 
             <!-- Footer -->
-            <div class="p-4 border-t border-gray-200 flex gap-3 justify-end">
-                <button @click="closeHtSoftImportModal()" class="px-4 py-2 text-sm font-medium text-gray-600 bg-gray-100 rounded-xl hover:bg-gray-200 transition-colors">
-                    Hủy
-                </button>
+            <div class="p-3 border-t border-gray-200 flex gap-3 justify-end">
+                <span class="px-3 py-2 text-xs text-gray-500 bg-gray-100 rounded-xl">Để tắt modal, bấm nút X góc trên và xác nhận.</span>
                 <!-- Phân tích ảnh -->
-                <button x-show="(htSoftImagePreviews || []).length > 0 && !htSoftMappingDone && !htSoftShowCaptureConfirm"
+                <button x-show="htSoftScanMode !== 'excel' && (htSoftImagePreviews || []).length > 0 && !htSoftMappingDone && !htSoftShowCaptureConfirm"
                         @click="processHtSoftImage()"
                         :disabled="htSoftIsProcessing"
                         :class="htSoftIsProcessing ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
@@ -4287,14 +4414,22 @@ if (
                     <span x-show="!htSoftIsProcessing" class="">🔍 Phân tích với AI</span>
                     <span x-show="htSoftIsProcessing">⏳ Đang xử lý...</span>
                 </button>
+                <button x-show="htSoftScanMode === 'excel' && !!htSoftExcelSalesFile"
+                        @click="processHtSoftExcelFiles()"
+                        :disabled="htSoftIsProcessing"
+                        :class="htSoftIsProcessing ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                        class="px-4 py-2 text-sm font-bold text-white rounded-xl transition-colors">
+                    <span x-show="!htSoftIsProcessing">📊 Đọc file Excel</span>
+                    <span x-show="htSoftIsProcessing">⏳ Đang đọc...</span>
+                </button>
                 <!-- Fill vào giỏ hàng: khi giỏ trống -->
-                <button x-show="htSoftMappingDone && htSoftMapResult.filter(r => r.selected).length > 0 && getCurrentTab().cart.length === 0"
+                <button x-show="htSoftScanMode !== 'excel' && htSoftMappingDone && htSoftMapResult.filter(r => r.selected).length > 0 && getCurrentTab().cart.length === 0"
                         @click="fillHtSoftItemsToCart(false)"
                         class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors">
                     ✅ Fill <span x-text="htSoftMapResult.filter(r => r.selected).length"></span> sản phẩm vào giỏ
                 </button>
                 <!-- Fill vào giỏ hàng: khi giỏ đã có hàng (nhiều ảnh) -->
-                <template x-if="htSoftMappingDone && htSoftMapResult.filter(r => r.selected).length > 0 && getCurrentTab().cart.length > 0">
+                <template x-if="htSoftScanMode !== 'excel' && htSoftMappingDone && htSoftMapResult.filter(r => r.selected).length > 0 && getCurrentTab().cart.length > 0">
                     <div class="flex gap-2">
                         <button @click="fillHtSoftItemsToCart(true)"
                                 class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors"
@@ -4308,6 +4443,11 @@ if (
                         </button>
                     </div>
                 </template>
+                <button x-show="htSoftScanMode === 'excel' && htSoftMappingDone && htSoftMapResult.filter(r => r.selected).length > 0 && htSoftExcelSelectedBillKey"
+                        @click="fillHtSoftExcelBillToTab('', false)"
+                        class="px-4 py-2 text-sm font-bold text-white bg-green-600 hover:bg-green-700 rounded-xl transition-colors">
+                    ✅ Fill bill <span x-text="htSoftInvoiceNo || htSoftExcelSelectedBillKey"></span>
+                </button>
             </div>
         </div>
     </div>
