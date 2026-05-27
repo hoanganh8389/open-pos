@@ -1,0 +1,260 @@
+<?php
+
+/**
+ * TGS POS AJAX Return Handler
+ *
+ * Xử lý AJAX hoàn hàng từ POS:
+ *   - tgs_pos_prepare_return_order  : Lấy danh sách item còn được hoàn.
+ *   - tgs_pos_commit_return_order   : Ghi phiếu hoàn + cộng tồn kho.
+ *
+ * Mọi logic nghiệp vụ (ledger, stock) đều nằm trong tgs_shop_management.
+ * File này chỉ làm nhiệm vụ nhận POST, validate nonce/quyền, và chuyển sang hook.
+ *
+ * @package tgs_pos
+ * @subpackage Functions\AJAX
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class TGS_POS_Ajax_Return
+{
+    /**
+     * Đăng ký AJAX hooks.
+     */
+    public static function init()
+    {
+        add_action('wp_ajax_tgs_pos_prepare_return_order', [__CLASS__, 'prepare_return_order']);
+        add_action('wp_ajax_tgs_pos_commit_return_order',  [__CLASS__, 'commit_return_order']);
+    }
+
+    // =========================================================================
+    // PREPARE — Lấy danh sách item có thể hoàn
+    // =========================================================================
+
+    /**
+     * AJAX: tgs_pos_prepare_return_order
+     *
+     * POST params:
+     *   nonce          string   (tmd_pos_nonce)
+     *   sale_ledger_id int      local_ledger_id của đơn bán gốc
+     *
+     * Response:
+     *   {
+     *     sale_ledger_id:   int,
+     *     export_ledger_id: int,
+     *     sale_code:        string,
+     *     customer_id:      int,
+     *     items: [
+     *       {
+     *         source_item_id:        int,
+     *         local_product_name_id: int,
+     *         product_name:          string,
+     *         product_sku:           string,
+     *         price:                 float,
+     *         sold_qty:              float,
+     *         returned_qty:          float,
+     *         remaining_qty:         float,
+     *         is_tracking:           int,
+     *         list_product_lots:     int[],
+     *         exp_date:              string|null,
+     *       }, ...
+     *     ]
+     *   }
+     */
+    public static function prepare_return_order()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        if (!current_user_can('read')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+        }
+
+        $sale_ledger_id = intval($_POST['sale_ledger_id'] ?? 0);
+
+        if ($sale_ledger_id <= 0) {
+            wp_send_json_error(['message' => 'sale_ledger_id không hợp lệ.'], 400);
+        }
+
+        // Đảm bảo class handler của shop management đã load
+        self::ensure_return_api_loaded();
+
+        if (!has_action('tgs_pos_prepare_return_order')) {
+            wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa sẵn sàng (hook prepare_return_order chưa đăng ký).'], 500);
+        }
+
+        $result = null;
+        do_action_ref_array('tgs_pos_prepare_return_order', [$sale_ledger_id, &$result]);
+
+        if (is_wp_error($result)) {
+            wp_send_json_error(['message' => $result->get_error_message()], 400);
+        }
+
+        if (!is_array($result)) {
+            wp_send_json_error(['message' => 'Không thể lấy thông tin đơn hoàn.'], 500);
+        }
+
+        wp_send_json_success($result);
+    }
+
+    // =========================================================================
+    // COMMIT — Ghi phiếu hoàn
+    // =========================================================================
+
+    /**
+     * AJAX: tgs_pos_commit_return_order
+     *
+     * POST params:
+     *   nonce             string   (tmd_pos_nonce)
+     *   sale_ledger_id    int      local_ledger_id của đơn bán gốc
+     *   export_ledger_id  int      local_ledger_id của phiếu xuất gốc (optional, tự tra nếu thiếu)
+     *   return_items      JSON     Mảng dòng hoàn:
+     *     [
+     *       {
+     *         source_item_id:        int,
+     *         local_product_name_id: int,
+     *         return_qty:            float,
+     *         price:                 float,
+     *         is_tracking:           int,       // 1 hoặc 0
+     *         lot_ids_to_return:     int[],     // Chỉ khi is_tracking=1
+     *         exp_date:              string,    // optional
+     *       }, ...
+     *     ]
+     *   reason            string   Lý do hoàn hàng
+     *   idempotency_key   string   Key chống double-submit (do frontend tạo, giữ nguyên khi retry)
+     *
+     * Response:
+     *   {
+     *     return_ledger_id:    int,
+     *     return_code:         string,
+     *     sale_code:           string,
+     *     total_return_amount: float,
+     *     created_item_ids:    int[],
+     *     message:             string,
+     *   }
+     */
+    public static function commit_return_order()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        if (!current_user_can('read')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+        }
+
+        $sale_ledger_id    = intval($_POST['sale_ledger_id']    ?? 0);
+        $export_ledger_id  = intval($_POST['export_ledger_id']  ?? 0);
+        $return_items_raw  = stripslashes($_POST['return_items'] ?? '[]');
+        $reason            = sanitize_textarea_field($_POST['reason']           ?? '');
+        $idempotency_key   = sanitize_text_field($_POST['idempotency_key']      ?? '');
+        $payment_method    = sanitize_text_field($_POST['payment_method']       ?? 'cash');
+
+        if ($sale_ledger_id <= 0) {
+            wp_send_json_error(['message' => 'sale_ledger_id không hợp lệ.'], 400);
+        }
+
+        $return_items = json_decode($return_items_raw, true);
+        if (!is_array($return_items) || empty($return_items)) {
+            wp_send_json_error(['message' => 'Danh sách dòng hoàn không hợp lệ hoặc rỗng.'], 400);
+        }
+
+        // Sanitize từng dòng hoàn
+        $sanitized_items = [];
+        foreach ($return_items as $ri) {
+            $source_item_id = intval($ri['source_item_id'] ?? 0);
+            $product_id     = intval($ri['local_product_name_id'] ?? 0);
+            $return_qty     = floatval($ri['return_qty'] ?? 0);
+            $price          = floatval($ri['price'] ?? 0);
+            $is_tracking    = intval($ri['is_tracking'] ?? 1);
+            $exp_date       = !empty($ri['exp_date']) ? sanitize_text_field($ri['exp_date']) : null;
+
+            // Sanitize lot IDs: chỉ cho phép integer
+            $lot_ids_raw = is_array($ri['lot_ids_to_return'] ?? null) ? $ri['lot_ids_to_return'] : [];
+            $lot_ids     = array_values(array_filter(array_map('intval', $lot_ids_raw)));
+
+            if ($source_item_id <= 0 || $return_qty <= 0) {
+                continue; // Bỏ qua dòng không hợp lệ
+            }
+
+            // Validation: tracking phải có lot_ids
+            if ($is_tracking === 1 && empty($lot_ids)) {
+                wp_send_json_error([
+                    'message' => "Dòng hàng #{$source_item_id} có is_tracking=1 nhưng không có lot_ids_to_return.",
+                ], 400);
+            }
+
+            // Validation: số lượng lot phải khớp return_qty khi tracking
+            if ($is_tracking === 1 && count($lot_ids) !== intval($return_qty)) {
+                wp_send_json_error([
+                    'message' => "Dòng hàng #{$source_item_id}: số lot (" . count($lot_ids) . ") không khớp với return_qty ({$return_qty}).",
+                ], 400);
+            }
+
+            $sanitized_items[] = [
+                'source_item_id'        => $source_item_id,
+                'local_product_name_id' => $product_id,
+                'return_qty'            => $return_qty,
+                'price'                 => $price,
+                'is_tracking'           => $is_tracking,
+                'lot_ids_to_return'     => $lot_ids,
+                'exp_date'              => $exp_date,
+            ];
+        }
+
+        if (empty($sanitized_items)) {
+            wp_send_json_error(['message' => 'Không có dòng hoàn hợp lệ sau khi validate.'], 400);
+        }
+
+        // Đảm bảo class handler của shop management đã load
+        self::ensure_return_api_loaded();
+
+        if (!has_action('tgs_pos_commit_return_order')) {
+            wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa sẵn sàng (hook commit_return_order chưa đăng ký).'], 500);
+        }
+
+        $args = [
+            'sale_ledger_id'   => $sale_ledger_id,
+            'export_ledger_id' => $export_ledger_id,
+            'return_items'     => $sanitized_items,
+            'reason'           => $reason,
+            'operator_id'      => get_current_user_id(),
+            'idempotency_key'  => $idempotency_key,
+            'payment_method'   => $payment_method,
+        ];
+
+        $result = null;
+        do_action_ref_array('tgs_pos_commit_return_order', [$args, &$result]);
+
+        if (is_wp_error($result)) {
+            wp_send_json_error(['message' => $result->get_error_message()], 400);
+        }
+
+        if (!is_array($result)) {
+            wp_send_json_error(['message' => 'Lỗi không xác định khi tạo phiếu hoàn.'], 500);
+        }
+
+        wp_send_json_success($result);
+    }
+
+    // =========================================================================
+    // HELPER
+    // =========================================================================
+
+    /**
+     * Load class TGS_API_Return từ tgs_shop_management nếu chưa được load.
+     */
+    private static function ensure_return_api_loaded()
+    {
+        if (class_exists('TGS_API_Return')) {
+            return;
+        }
+
+        $file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-return.php';
+        if (file_exists($file)) {
+            require_once $file;
+        }
+    }
+}
+
+// Khởi động AJAX hooks
+TGS_POS_Ajax_Return::init();

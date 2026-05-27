@@ -108,6 +108,11 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-policy-stats.php';
             }
 
+            // TGS POS Return Order (hoàn hàng)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php';
+            }
+
             // TGS POS Expiring Products
             if (file_exists(TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-expiring-products.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-expiring-products.php';

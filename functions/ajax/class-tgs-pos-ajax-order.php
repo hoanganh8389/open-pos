@@ -2342,6 +2342,10 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        // Trừ doanh thu hoàn hàng trong kỳ (PHH type=CUSTOMER_RETURN từ POS)
+        $return_total = self::get_dashboard_return_total($date_range['start'], $date_range['end']);
+        $summary['total_revenue'] -= $return_total;
+
         wp_send_json_success([
             'date_range' => $date_range,
             'range_label' => $date_range['label'],
@@ -2773,6 +2777,17 @@ class TGS_POS_Ajax_Order
         }
         unset($p);
 
+        // Trừ số lượng & doanh thu hoàn hàng khỏi qty_sold/revenue (chỉ áp dụng cho hàng bán, không áp cho hàng tặng)
+        if (!$only_gift) {
+            $return_map = self::get_dashboard_return_items_by_product($start, $end);
+            foreach ($return_map as $key => $ret) {
+                if (isset($products[$key])) {
+                    $products[$key]['qty_sold'] = max(0, $products[$key]['qty_sold'] - $ret['qty']);
+                    $products[$key]['revenue']  = max(0.0, $products[$key]['revenue']  - $ret['revenue']);
+                }
+            }
+        }
+
         // Get WooCommerce stock data for inventory tracking
         $products = array_values($products);
 
@@ -2888,6 +2903,127 @@ class TGS_POS_Ajax_Order
     {
         // Return all gifted products in period
         return self::get_dashboard_all_sold_products($start, $end, true);
+    }
+
+    /**
+     * Tổng tiền hoàn hàng (PHH) từ POS trong khoảng thời gian.
+     *
+     * Tính dựa trên item nguồn (source sale item) để lấy giá incl-tax chính xác.
+     * COALESCE: (src.price + src.tax/qty) × ret.qty → fallback ret.price × ret.qty
+     */
+    private static function get_dashboard_return_total($start, $end)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table   = $wpdb->prefix . 'local_ledger_item';
+        $type_return  = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+        $source_pos   = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $total = $wpdb->get_var($wpdb->prepare(
+            "SELECT COALESCE(SUM(
+                 COALESCE(
+                     (src.price + src.local_ledger_item_tax_amount / GREATEST(NULLIF(src.quantity, 0), 1))
+                     * ret.quantity,
+                     ret.price * ret.quantity
+                 )
+             ), 0)
+             FROM {$ledger_table} phh
+             INNER JOIN {$item_table} ret
+                 ON ret.local_ledger_id = phh.local_ledger_id
+                AND (ret.is_deleted = 0 OR ret.is_deleted IS NULL)
+             LEFT JOIN {$item_table} src
+                 ON src.local_ledger_item_id = CAST(
+                        JSON_UNQUOTE(JSON_EXTRACT(ret.local_ledger_item_meta, '$.source_ledger_item_id'))
+                        AS UNSIGNED)
+                AND (src.is_deleted = 0 OR src.is_deleted IS NULL)
+             WHERE phh.local_ledger_type = %d
+               AND phh.local_ledger_source = %d
+               AND (phh.is_deleted = 0 OR phh.is_deleted IS NULL)
+               AND phh.created_at >= %s
+               AND phh.created_at < %s",
+            $type_return, $source_pos, $start, $end
+        ));
+
+        return floatval($total);
+    }
+
+    /**
+     * Map product_key => ['qty' => int, 'revenue' => float] cho các mặt hàng đã hoàn trong kỳ.
+     * Dùng để trừ khỏi qty_sold và revenue trong bảng thống kê sản phẩm.
+     */
+    private static function get_dashboard_return_items_by_product($start, $end)
+    {
+        global $wpdb;
+        $ledger_table  = $wpdb->prefix . 'local_ledger';
+        $item_table    = $wpdb->prefix . 'local_ledger_item';
+        $product_table = $wpdb->prefix . 'local_product_name';
+        $type_return   = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+        $source_pos    = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+        $item_qty_expr = self::get_dashboard_item_qty_expression($item_table);
+
+        $has_parent_sku_col = (bool) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'local_product_parent_sku'",
+            $product_table
+        ));
+
+        if ($has_parent_sku_col) {
+            $group_id_sql    = "COALESCE(parent_pn.local_product_name_id, pn.local_product_name_id)";
+            $parent_join_sql = "LEFT JOIN $product_table parent_pn
+                                   ON pn.local_product_parent_sku IS NOT NULL
+                                  AND pn.local_product_parent_sku != ''
+                                  AND parent_pn.local_product_sku = pn.local_product_parent_sku
+                                  AND (parent_pn.local_product_parent_sku IS NULL OR parent_pn.local_product_parent_sku = '')
+                                  AND (parent_pn.is_deleted = 0 OR parent_pn.is_deleted IS NULL)";
+        } else {
+            $group_id_sql    = "pn.local_product_name_id";
+            $parent_join_sql = '';
+        }
+
+        $sql = "SELECT
+                    $group_id_sql AS group_product_id,
+                    li.local_product_name_id,
+                    SUM($item_qty_expr) AS return_qty,
+                    AVG(
+                        COALESCE(
+                            src_item.price + src_item.local_ledger_item_tax_amount / GREATEST(NULLIF(src_item.quantity, 0), 1),
+                            li.price
+                        )
+                    ) AS item_price
+                FROM $ledger_table l
+                INNER JOIN $item_table li ON li.local_ledger_id = l.local_ledger_id
+                    AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                LEFT JOIN $item_table src_item
+                    ON src_item.local_ledger_item_id = CAST(
+                           JSON_UNQUOTE(JSON_EXTRACT(li.local_ledger_item_meta, '$.source_ledger_item_id'))
+                           AS UNSIGNED)
+                   AND (src_item.is_deleted = 0 OR src_item.is_deleted IS NULL)
+                LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
+                $parent_join_sql
+                WHERE l.local_ledger_type = %d
+                  AND l.local_ledger_source = %d
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                  AND l.created_at >= %s
+                  AND l.created_at < %s
+                GROUP BY group_product_id, li.local_product_name_id";
+
+        $rows = $wpdb->get_results($wpdb->prepare($sql, [$type_return, $source_pos, $start, $end]), ARRAY_A);
+
+        $map = [];
+        foreach ($rows as $row) {
+            $gid = intval($row['group_product_id'] ?? 0) ?: intval($row['local_product_name_id'] ?? 0);
+            if ($gid <= 0) {
+                continue;
+            }
+            $key = 'product_' . $gid;
+            $qty = max(0, intval($row['return_qty'] ?? 0));
+            if (!isset($map[$key])) {
+                $map[$key] = ['qty' => 0, 'revenue' => 0.0];
+            }
+            $map[$key]['qty']     += $qty;
+            $map[$key]['revenue'] += floatval($row['item_price'] ?? 0) * $qty;
+        }
+
+        return $map;
     }
 
     private static function get_list_order_status_map()

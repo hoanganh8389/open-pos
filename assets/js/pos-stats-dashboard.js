@@ -238,8 +238,8 @@
 
     elements.allProducts.innerHTML = items
       .map((item, index) => {
-        const barcode = item.barcode_main
-          ? escapeHtml(item.barcode_main)
+        const sku = item.product_sku
+          ? escapeHtml(item.product_sku)
           : '<span class="text-gray-300">-</span>';
         const beginningInv = formatNumber(item.beginning_inventory || 0);
         const endingInv = formatNumber(item.ending_inventory || 0);
@@ -250,7 +250,7 @@
             <td class="px-3 py-3">
               <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
             </td>
-            <td class="px-3 py-3 text-gray-500">${barcode}</td>
+            <td class="px-3 py-3 text-gray-500">${sku}</td>
             <td class="px-3 py-3 text-right font-semibold text-gray-700">${beginningInv}</td>
             <td class="px-3 py-3 text-right font-semibold text-gray-700">${qtySold}</td>
             <td class="px-3 py-3 text-right font-semibold text-gray-700">${endingInv}</td>
@@ -435,7 +435,7 @@
     const columnLabels = {
       "stt": "#",
       "product_name": "Sản phẩm",
-      "barcode_main": "Barcode",
+      "product_sku": "SKU",
       "beginning_inventory": "Tồn đầu",
       "qty_sold": "SL bán",
       "ending_inventory": "Tồn cuối",
@@ -465,8 +465,8 @@
           row.push(index + 1);
         } else if (col === "product_name") {
           row.push(item.product_name || "");
-        } else if (col === "barcode_main") {
-          row.push(item.barcode_main || "");
+        } else if (col === "product_sku") {
+          row.push(item.product_sku || "");
         } else if (col === "beginning_inventory") {
           row.push(item.beginning_inventory || 0);
         } else if (col === "qty_sold") {

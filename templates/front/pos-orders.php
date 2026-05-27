@@ -227,6 +227,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 class="flex-1 py-3 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600 hidden">
                 Đánh dấu đã in
             </button>
+            <button onclick="openReturnModalFromDetail()" id="detail-return-btn"
+                class="flex-1 py-3 bg-rose-500 rounded-xl text-sm font-medium text-white hover:bg-rose-600">
+                Hoàn hàng
+            </button>
             <button onclick="closeOrderDetail()"
                 class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
                 Đóng
@@ -263,6 +267,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
             </button>
             <button type="button" id="quick-order-mark-btn" class="h-10 rounded-lg bg-amber-500 text-sm font-medium text-white hover:bg-amber-600 hidden">
                 Đánh dấu đã in
+            </button>
+            <button type="button" id="quick-order-return-btn" class="h-10 rounded-lg bg-rose-500 text-sm font-medium text-white hover:bg-rose-600">
+                Hoàn hàng
             </button>
             <button type="button" id="quick-order-full-btn" class="h-10 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:bg-gray-100 col-span-2">
                 Mở hóa đơn đầy đủ
@@ -1299,6 +1306,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     <button type="button" class="js-mark-printed h-9 rounded-lg text-sm font-medium ${o.printed === 1 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'}" ${o.printed === 1 ? 'disabled' : ''}>
                         ${o.printed === 1 ? 'Đã in' : 'Đánh dấu in'}
                     </button>
+                    <button type="button" class="js-return-order col-span-2 h-9 rounded-lg bg-rose-50 text-rose-700 text-sm font-medium hover:bg-rose-100">
+                        Hoàn hàng
+                    </button>
                 </div>
             `;
 
@@ -1322,6 +1332,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 event.stopPropagation();
                 if (o.printed === 1) return;
                 markOrderPrinted(o.id, markPrintedBtn);
+            });
+
+            card.querySelector('.js-return-order').addEventListener('click', (event) => {
+                event.stopPropagation();
+                openReturnModal(o.id);
             });
 
             grid.appendChild(card);
@@ -1594,6 +1609,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
         if (!currentQuickOrder || currentQuickOrder.printed === 1) return;
         markOrderPrinted(currentQuickOrder.id);
     });
+    document.getElementById('quick-order-return-btn').addEventListener('click', () => {
+        if (!currentQuickOrder) return;
+        closeQuickOrderDrawer();
+        openReturnModal(currentQuickOrder.id);
+    });
     document.getElementById('quick-order-full-btn').addEventListener('click', () => {
         if (!currentQuickOrder) return;
         closeQuickOrderDrawer();
@@ -1665,5 +1685,207 @@ tgs_pos_layout_header('POS Orders', 'orders');
         sidebar.classList.remove('open');
         overlay.classList.remove('active');
     }
+
+    // =====================================================================
+    // HOÀN HÀNG (Return Order)
+    // =====================================================================
+    let returnModalSaleLedgerId = null;
+    let returnModalItems = [];
+
+    async function openReturnModal(saleLedgerId) {
+        returnModalSaleLedgerId = saleLedgerId;
+        returnModalItems = [];
+        const modal = document.getElementById('return-modal');
+        const body = document.getElementById('return-modal-body');
+        const errEl = document.getElementById('return-modal-error');
+        const submitBtn = document.getElementById('return-submit-btn');
+        errEl.classList.add('hidden');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Xác nhận hoàn';
+        body.innerHTML = '<div class="text-center text-gray-500 py-6"><div class="spinner mx-auto mb-2"></div><span>Đang tải dữ liệu...<\/span><\/div>';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        try {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_prepare_return_order');
+            fd.append('nonce', nonce);
+            fd.append('sale_ledger_id', saleLedgerId);
+            const res = await fetch(ajaxUrl, { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!data.success) throw new Error(data?.data?.message || 'Không tải được dữ liệu đơn');
+            returnModalItems = data.data.items || [];
+            body.innerHTML = renderReturnItems(returnModalItems);
+            submitBtn.disabled = returnModalItems.every(item => item.remaining_qty <= 0);
+        } catch (err) {
+            body.innerHTML = '';
+            errEl.textContent = err.message;
+            errEl.classList.remove('hidden');
+        }
+    }
+
+    function openReturnModalFromDetail() {
+        if (!currentOrderDetail?.id) return;
+        closeOrderDetail();
+        openReturnModal(currentOrderDetail.id);
+    }
+
+    function closeReturnModal() {
+        document.getElementById('return-modal').classList.add('hidden');
+        document.getElementById('return-modal').classList.remove('flex');
+        returnModalSaleLedgerId = null;
+        returnModalItems = [];
+    }
+
+    function renderReturnItems(items) {
+        if (!items || !items.length) return '<p class="text-sm text-gray-400 text-center py-4">Không có sản phẩm nào.<\/p>';
+        const allReturned = items.every(item => item.remaining_qty <= 0);
+        if (allReturned) return '<p class="text-sm text-amber-600 text-center py-4">Đơn này đã hoàn toàn bộ sản phẩm.<\/p>';
+        return items.map((item, idx) => {
+            const remaining = item.remaining_qty || 0;
+            const disabled = remaining <= 0 ? 'disabled' : '';
+            const isTracking = item.is_tracking == 1;
+            const lotsHtml = isTracking && (item.list_product_lots || []).length ? `
+                <div class="mt-2">
+                    <p class="text-xs text-gray-500 mb-1">Chọn mã định danh hoàn (chọn đúng số lượng):<\/p>
+                    <div class="flex flex-wrap gap-1">
+                        ${(item.list_product_lots || []).map(lot => `
+                        <label class="flex items-center gap-1 bg-gray-100 rounded px-2 py-0.5 cursor-pointer text-xs">
+                            <input type="checkbox" data-item-idx="${idx}" data-lot-id="${lot.id}" class="return-lot-cb" ${disabled}>
+                            <span>${lot.barcode || lot.lot_code || ('#' + lot.id)}<\/span>
+                        <\/label>`).join('')}
+                    <\/div>
+                <\/div>` : (isTracking ? '<p class="text-xs text-amber-500 mt-1">Không có lô để chọn.<\/p>' : '');
+            return `
+            <div class="border rounded-lg p-3 ${remaining <= 0 ? 'opacity-50' : ''}">
+                <div class="flex items-start justify-between gap-2 mb-2">
+                    <div class="min-w-0">
+                        <div class="font-medium text-sm text-gray-900 truncate">${escapeHtml(item.product_name || 'Sản phẩm')}<\/div>
+                        <div class="text-xs text-gray-500">Bán: ${item.sold_qty} | Đã hoàn: ${item.returned_qty} | Còn lại: <strong>${remaining}<\/strong><\/div>
+                    <\/div>
+                    <div>
+                        <label class="text-xs text-gray-500">Số lượng hoàn<\/label>
+                        <input type="number" min="0" max="${remaining}" value="0"
+                            class="return-qty-input block w-20 text-center border border-gray-300 rounded-lg text-sm h-9 mt-0.5"
+                            data-item-idx="${idx}" ${disabled}>
+                    <\/div>
+                <\/div>
+                ${lotsHtml}
+            <\/div>`;
+        }).join('');
+    }
+
+    async function submitReturn() {
+        const errEl = document.getElementById('return-modal-error');
+        errEl.classList.add('hidden');
+        const reason = document.getElementById('return-reason').value.trim();
+        const returnItems = [];
+        returnModalItems.forEach((item, idx) => {
+            const qtyInput = document.querySelector(`.return-qty-input[data-item-idx="${idx}"]`);
+            if (!qtyInput) return;
+            const qty = parseInt(qtyInput.value || '0', 10);
+            if (qty <= 0) return;
+            const lotCbs = document.querySelectorAll(`.return-lot-cb[data-item-idx="${idx}"]:checked`);
+            const lotIds = Array.from(lotCbs).map(cb => parseInt(cb.dataset.lotId, 10));
+            returnItems.push({
+                source_item_id: item.source_item_id,
+                local_product_name_id: item.local_product_name_id,
+                return_qty: qty,
+                price: item.price || 0,
+                is_tracking: item.is_tracking || 0,
+                lot_ids_to_return: lotIds,
+            });
+        });
+        if (!returnItems.length) {
+            errEl.textContent = 'Vui lòng nhập số lượng hoàn cho ít nhất 1 sản phẩm.';
+            errEl.classList.remove('hidden');
+            return;
+        }
+        const submitBtn = document.getElementById('return-submit-btn');
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Đang xử lý...';
+        try {
+            const idempotencyKey = 'ret_' + returnModalSaleLedgerId + '_' + Date.now();
+            const paymentMethod = document.getElementById('return-payment-method')?.value || 'cash';
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_commit_return_order');
+            fd.append('nonce', nonce);
+            fd.append('sale_ledger_id', returnModalSaleLedgerId);
+            fd.append('return_items', JSON.stringify(returnItems));
+            fd.append('reason', reason);
+            fd.append('idempotency_key', idempotencyKey);
+            fd.append('payment_method', paymentMethod);
+            const res = await fetch(ajaxUrl, { method: 'POST', body: fd });
+            const data = await res.json();
+            if (!data.success) throw new Error(data?.data?.message || 'Hoàn hàng thất bại');
+            // Build summary before closeReturnModal() clears returnModalItems
+            const returnedSummary = returnItems.map(ri => {
+                const info = returnModalItems.find(m => m.source_item_id === ri.source_item_id);
+                return `${info?.product_name || 'Sản phẩm'} ×${ri.return_qty}`;
+            }).join(' · ');
+            closeReturnModal();
+            showToast(`✔ Đã hoàn: ${returnedSummary}`, 'success');
+        } catch (err) {
+            errEl.textContent = err.message;
+            errEl.classList.remove('hidden');
+            submitBtn.disabled = false;
+            submitBtn.textContent = 'Xác nhận hoàn';
+        }
+    }
 </script>
+
+<!-- =====================================================================
+     MODAL HOÀN HÀNG
+     ===================================================================== -->
+<div id="return-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
+    <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeReturnModal()"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+        <!-- Header -->
+        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+            <div>
+                <h3 class="text-lg font-bold text-gray-900">Hoàn hàng</h3>
+                <p class="text-xs text-gray-500 mt-0.5">Chọn sản phẩm và số lượng cần hoàn</p>
+            </div>
+            <button type="button" onclick="closeReturnModal()" class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500 text-xl leading-none">✕</button>
+        </div>
+
+        <!-- Items -->
+        <div id="return-modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-3">
+            <!-- Populated by openReturnModal() -->
+        </div>
+
+        <!-- Error -->
+        <div id="return-modal-error" class="hidden mx-5 mb-2 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
+
+        <!-- Reason + Actions -->
+        <div class="px-5 pb-5 pt-3 border-t border-gray-100 space-y-3">
+            <div class="grid grid-cols-2 gap-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Phương thức hoàn tiền</label>
+                    <select id="return-payment-method" class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 focus:outline-none focus:ring-2 focus:ring-rose-400 bg-white">
+                        <option value="cash">Tiền mặt</option>
+                        <option value="bank_transfer">Chuyển khoản</option>
+                        <option value="card">Thẻ</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Lý do hoàn <span class="text-gray-400 font-normal">(tùy chọn)</span></label>
+                    <textarea id="return-reason" rows="1"
+                        class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-400"
+                        placeholder="Nhập lý do..."></textarea>
+                </div>
+            </div>
+            <div class="flex gap-3">
+                <button type="button" onclick="closeReturnModal()"
+                    class="flex-1 h-11 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">
+                    Hủy
+                </button>
+                <button type="button" id="return-submit-btn" onclick="submitReturn()" disabled
+                    class="flex-1 h-11 bg-rose-500 rounded-xl text-sm font-medium text-white hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed">
+                    Xác nhận hoàn
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+
 <?php tgs_pos_layout_footer(); ?>
