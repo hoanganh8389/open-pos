@@ -448,6 +448,7 @@ window.posHtSoftImportMethods = {
     }
     tab.htSoftInvoiceNo = bill.invoice_no || '';
     tab.htSoftInvoiceDateTime = bill.invoice_datetime || '';
+    tab.htSoftPaymentHint = this._htSoftNormalizePaymentHint(bill?.customer?.payment_hint || '');
 
     this.htSoftExcelBillTabMap = {
       ...(this.htSoftExcelBillTabMap || {}),
@@ -618,6 +619,21 @@ window.posHtSoftImportMethods = {
     return String(value || '').trim().replace(/\s+/g, '').toUpperCase();
   },
 
+  _htSoftNormalizePaymentHint(value) {
+    const raw = String(value || '').trim();
+    if (!raw) return '';
+
+    const normalized = this._htSoftNormalizeExcelHeader(raw);
+    if (normalized.includes('qr') || normalized.includes('vtb')) {
+      return 'QR VTB CT';
+    }
+    if (normalized.includes('tien mat')) {
+      return 'Tiền mặt';
+    }
+
+    return raw;
+  },
+
   _htSoftParseCustomerExcelRows(rows) {
     if (!Array.isArray(rows) || rows.length === 0) {
       throw new Error('File khách hàng không có dữ liệu.');
@@ -626,6 +642,12 @@ window.posHtSoftImportMethods = {
     const headerRow = rows[0] || [];
     const codeIndex = this._htSoftFindHeaderIndex(headerRow, ['ma kh', 'ma khach hang', 'ma khach']);
     const phoneIndex = this._htSoftFindHeaderIndex(headerRow, ['khcs mobile', 'mobile', 'so dien thoai', 'sdt', 'dien thoai']);
+    const paymentHintIndex = this._htSoftFindHeaderIndex(headerRow, [
+      'hinh thuc tt',
+      'hinh thuc thanh toan',
+      'pttt',
+      'hinh thuc',
+    ]);
 
     if (codeIndex === -1 || phoneIndex === -1) {
       throw new Error('File khách hàng thiếu cột Mã KH hoặc KHCS_Mobile.');
@@ -638,7 +660,12 @@ window.posHtSoftImportMethods = {
       const code = this._htSoftNormalizeCustomerCode(rawCode);
       if (!code) return;
       totalRows += 1;
-      map[code] = this._htSoftNormalizePhone(row?.[phoneIndex] || '');
+      map[code] = {
+        phone: this._htSoftNormalizePhone(row?.[phoneIndex] || ''),
+        payment_hint: paymentHintIndex > -1
+          ? this._htSoftNormalizePaymentHint(row?.[paymentHintIndex] || '')
+          : '',
+      };
     });
 
     return {
@@ -683,9 +710,15 @@ window.posHtSoftImportMethods = {
       totalRows += 1;
       const customerMeta = this._htSoftParseCustomerLabel(row?.[indexes.customer] || '');
       const customerCode = this._htSoftNormalizeCustomerCode(customerMeta.code || '');
-      const customerPhone = customerCode && customerCode !== 'KL'
-        ? (customerPhoneMap?.[customerCode] || '')
-        : '';
+      const customerMetaFromMap = customerCode && customerCode !== 'KL'
+        ? (customerPhoneMap?.[customerCode] || null)
+        : null;
+      const customerPhone = typeof customerMetaFromMap === 'string'
+        ? this._htSoftNormalizePhone(customerMetaFromMap)
+        : this._htSoftNormalizePhone(customerMetaFromMap?.phone || '');
+      const customerPaymentHint = this._htSoftNormalizePaymentHint(
+        typeof customerMetaFromMap === 'string' ? '' : (customerMetaFromMap?.payment_hint || ''),
+      );
       const quantity = this._htSoftNormalizeMoney(row?.[indexes.quantity] || 0);
       const unitPrice = Math.round(this._htSoftNormalizeMoney(row?.[indexes.unitPrice] || 0));
       const totalAmount = Math.round(this._htSoftNormalizeMoney(row?.[indexes.total] || 0));
@@ -708,6 +741,7 @@ window.posHtSoftImportMethods = {
           code: customerCode,
           name: customerMeta.name || customerMeta.code || '',
           phone: customerPhone,
+          payment_hint: customerPaymentHint,
         },
         items: [],
         htsoft_total: 0,
@@ -723,6 +757,9 @@ window.posHtSoftImportMethods = {
       existing.htsoft_total += item.total_amount || 0;
       if (!existing.customer.phone && customerPhone) {
         existing.customer.phone = customerPhone;
+      }
+      if (!existing.customer.payment_hint && customerPaymentHint) {
+        existing.customer.payment_hint = customerPaymentHint;
       }
       if (!existing.customer.name && customerMeta.name) {
         existing.customer.name = customerMeta.name;
@@ -1308,6 +1345,7 @@ window.posHtSoftImportMethods = {
     tab.htSoftInvoiceDateTime = invoiceDateTime || tab.htSoftInvoiceDateTime || '';
     tab.htSoftImportSource = importSource;
     tab.htSoftMapResult = mapResult.map((item) => ({ ...item }));
+    tab.htSoftPaymentHint = this._htSoftNormalizePaymentHint(customerData?.payment_hint || tab.htSoftPaymentHint || '');
 
     // Trigger recalculate
     if (typeof this.updateChange === 'function') this.updateChange();

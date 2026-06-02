@@ -16,6 +16,12 @@ window.posPaymentMethods = {
     this.change = this.cash - this.getTotalWithTax();
   },
 
+  getPaymentMethodSuggestionText() {
+    const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    const hint = String(tab?.htSoftPaymentHint || this.htSoftImportCustomer?.payment_hint || "").trim();
+    return hint;
+  },
+
   canSubmit() {
     const tab = this.getCurrentTab();
     const subtotal = this.getTotalPrice();

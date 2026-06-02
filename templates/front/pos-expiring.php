@@ -60,6 +60,63 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         overflow-x: auto;
     }
 
+    .tgs-filter-table {
+        width: 100%;
+        min-width: 1140px;
+        table-layout: fixed;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .tgs-filter-table col.col-product { width: 25%; }
+    .tgs-filter-table col.col-sku { width: 12%; }
+    .tgs-filter-table col.col-barcode { width: 15%; }
+    .tgs-filter-table col.col-tracking { width: 10%; }
+    .tgs-filter-table col.col-price { width: 12%; }
+    .tgs-filter-table col.col-qty { width: 8%; }
+    .tgs-filter-table col.col-expiry { width: 18%; }
+
+    .tgs-filter-table thead tr:first-child th {
+        background: #eff8f2;
+        color: #31524a;
+        padding: 6px 6px;
+        text-align: left;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.03em;
+        text-transform: uppercase;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        vertical-align: bottom;
+        white-space: nowrap;
+    }
+
+    .tgs-filter-table thead tr.tgs-filter-row th {
+        background: #f8fafc;
+        padding: 6px 6px;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .tgs-filter-input {
+        width: 100%;
+        border: 1px solid rgba(15, 23, 42, 0.12);
+        border-radius: 10px;
+        background: #fff;
+        padding: 6px 8px;
+        font-size: 11px;
+        color: #0f172a;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .tgs-filter-input:focus {
+        border-color: var(--pos-accent);
+        box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.14);
+    }
+
+    .tgs-filter-input::placeholder {
+        color: #94a3b8;
+    }
+
     .tgs-monitor-table {
         width: 100%;
         min-width: 980px;
@@ -80,9 +137,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     .tgs-monitor-table td {
-        padding: 18px 16px;
+        padding: 4px 8px;
         border-bottom: 1px solid rgba(15, 23, 42, 0.06);
-        vertical-align: top;
     }
 
     .tgs-monitor-table tr:last-child td {
@@ -90,17 +146,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     .tgs-product-cell {
-        min-width: 280px;
-    }
-
-    .tgs-product-thumb {
-        width: 52px;
-        height: 52px;
-        border-radius: 16px;
-        object-fit: cover;
-        flex-shrink: 0;
-        background: #fff;
-        border: 1px solid rgba(15, 23, 42, 0.08);
+        min-width: 0;
     }
 
     .tgs-product-meta {
@@ -162,9 +208,9 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        padding: 6px 10px;
+        padding: 4px 8px;
         border-radius: 999px;
-        font-size: 12px;
+        font-size: 11px;
         font-weight: 700;
         white-space: nowrap;
     }
@@ -204,9 +250,9 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 34px;
-        height: 34px;
-        border-radius: 10px;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
         border: 1px solid rgba(15, 23, 42, 0.15);
         background: #ffffff;
         color: #0f172a;
@@ -318,7 +364,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     <section class="tgs-date-monitor-hero p-4 sm:p-5 md:p-6 lg:p-7 mb-5">
         <div class="flex flex-col gap-5">
             <div class="min-w-0">
-                <div class="flex items-center gap-3 mb-3">
+                <div class="flex items-center gap-3">
                     <button id="mobile-menu-toggle"
                         class="w-10 h-10 bg-cyan-600 text-white rounded-xl flex items-center justify-center lg:hidden"
                         style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
@@ -327,20 +373,13 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                         </svg>
                     </button>
                     <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700 mb-1">Quản lý tồn kho tại shop</p>
+                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Quản lý tồn kho tại shop</p>
                         <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 mb-0">Theo dõi sản phẩm</h1>
                     </div>
                 </div>
-                <p class="text-sm sm:text-base text-slate-600 mb-0 max-w-3xl">
-                    Danh sách này hiển thị toàn bộ sản phẩm đang còn hàng.
-                </p>
             </div>
 
 
-        </div>
-        <div class="mt-4 text-xs sm:text-sm text-slate-500 flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4">
-            <span id="tgs-total-count" class="font-semibold text-slate-700"></span>
-            <span id="tgs-last-updated">Chưa tải dữ liệu</span>
         </div>
     </section>
 
@@ -363,19 +402,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                 </div>
             </div>
             <div class="px-4 sm:px-5 md:px-6 py-5 flex w-full flex-col xl:flex-row xl:items-end gap-3">
-                <div class="w-full xl:flex-1 min-w-0">
-                    <label for="tgs-search-input" class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500 block mb-2">Tìm sản phẩm</label>
-                    <div class="flex w-full items-center gap-2">
-                        <input
-                            id="tgs-search-input"
-                            type="text"
-                            placeholder="Nhập tên sản phẩm hoặc SKU"
-                            class="flex-1 min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
-                        <button type="button" id="tgs-search-btn" class="shrink-0 rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--pos-accent);">
-                            Tìm kiếm
-                        </button>
-                    </div>
-                </div>
                 <div class="flex w-full xl:w-auto flex-col sm:flex-row gap-3 xl:items-end">
                     <label class="flex flex-col gap-2 w-full sm:w-auto min-w-[190px]">
                         <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Bộ lọc HSD</span>
@@ -398,17 +424,43 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                             Làm mới ngay
                         </button>
                     </div>
+                    <div class="flex flex-col gap-2 w-full sm:w-auto min-w-[170px]">
+                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Bộ lọc bảng</span>
+                        <button type="button" id="tgs-reset-filters" class="rounded-2xl px-4 py-3 text-sm font-semibold text-slate-700 border border-slate-200 bg-white shadow-sm transition hover:bg-slate-50">
+                            Xóa bộ lọc cột
+                        </button>
+                    </div>
                 </div>
             </div>
             <div class="tgs-table-wrap">
-                <table class="tgs-monitor-table">
+                <table class="tgs-filter-table tgs-monitor-table">
+                    <colgroup>
+                        <col class="col-product">
+                        <col class="col-sku">
+                        <col class="col-barcode">
+                        <col class="col-tracking">
+                        <col class="col-price">
+                        <col class="col-qty">
+                        <col class="col-expiry">
+                    </colgroup>
                     <thead>
                         <tr>
                             <th>Sản phẩm</th>
+                            <th>SKU</th>
+                            <th>Barcode (Mã NSX)</th>
                             <th>Theo dõi</th>
-                            <th>Giá bán</th>
-                            <th>Số lượng</th>
-                            <th>Hạn gần nhất</th>
+                            <th>Giá</th>
+                            <th>SL</th>
+                            <th>HSD</th>
+                        </tr>
+                        <tr class="tgs-filter-row">
+                            <th><input id="tgs-filter-product" class="tgs-filter-input" type="text" placeholder="Lọc tên sản phẩm"></th>
+                            <th><input id="tgs-filter-sku" class="tgs-filter-input" type="text" placeholder="Lọc SKU"></th>
+                            <th><input id="tgs-filter-barcode" class="tgs-filter-input" type="text" placeholder="Lọc barcode"></th>
+                            <th><input id="tgs-filter-tracking" class="tgs-filter-input" type="text" placeholder="Lọc trạng thái"></th>
+                            <th><input id="tgs-filter-price" class="tgs-filter-input" type="text" placeholder="Lọc giá bán"></th>
+                            <th><input id="tgs-filter-quantity" class="tgs-filter-input" type="text" placeholder="Lọc số lượng"></th>
+                            <th><input id="tgs-filter-expiry" class="tgs-filter-input" type="text" placeholder="Lọc HSD"></th>
                         </tr>
                     </thead>
                     <tbody id="tgs-unified-body"></tbody>
@@ -498,20 +550,49 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             return '<span class="tgs-meta-chip"><strong>' + escapeHtml(label) + ':</strong> ' + escapeHtml(value) + '</span>';
         }
 
-        function renderProductCell(product) {
-            var meta = '';
-            if (product.sku) {
-                meta += renderMetaChip('SKU', product.sku);
-            }
-            if (product.barcode_main) {
-                meta += renderMetaChip('Mã NSX', product.barcode_main);
-            }
+        function normalizeSearchText(value) {
+            return String(value || '').toLowerCase().trim();
+        }
 
-            return '<div class="tgs-product-cell flex items-start gap-3">'
-                + '<img class="tgs-product-thumb" src="' + escapeHtml(product.image) + '" alt="' + escapeHtml(product.product_name) + '" onerror="this.onerror=null;this.src=\'' + '<?php echo esc_js(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>' + '\';">'
+        function getFilterState() {
+            return {
+                product: $('#tgs-filter-product').val() || '',
+                sku: $('#tgs-filter-sku').val() || '',
+                barcode: $('#tgs-filter-barcode').val() || '',
+                tracking: $('#tgs-filter-tracking').val() || '',
+                price: $('#tgs-filter-price').val() || '',
+                quantity: $('#tgs-filter-quantity').val() || '',
+                expiry: $('#tgs-filter-expiry').val() || ''
+            };
+        }
+
+        function setFilterState(state) {
+            $('#tgs-filter-product').val(state.product || '');
+            $('#tgs-filter-sku').val(state.sku || '');
+            $('#tgs-filter-barcode').val(state.barcode || '');
+            $('#tgs-filter-tracking').val(state.tracking || '');
+            $('#tgs-filter-price').val(state.price || '');
+            $('#tgs-filter-quantity').val(state.quantity || '');
+            $('#tgs-filter-expiry').val(state.expiry || '');
+        }
+
+        function resetFilterState() {
+            setFilterState({
+                product: '',
+                sku: '',
+                barcode: '',
+                tracking: '',
+                price: '',
+                quantity: '',
+                expiry: ''
+            });
+            renderVisibleProducts();
+        }
+
+        function renderProductCell(product) {
+            return '<div class="tgs-product-cell flex items-start gap-2">'
                 + '<div class="min-w-0">'
-                + '<p class="text-sm sm:text-base font-semibold text-slate-900 mb-1">' + escapeHtml(product.product_name) + '</p>'
-                + '<div class="tgs-product-meta">' + meta + '</div>'
+                + '<p class="text-xs font-semibold text-slate-900 mb-0">' + escapeHtml(product.product_name) + '</p>'
                 + '</div>'
                 + '</div>';
         }
@@ -520,13 +601,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             var daysMeta = getDaysMeta(product.min_days_remaining);
             var nearestExpiry = product.earliest_exp_date_formatted || '—';
             var showNearestExpiry = nearestExpiry && nearestExpiry !== 'Không HSD';
-            var nearestExpiryLine = showNearestExpiry
-                ? '<p class="text-xs text-slate-500 mb-0">HSD gần nhất: <strong class="text-slate-700">' + escapeHtml(nearestExpiry) + '</strong></p>'
-                : '';
-            return '<div class="space-y-2">'
-                + '<span class="tgs-days-badge ' + daysMeta.className + '">' + escapeHtml(daysMeta.text) + '</span>'
-                + nearestExpiryLine
-                + '</div>';
+            var displayText = showNearestExpiry ? nearestExpiry : daysMeta.text;
+            return '<span class="tgs-days-badge ' + daysMeta.className + '">' + escapeHtml(displayText) + '</span>';
         }
 
         function renderTypeCell(product) {
@@ -534,8 +610,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             var badgeClass = isTracking
                 ? 'bg-blue-50 text-blue-700 border border-blue-200'
                 : 'bg-emerald-50 text-emerald-700 border border-emerald-200';
-            return '<span class="inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ' + badgeClass + '">'
-                + (isTracking ? 'Có theo dõi' : 'Không theo dõi')
+            return '<span class="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-semibold ' + badgeClass + '">'
+                + (isTracking ? 'Có' : 'Không')
                 + '</span>';
         }
 
@@ -548,10 +624,9 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         function renderLotHsdSummaryCell(product, index) {
             var aggregateQty = getProductAggregateQty(product);
-            return '<div class="flex items-center gap-3">'
+            return '<div class="flex items-center gap-2">'
                 + '<div>'
-                + '<p class="text-sm font-semibold text-slate-900 mb-1">' + formatNumber(aggregateQty) + ' sản phẩm</p>'
-                + '<p class="text-xs text-slate-500 mb-0">' + formatNumber((product.expiry_entries || []).length) + ' mốc HSD</p>'
+                + '<p class="text-xs font-semibold text-slate-900 mb-0">' + formatNumber(aggregateQty) + '</p>'
                 + '</div>'
                 + '<button type="button" class="tgs-detail-trigger tgs-open-detail" data-index="' + index + '" title="Xem chi tiết hạn dùng">'
                 + '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">'
@@ -563,14 +638,18 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         function renderUnifiedRows(items) {
             if (!items.length) {
-                return '<tr><td colspan="5" class="text-center text-slate-400">Không có sản phẩm trong nhóm này.</td></tr>';
+                return '<tr><td colspan="7" class="text-center text-slate-400">Không có sản phẩm trong nhóm này.</td></tr>';
             }
 
-            return items.map(function(product, index) {
+            return items.map(function(item) {
+                var product = item.product;
+                var index = item.index;
                 return '<tr>'
                     + '<td>' + renderProductCell(product) + '</td>'
+                    + '<td><span class="text-xs font-medium text-slate-700">' + escapeHtml(product.sku || '—') + '</span></td>'
+                    + '<td><span class="text-xs font-medium text-slate-700">' + escapeHtml(product.barcode_main || '—') + '</span></td>'
                     + '<td>' + renderTypeCell(product) + '</td>'
-                    + '<td><p class="text-sm font-semibold text-slate-900 mb-1">' + formatPrice(product.sale_price) + '</p><p class="text-xs text-slate-500 mb-0">Giá bán hiện tại</p></td>'
+                    + '<td><p class="text-xs font-semibold text-slate-900 mb-0">' + formatPrice(product.sale_price) + '</p></td>'
                     + '<td>' + renderLotHsdSummaryCell(product, index) + '</td>'
                     + '<td>' + renderAlertCell(product) + '</td>'
                     + '</tr>';
@@ -663,26 +742,57 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         var unifiedProducts = [];
 
-        function normalizeSearchText(value) {
-            return String(value || '').toLowerCase().trim();
-        }
-
         function getVisibleProducts() {
-            var query = normalizeSearchText($('#tgs-search-input').val());
-            if (!query) {
-                return unifiedProducts;
-            }
+            var filters = getFilterState();
 
             return unifiedProducts.filter(function(product) {
-                var name = normalizeSearchText(product.product_name || '');
-                var sku = normalizeSearchText(product.sku || '');
-                return name.indexOf(query) !== -1 || sku.indexOf(query) !== -1;
+                var aggregateQty = getProductAggregateQty(product);
+                var searchProduct = normalizeSearchText(product.product_name || '');
+                var searchSku = normalizeSearchText(product.sku || '');
+                var searchBarcode = normalizeSearchText(product.barcode_main || '');
+                var searchTracking = normalizeSearchText(product.is_tracking ? 'Có theo dõi' : 'Không theo dõi');
+                var searchPrice = normalizeSearchText(formatPrice(product.sale_price));
+                var searchQuantity = normalizeSearchText(formatNumber(aggregateQty));
+                var searchExpiry = normalizeSearchText([
+                    product.earliest_exp_date_formatted || '',
+                    product.min_days_remaining === null || product.min_days_remaining === undefined ? '' : ('Còn ' + product.min_days_remaining + ' ngày')
+                ].join(' '));
+
+                if (filters.product && searchProduct.indexOf(normalizeSearchText(filters.product)) === -1) {
+                    return false;
+                }
+                if (filters.sku && searchSku.indexOf(normalizeSearchText(filters.sku)) === -1) {
+                    return false;
+                }
+                if (filters.barcode && searchBarcode.indexOf(normalizeSearchText(filters.barcode)) === -1) {
+                    return false;
+                }
+                if (filters.tracking && searchTracking.indexOf(normalizeSearchText(filters.tracking)) === -1) {
+                    return false;
+                }
+                if (filters.price && searchPrice.indexOf(normalizeSearchText(filters.price)) === -1) {
+                    return false;
+                }
+                if (filters.quantity && searchQuantity.indexOf(normalizeSearchText(filters.quantity)) === -1) {
+                    return false;
+                }
+                if (filters.expiry && searchExpiry.indexOf(normalizeSearchText(filters.expiry)) === -1) {
+                    return false;
+                }
+
+                return true;
             });
         }
 
         function renderVisibleProducts() {
             var visibleProducts = getVisibleProducts();
-            $('#tgs-unified-body').html(renderUnifiedRows(visibleProducts));
+            var rowItems = visibleProducts.map(function(product) {
+                return {
+                    product: product,
+                    index: unifiedProducts.indexOf(product)
+                };
+            });
+            $('#tgs-unified-body').html(renderUnifiedRows(rowItems));
             renderUnifiedMeta($('#tgs-unified-meta'), {
                 total_products: visibleProducts.length,
                 tracking_products: visibleProducts.filter(function(item) { return !!item.is_tracking; }).length,
@@ -768,14 +878,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         $('#tgs-hsd-filter, #tgs-tracking-filter').on('change', loadDateMonitor);
         $('#tgs-refresh-btn').on('click', loadDateMonitor);
-        $('#tgs-search-btn').on('click', renderVisibleProducts);
-        $('#tgs-search-input').on('keydown', function(event) {
-            if (event.key === 'Enter') {
-                event.preventDefault();
-                renderVisibleProducts();
-            }
-        });
-        $('#tgs-search-input').on('input', function() {
+        $('#tgs-reset-filters').on('click', resetFilterState);
+        $('#tgs-filter-product, #tgs-filter-sku, #tgs-filter-barcode, #tgs-filter-tracking, #tgs-filter-price, #tgs-filter-quantity, #tgs-filter-expiry').on('input', function() {
             renderVisibleProducts();
         });
 

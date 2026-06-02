@@ -985,6 +985,7 @@ window.posCartMethods = {
     // Xóa ảnh bill sau khi thanh toán thành công
     tab.htSoftImages      = [];
     tab.htSoftInvoiceNo   = '';
+    tab.htSoftPaymentHint = '';
     this.htSoftInvoiceImages  = [];
     this.htSoftInvoiceNo      = '';
     this.htSoftImageUploading = 0;

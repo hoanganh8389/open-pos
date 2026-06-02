@@ -613,7 +613,7 @@ window.posOrderMethods = {
           formData.append("cat_id", this.selectedCategoryId || 0);
         }
 
-        formData.append("product_filter", this.productFilterMode || "strategic");
+        formData.append("product_filter", this.productFilterMode || "all");
 
         const response = await fetch(
           window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",

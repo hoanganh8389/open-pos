@@ -2366,12 +2366,24 @@ class TGS_POS_Ajax_Order
             'printed' => sanitize_text_field(wp_unslash($_REQUEST['printed'] ?? 'all')),
             'status' => sanitize_text_field(wp_unslash($_REQUEST['status'] ?? 'all')),
             'date_filter' => sanitize_text_field(wp_unslash($_REQUEST['date_filter'] ?? 'all')),
+            'start_date' => sanitize_text_field(wp_unslash($_REQUEST['start_date'] ?? '')),
+            'end_date' => sanitize_text_field(wp_unslash($_REQUEST['end_date'] ?? '')),
             'amount_filter' => sanitize_text_field(wp_unslash($_REQUEST['amount_filter'] ?? 'all')),
             'item_count_filter' => sanitize_text_field(wp_unslash($_REQUEST['item_count_filter'] ?? 'all')),
             'payment_filter' => sanitize_text_field(wp_unslash($_REQUEST['payment_filter'] ?? 'all')),
             'promotion_filter' => sanitize_text_field(wp_unslash($_REQUEST['promotion_filter'] ?? 'all')),
             'customer_filter' => sanitize_text_field(wp_unslash($_REQUEST['customer_filter'] ?? 'all')),
             'cashier_filter' => sanitize_text_field(wp_unslash($_REQUEST['cashier_filter'] ?? 'all')),
+            'column_code' => sanitize_text_field(wp_unslash($_REQUEST['column_code'] ?? '')),
+            'column_customer' => sanitize_text_field(wp_unslash($_REQUEST['column_customer'] ?? '')),
+            'column_phone' => sanitize_text_field(wp_unslash($_REQUEST['column_phone'] ?? '')),
+            'column_cashier' => sanitize_text_field(wp_unslash($_REQUEST['column_cashier'] ?? '')),
+            'column_payment' => sanitize_text_field(wp_unslash($_REQUEST['column_payment'] ?? '')),
+            'column_status' => sanitize_text_field(wp_unslash($_REQUEST['column_status'] ?? '')),
+            'column_total' => sanitize_text_field(wp_unslash($_REQUEST['column_total'] ?? '')),
+            'column_items' => sanitize_text_field(wp_unslash($_REQUEST['column_items'] ?? '')),
+            'column_created' => sanitize_text_field(wp_unslash($_REQUEST['column_created'] ?? '')),
+            'column_updated' => sanitize_text_field(wp_unslash($_REQUEST['column_updated'] ?? '')),
             'sort' => sanitize_text_field(wp_unslash($_REQUEST['sort'] ?? 'newest')),
         ];
     }
@@ -3171,7 +3183,11 @@ class TGS_POS_Ajax_Order
             $params[] = intval($status_to_code[$status_filter]);
         }
 
-        $date_range = self::get_list_order_date_range($filters['date_filter'] ?? 'all');
+        $date_range = self::get_list_order_date_range(
+            $filters['date_filter'] ?? 'all',
+            $filters['start_date'] ?? '',
+            $filters['end_date'] ?? ''
+        );
         if (!empty($date_range['start'])) {
             $where[] = 'l.created_at >= %s';
             $params[] = $date_range['start'];
@@ -3406,11 +3422,37 @@ class TGS_POS_Ajax_Order
         return 'l.created_at DESC, l.local_ledger_id DESC';
     }
 
-    private static function get_list_order_date_range($filter)
+    private static function get_list_order_date_range($filter, $start_input = '', $end_input = '')
     {
         $filter = trim((string) $filter);
         if ($filter === '' || $filter === 'all') {
             return ['start' => null, 'end' => null];
+        }
+
+        if ($filter === 'custom') {
+            $start = self::parse_list_order_date_input($start_input);
+            $end = self::parse_list_order_date_input($end_input);
+
+            if (!$start && !$end) {
+                return ['start' => null, 'end' => null];
+            }
+            if (!$start) {
+                $start = $end;
+            }
+            if (!$end) {
+                $end = $start;
+            }
+
+            if ($end < $start) {
+                $swap = $start;
+                $start = $end;
+                $end = $swap;
+            }
+
+            return [
+                'start' => date('Y-m-d H:i:s', $start),
+                'end' => date('Y-m-d H:i:s', $end + DAY_IN_SECONDS),
+            ];
         }
 
         $now = current_time('timestamp');
@@ -3449,6 +3491,21 @@ class TGS_POS_Ajax_Order
         }
 
         return ['start' => null, 'end' => null];
+    }
+
+    private static function parse_list_order_date_input($value)
+    {
+        $value = trim((string) $value);
+        if ($value === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
+            return null;
+        }
+
+        $timestamp = strtotime($value . ' 00:00:00');
+        if ($timestamp === false) {
+            return null;
+        }
+
+        return $timestamp;
     }
 
     private static function format_list_order_row($row, $status_map)
@@ -3880,7 +3937,12 @@ class TGS_POS_Ajax_Order
             return false;
         }
 
-        if (!self::matches_list_order_date_filter($order['created_at'] ?? '', $filters['date_filter'] ?? 'all')) {
+        if (!self::matches_list_order_date_filter(
+            $order['created_at'] ?? '',
+            $filters['date_filter'] ?? 'all',
+            $filters['start_date'] ?? '',
+            $filters['end_date'] ?? ''
+        )) {
             return false;
         }
 
@@ -3908,6 +3970,52 @@ class TGS_POS_Ajax_Order
             return false;
         }
 
+        if (!self::matches_list_order_text_filter($order['code'] ?? '', $filters['column_code'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter($order['customer_name'] ?? '', $filters['column_customer'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
+            (string) ($order['customer_phone'] ?? ''),
+            (string) ($order['user_login'] ?? ''),
+        ])), $filters['column_phone'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter($order['cashier_name'] ?? '', $filters['column_cashier'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
+            (string) ($order['payment_method_label'] ?? ''),
+            (string) ($order['payment_method'] ?? ''),
+        ])), $filters['column_payment'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
+            (string) ($order['status'] ?? ''),
+            intval($order['printed'] ?? 0) === 1 ? 'Đã in' : 'Chưa in',
+        ])), $filters['column_status'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter(number_format(floatval($order['total'] ?? 0), 0, '.', ','), $filters['column_total'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter((string) intval($order['item_count'] ?? 0), $filters['column_items'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
+            (string) ($order['created_at'] ?? ''),
+            function_exists('date_i18n') && !empty($order['created_at']) ? date_i18n('d/m/Y H:i', strtotime((string) $order['created_at'])) : '',
+        ])), $filters['column_created'] ?? '')) {
+            return false;
+        }
+        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
+            (string) ($order['updated_at'] ?? ''),
+            function_exists('date_i18n') && !empty($order['updated_at']) ? date_i18n('d/m/Y H:i', strtotime((string) $order['updated_at'])) : '',
+        ])), $filters['column_updated'] ?? '')) {
+            return false;
+        }
+
         $search = mb_strtolower(trim((string) ($filters['search'] ?? '')));
         if ($search !== '') {
             $promotion_names = is_array($order['promotion_names'] ?? null) ? implode(' ', $order['promotion_names']) : '';
@@ -3931,7 +4039,18 @@ class TGS_POS_Ajax_Order
         return true;
     }
 
-    private static function matches_list_order_date_filter($created_at, $filter)
+    private static function matches_list_order_text_filter($value, $filter)
+    {
+        $filter = mb_strtolower(trim((string) $filter));
+        if ($filter === '') {
+            return true;
+        }
+
+        $haystack = mb_strtolower(trim((string) $value));
+        return mb_strpos($haystack, $filter) !== false;
+    }
+
+    private static function matches_list_order_date_filter($created_at, $filter, $start_input = '', $end_input = '')
     {
         $filter = trim((string) $filter);
         if ($filter === '' || $filter === 'all') {
@@ -3941,6 +4060,29 @@ class TGS_POS_Ajax_Order
         $timestamp = strtotime((string) $created_at);
         if (!$timestamp) {
             return false;
+        }
+
+        if ($filter === 'custom') {
+            $order_day = strtotime(date('Y-m-d 00:00:00', $timestamp));
+            $start = self::parse_list_order_date_input($start_input);
+            $end = self::parse_list_order_date_input($end_input);
+
+            if (!$start && !$end) {
+                return true;
+            }
+            if (!$start) {
+                $start = $end;
+            }
+            if (!$end) {
+                $end = $start;
+            }
+            if ($end < $start) {
+                $swap = $start;
+                $start = $end;
+                $end = $swap;
+            }
+
+            return $order_day >= $start && $order_day <= $end;
         }
 
         $now = current_time('timestamp');

@@ -109,7 +109,7 @@ function initPosApp() {
     isSearchingQuickProducts: false,
     productPage: 1,
     productPageSize: 24,
-    productFilterMode: "strategic",
+    productFilterMode: "all",
     allProductsLoaded: false,
     showCategoryModal: false,
     showCategoryCol: false,
@@ -367,6 +367,7 @@ function initPosApp() {
         htSoftImages: [],
         htSoftInvoiceNo: '',
         htSoftInvoiceDateTime: '',
+        htSoftPaymentHint: '',
         htSoftImportSource: 'image',
         htSoftMapResult: [],
       };

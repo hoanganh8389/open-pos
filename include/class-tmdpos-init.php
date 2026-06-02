@@ -108,6 +108,11 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-policy-stats.php';
             }
 
+            // TGS POS Transfer Request -> ghi phiếu vào bảng PO Adjustment
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-po-request.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-po-request.php';
+            }
+
             // TGS POS Return Order (hoàn hàng)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php';
@@ -436,13 +441,41 @@ if (!class_exists('Tmdpos_Init')) {
                     'post_author' => 1,
                 ));
             }
+
+            // Page "Pos Transfer Request" (phiếu đề nghị điều chuyển)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Transfer Request',
+                    'post_name' => 'pos-transfer-request',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            // Page "Pos Transfer Request Create" (tạo phiếu điều chuyển)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request Create'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Transfer Request Create',
+                    'post_name' => 'pos-transfer-request-create',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
         }
 
         /*assign pos template to pos screen*/
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -515,6 +548,20 @@ if (!class_exists('Tmdpos_Init')) {
             $page = !empty($query->post) ? $query->post : null;
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-viettel-tax.php';
+            }
+
+            // Pos Transfer Request
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request-list.php';
+            }
+
+            // Pos Transfer Request Create
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request Create'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request.php';
             }
 
             return $page_template;

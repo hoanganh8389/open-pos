@@ -1955,7 +1955,7 @@ if (
             <div class="p-2 border-b border-gray-100 cart-content-section h-100" style="max-height: 100%; overflow: auto; display: flex;
     flex-direction: column;">
                 <!-- Customer Section -->
-                <div class="pt-0 pb-3 border-b border-gray-100 cart-content-section-inner m-2">
+                <div class="pt-0 pb-3 border-b border-gray-100 cart-content-section-inner m-2 mb-0">
                     <div class="flex items-center gap-2 customer-search-container">
                         <div class="relative flex-grow">
                             <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
@@ -2113,7 +2113,7 @@ if (
                 </div>
 
                 <!-- HTSoft Import Controls (Desktop) -->
-                <div class="px-3 pt-2 pb-1 flex items-center gap-2 border-b border-gray-100">
+                <div class="px-3 py-2 flex items-center gap-2 border-b border-gray-100">
                     <button type="button"
                         @click="toggleHtSoftMode()"
                         :style="htSoftImportMode
@@ -2411,7 +2411,7 @@ if (
 
             <!-- Payment Section -->
             <div class=" payment-section p-2 pb-2 border-gray-100 z-10 bg-blue-gray-50">
-
+                
                 <!-- Order Note (Desktop) -->
                 <!-- <div class="cart-content-section-inner p-2">
                     <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
@@ -2653,6 +2653,12 @@ if (
                     <div class="flex items-center gap-2 text-gray-500 text-xs">
                         <div class="spinner"></div>
                         <span>Đang kiểm tra khuyến mãi...</span>
+                    </div>
+                </div>
+
+                <div x-show="getPaymentMethodSuggestionText()" class="cart-content-section-inner px-2 pb-2">
+                    <div class="rounded-lg border border-cyan-200 bg-cyan-50 px-2 py-1.5 text-[11px] text-cyan-700">
+                        Gợi ý PTTT: <span class="font-semibold" x-text="getPaymentMethodSuggestionText()"></span>
                     </div>
                 </div>
 

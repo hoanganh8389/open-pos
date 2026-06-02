@@ -70,16 +70,37 @@ tgs_pos_layout_header('POS Orders', 'orders');
         </div>
 
         <div class="flex flex-wrap gap-2" id="date-filter-chips">
-            <button type="button" data-date-filter="all"
-                class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-cyan-600 text-white">Tất cả</button>
             <button type="button" data-date-filter="today"
-                class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">Hôm nay</button>
+                class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-cyan-600 text-white">Hôm nay</button>
             <button type="button" data-date-filter="yesterday"
                 class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">Hôm qua</button>
             <button type="button" data-date-filter="7days"
                 class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">7 ngày</button>
             <button type="button" data-date-filter="month"
                 class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">Tháng này</button>
+            <button type="button" data-date-filter="all"
+                class="date-filter-chip px-3 py-1.5 rounded-full text-sm font-medium bg-gray-100 text-gray-600 hover:bg-gray-200">Tất cả</button>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
+            <label class="block">
+                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Từ ngày</span>
+                <input id="order-start-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
+                    class="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            </label>
+            <label class="block">
+                <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Đến ngày</span>
+                <input id="order-end-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
+                    class="mt-1 w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            </label>
+            <button id="order-apply-date-range"
+                class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100 whitespace-nowrap">
+                Áp dụng ngày cụ thể
+            </button>
+            <button id="order-clear-date-range"
+                class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50 whitespace-nowrap">
+                Xóa ngày cụ thể
+            </button>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
@@ -157,12 +178,41 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     <!-- Note -->
     <div class="text-xs text-gray-500 mb-3 text-center">
-        💡 Bấm vào hóa đơn để xem chi tiết
+        💡 Bấm vào một dòng để xem chi tiết. Dùng hàng lọc ngay dưới header để tìm nhanh theo cột.
     </div>
 
-    <!-- Orders Grid -->
-    <div id="order-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <!-- Cards will be rendered here -->
+    <div class="tgs-orders-table-wrap">
+        <table class="tgs-orders-table">
+            <thead>
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách hàng</th>
+                    <th>SĐT</th>
+                    <th>Thu ngân</th>
+                    <th>Thanh toán</th>
+                    <th>Trạng thái</th>
+                    <th>Tổng tiền</th>
+                    <th>Số món</th>
+                    <th>Tạo lúc</th>
+                    <th>Cập nhật</th>
+                    <th>Thao tác</th>
+                </tr>
+                <tr class="tgs-orders-filter-row">
+                    <th><input id="order-column-code" class="tgs-orders-filter-input" type="text" placeholder="Lọc mã đơn"></th>
+                    <th><input id="order-column-customer" class="tgs-orders-filter-input" type="text" placeholder="Lọc khách hàng"></th>
+                    <th><input id="order-column-phone" class="tgs-orders-filter-input" type="text" placeholder="Lọc SĐT"></th>
+                    <th><input id="order-column-cashier" class="tgs-orders-filter-input" type="text" placeholder="Lọc thu ngân"></th>
+                    <th><input id="order-column-payment" class="tgs-orders-filter-input" type="text" placeholder="Lọc thanh toán"></th>
+                    <th><input id="order-column-status" class="tgs-orders-filter-input" type="text" placeholder="Lọc trạng thái"></th>
+                    <th><input id="order-column-total" class="tgs-orders-filter-input" type="text" placeholder="Lọc tổng tiền"></th>
+                    <th><input id="order-column-items" class="tgs-orders-filter-input" type="text" placeholder="Lọc số món"></th>
+                    <th><input id="order-column-created" class="tgs-orders-filter-input" type="text" placeholder="Lọc ngày tạo"></th>
+                    <th><input id="order-column-updated" class="tgs-orders-filter-input" type="text" placeholder="Lọc cập nhật"></th>
+                    <th></th>
+                </tr>
+            </thead>
+            <tbody id="order-table-body"></tbody>
+        </table>
     </div>
 
     <div id="order-pagination" class="mt-5 hidden bg-white rounded-xl shadow-sm border border-gray-200 p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -365,6 +415,100 @@ tgs_pos_layout_header('POS Orders', 'orders');
         transform: translateY(0);
     }
 
+    .tgs-orders-table-wrap {
+        overflow-x: auto;
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        border-radius: 24px;
+        background: #fff;
+        box-shadow: 0 18px 44px rgba(15, 23, 42, 0.06);
+    }
+
+    .tgs-orders-table {
+        width: 100%;
+        min-width: 1600px;
+        border-collapse: separate;
+        border-spacing: 0;
+    }
+
+    .tgs-orders-table thead tr:first-child th {
+        background: linear-gradient(180deg, #f9fafb 0%, #eef6f8 100%);
+        color: #1f2937;
+        padding: 14px 14px;
+        text-align: left;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        vertical-align: bottom;
+        white-space: nowrap;
+    }
+
+    .tgs-orders-table thead tr.tgs-orders-filter-row th {
+        background: #f8fafc;
+        padding: 10px 12px 14px;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+    }
+
+    .tgs-orders-filter-input {
+        width: 100%;
+        border: 1px solid rgba(15, 23, 42, 0.12);
+        border-radius: 14px;
+        background: #fff;
+        padding: 9px 11px;
+        font-size: 12px;
+        color: #0f172a;
+        outline: none;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .tgs-orders-filter-input:focus {
+        border-color: var(--pos-accent);
+        box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.14);
+    }
+
+    .tgs-orders-filter-input::placeholder {
+        color: #94a3b8;
+    }
+
+    .tgs-orders-table tbody tr {
+        transition: background-color 0.15s ease;
+    }
+
+    .tgs-orders-table tbody tr:hover {
+        background: #f8fafc;
+    }
+
+    .tgs-orders-table td {
+        padding: 14px 14px;
+        border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+        vertical-align: top;
+    }
+
+    .tgs-orders-table tbody tr:last-child td {
+        border-bottom: none;
+    }
+
+    .tgs-orders-cell-muted {
+        color: #64748b;
+        font-size: 12px;
+    }
+
+    .tgs-orders-action-btn {
+        height: 34px;
+        padding: 0 12px;
+        border-radius: 10px;
+        font-size: 12px;
+        font-weight: 600;
+        border: 1px solid transparent;
+        transition: all 0.2s ease;
+        white-space: nowrap;
+    }
+
+    .tgs-orders-action-btn:hover {
+        transform: translateY(-1px);
+    }
+
     /* Mobile Menu Overlay */
     .mobile-menu-overlay {
         display: none;
@@ -413,6 +557,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
 <!-- Mobile Menu Overlay -->
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>"></script>
 <script>
     const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
@@ -428,7 +574,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
     let orders = [];
     let printedFilter = 'all';
     let searchQuery = '';
-    let dateFilter = 'all';
+    let dateFilter = 'today';
+    let customDateStart = '';
+    let customDateEnd = '';
     let statusFilter = 'all';
     let amountFilter = 'all';
     let paymentFilter = 'all';
@@ -436,6 +584,18 @@ tgs_pos_layout_header('POS Orders', 'orders');
     let customerFilter = 'all';
     let cashierFilter = 'all';
     let sortFilter = 'newest';
+    let orderColumnFilters = {
+        code: '',
+        customer: '',
+        phone: '',
+        cashier: '',
+        payment: '',
+        status: '',
+        total: '',
+        items: '',
+        created: '',
+        updated: '',
+    };
     let currentOrderDetail = null;
     let currentQuickOrder = null;
     const orderDetailCache = {};
@@ -521,11 +681,68 @@ tgs_pos_layout_header('POS Orders', 'orders');
         }, 1200);
     }
 
+    function getDefaultOrderColumnFilters() {
+        return {
+            code: '',
+            customer: '',
+            phone: '',
+            cashier: '',
+            payment: '',
+            status: '',
+            total: '',
+            items: '',
+            created: '',
+            updated: '',
+        };
+    }
+
+    function normalizeFilterText(value) {
+        return String(value || '').toLowerCase().trim();
+    }
+
+    function syncOrderColumnFilterInputs() {
+        const inputMap = {
+            code: 'order-column-code',
+            customer: 'order-column-customer',
+            phone: 'order-column-phone',
+            cashier: 'order-column-cashier',
+            payment: 'order-column-payment',
+            status: 'order-column-status',
+            total: 'order-column-total',
+            items: 'order-column-items',
+            created: 'order-column-created',
+            updated: 'order-column-updated',
+        };
+
+        Object.entries(inputMap).forEach(([key, id]) => {
+            const input = document.getElementById(id);
+            if (input) {
+                input.value = orderColumnFilters[key] || '';
+            }
+        });
+    }
+
+    function setOrderColumnFilters(state = {}) {
+        orderColumnFilters = {
+            ...getDefaultOrderColumnFilters(),
+            ...(state || {}),
+        };
+        syncOrderColumnFilterInputs();
+    }
+
+    function getOrderColumnFilters() {
+        return {
+            ...orderColumnFilters,
+        };
+    }
+
     function getFilterState() {
         return {
             searchQuery,
             printedFilter,
             dateFilter,
+            customDateStart,
+            customDateEnd,
             statusFilter,
             amountFilter,
             paymentFilter,
@@ -533,6 +750,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             customerFilter,
             cashierFilter,
             sortFilter,
+            columnFilters: getOrderColumnFilters(),
             orderPerPage,
             currentPage,
         };
@@ -541,7 +759,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
     function setFilterState(state = {}) {
         searchQuery = state.searchQuery ?? '';
         printedFilter = state.printedFilter ?? 'all';
-        dateFilter = state.dateFilter ?? 'all';
+        dateFilter = state.dateFilter ?? 'today';
+        customDateStart = state.customDateStart ?? '';
+        customDateEnd = state.customDateEnd ?? '';
         statusFilter = state.statusFilter ?? 'all';
         amountFilter = state.amountFilter ?? 'all';
         paymentFilter = state.paymentFilter ?? 'all';
@@ -549,6 +769,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         customerFilter = state.customerFilter ?? 'all';
         cashierFilter = state.cashierFilter ?? 'all';
         sortFilter = state.sortFilter ?? 'newest';
+        setOrderColumnFilters(state.columnFilters || {});
         orderPerPage = Math.max(12, Math.min(60, parseInt(state.orderPerPage ?? DEFAULT_ORDER_PER_PAGE, 10) || DEFAULT_ORDER_PER_PAGE));
         currentPage = Math.max(1, parseInt(state.currentPage ?? 1, 10) || 1);
     }
@@ -570,6 +791,80 @@ tgs_pos_layout_header('POS Orders', 'orders');
         const cashierSelect = document.getElementById('order-cashier-filter');
         cashierSelect.value = Array.from(cashierSelect.options).some((option) => option.value === cashierFilter) ? cashierFilter : 'all';
         cashierFilter = cashierSelect.value;
+
+        syncOrderColumnFilterInputs();
+        syncCustomDateInputs();
+    }
+
+    function formatDateDisplayFromISO(value) {
+        const raw = String(value || '').trim();
+        const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+        if (!match) return '';
+        return `${match[3]}/${match[2]}/${match[1]}`;
+    }
+
+    function normalizeDateInputToISO(value) {
+        const raw = String(value || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+            const parts = raw.split('-');
+            const year = Number(parts[0]);
+            const month = Number(parts[1]);
+            const day = Number(parts[2]);
+            const date = new Date(year, month - 1, day);
+            const valid = date.getFullYear() === year && (date.getMonth() + 1) === month && date.getDate() === day;
+            return valid ? raw : '';
+        }
+
+        const slashMatch = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+        if (!slashMatch) {
+            return '';
+        }
+
+        const day = slashMatch[1].padStart(2, '0');
+        const month = slashMatch[2].padStart(2, '0');
+        const year = slashMatch[3];
+        const iso = `${year}-${month}-${day}`;
+        const testDate = new Date(Number(year), Number(month) - 1, Number(day));
+        const isValidDate = testDate.getFullYear() === Number(year) &&
+            (testDate.getMonth() + 1) === Number(month) &&
+            testDate.getDate() === Number(day);
+        if (!isValidDate) {
+            return '';
+        }
+        return iso;
+    }
+
+    function syncCustomDateInputs() {
+        const startInput = document.getElementById('order-start-date');
+        const endInput = document.getElementById('order-end-date');
+        if (!startInput || !endInput) return;
+
+        startInput.value = formatDateDisplayFromISO(customDateStart);
+        endInput.value = formatDateDisplayFromISO(customDateEnd);
+    }
+
+    function initOrderDatePickers() {
+        if (!window.flatpickr) {
+            return;
+        }
+
+        const pickerOptions = {
+            dateFormat: 'd/m/Y',
+            allowInput: true,
+            locale: 'vn',
+            disableMobile: true,
+        };
+
+        flatpickr('#order-start-date', pickerOptions);
+        flatpickr('#order-end-date', pickerOptions);
+    }
+
+    function updateCustomDateButtonsState() {
+        const applyBtn = document.getElementById('order-apply-date-range');
+        if (!applyBtn) return;
+        const isActive = dateFilter === 'custom';
+        applyBtn.classList.toggle('border-cyan-500', isActive);
+        applyBtn.classList.toggle('text-cyan-800', isActive);
     }
 
     function persistLastFilterState() {
@@ -591,7 +886,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 
     function resetFiltersToDefault() {
-        setFilterState({});
+        setFilterState({
+            dateFilter: 'today',
+        });
+        setOrderColumnFilters();
         syncFilterInputs();
         loadOrders({
             page: 1
@@ -671,6 +969,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
             chip.classList.toggle('bg-gray-100', !isActive);
             chip.classList.toggle('text-gray-600', !isActive);
         });
+
+        updateCustomDateButtonsState();
     }
 
     function matchesDateFilter(order) {
@@ -1176,6 +1476,18 @@ tgs_pos_layout_header('POS Orders', 'orders');
         url.searchParams.set('customer_filter', customerFilter);
         url.searchParams.set('cashier_filter', cashierFilter);
         url.searchParams.set('sort', sortFilter);
+        url.searchParams.set('start_date', customDateStart);
+        url.searchParams.set('end_date', customDateEnd);
+        url.searchParams.set('column_code', orderColumnFilters.code || '');
+        url.searchParams.set('column_customer', orderColumnFilters.customer || '');
+        url.searchParams.set('column_phone', orderColumnFilters.phone || '');
+        url.searchParams.set('column_cashier', orderColumnFilters.cashier || '');
+        url.searchParams.set('column_payment', orderColumnFilters.payment || '');
+        url.searchParams.set('column_status', orderColumnFilters.status || '');
+        url.searchParams.set('column_total', orderColumnFilters.total || '');
+        url.searchParams.set('column_items', orderColumnFilters.items || '');
+        url.searchParams.set('column_created', orderColumnFilters.created || '');
+        url.searchParams.set('column_updated', orderColumnFilters.updated || '');
         return url.toString();
     }
 
@@ -1197,6 +1509,90 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 
 
+    function getOrderTableRowHtml(order) {
+        const orderId = Number(order.id || 0);
+        const printedLabel = order.printed === 1 ? 'Đã in' : 'Chưa in';
+        const rowTitle = `Mở chi tiết đơn ${escapeHtml(order.code || '')}`;
+
+        return `
+            <tr data-order-id="${orderId}" class="cursor-pointer">
+                <td>
+                    <div class="font-semibold text-slate-900">${escapeHtml(order.code || '')}</div>
+                    <div class="tgs-orders-cell-muted">${escapeHtml(printedLabel)}</div>
+                </td>
+                <td>
+                    <div class="font-medium text-slate-900">${escapeHtml(order.customer_name || 'Khách lẻ')}</div>
+                    <div class="tgs-orders-cell-muted truncate">${escapeHtml(order.customer_type === 'member' ? 'Thành viên' : 'Khách lẻ')}</div>
+                    <div class="mt-2 flex flex-wrap gap-1">${getOrderTags(order)}</div>
+                </td>
+                <td>
+                    <div class="font-medium text-slate-900">${escapeHtml(order.customer_phone || order.user_login || 'Không có SĐT')}</div>
+                </td>
+                <td>
+                    <div class="font-medium text-slate-900">${escapeHtml(order.cashier_name || 'Không rõ')}</div>
+                </td>
+                <td>
+                    <div class="font-medium text-slate-900">${escapeHtml(order.payment_method_label || getPaymentMethodText(order.payment_method))}</div>
+                </td>
+                <td>
+                    <div class="flex flex-col gap-2">${getStatusBadge(order)}${getOrderStatusBadge(order.status)}</div>
+                </td>
+                <td>
+                    <div class="font-semibold text-cyan-700">${formatNumber(order.total || 0)}đ</div>
+                    <div class="tgs-orders-cell-muted">Giảm ${formatNumber(order.discount || 0)}đ</div>
+                </td>
+                <td>
+                    <div class="font-semibold text-slate-900">${formatNumber(order.item_count || 0)}</div>
+                </td>
+                <td>
+                    <div class="font-medium text-slate-900">${escapeHtml(formatDateTime(order.created_at))}</div>
+                </td>
+                <td>
+                    <div class="font-medium text-slate-900">${escapeHtml(formatDateTime(order.updated_at || order.created_at))}</div>
+                </td>
+                <td>
+                    <div class="flex flex-wrap gap-2 min-w-[260px]" aria-label="${rowTitle}">
+                        <button type="button" class="tgs-orders-action-btn bg-cyan-50 text-cyan-700 hover:bg-cyan-100" data-order-action="preview" data-order-id="${orderId}">Xem nhanh</button>
+                        <button type="button" class="tgs-orders-action-btn border border-slate-200 bg-white text-slate-700 hover:bg-slate-50" data-order-action="copy" data-order-id="${orderId}">Sao chép</button>
+                        <button type="button" class="tgs-orders-action-btn bg-cyan-500 text-white hover:bg-cyan-600" data-order-action="reprint" data-order-id="${orderId}">In lại</button>
+                        <button type="button" class="tgs-orders-action-btn ${order.printed === 1 ? 'bg-slate-100 text-slate-400 cursor-not-allowed' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'}" data-order-action="mark-printed" data-order-id="${orderId}" ${order.printed === 1 ? 'disabled' : ''}>${order.printed === 1 ? 'Đã in' : 'Đánh dấu in'}</button>
+                        <button type="button" class="tgs-orders-action-btn bg-rose-50 text-rose-700 hover:bg-rose-100" data-order-action="return" data-order-id="${orderId}">Hoàn hàng</button>
+                    </div>
+                </td>
+            </tr>
+        `;
+    }
+
+    function handleOrderTableAction(action, orderId, triggerButton) {
+        const numericId = Number(orderId || 0);
+        if (!numericId) return;
+
+        const order = orders.find((item) => Number(item.id || 0) === numericId);
+        if (!order) return;
+
+        switch (action) {
+            case 'preview':
+                openQuickOrderDrawer(numericId);
+                break;
+            case 'copy':
+                copyOrderCode(order.code, triggerButton);
+                break;
+            case 'reprint':
+                quickPrintOrder(numericId);
+                break;
+            case 'mark-printed':
+                if (order.printed === 1) return;
+                markOrderPrinted(numericId, triggerButton);
+                break;
+            case 'return':
+                openReturnModal(numericId);
+                break;
+            default:
+                viewOrderDetail(numericId);
+                break;
+        }
+    }
+
     function renderReceiptContent(order) {
         const normalizedOrder = {
             ...order,
@@ -1211,9 +1607,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 
     function renderOrders() {
-        const grid = document.getElementById('order-grid');
+        const tableBody = document.getElementById('order-table-body');
         const empty = document.getElementById('order-empty');
-        grid.innerHTML = '';
+        tableBody.innerHTML = '';
 
         updateSummary();
         updateDateChipState();
@@ -1226,121 +1622,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         }
 
         empty.classList.add('hidden');
-
-        orders.forEach(o => {
-            const card = document.createElement('div');
-            card.className = 'order-card bg-white rounded-xl shadow-sm border border-gray-200 p-4 cursor-pointer hover:border-cyan-400';
-            card.onclick = () => viewOrderDetail(o.id);
-
-            card.innerHTML = `
-                <div class="flex items-start justify-between mb-3">
-                    <div>
-                        <div class="text-xs text-gray-500 mb-1">Mã hóa đơn</div>
-                        <div class="text-base font-bold text-gray-900">${escapeHtml(o.code || '')}</div>
-                    </div>
-                    <div class="text-right flex flex-col gap-2 items-end">
-                        ${getStatusBadge(o)}
-                        ${getOrderStatusBadge(o.status)}
-                    </div>
-                </div>
-
-                <div class="mb-3 space-y-2">
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <div class="text-xs text-gray-500 mb-1">Khách hàng</div>
-                            <div class="text-sm font-semibold text-gray-900 truncate">${escapeHtml(o.customer_name || 'Khách lẻ')}</div>
-                            <div class="text-xs text-gray-500 truncate">${escapeHtml(o.customer_phone || o.user_login || 'Không có SĐT')}</div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <div class="text-xs text-gray-500 mb-1">Thanh toán</div>
-                            <div class="text-sm font-medium text-gray-800">${escapeHtml(o.payment_method_label || getPaymentMethodText(o.payment_method))}</div>
-                        </div>
-                    </div>
-                    <div class="flex items-start justify-between gap-3">
-                        <div class="min-w-0">
-                            <div class="text-xs text-gray-500 mb-1">Thu ngân</div>
-                            <div class="text-sm text-gray-700 truncate">${escapeHtml(o.cashier_name || 'Không rõ')}</div>
-                        </div>
-                        <div class="text-right shrink-0">
-                            <div class="text-xs text-gray-500 mb-1">Giảm giá</div>
-                            <div class="text-sm font-medium text-rose-600">${formatNumber(o.discount || 0)}đ</div>
-                        </div>
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        ${getOrderTags(o)}
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3 mb-3">
-                    <div class="rounded-lg bg-gray-50 px-3 py-2">
-                        <div class="text-xs text-gray-500 mb-1">Tổng tiền</div>
-                        <div class="text-sm font-bold text-cyan-600">${formatNumber(o.total)}đ</div>
-                    </div>
-                    <div class="rounded-lg bg-gray-50 px-3 py-2">
-                        <div class="text-xs text-gray-500 mb-1">Số món</div>
-                        <div class="text-sm font-bold text-gray-800">${formatNumber(o.item_count || 0)}</div>
-                    </div>
-                </div>
-                
-                <div class="flex items-end justify-between gap-3">
-                    <div>
-                        <div class="text-xs text-gray-500 mb-1">Tạo lúc</div>
-                        <div class="text-sm text-gray-700">${formatDateTime(o.created_at)}</div>
-                    </div>
-                    <div class="text-right">
-                        <div class="text-xs text-gray-500 mb-1">Cập nhật</div>
-                        <div class="text-sm text-gray-700">${formatDateTime(o.updated_at || o.created_at)}</div>
-                    </div>
-                </div>
-
-                <div class="mt-4 pt-3 border-t border-gray-100 grid grid-cols-2 gap-2">
-                    <button type="button" class="js-preview-order h-9 rounded-lg bg-cyan-50 text-cyan-700 text-sm font-medium hover:bg-cyan-100">
-                        Xem nhanh
-                    </button>
-                    <button type="button" class="js-copy-code h-9 rounded-lg border border-gray-200 bg-white text-gray-700 text-sm font-medium hover:bg-gray-100">
-                        Sao chép mã
-                    </button>
-                    <button type="button" class="js-reprint-order h-9 rounded-lg bg-cyan-500 text-white text-sm font-medium hover:bg-cyan-600">
-                        In lại
-                    </button>
-                    <button type="button" class="js-mark-printed h-9 rounded-lg text-sm font-medium ${o.printed === 1 ? 'bg-gray-100 text-gray-400 cursor-not-allowed' : 'bg-amber-50 text-amber-700 hover:bg-amber-100'}" ${o.printed === 1 ? 'disabled' : ''}>
-                        ${o.printed === 1 ? 'Đã in' : 'Đánh dấu in'}
-                    </button>
-                    <button type="button" class="js-return-order col-span-2 h-9 rounded-lg bg-rose-50 text-rose-700 text-sm font-medium hover:bg-rose-100">
-                        Hoàn hàng
-                    </button>
-                </div>
-            `;
-
-            card.querySelector('.js-preview-order').addEventListener('click', (event) => {
-                event.stopPropagation();
-                openQuickOrderDrawer(o.id);
-            });
-
-            card.querySelector('.js-copy-code').addEventListener('click', (event) => {
-                event.stopPropagation();
-                copyOrderCode(o.code, event.currentTarget);
-            });
-
-            card.querySelector('.js-reprint-order').addEventListener('click', (event) => {
-                event.stopPropagation();
-                quickPrintOrder(o.id);
-            });
-
-            const markPrintedBtn = card.querySelector('.js-mark-printed');
-            markPrintedBtn.addEventListener('click', (event) => {
-                event.stopPropagation();
-                if (o.printed === 1) return;
-                markOrderPrinted(o.id, markPrintedBtn);
-            });
-
-            card.querySelector('.js-return-order').addEventListener('click', (event) => {
-                event.stopPropagation();
-                openReturnModal(o.id);
-            });
-
-            grid.appendChild(card);
-        });
+        tableBody.innerHTML = orders.map((order) => getOrderTableRowHtml(order)).join('');
     }
 
     async function markOrderPrinted(orderId, triggerButton = null) {
@@ -1430,6 +1712,18 @@ tgs_pos_layout_header('POS Orders', 'orders');
         fd.append('customer_filter', customerFilter);
         fd.append('cashier_filter', cashierFilter);
         fd.append('sort', sortFilter);
+        fd.append('start_date', customDateStart);
+        fd.append('end_date', customDateEnd);
+        fd.append('column_code', orderColumnFilters.code || '');
+        fd.append('column_customer', orderColumnFilters.customer || '');
+        fd.append('column_phone', orderColumnFilters.phone || '');
+        fd.append('column_cashier', orderColumnFilters.cashier || '');
+        fd.append('column_payment', orderColumnFilters.payment || '');
+        fd.append('column_status', orderColumnFilters.status || '');
+        fd.append('column_total', orderColumnFilters.total || '');
+        fd.append('column_items', orderColumnFilters.items || '');
+        fd.append('column_created', orderColumnFilters.created || '');
+        fd.append('column_updated', orderColumnFilters.updated || '');
 
         const requestId = ++activeLoadOrdersRequest;
 
@@ -1528,6 +1822,48 @@ tgs_pos_layout_header('POS Orders', 'orders');
         });
     });
 
+    const orderTableBody = document.getElementById('order-table-body');
+    if (orderTableBody) {
+        orderTableBody.addEventListener('click', (event) => {
+            const actionButton = event.target.closest('[data-order-action]');
+            if (actionButton) {
+                event.stopPropagation();
+                handleOrderTableAction(actionButton.dataset.orderAction, actionButton.dataset.orderId, actionButton);
+                return;
+            }
+
+            const row = event.target.closest('tr[data-order-id]');
+            if (row) {
+                viewOrderDetail(Number(row.dataset.orderId || 0));
+            }
+        });
+    }
+
+    const orderColumnInputMap = {
+        code: 'order-column-code',
+        customer: 'order-column-customer',
+        phone: 'order-column-phone',
+        cashier: 'order-column-cashier',
+        payment: 'order-column-payment',
+        status: 'order-column-status',
+        total: 'order-column-total',
+        items: 'order-column-items',
+        created: 'order-column-created',
+        updated: 'order-column-updated',
+    };
+
+    Object.entries(orderColumnInputMap).forEach(([key, inputId]) => {
+        const input = document.getElementById(inputId);
+        if (!input) return;
+
+        input.addEventListener('input', (event) => {
+            orderColumnFilters[key] = String(event.target.value || '').trim();
+            queueOrdersReload({
+                resetPage: true
+            });
+        });
+    });
+
     document.getElementById('order-filter').onchange = (e) => {
         printedFilter = e.target.value;
         loadOrders({
@@ -1587,9 +1923,52 @@ tgs_pos_layout_header('POS Orders', 'orders');
     document.querySelectorAll('.date-filter-chip').forEach((chip) => {
         chip.addEventListener('click', () => {
             dateFilter = chip.dataset.dateFilter || 'all';
+            if (dateFilter !== 'custom') {
+                customDateStart = '';
+                customDateEnd = '';
+            }
             loadOrders({
                 page: 1
             });
+        });
+    });
+
+    document.getElementById('order-apply-date-range').addEventListener('click', () => {
+        const startRaw = document.getElementById('order-start-date')?.value || '';
+        const endRaw = document.getElementById('order-end-date')?.value || '';
+
+        const startISO = normalizeDateInputToISO(startRaw);
+        const endISO = normalizeDateInputToISO(endRaw);
+
+        if (!startISO || !endISO) {
+            showToast('Vui lòng chọn Từ ngày và Đến ngày hợp lệ', 'warning');
+            return;
+        }
+
+        let startValue = startISO;
+        let endValue = endISO;
+        if (endValue < startValue) {
+            const swap = startValue;
+            startValue = endValue;
+            endValue = swap;
+        }
+
+        customDateStart = startValue;
+        customDateEnd = endValue;
+        dateFilter = 'custom';
+        syncCustomDateInputs();
+        loadOrders({
+            page: 1
+        });
+    });
+
+    document.getElementById('order-clear-date-range').addEventListener('click', () => {
+        customDateStart = '';
+        customDateEnd = '';
+        dateFilter = 'today';
+        syncCustomDateInputs();
+        loadOrders({
+            page: 1
         });
     });
 
@@ -1667,6 +2046,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
     document.getElementById('order-export-excel').addEventListener('click', () => exportOrders('excel'));
 
     setFilterState(loadStoredFilterState(ORDER_FILTER_LAST_STATE_KEY) || {});
+    dateFilter = 'today';
+    customDateStart = '';
+    customDateEnd = '';
+    initOrderDatePickers();
+    syncCustomDateInputs();
 
     // Load orders on page load
     loadOrders();
@@ -1849,12 +2233,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         </div>
 
         <!-- Items -->
-        <div id="return-modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-3">
-            <!-- Populated by openReturnModal() -->
-        </div>
-
-        <!-- Error -->
-        <div id="return-modal-error" class="hidden mx-5 mb-2 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
+        <div id="return-modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-3"></div>
 
         <!-- Reason + Actions -->
         <div class="px-5 pb-5 pt-3 border-t border-gray-100 space-y-3">

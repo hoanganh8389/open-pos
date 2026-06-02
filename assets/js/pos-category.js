@@ -447,7 +447,7 @@ window.posCategoryMethods = {
     } else {
       formData.append("cat_id", catId);
     }
-    formData.append("product_filter", this.productFilterMode || "strategic");
+    formData.append("product_filter", this.productFilterMode || "all");
 
     fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
       method: "POST",

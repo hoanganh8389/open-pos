@@ -1,0 +1,317 @@
+<?php
+/**
+ * POS Transfer Request List Page
+ */
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+$nonce = wp_create_nonce('tmd_pos_nonce');
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
+
+tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
+?>
+
+<div class="flex-1 overflow-y-auto p-6">
+    <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+            <button id="mobile-menu-toggle"
+                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
+                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+            <h1 class="text-xl font-bold pos-accent mb-0">Danh sách phiếu chuyển hàng</h1>
+        </div>
+        <a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>"
+            class="px-4 py-2 rounded-lg text-sm font-medium text-white"
+            style="background-color: var(--pos-accent); text-decoration: none;">+ Tạo phiếu mới</a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div class="overflow-x-auto">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="text-left text-gray-600 border-b">
+                        <th class="py-2 pr-2">Mã phiếu</th>
+                        <th class="py-2 pr-2">Trạng thái</th>
+                        <th class="py-2 pr-2">Shop gửi</th>
+                        <th class="py-2 pr-2">Shop nhận</th>
+                        <th class="py-2 pr-2 text-right">SL dòng</th>
+                        <th class="py-2 pr-2 text-right">Tổng SL</th>
+                        <th class="py-2 pr-2">Ngày tạo</th>
+                    </tr>
+                </thead>
+                <tbody id="poa-list-body">
+                    <tr id="poa-list-empty">
+                        <td colspan="7" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<div id="poa-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
+    <div class="fixed inset-0 bg-black bg-opacity-40" data-close-modal="1"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-5xl max-h-[90vh] overflow-hidden flex flex-col">
+        <div class="px-6 py-4 border-b flex items-center justify-between">
+            <div>
+                <h3 class="text-lg font-bold" id="poa-detail-title">Chi tiết phiếu</h3>
+                <p class="text-xs text-gray-500 mt-1" id="poa-detail-subtitle"></p>
+            </div>
+            <button type="button" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100" data-close-modal="1" aria-label="Đóng modal">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+                    <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
+                </svg>
+            </button>
+        </div>
+
+        <div class="p-6 overflow-y-auto" id="poa-detail-content">
+            <div id="poa-detail-loading" class="text-center text-gray-500 py-8">Đang tải...</div>
+            <div id="poa-detail-main" class="hidden">
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 text-sm">
+                    <div><span class="font-semibold">Shop gửi:</span> <span id="poa-d-transfer"></span></div>
+                    <div><span class="font-semibold">Shop nhận:</span> <span id="poa-d-receive"></span></div>
+                    <div><span class="font-semibold">Trạng thái:</span> <span id="poa-d-status"></span></div>
+                    <div><span class="font-semibold">Ngày tạo:</span> <span id="poa-d-created"></span></div>
+                    <div class="md:col-span-2"><span class="font-semibold">Ghi chú:</span> <span id="poa-d-note"></span></div>
+                </div>
+
+                <div class="overflow-x-auto border border-gray-100 rounded-lg">
+                    <table class="min-w-full text-sm">
+                        <thead>
+                            <tr class="text-left text-gray-600 border-b bg-gray-50">
+                                <th class="py-2 px-3">#</th>
+                                <th class="py-2 px-3">SKU</th>
+                                <th class="py-2 px-3">Tên sản phẩm</th>
+                                <th class="py-2 px-3 text-right">Số lượng</th>
+                                <th class="py-2 px-3 text-right">Tồn lúc tạo</th>
+                                <th class="py-2 px-3">Ghi chú</th>
+                            </tr>
+                        </thead>
+                        <tbody id="poa-detail-items"></tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .mobile-menu-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+    }
+
+    .mobile-menu-overlay.active {
+        display: block;
+    }
+
+    @media (max-width: 1024px) {
+        .sidebar-panel {
+            position: fixed !important;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 50;
+        }
+
+        .sidebar-panel.open {
+            transform: translateX(0);
+        }
+
+        #mobile-menu-toggle {
+            display: flex !important;
+        }
+    }
+
+    @media (min-width: 1025px) {
+        #mobile-menu-toggle {
+            display: none !important;
+        }
+    }
+</style>
+
+<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
+
+<script>
+    const poaListNonce = '<?php echo esc_js($nonce); ?>';
+    const poaListAjaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
+
+    function poaEsc(str) {
+        return String(str || '').replace(/[&<>\"']/g, m => ({
+            '&': '&amp;',
+            '<': '&lt;',
+            '>': '&gt;',
+            '"': '&quot;',
+            "'": '&#39;'
+        }[m]));
+    }
+
+    function poaFmtNumber(value) {
+        return Number(value || 0).toLocaleString('vi-VN');
+    }
+
+    function poaFormatDateTime(value) {
+        const raw = String(value || '').trim();
+        if (!raw) {
+            return '';
+        }
+
+        const match = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/);
+        if (!match) {
+            return raw;
+        }
+
+        const [, year, month, day, hour = '00', minute = '00', second = '00'] = match;
+        return `${day}/${month}/${year} (${hour}:${minute}:${second})`;
+    }
+
+    function poaStatusBadge(status) {
+        const s = String(status || '').toLowerCase();
+        const map = {
+            pending: { label: 'Chờ duyệt', cls: 'bg-amber-100 text-amber-700' },
+            approved: { label: 'Đã duyệt', cls: 'bg-green-100 text-green-800' },
+            rejected: { label: 'Từ chối', cls: 'bg-rose-100 text-rose-700' },
+            cancelled: { label: 'Đã hủy', cls: 'bg-gray-100 text-gray-700' },
+            converted: { label: 'Đã chuyển đổi', cls: 'bg-cyan-100 text-cyan-700' },
+            draft: { label: 'Nháp', cls: 'bg-slate-100 text-slate-700' }
+        };
+        return map[s] || { label: s || 'Không rõ', cls: 'bg-gray-100 text-gray-700' };
+    }
+
+    async function loadRequestList() {
+        const fd = new FormData();
+        fd.append('action', 'tgs_pos_poa_list_requests');
+        fd.append('nonce', poaListNonce);
+
+        const res = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+        const json = await res.json();
+
+        const tbody = document.getElementById('poa-list-body');
+        if (!json.success || !Array.isArray(json.data?.rows) || !json.data.rows.length) {
+            tbody.innerHTML = '<tr id="poa-list-empty"><td colspan="7" class="text-center text-gray-400 py-8">Chưa có phiếu chuyển hàng.</td></tr>';
+            return;
+        }
+
+        const rows = json.data.rows;
+        tbody.innerHTML = rows.map((row) => {
+            const st = poaStatusBadge(row.status);
+            return `
+                <tr class="border-b hover:bg-gray-50 cursor-pointer" data-po-id="${poaEsc(row.po_id)}">
+                    <td class="py-2 pr-2 font-medium">${poaEsc(row.po_code || '')}</td>
+                    <td class="py-2 pr-2"><span class="px-2 py-0.5 rounded-full text-xs ${st.cls}">${st.label}</span></td>
+                    <td class="py-2 pr-2">${poaEsc(row.transfer_blog_name || row.request_blog_name || '')}</td>
+                    <td class="py-2 pr-2">${poaEsc(row.receive_blog_name || '')}</td>
+                    <td class="py-2 pr-2 text-right">${poaFmtNumber(row.total_items || 0)}</td>
+                    <td class="py-2 pr-2 text-right">${poaFmtNumber(row.total_quantity || 0)}</td>
+                    <td class="py-2 pr-2">${poaEsc(poaFormatDateTime(row.created_at || ''))}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function openDetailModal() {
+        const modal = document.getElementById('poa-detail-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeDetailModal() {
+        const modal = document.getElementById('poa-detail-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+    }
+
+    async function openRequestDetail(poId) {
+        openDetailModal();
+        document.getElementById('poa-detail-loading').classList.remove('hidden');
+        document.getElementById('poa-detail-main').classList.add('hidden');
+
+        const fd = new FormData();
+        fd.append('action', 'tgs_pos_poa_get_request_detail');
+        fd.append('nonce', poaListNonce);
+        fd.append('po_id', String(poId || 0));
+
+        const res = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+        const json = await res.json();
+
+        if (!json.success) {
+            document.getElementById('poa-detail-loading').textContent = json?.data?.message || 'Không tải được chi tiết phiếu.';
+            return;
+        }
+
+        const h = json.data?.header || {};
+        const items = Array.isArray(json.data?.items) ? json.data.items : [];
+        const st = poaStatusBadge(h.status);
+
+        document.getElementById('poa-detail-title').textContent = `Chi tiết phiếu ${h.po_code || ''}`;
+        document.getElementById('poa-detail-subtitle').textContent = `PO ID: ${h.po_id || ''}`;
+        document.getElementById('poa-d-transfer').textContent = h.transfer_blog_name || h.request_blog_name || '';
+        document.getElementById('poa-d-receive').textContent = h.receive_blog_name || '';
+        document.getElementById('poa-d-status').innerHTML = `<span class="px-2 py-0.5 rounded-full text-xs ${st.cls}">${st.label}</span>`;
+        document.getElementById('poa-d-created').textContent = poaFormatDateTime(h.created_at || '');
+        document.getElementById('poa-d-note').textContent = h.note || '-';
+
+        const tbody = document.getElementById('poa-detail-items');
+        tbody.innerHTML = items.map((it, idx) => `
+            <tr class="border-b last:border-b-0">
+                <td class="py-2 px-3 text-gray-500">${idx + 1}</td>
+                <td class="py-2 px-3">${poaEsc(it.product_sku || '')}</td>
+                <td class="py-2 px-3">${poaEsc(it.product_name || '')}</td>
+                <td class="py-2 px-3 text-right">${poaFmtNumber(it.quantity || 0)}</td>
+                <td class="py-2 px-3 text-right">${poaFmtNumber(it.current_stock || 0)}</td>
+                <td class="py-2 px-3">${poaEsc(it.note || '')}</td>
+            </tr>
+        `).join('') || '<tr><td colspan="6" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
+
+        document.getElementById('poa-detail-loading').classList.add('hidden');
+        document.getElementById('poa-detail-main').classList.remove('hidden');
+    }
+
+    function toggleMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        if (!sidebar || !overlay) return;
+        sidebar.classList.toggle('open');
+        overlay.classList.toggle('active');
+    }
+
+    function closeMobileMenu() {
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
+        if (!sidebar || !overlay) return;
+        sidebar.classList.remove('open');
+        overlay.classList.remove('active');
+    }
+
+    document.addEventListener('click', function (e) {
+        const row = e.target.closest('tr[data-po-id]');
+        if (row) {
+            e.preventDefault();
+            const poId = parseInt(row.getAttribute('data-po-id') || '0', 10);
+            if (poId > 0) {
+                openRequestDetail(poId);
+            }
+            return;
+        }
+
+        if (e.target.closest('[data-close-modal="1"]')) {
+            closeDetailModal();
+        }
+    });
+
+    document.addEventListener('DOMContentLoaded', function () {
+        loadRequestList();
+    });
+</script>
+
+<?php tgs_pos_layout_footer(); ?>
