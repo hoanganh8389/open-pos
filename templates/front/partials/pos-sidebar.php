@@ -5,7 +5,7 @@ if (!defined('ABSPATH'))
 if (!function_exists('tgs_pos_render_sidebar')) {
     /**
     * Render POS sidebar
-    * @param string $active - Active menu key: 'pos', 'dashboard', 'orders', 'transfer_request', 'customers', 'returns', 'expiring', 'settings'
+    * @param string $active - Active menu key: 'pos', 'dashboard', 'orders', 'transfer_request', 'stock_max_request', 'customers', 'returns', 'expiring', 'settings'
      * @param bool $useAlpine - Whether to use Alpine.js bindings (for pos-layout-tailwind.php)
      */
     function tgs_pos_render_sidebar($active = 'pos', $useAlpine = false)
@@ -15,6 +15,7 @@ if (!function_exists('tgs_pos_render_sidebar')) {
             'dashboard' => ['title' => 'Thống kê ngày', 'slug' => 'pos-dashboard', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 19.5h15M7.5 16.5v-3.75m4.5 3.75v-9m4.5 9v-6" />'],
             'orders' => ['title' => 'Lịch sử đơn hàng', 'slug' => 'pos-orders', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5.25H7.5A2.25 2.25 0 005.25 7.5v10.5A2.25 2.25 0 007.5 20.25h9A2.25 2.25 0 0018.75 18V7.5A2.25 2.25 0 0016.5 5.25H15m-6 0a3 3 0 006 0m-6 0a3 3 0 016 0M9 10.5h6m-6 3h6m-6 3h4.5" />'],
             'transfer_request' => ['title' => 'Đề nghị điều chuyển', 'slug' => 'pos-transfer-request', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.25 7.5h7.5m-7.5 4.5h7.5m-7.5 4.5h3M3.75 6A2.25 2.25 0 016 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.5 14.25l2.25 2.25m0 0l2.25-2.25m-2.25 2.25v-6" />'],
+            'stock_max_request' => ['title' => 'Đề xuất tồn max', 'slug' => 'pos-stock-max-request', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.75 5.25A1.5 1.5 0 015.25 3.75h13.5a1.5 1.5 0 011.5 1.5v13.5a1.5 1.5 0 01-1.5 1.5H5.25a1.5 1.5 0 01-1.5-1.5V5.25z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 15.75l3-3 2.25 2.25 3.75-4.5" />'],
             'expiring' => ['title' => 'Theo dõi sản phẩm', 'slug' => 'pos-expiring', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.25 3.75v1.5m7.5-1.5v1.5M3.75 9h16.5m-15 10.5h13.5a1.5 1.5 0 001.5-1.5V7.5a1.5 1.5 0 00-1.5-1.5H5.25a1.5 1.5 0 00-1.5 1.5V18a1.5 1.5 0 001.5 1.5zM9 13.5h6" />'],
             'selling_policies' => ['title' => 'Chính sách bán hàng', 'slug' => 'pos-selling-policies', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M8.25 4.5h7.5a2.25 2.25 0 012.25 2.25v10.5A2.25 2.25 0 0115.75 19.5h-7.5A2.25 2.25 0 016 17.25V6.75A2.25 2.25 0 018.25 4.5z" />'],
             'viettel_tax' => ['title' => 'DS gửi thuế', 'slug' => 'pos-viettel-tax', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2.25 4.5H6.75A2.25 2.25 0 014.5 18.25V5.75A2.25 2.25 0 016.75 3.5h7.19a2.25 2.25 0 011.59.66l2.81 2.81a2.25 2.25 0 01.66 1.59v9.69A2.25 2.25 0 0116.75 20.5z" />'],

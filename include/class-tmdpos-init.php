@@ -469,13 +469,41 @@ if (!class_exists('Tmdpos_Init')) {
                     'post_author' => 1,
                 ));
             }
+
+            // Page "Pos Stock Max Request" (danh sach de nghi ton max)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max Request'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Stock Max Request',
+                    'post_name' => 'pos-stock-max-request',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            // Page "Pos Stock Max Request Create" (tao de nghi ton max)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max Request Create'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Stock Max Request Create',
+                    'post_name' => 'pos-stock-max-request-create',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
         }
 
         /*assign pos template to pos screen*/
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Stock Max Request', 'Pos Stock Max Request Create');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -562,6 +590,20 @@ if (!class_exists('Tmdpos_Init')) {
             $page = !empty($query->post) ? $query->post : null;
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request.php';
+            }
+
+            // Pos Stock Max Request
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max Request'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-request-list.php';
+            }
+
+            // Pos Stock Max Request Create
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max Request Create'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-request.php';
             }
 
             return $page_template;

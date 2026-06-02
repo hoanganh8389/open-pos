@@ -85,7 +85,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             </table>
         </div>
 
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-4 pt-4 border-t border-gray-100">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-gray-100">
             <div class="text-sm text-gray-600">Tổng số dòng: <strong id="poa-total-items">0</strong></div>
             <button id="poa-submit" type="button" class="px-4 py-2 rounded-lg text-white text-sm font-medium"
                 style="background-color: var(--pos-accent);">Tạo phiếu đề nghị điều chuyển</button>
