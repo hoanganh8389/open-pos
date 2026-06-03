@@ -275,26 +275,6 @@ if (!defined('ABSPATH'))
     </template>
 
     <!-- Loyalty Points Earned -->
-    <template x-if="getReceiptLoyaltyPoints() > 0">
-        <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
-            <div class="flex justify-between items-center">
-                <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
-                <span class="font-bold text-yellow-600">+<span x-text="formatNumber(getReceiptLoyaltyPoints())"></span>
-                    điểm</span>
-            </div>
-        </div>
-    </template>
-
-    <template x-if="getReceiptLoyaltyPointsAfter() > 0">
-        <div class="text-xs mb-2 p-2 border border-dashed border-emerald-400 bg-emerald-50 rounded">
-            <div class="flex justify-between items-center">
-                <span class="font-bold text-emerald-700">Điểm còn lại sau đơn:</span>
-                <span class="font-bold text-emerald-600"><span x-text="formatNumber(getReceiptLoyaltyPointsAfter())"></span>
-                    điểm</span>
-            </div>
-        </div>
-    </template>
-
     <hr class="border-dashed border-gray-400 my-2">
 
     <!-- 9. VAT Note -->

@@ -4,6 +4,17 @@ if (!defined('ABSPATH')) {
 }
 
 $nonce = wp_create_nonce('tmd_pos_nonce');
+if (function_exists('wp_enqueue_editor')) {
+    wp_enqueue_editor();
+}
+$smr_default_mail_template = '<p>Xin chào quản lý,</p>'
+    . '<p>Shop <strong>{{TEN_SHOP}}</strong> vừa gửi đề nghị cập nhật tồn max.</p>'
+    . '<ul>'
+    . '<li>Mã đề nghị: <strong>{{MA_DE_NGHI}}</strong></li>'
+    . '<li>Số lượng sản phẩm: <strong>{{SO_DONG_SAN_PHAM}}</strong></li>'
+    . '<li>Ghi chú: {{GHI_CHU}}</li>'
+    . '</ul>'
+    . '<p>Vui lòng kiểm tra file đính kèm và import vào màn hình quản trị tồn kho nếu đồng ý.</p>';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
@@ -30,17 +41,35 @@ tgs_pos_layout_header('POS Stock Max Request Create', 'stock_max_request');
             <h2 class="text-sm font-semibold text-gray-700 mb-3">Thông tin đề nghị</h2>
             <div class="grid grid-cols-1 gap-3">
                 <div>
-                    <label class="text-xs text-gray-600">Ghi chú</label>
-                    <textarea id="smr-request-note" rows="2" class="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Lý do đề nghị thay đổi tồn max..."></textarea>
-                </div>
-                <div>
-                    <label class="text-xs text-gray-600">Email người nhận (có thể nhiều email)</label>
-                    <div class="mt-1 border border-gray-200 rounded-lg px-2 py-2">
-                        <div id="smr-recipient-tags" class="flex flex-wrap gap-2 mb-2"></div>
-                        <input id="smr-recipient-input" type="text" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                            placeholder="Nhập email rồi nhấn Enter (vd: a@abc.com, b@abc.com)">
+                    <label class="text-xs text-gray-600">Nội dung email gửi quản lý</label>
+                    <div class="mt-1 border border-gray-200 rounded-lg p-2 bg-white">
+                        <?php
+                        if (function_exists('wp_editor')) {
+                            wp_editor(
+                                $smr_default_mail_template,
+                                'smr-mail-body-editor',
+                                [
+                                    'textarea_name' => 'smr_mail_body_editor',
+                                    'textarea_rows' => 10,
+                                    'media_buttons' => false,
+                                    'teeny' => true,
+                                    'quicktags' => true,
+                                    'tinymce' => [
+                                        'branding' => false,
+                                        'menubar' => false,
+                                        'statusbar' => false,
+                                        'toolbar1' => 'formatselect,bold,italic,underline,bullist,numlist,blockquote,link,unlink,undo,redo',
+                                    ],
+                                ]
+                            );
+                        } else {
+                            ?>
+                            <textarea id="smr-mail-body-editor" rows="10" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"><?php echo esc_textarea($smr_default_mail_template); ?></textarea>
+                            <?php
+                        }
+                        ?>
                     </div>
-                    <p class="text-xs text-gray-500 mt-1">Để trống sẽ dùng email quản lý mặc định từ hệ thống.</p>
+                    <p class="text-xs text-gray-500 mt-1">Bạn có thể sửa thủ công. Các biến giữ lại trong mẫu sẽ được tự động thay khi gửi: {{TEN_SHOP}}, {{MA_DE_NGHI}}, {{SO_DONG_SAN_PHAM}}, {{GHI_CHU}}.</p>
                 </div>
             </div>
             <p class="text-xs text-gray-500 mt-2">Hệ thống tự động xuất file 5 cột (SKU, Tên, Tồn min, Tồn max, Ghi chú). Tồn min luôn = 0.</p>
@@ -54,6 +83,19 @@ tgs_pos_layout_header('POS Stock Max Request Create', 'stock_max_request');
                 <div id="smr-search-results" class="hidden absolute z-10 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg max-h-72 overflow-y-auto"></div>
             </div>
             <p class="text-xs text-gray-500 mt-2">Mỗi dòng sản phẩm chỉ được chọn 1 lần.</p>
+            <div>
+                <label class="text-xs text-gray-600">Ghi chú</label>
+                <textarea id="smr-request-note" rows="2" class="w-full mt-1 border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Lý do đề nghị thay đổi tồn max..."></textarea>
+            </div>
+            <div>
+                <label class="text-xs text-gray-600">Email người nhận (có thể nhiều email)</label>
+                <div class="mt-1 border border-gray-200 rounded-lg px-2 py-2">
+                    <div id="smr-recipient-tags" class="flex flex-wrap gap-2 mb-2"></div>
+                    <input id="smr-recipient-input" type="text" class="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
+                        placeholder="Nhập email rồi nhấn Enter (vd: a@abc.com, b@abc.com)">
+                </div>
+                <p class="text-xs text-gray-500 mt-1">Để trống sẽ dùng email quản lý mặc định từ hệ thống.</p>
+            </div>
         </div>
     </div>
 
@@ -323,6 +365,14 @@ tgs_pos_layout_header('POS Stock Max Request Create', 'stock_max_request');
         }
 
         const reqNote = (document.getElementById('smr-request-note').value || '').trim();
+        let mailBodyHtml = '';
+        if (window.tinymce && tinymce.get('smr-mail-body-editor')) {
+            mailBodyHtml = tinymce.get('smr-mail-body-editor').getContent();
+        } else {
+            const editorEl = document.getElementById('smr-mail-body-editor');
+            mailBodyHtml = editorEl ? (editorEl.value || '') : '';
+        }
+
         const btn = document.getElementById('smr-submit');
         btn.disabled = true;
         btn.style.opacity = '0.65';
@@ -334,6 +384,7 @@ tgs_pos_layout_header('POS Stock Max Request Create', 'stock_max_request');
             fd.append('note', reqNote);
             fd.append('items', JSON.stringify(items));
             fd.append('mail_to', JSON.stringify(smrState.recipients));
+            fd.append('mail_body_html', mailBodyHtml || '');
 
             const res = await fetch(smrAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
             const json = await res.json();

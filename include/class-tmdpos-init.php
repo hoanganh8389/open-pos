@@ -497,13 +497,26 @@ if (!class_exists('Tmdpos_Init')) {
                     'post_author' => 1,
                 ));
             }
+            // Page "Pos Return History" (lịch sử hoàn hàng)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Return History'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Return History',
+                    'post_name' => 'pos-return-history',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
         }
 
         /*assign pos template to pos screen*/
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Stock Max Request', 'Pos Stock Max Request Create');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Stock Max Request', 'Pos Stock Max Request Create', 'Pos Return History');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -604,6 +617,13 @@ if (!class_exists('Tmdpos_Init')) {
             $page = !empty($query->post) ? $query->post : null;
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-request.php';
+            }
+
+            // Pos Return History (lịch sử hoàn hàng)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Return History'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-return-history.php';
             }
 
             return $page_template;

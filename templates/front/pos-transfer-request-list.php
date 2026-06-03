@@ -39,8 +39,8 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                         <th class="py-2 pr-2">Trạng thái</th>
                         <th class="py-2 pr-2">Shop gửi</th>
                         <th class="py-2 pr-2">Shop nhận</th>
-                        <th class="py-2 pr-2 text-right">SL dòng</th>
-                        <th class="py-2 pr-2 text-right">Tổng SL</th>
+                        <th class="py-2 pr-2">SL dòng</th>
+                        <th class="py-2 pr-2">Tổng SL</th>
                         <th class="py-2 pr-2">Ngày tạo</th>
                     </tr>
                 </thead>

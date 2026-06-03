@@ -27,6 +27,8 @@ class TGS_POS_Ajax_Return
     {
         add_action('wp_ajax_tgs_pos_prepare_return_order', [__CLASS__, 'prepare_return_order']);
         add_action('wp_ajax_tgs_pos_commit_return_order',  [__CLASS__, 'commit_return_order']);
+        add_action('wp_ajax_tgs_pos_list_return_orders',    [__CLASS__, 'list_return_orders']);
+        add_action('wp_ajax_tgs_pos_get_return_detail',     [__CLASS__, 'get_return_detail']);
     }
 
     // =========================================================================
@@ -234,6 +236,181 @@ class TGS_POS_Ajax_Return
         }
 
         wp_send_json_success($result);
+    }
+
+    // =========================================================================
+    // LIST — Danh sách phiếu hoàn hàng
+    // =========================================================================
+
+    public static function list_return_orders()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+        if (!current_user_can('read')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+        }
+
+        global $wpdb;
+        $blog_id    = get_current_blog_id();
+        $ledger_tbl = $wpdb->prefix . 'local_ledger';
+        $person_tbl = $wpdb->prefix . 'local_ledger_person';
+        $return_type = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_title,
+                    l.local_ledger_total_amount, l.local_ledger_note, l.created_at,
+                    l.local_ledger_parent_id, l.local_ledger_person_id, l.user_id,
+                    p.local_ledger_person_name AS customer_name,
+                    p.local_ledger_person_phone AS customer_phone
+               FROM {$ledger_tbl} l
+               LEFT JOIN {$person_tbl} p ON l.local_ledger_person_id = p.local_ledger_person_id
+              WHERE l.local_ledger_type = %d
+                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+              ORDER BY l.local_ledger_id DESC
+              LIMIT 100",
+            $return_type
+        ));
+
+        $items = [];
+        foreach ($rows as $r) {
+            // Lấy số dòng items từ local_ledger_item_id JSON
+            $item_count = 0;
+            if (!empty($r->local_ledger_parent_id)) {
+                $item_count = (int) $wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger_item
+                      WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+                    intval($r->local_ledger_id)
+                ));
+            }
+
+            // Lấy mã đơn bán gốc
+            $sale_code = '';
+            if (!empty($r->local_ledger_parent_id)) {
+                $sale_code = $wpdb->get_var($wpdb->prepare(
+                    "SELECT local_ledger_code FROM {$ledger_tbl}
+                      WHERE local_ledger_id = %d",
+                    intval($r->local_ledger_parent_id)
+                )) ?: '';
+            }
+
+            // Lấy tên thu ngân
+            $cashier_name = '';
+            if (!empty($r->user_id)) {
+                $user = get_userdata(intval($r->user_id));
+                $cashier_name = $user ? ($user->display_name ?: $user->user_login) : '';
+            }
+
+            $items[] = [
+                'id'               => intval($r->local_ledger_id),
+                'code'             => (string) $r->local_ledger_code,
+                'title'            => (string) $r->local_ledger_title,
+                'total_amount'     => floatval($r->local_ledger_total_amount),
+                'reason'           => (string) $r->local_ledger_note,
+                'created_at'       => (string) $r->created_at,
+                'sale_ledger_id'   => intval($r->local_ledger_parent_id),
+                'sale_code'        => $sale_code,
+                'customer_name'    => (string) ($r->customer_name ?: 'Khách lẻ'),
+                'customer_phone'   => (string) ($r->customer_phone ?: ''),
+                'cashier_name'     => $cashier_name,
+                'item_count'       => $item_count,
+            ];
+        }
+
+        wp_send_json_success(['items' => $items]);
+    }
+
+    // =========================================================================
+    // DETAIL — Chi tiết phiếu hoàn
+    // =========================================================================
+
+    public static function get_return_detail()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+        if (!current_user_can('read')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+        }
+
+        $return_id = intval($_POST['return_id'] ?? 0);
+        if ($return_id <= 0) {
+            wp_send_json_error(['message' => 'return_id không hợp lệ.'], 400);
+        }
+
+        global $wpdb;
+        $ledger_tbl    = $wpdb->prefix . 'local_ledger';
+        $item_tbl      = $wpdb->prefix . 'local_ledger_item';
+        $product_tbl   = $wpdb->prefix . 'local_product_name';
+        $person_tbl    = $wpdb->prefix . 'local_ledger_person';
+
+        $header = $wpdb->get_row($wpdb->prepare(
+            "SELECT l.*, p.local_ledger_person_name AS customer_name,
+                    p.local_ledger_person_phone AS customer_phone
+               FROM {$ledger_tbl} l
+               LEFT JOIN {$person_tbl} p ON l.local_ledger_person_id = p.local_ledger_person_id
+              WHERE l.local_ledger_id = %d
+                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)",
+            $return_id
+        ));
+
+        if (!$header) {
+            wp_send_json_error(['message' => 'Không tìm thấy phiếu hoàn.'], 404);
+        }
+
+        // Mã đơn bán gốc
+        $sale_code = '';
+        if (!empty($header->local_ledger_parent_id)) {
+            $sale_code = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_code FROM {$ledger_tbl}
+                  WHERE local_ledger_id = %d",
+                intval($header->local_ledger_parent_id)
+            )) ?: '';
+        }
+
+        // Tên thu ngân
+        $cashier_name = '';
+        if (!empty($header->user_id)) {
+            $user = get_userdata(intval($header->user_id));
+            $cashier_name = $user ? ($user->display_name ?: $user->user_login) : '';
+        }
+
+        // Items
+        $item_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT li.*, pn.local_product_name, pn.local_product_sku
+               FROM {$item_tbl} li
+               LEFT JOIN {$product_tbl} pn ON li.local_product_name_id = pn.local_product_name_id
+              WHERE li.local_ledger_id = %d
+                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+              ORDER BY li.local_ledger_item_id ASC",
+            $return_id
+        ));
+
+        $items = [];
+        foreach ($item_rows as $it) {
+            $items[] = [
+                'item_id'     => intval($it->local_ledger_item_id),
+                'product_name' => (string) ($it->local_product_name ?: 'Sản phẩm'),
+                'product_sku'  => (string) ($it->local_product_sku ?: ''),
+                'quantity'    => floatval($it->quantity),
+                'price'       => floatval($it->price),
+                'is_tracking' => intval($it->is_tracking ?? 1),
+            ];
+        }
+
+        wp_send_json_success([
+            'header' => [
+                'id'             => intval($header->local_ledger_id),
+                'code'           => (string) $header->local_ledger_code,
+                'title'          => (string) $header->local_ledger_title,
+                'total_amount'   => floatval($header->local_ledger_total_amount),
+                'reason'         => (string) $header->local_ledger_note,
+                'created_at'     => (string) $header->created_at,
+                'sale_ledger_id' => intval($header->local_ledger_parent_id),
+                'sale_code'      => $sale_code,
+                'customer_name'  => (string) ($header->customer_name ?: 'Khách lẻ'),
+                'customer_phone' => (string) ($header->customer_phone ?: ''),
+                'cashier_name'   => $cashier_name,
+                'item_count'     => count($items),
+            ],
+            'items' => $items,
+        ]);
     }
 
     // =========================================================================

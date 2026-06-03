@@ -176,10 +176,9 @@ tgs_pos_layout_header('POS Stock Max Request', 'stock_max_request');
         return `<span class="inline-flex px-2 py-1 rounded-full text-xs font-medium ${x.cls}">${smrEsc(x.text)}</span>`;
     }
 
-    function smrSetDebugBox(message = '', type = 'error', meta = '') {
+    function smrSetDebugBox(message = '', type = 'error') {
         const box = document.getElementById('smr-detail-debug');
         const safeMessage = smrEsc(message || '').replace(/\n/g, '<br>');
-        const safeMeta = smrEsc(meta || '').replace(/\n/g, '<br>');
 
         if (!safeMessage) {
             box.classList.add('hidden');
@@ -192,20 +191,19 @@ tgs_pos_layout_header('POS Stock Max Request', 'stock_max_request');
                 wrap: 'border border-green-200 bg-green-50',
                 title: 'text-green-800',
                 text: 'text-green-700',
-                label: 'Thông tin gửi mail'
+                label: 'Trạng thái gửi mail'
             }
             : {
                 wrap: 'border border-red-200 bg-red-50',
                 title: 'text-red-800',
                 text: 'text-red-700',
-                label: 'Debug lỗi gửi mail'
+                label: 'Trạng thái gửi mail'
             };
 
         box.innerHTML = `
             <div class="rounded-xl p-4 ${styles.wrap}">
                 <div class="text-sm font-semibold ${styles.title}">${styles.label}</div>
                 <div class="text-sm mt-2 ${styles.text}">${safeMessage}</div>
-                ${safeMeta ? `<div class="text-xs mt-2 text-gray-600">${safeMeta}</div>` : ''}
             </div>
         `;
         box.classList.remove('hidden');
@@ -278,16 +276,10 @@ tgs_pos_layout_header('POS Stock Max Request', 'stock_max_request');
             actionWrap.innerHTML = '';
         }
 
-        const mailError = String(header.mail_error || '').trim();
-        const mailMeta = [
-            header.mail_to ? `Mail to: ${header.mail_to}` : '',
-            header.mail_subject ? `Subject: ${header.mail_subject}` : '',
-        ].filter(Boolean).join('\n');
-
-        if (mailError) {
-            smrSetDebugBox(mailError, 'error', mailMeta);
+        if (smrState.currentStatus === 'mail_failed') {
+            smrSetDebugBox('Gửi email thất bại.', 'error');
         } else if (smrState.currentStatus === 'mailed') {
-            smrSetDebugBox('Email đã được gửi thành công.', 'success', mailMeta);
+            smrSetDebugBox('Email đã được gửi thành công.', 'success');
         } else {
             smrSetDebugBox('');
         }
@@ -336,8 +328,8 @@ tgs_pos_layout_header('POS Stock Max Request', 'stock_max_request');
             await smrLoadList();
             await smrOpenDetail(smrState.currentRequestId);
         } catch (err) {
-            smrSetDebugBox(err?.message || 'Gửi lại email thất bại.', 'error');
-            smrToast(err?.message || 'Gửi lại email thất bại.', 'error');
+            smrSetDebugBox('Gửi lại email thất bại.', 'error');
+            smrToast('Gửi lại email thất bại.', 'error');
             if (btn) {
                 btn.disabled = false;
                 btn.style.opacity = '1';

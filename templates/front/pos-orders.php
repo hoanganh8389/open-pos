@@ -645,25 +645,24 @@ tgs_pos_layout_header('POS Orders', 'orders');
         return methods[method] || 'Tiền mặt';
     }
 
-    function showToast(message, type = 'default') {
+    function showToast(message, type = 'success') {
         const toast = document.getElementById('order-toast');
         if (!toast) return;
-
         const palette = {
-            default: 'bg-gray-900',
-            success: 'bg-emerald-600',
+            success: 'bg-teal-600',
+            error: 'bg-rose-600',
             info: 'bg-cyan-600',
             warning: 'bg-amber-500',
+            default: 'bg-slate-800',
         };
-
-        toast.className = `fixed bottom-4 right-4 rounded-xl text-white text-sm px-4 py-3 shadow-2xl ${palette[type] || palette.default}`;
+        toast.className = 'fixed top-4 right-4 rounded-xl text-white text-sm font-medium px-4 py-3 shadow-2xl ' + (palette[type] || palette.default);
+        toast.style.setProperty('z-index', '9999', 'important');
+        toast.style.setProperty('display', 'block', 'important');
         toast.textContent = message;
-        toast.classList.remove('hidden');
-
         window.clearTimeout(showToast.timeoutId);
         showToast.timeoutId = window.setTimeout(() => {
-            toast.classList.add('hidden');
-        }, 2200);
+            toast.style.setProperty('display', 'none', 'important');
+        }, 2500);
     }
 
     function flashCopyButtonState(button) {
@@ -1776,6 +1775,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
         modal.classList.add('flex');
         document.getElementById('order-detail-loading').classList.remove('hidden');
         document.getElementById('order-detail-body').classList.add('hidden');
+        // Disable nút "Hoàn hàng" cho đến khi dữ liệu đơn hàng tải xong
+        const returnBtn = document.getElementById('detail-return-btn');
+        if (returnBtn) returnBtn.disabled = true;
 
         fetchOrderDetailData(orderId).then((detail) => {
             document.getElementById('order-detail-loading').classList.add('hidden');
@@ -1788,6 +1790,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             };
             document.getElementById('order-detail-body').innerHTML = renderReceiptContent(detail);
             document.getElementById('order-detail-body').classList.remove('hidden');
+            if (returnBtn) returnBtn.disabled = false;
             updateOrderDetailActions();
         }).catch((err) => {
             document.getElementById('order-detail-loading').classList.add('hidden');
@@ -2076,17 +2079,32 @@ tgs_pos_layout_header('POS Orders', 'orders');
     let returnModalSaleLedgerId = null;
     let returnModalItems = [];
 
+    function getReturnModalElement(id) {
+        return document.getElementById(id);
+    }
+
+    function ensureReturnModalElements() {
+        let modal = document.getElementById('return-modal');
+        if (modal) return true;
+        const container = document.createElement('div');
+        container.innerHTML = '<div id="return-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden"><div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeReturnModal()"><\/div><div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl"><div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between"><div><h3 class="text-lg font-bold text-gray-900">Hoàn hàng<\/h3><p class="text-xs text-gray-500 mt-0.5">Chọn sản phẩm và số lượng cần hoàn<\/p><\/div><button type="button" onclick="closeReturnModal()" class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500 text-xl leading-none">✕<\/button><\/div><div id="return-modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-3"><\/div><div class="px-5 pb-5 pt-3 border-t border-gray-100 space-y-3"><div class="grid grid-cols-2 gap-3"><div><label class="block text-sm font-medium text-gray-700 mb-1">Phương thức hoàn tiền<\/label><select id="return-payment-method" class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 focus:outline-none focus:ring-2 focus:ring-rose-400 bg-white"><option value="cash">Tiền mặt<\/option><option value="bank_transfer">Chuyển khoản<\/option><option value="card">Thẻ<\/option><\/select><\/div><div><label class="block text-sm font-medium text-gray-700 mb-1">Lý do hoàn <span class="text-gray-400 font-normal">(tùy chọn)<\/span><\/label><textarea id="return-reason" rows="1" class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-400" placeholder="Nhập lý do..."><\/textarea><\/div><\/div><div id="return-modal-error" class="hidden text-sm text-red-600 mb-2"><\/div><div class="flex gap-3"><button type="button" onclick="closeReturnModal()" class="flex-1 h-11 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">Hủy<\/button><button type="button" id="return-submit-btn" onclick="submitReturn()" disabled class="flex-1 h-11 bg-rose-500 rounded-xl text-sm font-medium text-white hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed">Xác nhận hoàn<\/button><\/div><\/div><\/div><\/div>';
+        document.body.appendChild(container.firstElementChild);
+        return true;
+    }
+
     async function openReturnModal(saleLedgerId) {
         returnModalSaleLedgerId = saleLedgerId;
         returnModalItems = [];
-        const modal = document.getElementById('return-modal');
-        const body = document.getElementById('return-modal-body');
-        const errEl = document.getElementById('return-modal-error');
-        const submitBtn = document.getElementById('return-submit-btn');
+        ensureReturnModalElements();
+        const modal = getReturnModalElement('return-modal');
+        const body = getReturnModalElement('return-modal-body');
+        const errEl = getReturnModalElement('return-modal-error');
+        const submitBtn = getReturnModalElement('return-submit-btn');
+        if (!modal || !body || !errEl || !submitBtn) { showToast('Lỗi giao diện hoàn hàng', 'warning'); return; }
         errEl.classList.add('hidden');
         submitBtn.disabled = true;
         submitBtn.textContent = 'Xác nhận hoàn';
-        body.innerHTML = '<div class="text-center text-gray-500 py-6"><div class="spinner mx-auto mb-2"></div><span>Đang tải dữ liệu...<\/span><\/div>';
+        body.innerHTML = '<div class="text-center text-gray-500 py-6"><div class="spinner mx-auto mb-2"><\/div><span>Đang tải dữ liệu...<\/span><\/div>';
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         try {
@@ -2094,7 +2112,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
             fd.append('action', 'tgs_pos_prepare_return_order');
             fd.append('nonce', nonce);
             fd.append('sale_ledger_id', saleLedgerId);
-            const res = await fetch(ajaxUrl, { method: 'POST', body: fd });
+            fd.append('_t', Date.now());
+            const res = await fetch(ajaxUrl, { method: 'POST', body: fd, cache: 'no-store' });
             const data = await res.json();
             if (!data.success) throw new Error(data?.data?.message || 'Không tải được dữ liệu đơn');
             returnModalItems = data.data.items || [];
@@ -2108,14 +2127,25 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 
     function openReturnModalFromDetail() {
-        if (!currentOrderDetail?.id) return;
+        if (!currentOrderDetail?.id) {
+            showToast('Vui lòng đợi dữ liệu đơn hàng tải xong', 'warning');
+            return;
+        }
+        const saleLedgerId = currentOrderDetail.id;
         closeOrderDetail();
-        openReturnModal(currentOrderDetail.id);
+        openReturnModal(saleLedgerId);
     }
 
     function closeReturnModal() {
-        document.getElementById('return-modal').classList.add('hidden');
-        document.getElementById('return-modal').classList.remove('flex');
+        const modal = document.getElementById('return-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        // Xóa nội dung cũ để tránh hiển thị dữ liệu cũ khi mở lại
+        const body = document.getElementById('return-modal-body');
+        if (body) body.innerHTML = '';
+        const errEl = document.getElementById('return-modal-error');
+        if (errEl) errEl.classList.add('hidden');
         returnModalSaleLedgerId = null;
         returnModalItems = [];
     }
@@ -2200,6 +2230,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             fd.append('payment_method', paymentMethod);
             const res = await fetch(ajaxUrl, { method: 'POST', body: fd });
             const data = await res.json();
+            console.log('submitReturn response:', data);
             if (!data.success) throw new Error(data?.data?.message || 'Hoàn hàng thất bại');
             // Build summary before closeReturnModal() clears returnModalItems
             const returnedSummary = returnItems.map(ri => {
@@ -2207,7 +2238,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 return `${info?.product_name || 'Sản phẩm'} ×${ri.return_qty}`;
             }).join(' · ');
             closeReturnModal();
-            showToast(`✔ Đã hoàn: ${returnedSummary}`, 'success');
+            // Delay nhẹ để đảm bảo DOM ổn định trước khi show toast
+            setTimeout(() => {
+                showToast(`✔ Đã hoàn: ${returnedSummary}`, 'success');
+            }, 150);
         } catch (err) {
             errEl.textContent = err.message;
             errEl.classList.remove('hidden');
@@ -2253,6 +2287,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         placeholder="Nhập lý do..."></textarea>
                 </div>
             </div>
+            <div id="return-modal-error" class="hidden text-sm text-red-600 mb-2"></div>
             <div class="flex gap-3">
                 <button type="button" onclick="closeReturnModal()"
                     class="flex-1 h-11 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">

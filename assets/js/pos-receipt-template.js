@@ -737,8 +737,8 @@ window.TGSReceiptTemplate = {
             body {
                 margin: 0 !important;
                 padding: 0 !important;
-                width: 80mm !important;
-                max-width: 80mm !important;
+              width: 100% !important;
+              max-width: 100% !important;
                 background: #fff !important;
             }
 
@@ -746,6 +746,8 @@ window.TGSReceiptTemplate = {
                 color: #111827;
                 font-size: 12px;
                 font-family: "Courier New", "Liberation Mono", monospace;
+              display: block;
+              padding-top: 8mm !important;
                 overflow: visible !important;
             }
 
@@ -894,8 +896,8 @@ window.TGSReceiptTemplate = {
             @media print {
                 html,
                 body {
-                    width: 80mm !important;
-                    max-width: 80mm !important;
+                width: 100% !important;
+                max-width: 100% !important;
                 }
 
                 .receipt-print-root,
