@@ -1,6 +1,6 @@
 <?php
 /**
- * POS Return History Page - Lịch sử hoàn hàng
+ * POS Return History Page - Lich su hoan hang
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -25,26 +25,58 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             </button>
             <h1 class="text-xl font-bold pos-accent mb-0">Lịch sử hoàn hàng</h1>
         </div>
+        <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
+    </div>
+
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <label class="block">
+                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Từ ngày</span>
+                <input type="date" id="return-start-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            </label>
+            <label class="block">
+                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Đến ngày</span>
+                <input type="date" id="return-end-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            </label>
+            <button type="button" id="return-apply-date" class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100">
+                Lọc theo ngày
+            </button>
+            <button type="button" id="return-reset-date" class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50">
+                Hôm nay
+            </button>
+        </div>
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table class="min-w-full text-sm" id="return-table">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
-                        <th class="py-2 pr-2">Mã hoàn</th>
-                        <th class="py-2 pr-2">Mã đơn gốc</th>
-                        <th class="py-2 pr-2">Khách hàng</th>
-                        <th class="py-2 pr-2">Thu ngân</th>
-                        <th class="py-2 pr-2">SL dòng</th>
-                        <th class="py-2 pr-2">Tổng hoàn</th>
-                        <th class="py-2 pr-2">Lý do</th>
-                        <th class="py-2 pr-2">Ngày hoàn</th>
+                        <th class="py-2 px-2">Mã hoàn</th>
+                        <th class="py-2 px-2">Mã đơn gốc</th>
+                        <th class="py-2 px-2">Khách hàng</th>
+                        <th class="py-2 px-2">SĐT</th>
+                        <th class="py-2 px-2">Thu ngân</th>
+                        <th class="py-2 px-2 text-right">SL dòng</th>
+                        <th class="py-2 px-2 text-right">Tổng hoàn</th>
+                        <th class="py-2 px-2">Lý do</th>
+                        <th class="py-2 px-2">Ngày hoàn</th>
+                    </tr>
+                    <tr class="border-b">
+                        <th class="py-2 px-2"><input type="text" data-col-filter="code" class="column-filter" placeholder="Lọc mã hoàn"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="sale_code" class="column-filter" placeholder="Lọc mã đơn gốc"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="customer" class="column-filter" placeholder="Lọc khách"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="phone" class="column-filter" placeholder="Lọc SĐT"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="cashier" class="column-filter" placeholder="Lọc thu ngân"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="items" class="column-filter" placeholder="Lọc SL"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="total" class="column-filter" placeholder="Lọc tổng hoàn"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="reason" class="column-filter" placeholder="Lọc lý do"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter" placeholder="Lọc ngày"></th>
                     </tr>
                 </thead>
                 <tbody id="return-list-body">
                     <tr id="return-list-empty">
-                        <td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng.</td>
+                        <td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng.</td>
                     </tr>
                 </tbody>
             </table>
@@ -52,7 +84,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     </div>
 </div>
 
-<!-- Detail Modal -->
 <div id="return-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
     <div class="fixed inset-0 bg-black bg-opacity-40" data-close-modal="1"></div>
     <div class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
@@ -84,7 +115,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 <div class="overflow-x-auto border border-gray-100 rounded-lg">
                     <table class="min-w-full text-sm">
                         <thead>
-                            <tr class="text-left text-gray-600 border-b bg-gray-50">
+                            <tr class="text-left text-gray-600 border-b">
                                 <th class="py-2 px-3">#</th>
                                 <th class="py-2 px-3">SKU</th>
                                 <th class="py-2 px-3">Tên sản phẩm</th>
@@ -104,6 +135,46 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <style>
+    .column-filter {
+        width: 100%;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 7px 9px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #4b5563;
+        background: #f9fafb;
+        outline: none;
+    }
+
+    .column-filter:focus {
+        border-color: var(--pos-accent);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 20%, transparent);
+        background: #fff;
+    }
+
+    #return-table th,
+    #return-table td {
+        font-size: 13px;
+        font-weight: 500;
+        color: #4b5563;
+    }
+
+    .spinner {
+        width: 20px;
+        height: 20px;
+        border: 2px solid #e5e7eb;
+        border-top-color: var(--pos-accent);
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
     .mobile-menu-overlay {
         display: none;
         position: fixed;
@@ -111,7 +182,11 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         background: rgba(0, 0, 0, 0.5);
         z-index: 40;
     }
-    .mobile-menu-overlay.active { display: block; }
+
+    .mobile-menu-overlay.active {
+        display: block;
+    }
+
     @media (max-width: 1024px) {
         .sidebar-panel {
             position: fixed !important;
@@ -122,74 +197,227 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             transition: transform 0.3s ease;
             z-index: 50;
         }
-        .sidebar-panel.open { transform: translateX(0); }
-        #mobile-menu-toggle { display: flex !important; }
+
+        .sidebar-panel.open {
+            transform: translateX(0);
+        }
+
+        #mobile-menu-toggle {
+            display: flex !important;
+        }
     }
-    @media (min-width: 1025px) { #mobile-menu-toggle { display: none !important; } }
+
+    @media (min-width: 1025px) {
+        #mobile-menu-toggle {
+            display: none !important;
+        }
+    }
 </style>
 
 <script>
     const rnNonce = '<?php echo esc_js($nonce); ?>';
     const rnAjaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
 
+    let returnRows = [];
+    let filteredReturnRows = [];
+    let isReturnListLoading = false;
+    const returnColumnFilters = {
+        code: '',
+        sale_code: '',
+        customer: '',
+        phone: '',
+        cashier: '',
+        items: '',
+        total: '',
+        reason: '',
+        created: '',
+    };
+
     function rnEsc(str) {
-        return String(str || '').replace(/[&<>\"']/g, m => ({ '&': '&', '<': '<', '>': '>', '"': '"', "'": '&#39;' }[m]));
+        return String(str || '').replace(/[&<>"']/g, function (m) {
+            return {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            }[m];
+        });
     }
 
-    function rnFmtNum(val) { return Number(val || 0).toLocaleString('vi-VN'); }
+    function rnFmtNum(val) {
+        return Number(val || 0).toLocaleString('vi-VN');
+    }
 
     function rnFmtDate(val) {
-        var raw = String(val || '').trim();
+        const raw = String(val || '').trim();
         if (!raw) return '';
-        var m = raw.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}):(\d{2}))?/);
-        if (!m) return raw;
-        return m[3] + '/' + m[2] + '/' + m[1] + ' (' + (m[4]||'00') + ':' + (m[5]||'00') + ':' + (m[6]||'00') + ')';
+        const date = new Date(raw.replace(' ', 'T'));
+        if (Number.isNaN(date.getTime())) return raw;
+        const d = String(date.getDate()).padStart(2, '0');
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const y = date.getFullYear();
+        const h = String(date.getHours()).padStart(2, '0');
+        const min = String(date.getMinutes()).padStart(2, '0');
+        return d + '/' + m + '/' + y + ' ' + h + ':' + min;
     }
 
-    async function loadReturnList() {
-        var fd = new FormData();
-        fd.append('action', 'tgs_pos_list_return_orders');
-        fd.append('nonce', rnNonce);
-        var res = await fetch(rnAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
-        var json = await res.json();
-        var tbody = document.getElementById('return-list-body');
-        if (!json.success || !Array.isArray(json.data?.items) || !json.data.items.length) {
-            tbody.innerHTML = '<tr id="return-list-empty"><td colspan="8" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng.</td></tr>';
+    function rnGetTodayIso() {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, '0');
+        const d = String(now.getDate()).padStart(2, '0');
+        return y + '-' + m + '-' + d;
+    }
+
+    function rnSetLoading(isLoading) {
+        isReturnListLoading = !!isLoading;
+        rnRenderRows();
+    }
+
+    function rnNormalizeText(value) {
+        return String(value || '').toLowerCase().trim();
+    }
+
+    function rnGetColumnValue(row, key) {
+        if (key === 'code') return row.code || '';
+        if (key === 'sale_code') return row.sale_code || '';
+        if (key === 'customer') return row.customer_name || 'Khách lẻ';
+        if (key === 'phone') return row.customer_phone || '';
+        if (key === 'cashier') return row.cashier_name || '';
+        if (key === 'items') return String(row.item_count || 0);
+        if (key === 'total') return rnFmtNum(row.total_amount || 0) + 'đ';
+        if (key === 'reason') return row.reason || '';
+        if (key === 'created') return rnFmtDate(row.created_at);
+        return '';
+    }
+
+    function rnApplyColumnFilters() {
+        filteredReturnRows = returnRows.filter(function (row) {
+            return Object.keys(returnColumnFilters).every(function (key) {
+                const keyword = rnNormalizeText(returnColumnFilters[key]);
+                if (!keyword) return true;
+                return rnNormalizeText(rnGetColumnValue(row, key)).includes(keyword);
+            });
+        });
+    }
+
+    function rnApplyDateFilter() {
+        const startDate = document.getElementById('return-start-date').value;
+        const endDate = document.getElementById('return-end-date').value;
+        if (!startDate || !endDate) {
+            filteredReturnRows = returnRows.slice();
             return;
         }
-        tbody.innerHTML = json.data.items.map(function(row) {
+
+        const start = startDate <= endDate ? startDate : endDate;
+        const end = startDate <= endDate ? endDate : startDate;
+
+        filteredReturnRows = returnRows.filter(function (row) {
+            const created = String(row.created_at || '').slice(0, 10);
+            if (!created || created.length !== 10) return false;
+            return created >= start && created <= end;
+        });
+    }
+
+    function rnRenderRows() {
+        const tbody = document.getElementById('return-list-body');
+        if (!tbody) return;
+
+        if (isReturnListLoading) {
+            tbody.innerHTML = `
+                <tr id="return-loading">
+                    <td colspan="9" class="py-8">
+                        <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
+                            <div class="spinner"></div>
+                            <span>Đang tải...</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+            return;
+        }
+
+        let rowsForRender = filteredReturnRows.slice();
+        rowsForRender = rowsForRender.filter(function (row) {
+            return Object.keys(returnColumnFilters).every(function (key) {
+                const keyword = rnNormalizeText(returnColumnFilters[key]);
+                if (!keyword) return true;
+                return rnNormalizeText(rnGetColumnValue(row, key)).includes(keyword);
+            });
+        });
+
+        if (!rowsForRender.length) {
+            tbody.innerHTML = '<tr id="return-list-empty"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng.</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = rowsForRender.map(function (row) {
             return '<tr class="border-b hover:bg-gray-50 cursor-pointer" data-rid="' + row.id + '">'
-                + '<td class="py-2 pr-2 font-medium">' + rnEsc(row.code) + '</td>'
-                + '<td class="py-2 pr-2">' + rnEsc(row.sale_code || '-') + '</td>'
-                + '<td class="py-2 pr-2">' + rnEsc(row.customer_name) + '</td>'
-                + '<td class="py-2 pr-2">' + rnEsc(row.cashier_name) + '</td>'
-                + '<td class="py-2 pr-2">' + rnFmtNum(row.item_count) + '</td>'
-                + '<td class="py-2 pr-2 font-medium text-rose-600">' + rnFmtNum(row.total_amount) + 'đ</td>'
-                + '<td class="py-2 pr-2 max-w-[120px] truncate" title="' + rnEsc(row.reason || '') + '">' + rnEsc(row.reason || '-') + '</td>'
-                + '<td class="py-2 pr-2">' + rnFmtDate(row.created_at) + '</td>'
+                + '<td class="py-2 px-2">' + rnEsc(row.code) + '</td>'
+                + '<td class="py-2 px-2">' + rnEsc(row.sale_code || '-') + '</td>'
+                + '<td class="py-2 px-2">' + rnEsc(row.customer_name || 'Khách lẻ') + '</td>'
+                + '<td class="py-2 px-2">' + rnEsc(row.customer_phone || '-') + '</td>'
+                + '<td class="py-2 px-2">' + rnEsc(row.cashier_name || '-') + '</td>'
+                + '<td class="py-2 px-2 text-right">' + rnFmtNum(row.item_count) + '</td>'
+                + '<td class="py-2 px-2 text-right">' + rnFmtNum(row.total_amount) + 'đ</td>'
+                + '<td class="py-2 px-2 max-w-[220px] truncate" title="' + rnEsc(row.reason || '-') + '">' + rnEsc(row.reason || '-') + '</td>'
+                + '<td class="py-2 px-2">' + rnFmtDate(row.created_at) + '</td>'
                 + '</tr>';
         }).join('');
     }
 
+    async function loadReturnList() {
+        rnSetLoading(true);
+        try {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_list_return_orders');
+            fd.append('nonce', rnNonce);
+
+            const res = await fetch(rnAjaxUrl, {
+                method: 'POST',
+                body: fd,
+                credentials: 'same-origin'
+            });
+            const json = await res.json();
+            returnRows = (json.success && Array.isArray(json.data?.items)) ? json.data.items : [];
+            rnApplyDateFilter();
+        } catch (error) {
+            returnRows = [];
+            filteredReturnRows = [];
+        } finally {
+            rnSetLoading(false);
+        }
+    }
+
     function openReturnDetail(returnId) {
-        var modal = document.getElementById('return-detail-modal');
+        const modal = document.getElementById('return-detail-modal');
         modal.classList.remove('hidden');
         modal.classList.add('flex');
         document.getElementById('return-detail-loading').classList.remove('hidden');
         document.getElementById('return-detail-main').classList.add('hidden');
-        var fd = new FormData();
+
+        const fd = new FormData();
         fd.append('action', 'tgs_pos_get_return_detail');
         fd.append('nonce', rnNonce);
         fd.append('return_id', String(returnId));
-        fetch(rnAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
-            .then(function(r) { return r.json(); })
-            .then(function(json) {
+
+        fetch(rnAjaxUrl, {
+            method: 'POST',
+            body: fd,
+            credentials: 'same-origin'
+        })
+            .then(function (r) {
+                return r.json();
+            })
+            .then(function (json) {
                 if (!json.success) {
                     document.getElementById('return-detail-loading').textContent = json?.data?.message || 'Không tải được chi tiết.';
                     return;
                 }
-                var h = json.data?.header || {};
-                var items = Array.isArray(json.data?.items) ? json.data.items : [];
+
+                const h = json.data?.header || {};
+                const items = Array.isArray(json.data?.items) ? json.data.items : [];
                 document.getElementById('return-detail-title').textContent = 'Chi tiết phiếu ' + (h.code || '');
                 document.getElementById('return-detail-subtitle').textContent = 'ID: ' + (h.id || '');
                 document.getElementById('ret-d-sale').textContent = h.sale_code || '-';
@@ -199,8 +427,9 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 document.getElementById('ret-d-created').textContent = rnFmtDate(h.created_at);
                 document.getElementById('ret-d-count').textContent = rnFmtNum(h.item_count || items.length);
                 document.getElementById('ret-d-reason').textContent = h.reason || '-';
-                var tbody = document.getElementById('return-detail-items');
-                tbody.innerHTML = items.map(function(it, idx) {
+
+                const tbody = document.getElementById('return-detail-items');
+                tbody.innerHTML = items.map(function (it, idx) {
                     return '<tr class="border-b last:border-b-0">'
                         + '<td class="py-2 px-3 text-gray-500">' + (idx + 1) + '</td>'
                         + '<td class="py-2 px-3">' + rnEsc(it.product_sku || '') + '</td>'
@@ -210,47 +439,79 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                         + '<td class="py-2 px-3 text-right">' + rnFmtNum(it.quantity * it.price) + 'đ</td>'
                         + '</tr>';
                 }).join('') || '<tr><td colspan="6" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
+
                 document.getElementById('return-detail-loading').classList.add('hidden');
                 document.getElementById('return-detail-main').classList.remove('hidden');
             });
     }
 
     function closeReturnDetail() {
-        var modal = document.getElementById('return-detail-modal');
+        const modal = document.getElementById('return-detail-modal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
     }
 
     function toggleMobileMenu() {
-        var sidebar = document.querySelector('.sidebar-panel');
-        var overlay = document.getElementById('mobile-menu-overlay');
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
         if (!sidebar || !overlay) return;
         sidebar.classList.toggle('open');
         overlay.classList.toggle('active');
     }
 
     function closeMobileMenu() {
-        var sidebar = document.querySelector('.sidebar-panel');
-        var overlay = document.getElementById('mobile-menu-overlay');
+        const sidebar = document.querySelector('.sidebar-panel');
+        const overlay = document.getElementById('mobile-menu-overlay');
         if (!sidebar || !overlay) return;
         sidebar.classList.remove('open');
         overlay.classList.remove('active');
     }
 
-    document.addEventListener('click', function(e) {
-        var row = e.target.closest('tr[data-rid]');
+    function bindReturnFilters() {
+        document.querySelectorAll('input[data-col-filter]').forEach(function (input) {
+            input.addEventListener('input', function (event) {
+                const key = event.target.getAttribute('data-col-filter');
+                if (!key || !(key in returnColumnFilters)) return;
+                returnColumnFilters[key] = event.target.value || '';
+                rnRenderRows();
+            });
+        });
+
+        document.getElementById('return-apply-date').addEventListener('click', function () {
+            rnApplyDateFilter();
+            rnRenderRows();
+        });
+
+        document.getElementById('return-reset-date').addEventListener('click', function () {
+            const today = rnGetTodayIso();
+            document.getElementById('return-start-date').value = today;
+            document.getElementById('return-end-date').value = today;
+            rnApplyDateFilter();
+            rnRenderRows();
+        });
+    }
+
+    document.addEventListener('click', function (e) {
+        const row = e.target.closest('tr[data-rid]');
         if (row) {
             e.preventDefault();
-            var rid = parseInt(row.getAttribute('data-rid') || '0', 10);
+            const rid = parseInt(row.getAttribute('data-rid') || '0', 10);
             if (rid > 0) openReturnDetail(rid);
             return;
         }
+
         if (e.target.closest('[data-close-modal="1"]')) {
             closeReturnDetail();
         }
     });
 
-    document.addEventListener('DOMContentLoaded', function() { loadReturnList(); });
+    document.addEventListener('DOMContentLoaded', function () {
+        const today = rnGetTodayIso();
+        document.getElementById('return-start-date').value = today;
+        document.getElementById('return-end-date').value = today;
+        bindReturnFilters();
+        loadReturnList();
+    });
 </script>
 
 <?php tgs_pos_layout_footer(); ?>

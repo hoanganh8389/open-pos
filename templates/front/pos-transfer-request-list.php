@@ -83,7 +83,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 <div class="overflow-x-auto border border-gray-100 rounded-lg">
                     <table class="min-w-full text-sm">
                         <thead>
-                            <tr class="text-left text-gray-600 border-b bg-gray-50">
+                            <tr class="text-left text-gray-600 border-b">
                                 <th class="py-2 px-3">#</th>
                                 <th class="py-2 px-3">SKU</th>
                                 <th class="py-2 px-3">Tên sản phẩm</th>
