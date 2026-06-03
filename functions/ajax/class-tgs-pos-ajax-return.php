@@ -222,6 +222,7 @@ class TGS_POS_Ajax_Return
             'operator_id'      => get_current_user_id(),
             'idempotency_key'  => $idempotency_key,
             'payment_method'   => $payment_method,
+            'auto_complete'    => true, // POS return: hoàn thành luôn, không cần duyệt thủ công
         ];
 
         $result = null;

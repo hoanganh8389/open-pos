@@ -615,9 +615,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 
     function openReturnModalFromDetail() {
-        if (!currentOrderDetail?.id) return;
+        const orderId = Number(currentOrderDetail?.id || 0);
+        if (orderId <= 0) return;
         closeOrderDetail();
-        openReturnModal(currentOrderDetail.id);
+        openReturnModal(orderId);
     }
 
     function closeReturnModal() {

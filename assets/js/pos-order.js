@@ -224,11 +224,33 @@ window.posOrderMethods = {
           _is_htsoft: true,
         });
       } else {
+        const qty = parseFloat(item.qty || 0);
+        const priceWithTax = parseFloat(item.price || 0);
+        const taxPct = parseFloat(item.tax || 0);
+        const divisor = 1 + taxPct / 100;
+        const lineTotalWithTax = Math.round(priceWithTax * qty);
+
+        // Prefer DB pre-tax unit price if present to keep totals stable for multi-qty orders.
+        let priceBeforeTax = parseFloat(item.priceBeforeTax || item.price_before_tax || 0);
+        if (!(priceBeforeTax > 0)) {
+          priceBeforeTax = taxPct > 0 ? Math.round(priceWithTax / divisor) : priceWithTax;
+        }
+
+        let subtotalNoVat = Math.round(priceBeforeTax * qty);
+        let taxAmount = Math.max(0, lineTotalWithTax - subtotalNoVat);
+        if (taxPct <= 0) {
+          subtotalNoVat = lineTotalWithTax;
+          taxAmount = 0;
+        }
+
         products.push({
           product_id: tgs_product_id,
-          quantity: item.qty,
-          price: item.price,
-          tax_percent: item.tax || 0,
+          quantity: qty,
+          // Keep pre-tax/tax at line-level rounded values to avoid decimal drift (e.g. 99,999.407).
+          price: priceBeforeTax,
+          tax_percent: taxPct,
+          tax_amount: taxAmount,
+          subtotal_no_vat: subtotalNoVat,
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "Bán lẻ theo đơn POS",
         });

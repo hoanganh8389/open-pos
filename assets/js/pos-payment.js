@@ -25,7 +25,8 @@ window.posPaymentMethods = {
   canSubmit() {
     const tab = this.getCurrentTab();
     const subtotal = this.getTotalPrice();
-    if (tab.cart.length === 0 || subtotal <= 0) return false;
+    // Allow zero-value orders (e.g. free items), but still block invalid negative totals.
+    if (tab.cart.length === 0 || subtotal < 0) return false;
 
     // Kiểm tra quà tặng tracking bằng trạng thái đã chuẩn hóa trong gift object,
     // tránh suy luận lại từ cart/search có thể gây false disable.
