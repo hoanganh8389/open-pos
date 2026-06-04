@@ -1019,7 +1019,7 @@ if (
                     <!-- [END HTSoft Controls] -->
                     <div class="p-3 border-b border-gray-100 cart-content-section m-2 flex-1 overflow-auto h-100">
                         <!-- Cart Items -->
-                        <div class="flex-1 overflow-auto p-3 cart-content-section-inner mx-2 cart-iten-section">
+                        <div class="flex-1 overflow-hidden p-3 cart-content-section-inner mx-2 cart-iten-section flex flex-col min-h-0">
                             <!-- Cart summary -->
                             <div x-show="getCurrentTab().cart.length > 0"
                                 class="mb-2 flex items-center justify-between text-sm text-gray-700">
@@ -1033,7 +1033,7 @@ if (
                             </div>
                             <!-- Empty Cart -->
                             <div x-show="getCurrentTab().cart.length === 0"
-                                class="flex flex-col items-center justify-center h-full text-gray-400">
+                                class="flex flex-1 flex-col items-center justify-center text-gray-400">
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none"
                                     viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -1043,7 +1043,7 @@ if (
                             </div>
 
                             <!-- Cart Items List -->
-                            <div x-show="getCurrentTab().cart.length > 0" class="space-y-3">
+                            <div x-show="getCurrentTab().cart.length > 0" class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
                                 <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
                                     <div class="bg-gray-50 rounded-lg p-2.5 border"
                                         :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
@@ -1072,13 +1072,13 @@ if (
                                                         <div class="flex align-center items-center gap-2 mb-0">
                                                             <p class="text-xs mb-0"
                                                                 :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                                Hiện có: <span x-text="item.stockQty"
+                                                                Tồn: <span x-text="item.stockQty"
                                                                     class="font-semibold"></span>
                                                                 đơn vị
                                                             </p>
                                                             <span class="text-sm text-gray-400 mb-1">||</span>
                                                             <p class="text-xs text-gray-700 mb-0">
-                                                                SL trong giỏ: <span class="font-semibold"
+                                                                SL: <span class="font-semibold"
                                                                     x-text="item.lotBarcodes.length"></span>
                                                             </p>
                                                         </div>
@@ -1144,9 +1144,12 @@ if (
                                                 <template x-for="(lot, idx) in (item.lotDetails && item.lotDetails.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
                                                     <div
                                                         class="flex items-center justify-between bg-white rounded border border-gray-200 p-2">
-                                                        <div class="min-w-0 pr-2">
-                                                            <p class="text-xs text-gray-700 font-medium mb-1"
-                                                                x-text="lot.barcode || lot"></p>
+                                                        <div class="min-w-0 pr-2 flex gap-1 items-center">
+                                                            <p class="text-xs text-gray-700 font-medium mb-1">
+                                                                <span x-text="lot.barcode || lot"></span>
+                                                                <span class="mx-1 text-gray-400"
+                                                                    x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">||</span>
+                                                            </p>
                                                             <p class="text-[11px] text-gray-500 mb-0"
                                                                 x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">
                                                                 <span x-show="hasDisplayValue(lot.lot_code)">Lô: <span x-text="lot.lot_code"></span></span>
@@ -1252,7 +1255,7 @@ if (
                                             </div>
                                         </template>
                                         <!-- Item Note -->
-                                        <div class="mt-1">
+                                        <div class="hidden mt-1">
                                             <input type="text" :value="getGroupedItemNote(item)"
                                                 @input="setGroupedItemNote(item, $event.target.value)"
                                                 class="w-full px-2 py-1 text-[11px] border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-cyan-400"
@@ -1572,39 +1575,22 @@ if (
                                             :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                             class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Tiền
                                             mặt</button>
-                                        <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
-                                            :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                            class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors"
-                                            x-show="false">QR
-                                            (Auto)</button>
+                                        <template x-if="wooGateways && wooGateways.length > 0">
+                                            <select
+                                                class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors border"
+                                                :class="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? 'bg-cyan-500 text-white border-cyan-500' : 'bg-white text-gray-600 border-gray-200'"
+                                                :value="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? paymentMethod : ''"
+                                                x-on:change="const selectedId = $event.target.value; const gateway = (wooGateways || []).find(item => item.id === selectedId); if (gateway) { selectWooGateway(gateway); } else { paymentMethod = 'cash'; selectedGateway = null; }">
+                                                <option value="">Ngân hàng/ví</option>
+                                                <template x-for="gateway in wooGateways" :key="gateway.id">
+                                                    <option :value="gateway.id" x-text="gateway.name"></option>
+                                                </template>
+                                            </select>
+                                        </template>
                                         <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
                                             :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                             class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
                                     </div>
-
-                                    <!-- Row 2: WooCommerce Gateways (Dynamic) -->
-                                    <template x-if="wooGateways && wooGateways.length > 0">
-                                        <div>
-                                            <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
-                                            <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
-                                                <template x-for="gateway in wooGateways" :key="gateway.id">
-                                                    <button x-on:click="selectWooGateway(gateway)"
-                                                        :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                                        class="payment-method-woo flex flex-col items-center justify-center py-3 px-3 rounded-lg text-xs border transition-colors hover:border-cyan-400"
-                                                        :title="gateway.title">
-                                                        <!-- Icon -->
-                                                        <template x-if="gateway.icon">
-                                                            <img :src="gateway.icon" :alt="gateway.name"
-                                                                class="h-10 mb-2 object-contain" />
-                                                        </template>
-                                                        <!-- Name -->
-                                                        <span class="text-[10px] leading-tight text-center"
-                                                            x-text="gateway.name"></span>
-                                                    </button>
-                                                </template>
-                                            </div>
-                                        </div>
-                                    </template>
 
                                 </div>
                             </template>
@@ -2162,7 +2148,7 @@ if (
                 <!-- [END HTSoft Controls Desktop] -->
 
                 <!-- Cart Items -->
-                <div class="flex-1 overflow-auto p-0 cart-content-section-inner mx-2 cart-iten-section">
+                <div class="flex-1 overflow-hidden p-0 cart-content-section-inner mx-2 cart-iten-section flex flex-col min-h-0">
                     <!-- Cart summary -->
                     <div x-show="getCurrentTab().cart.length > 0"
                         class="mt-1 mb-2 flex items-center justify-between text-sm text-gray-700">
@@ -2175,7 +2161,7 @@ if (
                     </div>
                     <!-- Empty Cart -->
                     <div x-show="getCurrentTab().cart.length === 0"
-                        class="flex flex-col items-center justify-center h-full text-gray-400">
+                        class="flex flex-1 flex-col items-center justify-center text-gray-400">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-16 w-16 mb-4" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -2185,7 +2171,7 @@ if (
                     </div>
 
                     <!-- Cart Items List -->
-                    <div x-show="getCurrentTab().cart.length > 0" class="space-y-2">
+                    <div x-show="getCurrentTab().cart.length > 0" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
                         <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
                             <div class="bg-gray-50 rounded-lg p-2 border"
                                 :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
@@ -2194,12 +2180,17 @@ if (
                                         class="w-11 h-11 rounded-lg object-cover bg-white flex-shrink-0 mb-0" />
                                     <div class="flex-grow min-w-0">
                                         <div class="relative">
-                                            <div>
+                                            <div class="min-w-0">
                                                 <p class="text-sm font-semibold text-gray-800 mb-0"
                                                     style="width: calc(100% - 80px);" x-text="item.name"></p>
-                                                <p class="text-xs text-cyan-600 font-bold mb-0"
-                                                    x-text="item.db_price_after_tax != null ? formatPrice(item.db_price_after_tax) : formatPrice(item.price)">
-                                                </p>
+                                                <div class="mt-1 flex items-center justify-between gap-2">
+                                                    <p class="text-xs text-cyan-600 font-bold mb-0 whitespace-nowrap"
+                                                        x-text="item.db_price_after_tax != null ? formatPrice(item.db_price_after_tax) : formatPrice(item.price)">
+                                                    </p>
+                                                    <p class="text-xs text-gray-500 mb-0 whitespace-nowrap" x-show="item.local_product_sku || item.sku">
+                                                        SKU: <span class="font-semibold text-gray-700" x-text="item.local_product_sku || item.sku || '—'"></span>
+                                                    </p>
+                                                </div>
                                                 <p x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax"
                                                     class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-300 rounded px-1.5 py-0.5 mb-0.5 inline-flex items-center gap-1">
                                                     <span>⚠️ Giá TT</span>
@@ -2207,73 +2198,65 @@ if (
                                                     <span class="text-red-400">≠ web</span>
                                                     <span x-text="item.db_price_after_tax != null ? Number(item.db_price_after_tax).toLocaleString('vi-VN') + 'đ' : ''"></span>
                                                 </p>
-                                                <p class="text-xs text-gray-500 mb-0" x-show="item.barcodeMain">
-                                                    Mã vạch nhà sản xuất: <span class="" x-text="item.barcodeMain"></span>
-                                                </p>
-                                                <div class="flex align-center items-center gap-1.5 mb-0">
-                                                    <p class="text-xs mb-0"
-                                                        :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                        Hiện có: <span x-text="item.stockQty" class="font-semibold"></span>
-                                                        đơn vị
-                                                    </p>
-                                                    <span class="text-sm text-gray-400 mb-1">||</span>
-                                                    <p class="text-xs text-gray-700 mb-0">
-                                                        SL trong giỏ: <span class="font-semibold"
-                                                            x-text="item.lotBarcodes.length"></span>
-                                                    </p>
+                                                <div class="mt-1 flex items-center justify-between gap-2">
+                                                    <div class="flex min-w-0 flex-wrap items-center gap-1.5">
+                                                        <p class="text-xs mb-0 whitespace-nowrap"
+                                                            :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                            Tồn: <span x-text="item.stockQty" class="font-semibold"></span>
+                                                            đơn vị
+                                                        </p>
+                                                    </div>
+
+                                                    <div class="flex items-center gap-1.5 flex-shrink-0">
+                                                        <button x-show="item.isTracking && !htSoftImportMode"
+                                                            class="btn-lotcode-add flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1.5 py-1 text-[11px] font-medium transition-colors"
+                                                            x-on:click="openLotModalFromCart(item)"
+                                                            :disabled="item.lotBarcodes.length >= item.stockQty"
+                                                            :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                                <path stroke-linecap="round" stroke-linejoin="round"
+                                                                    stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                                                            </svg>
+                                                            <span>Thêm</span>
+                                                        </button>
+
+                                                        <div x-show="!item.isTracking && !htSoftImportMode" class="flex items-center gap-1.5">
+                                                            <button
+                                                                class="qty-change-btn w-5 h-5 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-lg"
+                                                                x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
+                                                                -
+                                                            </button>
+                                                            <input type="number"
+                                                                class="w-9 text-center font-semibold text-gray-800 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
+                                                                x-on:change="setQtyNonTracking(item, $event.target.value)"
+                                                                x-on:keydown.enter="$event.target.blur()" />
+                                                            <button
+                                                                class="qty-change-btn w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-lg"
+                                                                x-on:click="addQtyNonTracking(item)"
+                                                                :disabled="item.lotBarcodes.length >= item.stockQty"
+                                                                :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
+                                                                title="Tăng số lượng">
+                                                                +
+                                                            </button>
+                                                        </div>
+
+                                                    </div>
                                                 </div>
-                                            </div>
-                                            <div class="flex items-center gap-1.5 absolute top-0 right-0">
-                                                <button x-show="item.isTracking && !htSoftImportMode"
-                                                    class="btn-lotcode-add w-full mb-0 flex items-center justify-center gap-1 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg px-1.5 py-1 text-[11px] font-medium transition-colors"
-                                                    x-on:click="openLotModalFromCart(item)"
-                                                    :disabled="item.lotBarcodes.length >= item.stockQty"
-                                                    :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                                        viewBox="0 0 24 24" stroke="currentColor">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                                                    </svg>
-                                                    <span>Thêm</span>
-                                                </button>
-                                                <button
-                                                    class="remove-item-btn w-5 h-5 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
-                                                    x-on:click="removeFromCart(item)" title="Xóa sản phẩm">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                                        viewBox="0 0 24 24" stroke="currentColor">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            stroke-width="2"
-                                                            d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                                                    </svg>
-                                                </button>
+
+                                            <button
+                                                class="remove-item-btn absolute top-0 right-0 w-5 h-5 flex items-center justify-center bg-red-100 text-red-500 hover:bg-red-200 hover:text-red-700 rounded transition-colors"
+                                                x-on:click="removeFromCart(item)" title="Xóa sản phẩm">
+                                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                    viewBox="0 0 24 24" stroke="currentColor">
+                                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                                        stroke-width="2"
+                                                        d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                </svg>
+                                            </button>
                                             </div>
                                         </div>
-                                    </div>
-                                </div>
-
-                                <!-- Controls for Non-Tracking Products (quantity +/-) -->
-                                <div x-show="!item.isTracking && !htSoftImportMode"
-                                    class="mt-1.5 flex items-center justify-between bg-white rounded-lg border border-gray-200 px-2 py-1">
-                                    <span class="text-xs text-gray-600">Số lượng:</span>
-                                    <div class="flex items-center gap-2">
-                                        <button
-                                            class="qty-change-btn w-5 h-5 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-lg"
-                                            x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
-                                            -
-                                        </button>
-                                        <input type="number"
-                                            class="w-9 text-center font-semibold text-gray-800 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                            :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
-                                            x-on:change="setQtyNonTracking(item, $event.target.value)"
-                                            x-on:keydown.enter="$event.target.blur()" />
-                                        <button
-                                            class="qty-change-btn w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-lg"
-                                            x-on:click="addQtyNonTracking(item)"
-                                            :disabled="item.lotBarcodes.length >= item.stockQty"
-                                            :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
-                                            title="Tăng số lượng">
-                                            +
-                                        </button>
                                     </div>
                                 </div>
 
@@ -2284,9 +2267,12 @@ if (
                                         <template x-for="(lot, idx) in (item.lotDetails && item.lotDetails.length ? item.lotDetails : item.lotBarcodes.map(code => ({ barcode: code })))" :key="(lot.barcode || lot) + '_' + idx">
                                             <div
                                                 class="flex items-center justify-between bg-white rounded border border-gray-200 px-2 py-2">
-                                                <div class="min-w-0 pr-2">
-                                                    <p class="text-xs text-gray-700 font-medium mb-1"
-                                                        x-text="lot.barcode || lot"></p>
+                                                <div class="min-w-0 pr-2 flex gap-1 items-center">
+                                                    <p class="text-xs text-gray-700 font-medium mb-0">
+                                                        <span x-text="lot.barcode || lot"></span>
+                                                        <span class="mx-1 text-gray-400"
+                                                            x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">||</span>
+                                                    </p>
                                                     <div class="flex align-center items-center gap-2 mb-0">
                                                         <p class="text-[11px] text-gray-500 mb-0"
                                                             x-show="hasDisplayValue(lot.lot_code) || hasDisplayValue(lot.exp_date)">
@@ -2392,7 +2378,7 @@ if (
                                     </div>
                                 </template>
                                 <!-- Item Note (Desktop) -->
-                                <div class="mt-1">
+                                <div class="hidden mt-1">
                                     <input type="text" :value="getGroupedItemNote(item)"
                                         @input="setGroupedItemNote(item, $event.target.value)"
                                         class="w-full px-2 py-1 text-[11px] border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-cyan-400"
@@ -2717,38 +2703,22 @@ if (
                                     :class="paymentMethod === 'cash' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                     class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Tiền
                                     mặt</button>
-                                <button x-on:click="paymentMethod = 'transfer'; selectedGateway = null"
-                                    :class="paymentMethod === 'transfer' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
-                                    class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors"
-                                    x-show="false">QR
-                                    (Auto)</button>
+                                <template x-if="wooGateways && wooGateways.length > 0">
+                                    <select
+                                        class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors border"
+                                        :class="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? 'bg-cyan-500 text-white border-cyan-500' : 'bg-white text-gray-600 border-gray-200'"
+                                        :value="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? paymentMethod : ''"
+                                        x-on:change="const selectedId = $event.target.value; const gateway = (wooGateways || []).find(item => item.id === selectedId); if (gateway) { selectWooGateway(gateway); } else { paymentMethod = 'cash'; selectedGateway = null; }">
+                                        <option value="">Ngân hàng/ví</option>
+                                        <template x-for="gateway in wooGateways" :key="gateway.id">
+                                            <option :value="gateway.id" x-text="gateway.name"></option>
+                                        </template>
+                                    </select>
+                                </template>
                                 <button x-on:click="paymentMethod = 'card'; selectedGateway = null"
                                     :class="paymentMethod === 'card' ? 'bg-cyan-500 text-white' : 'bg-white text-gray-600 border border-gray-200'"
                                     class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors">Thẻ</button>
                             </div>
-
-                            <!-- Row 2: WooCommerce Gateways (Dynamic) -->
-                            <template x-if="wooGateways && wooGateways.length > 0">
-                                <div>
-                                    <p class="text-xs text-gray-400 mb-1.5">Quét mã QR ngân hàng/ví</p>
-                                    <div class="grid grid-cols-3 gap-1.5 overflow-y-auto">
-                                        <template x-for="gateway in wooGateways" :key="gateway.id">
-                                            <button x-on:click="selectWooGateway(gateway)"
-                                                :class="paymentMethod === gateway.id ? 'bg-cyan-500 text-white border-cyan-600' : 'bg-white text-gray-700 border-gray-200'"
-                                                class="payment-method-woo flex flex-col items-center justify-center py-2 px-2 rounded-lg text-xs border transition-colors hover:border-cyan-400"
-                                                :title="gateway.title">
-                                                <!-- Icon -->
-                                                <template x-if="gateway.icon">
-                                                    <img :src="gateway.icon" :alt="gateway.name" class="h-8 mb-1.5 object-contain" />
-                                                </template>
-                                                <!-- Name -->
-                                                <span class="text-[10px] leading-tight text-center"
-                                                    x-text="gateway.name.substring(0, 8)"></span>
-                                            </button>
-                                        </template>
-                                    </div>
-                                </div>
-                            </template>
 
                         </div>
                     </template>
@@ -3076,7 +3046,7 @@ if (
                     <span x-text="selectedGateway ? selectedGateway.title : 'Quét mã QR để thanh toán'"></span>
                 </h3>
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
-                        x-text="qrGatewayInfo && qrGatewayInfo.amount ? formatPrice(parseFloat(qrGatewayInfo.amount)) : formatPrice(getTotalWithTax())"></span>
+                    x-text="formatPrice(getTotalWithTax() > 0 ? getTotalWithTax() : (qrGatewayInfo && qrGatewayInfo.amount ? parseFloat(qrGatewayInfo.amount) : 0))"></span>
                 </p>
 
                 <!-- QR Code -->

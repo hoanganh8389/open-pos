@@ -4726,7 +4726,11 @@ class TGS_POS_Ajax_Order
                 // Calculate item total with tax
                 // tax is percentage (%), need to convert to amount
                 $item_subtotal = $product_data['price'] * $product_data['quantity'];
-                $tax_rate = isset($product_data['tax']) ? floatval($product_data['tax']) / 100 : 0;
+                $tax_percent = $product_data['tax_percent']
+                    ?? $product_data['local_ledger_item_tax_percent']
+                    ?? $product_data['tax']
+                    ?? 0;
+                $tax_rate = floatval($tax_percent) / 100;
                 $item_tax = $item_subtotal * $tax_rate;
                 $item_total = $item_subtotal + $item_tax;
 
@@ -4751,6 +4755,13 @@ class TGS_POS_Ajax_Order
             $order->update_meta_data('_pos_order', 'yes');
 
             $order->calculate_totals();
+
+            // Keep QR amount aligned with POS total (VAT-inclusive) when Woo rounding/mapping differs.
+            $expected_total = isset($data['total']) ? floatval($data['total']) : 0;
+            if ($expected_total > 0 && abs((float) $order->get_total() - $expected_total) > 0.01) {
+                $order->set_total($expected_total);
+            }
+
             $order->save();
 
             return $order->get_id();
