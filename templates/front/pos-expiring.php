@@ -22,43 +22,22 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
 <style>
     .tgs-date-monitor {
-        max-width: 1520px;
+        max-width: 100%;
         margin: 0 auto;
-        min-height: calc(100vh - 80px);
-    }
-
-    .tgs-date-monitor-hero {
-        background:
-            radial-gradient(circle at top left, rgba(255, 255, 255, 0.55), transparent 35%),
-            linear-gradient(135deg, #eefaf4 0%, #f9fcff 45%, #fff8ee 100%);
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        border-radius: 28px;
-        box-shadow: 0 18px 48px rgba(15, 23, 42, 0.08);
-        overflow: hidden;
-        position: relative;
-    }
-
-    .tgs-date-monitor-hero::after {
-        content: '';
-        position: absolute;
-        inset: auto -40px -60px auto;
-        width: 220px;
-        height: 220px;
-        background: radial-gradient(circle, rgba(34, 197, 94, 0.18), transparent 65%);
-        pointer-events: none;
+        min-height: calc(100vh - 72px);
     }
 
     .tgs-section-card {
         background: #fff;
-        border: 1px solid rgba(15, 23, 42, 0.08);
-        border-radius: 26px;
-        box-shadow: 0 18px 44px rgba(15, 23, 42, 0.06);
+        border: 1px solid #e5e7eb;
+        border-radius: 0.75rem;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
         overflow: hidden;
     }
 
     .tgs-table-wrap {
         overflow: auto;
-        max-height: min(62vh, 720px);
+        max-height: min(62vh, 700px);
     }
 
     .tgs-filter-table {
@@ -78,46 +57,46 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     .tgs-filter-table col.col-expiry { width: 18%; }
 
     .tgs-filter-table thead tr:first-child th {
-        background: #eff8f2;
-        color: #31524a;
-        padding: 6px 6px;
+        background: #fff;
+        color: #4b5563;
+        padding: 10px 8px;
         text-align: left;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.03em;
-        text-transform: uppercase;
-        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        font-size: 13px;
+        font-weight: 600;
+        border-bottom: 1px solid #e5e7eb;
         vertical-align: bottom;
         white-space: nowrap;
         position: sticky;
         top: 0;
-        z-index: 12;
+        z-index: 30;
     }
 
     .tgs-filter-table thead tr.tgs-filter-row th {
-        background: #f8fafc;
-        padding: 6px 6px;
-        border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        background: #fff;
+        padding: 8px 8px;
+        border-bottom: 1px solid #e5e7eb;
         position: sticky;
-        top: 34px;
-        z-index: 11;
+        top: 39px;
+        z-index: 29;
     }
 
     .tgs-filter-input {
         width: 100%;
-        border: 1px solid rgba(15, 23, 42, 0.12);
-        border-radius: 10px;
-        background: #fff;
-        padding: 6px 8px;
-        font-size: 11px;
-        color: #0f172a;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        background: #f9fafb;
+        padding: 7px 9px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #4b5563;
         outline: none;
-        transition: border-color 0.2s ease, box-shadow 0.2s ease;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
     }
 
     .tgs-filter-input:focus {
         border-color: var(--pos-accent);
-        box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.14);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 20%, transparent);
+        background: #fff;
     }
 
     .tgs-filter-input::placeholder {
@@ -144,7 +123,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     .tgs-monitor-table td {
-        padding: 4px 8px;
+        padding: 8px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #4b5563;
         border-bottom: 1px solid rgba(15, 23, 42, 0.06);
     }
 
@@ -352,9 +334,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     @media (max-width: 768px) {
-        .tgs-date-monitor-hero,
         .tgs-section-card {
-            border-radius: 20px;
+            border-radius: 14px;
         }
 
         .tgs-entry-grid {
@@ -366,7 +347,22 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <div class="tgs-date-monitor p-3 sm:p-4 md:p-5 lg:p-6">
-    <div class="mb-4" id="tgs-unified-meta"></div>
+    <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between mb-4">
+        <div class="flex items-center gap-3">
+            <button id="mobile-menu-toggle"
+                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
+                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                    stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+            <div>
+                <h1 class="text-xl font-bold pos-accent mb-0">Theo dõi sản phẩm</h1>
+            </div>
+        </div>
+        <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
+    </div>
 
     <div id="tgs-loading" class="tgs-section-card p-10 text-center text-slate-500" style="display: none;">
         <p class="text-base font-medium mb-2">Đang tổng hợp dữ liệu sản phẩm...</p>
@@ -378,43 +374,38 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         <p class="text-sm mb-0">Thử chuyển bộ lọc hoặc làm mới lại dữ liệu.</p>
     </div>
 
-    <div id="tgs-sections" style="display: none;" class="space-y-5">
-        <section class="tgs-section-card">
-            <div class="px-4 sm:px-5 md:px-6 py-5 border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-                <div>
-                    <h2 class="text-lg sm:text-xl font-bold text-slate-900 mb-1">Bảng theo dõi toàn bộ sản phẩm</h2>
-                    <p class="text-sm text-slate-600 mb-0">Bấm kính lúp để xem chi tiết theo hạn dùng.</p>
-                </div>
+    <div id="tgs-sections" style="display: none;" class="space-y-4">
+        <div class="pos-unified-block bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <label class="block">
+                    <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Bộ lọc HSD</span>
+                    <select id="tgs-hsd-filter" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                        <option value="all" selected>Tất cả</option>
+                        <option value="has_hsd">Có HSD</option>
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Tình trạng theo dõi</span>
+                    <select id="tgs-tracking-filter" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                        <option value="all" selected>Tất cả</option>
+                        <option value="tracking">Có theo dõi</option>
+                        <option value="non_tracking">Không theo dõi</option>
+                    </select>
+                </label>
+                <button type="button" id="tgs-refresh-btn" class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100">
+                    Làm mới ngay
+                </button>
+                <button type="button" id="tgs-reset-filters" class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50">
+                    Xóa bộ lọc cột
+                </button>
             </div>
-            <div class="px-4 sm:px-5 md:px-6 py-5 flex w-full flex-col xl:flex-row xl:items-end gap-3">
-                <div class="flex w-full xl:w-auto flex-col sm:flex-row gap-3 xl:items-end">
-                    <label class="flex flex-col gap-2 w-full sm:w-auto min-w-[190px]">
-                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Bộ lọc HSD</span>
-                        <select id="tgs-hsd-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
-                            <option value="all" selected>Tất cả</option>
-                            <option value="has_hsd">Có HSD</option>
-                        </select>
-                    </label>
-                    <label class="flex flex-col gap-2 w-full sm:w-auto min-w-[190px]">
-                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Tình trạng theo dõi</span>
-                        <select id="tgs-tracking-filter" class="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 shadow-sm focus:outline-none focus:ring-2 focus:ring-emerald-200">
-                            <option value="all" selected>Tất cả</option>
-                            <option value="tracking">Có theo dõi</option>
-                            <option value="non_tracking">Không theo dõi</option>
-                        </select>
-                    </label>
-                    <div class="flex flex-col gap-2 w-full sm:w-auto min-w-[170px]">
-                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Cập nhật dữ liệu</span>
-                        <button type="button" id="tgs-refresh-btn" class="rounded-2xl px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:opacity-90" style="background-color: var(--pos-accent);">
-                            Làm mới ngay
-                        </button>
-                    </div>
-                    <div class="flex flex-col gap-2 w-full sm:w-auto min-w-[170px]">
-                        <span class="text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Bộ lọc bảng</span>
-                        <button type="button" id="tgs-reset-filters" class="rounded-2xl px-4 py-3 text-sm font-semibold text-slate-700 border border-slate-200 bg-white shadow-sm transition hover:bg-slate-50">
-                            Xóa bộ lọc cột
-                        </button>
-                    </div>
+        </div>
+
+        <div class="pos-unified-block bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+            <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
+                <div>
+                    <h2 class="text-lg font-semibold text-gray-800 mb-1">Thống kê sản phẩm theo hạn dùng</h2>
+                    <div class="mb-4" id="tgs-unified-meta"></div>
                 </div>
             </div>
             <div class="tgs-table-wrap">
@@ -451,7 +442,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     <tbody id="tgs-unified-body"></tbody>
                 </table>
             </div>
-        </section>
+        </div>
     </div>
 
     <div id="tgs-detail-modal" class="tgs-detail-modal" aria-hidden="true">

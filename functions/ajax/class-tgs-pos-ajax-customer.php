@@ -43,6 +43,7 @@ class TGS_POS_Ajax_Customer
         global $wpdb;
 
         $query = sanitize_text_field($_POST['query'] ?? '');
+        $get_all = intval($_POST['get_all'] ?? 0) === 1;
         $person_table = $wpdb->prefix . 'local_ledger_person';
 
         $results = [];
@@ -50,7 +51,17 @@ class TGS_POS_Ajax_Customer
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
             $persons = [];
 
-            if (strlen($query) >= 3) {
+            if ($get_all) {
+                // Lấy toàn bộ khách hàng cho trang /pos-customers/
+                $persons = $wpdb->get_results(
+                    "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
+                            local_ledger_person_email, local_ledger_person_address, user_wp_id
+                     FROM $person_table
+                     WHERE local_ledger_person_type = 0
+                       AND (is_deleted = 0 OR is_deleted IS NULL)
+                     ORDER BY local_ledger_person_id DESC"
+                );
+            } elseif (strlen($query) >= 3) {
                 // Tìm theo tên hoặc số điện thoại
                 $persons = $wpdb->get_results($wpdb->prepare(
                     "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone, 
