@@ -100,8 +100,8 @@ tgs_pos_layout_header('POS Stock Max Request Create', 'stock_max_request');
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+        <div class="overflow-x-auto pos-table-scroll-frame">
+            <table class="min-w-full text-sm pos-table-sticky-head">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 pr-2 w-12">#</th>
@@ -134,6 +134,18 @@ tgs_pos_layout_header('POS Stock Max Request Create', 'stock_max_request');
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <style>
+    .pos-table-scroll-frame {
+        max-height: min(62vh, 700px);
+        overflow: auto;
+    }
+
+    .pos-table-sticky-head thead tr:first-child th {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        background: #fff;
+    }
+
     .mobile-menu-overlay {
         display: none;
         position: fixed;

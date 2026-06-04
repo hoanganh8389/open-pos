@@ -48,7 +48,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-        <div class="overflow-x-auto">
+        <div class="overflow-x-auto pos-table-scroll-frame">
             <table class="min-w-full text-sm" id="orders-table">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
@@ -221,6 +221,25 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     #orders-table thead th {
         color: #4b5563;
+    }
+
+    .pos-table-scroll-frame {
+        max-height: min(62vh, 700px);
+        overflow: auto;
+    }
+
+    .pos-table-scroll-frame thead tr:first-child th {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: #fff;
+    }
+
+    .pos-table-scroll-frame thead tr:nth-child(2) th {
+        position: sticky;
+        top: 38px;
+        z-index: 29;
+        background: #fff;
     }
 
     .mobile-menu-overlay {

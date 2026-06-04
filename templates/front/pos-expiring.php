@@ -57,7 +57,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     .tgs-table-wrap {
-        overflow-x: auto;
+        overflow: auto;
+        max-height: min(62vh, 720px);
     }
 
     .tgs-filter-table {
@@ -88,12 +89,18 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         border-bottom: 1px solid rgba(15, 23, 42, 0.08);
         vertical-align: bottom;
         white-space: nowrap;
+        position: sticky;
+        top: 0;
+        z-index: 12;
     }
 
     .tgs-filter-table thead tr.tgs-filter-row th {
         background: #f8fafc;
         padding: 6px 6px;
         border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+        position: sticky;
+        top: 34px;
+        z-index: 11;
     }
 
     .tgs-filter-input {
@@ -360,28 +367,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
 <div class="tgs-date-monitor p-3 sm:p-4 md:p-5 lg:p-6">
     <div class="mb-4" id="tgs-unified-meta"></div>
-
-    <section class="tgs-date-monitor-hero p-4 sm:p-5 md:p-6 lg:p-7 mb-5">
-        <div class="flex flex-col gap-5">
-            <div class="min-w-0">
-                <div class="flex items-center gap-3">
-                    <button id="mobile-menu-toggle"
-                        class="w-10 h-10 bg-cyan-600 text-white rounded-xl flex items-center justify-center lg:hidden"
-                        style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                        </svg>
-                    </button>
-                    <div>
-                        <p class="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">Quản lý tồn kho tại shop</p>
-                        <h1 class="text-xl sm:text-2xl lg:text-3xl font-bold text-slate-900 mb-0">Theo dõi sản phẩm</h1>
-                    </div>
-                </div>
-            </div>
-
-
-        </div>
-    </section>
 
     <div id="tgs-loading" class="tgs-section-card p-10 text-center text-slate-500" style="display: none;">
         <p class="text-base font-medium mb-2">Đang tổng hợp dữ liệu sản phẩm...</p>

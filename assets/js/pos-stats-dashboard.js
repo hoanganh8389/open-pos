@@ -7,28 +7,40 @@
   const config = window.posCommonConfig || {};
   const today = new Date();
   const state = {
-    preset: "today",
     startDate: formatDateInput(today),
     endDate: formatDateInput(today),
     productsTab: "sold",
     isLoading: false,
+    productFilters: {
+      index: "",
+      name: "",
+      sku: "",
+      beginning: "",
+      sold: "",
+      ending: "",
+    },
   };
 
   const elements = {
-    presets: Array.from(document.querySelectorAll(".dashboard-preset")),
     startDate: document.getElementById("dashboard-start-date"),
     endDate: document.getElementById("dashboard-end-date"),
     applyButton: document.getElementById("dashboard-apply-filter"),
-    refreshButton: document.getElementById("dashboard-refresh"),
+    resetDateButton: document.getElementById("dashboard-reset-date"),
     loading: document.getElementById("dashboard-loading"),
     rangeLabel: document.getElementById("dashboard-range-label"),
     totalRevenue: document.getElementById("dashboard-total-revenue"),
     totalOrders: document.getElementById("dashboard-total-orders"),
     promoOrders: document.getElementById("dashboard-promo-orders"),
     peakHour: document.getElementById("dashboard-peak-hour"),
+    modalPeakHour: document.getElementById("dashboard-modal-peak-hour"),
     hourlyEmpty: document.getElementById("dashboard-hourly-empty"),
     hourlyChart: document.getElementById("dashboard-hourly-chart"),
+    openHourlyModalInline: document.getElementById("dashboard-open-hourly-modal"),
+    openHourlyModalFixed: document.getElementById("dashboard-open-hourly-modal-fixed"),
+    hourlyModal: document.getElementById("dashboard-hourly-modal"),
+    hourlyModalClose: Array.from(document.querySelectorAll("[data-hourly-close='1']")),
     allProducts: document.getElementById("dashboard-all-products"),
+    columnFilters: Array.from(document.querySelectorAll(".dashboard-column-filter")),
     productsTabs: Array.from(document.querySelectorAll(".dashboard-products-tab")),
     exportProductsBtn: document.getElementById("dashboard-export-products-btn"),
     exportModal: document.getElementById("dashboard-export-modal"),
@@ -36,32 +48,33 @@
   };
 
   bindEvents();
-  applyPreset("today");
+  syncDateInputsFromState();
+  loadDashboard();
 
   function bindEvents() {
-    elements.presets.forEach((button) => {
-      button.addEventListener("click", () => {
-        applyPreset(button.dataset.preset || "today");
-      });
+    elements.applyButton.addEventListener("click", () => {
+      state.startDate = getDateValueFromInput(elements.startDate, state.startDate);
+      state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
+      syncDateInputsFromState();
+      loadDashboard();
     });
 
-    elements.startDate.addEventListener("change", handleCustomDateChange);
-    elements.startDate.addEventListener("blur", normalizeDateInputs);
-    elements.endDate.addEventListener("change", handleCustomDateChange);
-    elements.endDate.addEventListener("blur", normalizeDateInputs);
-    elements.applyButton.addEventListener("click", () => {
-      state.startDate = getDateValueFromInput(
-        elements.startDate,
-        state.startDate,
-      );
-      state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
-      state.preset = "custom";
+    elements.resetDateButton.addEventListener("click", () => {
+      const now = formatDateInput(new Date());
+      state.startDate = now;
+      state.endDate = now;
       syncDateInputsFromState();
-      syncPresetButtons();
       loadDashboard();
     });
-    elements.refreshButton.addEventListener("click", () => {
-      loadDashboard();
+
+    elements.startDate.addEventListener("change", () => {
+      state.startDate = getDateValueFromInput(elements.startDate, state.startDate);
+      syncDateInputsFromState();
+    });
+
+    elements.endDate.addEventListener("change", () => {
+      state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
+      syncDateInputsFromState();
     });
 
     elements.productsTabs.forEach((button) => {
@@ -76,35 +89,43 @@
         renderProductsByActiveTab();
       });
     });
-    
+
+    elements.columnFilters.forEach((input) => {
+      input.addEventListener("input", () => {
+        const key = input.dataset.colFilter || "";
+        if (!key || !Object.prototype.hasOwnProperty.call(state.productFilters, key)) {
+          return;
+        }
+        state.productFilters[key] = String(input.value || "").trim().toLowerCase();
+        renderProductsByActiveTab();
+      });
+    });
+
+    const openHourlyModal = () => {
+      if (!elements.hourlyModal) return;
+      elements.hourlyModal.classList.remove("hidden");
+      elements.hourlyModal.classList.add("flex");
+    };
+
+    const closeHourlyModal = () => {
+      if (!elements.hourlyModal) return;
+      elements.hourlyModal.classList.add("hidden");
+      elements.hourlyModal.classList.remove("flex");
+    };
+
+    if (elements.openHourlyModalInline) {
+      elements.openHourlyModalInline.addEventListener("click", openHourlyModal);
+    }
+    if (elements.openHourlyModalFixed) {
+      elements.openHourlyModalFixed.addEventListener("click", openHourlyModal);
+    }
+    elements.hourlyModalClose.forEach((el) => {
+      el.addEventListener("click", closeHourlyModal);
+    });
+
     if (elements.exportProductsBtn) {
       elements.exportProductsBtn.addEventListener("click", openDashboardExportModal);
     }
-  }
-
-  function handleCustomDateChange() {
-    state.startDate = getDateValueFromInput(
-      elements.startDate,
-      state.startDate,
-    );
-    state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
-    state.preset = "custom";
-    syncPresetButtons();
-  }
-
-  function applyPreset(preset) {
-    const range = getPresetRange(preset);
-    state.preset = preset;
-    state.startDate = range.startDate;
-    state.endDate = range.endDate;
-
-    syncDateInputsFromState();
-    syncPresetButtons();
-    loadDashboard();
-  }
-
-  function normalizeDateInputs() {
-    syncDateInputsFromState();
   }
 
   async function loadDashboard() {
@@ -120,7 +141,7 @@
       const formData = new FormData();
       formData.append("action", "tgs_pos_get_dashboard_stats");
       formData.append("nonce", config.nonce || "");
-      formData.append("preset", state.preset);
+      formData.append("preset", "custom");
       formData.append("start_date", state.startDate);
       formData.append("end_date", state.endDate);
 
@@ -178,7 +199,8 @@
 
   function renderProductsByActiveTab() {
     const isGiftTab = state.productsTab === "gift";
-    const items = isGiftTab ? dashboardProductsData.gift : dashboardProductsData.sold;
+    const rawItems = isGiftTab ? dashboardProductsData.gift : dashboardProductsData.sold;
+    const items = applyProductFilters(rawItems);
     const emptyMessage = isGiftTab
       ? "Chưa có dữ liệu hàng tặng trong khoảng thời gian đã chọn."
       : "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.";
@@ -193,7 +215,12 @@
       items.every((item) => Number(item.orders || 0) === 0)
     ) {
       elements.hourlyEmpty.classList.remove("hidden");
-      elements.peakHour.textContent = "Chưa có dữ liệu";
+      if (elements.peakHour) {
+        elements.peakHour.textContent = "Chưa có dữ liệu";
+      }
+      if (elements.modalPeakHour) {
+        elements.modalPeakHour.textContent = "Chưa có dữ liệu";
+      }
       return;
     }
 
@@ -221,11 +248,22 @@
     });
 
     if (peakHour && Number(peakHour.orders || 0) > 0) {
-      elements.peakHour.textContent = `${peakHour.hour_label} • ${formatNumber(
+      const peakText = `${peakHour.hour_label} • ${formatNumber(
         peakHour.orders,
       )} đơn • ${formatCurrency(peakHour.revenue || 0)}`;
+      if (elements.peakHour) {
+        elements.peakHour.textContent = peakText;
+      }
+      if (elements.modalPeakHour) {
+        elements.modalPeakHour.textContent = peakText;
+      }
     } else {
-      elements.peakHour.textContent = "Chưa có dữ liệu";
+      if (elements.peakHour) {
+        elements.peakHour.textContent = "Chưa có dữ liệu";
+      }
+      if (elements.modalPeakHour) {
+        elements.modalPeakHour.textContent = "Chưa có dữ liệu";
+      }
     }
   }
 
@@ -260,15 +298,6 @@
       .join("");
   }
 
-  function syncPresetButtons() {
-    elements.presets.forEach((button) => {
-      button.classList.toggle(
-        "is-active",
-        button.dataset.preset === state.preset,
-      );
-    });
-  }
-
   function syncProductsTabs() {
     elements.productsTabs.forEach((button) => {
       button.classList.toggle(
@@ -278,34 +307,14 @@
     });
   }
 
-  function getPresetRange(preset) {
-    const base = new Date();
-    const start = new Date(base);
-    const end = new Date(base);
-
-    if (preset === "yesterday") {
-      start.setDate(start.getDate() - 1);
-      end.setDate(end.getDate() - 1);
-    } else if (preset === "7days") {
-      start.setDate(start.getDate() - 6);
-    } else if (preset === "month") {
-      start.setDate(1);
-    }
-
-    return {
-      startDate: formatDateInput(start),
-      endDate: formatDateInput(end),
-    };
-  }
-
   function syncDateInputsFromState() {
-    elements.startDate.value = formatDisplayDateInput(state.startDate);
-    elements.endDate.value = formatDisplayDateInput(state.endDate);
+    elements.startDate.value = state.startDate;
+    elements.endDate.value = state.endDate;
   }
 
   function getDateValueFromInput(input, fallback) {
-    const parsed = parseDisplayDateInput(input.value);
-    return parsed || fallback;
+    const value = String(input?.value || "").trim();
+    return /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : fallback;
   }
 
   function buildFallbackRangeLabel(startDate, endDate) {
@@ -330,36 +339,24 @@
     return `${day}/${month}/${year}`;
   }
 
-  function formatDisplayDateInput(value) {
-    return formatDisplayDate(value);
-  }
+  function applyProductFilters(items) {
+    const list = Array.isArray(items) ? items : [];
+    return list.filter((item, idx) => {
+      const checks = {
+        index: String(idx + 1),
+        name: String(item?.product_name || ""),
+        sku: String(item?.product_sku || ""),
+        beginning: formatNumber(item?.beginning_inventory || 0),
+        sold: formatNumber(item?.qty_sold || 0),
+        ending: formatNumber(item?.ending_inventory || 0),
+      };
 
-  function parseDisplayDateInput(value) {
-    const normalized = String(value || "")
-      .trim()
-      .replace(/[.\-]/g, "/")
-      .replace(/\s+/g, "");
-
-    const match = normalized.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-    if (!match) {
-      return "";
-    }
-
-    const day = Number(match[1]);
-    const month = Number(match[2]);
-    const year = Number(match[3]);
-    const date = new Date(year, month - 1, day);
-
-    if (
-      Number.isNaN(date.getTime()) ||
-      date.getFullYear() !== year ||
-      date.getMonth() !== month - 1 ||
-      date.getDate() !== day
-    ) {
-      return "";
-    }
-
-    return `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      return Object.keys(state.productFilters).every((key) => {
+        const keyword = state.productFilters[key];
+        if (!keyword) return true;
+        return String(checks[key] || "").toLowerCase().includes(keyword);
+      });
+    });
   }
 
   function formatCurrency(value) {

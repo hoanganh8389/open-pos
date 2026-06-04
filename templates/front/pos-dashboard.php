@@ -28,56 +28,33 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             </button>
             <div>
                 <h1 class="text-2xl font-bold pos-accent mb-1">Thống kê bán hàng</h1>
-                <p class="text-sm text-gray-500 mb-0">Theo dõi hiệu suất ca bán, khung giờ đông khách và sản phẩm bán chạy.</p>
             </div>
         </div>
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
     </div>
 
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6 space-y-3">
-        <div class="overflow-x-auto">
-            <div class="flex items-center gap-3 min-w-max pb-1">
-                <div class="flex gap-2 shrink-0" id="dashboard-presets">
-                    <button type="button" data-preset="today" class="dashboard-preset">Hôm nay</button>
-                    <button type="button" data-preset="yesterday" class="dashboard-preset">Hôm qua</button>
-                    <button type="button" data-preset="7days" class="dashboard-preset">7 ngày</button>
-                    <button type="button" data-preset="month" class="dashboard-preset">Tháng này</button>
-                </div>
-
-                <div class="h-8 w-px bg-gray-200 shrink-0"></div>
-
-                <button id="dashboard-apply-filter"
-                    class="rounded-xl px-5 py-2.5 text-sm font-semibold text-white bg-cyan-600 hover:bg-cyan-500 transition-colors whitespace-nowrap shrink-0">
-                    Xem thống kê
-                </button>
-
-                <button id="dashboard-refresh"
-                    class="rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors whitespace-nowrap shrink-0">
-                    Làm mới
-                </button>
-
-                <div id="dashboard-loading" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">
-                    <div class="spinner"></div>
-                    <span>Đang tải dữ liệu...</span>
-                </div>
-            </div>
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <label class="block">
+                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Từ ngày</span>
+                <input type="date" id="dashboard-start-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            </label>
+            <label class="block">
+                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Đến ngày</span>
+                <input type="date" id="dashboard-end-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+            </label>
+            <button type="button" id="dashboard-apply-filter" class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100">
+                Lọc theo ngày
+            </button>
+            <button type="button" id="dashboard-reset-date" class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50">
+                Hôm nay
+            </button>
         </div>
-
-        <div class="overflow-x-auto">
-            <div class="flex items-end gap-3 min-w-max pb-1">
-                <label class="block w-52 shrink-0">
-                    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Từ ngày</span>
-                    <input id="dashboard-start-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
-                        class="mt-1 ml-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-                </label>
-
-                <label class="block w-52 shrink-0">
-                    <span class="text-xs font-semibold text-gray-500 uppercase tracking-wide">Đến ngày</span>
-                    <input id="dashboard-end-date" type="text" inputmode="numeric" placeholder="dd/mm/yyyy" autocomplete="off"
-                        class="mt-1 w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm text-gray-700 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-                </label>
-
-                <p id="dashboard-range-label" class="mb-2 text-sm text-gray-500 whitespace-nowrap">Đang hiển thị dữ liệu hôm nay.</p>
+        <div class="mt-3 flex items-center justify-between gap-3">
+            <p id="dashboard-range-label" class="text-sm text-gray-500">Đang hiển thị dữ liệu hôm nay.</p>
+            <div id="dashboard-loading" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">
+                <div class="spinner"></div>
+                <span>Đang tải dữ liệu...</span>
             </div>
         </div>
     </div>
@@ -96,6 +73,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="dashboard-card dashboard-card--soft">
             <span class="dashboard-card__label">Đơn có khuyến mãi</span>
             <strong id="dashboard-promo-orders" class="dashboard-card__value">0</strong>
+            <span class="dashboard-card__hint">Số đơn có áp dụng ưu đãi</span>
         </div>
     </div>
 
@@ -115,8 +93,8 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab is-active">Hàng bán</button>
             <button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>
         </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+        <div class="overflow-x-auto pos-table-scroll-frame">
+            <table class="min-w-full text-sm" id="dashboard-products-table">
                 <thead>
                     <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
                         <th class="px-3 py-3">#</th>
@@ -126,29 +104,49 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                         <th class="px-3 py-3 text-right">SL bán</th>
                         <th class="px-3 py-3 text-right">Tồn cuối</th>
                     </tr>
+                    <tr class="border-b border-gray-200 bg-white">
+                        <th class="px-3 py-2"><input type="text" data-col-filter="index" class="dashboard-column-filter" placeholder="Lọc #"></th>
+                        <th class="px-3 py-2"><input type="text" data-col-filter="name" class="dashboard-column-filter" placeholder="Lọc sản phẩm"></th>
+                        <th class="px-3 py-2"><input type="text" data-col-filter="sku" class="dashboard-column-filter" placeholder="Lọc SKU"></th>
+                        <th class="px-3 py-2"><input type="text" data-col-filter="beginning" class="dashboard-column-filter" placeholder="Lọc tồn đầu"></th>
+                        <th class="px-3 py-2"><input type="text" data-col-filter="sold" class="dashboard-column-filter" placeholder="Lọc SL bán"></th>
+                        <th class="px-3 py-2"><input type="text" data-col-filter="ending" class="dashboard-column-filter" placeholder="Lọc tồn cuối"></th>
+                    </tr>
                 </thead>
                 <tbody id="dashboard-all-products"></tbody>
             </table>
         </div>
     </section>
 
-    <!-- Peak Hours Section -->
-    <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4">
-        <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
+</div>
+
+<button id="dashboard-open-hourly-modal-fixed" type="button" class="dashboard-hourly-floating-btn">
+    Giờ đông khách
+</button>
+
+<div id="dashboard-hourly-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
+    <div class="fixed inset-0 bg-black bg-opacity-50" data-hourly-close="1"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-6xl max-h-[88vh] overflow-hidden flex flex-col">
+        <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
             <div>
-                <h2 class="text-lg font-semibold text-gray-800 mb-1">Khung giờ đông khách</h2>
+                <h3 class="text-lg font-semibold text-gray-900 mb-1">Khung giờ đông khách</h3>
                 <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.</p>
             </div>
-            <div class="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2">
+            <button type="button" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100" data-hourly-close="1" aria-label="Đóng modal">
+                ✕
+            </button>
+        </div>
+        <div class="p-6 overflow-y-auto">
+            <div class="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2 mb-4 inline-block">
                 <p class="text-xs text-gray-500 mb-1">Giờ cao điểm</p>
-                <p id="dashboard-peak-hour" class="text-sm font-semibold text-gray-800 mb-0">Chưa có dữ liệu</p>
+                <p id="dashboard-modal-peak-hour" class="text-sm font-semibold text-gray-800 mb-0">Chưa có dữ liệu</p>
             </div>
+            <div id="dashboard-hourly-empty" class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
+                Chưa có đơn hàng trong khoảng thời gian đã chọn.
+            </div>
+            <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
         </div>
-        <div id="dashboard-hourly-empty" class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
-            Chưa có đơn hàng trong khoảng thời gian đã chọn.
-        </div>
-        <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
-    </section>
+    </div>
 </div>
 
 <!-- Excel Export Modal -->
@@ -216,24 +214,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         display: block;
     }
 
-    .dashboard-preset {
-        border: 1px solid rgba(148, 163, 184, 0.25);
-        background: #f8fafc;
-        color: #475569;
-        border-radius: 9999px;
-        padding: 0.55rem 0.95rem;
-        font-size: 0.875rem;
-        font-weight: 600;
-        transition: all 0.18s ease;
-    }
-
-    .dashboard-preset:hover,
-    .dashboard-preset.is-active {
-        background: color-mix(in srgb, var(--pos-accent) 12%, white);
-        border-color: color-mix(in srgb, var(--pos-accent) 35%, transparent);
-        color: var(--pos-accent);
-    }
-
     .dashboard-products-tab {
         border: 1px solid transparent;
         background: transparent;
@@ -256,17 +236,17 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     .dashboard-card {
         display: flex;
         flex-direction: column;
-        gap: 0.25rem;
-        min-height: 6.5rem;
-        padding: 0.75rem 0.9rem;
-        border-radius: 1.15rem;
+        gap: 0.2rem;
+        min-height: 5.9rem;
+        padding: 0.75rem 1rem;
+        border-radius: 1rem;
         border: 1px solid rgba(148, 163, 184, 0.18);
-        background: linear-gradient(145deg, color-mix(in srgb, var(--pos-accent) 7%, white), #ffffff 52%);
-        box-shadow: 0 18px 36px rgba(15, 23, 42, 0.06);
+        background: #ffffff;
+        box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
     }
 
     .dashboard-card--soft {
-        min-height: 6.5rem;
+        min-height: 5.9rem;
         background: #ffffff;
     }
 
@@ -279,7 +259,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     }
 
     .dashboard-card__value {
-        font-size: clamp(1.4rem, 2.2vw, 1.9rem);
+        font-size: clamp(1.1rem, 1.8vw, 1.9rem);
         line-height: 1.1;
         color: #0f172a;
     }
@@ -288,6 +268,58 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         margin-top: auto;
         font-size: 0.75rem;
         color: #64748b;
+    }
+
+    .dashboard-column-filter {
+        width: 100%;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 7px 9px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #4b5563;
+        background: #f9fafb;
+        outline: none;
+    }
+
+    .dashboard-column-filter:focus {
+        border-color: var(--pos-accent);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 20%, transparent);
+        background: #fff;
+    }
+
+    .pos-table-scroll-frame {
+        max-height: min(62vh, 700px);
+        overflow: auto;
+    }
+
+    #dashboard-products-table thead tr:first-child th {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: #fff;
+    }
+
+    #dashboard-products-table thead tr:nth-child(2) th {
+        position: sticky;
+        top: 44px;
+        z-index: 29;
+        background: #fff;
+    }
+
+    .dashboard-hourly-floating-btn {
+        position: fixed;
+        right: 20px;
+        bottom: 20px;
+        z-index: 45;
+        border: 1px solid color-mix(in srgb, var(--pos-accent) 35%, transparent);
+        background: var(--pos-accent);
+        color: #fff;
+        border-radius: 9999px;
+        padding: 12px 18px;
+        font-size: 13px;
+        font-weight: 700;
+        box-shadow: 0 14px 26px color-mix(in srgb, var(--pos-accent) 35%, transparent);
     }
 
     .dashboard-hourly-chart {
@@ -381,29 +413,9 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     }
 </style>
 
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
-<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
 
 <script>
-    // Datepicker cho dashboard
-    document.addEventListener('DOMContentLoaded', function() {
-        if (window.flatpickr) {
-            flatpickr('#dashboard-start-date', {
-                dateFormat: 'd/m/Y',
-                allowInput: true,
-                locale: 'vn',
-                disableMobile: true
-            });
-            flatpickr('#dashboard-end-date', {
-                dateFormat: 'd/m/Y',
-                allowInput: true,
-                locale: 'vn',
-                disableMobile: true
-            });
-        }
-    });
-
     function toggleMobileMenu() {
         const sidebar = document.querySelector('.sidebar-panel');
         const overlay = document.getElementById('mobile-menu-overlay');
