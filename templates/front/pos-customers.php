@@ -12,102 +12,27 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Customers', 'customers');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <!-- Mobile Menu Toggle Button -->
-            <button id="mobile-menu-toggle"
-                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
-            <h1 class="text-xl font-bold pos-accent mb-0">Quản lý khách hàng</h1>
-        </div>
-        <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về
-            POS</a>
-    </div>
+<div class="pos-page-shell">
+    <?php tgs_pos_render_page_topbar('Quản lý khách hàng'); ?>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
-        <button id="cus-new-btn"
-            class="w-full border border-gray-300 rounded-lg px-4 py-2 text-gray-700 text-sm hover:bg-gray-50">
-            + Thêm khách hàng mới
-        </button>
-
-        <!-- Add Customer Form -->
-        <div id="cus-form" class="hidden border-t mt-3 pt-3 grid grid-cols-1 md:grid-cols-2 gap-3">
-            <input id="cus-name" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Tên khách">
-            <input id="cus-phone" class="border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                placeholder="Điện thoại *">
-            <input id="cus-email" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Email">
-            <input id="cus-address" class="border border-gray-200 rounded-lg px-3 py-2 text-sm" placeholder="Địa chỉ">
-            <input id="cus-note" class="border border-gray-200 rounded-lg px-3 py-2 md:col-span-2 text-sm"
-                placeholder="Ghi chú">
-            <div class="md:col-span-2 flex flex-col gap-1">
-                <label for="cus-baby-birthdate" class="text-xs text-gray-600">
-                    Ngày sinh của bé <span class="text-gray-400">(không bắt buộc)</span>
-                </label>
-                <div class="relative">
-                    <input id="cus-baby-birthdate" type="text" inputmode="numeric" maxlength="10"
-                        placeholder="dd/mm/yyyy"
-                        oninput="this.value=(function(v){var d=String(v||'').replace(/\D/g,'').slice(0,8);if(d.length>4)return d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4);if(d.length>2)return d.slice(0,2)+'/'+d.slice(2);return d;})(this.value)"
-                        class="w-full border border-gray-200 rounded-lg px-3 py-2 pr-10 text-sm">
-                    <button type="button" onclick="openBabyPicker()"
-                        class="absolute right-1 top-1/2 -translate-y-1/2 p-1.5 rounded-md text-gray-400 hover:text-cyan-600 hover:bg-cyan-50"
-                        title="Chọn ngày từ lịch">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor" stroke-width="2">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                        </svg>
-                    </button>
-                    <input id="cus-baby-birthdate-picker" type="date" tabindex="-1"
-                        onchange="onBabyPickerChange(this.value)"
-                        class="absolute opacity-0 pointer-events-none w-0 h-0">
-                </div>
-                <span class="text-[11px] text-gray-500">Dùng để gợi ý sản phẩm hợp lứa tuổi qua Zalo OA.</span>
-            </div>
-            <div class="md:col-span-2 flex gap-2">
-                <button id="cus-save-btn"
-                    class="pos-accent-bg text-white rounded-lg px-4 py-2 text-sm w-full hover:opacity-90">Lưu</button>
-                <button id="cus-cancel-btn"
-                    class="border border-gray-300 rounded-lg px-4 py-2 text-gray-700 text-sm w-full hover:bg-gray-50">Hủy</button>
-            </div>
-        </div>
-
-    </div>
-
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-        <div class="overflow-x-auto pos-table-scroll-frame">
-            <table class="min-w-full text-sm" id="customers-table">
-                <thead>
-                    <tr class="text-left text-gray-600 border-b">
-                        <th class="py-2 px-2">Khách hàng</th>
-                        <th class="py-2 px-2">SĐT</th>
-                        <th class="py-2 px-2 text-right">Điểm</th>
-                        <th class="py-2 px-2 text-right">Số đơn</th>
-                        <th class="py-2 px-2">Email</th>
-                        <th class="py-2 px-2">Địa chỉ</th>
-                    </tr>
-                    <tr class="border-b">
-                        <th class="py-2 px-2"><input type="text" data-col-filter="name" class="column-filter" placeholder="Lọc tên"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="phone" class="column-filter" placeholder="Lọc SĐT"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="points" class="column-filter" placeholder="Lọc điểm"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="orders" class="column-filter" placeholder="Lọc số đơn"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="email" class="column-filter" placeholder="Lọc email"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="address" class="column-filter" placeholder="Lọc địa chỉ"></th>
-                    </tr>
-                </thead>
-                <tbody id="customer-table-body">
-                    <tr id="cus-empty-row">
-                        <td colspan="6" class="text-center text-gray-400 py-8">Chưa có khách hàng nào.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <?php
+    tgs_pos_render_filter_table_card([
+        'table_id' => 'customers-table',
+        'table_class' => 'pos-table min-w-full text-sm',
+        'columns' => [
+            ['label' => 'Khách hàng', 'key' => 'name', 'placeholder' => 'Lọc tên'],
+            ['label' => 'SĐT', 'key' => 'phone', 'placeholder' => 'Lọc SĐT'],
+            ['label' => 'Điểm', 'key' => 'points', 'placeholder' => 'Lọc điểm', 'th_class' => 'pos-table-th-right'],
+            ['label' => 'Số đơn', 'key' => 'orders', 'placeholder' => 'Lọc số đơn', 'th_class' => 'pos-table-th-right'],
+            ['label' => 'Email', 'key' => 'email', 'placeholder' => 'Lọc email'],
+            ['label' => 'Địa chỉ', 'key' => 'address', 'placeholder' => 'Lọc địa chỉ'],
+        ],
+        'tbody_id' => 'customer-table-body',
+        'empty_row_id' => 'cus-empty-row',
+        'empty_colspan' => 6,
+        'empty_text' => 'Chưa có khách hàng nào.',
+    ]);
+    ?>
 </div>
 
 <!-- Customer Orders History Modal -->
@@ -136,14 +61,14 @@ tgs_pos_layout_header('POS Customers', 'customers');
             </div>
 
             <!-- Loading -->
-            <div id="customer-orders-loading" class="text-center text-gray-500 py-8">
+            <div id="customer-orders-loading" class="text-center text-lg text-gray-500 py-8">
                 <div class="spinner mx-auto mb-2"></div>
-                <span>Đang tải lịch sử...</span>
+                <span class="text-lg">Đang tải lịch sử...</span>
             </div>
 
             <!-- Orders List -->
             <div id="customer-orders-list" class="hidden overflow-x-auto border border-gray-100 rounded-lg">
-                <table class="min-w-full text-sm" id="customer-orders-table">
+                <table class="pos-table min-w-full text-sm" id="customer-orders-table">
                     <thead>
                         <tr class="text-left text-gray-600 border-b bg-gray-50">
                             <th class="py-2 px-3">Mã đơn</th>
@@ -157,7 +82,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
             </div>
 
             <!-- Empty State -->
-            <div id="customer-orders-empty" class="hidden text-center py-8 text-gray-400">
+            <div id="customer-orders-empty" class="hidden text-lg text-center py-8 text-gray-400">
                 Chưa có đơn hàng nào
             </div>
         </div>
@@ -172,111 +97,6 @@ tgs_pos_layout_header('POS Customers', 'customers');
 </div>
 
 <style>
-    .spinner {
-        width: 20px;
-        height: 20px;
-        border: 2px solid #e5e7eb;
-        border-top-color: var(--pos-accent);
-        border-radius: 50%;
-        animation: spin 0.6s linear infinite;
-    }
-
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-
-    .column-filter {
-        width: 100%;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 7px 9px;
-        font-size: 13px;
-        font-weight: 500;
-        color: #4b5563;
-        background: #f9fafb;
-        outline: none;
-    }
-
-    .column-filter:focus {
-        border-color: var(--pos-accent);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 20%, transparent);
-        background: #fff;
-    }
-
-    #customers-table th,
-    #customers-table td {
-        font-size: 13px;
-        font-weight: 500;
-        color: #4b5563;
-    }
-
-    #customer-orders-table th,
-    #customer-orders-table td {
-        font-size: 13px;
-        font-weight: 500;
-        color: #4b5563;
-    }
-
-    .pos-table-scroll-frame {
-        max-height: min(62vh, 700px);
-        overflow: auto;
-    }
-
-    .pos-table-scroll-frame thead tr:first-child th {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        background: #fff;
-    }
-
-    .pos-table-scroll-frame thead tr:nth-child(2) th {
-        position: sticky;
-        top: 38px;
-        z-index: 29;
-        background: #fff;
-    }
-
-    /* Mobile Menu Overlay */
-    .mobile-menu-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-        z-index: 40;
-    }
-
-    .mobile-menu-overlay.active {
-        display: block;
-    }
-
-    /* Mobile sidebar styles */
-    @media (max-width: 1024px) {
-        .sidebar-panel {
-            position: fixed !important;
-            left: 0;
-            top: 0;
-            height: 100vh;
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-            z-index: 50;
-        }
-
-        .sidebar-panel.open {
-            transform: translateX(0);
-        }
-
-        #mobile-menu-toggle {
-            display: flex !important;
-        }
-    }
-
-    @media (min-width: 1025px) {
-        #mobile-menu-toggle {
-            display: none !important;
-        }
-    }
 </style>
 
 <!-- Mobile Menu Overlay -->
@@ -489,85 +309,6 @@ tgs_pos_layout_header('POS Customers', 'customers');
         currentCustomer = null;
     }
 
-    function parseBabyBirthdate(value) {
-        var raw = String(value || '').trim();
-        if (!raw) return { value: '', error: '' };
-        var m = raw.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
-        if (!m) return { value: '', error: 'Ngày sinh phải theo dd/mm/yyyy' };
-        var day = parseInt(m[1], 10), month = parseInt(m[2], 10), year = parseInt(m[3], 10);
-        var d = new Date(year, month - 1, day);
-        if (d.getFullYear() !== year || d.getMonth() !== month - 1 || d.getDate() !== day) {
-            return { value: '', error: 'Ngày sinh không tồn tại' };
-        }
-        if (d.getTime() > Date.now()) {
-            return { value: '', error: 'Ngày sinh không được trong tương lai' };
-        }
-        return { value: year + '-' + m[2] + '-' + m[1], error: '' };
-    }
-
-    function openBabyPicker() {
-        var picker = document.getElementById('cus-baby-birthdate-picker');
-        var parsed = parseBabyBirthdate(document.getElementById('cus-baby-birthdate').value);
-        if (parsed.value) picker.value = parsed.value;
-        if (typeof picker.showPicker === 'function') {
-            try { picker.showPicker(); return; } catch (e) {}
-        }
-        picker.focus();
-        picker.click();
-    }
-
-    function onBabyPickerChange(iso) {
-        if (!iso) return;
-        var m = String(iso).match(/^(\d{4})-(\d{2})-(\d{2})/);
-        if (!m) return;
-        document.getElementById('cus-baby-birthdate').value = m[3] + '/' + m[2] + '/' + m[1];
-    }
-
-    function saveCustomer() {
-        const phone = document.getElementById('cus-phone').value.trim();
-        if (!phone) {
-            alert('Vui lòng nhập SĐT');
-            return;
-        }
-        const babyParsed = parseBabyBirthdate(document.getElementById('cus-baby-birthdate').value);
-        if (babyParsed.error) {
-            alert(babyParsed.error);
-            return;
-        }
-        const fd = new FormData();
-        fd.append('action', 'tgs_pos_save_customer');
-        fd.append('nonce', nonce);
-        fd.append('name', document.getElementById('cus-name').value);
-        fd.append('phone', phone);
-        fd.append('address', document.getElementById('cus-address').value);
-        fd.append('email', document.getElementById('cus-email').value);
-        fd.append('note', document.getElementById('cus-note').value);
-        fd.append('baby_birthdate', babyParsed.value);
-        fetch(ajaxUrl, {
-            method: 'POST',
-            body: fd
-        }).then(r => r.json()).then(data => {
-            if (data.success) {
-                alert('Đã lưu');
-                loadAllCustomers();
-                toggleForm(false);
-                // Clear form
-                document.getElementById('cus-name').value = '';
-                document.getElementById('cus-phone').value = '';
-                document.getElementById('cus-email').value = '';
-                document.getElementById('cus-address').value = '';
-                document.getElementById('cus-note').value = '';
-                document.getElementById('cus-baby-birthdate').value = '';
-            } else {
-                alert(data.data?.message || 'Lỗi');
-            }
-        }).catch(() => alert('Lỗi kết nối'));
-    }
-
-    function toggleForm(show) {
-        document.getElementById('cus-form').classList.toggle('hidden', !show);
-    }
-
     // Event listeners
     document.querySelectorAll('input[data-col-filter]').forEach((input) => {
         input.addEventListener('input', (event) => {
@@ -578,16 +319,6 @@ tgs_pos_layout_header('POS Customers', 'customers');
             renderCustomers();
         });
     });
-
-    document.getElementById('cus-new-btn').onclick = () => {
-        const form = document.getElementById('cus-form');
-        form.classList.toggle('hidden');
-    };
-
-    document.getElementById('cus-cancel-btn').onclick = () => {
-        toggleForm(false);
-    };
-    document.getElementById('cus-save-btn').onclick = saveCustomer;
 
     document.getElementById('customer-table-body').addEventListener('click', (event) => {
         const row = event.target.closest('tr[data-customer-idx]');

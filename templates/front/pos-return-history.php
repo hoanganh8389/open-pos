@@ -13,75 +13,39 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Return History', 'return_history');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="flex items-center justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <button id="mobile-menu-toggle"
-                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
-            <h1 class="text-xl font-bold pos-accent mb-0">Lịch sử hoàn hàng</h1>
-        </div>
-        <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
-    </div>
+<div class="pos-page-shell">
+    <?php tgs_pos_render_page_topbar('Lịch sử hoàn hàng'); ?>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <label class="block">
-                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Từ ngày</span>
-                <input type="date" id="return-start-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <label class="block">
-                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Đến ngày</span>
-                <input type="date" id="return-end-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <button type="button" id="return-apply-date" class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100">
-                Lọc theo ngày
-            </button>
-            <button type="button" id="return-reset-date" class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50">
-                Hôm nay
-            </button>
-        </div>
-    </div>
+    <?php
+    tgs_pos_render_date_filter_card([
+        'start_id' => 'return-start-date',
+        'end_id' => 'return-end-date',
+        'apply_id' => 'return-apply-date',
+        'reset_id' => 'return-reset-date',
+    ]);
+    ?>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-        <div class="overflow-x-auto pos-table-scroll-frame">
-            <table class="min-w-full text-sm" id="return-table">
-                <thead>
-                    <tr class="text-left text-gray-600 border-b">
-                        <th class="py-2 px-2">Mã hoàn</th>
-                        <th class="py-2 px-2">Mã đơn gốc</th>
-                        <th class="py-2 px-2">Khách hàng</th>
-                        <th class="py-2 px-2">SĐT</th>
-                        <th class="py-2 px-2">Thu ngân</th>
-                        <th class="py-2 px-2 text-right">SL dòng</th>
-                        <th class="py-2 px-2 text-right">Tổng hoàn</th>
-                        <th class="py-2 px-2">Lý do</th>
-                        <th class="py-2 px-2">Ngày hoàn</th>
-                    </tr>
-                    <tr class="border-b">
-                        <th class="py-2 px-2"><input type="text" data-col-filter="code" class="column-filter" placeholder="Lọc mã hoàn"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="sale_code" class="column-filter" placeholder="Lọc mã đơn gốc"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="customer" class="column-filter" placeholder="Lọc khách"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="phone" class="column-filter" placeholder="Lọc SĐT"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="cashier" class="column-filter" placeholder="Lọc thu ngân"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="items" class="column-filter" placeholder="Lọc SL"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="total" class="column-filter" placeholder="Lọc tổng hoàn"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="reason" class="column-filter" placeholder="Lọc lý do"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter" placeholder="Lọc ngày"></th>
-                    </tr>
-                </thead>
-                <tbody id="return-list-body">
-                    <tr id="return-list-empty">
-                        <td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng.</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
+    <?php
+    tgs_pos_render_filter_table_card([
+        'table_id' => 'return-table',
+        'table_class' => 'pos-table min-w-full text-sm',
+        'columns' => [
+            ['label' => 'Mã hoàn', 'key' => 'code', 'placeholder' => 'Lọc mã hoàn'],
+            ['label' => 'Mã đơn gốc', 'key' => 'sale_code', 'placeholder' => 'Lọc mã đơn gốc'],
+            ['label' => 'Khách hàng', 'key' => 'customer', 'placeholder' => 'Lọc khách'],
+            ['label' => 'SĐT', 'key' => 'phone', 'placeholder' => 'Lọc SĐT'],
+            ['label' => 'Thu ngân', 'key' => 'cashier', 'placeholder' => 'Lọc thu ngân'],
+            ['label' => 'SL dòng', 'key' => 'items', 'placeholder' => 'Lọc SL', 'th_class' => 'pos-table-th-right'],
+            ['label' => 'Tổng hoàn', 'key' => 'total', 'placeholder' => 'Lọc tổng hoàn', 'th_class' => 'pos-table-th-right'],
+            ['label' => 'Lý do', 'key' => 'reason', 'placeholder' => 'Lọc lý do'],
+            ['label' => 'Ngày hoàn', 'key' => 'created', 'placeholder' => 'Lọc ngày'],
+        ],
+        'tbody_id' => 'return-list-body',
+        'empty_row_id' => 'return-list-empty',
+        'empty_colspan' => 9,
+        'empty_text' => 'Chưa có phiếu hoàn hàng.',
+    ]);
+    ?>
 </div>
 
 <div id="return-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
@@ -133,105 +97,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 </div>
 
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
-
-<style>
-    .column-filter {
-        width: 100%;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 7px 9px;
-        font-size: 13px;
-        font-weight: 500;
-        color: #4b5563;
-        background: #f9fafb;
-        outline: none;
-    }
-
-    .column-filter:focus {
-        border-color: var(--pos-accent);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 20%, transparent);
-        background: #fff;
-    }
-
-    #return-table th,
-    #return-table td {
-        font-size: 13px;
-        font-weight: 500;
-        color: #4b5563;
-    }
-
-    .pos-table-scroll-frame {
-        max-height: min(62vh, 700px);
-        overflow: auto;
-    }
-
-    .pos-table-scroll-frame thead tr:first-child th {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        background: #fff;
-    }
-
-    .pos-table-scroll-frame thead tr:nth-child(2) th {
-        position: sticky;
-        top: 38px;
-        z-index: 29;
-        background: #fff;
-    }
-
-    .spinner {
-        width: 20px;
-        height: 20px;
-        border: 2px solid #e5e7eb;
-        border-top-color: var(--pos-accent);
-        border-radius: 50%;
-        animation: spin 0.6s linear infinite;
-    }
-
-    @keyframes spin {
-        to {
-            transform: rotate(360deg);
-        }
-    }
-
-    .mobile-menu-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-        z-index: 40;
-    }
-
-    .mobile-menu-overlay.active {
-        display: block;
-    }
-
-    @media (max-width: 1024px) {
-        .sidebar-panel {
-            position: fixed !important;
-            left: 0;
-            top: 0;
-            height: 100vh;
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-            z-index: 50;
-        }
-
-        .sidebar-panel.open {
-            transform: translateX(0);
-        }
-
-        #mobile-menu-toggle {
-            display: flex !important;
-        }
-    }
-
-    @media (min-width: 1025px) {
-        #mobile-menu-toggle {
-            display: none !important;
-        }
-    }
-</style>
 
 <script>
     const rnNonce = '<?php echo esc_js($nonce); ?>';

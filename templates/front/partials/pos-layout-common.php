@@ -3,6 +3,7 @@ if (!defined('ABSPATH'))
     exit;
 
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-theme-accent.php';
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-ui-components.php';
 
 /**
  * Common POS front layout wrapper
@@ -44,6 +45,7 @@ if (!function_exists('tgs_pos_layout_header')) {
                     background-color: #f8fafc !important;
                 }
             </style>
+            <?php tgs_pos_render_shared_ui_styles(); ?>
             <?php wp_head(); ?>
             <script>
                 window.posCommonConfig = {

@@ -112,13 +112,11 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
     .tgs-monitor-table th {
         background: #eff8f2;
-        color: #31524a;
-        padding: 14px 16px;
+        color: #4b5563;
+        padding: 8px;
         text-align: left;
-        font-size: 12px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
+        font-size: 13px;
+        font-weight: 500;
         border-bottom: 1px solid rgba(15, 23, 42, 0.08);
     }
 
@@ -295,44 +293,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         background: linear-gradient(135deg, #eff6ff 0%, #f8fafc 100%);
     }
 
-    .mobile-menu-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-        z-index: 40;
-    }
-
-    .mobile-menu-overlay.active {
-        display: block;
-    }
-
-    @media (max-width: 1024px) {
-        .sidebar-panel {
-            position: fixed !important;
-            left: 0;
-            top: 0;
-            height: 100vh;
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-            z-index: 50;
-        }
-
-        .sidebar-panel.open {
-            transform: translateX(0);
-        }
-
-        #mobile-menu-toggle {
-            display: flex !important;
-        }
-    }
-
-    @media (min-width: 1025px) {
-        #mobile-menu-toggle {
-            display: none !important;
-        }
-    }
-
     @media (max-width: 768px) {
         .tgs-section-card {
             border-radius: 14px;
@@ -346,23 +306,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
-<div class="tgs-date-monitor p-3 sm:p-4 md:p-5 lg:p-6">
-    <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between mb-4">
-        <div class="flex items-center gap-3">
-            <button id="mobile-menu-toggle"
-                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
-            <div>
-                <h1 class="text-xl font-bold pos-accent mb-0">Theo dõi sản phẩm</h1>
-            </div>
-        </div>
-        <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
-    </div>
+<div class="tgs-date-monitor pos-page-shell p-3 sm:p-4 md:p-5 lg:p-6">
+    <?php tgs_pos_render_page_topbar('Theo dõi sản phẩm'); ?>
 
     <div id="tgs-loading" class="tgs-section-card p-10 text-center text-slate-500" style="display: none;">
         <p class="text-base font-medium mb-2">Đang tổng hợp dữ liệu sản phẩm...</p>
@@ -375,74 +320,68 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     </div>
 
     <div id="tgs-sections" style="display: none;" class="space-y-4">
-        <div class="pos-unified-block bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <div class="pos-unified-block pos-page-card">
             <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <label class="block">
-                    <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Bộ lọc HSD</span>
-                    <select id="tgs-hsd-filter" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                <label class="pos-filter-label">
+                    <span class="pos-filter-label-text">Bộ lọc HSD</span>
+                    <select id="tgs-hsd-filter" class="pos-filter-input">
                         <option value="all" selected>Tất cả</option>
                         <option value="has_hsd">Có HSD</option>
                     </select>
                 </label>
-                <label class="block">
-                    <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Tình trạng theo dõi</span>
-                    <select id="tgs-tracking-filter" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
+                <label class="pos-filter-label">
+                    <span class="pos-filter-label-text">Tình trạng theo dõi</span>
+                    <select id="tgs-tracking-filter" class="pos-filter-input">
                         <option value="all" selected>Tất cả</option>
                         <option value="tracking">Có theo dõi</option>
                         <option value="non_tracking">Không theo dõi</option>
                     </select>
                 </label>
-                <button type="button" id="tgs-refresh-btn" class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100">
+                <button type="button" id="tgs-refresh-btn" class="pos-btn pos-btn-primary">
                     Làm mới ngay
                 </button>
-                <button type="button" id="tgs-reset-filters" class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50">
+                <button type="button" id="tgs-reset-filters" class="pos-btn pos-btn-secondary">
                     Xóa bộ lọc cột
                 </button>
             </div>
         </div>
 
-        <div class="pos-unified-block bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-            <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
-                <div>
-                    <h2 class="text-lg font-semibold text-gray-800 mb-1">Thống kê sản phẩm theo hạn dùng</h2>
-                    <div class="mb-4" id="tgs-unified-meta"></div>
-                </div>
-            </div>
-            <div class="tgs-table-wrap">
-                <table class="tgs-filter-table tgs-monitor-table">
-                    <colgroup>
-                        <col class="col-product">
-                        <col class="col-sku">
-                        <col class="col-barcode">
-                        <col class="col-tracking">
-                        <col class="col-price">
-                        <col class="col-qty">
-                        <col class="col-expiry">
-                    </colgroup>
-                    <thead>
-                        <tr>
-                            <th>Sản phẩm</th>
-                            <th>SKU</th>
-                            <th>Barcode (Mã NSX)</th>
-                            <th>Theo dõi</th>
-                            <th>Giá</th>
-                            <th>SL</th>
-                            <th>HSD</th>
-                        </tr>
-                        <tr class="tgs-filter-row">
-                            <th><input id="tgs-filter-product" class="tgs-filter-input" type="text" placeholder="Lọc tên sản phẩm"></th>
-                            <th><input id="tgs-filter-sku" class="tgs-filter-input" type="text" placeholder="Lọc SKU"></th>
-                            <th><input id="tgs-filter-barcode" class="tgs-filter-input" type="text" placeholder="Lọc barcode"></th>
-                            <th><input id="tgs-filter-tracking" class="tgs-filter-input" type="text" placeholder="Lọc trạng thái"></th>
-                            <th><input id="tgs-filter-price" class="tgs-filter-input" type="text" placeholder="Lọc giá bán"></th>
-                            <th><input id="tgs-filter-quantity" class="tgs-filter-input" type="text" placeholder="Lọc số lượng"></th>
-                            <th><input id="tgs-filter-expiry" class="tgs-filter-input" type="text" placeholder="Lọc HSD"></th>
-                        </tr>
-                    </thead>
-                    <tbody id="tgs-unified-body"></tbody>
-                </table>
-            </div>
-        </div>
+        <?php
+        tgs_pos_render_filter_table_card([
+            'card_class' => 'pos-unified-block bg-white rounded-xl shadow-sm border border-gray-200 p-4',
+            'table_wrap_class' => 'tgs-table-wrap',
+            'table_class' => 'tgs-filter-table tgs-monitor-table',
+            'header_row_class' => '',
+            'filter_row_class' => 'tgs-filter-row',
+            'filter_input_class' => 'tgs-filter-input',
+            'columns' => [
+                ['label' => 'Sản phẩm', 'key' => 'product', 'filter_id' => 'tgs-filter-product', 'placeholder' => 'Lọc tên sản phẩm', 'th_class' => ''],
+                ['label' => 'SKU', 'key' => 'sku', 'filter_id' => 'tgs-filter-sku', 'placeholder' => 'Lọc SKU', 'th_class' => ''],
+                ['label' => 'Barcode (Mã NSX)', 'key' => 'barcode', 'filter_id' => 'tgs-filter-barcode', 'placeholder' => 'Lọc barcode', 'th_class' => ''],
+                ['label' => 'Theo dõi', 'key' => 'tracking', 'filter_id' => 'tgs-filter-tracking', 'placeholder' => 'Lọc trạng thái', 'th_class' => ''],
+                ['label' => 'Giá', 'key' => 'price', 'filter_id' => 'tgs-filter-price', 'placeholder' => 'Lọc giá bán', 'th_class' => ''],
+                ['label' => 'SL', 'key' => 'quantity', 'filter_id' => 'tgs-filter-quantity', 'placeholder' => 'Lọc số lượng', 'th_class' => ''],
+                ['label' => 'HSD', 'key' => 'expiry', 'filter_id' => 'tgs-filter-expiry', 'placeholder' => 'Lọc HSD', 'th_class' => ''],
+            ],
+            'tbody_id' => 'tgs-unified-body',
+            'render_empty_row' => false,
+            'colgroup_html' => '<colgroup>'
+                . '<col class="col-product">'
+                . '<col class="col-sku">'
+                . '<col class="col-barcode">'
+                . '<col class="col-tracking">'
+                . '<col class="col-price">'
+                . '<col class="col-qty">'
+                . '<col class="col-expiry">'
+                . '</colgroup>',
+            'before_table_html' => '<div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">'
+                . '<div>'
+                . '<h2 class="pos-section-title mb-1">Thống kê sản phẩm theo hạn dùng</h2>'
+                . '<div class="mb-4" id="tgs-unified-meta"></div>'
+                . '</div>'
+                . '</div>',
+        ]);
+        ?>
     </div>
 
     <div id="tgs-detail-modal" class="tgs-detail-modal" aria-hidden="true">

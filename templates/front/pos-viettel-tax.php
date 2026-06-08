@@ -16,35 +16,19 @@ $nonce    = wp_create_nonce('tmd_pos_nonce');
 $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
 ?>
 
-<div id="tgs-pos-viettel-tax-page" class="flex-1 overflow-y-auto p-6"
+<div id="tgs-pos-viettel-tax-page" class="pos-page-shell"
     x-data="initViettelTaxPage()"
     x-init="init()">
 
-    <!-- ── Header ─────────────────────────────────────────────────────── -->
-    <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between mb-6">
-        <div class="flex items-center gap-3">
-            <button id="mobile-menu-toggle"
-                class="w-10 h-10 text-white rounded-lg flex items-center justify-center lg:hidden"
-                style="background-color: var(--pos-accent);"
-                onclick="toggleMobileMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
-            <div>
-                <h1 class="text-2xl font-bold pos-accent mb-1">Danh sách gửi hóa đơn thuế</h1>
-                <p class="text-sm text-gray-500 mb-0">Theo dõi đơn thành công / lỗi / chưa gửi lên cục thuế điện tử Viettel.</p>
-            </div>
-        </div>
-        <div class="flex items-center gap-3">
-            <button type="button" x-on:click="fetchList()"
-                :disabled="statusPanel.isLoading"
-                class="rounded-xl border border-gray-200 px-4 py-2 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors disabled:opacity-60">
-                <span x-show="!statusPanel.isLoading">🔄 Làm mới</span>
-                <span x-show="statusPanel.isLoading">Đang tải...</span>
-            </button>
-            <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
-        </div>
+    <?php tgs_pos_render_page_topbar('Danh sách gửi hóa đơn thuế'); ?>
+    <div class="flex items-center justify-between gap-3 mb-4">
+        <p class="pos-section-subtitle">Theo dõi đơn thành công / lỗi / chưa gửi lên cục thuế điện tử Viettel.</p>
+        <button type="button" x-on:click="fetchList()"
+            :disabled="statusPanel.isLoading"
+            class="pos-btn pos-btn-secondary px-4 font-semibold text-gray-600 disabled:opacity-60">
+            <span x-show="!statusPanel.isLoading">Làm mới</span>
+            <span x-show="statusPanel.isLoading">Đang tải...</span>
+        </button>
     </div>
 
     <!-- ── Toast ──────────────────────────────────────────────────────── -->
@@ -57,89 +41,37 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
         <span x-text="toast.message"></span>
     </div>
 
-    <!-- ── Filter bar ─────────────────────────────────────────────────── -->
-    <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 mb-6 space-y-4">
+    <!-- ── Filter bar (compact shared style) ──────────────────────────── -->
+    <div class="pos-page-card mb-6">
+        <div class="pos-filter-grid">
+            <label class="pos-filter-label">
+                <span class="pos-filter-label-text">Từ ngày</span>
+                <input type="date" x-model="statusPanel.dateFrom" x-on:change="onDateRangeChange()" class="pos-filter-input mt-0 h-9 py-0">
+            </label>
 
-        <!-- Date preset tabs -->
-        <div>
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Khoảng thời gian</p>
-            <div class="flex flex-wrap gap-2 mb-3">
-                <button type="button" x-on:click="setDatePreset('today')"
-                    :style="statusPanel.datePreset === 'today' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Hôm nay</button>
-                <button type="button" x-on:click="setDatePreset('yesterday')"
-                    :style="statusPanel.datePreset === 'yesterday' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Hôm qua</button>
-                <button type="button" x-on:click="setDatePreset('this_week')"
-                    :style="statusPanel.datePreset === 'this_week' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Tuần này</button>
-                <button type="button" x-on:click="setDatePreset('this_month')"
-                    :style="statusPanel.datePreset === 'this_month' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Tháng này</button>
-                <button type="button" x-on:click="setDatePreset('all')"
-                    :style="statusPanel.datePreset === 'all' ? 'background:#374151;color:#fff;border-color:#374151;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">Tất cả</button>
-            </div>
-            <!-- Date range inputs -->
-            <div class="flex flex-wrap items-center gap-3">
-                <div class="flex items-center gap-2">
-                    <label class="text-xs text-slate-500 whitespace-nowrap">Từ ngày</label>
-                    <input type="date" x-model="statusPanel.dateFrom" x-on:change="onDateRangeChange()"
-                        class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-700 focus:outline-none">
-                </div>
-                <div class="flex items-center gap-2">
-                    <label class="text-xs text-slate-500 whitespace-nowrap">Đến ngày</label>
-                    <input type="date" x-model="statusPanel.dateTo" x-on:change="onDateRangeChange()"
-                        class="rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-slate-700 focus:outline-none">
-                </div>
-            </div>
-        </div>
-        <div>
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Nhóm đơn theo độ tuổi sữa</p>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" x-on:click="setAgeFilter('all')"
-                    :style="statusPanel.ageFilter === 'all' ? 'background:#1e293b;color:#fff;border-color:#1e293b;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">
-                    Tất cả đơn (<span x-text="statusPanel.ageCounts?.all ?? 0"></span>)
-                </button>
-                <button type="button" x-on:click="setAgeFilter('under24')"
-                    :style="statusPanel.ageFilter === 'under24' ? 'background:#f59e0b;color:#fff;border-color:#f59e0b;' : 'background:#fff;color:#b45309;border-color:#fcd34d;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">
-                    Có SP dưới 24 tháng (<span x-text="statusPanel.ageCounts?.under24 ?? 0"></span>)
-                </button>
-                <button type="button" x-on:click="setAgeFilter('over24')"
-                    :style="statusPanel.ageFilter === 'over24' ? 'background:#0284c7;color:#fff;border-color:#0284c7;' : 'background:#fff;color:#0369a1;border-color:#7dd3fc;'"
-                    class="px-4 py-2 text-sm rounded-full border font-medium transition-colors">
-                    Chỉ SP trên 24 tháng (<span x-text="statusPanel.ageCounts?.over24 ?? 0"></span>)
-                </button>
-            </div>
-        </div>
+            <label class="pos-filter-label">
+                <span class="pos-filter-label-text">Đến ngày</span>
+                <input type="date" x-model="statusPanel.dateTo" x-on:change="onDateRangeChange()" class="pos-filter-input mt-0 h-9 py-0">
+            </label>
 
-        <!-- Status tabs -->
-        <div>
-            <p class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Trạng thái gửi thuế</p>
-            <div class="flex flex-wrap gap-2">
-                <button type="button" x-on:click="setStatusFilter('all')"
-                    :style="statusPanel.filter === 'all' ? 'background:#374151;color:#fff;border-color:#374151;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border transition-colors">
-                    Tất cả (<span x-text="statusPanel.statusCounts?.all ?? 0"></span>)
-                </button>
-                <button type="button" x-on:click="setStatusFilter('success')"
-                    :style="statusPanel.filter === 'success' ? 'background:#059669;color:#fff;border-color:#059669;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border transition-colors">
-                    Thành công (<span x-text="statusPanel.statusCounts?.success ?? 0"></span>)
-                </button>
-                <button type="button" x-on:click="setStatusFilter('failed')"
-                    :style="statusPanel.filter === 'failed' ? 'background:#e11d48;color:#fff;border-color:#e11d48;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border transition-colors">
-                    Lỗi (<span x-text="statusPanel.statusCounts?.failed ?? 0"></span>)
-                </button>
-                <button type="button" x-on:click="setStatusFilter('unsent')"
-                    :style="statusPanel.filter === 'unsent' ? 'background:#f59e0b;color:#fff;border-color:#f59e0b;' : 'background:#fff;color:#475569;border-color:#cbd5e1;'"
-                    class="px-4 py-2 text-sm rounded-full border transition-colors">
-                    Chưa gửi (<span x-text="statusPanel.statusCounts?.unsent ?? 0"></span>)
-                </button>
-            </div>
+            <label class="pos-filter-label">
+                <span class="pos-filter-label-text">Nhóm tuổi sữa</span>
+                <select x-model="statusPanel.ageFilter" x-on:change="setAgeFilter($event.target.value)" class="pos-filter-input mt-0 h-9 py-0">
+                    <option value="all">Tất cả đơn</option>
+                    <option value="under24">Có SP dưới 24 tháng</option>
+                    <option value="over24">Chỉ SP trên 24 tháng</option>
+                </select>
+            </label>
+
+            <label class="pos-filter-label">
+                <span class="pos-filter-label-text">Trạng thái gửi thuế</span>
+                <select x-model="statusPanel.filter" x-on:change="setStatusFilter($event.target.value)" class="pos-filter-input mt-0 h-9 py-0">
+                    <option value="all">Tất cả</option>
+                    <option value="success">Thành công</option>
+                    <option value="failed">Lỗi</option>
+                    <option value="unsent">Chưa gửi</option>
+                </select>
+            </label>
         </div>
     </div>
 
@@ -164,86 +96,89 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
         </div>
     </template>
 
-    <!-- ── Invoice cards grid ─────────────────────────────────────────── -->
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        <template x-for="item in (statusPanel.items || [])" :key="item.sale_ledger_id">
-            <div class="bg-white rounded-2xl shadow-sm border border-gray-200 p-5 flex flex-col gap-3">
-
-                <!-- Card header: code + status badge -->
-                <div class="flex items-start justify-between gap-3">
-                    <div class="min-w-0">
-                        <p class="text-base font-semibold text-slate-900 truncate"
-                            x-text="item.local_ledger_code || ('Sale #' + item.sale_ledger_id)"></p>
-                        <p class="text-xs text-slate-400 mt-0.5"
-                            x-text="item.updated_at || item.created_at || '-'"></p>
-                    </div>
-                    <span class="flex-shrink-0 text-xs px-3 py-1 rounded-full border font-medium"
-                        :class="getStateClass(item.invoice_state)"
-                        x-text="getStateLabel(item.invoice_state)"></span>
-                </div>
-
-                <!-- Under-24 badge -->
-                <div x-show="Number(item.contains_under24_main_item) === 1">
-                    <span class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-medium text-amber-700">
-                        Có SP dưới 24 tháng
-                    </span>
-                </div>
-
-                <!-- HTTP codes -->
-                <div class="grid grid-cols-2 gap-2 text-xs text-slate-600">
-                    <div class="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
-                        Issue HTTP: <span class="font-semibold" x-text="item.issue_http_code || '-'"></span>
-                    </div>
-                    <div class="rounded-lg bg-slate-50 border border-slate-100 px-3 py-2">
-                        CQT HTTP: <span class="font-semibold" x-text="item.cqt_http_code || '-'"></span>
-                    </div>
-                </div>
-
-                <!-- Error message -->
-                <p x-show="item.error_message" class="text-xs text-rose-600 leading-snug" x-text="item.error_message" x-cloak></p>
-
-                <!-- Action buttons -->
-                <div class="flex flex-wrap gap-2 mt-auto pt-1 border-t border-gray-100">
-                    <button type="button" x-on:click="viewDetail(item)"
-                        class="text-xs px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 hover:bg-slate-50 font-medium">
-                        🔍 Xem chi tiết
-                    </button>
-                    <button type="button"
-                        x-show="item.invoice_state !== 'done'"
-                        x-on:click="retryInvoice(item)"
-                        class="text-xs px-3 py-2 rounded-lg border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 font-medium">
-                        🔄 Gửi lại
-                    </button>
-                    <button type="button"
-                        x-show="item.invoice_state === 'done' && item.invoice_no"
-                        x-on:click="previewPdf(item)"
-                        class="text-xs px-3 py-2 rounded-lg border border-sky-400 bg-sky-50 text-sky-700 hover:bg-sky-100 font-medium">
-                        PDF xem nhanh
-                    </button>
-                    <button type="button"
-                        x-show="item.invoice_state === 'done' && item.invoice_no"
-                        x-on:click="sendEmail(item)"
-                        :disabled="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)"
-                        class="text-xs px-3 py-2 rounded-lg border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 font-medium disabled:opacity-60">
-                        <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(item.sale_ledger_id)">✉ Gửi email</span>
-                        <span x-show="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)">Đang gửi...</span>
-                    </button>
-                </div>
-
-                <!-- Per-card action result -->
-                <div x-show="statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)"
-                    class="rounded-lg border px-3 py-2 text-xs"
-                    :class="statusPanel.actionResult?.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'" x-cloak>
-                    <div class="font-semibold" x-text="statusPanel.actionResult?.title || 'Kết quả'"></div>
-                    <div class="mt-1 whitespace-pre-wrap break-words" x-text="statusPanel.actionResult?.message || ''"></div>
-                    <button type="button" x-on:click="viewDetail(item)"
-                        class="mt-2 inline-flex items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50">
-                        Xem log chi tiết
-                    </button>
-                </div>
-
-            </div>
-        </template>
+    <!-- ── Invoice table ──────────────────────────────────────────────── -->
+    <div class="pos-page-card">
+        <div class="overflow-x-auto pos-table-scroll-frame">
+            <table class="pos-table min-w-full text-sm" id="viettel-tax-table">
+                <thead>
+                    <tr class="pos-table-head-row">
+                        <th class="pos-table-th">Mã đơn</th>
+                        <th class="pos-table-th">Thời gian</th>
+                        <th class="pos-table-th">Trạng thái</th>
+                        <th class="pos-table-th">Nhóm tuổi sữa</th>
+                        <th class="pos-table-th">HTTP</th>
+                        <th class="pos-table-th">Lỗi</th>
+                        <th class="pos-table-th">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <template x-for="item in (statusPanel.items || [])" :key="item.sale_ledger_id">
+                        <tr class="border-b border-gray-100 align-top">
+                            <td class="py-2 px-2">
+                                <p class="font-semibold text-slate-900" x-text="item.local_ledger_code || ('Sale #' + item.sale_ledger_id)"></p>
+                                <p class="text-xs text-slate-500" x-text="'ID: ' + (item.sale_ledger_id || '-')"></p>
+                            </td>
+                            <td class="py-2 px-2 text-xs text-slate-600" x-text="item.updated_at || item.created_at || '-'"></td>
+                            <td class="py-2 px-2">
+                                <span class="inline-flex text-xs px-2 py-1 rounded-full border font-medium"
+                                    :class="getStateClass(item.invoice_state)"
+                                    x-text="getStateLabel(item.invoice_state)"></span>
+                            </td>
+                            <td class="py-2 px-2">
+                                <span x-show="Number(item.contains_under24_main_item) === 1"
+                                    class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
+                                    Có SP dưới 24 tháng
+                                </span>
+                                <span x-show="Number(item.contains_under24_main_item) !== 1"
+                                    class="text-xs text-slate-500">Chỉ SP trên 24 tháng</span>
+                            </td>
+                            <td class="py-2 px-2 text-xs text-slate-600">
+                                <div>Issue: <span class="font-semibold" x-text="item.issue_http_code || '-'"></span></div>
+                                <div>CQT: <span class="font-semibold" x-text="item.cqt_http_code || '-'"></span></div>
+                            </td>
+                            <td class="py-2 px-2">
+                                <p x-show="item.error_message" class="text-xs text-rose-600 leading-snug" x-text="item.error_message" x-cloak></p>
+                                <p x-show="!item.error_message" class="text-xs text-slate-400">-</p>
+                                <div x-show="statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)"
+                                    class="mt-2 rounded-lg border px-2 py-2 text-xs"
+                                    :class="statusPanel.actionResult?.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'" x-cloak>
+                                    <div class="font-semibold" x-text="statusPanel.actionResult?.title || 'Kết quả'"></div>
+                                    <div class="mt-1 whitespace-pre-wrap break-words" x-text="statusPanel.actionResult?.message || ''"></div>
+                                </div>
+                            </td>
+                            <td class="py-2 px-2">
+                                <div class="flex flex-wrap gap-2">
+                                    <button type="button" x-on:click="viewDetail(item)"
+                                        class="pos-btn pos-btn-sm pos-btn-secondary text-slate-700">
+                                        Xem chi tiết
+                                    </button>
+                                    <button type="button"
+                                        x-show="item.invoice_state !== 'done'"
+                                        x-on:click="retryInvoice(item)"
+                                        class="pos-btn pos-btn-sm border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100">
+                                        Gửi lại
+                                    </button>
+                                    <button type="button"
+                                        x-show="item.invoice_state === 'done' && item.invoice_no"
+                                        x-on:click="previewPdf(item)"
+                                        class="pos-btn pos-btn-sm border border-sky-400 bg-sky-50 text-sky-700 hover:bg-sky-100">
+                                        PDF xem nhanh
+                                    </button>
+                                    <button type="button"
+                                        x-show="item.invoice_state === 'done' && item.invoice_no"
+                                        x-on:click="sendEmail(item)"
+                                        :disabled="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)"
+                                        class="pos-btn pos-btn-sm border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-60">
+                                        <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(item.sale_ledger_id)">Gửi email</span>
+                                        <span x-show="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)">Đang gửi...</span>
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
     </div>
 
     <!-- ── Item Review Modal (trước khi gửi lại / retry) ──────────────── -->

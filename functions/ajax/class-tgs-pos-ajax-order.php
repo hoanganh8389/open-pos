@@ -64,432 +64,6 @@ class TGS_POS_Ajax_Order
 
         // Customer orders history
         add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
-
-        // Selling policy summary for POS screen
-        add_action('wp_ajax_tgs_pos_get_selling_policies', [__CLASS__, 'get_selling_policies']);
-    }
-
-    public static function get_selling_policies()
-    {
-        check_ajax_referer('tmd_pos_nonce', 'nonce');
-
-        if (!current_user_can('read')) {
-            wp_send_json_error(['message' => 'Bạn không có quyền truy cập.']);
-        }
-
-        global $wpdb;
-        $policy_table = 'wp_global_selling_policy';
-        $store_id = get_current_blog_id();
-        $now_ts = time();
-
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $policy_table)) !== $policy_table) {
-            wp_send_json_success([
-                'groups' => [
-                    'not_direct' => [],
-                    'global' => [],
-                    'product_specific' => [],
-                ],
-                'summary' => [
-                    'total' => 0,
-                    'store_id' => $store_id,
-                ],
-            ]);
-        }
-
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT selling_policy_id, selling_policy_code, selling_policy_title,
-                    selling_policy_type, selling_policy_status, selling_policy_priority,
-                    selling_policy_start_date, selling_policy_end_date,
-                    auto_apply, product_skus, apply_to_blog_ids, selling_rules
-             FROM {$policy_table}
-             WHERE is_deleted = 0
-               AND selling_policy_status = 1
-               AND (selling_policy_start_date IS NULL OR selling_policy_start_date <= %d)
-               AND (selling_policy_end_date IS NULL OR selling_policy_end_date >= %d)
-             ORDER BY selling_policy_priority ASC, selling_policy_id DESC",
-            $now_ts,
-            $now_ts
-        ), ARRAY_A) ?: [];
-
-        $all_skus = [];
-        foreach ($rows as $row) {
-            $rules = json_decode((string) ($row['selling_rules'] ?? '[]'), true);
-            $all_skus = array_merge($all_skus, self::collect_policy_skus(is_array($rules) ? $rules : []));
-            $product_skus = json_decode((string) ($row['product_skus'] ?? '[]'), true);
-            if (is_array($product_skus)) {
-                $all_skus = array_merge($all_skus, array_map('strval', $product_skus));
-            }
-        }
-
-        $product_name_map = self::get_product_name_map(array_values(array_unique(array_filter(array_map('strval', $all_skus)))), $store_id);
-
-        $groups = [
-            'not_direct' => [],
-            'global' => [],
-            'product_specific' => [],
-        ];
-
-        foreach ($rows as $row) {
-            $blog_ids = json_decode((string) ($row['apply_to_blog_ids'] ?? '[]'), true);
-            $blog_ids = is_array($blog_ids) ? array_values(array_filter(array_map('intval', $blog_ids))) : [];
-            $product_skus = json_decode((string) ($row['product_skus'] ?? '[]'), true);
-            $product_skus = is_array($product_skus) ? array_values(array_filter(array_map('strval', $product_skus))) : [];
-            $rules = json_decode((string) ($row['selling_rules'] ?? '[]'), true);
-            $rules = is_array($rules) ? $rules : [];
-
-            $is_global_scope = empty($blog_ids);
-            $is_direct_for_store = in_array($store_id, $blog_ids, true);
-            $is_product_specific = !empty($product_skus);
-
-            $context = self::build_policy_card_context($row, $rules, $product_name_map);
-
-            $item = [
-                'id' => intval($row['selling_policy_id'] ?? 0),
-                'code' => (string) ($row['selling_policy_code'] ?? ''),
-                'title' => (string) ($row['selling_policy_title'] ?? ''),
-                'type' => intval($row['selling_policy_type'] ?? 0),
-                'priority' => intval($row['selling_policy_priority'] ?? 0),
-                'auto_apply' => intval($row['auto_apply'] ?? 0),
-                'start_date' => intval($row['selling_policy_start_date'] ?? 0),
-                'end_date' => intval($row['selling_policy_end_date'] ?? 0),
-                'blog_ids' => $blog_ids,
-                'product_skus' => $product_skus,
-                'product_count' => intval($context['product_count'] ?? count($product_skus)),
-                'display_sections' => $context['display_sections'] ?? [],
-                'sku_summary' => (string) ($context['sku_summary'] ?? ''),
-                'search_text' => (string) ($context['search_text'] ?? ''),
-            ];
-
-            $item['rule_summary'] = (string) ($context['rule_summary'] ?? '');
-
-            if (!$is_global_scope && !$is_direct_for_store) {
-                $groups['not_direct'][] = $item;
-                continue;
-            }
-
-            if ($is_product_specific) {
-                $groups['product_specific'][] = $item;
-                continue;
-            }
-
-            $groups['global'][] = $item;
-        }
-
-        wp_send_json_success([
-            'groups' => $groups,
-            'summary' => [
-                'total' => count($rows),
-                'store_id' => $store_id,
-                'store_name' => get_bloginfo('name'),
-            ],
-        ]);
-    }
-
-    private static function collect_policy_skus(array $rules)
-    {
-        $skus = [];
-
-        foreach ($rules as $rule) {
-            if (!is_array($rule)) {
-                continue;
-            }
-
-            foreach (['sku', 'gift_sku', 'product_sku'] as $key) {
-                if (!empty($rule[$key]) && is_string($rule[$key])) {
-                    $skus[] = trim((string) $rule[$key]);
-                }
-            }
-
-            foreach (['buy_skus', 'product_skus', 'pool_skus'] as $key) {
-                if (!empty($rule[$key]) && is_array($rule[$key])) {
-                    foreach ($rule[$key] as $sku) {
-                        if (is_string($sku) && trim($sku) !== '') {
-                            $skus[] = trim($sku);
-                        }
-                    }
-                }
-            }
-
-            foreach (['buy_items', 'gift_options', 'items', 'gifts'] as $key) {
-                if (!empty($rule[$key]) && is_array($rule[$key])) {
-                    foreach ($rule[$key] as $entry) {
-                        if (is_array($entry) && !empty($entry['sku']) && is_string($entry['sku'])) {
-                            $skus[] = trim((string) $entry['sku']);
-                        }
-                    }
-                }
-            }
-
-            if (!empty($rule['buy']) && is_array($rule['buy']) && !empty($rule['buy']['sku'])) {
-                $skus[] = trim((string) $rule['buy']['sku']);
-            }
-            if (!empty($rule['get']) && is_array($rule['get']) && !empty($rule['get']['sku'])) {
-                $skus[] = trim((string) $rule['get']['sku']);
-            }
-        }
-
-        return array_values(array_unique(array_filter(array_map('strval', $skus))));
-    }
-
-    private static function get_product_name_map(array $skus, $store_id = null)
-    {
-        global $wpdb;
-
-        $skus = array_values(array_unique(array_filter(array_map('strval', $skus))));
-        if (empty($skus)) {
-            return [];
-        }
-
-        $blog_id = $store_id ? intval($store_id) : get_current_blog_id();
-        $table = $wpdb->get_blog_prefix($blog_id) . 'local_product_name';
-        if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) !== $table) {
-            return [];
-        }
-
-        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
-        $sql = $wpdb->prepare(
-            "SELECT local_product_sku, local_product_name FROM `{$table}` WHERE local_product_sku IN ($placeholders) AND (is_deleted IS NULL OR is_deleted = 0)",
-            $skus
-        );
-        $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
-        $map = [];
-        foreach ($rows as $row) {
-            $sku = trim((string) ($row['local_product_sku'] ?? ''));
-            if ($sku === '') {
-                continue;
-            }
-            $map[$sku] = trim((string) ($row['local_product_name'] ?? ''));
-        }
-
-        return $map;
-    }
-
-    private static function build_policy_card_context(array $row, array $rules, array $product_name_map)
-    {
-        $type = intval($row['selling_policy_type'] ?? 0);
-        $display_sections = [];
-        $display_tokens = [];
-        $all_skus = [];
-
-        $push_item = function (&$section_items, $sku, $qty = 1) use (&$display_tokens, &$all_skus, $product_name_map) {
-            $sku = trim((string) $sku);
-            if ($sku === '') {
-                return;
-            }
-            $all_skus[] = $sku;
-            $name = trim((string) ($product_name_map[$sku] ?? ''));
-            $display_tokens[] = $sku;
-            if ($name !== '') {
-                $display_tokens[] = $name;
-            }
-            $section_items[] = [
-                'sku' => $sku,
-                'name' => $name,
-                'qty' => max(1, intval($qty)),
-            ];
-        };
-
-        $add_section = function (&$display_sections, $label, array $items) {
-            if (!empty($items)) {
-                $display_sections[] = [
-                    'label' => $label,
-                    'items' => $items,
-                ];
-            }
-        };
-
-        $rule_summary = '';
-        if (class_exists('TGS_Selling_Policy_Engine') && method_exists('TGS_Selling_Policy_Engine', 'get_policy_display_meta')) {
-            $meta = TGS_Selling_Policy_Engine::get_policy_display_meta($type, $rules);
-            $rule_summary = (string) ($meta['summary'] ?? '');
-        }
-
-        switch ($type) {
-            case 2:
-                $buy_items = [];
-                $gift_items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'buy_x_get_y') {
-                        continue;
-                    }
-                    if (!empty($rule['buy_items']) && is_array($rule['buy_items'])) {
-                        foreach ($rule['buy_items'] as $entry) {
-                            if (!is_array($entry)) {
-                                continue;
-                            }
-                            $push_item($buy_items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
-                        }
-                    } elseif (!empty($rule['buy_skus']) && is_array($rule['buy_skus'])) {
-                        $qty = intval($rule['buy_qty'] ?? 1);
-                        foreach ($rule['buy_skus'] as $sku) {
-                            $push_item($buy_items, $sku, $qty);
-                        }
-                    } elseif (!empty($rule['buy']) && is_array($rule['buy'])) {
-                        $push_item($buy_items, $rule['buy']['sku'] ?? '', $rule['buy']['qty'] ?? 1);
-                    }
-
-                    if (!empty($rule['gift_options']) && is_array($rule['gift_options'])) {
-                        foreach ($rule['gift_options'] as $entry) {
-                            if (!is_array($entry)) {
-                                continue;
-                            }
-                            $push_item($gift_items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
-                        }
-                    } elseif (!empty($rule['get']) && is_array($rule['get'])) {
-                        $push_item($gift_items, $rule['get']['sku'] ?? '', $rule['get']['qty'] ?? 1);
-                    }
-                }
-                $add_section($display_sections, 'Mua', $buy_items);
-                $add_section($display_sections, 'Quà', $gift_items);
-                break;
-
-            case 1:
-                $items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'fixed_price') {
-                        continue;
-                    }
-                    $push_item($items, $rule['sku'] ?? '', 1);
-                }
-                $add_section($display_sections, 'San pham', $items);
-                break;
-
-            case 3:
-                $items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'combo') {
-                        continue;
-                    }
-                    foreach ((array) ($rule['items'] ?? []) as $entry) {
-                        if (is_array($entry)) {
-                            $push_item($items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
-                        }
-                    }
-                }
-                $add_section($display_sections, 'Combo', $items);
-                break;
-
-            case 5:
-                $items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'percent_discount') {
-                        continue;
-                    }
-                    $push_item($items, $rule['sku'] ?? '', intval($rule['min_qty'] ?? 1));
-                }
-                $add_section($display_sections, 'Giam %', $items);
-                break;
-
-            case 6:
-                $items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'grand_opening') {
-                        continue;
-                    }
-                    foreach ((array) ($rule['gifts'] ?? []) as $entry) {
-                        if (is_array($entry)) {
-                            $push_item($items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
-                        }
-                    }
-                }
-                $add_section($display_sections, 'Qua tang', $items);
-                break;
-
-            case 8:
-                $items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'flash_sale') {
-                        continue;
-                    }
-                    foreach ((array) ($rule['items'] ?? []) as $entry) {
-                        if (is_array($entry)) {
-                            $push_item($items, $entry['sku'] ?? '', intval($entry['limit_qty'] ?? 1));
-                        }
-                    }
-                }
-                $add_section($display_sections, 'Flash sale', $items);
-                break;
-
-            case 11:
-                $items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'birthday') {
-                        continue;
-                    }
-                    foreach ((array) ($rule['gifts'] ?? []) as $entry) {
-                        if (is_array($entry)) {
-                            $push_item($items, $entry['sku'] ?? '', $entry['qty'] ?? 1);
-                        }
-                    }
-                }
-                $add_section($display_sections, 'Sinh nhat', $items);
-                break;
-
-            case 13:
-                $items = [];
-                foreach ($rules as $rule) {
-                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'pool_combo_discount') {
-                        continue;
-                    }
-                    foreach ((array) ($rule['pool_skus'] ?? []) as $sku) {
-                        $push_item($items, $sku, 1);
-                    }
-                }
-                $add_section($display_sections, 'Pool SKU', $items);
-                break;
-        }
-
-        if (empty($display_sections)) {
-            foreach ($all_skus as $sku) {
-                $name = trim((string) ($product_name_map[$sku] ?? ''));
-                $display_tokens[] = $sku;
-                if ($name !== '') {
-                    $display_tokens[] = $name;
-                }
-            }
-        }
-
-        $sku_summary = '';
-        if (!empty($display_sections)) {
-            $parts = [];
-            foreach ($display_sections as $section) {
-                $section_parts = [];
-                foreach (($section['items'] ?? []) as $entry) {
-                    $sku = trim((string) ($entry['sku'] ?? ''));
-                    if ($sku === '') {
-                        continue;
-                    }
-                    $name = trim((string) ($entry['name'] ?? ''));
-                    $qty = max(1, intval($entry['qty'] ?? 1));
-                    $label = $name !== '' ? $name . ' (SKU ' . $sku . ')' : 'SKU ' . $sku;
-                    if ($qty > 1) {
-                        $label .= ' x' . $qty;
-                    }
-                    $section_parts[] = $label;
-                }
-                if (!empty($section_parts)) {
-                    $parts[] = ($section['label'] ?? 'SP') . ': ' . implode(', ', $section_parts);
-                }
-            }
-            $sku_summary = implode(' | ', $parts);
-        }
-
-        $search_text_parts = array_filter([
-            (string) ($row['selling_policy_code'] ?? ''),
-            (string) ($row['selling_policy_title'] ?? ''),
-            (string) $rule_summary,
-            $sku_summary,
-            implode(' ', $display_tokens),
-            implode(' ', $all_skus),
-        ]);
-
-        return [
-            'display_sections' => $display_sections,
-            'product_count' => count(array_unique($all_skus)),
-            'sku_summary' => $sku_summary,
-            'search_text' => implode(' ', $search_text_parts),
-            'rule_summary' => $rule_summary,
-        ];
     }
 
     /**
@@ -644,18 +218,6 @@ class TGS_POS_Ajax_Order
             'selected_rewards' => $selected_rewards,
             'payment_plan' => $payment_plan,
             'wc_order_id' => $wc_order_id,
-            // HTSoft import data: lưu vào đây để khi commit deferred (QR gateway)
-            // vẫn có thể ghi log vào tgs_htsoft_monitor (không còn dựa vào $_POST).
-            'htsoft' => empty($_POST['is_htsoft_import']) ? null : [
-                'invoice_images'   => $_POST['htsoft_invoice_images']   ?? '[]',
-                'map_result'       => $_POST['htsoft_map_result']        ?? '[]',
-                'price_diff_items' => $_POST['htsoft_price_diff_items']  ?? '[]',
-                'unmatched_skus'   => $_POST['htsoft_unmatched_skus']    ?? '[]',
-                'selected_items'   => $_POST['htsoft_selected_items']    ?? '[]',
-                'invoice_no'       => $_POST['htsoft_invoice_no']        ?? '',
-                'invoice_datetime' => $_POST['htsoft_invoice_datetime']  ?? '',
-                'import_source'    => $_POST['htsoft_import_source']     ?? 'image',
-            ],
         ];
 
         // Đối với cổng thanh toán online (QR ngân hàng/ví) qua WooCommerce:
@@ -904,8 +466,6 @@ class TGS_POS_Ajax_Order
         do_action('tgs_pos_order_committed', $sale_ledger_id, $sale_code_res, $payload, [
             'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
             'gift_products'      => is_array($gift_products) ? array_values($gift_products) : [],
-            // Truyền HTSoft data qua $extra để tgs_htsoft_monitor có thể đọc khi commit deferred (QR gateway).
-            'htsoft'             => $args['htsoft'] ?? null,
         ]);
 
         $response_data = [
@@ -2344,10 +1904,6 @@ class TGS_POS_Ajax_Order
             }
         }
 
-        // Trừ doanh thu hoàn hàng trong kỳ (PHH type=CUSTOMER_RETURN từ POS)
-        $return_total = self::get_dashboard_return_total($date_range['start'], $date_range['end']);
-        $summary['total_revenue'] -= $return_total;
-
         wp_send_json_success([
             'date_range' => $date_range,
             'range_label' => $date_range['label'],
@@ -2366,24 +1922,12 @@ class TGS_POS_Ajax_Order
             'printed' => sanitize_text_field(wp_unslash($_REQUEST['printed'] ?? 'all')),
             'status' => sanitize_text_field(wp_unslash($_REQUEST['status'] ?? 'all')),
             'date_filter' => sanitize_text_field(wp_unslash($_REQUEST['date_filter'] ?? 'all')),
-            'start_date' => sanitize_text_field(wp_unslash($_REQUEST['start_date'] ?? '')),
-            'end_date' => sanitize_text_field(wp_unslash($_REQUEST['end_date'] ?? '')),
             'amount_filter' => sanitize_text_field(wp_unslash($_REQUEST['amount_filter'] ?? 'all')),
             'item_count_filter' => sanitize_text_field(wp_unslash($_REQUEST['item_count_filter'] ?? 'all')),
             'payment_filter' => sanitize_text_field(wp_unslash($_REQUEST['payment_filter'] ?? 'all')),
             'promotion_filter' => sanitize_text_field(wp_unslash($_REQUEST['promotion_filter'] ?? 'all')),
             'customer_filter' => sanitize_text_field(wp_unslash($_REQUEST['customer_filter'] ?? 'all')),
             'cashier_filter' => sanitize_text_field(wp_unslash($_REQUEST['cashier_filter'] ?? 'all')),
-            'column_code' => sanitize_text_field(wp_unslash($_REQUEST['column_code'] ?? '')),
-            'column_customer' => sanitize_text_field(wp_unslash($_REQUEST['column_customer'] ?? '')),
-            'column_phone' => sanitize_text_field(wp_unslash($_REQUEST['column_phone'] ?? '')),
-            'column_cashier' => sanitize_text_field(wp_unslash($_REQUEST['column_cashier'] ?? '')),
-            'column_payment' => sanitize_text_field(wp_unslash($_REQUEST['column_payment'] ?? '')),
-            'column_status' => sanitize_text_field(wp_unslash($_REQUEST['column_status'] ?? '')),
-            'column_total' => sanitize_text_field(wp_unslash($_REQUEST['column_total'] ?? '')),
-            'column_items' => sanitize_text_field(wp_unslash($_REQUEST['column_items'] ?? '')),
-            'column_created' => sanitize_text_field(wp_unslash($_REQUEST['column_created'] ?? '')),
-            'column_updated' => sanitize_text_field(wp_unslash($_REQUEST['column_updated'] ?? '')),
             'sort' => sanitize_text_field(wp_unslash($_REQUEST['sort'] ?? 'newest')),
         ];
     }
@@ -2791,17 +2335,6 @@ class TGS_POS_Ajax_Order
         }
         unset($p);
 
-        // Trừ số lượng & doanh thu hoàn hàng khỏi qty_sold/revenue (chỉ áp dụng cho hàng bán, không áp cho hàng tặng)
-        if (!$only_gift) {
-            $return_map = self::get_dashboard_return_items_by_product($start, $end);
-            foreach ($return_map as $key => $ret) {
-                if (isset($products[$key])) {
-                    $products[$key]['qty_sold'] = max(0, $products[$key]['qty_sold'] - $ret['qty']);
-                    $products[$key]['revenue']  = max(0.0, $products[$key]['revenue']  - $ret['revenue']);
-                }
-            }
-        }
-
         // Get WooCommerce stock data for inventory tracking
         $products = array_values($products);
 
@@ -2917,127 +2450,6 @@ class TGS_POS_Ajax_Order
     {
         // Return all gifted products in period
         return self::get_dashboard_all_sold_products($start, $end, true);
-    }
-
-    /**
-     * Tổng tiền hoàn hàng (PHH) từ POS trong khoảng thời gian.
-     *
-     * Tính dựa trên item nguồn (source sale item) để lấy giá incl-tax chính xác.
-     * COALESCE: (src.price + src.tax/qty) × ret.qty → fallback ret.price × ret.qty
-     */
-    private static function get_dashboard_return_total($start, $end)
-    {
-        global $wpdb;
-        $ledger_table = $wpdb->prefix . 'local_ledger';
-        $item_table   = $wpdb->prefix . 'local_ledger_item';
-        $type_return  = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
-        $source_pos   = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
-
-        $total = $wpdb->get_var($wpdb->prepare(
-            "SELECT COALESCE(SUM(
-                 COALESCE(
-                     (src.price + src.local_ledger_item_tax_amount / GREATEST(NULLIF(src.quantity, 0), 1))
-                     * ret.quantity,
-                     ret.price * ret.quantity
-                 )
-             ), 0)
-             FROM {$ledger_table} phh
-             INNER JOIN {$item_table} ret
-                 ON ret.local_ledger_id = phh.local_ledger_id
-                AND (ret.is_deleted = 0 OR ret.is_deleted IS NULL)
-             LEFT JOIN {$item_table} src
-                 ON src.local_ledger_item_id = CAST(
-                        JSON_UNQUOTE(JSON_EXTRACT(ret.local_ledger_item_meta, '$.source_ledger_item_id'))
-                        AS UNSIGNED)
-                AND (src.is_deleted = 0 OR src.is_deleted IS NULL)
-             WHERE phh.local_ledger_type = %d
-               AND phh.local_ledger_source = %d
-               AND (phh.is_deleted = 0 OR phh.is_deleted IS NULL)
-               AND phh.created_at >= %s
-               AND phh.created_at < %s",
-            $type_return, $source_pos, $start, $end
-        ));
-
-        return floatval($total);
-    }
-
-    /**
-     * Map product_key => ['qty' => int, 'revenue' => float] cho các mặt hàng đã hoàn trong kỳ.
-     * Dùng để trừ khỏi qty_sold và revenue trong bảng thống kê sản phẩm.
-     */
-    private static function get_dashboard_return_items_by_product($start, $end)
-    {
-        global $wpdb;
-        $ledger_table  = $wpdb->prefix . 'local_ledger';
-        $item_table    = $wpdb->prefix . 'local_ledger_item';
-        $product_table = $wpdb->prefix . 'local_product_name';
-        $type_return   = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
-        $source_pos    = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
-        $item_qty_expr = self::get_dashboard_item_qty_expression($item_table);
-
-        $has_parent_sku_col = (bool) $wpdb->get_var($wpdb->prepare(
-            "SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND COLUMN_NAME = 'local_product_parent_sku'",
-            $product_table
-        ));
-
-        if ($has_parent_sku_col) {
-            $group_id_sql    = "COALESCE(parent_pn.local_product_name_id, pn.local_product_name_id)";
-            $parent_join_sql = "LEFT JOIN $product_table parent_pn
-                                   ON pn.local_product_parent_sku IS NOT NULL
-                                  AND pn.local_product_parent_sku != ''
-                                  AND parent_pn.local_product_sku = pn.local_product_parent_sku
-                                  AND (parent_pn.local_product_parent_sku IS NULL OR parent_pn.local_product_parent_sku = '')
-                                  AND (parent_pn.is_deleted = 0 OR parent_pn.is_deleted IS NULL)";
-        } else {
-            $group_id_sql    = "pn.local_product_name_id";
-            $parent_join_sql = '';
-        }
-
-        $sql = "SELECT
-                    $group_id_sql AS group_product_id,
-                    li.local_product_name_id,
-                    SUM($item_qty_expr) AS return_qty,
-                    AVG(
-                        COALESCE(
-                            src_item.price + src_item.local_ledger_item_tax_amount / GREATEST(NULLIF(src_item.quantity, 0), 1),
-                            li.price
-                        )
-                    ) AS item_price
-                FROM $ledger_table l
-                INNER JOIN $item_table li ON li.local_ledger_id = l.local_ledger_id
-                    AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                LEFT JOIN $item_table src_item
-                    ON src_item.local_ledger_item_id = CAST(
-                           JSON_UNQUOTE(JSON_EXTRACT(li.local_ledger_item_meta, '$.source_ledger_item_id'))
-                           AS UNSIGNED)
-                   AND (src_item.is_deleted = 0 OR src_item.is_deleted IS NULL)
-                LEFT JOIN $product_table pn ON li.local_product_name_id = pn.local_product_name_id
-                $parent_join_sql
-                WHERE l.local_ledger_type = %d
-                  AND l.local_ledger_source = %d
-                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
-                  AND l.created_at >= %s
-                  AND l.created_at < %s
-                GROUP BY group_product_id, li.local_product_name_id";
-
-        $rows = $wpdb->get_results($wpdb->prepare($sql, [$type_return, $source_pos, $start, $end]), ARRAY_A);
-
-        $map = [];
-        foreach ($rows as $row) {
-            $gid = intval($row['group_product_id'] ?? 0) ?: intval($row['local_product_name_id'] ?? 0);
-            if ($gid <= 0) {
-                continue;
-            }
-            $key = 'product_' . $gid;
-            $qty = max(0, intval($row['return_qty'] ?? 0));
-            if (!isset($map[$key])) {
-                $map[$key] = ['qty' => 0, 'revenue' => 0.0];
-            }
-            $map[$key]['qty']     += $qty;
-            $map[$key]['revenue'] += floatval($row['item_price'] ?? 0) * $qty;
-        }
-
-        return $map;
     }
 
     private static function get_list_order_status_map()
@@ -3183,11 +2595,7 @@ class TGS_POS_Ajax_Order
             $params[] = intval($status_to_code[$status_filter]);
         }
 
-        $date_range = self::get_list_order_date_range(
-            $filters['date_filter'] ?? 'all',
-            $filters['start_date'] ?? '',
-            $filters['end_date'] ?? ''
-        );
+        $date_range = self::get_list_order_date_range($filters['date_filter'] ?? 'all');
         if (!empty($date_range['start'])) {
             $where[] = 'l.created_at >= %s';
             $params[] = $date_range['start'];
@@ -3422,37 +2830,11 @@ class TGS_POS_Ajax_Order
         return 'l.created_at DESC, l.local_ledger_id DESC';
     }
 
-    private static function get_list_order_date_range($filter, $start_input = '', $end_input = '')
+    private static function get_list_order_date_range($filter)
     {
         $filter = trim((string) $filter);
         if ($filter === '' || $filter === 'all') {
             return ['start' => null, 'end' => null];
-        }
-
-        if ($filter === 'custom') {
-            $start = self::parse_list_order_date_input($start_input);
-            $end = self::parse_list_order_date_input($end_input);
-
-            if (!$start && !$end) {
-                return ['start' => null, 'end' => null];
-            }
-            if (!$start) {
-                $start = $end;
-            }
-            if (!$end) {
-                $end = $start;
-            }
-
-            if ($end < $start) {
-                $swap = $start;
-                $start = $end;
-                $end = $swap;
-            }
-
-            return [
-                'start' => date('Y-m-d H:i:s', $start),
-                'end' => date('Y-m-d H:i:s', $end + DAY_IN_SECONDS),
-            ];
         }
 
         $now = current_time('timestamp');
@@ -3491,21 +2873,6 @@ class TGS_POS_Ajax_Order
         }
 
         return ['start' => null, 'end' => null];
-    }
-
-    private static function parse_list_order_date_input($value)
-    {
-        $value = trim((string) $value);
-        if ($value === '' || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $value)) {
-            return null;
-        }
-
-        $timestamp = strtotime($value . ' 00:00:00');
-        if ($timestamp === false) {
-            return null;
-        }
-
-        return $timestamp;
     }
 
     private static function format_list_order_row($row, $status_map)
@@ -3937,12 +3304,7 @@ class TGS_POS_Ajax_Order
             return false;
         }
 
-        if (!self::matches_list_order_date_filter(
-            $order['created_at'] ?? '',
-            $filters['date_filter'] ?? 'all',
-            $filters['start_date'] ?? '',
-            $filters['end_date'] ?? ''
-        )) {
+        if (!self::matches_list_order_date_filter($order['created_at'] ?? '', $filters['date_filter'] ?? 'all')) {
             return false;
         }
 
@@ -3970,52 +3332,6 @@ class TGS_POS_Ajax_Order
             return false;
         }
 
-        if (!self::matches_list_order_text_filter($order['code'] ?? '', $filters['column_code'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter($order['customer_name'] ?? '', $filters['column_customer'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
-            (string) ($order['customer_phone'] ?? ''),
-            (string) ($order['user_login'] ?? ''),
-        ])), $filters['column_phone'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter($order['cashier_name'] ?? '', $filters['column_cashier'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
-            (string) ($order['payment_method_label'] ?? ''),
-            (string) ($order['payment_method'] ?? ''),
-        ])), $filters['column_payment'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
-            (string) ($order['status'] ?? ''),
-            intval($order['printed'] ?? 0) === 1 ? 'Đã in' : 'Chưa in',
-        ])), $filters['column_status'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter(number_format(floatval($order['total'] ?? 0), 0, '.', ','), $filters['column_total'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter((string) intval($order['item_count'] ?? 0), $filters['column_items'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
-            (string) ($order['created_at'] ?? ''),
-            function_exists('date_i18n') && !empty($order['created_at']) ? date_i18n('d/m/Y H:i', strtotime((string) $order['created_at'])) : '',
-        ])), $filters['column_created'] ?? '')) {
-            return false;
-        }
-        if (!self::matches_list_order_text_filter(implode(' ', array_filter([
-            (string) ($order['updated_at'] ?? ''),
-            function_exists('date_i18n') && !empty($order['updated_at']) ? date_i18n('d/m/Y H:i', strtotime((string) $order['updated_at'])) : '',
-        ])), $filters['column_updated'] ?? '')) {
-            return false;
-        }
-
         $search = mb_strtolower(trim((string) ($filters['search'] ?? '')));
         if ($search !== '') {
             $promotion_names = is_array($order['promotion_names'] ?? null) ? implode(' ', $order['promotion_names']) : '';
@@ -4039,18 +3355,7 @@ class TGS_POS_Ajax_Order
         return true;
     }
 
-    private static function matches_list_order_text_filter($value, $filter)
-    {
-        $filter = mb_strtolower(trim((string) $filter));
-        if ($filter === '') {
-            return true;
-        }
-
-        $haystack = mb_strtolower(trim((string) $value));
-        return mb_strpos($haystack, $filter) !== false;
-    }
-
-    private static function matches_list_order_date_filter($created_at, $filter, $start_input = '', $end_input = '')
+    private static function matches_list_order_date_filter($created_at, $filter)
     {
         $filter = trim((string) $filter);
         if ($filter === '' || $filter === 'all') {
@@ -4060,29 +3365,6 @@ class TGS_POS_Ajax_Order
         $timestamp = strtotime((string) $created_at);
         if (!$timestamp) {
             return false;
-        }
-
-        if ($filter === 'custom') {
-            $order_day = strtotime(date('Y-m-d 00:00:00', $timestamp));
-            $start = self::parse_list_order_date_input($start_input);
-            $end = self::parse_list_order_date_input($end_input);
-
-            if (!$start && !$end) {
-                return true;
-            }
-            if (!$start) {
-                $start = $end;
-            }
-            if (!$end) {
-                $end = $start;
-            }
-            if ($end < $start) {
-                $swap = $start;
-                $start = $end;
-                $end = $swap;
-            }
-
-            return $order_day >= $start && $order_day <= $end;
         }
 
         $now = current_time('timestamp');
@@ -4341,21 +3623,25 @@ class TGS_POS_Ajax_Order
                 }
             }
 
-            // Lấy giá từ local_ledger_item (giá thực tế của dòng hàng trong phiếu)
-            // price = đơn giá trước thuế (cột price trong local_ledger_item)
-            $price_before_tax = floatval($item['price'] ?? 0);
-            // Lấy tax% từ local_ledger_item, fallback về local_product_tax nếu cột chưa có
-            $tax = floatval($item['local_ledger_item_tax_percent'] ?? $item['tax'] ?? 0);
-            // Tính đơn giá sau thuế từ giá trước thuế thực tế
-            $price_with_tax = round($price_before_tax * (1 + $tax / 100));
-            // Chiết khấu của dòng hàng
-            $discount_pct = floatval($item['local_ledger_item_discount'] ?? 0);
-            $discount_after_tax = floatval($item['local_ledger_item_discount_after_tax'] ?? $discount_pct);
-            $discount_amount_after_tax = floatval($item['local_ledger_item_discount_amount_after_tax'] ?? 0);
+            // Lấy giá từ product table (giống như pos-tailwind.js)
+            // local_product_price = giá trước thuế
+            // local_product_price_after_tax = giá sau thuế
+            $price_before_tax = floatval($item['local_product_price'] ?? $item['price'] ?? 0);
+            $price_after_tax = floatval($item['local_product_price_after_tax'] ?? $price_before_tax);
+            $tax = floatval($item['tax'] ?? 0);
 
-            // Phân loại quà tặng theo cột local_ledger_item_gift_type (1 = quà KM)
-            $is_gift = intval($item['local_ledger_item_gift_type'] ?? 0) === 1;
+            // Kiểm tra xem có phải quà tặng không
+            // Cách 1: Check is_gift trong meta
+            // Cách 2: Check note có chứa "Quà tặng KM"
+            $is_gift = false;
             $item_note = $item['local_ledger_item_note'] ?? '';
+
+            if (!empty($item_meta['is_gift'])) {
+                $is_gift = true;
+            }
+            if (stripos($item_note, 'Quà tặng KM') !== false) {
+                $is_gift = true;
+            }
 
             $item_qty = intval($item['local_ledger_item_qty'] ?? $item['quantity'] ?? 1);
 
@@ -4373,13 +3659,9 @@ class TGS_POS_Ajax_Order
                 $result_items[] = [
                     'name' => $item['product_name'] ?? $item['local_product_name'] ?? 'Sản phẩm',
                     'qty' => $item_qty,
-                    'price' => $price_with_tax,          // Đơn giá sau thuế (tính từ price thực tế trong ledger)
-                    'price_before_tax' => $price_before_tax, // Đơn giá trước thuế thực tế
+                    'price' => $price_after_tax, // Giá sau thuế (từ local_product_price_after_tax)
+                    'price_before_tax' => $price_before_tax, // Giá trước thuế (từ local_product_price)
                     'tax' => $tax,
-                    'htsoft_discount' => $discount_after_tax > 0 ? $discount_after_tax : null, // CK% cho hiển thị bill
-                    'discount' => $discount_pct,
-                    'discount_after_tax' => $discount_after_tax,
-                    'discount_amount_after_tax' => $discount_amount_after_tax,
                     'barcode_main' => $item['barcode_main'] ?? '',
                     'lot_barcodes' => $lot_barcodes,
                     'lot_details' => $lot_details,
@@ -4700,10 +3982,6 @@ class TGS_POS_Ajax_Order
     private static function create_woocommerce_order($data)
     {
         try {
-            // [TGS] Filter tắt email "New Order" cho đơn POS đã được chuyển vào
-            // Tmdpos_Init::__construct() để chạy mọi request (kể cả TTCK webhook).
-            // Xem: include/class-tmdpos-init.php
-
             $order = wc_create_order(['status' => 'pending', 'created_via' => 'tgs_pos']);
 
             if (is_wp_error($order)) {
@@ -4726,11 +4004,7 @@ class TGS_POS_Ajax_Order
                 // Calculate item total with tax
                 // tax is percentage (%), need to convert to amount
                 $item_subtotal = $product_data['price'] * $product_data['quantity'];
-                $tax_percent = $product_data['tax_percent']
-                    ?? $product_data['local_ledger_item_tax_percent']
-                    ?? $product_data['tax']
-                    ?? 0;
-                $tax_rate = floatval($tax_percent) / 100;
+                $tax_rate = isset($product_data['tax']) ? floatval($product_data['tax']) / 100 : 0;
                 $item_tax = $item_subtotal * $tax_rate;
                 $item_total = $item_subtotal + $item_tax;
 
@@ -4755,13 +4029,6 @@ class TGS_POS_Ajax_Order
             $order->update_meta_data('_pos_order', 'yes');
 
             $order->calculate_totals();
-
-            // Keep QR amount aligned with POS total (VAT-inclusive) when Woo rounding/mapping differs.
-            $expected_total = isset($data['total']) ? floatval($data['total']) : 0;
-            if ($expected_total > 0 && abs((float) $order->get_total() - $expected_total) > 0.01) {
-                $order->set_total($expected_total);
-            }
-
             $order->save();
 
             return $order->get_id();

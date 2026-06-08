@@ -607,6 +607,12 @@ if (
                                 <div class="flex flex-wrap items-center gap-2">
                                     <button type="button"
                                         class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                        :class="isProductFilterActive('all') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                        x-on:click="setProductFilter('all')">
+                                        Tất cả sản phẩm
+                                    </button>
+                                    <button type="button"
+                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
                                         :class="isProductFilterActive('strategic') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
                                         x-on:click="setProductFilter('strategic')">
                                         Sản phẩm chiến lược
@@ -616,12 +622,6 @@ if (
                                         :class="isProductFilterActive('under_24m') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
                                         x-on:click="setProductFilter('under_24m')">
                                         Sản phẩm 0-24 tháng
-                                    </button>
-                                    <button type="button"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
-                                        :class="isProductFilterActive('all') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
-                                        x-on:click="setProductFilter('all')">
-                                        Tất cả sản phẩm
                                     </button>
                                     <button type="button"
                                         class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
@@ -1577,7 +1577,7 @@ if (
                                             mặt</button>
                                         <template x-if="wooGateways && wooGateways.length > 0">
                                             <select
-                                                class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors border"
+                                                class="payment-method flex-1 p-1 rounded-lg text-sm font-medium transition-colors border"
                                                 :class="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? 'bg-cyan-500 text-white border-cyan-500' : 'bg-white text-gray-600 border-gray-200'"
                                                 :value="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? paymentMethod : ''"
                                                 x-on:change="const selectedId = $event.target.value; const gateway = (wooGateways || []).find(item => item.id === selectedId); if (gateway) { selectWooGateway(gateway); } else { paymentMethod = 'cash'; selectedGateway = null; }">
@@ -2228,7 +2228,7 @@ if (
                                                                 -
                                                             </button>
                                                             <input type="number"
-                                                                class="w-9 text-center font-semibold text-gray-800 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                                                class="w-14 text-center font-semibold text-gray-800 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                                                                 :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
                                                                 x-on:change="setQtyNonTracking(item, $event.target.value)"
                                                                 x-on:keydown.enter="$event.target.blur()" />
@@ -2649,7 +2649,7 @@ if (
                 </div>
 
                 <!-- Payment Method -->
-                <div class="cart-content-section-inner cart-payment-block p-2 mb-0">
+                <div class="cart-content-section-inner cart-payment-block p-2 pb-0">
                     <div class="flex items-center justify-between mb-1">
                         <p class="text-xs text-gray-500 mb-0">Phương thức thanh toán</p>
                         <button @click="toggleSplitPayment()"
@@ -2705,7 +2705,7 @@ if (
                                     mặt</button>
                                 <template x-if="wooGateways && wooGateways.length > 0">
                                     <select
-                                        class="payment-method flex-1 py-1 rounded-lg text-sm font-medium transition-colors border"
+                                        class="payment-method flex-1 p-1 rounded-lg text-sm font-medium transition-colors border"
                                         :class="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? 'bg-cyan-500 text-white border-cyan-500' : 'bg-white text-gray-600 border-gray-200'"
                                         :value="(wooGateways || []).some(gateway => gateway.id === paymentMethod) ? paymentMethod : ''"
                                         x-on:change="const selectedId = $event.target.value; const gateway = (wooGateways || []).find(item => item.id === selectedId); if (gateway) { selectWooGateway(gateway); } else { paymentMethod = 'cash'; selectedGateway = null; }">

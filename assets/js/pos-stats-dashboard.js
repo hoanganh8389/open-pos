@@ -284,14 +284,14 @@
         const qtySold = formatNumber(item.qty_sold || 0);
         return `
           <tr class="border-b border-gray-100 last:border-b-0">
-            <td class="px-3 py-3 font-semibold text-gray-600">${index + 1}</td>
-            <td class="px-3 py-3">
+            <td class="px-2 py-2 font-semibold text-gray-600">${index + 1}</td>
+            <td class="px-2 py-2">
               <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
             </td>
-            <td class="px-3 py-3 text-gray-500">${sku}</td>
-            <td class="px-3 py-3 text-right font-semibold text-gray-700">${beginningInv}</td>
-            <td class="px-3 py-3 text-right font-semibold text-gray-700">${qtySold}</td>
-            <td class="px-3 py-3 text-right font-semibold text-gray-700">${endingInv}</td>
+            <td class="px-2 py-2 text-gray-500">${sku}</td>
+            <td class="px-2 py-2 text-right font-semibold text-gray-700">${beginningInv}</td>
+            <td class="px-2 py-2 text-right font-semibold text-gray-700">${qtySold}</td>
+            <td class="px-2 py-2 text-right font-semibold text-gray-700">${endingInv}</td>
           </tr>
         `;
       })

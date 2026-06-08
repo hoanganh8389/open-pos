@@ -14,65 +14,65 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
 $nonce = wp_create_nonce('tmd_pos_nonce');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6 bg-slate-50">
-    <div class="flex items-center justify-between mb-5">
-        <div>
-            <h1 class="text-xl font-bold pos-accent mb-1">Chính sách bán hàng</h1>
-            <p class="text-sm text-slate-500">Tổng hợp các chính sách KM đang hoạt động theo cửa hàng hiện tại.</p>
-        </div>
-        <button id="pos-policy-refresh" class="h-10 px-4 rounded-lg border border-slate-200 bg-white text-sm font-medium text-slate-700 hover:bg-slate-100">
+<div class="pos-page-shell">
+    <?php tgs_pos_render_page_topbar('Chính sách bán hàng'); ?>
+    <div class="flex items-center justify-between gap-3 mb-4">
+        <p class="pos-section-subtitle">Tổng hợp các chính sách KM đang hoạt động theo cửa hàng hiện tại.</p>
+        <button id="pos-policy-refresh" class="pos-btn pos-btn-secondary px-4 text-sm font-medium text-slate-700">
             Làm mới
         </button>
     </div>
 
-    <div class="flex flex-col md:flex-row gap-3 mb-4">
-        <div class="flex-1">
-            <div class="relative">
-                <input id="pos-policy-search" type="text" class="w-full h-11 rounded-lg border border-slate-200 bg-white px-4 pr-24 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-200" placeholder="Tìm theo tên chính sách, tên quà, tên sản phẩm, SKU...">
-                <div class="absolute inset-y-0 right-2 flex items-center gap-2">
-                    <button id="pos-policy-search-clear" type="button" class="h-8 px-3 rounded-md border border-slate-200 bg-slate-50 text-xs font-medium text-slate-600 hover:bg-slate-100">Xóa</button>
-                    <button id="pos-policy-search-btn" type="button" class="h-8 px-3 rounded-md bg-indigo-600 text-xs font-medium text-white hover:bg-indigo-700">Tìm</button>
+    <div class="pos-page-card mb-4">
+        <div class="flex flex-col md:flex-row gap-3">
+            <div class="flex-1">
+                <div class="relative">
+                    <input id="pos-policy-search" type="text" class="pos-filter-input mt-0 h-11 pr-24 bg-white" placeholder="Tìm theo tên chính sách, tên quà, tên sản phẩm, SKU...">
+                    <div class="absolute inset-y-0 right-2 flex items-center gap-2">
+                        <button id="pos-policy-search-clear" type="button" class="pos-btn pos-btn-sm pos-btn-secondary text-slate-600">Xóa</button>
+                        <button id="pos-policy-search-btn" type="button" class="pos-btn pos-btn-sm pos-btn-primary">Tìm</button>
+                    </div>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
-        <div class="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
+        <div class="pos-page-card py-4">
             <div class="text-xs text-slate-500 mb-1">Chưa áp dụng trực tiếp</div>
             <div id="pos-policy-count-not-direct" class="text-2xl font-bold text-amber-600">0</div>
         </div>
-        <div class="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
+        <div class="pos-page-card py-4">
             <div class="text-xs text-slate-500 mb-1">Áp dụng toàn hệ thống</div>
             <div id="pos-policy-count-global" class="text-2xl font-bold text-cyan-600">0</div>
         </div>
-        <div class="rounded-xl bg-white border border-slate-200 p-4 shadow-sm">
+        <div class="pos-page-card py-4">
             <div class="text-xs text-slate-500 mb-1">Áp dụng cho sản phẩm cụ thể</div>
             <div id="pos-policy-count-product" class="text-2xl font-bold text-indigo-600">0</div>
         </div>
     </div>
 
-    <div id="pos-policy-loading" class="hidden rounded-lg border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500 mb-4">
+    <div id="pos-policy-loading" class="hidden pos-page-card py-3 text-sm text-slate-500 mb-4">
         Đang tải danh sách chính sách...
     </div>
 
-    <div id="pos-policy-empty" class="hidden rounded-lg border border-dashed border-slate-300 bg-white px-4 py-10 text-center text-slate-400 text-sm">
+    <div id="pos-policy-empty" class="hidden pos-page-card border-dashed border-slate-300 py-10 text-center text-slate-400 text-sm">
         Không có chính sách phù hợp.
     </div>
 
     <div class="space-y-5" id="pos-policy-groups">
         <section>
-            <h2 class="text-sm font-semibold text-slate-700 mb-3">Chưa áp dụng trực tiếp với cửa hàng</h2>
+            <h2 class="pos-section-title text-base mb-3">Chưa áp dụng trực tiếp với cửa hàng</h2>
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3" id="pos-policy-group-not-direct"></div>
         </section>
 
         <section>
-            <h2 class="text-sm font-semibold text-slate-700 mb-3">Áp dụng cho toàn hệ thống</h2>
+            <h2 class="pos-section-title text-base mb-3">Áp dụng cho toàn hệ thống</h2>
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3" id="pos-policy-group-global"></div>
         </section>
 
         <section>
-            <h2 class="text-sm font-semibold text-slate-700 mb-3">Áp dụng cho sản phẩm cụ thể</h2>
+            <h2 class="pos-section-title text-base mb-3">Áp dụng cho sản phẩm cụ thể</h2>
             <div class="grid grid-cols-1 xl:grid-cols-2 gap-3" id="pos-policy-group-product-specific"></div>
         </section>
     </div>
@@ -110,11 +110,11 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
     <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-end gap-3 shrink-0">
         <div class="flex items-center gap-2 text-xs text-slate-600">
             <label class="shrink-0">Từ:</label>
-            <input id="pos-policy-orders-start" type="date" class="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200">
+            <input id="pos-policy-orders-start" type="date" class="pos-filter-input mt-0 h-8 px-2 py-0 text-xs bg-white">
             <label class="shrink-0">Đến:</label>
-            <input id="pos-policy-orders-end" type="date" class="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-200">
+            <input id="pos-policy-orders-end" type="date" class="pos-filter-input mt-0 h-8 px-2 py-0 text-xs bg-white">
         </div>
-        <button id="pos-policy-orders-filter-btn" class="h-8 px-3 rounded-md bg-indigo-600 text-xs font-medium text-white hover:bg-indigo-700">Lọc</button>
+        <button id="pos-policy-orders-filter-btn" class="pos-btn pos-btn-sm pos-btn-primary">Lọc</button>
     </div>
     <!-- Summary KPIs -->
     <div id="pos-policy-orders-summary" class="px-5 py-3 grid grid-cols-3 gap-2 border-b border-slate-100 shrink-0 bg-slate-50"></div>
@@ -202,13 +202,10 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
             body = '<div class="text-xs text-slate-600 mt-2">' + esc(item.sku_summary) + '</div>';
         }
 
-        var summaryText = item.sku_summary || item.rule_summary || 'Không có tóm tắt quy tắc';
-
         return '' +
-            '<article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm flex flex-col">' +
+            '<article class="pos-page-card flex flex-col">' +
                 code +
                 '<h3 class="text-sm font-semibold text-slate-900 mb-1">' + esc(item.title || ('Chinh sach #' + item.id)) + '</h3>' +
-                '<div class="text-xs text-slate-500 mb-2">' + esc(summaryText) + '</div>' +
                 '<div class="grid grid-cols-2 gap-2 text-xs text-slate-600">' +
                     '<div><span class="text-slate-400">Từ ngày:</span> <strong>' + esc(formatTs(item.start_date)) + '</strong></div>' +
                     '<div><span class="text-slate-400">Đến ngày:</span> <strong>' + esc(formatTs(item.end_date)) + '</strong></div>' +
@@ -222,7 +219,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
                         'data-policy-id="' + esc(String(item.id || '')) + '" ' +
                         'data-policy-code="' + esc(item.code || '') + '" ' +
                         'data-policy-title="' + esc(item.title || ('Chính sách #' + item.id)) + '" ' +
-                        'class="pos-policy-orders-btn h-8 px-3 rounded-md border border-indigo-200 bg-indigo-50 text-xs font-medium text-indigo-700 hover:bg-indigo-100">' +
+                        'class="pos-policy-orders-btn pos-btn pos-btn-sm pos-btn-primary">' +
                         'Xem đơn' +
                     '</button>' +
                 '</div>' +
@@ -233,7 +230,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         var container = document.getElementById(containerId);
         if (!container) return;
         if (!Array.isArray(items) || !items.length) {
-            container.innerHTML = '<div class="rounded-lg border border-dashed border-slate-300 px-3 py-4 text-xs text-slate-400">Không có dữ liệu.</div>';
+            container.innerHTML = '<div class="pos-page-card border-dashed border-slate-300 py-4 text-xs text-slate-400">Không có dữ liệu.</div>';
             return;
         }
         container.innerHTML = items.map(renderCard).join('');
@@ -435,7 +432,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
                 renderPolicyOrdersList(data.orders || []);
             })
             .catch(function (err) {
-                listEl.innerHTML = '<div class="px-5 py-6 text-center text-sm text-red-500">' + esc(err && err.message ? err.message : 'Có lỗi xảy ra') + '</div>';
+                listEl.innerHTML = '<div class="pos-page-card py-6 text-center text-sm text-red-500 mx-4 my-3">' + esc(err && err.message ? err.message : 'Có lỗi xảy ra') + '</div>';
             })
             .finally(function () {
                 loadingEl.classList.add('hidden');
@@ -450,7 +447,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
             { label: 'Quà đã tặng', value: Number(summary.total_gifts || 0).toLocaleString('vi-VN') + ' món', color: 'text-amber-600' },
         ];
         el.innerHTML = kpis.map(function (k) {
-            return '<div class="rounded-lg bg-white border border-slate-200 px-3 py-2">' +
+            return '<div class="pos-page-card py-2">' +
                 '<div class="text-xs text-slate-500 mb-0.5">' + esc(k.label) + '</div>' +
                 '<div class="text-sm font-bold ' + k.color + '">' + esc(k.value) + '</div>' +
             '</div>';
@@ -460,7 +457,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
     function renderPolicyOrdersList(orders) {
         var el = document.getElementById('pos-policy-orders-list');
         if (!orders || !orders.length) {
-            el.innerHTML = '<div class="px-5 py-10 text-center text-sm text-slate-400">Không có đơn hàng nào trong khoảng thời gian này.</div>';
+            el.innerHTML = '<div class="pos-page-card py-10 text-center text-sm text-slate-400 mx-4 my-3">Không có đơn hàng nào trong khoảng thời gian này.</div>';
             return;
         }
         var rows = orders.map(function (o) {
@@ -581,7 +578,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
                 bodyEl.innerHTML = renderOrderQV(detail);
             })
             .catch(function (err) {
-                bodyEl.innerHTML = '<div class="py-8 text-center text-sm text-red-500">' + esc(err && err.message ? err.message : 'Có lỗi xảy ra') + '</div>';
+                bodyEl.innerHTML = '<div class="pos-page-card py-8 text-center text-sm text-red-500">' + esc(err && err.message ? err.message : 'Có lỗi xảy ra') + '</div>';
             })
             .finally(function () {
                 loadingEl.classList.add('hidden');

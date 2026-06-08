@@ -15,49 +15,24 @@ tgs_pos_layout_header('POS Dashboard', 'dashboard');
 $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboard.js');
 ?>
 
-<div id="tgs-pos-dashboard-page" class="flex-1 overflow-y-auto p-6">
-    <div class="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between mb-6">
-        <div class="flex items-center gap-3">
-            <button id="mobile-menu-toggle"
-                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
-            <div>
-                <h1 class="text-2xl font-bold pos-accent mb-1">Thống kê bán hàng</h1>
-            </div>
-        </div>
-        <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
-    </div>
+<div id="tgs-pos-dashboard-page" class="pos-page-shell">
+    <?php tgs_pos_render_page_topbar('Thống kê bán hàng'); ?>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <label class="block">
-                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Từ ngày</span>
-                <input type="date" id="dashboard-start-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <label class="block">
-                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Đến ngày</span>
-                <input type="date" id="dashboard-end-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <button type="button" id="dashboard-apply-filter" class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100">
-                Lọc theo ngày
-            </button>
-            <button type="button" id="dashboard-reset-date" class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50">
-                Hôm nay
-            </button>
-        </div>
-        <div class="mt-3 flex items-center justify-between gap-3">
-            <p id="dashboard-range-label" class="text-sm text-gray-500">Đang hiển thị dữ liệu hôm nay.</p>
-            <div id="dashboard-loading" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">
-                <div class="spinner"></div>
-                <span>Đang tải dữ liệu...</span>
-            </div>
-        </div>
-    </div>
+    <?php
+    tgs_pos_render_date_filter_card([
+        'start_id' => 'dashboard-start-date',
+        'end_id' => 'dashboard-end-date',
+        'apply_id' => 'dashboard-apply-filter',
+        'reset_id' => 'dashboard-reset-date',
+        'extra_html' => '<div class="mt-3 flex items-center justify-between gap-3">'
+            . '<p id="dashboard-range-label" class="text-sm text-gray-500">Đang hiển thị dữ liệu hôm nay.</p>'
+            . '<div id="dashboard-loading" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">'
+            . '<div class="spinner"></div>'
+            . '<span>Đang tải dữ liệu...</span>'
+            . '</div>'
+            . '</div>',
+    ]);
+    ?>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
         <div class="dashboard-card">
@@ -81,41 +56,36 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
         <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
             <div>
-                <h2 class="text-lg font-semibold text-gray-800 mb-1">Thống kê sản phẩm</h2>
-                <p class="text-sm text-gray-500 mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
+                <h2 class="pos-section-title mb-1">Thống kê sản phẩm</h2>
+                <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
             </div>
             <button id="dashboard-export-products-btn" 
                 class="h-10 px-4 rounded-lg border border-amber-200 text-sm text-white font-medium bg-cyan-500 hover:bg-cyan-600 whitespace-nowrap">
                 📊 Xuất Excel
             </button>
         </div>
-        <div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">
-            <button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab is-active">Hàng bán</button>
-            <button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>
-        </div>
-        <div class="overflow-x-auto pos-table-scroll-frame">
-            <table class="min-w-full text-sm" id="dashboard-products-table">
-                <thead>
-                    <tr class="border-b border-gray-200 text-left text-xs uppercase tracking-wide text-gray-500">
-                        <th class="px-3 py-3">#</th>
-                        <th class="px-3 py-3">Sản phẩm</th>
-                        <th class="px-3 py-3">SKU</th>
-                        <th class="px-3 py-3 text-right">Tồn đầu</th>
-                        <th class="px-3 py-3 text-right">SL bán</th>
-                        <th class="px-3 py-3 text-right">Tồn cuối</th>
-                    </tr>
-                    <tr class="border-b border-gray-200 bg-white">
-                        <th class="px-3 py-2"><input type="text" data-col-filter="index" class="dashboard-column-filter" placeholder="Lọc #"></th>
-                        <th class="px-3 py-2"><input type="text" data-col-filter="name" class="dashboard-column-filter" placeholder="Lọc sản phẩm"></th>
-                        <th class="px-3 py-2"><input type="text" data-col-filter="sku" class="dashboard-column-filter" placeholder="Lọc SKU"></th>
-                        <th class="px-3 py-2"><input type="text" data-col-filter="beginning" class="dashboard-column-filter" placeholder="Lọc tồn đầu"></th>
-                        <th class="px-3 py-2"><input type="text" data-col-filter="sold" class="dashboard-column-filter" placeholder="Lọc SL bán"></th>
-                        <th class="px-3 py-2"><input type="text" data-col-filter="ending" class="dashboard-column-filter" placeholder="Lọc tồn cuối"></th>
-                    </tr>
-                </thead>
-                <tbody id="dashboard-all-products"></tbody>
-            </table>
-        </div>
+        <?php
+        tgs_pos_render_filter_table_card([
+            'card_class' => 'p-0 border-0 shadow-none bg-transparent',
+            'table_id' => 'dashboard-products-table',
+            'table_class' => 'pos-table min-w-full text-sm',
+            'filter_input_class' => 'dashboard-column-filter pos-column-filter',
+            'columns' => [
+                ['label' => '#', 'key' => 'index', 'placeholder' => 'Lọc #'],
+                ['label' => 'Sản phẩm', 'key' => 'name', 'placeholder' => 'Lọc sản phẩm'],
+                ['label' => 'SKU', 'key' => 'sku', 'placeholder' => 'Lọc SKU'],
+                ['label' => 'Tồn đầu', 'key' => 'beginning', 'placeholder' => 'Lọc tồn đầu', 'th_class' => 'pos-table-th-right'],
+                ['label' => 'SL bán', 'key' => 'sold', 'placeholder' => 'Lọc SL bán', 'th_class' => 'pos-table-th-right'],
+                ['label' => 'Tồn cuối', 'key' => 'ending', 'placeholder' => 'Lọc tồn cuối', 'th_class' => 'pos-table-th-right'],
+            ],
+            'tbody_id' => 'dashboard-all-products',
+            'render_empty_row' => false,
+            'before_table_html' => '<div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">'
+                . '<button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab is-active">Hàng bán</button>'
+                . '<button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>'
+                . '</div>',
+        ]);
+        ?>
     </section>
 
 </div>
@@ -202,18 +172,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <style>
-    .mobile-menu-overlay {
-        display: none;
-        position: fixed;
-        inset: 0;
-        background: rgba(0, 0, 0, 0.5);
-        z-index: 40;
-    }
-
-    .mobile-menu-overlay.active {
-        display: block;
-    }
-
     .dashboard-products-tab {
         border: 1px solid transparent;
         background: transparent;
@@ -268,43 +226,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         margin-top: auto;
         font-size: 0.75rem;
         color: #64748b;
-    }
-
-    .dashboard-column-filter {
-        width: 100%;
-        border: 1px solid #e5e7eb;
-        border-radius: 8px;
-        padding: 7px 9px;
-        font-size: 13px;
-        font-weight: 500;
-        color: #4b5563;
-        background: #f9fafb;
-        outline: none;
-    }
-
-    .dashboard-column-filter:focus {
-        border-color: var(--pos-accent);
-        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 20%, transparent);
-        background: #fff;
-    }
-
-    .pos-table-scroll-frame {
-        max-height: min(62vh, 700px);
-        overflow: auto;
-    }
-
-    #dashboard-products-table thead tr:first-child th {
-        position: sticky;
-        top: 0;
-        z-index: 30;
-        background: #fff;
-    }
-
-    #dashboard-products-table thead tr:nth-child(2) th {
-        position: sticky;
-        top: 44px;
-        z-index: 29;
-        background: #fff;
     }
 
     .dashboard-hourly-floating-btn {
@@ -386,31 +307,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         }
     }
 
-    @media (max-width: 1024px) {
-        .sidebar-panel {
-            position: fixed !important;
-            left: 0;
-            top: 0;
-            height: 100vh;
-            transform: translateX(-100%);
-            transition: transform 0.3s ease;
-            z-index: 50;
-        }
-
-        .sidebar-panel.open {
-            transform: translateX(0);
-        }
-
-        #mobile-menu-toggle {
-            display: flex !important;
-        }
-    }
-
-    @media (min-width: 1025px) {
-        #mobile-menu-toggle {
-            display: none !important;
-        }
-    }
 </style>
 
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
