@@ -287,7 +287,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         emptyEl.classList.add('hidden');
 
         var body = new FormData();
-        body.append('action', 'tgs_pos_get_selling_policies');
+        body.append('action', 'tgs_pos_get_policy_stats');
         body.append('nonce', nonce);
 
         fetch(ajaxUrl, {

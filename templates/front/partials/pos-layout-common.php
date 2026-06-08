@@ -30,6 +30,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js'); ?>" defer></script>
             <?php tgs_pos_render_theme_accent_bootstrap(); ?>
             <style>
                 .pos-accent {

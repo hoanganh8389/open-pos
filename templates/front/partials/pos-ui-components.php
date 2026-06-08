@@ -233,6 +233,13 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
                 background: #fff;
             }
 
+            .pos-table-tools {
+                display: flex;
+                justify-content: flex-end;
+                gap: 0.5rem;
+                flex-wrap: wrap;
+            }
+
             .spinner {
                 width: 20px;
                 height: 20px;
@@ -297,7 +304,7 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
 }
 
 if (!function_exists('tgs_pos_render_page_topbar')) {
-    function tgs_pos_render_page_topbar($title)
+    function tgs_pos_render_page_topbar($title, $actions_html = '')
     {
 ?>
         <div class="pos-page-topbar">
@@ -311,7 +318,12 @@ if (!function_exists('tgs_pos_render_page_topbar')) {
                 </button>
                 <h1 class="pos-page-title"><?php echo esc_html($title); ?></h1>
             </div>
-            <a href="<?php echo esc_url(home_url('pos')); ?>" class="pos-back-link">← Quay về POS</a>
+            <div class="pos-page-topbar-actions flex items-center gap-2">
+                <?php if ($actions_html !== ''): ?>
+                    <?php echo $actions_html; ?>
+                <?php endif; ?>
+                <a href="<?php echo esc_url(home_url('pos')); ?>" class="pos-back-link">← Quay về POS</a>
+            </div>
         </div>
 <?php
     }
@@ -364,8 +376,10 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
         $header_row_class = isset($config['header_row_class']) ? $config['header_row_class'] : 'pos-table-head-row';
         $filter_row_class = isset($config['filter_row_class']) ? $config['filter_row_class'] : 'pos-table-filter-row';
         $columns = isset($config['columns']) && is_array($config['columns']) ? $config['columns'] : [];
+        $render_filter_row = isset($config['render_filter_row']) ? (bool) $config['render_filter_row'] : true;
         $filter_input_class = isset($config['filter_input_class']) ? $config['filter_input_class'] : 'pos-column-filter';
         $tbody_id = isset($config['tbody_id']) ? $config['tbody_id'] : '';
+        $tbody_html = isset($config['tbody_html']) ? $config['tbody_html'] : '';
         $render_empty_row = isset($config['render_empty_row']) ? (bool) $config['render_empty_row'] : true;
         $empty_row_id = isset($config['empty_row_id']) ? $config['empty_row_id'] : '';
         $empty_colspan = isset($config['empty_colspan']) ? intval($config['empty_colspan']) : count($columns);
@@ -374,10 +388,27 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
         $before_table_html = isset($config['before_table_html']) ? $config['before_table_html'] : '';
         $after_table_html = isset($config['after_table_html']) ? $config['after_table_html'] : '';
         $colgroup_html = isset($config['colgroup_html']) ? $config['colgroup_html'] : '';
+        $excel_tools = isset($config['excel_tools']) ? (bool) $config['excel_tools'] : true;
+        $excel_export = isset($config['excel_export']) ? (bool) $config['excel_export'] : true;
+        $excel_filename = isset($config['excel_filename']) ? $config['excel_filename'] : 'pos-table-export';
+
+        if ($table_id === '') {
+            $excel_tools = false;
+        }
 ?>
         <div class="<?php echo esc_attr($card_class); ?>">
             <?php if ($before_table_html !== ''): ?>
                 <?php echo $before_table_html; ?>
+            <?php endif; ?>
+
+            <?php if ($excel_tools && $excel_export): ?>
+                <div class="pos-table-tools"
+                    data-pos-excel-tools="1"
+                    data-pos-excel-origin="component"
+                    data-table-id="<?php echo esc_attr($table_id); ?>"
+                    data-export-filename="<?php echo esc_attr($excel_filename); ?>">
+                    <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                </div>
             <?php endif; ?>
 
             <div class="<?php echo esc_attr($table_wrap_class); ?>">
@@ -395,26 +426,30 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
                                 <th class="<?php echo esc_attr($th_class); ?>"><?php echo esc_html($label); ?></th>
                             <?php endforeach; ?>
                         </tr>
-                        <tr class="<?php echo esc_attr($filter_row_class); ?>">
-                            <?php foreach ($columns as $column): ?>
-                                <?php
-                                $th_class = isset($column['th_class']) ? $column['th_class'] : 'pos-table-th';
-                                $key = isset($column['key']) ? $column['key'] : '';
-                                $placeholder = isset($column['placeholder']) ? $column['placeholder'] : '';
-                                $filter_id = isset($column['filter_id']) ? $column['filter_id'] : '';
-                                ?>
-                                <th class="<?php echo esc_attr($th_class); ?>">
-                                    <input type="text"
-                                    <?php echo $filter_id !== '' ? 'id="' . esc_attr($filter_id) . '"' : ''; ?>
-                                        <?php echo $key !== '' ? 'data-col-filter="' . esc_attr($key) . '"' : ''; ?>
-                                        class="<?php echo esc_attr($filter_input_class); ?>"
-                                        placeholder="<?php echo esc_attr($placeholder); ?>">
-                                </th>
-                            <?php endforeach; ?>
-                        </tr>
+                        <?php if ($render_filter_row): ?>
+                            <tr class="<?php echo esc_attr($filter_row_class); ?>">
+                                <?php foreach ($columns as $column): ?>
+                                    <?php
+                                    $th_class = isset($column['th_class']) ? $column['th_class'] : 'pos-table-th';
+                                    $key = isset($column['key']) ? $column['key'] : '';
+                                    $placeholder = isset($column['placeholder']) ? $column['placeholder'] : '';
+                                    $filter_id = isset($column['filter_id']) ? $column['filter_id'] : '';
+                                    ?>
+                                    <th class="<?php echo esc_attr($th_class); ?>">
+                                        <input type="text"
+                                        <?php echo $filter_id !== '' ? 'id="' . esc_attr($filter_id) . '"' : ''; ?>
+                                            <?php echo $key !== '' ? 'data-col-filter="' . esc_attr($key) . '"' : ''; ?>
+                                            class="<?php echo esc_attr($filter_input_class); ?>"
+                                            placeholder="<?php echo esc_attr($placeholder); ?>">
+                                    </th>
+                                <?php endforeach; ?>
+                            </tr>
+                        <?php endif; ?>
                     </thead>
                     <tbody <?php echo $tbody_id !== '' ? 'id="' . esc_attr($tbody_id) . '"' : ''; ?>>
-                        <?php if ($render_empty_row): ?>
+                        <?php if ($tbody_html !== ''): ?>
+                            <?php echo $tbody_html; ?>
+                        <?php elseif ($render_empty_row): ?>
                             <tr <?php echo $empty_row_id !== '' ? 'id="' . esc_attr($empty_row_id) . '"' : ''; ?>>
                                 <td colspan="<?php echo esc_attr(max(1, $empty_colspan)); ?>" class="<?php echo esc_attr($empty_td_class); ?>"><?php echo esc_html($empty_text); ?></td>
                             </tr>

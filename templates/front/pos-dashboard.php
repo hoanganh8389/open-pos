@@ -59,10 +59,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <h2 class="pos-section-title mb-1">Thống kê sản phẩm</h2>
                 <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
             </div>
-            <button id="dashboard-export-products-btn" 
-                class="h-10 px-4 rounded-lg border border-amber-200 text-sm text-white font-medium bg-cyan-500 hover:bg-cyan-600 whitespace-nowrap">
-                📊 Xuất Excel
-            </button>
         </div>
         <?php
         tgs_pos_render_filter_table_card([
@@ -115,56 +111,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 Chưa có đơn hàng trong khoảng thời gian đã chọn.
             </div>
             <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
-        </div>
-    </div>
-</div>
-
-<!-- Excel Export Modal -->
-<div id="dashboard-export-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
-    <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeDashboardExportModal()"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-md">
-        <div class="p-6 border-b border-gray-200">
-            <h3 class="text-lg font-semibold text-gray-900 mb-1">Chọn cột để xuất Excel</h3>
-            <p class="text-sm text-gray-500 mb-0">Chọn các cột bạn muốn xuất vào file Excel</p>
-        </div>
-
-        <div class="p-6 space-y-3 max-h-80 overflow-y-auto">
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="export-col-stt" class="dashboard-export-checkbox" checked data-col="stt">
-                <span class="text-sm text-gray-700"># (STT)</span>
-            </label>
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="export-col-product" class="dashboard-export-checkbox" checked data-col="product_name">
-                <span class="text-sm text-gray-700">Sản phẩm</span>
-            </label>
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="export-col-sku" class="dashboard-export-checkbox" checked data-col="product_sku">
-                <span class="text-sm text-gray-700">SKU</span>
-            </label>
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="export-col-beginning" class="dashboard-export-checkbox" checked data-col="beginning_inventory">
-                <span class="text-sm text-gray-700">Tồn đầu</span>
-            </label>
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="export-col-qty" class="dashboard-export-checkbox" checked data-col="qty_sold">
-                <span class="text-sm text-gray-700">SL bán</span>
-            </label>
-            <label class="flex items-center gap-3 cursor-pointer">
-                <input type="checkbox" id="export-col-ending" class="dashboard-export-checkbox" checked data-col="ending_inventory">
-                <span class="text-sm text-gray-700">Tồn cuối</span>
-            </label>
-
-        </div>
-
-        <div class="p-6 bg-gray-50 border-t border-gray-200 flex gap-3">
-            <button onclick="closeDashboardExportModal()"
-                class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
-                Hủy
-            </button>
-            <button onclick="exportDashboardProductsToExcel()"
-                class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600">
-                Xuất Excel
-            </button>
         </div>
     </div>
 </div>

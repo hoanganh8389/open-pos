@@ -42,9 +42,6 @@
     allProducts: document.getElementById("dashboard-all-products"),
     columnFilters: Array.from(document.querySelectorAll(".dashboard-column-filter")),
     productsTabs: Array.from(document.querySelectorAll(".dashboard-products-tab")),
-    exportProductsBtn: document.getElementById("dashboard-export-products-btn"),
-    exportModal: document.getElementById("dashboard-export-modal"),
-    exportCheckboxes: Array.from(document.querySelectorAll(".dashboard-export-checkbox")),
   };
 
   bindEvents();
@@ -123,9 +120,6 @@
       el.addEventListener("click", closeHourlyModal);
     });
 
-    if (elements.exportProductsBtn) {
-      elements.exportProductsBtn.addEventListener("click", openDashboardExportModal);
-    }
   }
 
   async function loadDashboard() {
@@ -407,115 +401,5 @@
     };
   }
 
-  function getActiveProductsForExport() {
-    return state.productsTab === "gift"
-      ? dashboardProductsData.gift
-      : dashboardProductsData.sold;
-  }
 
-  function openDashboardExportModal() {
-    if (elements.exportModal) {
-      elements.exportModal.classList.remove("hidden");
-      elements.exportModal.classList.add("flex");
-    }
-  }
-
-  function closeDashboardExportModal() {
-    if (elements.exportModal) {
-      elements.exportModal.classList.add("hidden");
-      elements.exportModal.classList.remove("flex");
-    }
-  }
-
-  function exportDashboardProductsToExcel() {
-    const selectedColumns = [];
-    const columnLabels = {
-      "stt": "#",
-      "product_name": "Sản phẩm",
-      "product_sku": "SKU",
-      "beginning_inventory": "Tồn đầu",
-      "qty_sold": "SL bán",
-      "ending_inventory": "Tồn cuối",
-    };
-
-    // Get selected columns
-    elements.exportCheckboxes.forEach((checkbox) => {
-      if (checkbox.checked) {
-        selectedColumns.push(checkbox.dataset.col);
-      }
-    });
-
-    if (selectedColumns.length === 0) {
-      alert("Vui lòng chọn ít nhất một cột để xuất");
-      return;
-    }
-
-    // Prepare CSV data
-    const headers = selectedColumns.map((col) => columnLabels[col] || col);
-    const rows = [headers];
-    const exportItems = getActiveProductsForExport();
-
-    exportItems.forEach((item, index) => {
-      const row = [];
-      selectedColumns.forEach((col) => {
-        if (col === "stt") {
-          row.push(index + 1);
-        } else if (col === "product_name") {
-          row.push(item.product_name || "");
-        } else if (col === "product_sku") {
-          row.push(item.product_sku || "");
-        } else if (col === "beginning_inventory") {
-          row.push(item.beginning_inventory || 0);
-        } else if (col === "qty_sold") {
-          row.push(item.qty_sold || 0);
-        } else if (col === "ending_inventory") {
-          row.push(item.ending_inventory || 0);
-        }
-      });
-      rows.push(row);
-    });
-
-    // Convert to CSV
-    const csv = rows
-      .map((row) =>
-        row
-          .map((cell) => {
-            const cellStr = String(cell || "");
-            if (cellStr.includes(",") || cellStr.includes('"') || cellStr.includes("\n")) {
-              return `"${cellStr.replace(/"/g, '""')}"`;
-            }
-            return cellStr;
-          })
-          .join(","),
-      )
-      .join("\n");
-
-    // Add UTF-8 BOM for proper Vietnamese character handling in Excel
-    const bom = "\uFEFF";
-    const csvWithBom = bom + csv;
-
-    // Create download link
-    const blob = new Blob([csvWithBom], { type: "text/csv;charset=utf-8;" });
-    const link = document.createElement("a");
-    const url = URL.createObjectURL(blob);
-
-    const now = new Date();
-    const dateStr = `${String(now.getDate()).padStart(2, "0")}-${String(now.getMonth() + 1).padStart(2, "0")}-${now.getFullYear()}`;
-    const filePrefix = state.productsTab === "gift" ? "hang-tang" : "san-pham-da-ban";
-    link.setAttribute("href", url);
-    link.setAttribute("download", `${filePrefix}-${dateStr}.csv`);
-    link.style.visibility = "hidden";
-
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-
-    // Close modal
-    closeDashboardExportModal();
-  }
-
-  // Make functions available globally for HTML onclick handlers
-  window.openDashboardExportModal = openDashboardExportModal;
-  window.closeDashboardExportModal = closeDashboardExportModal;
-  window.exportDashboardProductsToExcel = exportDashboardProductsToExcel;
 })();
