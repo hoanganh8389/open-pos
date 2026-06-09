@@ -4076,6 +4076,10 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Invalid order ID']);
         }
 
+        if (!function_exists('wc_get_order') || !class_exists('TTCKPayment')) {
+            wp_send_json_error(['message' => 'WooCommerce hoặc cổng TTCK chưa sẵn sàng']);
+        }
+
         $order = wc_get_order($wc_order_id);
 
         if (!$order) {

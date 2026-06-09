@@ -18,12 +18,25 @@
 defined('ABSPATH') || exit;
 global $wpdb;
 
-define('TMDPOS_PLUGIN_PATH', plugin_dir_path(__FILE__));
-define('TMDPOS_PLUGIN_URL', plugin_dir_url(__FILE__));
-define('TMDPOS_IMAGE_PATH', TMDPOS_PLUGIN_URL . 'assets/images/');
-define('TMDPOS_PLUGIN_VERSION', '1.2.0');
+if (!defined('TMDPOS_PLUGIN_PATH')) {
+    define('TMDPOS_PLUGIN_PATH', plugin_dir_path(__FILE__));
+}
 
-define('TMDPOS_POS_TABLE', $wpdb->prefix . 'tmd_pos');
+if (!defined('TMDPOS_PLUGIN_URL')) {
+    define('TMDPOS_PLUGIN_URL', plugin_dir_url(__FILE__));
+}
+
+if (!defined('TMDPOS_IMAGE_PATH')) {
+    define('TMDPOS_IMAGE_PATH', TMDPOS_PLUGIN_URL . 'assets/images/');
+}
+
+if (!defined('TMDPOS_PLUGIN_VERSION')) {
+    define('TMDPOS_PLUGIN_VERSION', '1.2.0');
+}
+
+if (!defined('TMDPOS_POS_TABLE')) {
+    define('TMDPOS_POS_TABLE', $wpdb->prefix . 'tmd_pos');
+}
 
 if (!function_exists('tmdpos_run_installers')) {
     /**
@@ -47,4 +60,6 @@ register_activation_hook(__FILE__, 'tmdpos_run_installers');
 
 // Load POS plugin (không cần WooCommerce nữa)
 include_once TMDPOS_PLUGIN_PATH . 'include/class-tmdpos-init.php';
-new Tmdpos_Init;
+if (class_exists('Tmdpos_Init') && empty($GLOBALS['tmdpos_init_instance'])) {
+    $GLOBALS['tmdpos_init_instance'] = new Tmdpos_Init();
+}

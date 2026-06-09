@@ -71,7 +71,7 @@ if (!class_exists('Tmdpos_Init')) {
                 function ( $enabled, $order ) {
                     // WooCommerce phiên bản mới truyền $order trực tiếp (tham số 2)
                     // thay vì $email_object như phiên bản cũ
-                    if ( $order instanceof WC_Abstract_Order ) {
+                    if ( class_exists('WC_Abstract_Order') && $order instanceof WC_Abstract_Order ) {
                         $created_via = method_exists( $order, 'get_created_via' ) ? $order->get_created_via() : '';
                         if ( $created_via === 'tgs_pos' || $order->get_meta( '_pos_order' ) === 'yes' ) {
                             return false; // Tắt email "New Order" cho đơn tạo từ POS
