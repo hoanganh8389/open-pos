@@ -21,7 +21,7 @@
 - Input:
   - order_id
 - Output:
-  - item_id, local_product_name_id, sold_qty, returned_qty, remaining_qty
+  - item_id, global_product_name_id, product_sku, sold_qty, returned_qty, remaining_qty
   - list_product_lots hợp lệ cho tracking
 - Validation:
   - Đơn tồn tại, đúng quyền truy cập, không bị xóa.
@@ -132,7 +132,7 @@
 ## 6. Danh sách phụ thuộc
 - tgs_shop_management: constant ledger type, stock mutation, transaction control.
 - tgs_pos: UI + AJAX + validation.
-- Dữ liệu chuẩn từ local_ledger, local_ledger_item, local_ledger_meta, global_product_lots, local_product_name.
+- Dữ liệu chuẩn từ local_ledger, local_ledger_item, local_ledger_meta, global_product_lots, global product API/source.
 
 ## 7. Checklist giao việc nhanh
 - [ ] Chốt constant ledger type trong plugin kho.

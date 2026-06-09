@@ -18,6 +18,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+if (!class_exists('TGS_POS_Global_Products')) {
+    $tgs_pos_global_products_file = dirname(__DIR__) . '/class-tgs-pos-global-products.php';
+    if (file_exists($tgs_pos_global_products_file)) {
+        require_once $tgs_pos_global_products_file;
+    }
+}
+
 class TGS_POS_Ajax_Return
 {
     /**
@@ -338,7 +345,6 @@ class TGS_POS_Ajax_Return
         global $wpdb;
         $ledger_tbl    = $wpdb->prefix . 'local_ledger';
         $item_tbl      = $wpdb->prefix . 'local_ledger_item';
-        $product_tbl   = $wpdb->prefix . 'local_product_name';
         $person_tbl    = $wpdb->prefix . 'local_ledger_person';
 
         $header = $wpdb->get_row($wpdb->prepare(
@@ -374,9 +380,8 @@ class TGS_POS_Ajax_Return
 
         // Items
         $item_rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT li.*, pn.local_product_name, pn.local_product_sku
+            "SELECT li.*
                FROM {$item_tbl} li
-               LEFT JOIN {$product_tbl} pn ON li.local_product_name_id = pn.local_product_name_id
               WHERE li.local_ledger_id = %d
                 AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
               ORDER BY li.local_ledger_item_id ASC",
@@ -385,10 +390,31 @@ class TGS_POS_Ajax_Return
 
         $items = [];
         foreach ($item_rows as $it) {
+            $product = null;
+            $sku = trim((string) ($it->local_product_sku ?? ''));
+            if (class_exists('TGS_POS_Global_Products')) {
+                if ($sku !== '') {
+                    $product = TGS_POS_Global_Products::get_product($sku, 'sku', get_current_blog_id());
+                }
+                if (!$product) {
+                    $product_id = intval($it->global_product_name_id ?? $it->local_product_name_id ?? 0);
+                    if ($product_id > 0) {
+                        $product = TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id());
+                    }
+                }
+            }
+
+            $product_name = is_array($product)
+                ? trim((string) ($product['global_product_name'] ?? ''))
+                : '';
+            $product_sku = is_array($product)
+                ? trim((string) ($product['global_product_sku'] ?? $sku))
+                : $sku;
+
             $items[] = [
                 'item_id'     => intval($it->local_ledger_item_id),
-                'product_name' => (string) ($it->local_product_name ?: 'Sản phẩm'),
-                'product_sku'  => (string) ($it->local_product_sku ?: ''),
+                'product_name' => $product_name !== '' ? $product_name : 'Sản phẩm',
+                'product_sku'  => $product_sku,
                 'quantity'    => floatval($it->quantity),
                 'price'       => floatval($it->price),
                 'is_tracking' => intval($it->is_tracking ?? 1),

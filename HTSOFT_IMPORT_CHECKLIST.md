@@ -110,7 +110,7 @@ Sau đó map sang sản phẩm nội bộ, fill giỏ hàng, tính giá chính x
 
 - [x] D1. `tgs_pos_htsoft_map_skus` (POST):
   - Input: `skus[]` = mảng mã HTSoft
-  - Logic: query `wp_local_product_name` tìm theo `local_product_sku` LIKE hoặc chính xác
+  - Logic: gọi global product API/source, map theo `global_product_sku` chính xác hoặc fuzzy
   - Output: mảng `{ htsoft_sku, mapped_sku, product_id, product_name, is_tracking, found, note }`
 - [x] D2. Mở rộng `tgs_pos_save_order` để xử lý flag `is_htsoft_import`:
   - Khi flag=1: bỏ qua logic promotions

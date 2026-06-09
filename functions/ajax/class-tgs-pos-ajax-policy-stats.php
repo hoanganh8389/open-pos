@@ -3,6 +3,13 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+if (!class_exists('TGS_POS_Global_Products')) {
+    $tgs_pos_global_products_file = dirname(__DIR__) . '/class-tgs-pos-global-products.php';
+    if (file_exists($tgs_pos_global_products_file)) {
+        require_once $tgs_pos_global_products_file;
+    }
+}
+
 if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
     final class TGS_POS_Ajax_Policy_Stats
     {
@@ -30,7 +37,6 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             $date_range = self::get_date_range_from_request($timezone);
 
             $ledger_table = $wpdb->prefix . 'local_ledger';
-            $product_table = $wpdb->prefix . 'local_product_name';
 
             if (!$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ledger_table))) {
                 wp_send_json_success([
@@ -48,7 +54,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 return;
             }
 
-            $stats = self::build_policy_stats($ledger_table, $product_table, [$policy_id], $date_range['start'], $date_range['end']);
+            $stats = self::build_policy_stats($ledger_table, [$policy_id], $date_range['start'], $date_range['end']);
             $row = $stats[$policy_id] ?? self::empty_policy_stats();
 
             wp_send_json_success([
@@ -81,7 +87,6 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
             $policy_table = $wpdb->prefix . 'global_selling_policy';
             $ledger_table = $wpdb->prefix . 'local_ledger';
-            $product_table = $wpdb->prefix . 'local_product_name';
 
             $policy_exists = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $policy_table));
             $ledger_exists = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ledger_table));
@@ -160,7 +165,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 ]);
             }
 
-            $stats = self::build_policy_stats($ledger_table, $product_table, $policy_ids, $date_range['start'], $date_range['end']);
+            $stats = self::build_policy_stats($ledger_table, $policy_ids, $date_range['start'], $date_range['end']);
 
             $rows = [];
             $summary = [
@@ -230,7 +235,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             ]);
         }
 
-        private static function build_policy_stats($ledger_table, $product_table, array $policy_ids, $start, $end)
+        private static function build_policy_stats($ledger_table, array $policy_ids, $start, $end)
         {
             global $wpdb;
 
@@ -294,7 +299,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
                     $gift_items = self::extract_gift_items($calc);
                     foreach ($gift_items as $gift_item) {
-                        $gift_meta = self::normalize_gift_item($gift_item, $product_table, $product_cache);
+                        $gift_meta = self::normalize_gift_item($gift_item, $product_cache);
                         if (empty($gift_meta['qty']) && empty($gift_meta['value'])) {
                             continue;
                         }
@@ -548,10 +553,8 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             return $items;
         }
 
-        private static function normalize_gift_item(array $gift_item, $product_table, array &$product_cache)
+        private static function normalize_gift_item(array $gift_item, array &$product_cache)
         {
-            global $wpdb;
-
             $gift_id = intval($gift_item['id'] ?? 0);
             $gift_sku = trim((string) ($gift_item['sku'] ?? ''));
             $gift_name = trim((string) ($gift_item['name'] ?? ''));
@@ -590,31 +593,26 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 ];
             }
 
-            $row = null;
-            if ($gift_id > 0) {
-                $row = $wpdb->get_row($wpdb->prepare(
-                    "SELECT local_product_name_id, local_product_name, local_product_sku, COALESCE(local_product_price_after_tax, local_product_price, 0) AS product_price
-                     FROM {$product_table}
-                     WHERE is_deleted = 0 AND local_product_name_id = %d
-                     LIMIT 1",
-                    $gift_id
-                ), ARRAY_A);
-            } elseif ($gift_sku !== '') {
-                $row = $wpdb->get_row($wpdb->prepare(
-                    "SELECT local_product_name_id, local_product_name, local_product_sku, COALESCE(local_product_price_after_tax, local_product_price, 0) AS product_price
-                     FROM {$product_table}
-                     WHERE is_deleted = 0 AND local_product_sku = %s
-                     LIMIT 1",
-                    $gift_sku
-                ), ARRAY_A);
+            $product = null;
+            if (class_exists('TGS_POS_Global_Products')) {
+                if ($gift_sku !== '') {
+                    $product = TGS_POS_Global_Products::get_product($gift_sku, 'sku', get_current_blog_id());
+                }
+                if (!$product && $gift_id > 0) {
+                    $product = TGS_POS_Global_Products::get_product($gift_id, 'id', get_current_blog_id());
+                }
             }
 
-            if (is_array($row) && !empty($row)) {
+            if (is_array($product) && !empty($product)) {
+                $price_after_tax = floatval($product['global_product_price_after_tax'] ?? 0);
+                $price = $price_after_tax > 0
+                    ? $price_after_tax
+                    : floatval($product['global_product_price'] ?? 0);
                 $resolved = [
-                    'id' => intval($row['local_product_name_id'] ?? 0),
-                    'sku' => trim((string) ($row['local_product_sku'] ?? $gift_sku)),
-                    'name' => trim((string) ($row['local_product_name'] ?? $gift_name)),
-                    'price' => floatval($row['product_price'] ?? 0),
+                    'id' => intval($product['global_product_name_id'] ?? $gift_id),
+                    'sku' => trim((string) ($product['global_product_sku'] ?? $gift_sku)),
+                    'name' => trim((string) ($product['global_product_name'] ?? $gift_name)),
+                    'price' => $price,
                 ];
                 if ($resolved['id'] > 0) {
                     $product_cache['id'][$resolved['id']] = $resolved;

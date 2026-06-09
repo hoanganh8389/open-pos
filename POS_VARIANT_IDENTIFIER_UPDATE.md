@@ -15,10 +15,11 @@ Muc tieu cua dot nay:
 
 POS phai coi cac bang sau la nguon truth:
 
-1. `wp_global_product_lots`
-2. `wp_global_lot_variant_map`
-3. `wp_global_product_variants`
-4. `wp_{blog_id}_local_product_name`
+1. Global product API/source tu `tgs_shop_management`
+2. `wp_global_product_name`
+3. `wp_global_product_lots`
+4. `wp_global_lot_variant_map`
+5. `wp_global_product_variants`
 
 Khong duoc tiep tuc dua vao `wp_global_identify_blocks` cho luong moi, vi bang nay da bi xoa trong migration ngay 20/03/2026.
 
@@ -76,7 +77,7 @@ Cot quan trong:
    - `1`: duoc ban
    - `0`: da ban
    - `100`: ma trong chua dinh danh
-4. Join sang san pham theo SKU la uu tien, fallback theo `local_product_name_id`.
+4. Lay san pham qua global product source theo SKU la uu tien, fallback theo `global_product_name_id`.
 5. Join sang `wp_global_lot_variant_map` + `wp_global_product_variants` de lay `variant_info`.
 6. Tra ve cho frontend:
    - thong tin san pham
@@ -87,7 +88,7 @@ Cot quan trong:
 
 ### 2. Tim san pham bang ten/SKU
 
-1. Search san pham trong `wp_{blog_id}_local_product_name`.
+1. Search san pham qua global product API/source, kem `blog_id` va `with_stock=1`.
 2. Neu san pham co tracking thi lay danh sach combo bien the theo SKU.
 3. Neu chi co 1 combo active thi vao thang danh sach ma.
 4. Neu co nhieu combo active thi nhan vien chon combo truoc.
