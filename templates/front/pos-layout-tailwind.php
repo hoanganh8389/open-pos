@@ -3784,7 +3784,7 @@ if (
 
                                 <!-- Tax breakdown -->
                                 <template x-if="(viettelItemReview._preview?.taxBreakdowns || []).length > 0">
-                                    <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
+                                    <div style="display:flex;flex-direction:column;flex-wrap:wrap;gap:4px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
                                         <template x-for="bd in viettelItemReview._preview.taxBreakdowns" :key="bd.taxPct">
                                             <div>
                                                 Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct"></span>%: <strong x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
@@ -3794,7 +3794,7 @@ if (
                                     </div>
                                 </template>
                                 <template x-if="!(viettelItemReview._preview?.taxBreakdowns || []).length">
-                                    <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
+                                    <div style="display:flex;flex-direction:column;flex-wrap:wrap;gap:4px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
                                         <div>Tổng tiền hàng: <strong x-text="window.tgsFmtNum(viettelItemReview._preview?.sumWithout || 0)"></strong></div>
                                         <div>Tiền thuế: <strong x-text="window.tgsFmtNum(viettelItemReview._preview?.sumTax || 0)"></strong></div>
                                     </div>

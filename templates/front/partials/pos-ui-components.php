@@ -349,11 +349,11 @@ if (!function_exists('tgs_pos_render_date_filter_card')) {
             <div class="pos-filter-grid">
                 <label class="pos-filter-label">
                     <span class="pos-filter-label-text">Từ ngày</span>
-                    <input type="date" id="<?php echo esc_attr($start_id); ?>" class="pos-filter-input">
+                    <input type="date" id="<?php echo esc_attr($start_id); ?>" class="pos-filter-input" data-date-locale="vi" lang="vi">
                 </label>
                 <label class="pos-filter-label">
                     <span class="pos-filter-label-text">Đến ngày</span>
-                    <input type="date" id="<?php echo esc_attr($end_id); ?>" class="pos-filter-input">
+                    <input type="date" id="<?php echo esc_attr($end_id); ?>" class="pos-filter-input" data-date-locale="vi" lang="vi">
                 </label>
                 <button type="button" id="<?php echo esc_attr($apply_id); ?>" class="pos-btn pos-btn-primary">
                     <?php echo esc_html($apply_text); ?>
