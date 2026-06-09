@@ -836,7 +836,8 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
     var sw = 0, st = 0, swt = 0, breakdownMap = {};
     var lines = sorted.map(function(it, idx) {
         var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = parseFloat(it.tax_percent) || 8;
-        var lw = Math.round(qty * up), ta = Math.round(lw * tp / 100), lwt = lw + ta;
+        function tn(x) { return Math.round(x / 10) * 10; } // tròn chục
+        var lw = tn(qty * up), ta = tn(lw * tp / 100), lwt = lw + ta;
         sw += lw; st += ta; swt += lwt;
         var bk = String(tp);
         if (!breakdownMap[bk]) { breakdownMap[bk] = { taxPct: tp, taxableAmount: 0, taxAmount: 0 }; }
