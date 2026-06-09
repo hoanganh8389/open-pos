@@ -1840,7 +1840,7 @@ if (
                                 <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                             </div>
                             <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
-                                <span class="text-orange-500">VAT 8%</span>
+                                <span class="text-orange-500">VAT</span>
                                 <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
                             </div>
                             <!-- Discount -->
@@ -2730,7 +2730,7 @@ if (
                         <span class="font-medium" x-text="formatPrice(getSubtotalBeforeTax())"></span>
                     </div>
                     <div class="flex justify-between text-sm" x-show="getTotalTax() > 0">
-                        <span class="text-orange-500">VAT 8%</span>
+                        <span class="text-orange-500">VAT</span>
                         <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
                     </div>
                     <!-- Discount -->
@@ -3262,10 +3262,11 @@ if (
             <!-- Ô nhập -->
             <div class="mb-3">
                 <label class="block text-xs text-gray-500 mb-1">Số tiền khách đưa</label>
-                <input type="number" inputmode="numeric" min="0" step="1000"
+                <input type="text" inputmode="numeric"
                     class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     placeholder="0"
                     x-model="cashInputValue"
+                    x-on:input="cashInputValue = formatCashInputValue($event.target.value)"
                     x-on:keydown.enter="confirmCashInput()"
                     x-ref="cashInputField"
                     x-effect="if (showCashInputModal) $nextTick(() => $refs.cashInputField && $refs.cashInputField.focus())" />
@@ -3275,12 +3276,12 @@ if (
             <div class="grid grid-cols-3 gap-2 mb-4">
                 <template x-for="preset in [50000, 100000, 200000, 500000, 1000000, 2000000]" :key="preset">
                     <button class="py-2 text-sm rounded-lg border border-gray-200 bg-gray-50 hover:bg-cyan-50 hover:border-cyan-300 text-gray-700 font-medium"
-                        x-on:click="cashInputValue = String(preset)"
+                        x-on:click="cashInputValue = formatCashInputValue(preset)"
                         x-text="formatNumber(preset)">
                     </button>
                 </template>
                 <button class="py-2 text-sm rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 font-medium col-span-3"
-                    x-on:click="cashInputValue = String(getTotalWithTax())">
+                    x-on:click="cashInputValue = formatCashInputValue(getTotalWithTax())">
                     Đúng tiền (<span x-text="formatNumber(getTotalWithTax())"></span>)
                 </button>
             </div>
@@ -3294,18 +3295,18 @@ if (
                 <div class="flex justify-between">
                     <span class="text-gray-500">Khách thanh toán</span>
                     <span class="font-semibold text-cyan-700"
-                        x-text="cashInputValue ? formatNumber(parseFloat(cashInputValue) || 0) : '—'"></span>
+                        x-text="cashInputValue ? formatNumber(parseCashInputValue(cashInputValue)) : '—'"></span>
                 </div>
-                <template x-if="cashInputValue && (parseFloat(cashInputValue) || 0) >= getTotalWithTax()">
+                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) >= getTotalWithTax()">
                     <div class="flex justify-between text-green-700">
                         <span>Tiền trả lại khách</span>
-                        <span class="font-bold" x-text="formatNumber((parseFloat(cashInputValue) || 0) - getTotalWithTax())"></span>
+                        <span class="font-bold" x-text="formatNumber(parseCashInputValue(cashInputValue) - getTotalWithTax())"></span>
                     </div>
                 </template>
-                <template x-if="cashInputValue && (parseFloat(cashInputValue) || 0) < getTotalWithTax()">
+                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) < getTotalWithTax()">
                     <div class="flex justify-between text-red-600">
                         <span>Chưa thanh toán</span>
-                        <span class="font-bold" x-text="formatNumber(getTotalWithTax() - (parseFloat(cashInputValue) || 0))"></span>
+                        <span class="font-bold" x-text="formatNumber(getTotalWithTax() - parseCashInputValue(cashInputValue))"></span>
                     </div>
                 </template>
             </div>
@@ -3390,14 +3391,19 @@ if (
             .concat(aG.filter(function(x) { return unitPrice(x) > 0; }))
             .concat(aG.filter(function(x) { return unitPrice(x) <= 0; }))
             .concat(aM.filter(function(x) { return !!u24[x.sku]; }));
-        var sw = 0, st = 0, swt = 0;
+        var sw = 0, st = 0, swt = 0, breakdownMap = {};
         var lines = sorted.map(function(it, idx) {
-            var qty = parseFloat(it.quantity) || 0, up = unitPrice(it);
-            var lw = Math.round(qty * up), ta = Math.round(lw * 8 / 100), lwt = lw + ta;
+            var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = parseFloat(it.tax_percent) || 8;
+            var lw = Math.round(qty * up), ta = Math.round(lw * tp / 100), lwt = lw + ta;
             sw += lw; st += ta; swt += lwt;
-            return { lineNumber: idx + 1, name: it.name || ('Item #' + it.item_id), unit: it.unit_name || '', qty: qty, unitPrice: up, lineWithout: lw, taxPct: 8, taxAmt: ta, lineWith: lwt, is_gift: !!it.is_gift };
+            var bk = String(tp);
+            if (!breakdownMap[bk]) { breakdownMap[bk] = { taxPct: tp, taxableAmount: 0, taxAmount: 0 }; }
+            breakdownMap[bk].taxableAmount += lw;
+            breakdownMap[bk].taxAmount += ta;
+            return { lineNumber: idx + 1, name: it.name || ('Item #' + it.item_id), unit: it.unit_name || '', qty: qty, unitPrice: up, lineWithout: lw, taxPct: tp, taxAmt: ta, lineWith: lwt, is_gift: !!it.is_gift };
         });
-        return { lines: lines, sumWithout: sw, sumTax: st, sumWith: swt };
+        var breakdowns = Object.keys(breakdownMap).sort().map(function(k) { return breakdownMap[k]; });
+        return { lines: lines, sumWithout: sw, sumTax: st, sumWith: swt, taxBreakdowns: breakdowns };
     };
     window.tgsFmtNum = function(n) { return (parseInt(n) || 0).toLocaleString('vi-VN'); };
     window.tgsFmtInvoiceDate = function(s) {
@@ -3777,10 +3783,22 @@ if (
                                 </table>
 
                                 <!-- Tax breakdown -->
-                                <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
-                                    <div>Tổng tiền hàng chịu thuế GTGT 8%: <strong x-text="window.tgsFmtNum(viettelItemReview._preview?.sumWithout || 0)"></strong></div>
-                                    <div>Tiền thuế GTGT 8%: <strong x-text="window.tgsFmtNum(viettelItemReview._preview?.sumTax || 0)"></strong></div>
-                                </div>
+                                <template x-if="(viettelItemReview._preview?.taxBreakdowns || []).length > 0">
+                                    <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
+                                        <template x-for="bd in viettelItemReview._preview.taxBreakdowns" :key="bd.taxPct">
+                                            <div>
+                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct"></span>%: <strong x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
+                                                &nbsp;·&nbsp; Tiền thuế GTGT <span x-text="bd.taxPct"></span>%: <strong x-text="window.tgsFmtNum(bd.taxAmount || 0)"></strong>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template x-if="!(viettelItemReview._preview?.taxBreakdowns || []).length">
+                                    <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
+                                        <div>Tổng tiền hàng: <strong x-text="window.tgsFmtNum(viettelItemReview._preview?.sumWithout || 0)"></strong></div>
+                                        <div>Tiền thuế: <strong x-text="window.tgsFmtNum(viettelItemReview._preview?.sumTax || 0)"></strong></div>
+                                    </div>
+                                </template>
 
                                 <!-- Signature row -->
                                 <div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;">

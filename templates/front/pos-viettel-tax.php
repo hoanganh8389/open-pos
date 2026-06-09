@@ -581,10 +581,22 @@ HTML;
                                 </table>
 
                                 <!-- Tax breakdown -->
-                                <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
-                                    <div>Tổng tiền hàng chịu thuế GTGT 8%: <strong x-text="window.tgsFmtNum(itemReview._preview?.sumWithout || 0)"></strong></div>
-                                    <div>Tiền thuế GTGT 8%: <strong x-text="window.tgsFmtNum(itemReview._preview?.sumTax || 0)"></strong></div>
-                                </div>
+                                <template x-if="(itemReview._preview?.taxBreakdowns || []).length > 0">
+                                    <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
+                                        <template x-for="bd in itemReview._preview.taxBreakdowns" :key="bd.taxPct">
+                                            <div>
+                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct"></span>%: <strong x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
+                                                &nbsp;·&nbsp; Tiền thuế GTGT <span x-text="bd.taxPct"></span>%: <strong x-text="window.tgsFmtNum(bd.taxAmount || 0)"></strong>
+                                            </div>
+                                        </template>
+                                    </div>
+                                </template>
+                                <template x-if="!(itemReview._preview?.taxBreakdowns || []).length">
+                                    <div style="display:flex;flex-wrap:wrap;gap:16px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
+                                        <div>Tổng tiền hàng: <strong x-text="window.tgsFmtNum(itemReview._preview?.sumWithout || 0)"></strong></div>
+                                        <div>Tiền thuế: <strong x-text="window.tgsFmtNum(itemReview._preview?.sumTax || 0)"></strong></div>
+                                    </div>
+                                </template>
 
                                 <!-- Signature row -->
                                 <div style="display:flex;justify-content:space-between;font-size:11px;border-top:1px solid #e5e7eb;padding-top:8px;color:#6b7280;">
@@ -821,14 +833,19 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         .concat(aG.filter(function(x) { return unitPrice(x) > 0; }))
         .concat(aG.filter(function(x) { return unitPrice(x) <= 0; }))
         .concat(aM.filter(function(x) { return !!u24[x.sku]; }));
-    var sw = 0, st = 0, swt = 0;
+    var sw = 0, st = 0, swt = 0, breakdownMap = {};
     var lines = sorted.map(function(it, idx) {
-        var qty = parseFloat(it.quantity) || 0, up = unitPrice(it);
-        var lw = Math.round(qty * up), ta = Math.round(lw * 8 / 100), lwt = lw + ta;
+        var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = parseFloat(it.tax_percent) || 8;
+        var lw = Math.round(qty * up), ta = Math.round(lw * tp / 100), lwt = lw + ta;
         sw += lw; st += ta; swt += lwt;
-        return { lineNumber: idx + 1, name: it.name || ('Item #' + it.item_id), unit: it.unit_name || '', qty: qty, unitPrice: up, lineWithout: lw, taxPct: 8, taxAmt: ta, lineWith: lwt, is_gift: !!it.is_gift };
+        var bk = String(tp);
+        if (!breakdownMap[bk]) { breakdownMap[bk] = { taxPct: tp, taxableAmount: 0, taxAmount: 0 }; }
+        breakdownMap[bk].taxableAmount += lw;
+        breakdownMap[bk].taxAmount += ta;
+        return { lineNumber: idx + 1, name: it.name || ('Item #' + it.item_id), unit: it.unit_name || '', qty: qty, unitPrice: up, lineWithout: lw, taxPct: tp, taxAmt: ta, lineWith: lwt, is_gift: !!it.is_gift };
     });
-    return { lines: lines, sumWithout: sw, sumTax: st, sumWith: swt };
+    var breakdowns = Object.keys(breakdownMap).sort().map(function(k) { return breakdownMap[k]; });
+    return { lines: lines, sumWithout: sw, sumTax: st, sumWith: swt, taxBreakdowns: breakdowns };
 };
 </script>
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-viettel-tax.js'); ?>?ver=<?php echo intval($js_ver); ?>"></script>

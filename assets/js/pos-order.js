@@ -7,7 +7,7 @@ window.posOrderMethods = {
 
     // Với tiền mặt: mở modal nhập tiền khách đưa trước
     if (this.paymentMethod === 'cash' && !this.isSplitPayment) {
-      this.cashInputValue = '';
+      this.cashInputValue = this.formatCashInputValue(this.getTotalWithTax());
       this.customerCashGiven = 0;
       this.showCashInputModal = true;
       return;
@@ -27,7 +27,7 @@ window.posOrderMethods = {
 
   confirmCashInput() {
     this.showCashInputModal = false;
-    const given = parseFloat(String(this.cashInputValue).replace(/[^0-9.]/g, '')) || 0;
+    const given = this.parseCashInputValue(this.cashInputValue);
     this.customerCashGiven = given;
 
     const isGuestCheckout = !this.hasIdentifiedCustomer();
@@ -40,6 +40,15 @@ window.posOrderMethods = {
     } else {
       this.processSubmitOrder();
     }
+  },
+
+  parseCashInputValue(value) {
+    return parseInt(String(value ?? '').replace(/\D/g, ''), 10) || 0;
+  },
+
+  formatCashInputValue(value) {
+    const amount = this.parseCashInputValue(value);
+    return amount > 0 ? this.formatNumber(amount) : '';
   },
 
   processSubmitOrder() {
