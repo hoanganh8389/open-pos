@@ -2940,6 +2940,11 @@ if (
                                 class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
                         </div>
                         <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">Mã số thuế</label>
+                            <input type="text" x-model="newCustomer.tax_code"
+                                class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />
+                        </div>
+                        <div>
                             <label class="block text-sm font-medium text-gray-700 mb-1">Ghi chú</label>
                             <input type="text" x-model="newCustomer.note"
                                 class="w-full border border-gray-300 rounded-lg p-2 text-sm focus:outline-none focus:border-cyan-500" />

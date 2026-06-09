@@ -55,7 +55,7 @@ class TGS_POS_Ajax_Customer
                 // Lấy toàn bộ khách hàng cho trang /pos-customers/
                 $persons = $wpdb->get_results(
                     "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone,
-                            local_ledger_person_email, local_ledger_person_address, user_wp_id
+                            local_ledger_person_email, local_ledger_person_address, local_ledger_person_tax_code, user_wp_id
                      FROM $person_table
                      WHERE local_ledger_person_type = 0
                        AND (is_deleted = 0 OR is_deleted IS NULL)
@@ -65,7 +65,7 @@ class TGS_POS_Ajax_Customer
                 // Tìm theo tên hoặc số điện thoại
                 $persons = $wpdb->get_results($wpdb->prepare(
                     "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone, 
-                            local_ledger_person_email, local_ledger_person_address, user_wp_id
+                            local_ledger_person_email, local_ledger_person_address, local_ledger_person_tax_code, user_wp_id
                      FROM $person_table
                      WHERE local_ledger_person_type = 0
                        AND (is_deleted = 0 OR is_deleted IS NULL)
@@ -79,6 +79,44 @@ class TGS_POS_Ajax_Customer
                 // Query quá ngắn
                 wp_send_json_success([]);
                 return;
+            }
+
+            // Tối ưu: đếm số đơn theo từng khách bằng 1 query GROUP BY thay vì query lặp theo từng dòng.
+            $order_count_map = [];
+            $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+            $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+            $ledger_table = $wpdb->prefix . 'local_ledger';
+
+            if (!empty($persons) && $wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
+                $person_ids = array_values(array_unique(array_map(static function ($person) {
+                    return intval($person->local_ledger_person_id ?? 0);
+                }, $persons)));
+                $person_ids = array_filter($person_ids, static function ($id) {
+                    return $id > 0;
+                });
+
+                if (!empty($person_ids)) {
+                    $ids_sql = implode(',', $person_ids);
+                    $counts = $wpdb->get_results(
+                        $wpdb->prepare(
+                            "SELECT local_ledger_person_id, COUNT(*) AS order_count
+                             FROM $ledger_table
+                             WHERE local_ledger_type = %d
+                               AND local_ledger_source = %d
+                               AND local_ledger_person_id IN ($ids_sql)
+                             GROUP BY local_ledger_person_id",
+                            $type_sale_order,
+                            $source_pos
+                        )
+                    );
+
+                    foreach ($counts as $count_row) {
+                        $person_id = intval($count_row->local_ledger_person_id ?? 0);
+                        if ($person_id > 0) {
+                            $order_count_map[$person_id] = intval($count_row->order_count ?? 0);
+                        }
+                    }
+                }
             }
 
             foreach ($persons as $person) {
@@ -100,23 +138,7 @@ class TGS_POS_Ajax_Customer
                         }
                     }
 
-                    // Đếm số đơn hàng
-                    $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-                    $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
-                    $ledger_table = $wpdb->prefix . 'local_ledger';
-
-                    $order_count = 0;
-                    if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
-                        $order_count = intval($wpdb->get_var($wpdb->prepare(
-                            "SELECT COUNT(*) FROM $ledger_table
-                             WHERE local_ledger_type = %d
-                               AND local_ledger_source = %d
-                               AND local_ledger_person_id = %d",
-                            $type_sale_order,
-                            $source_pos,
-                            $person->local_ledger_person_id
-                        )));
-                    }
+                    $order_count = intval($order_count_map[intval($person->local_ledger_person_id)] ?? 0);
 
                     $results[] = [
                         'id' => 'tgs_' . $person->local_ledger_person_id,
@@ -124,6 +146,7 @@ class TGS_POS_Ajax_Customer
                         'phone' => $person->local_ledger_person_phone ?? '',
                         'address' => $person->local_ledger_person_address ?? '',
                         'email' => $person->local_ledger_person_email ?? '',
+                        'tax_code' => $person->local_ledger_person_tax_code ?? '',
                         'is_tgs_customer' => true,
                         'tgs_person_id' => $person->local_ledger_person_id,
                         'user_wp_id' => $person->user_wp_id ?? null,
@@ -153,6 +176,7 @@ class TGS_POS_Ajax_Customer
         $phone = sanitize_text_field($_POST['phone'] ?? '');
         $name = sanitize_text_field($_POST['name'] ?? '');
         $email = sanitize_email($_POST['email'] ?? '');
+        $tax_code = sanitize_text_field($_POST['tax_code'] ?? '');
         $note = sanitize_textarea_field($_POST['note'] ?? '');
 
         if (empty($phone)) {
@@ -232,6 +256,7 @@ class TGS_POS_Ajax_Customer
             'local_ledger_person_name' => $name,
             'local_ledger_person_phone' => $phone,
             'local_ledger_person_email' => $email,
+            'local_ledger_person_tax_code' => $tax_code ?: null,
             'local_ledger_person_note' => $note,
             'local_ledger_person_type' => 0, // Customer
             'user_wp_id' => $user_wp_id,
@@ -265,6 +290,7 @@ class TGS_POS_Ajax_Customer
             'name' => $name,
             'phone' => $phone,
             'email' => $email,
+            'tax_code' => $tax_code,
             'user_wp_id' => $user_wp_id,
             'user_login' => $user_login,
             'message' => 'Tạo khách hàng thành công'

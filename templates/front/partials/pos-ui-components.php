@@ -192,6 +192,11 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
                 font-size: 13px;
                 font-weight: 500;
                 color: #4b5563;
+                border-bottom-width: 1px;
+            }
+  
+            .pos-table tbody tr:last-child td {
+                border-bottom: none;
             }
 
             .pos-column-filter,

@@ -137,6 +137,7 @@ function initPosApp() {
       phone: "",
       address: "",
       email: "",
+      tax_code: "",
       note: "",
       baby_birthdate: "",
     },

@@ -1365,6 +1365,14 @@ class TGS_POS_Ajax_Order
                 ? ', p.local_ledger_person_baby_birthdate'
                 : '';
 
+            $has_tax_code_column = $wpdb->get_var($wpdb->prepare(
+                "SHOW COLUMNS FROM $person_table LIKE %s",
+                'local_ledger_person_tax_code'
+            )) === 'local_ledger_person_tax_code';
+            $tax_code_select = $has_tax_code_column
+                ? ', p.local_ledger_person_tax_code'
+                : '';
+
             // KIỂM TRA: Nếu đang validate phone (query không rỗng), check xem SĐT có thuộc NCC không
             if (!empty($query) && strlen($query) >= 9) {
                 $supplier = $wpdb->get_row($wpdb->prepare(
@@ -1392,7 +1400,7 @@ class TGS_POS_Ajax_Order
                 $persons = $wpdb->prepare(
                     "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
                             p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
-                            p.user_wp_id, u.user_login{$baby_birthdate_select}
+                            p.user_wp_id, u.user_login{$baby_birthdate_select}{$tax_code_select}
                      FROM $person_table p
                      LEFT JOIN $users_table u ON p.user_wp_id = u.ID
                      WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
@@ -1408,7 +1416,7 @@ class TGS_POS_Ajax_Order
                 $persons = $wpdb->get_results($wpdb->prepare(
                     "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
                             p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
-                            p.user_wp_id, u.user_login{$baby_birthdate_select}
+                            p.user_wp_id, u.user_login{$baby_birthdate_select}{$tax_code_select}
                      FROM $person_table p
                      LEFT JOIN $users_table u ON p.user_wp_id = u.ID
                      WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
@@ -1472,6 +1480,7 @@ class TGS_POS_Ajax_Order
                         'phone' => $person->local_ledger_person_phone ?? '',
                         'address' => $person->local_ledger_person_address ?? '',
                         'email' => $person->local_ledger_person_email ?? '',
+                        'tax_code' => $has_tax_code_column ? ($person->local_ledger_person_tax_code ?? '') : '',
                         'baby_birthdate' => $has_baby_birthdate_column ? ($person->local_ledger_person_baby_birthdate ?? '') : '',
                         'is_tgs_customer' => true,
                         'tgs_person_id' => $person->local_ledger_person_id,
@@ -1503,6 +1512,7 @@ class TGS_POS_Ajax_Order
         $name = sanitize_text_field($_POST['name'] ?? '');
         $address = sanitize_text_field($_POST['address'] ?? '');
         $email = sanitize_email($_POST['email'] ?? '');
+        $tax_code = sanitize_text_field($_POST['tax_code'] ?? '');
         $note = sanitize_textarea_field($_POST['note'] ?? '');
         $baby_birthdate_raw = sanitize_text_field($_POST['baby_birthdate'] ?? '');
         $baby_birthdate = '';
@@ -1547,6 +1557,11 @@ class TGS_POS_Ajax_Order
             "SHOW COLUMNS FROM $person_table LIKE %s",
             'local_ledger_person_baby_birthdate'
         )) === 'local_ledger_person_baby_birthdate';
+
+        $has_tax_code_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $person_table LIKE %s",
+            'local_ledger_person_tax_code'
+        )) === 'local_ledger_person_tax_code';
 
         $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
 
@@ -1594,6 +1609,10 @@ class TGS_POS_Ajax_Order
                 $update_data['local_ledger_person_baby_birthdate'] = $baby_birthdate !== '' ? $baby_birthdate : null;
             }
 
+            if ($has_tax_code_column) {
+                $update_data['local_ledger_person_tax_code'] = $tax_code ?: null;
+            }
+
             $updated = $wpdb->update(
                 $person_table,
                 $update_data,
@@ -1620,6 +1639,7 @@ class TGS_POS_Ajax_Order
                 'phone' => $update_data['local_ledger_person_phone'],
                 'address' => $update_data['local_ledger_person_address'],
                 'email' => $update_data['local_ledger_person_email'] ?? '',
+                'tax_code' => $has_tax_code_column ? $tax_code : '',
                 'note' => $has_note_column ? $note : '',
                 'baby_birthdate' => $has_baby_birthdate_column ? $baby_birthdate : '',
                 'user_wp_id' => $user_wp_id,
@@ -1727,6 +1747,10 @@ class TGS_POS_Ajax_Order
             $data['local_ledger_person_baby_birthdate'] = $baby_birthdate;
         }
 
+        if ($has_tax_code_column && $tax_code !== '') {
+            $data['local_ledger_person_tax_code'] = $tax_code;
+        }
+
         $wpdb->insert($person_table, $data);
         $customer_id = $wpdb->insert_id;
 
@@ -1772,6 +1796,7 @@ class TGS_POS_Ajax_Order
             'phone' => $phone,
             'address' => $address,
             'email' => $email,
+            'tax_code' => $has_tax_code_column ? $tax_code : '',
             'note' => $has_note_column ? $note : '',
             'baby_birthdate' => $has_baby_birthdate_column ? $baby_birthdate : '',
             'user_wp_id' => $wp_user_id,

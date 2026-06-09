@@ -198,6 +198,7 @@ window.posCustomerMethods = {
       address:
         customer.address || customer.local_ledger_person_address || "",
       email: customer.email || customer.local_ledger_person_email || "",
+      tax_code: customer.tax_code || customer.local_ledger_person_tax_code || "",
       note: customer.note || customer.local_ledger_person_note || "",
       baby_birthdate: this.formatBabyBirthdateForDisplay(
         customer.baby_birthdate ||
@@ -406,6 +407,7 @@ window.posCustomerMethods = {
       phone: normalizedPrefill.phone || "",
       address: normalizedPrefill.address || "",
       email: normalizedPrefill.email || "",
+      tax_code: normalizedPrefill.tax_code || "",
       note: normalizedPrefill.note || "",
       baby_birthdate: this.formatBabyBirthdateForDisplay(
         normalizedPrefill.baby_birthdate || "",
@@ -454,6 +456,7 @@ window.posCustomerMethods = {
       phone: "",
       address: "",
       email: "",
+      tax_code: "",
       note: "",
       baby_birthdate: "",
     };
@@ -540,6 +543,7 @@ window.posCustomerMethods = {
       phone: targetCustomer.phone || "",
       address: targetCustomer.address || "",
       email: targetCustomer.email || "",
+      tax_code: targetCustomer.tax_code || "",
       note: targetCustomer.note || "",
       baby_birthdate: this.formatBabyBirthdateForDisplay(
         targetCustomer.baby_birthdate || "",
@@ -605,6 +609,7 @@ window.posCustomerMethods = {
     formData.append("phone", this.newCustomer.phone.trim());
     formData.append("address", this.newCustomer.address || "");
     formData.append("email", this.newCustomer.email || "");
+    formData.append("tax_code", this.newCustomer.tax_code || "");
     formData.append("note", this.newCustomer.note || "");
     formData.append("baby_birthdate", babyParsed.value);
 
