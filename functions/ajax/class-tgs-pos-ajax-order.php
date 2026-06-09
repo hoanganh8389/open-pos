@@ -73,6 +73,31 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
     }
 
+    private static function ensure_tgs_internal_sale_hook()
+    {
+        if (has_action('tgs_shop_create_sale_from_pos')) {
+            return;
+        }
+
+        $tgs_api_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-sales.php';
+        if (file_exists($tgs_api_file)) {
+            require_once $tgs_api_file;
+        }
+
+        if (!class_exists('TGS_API_Sales')) {
+            return;
+        }
+
+        if (method_exists('TGS_API_Sales', 'ensure_internal_hook')) {
+            TGS_API_Sales::ensure_internal_hook();
+            return;
+        }
+
+        if (method_exists('TGS_API_Sales', 'handle_internal_sale')) {
+            add_action('tgs_shop_create_sale_from_pos', ['TGS_API_Sales', 'handle_internal_sale'], 10, 2);
+        }
+    }
+
     /**
      * Lưu đơn hàng từ POS
      * Tạo trực tiếp TGS sale, không tạo WooCommerce order
@@ -163,7 +188,7 @@ class TGS_POS_Ajax_Order
             if (file_exists($tgs_api_file)) {
                 require_once $tgs_api_file;
                 if (class_exists('TGS_API_Sales')) {
-                    TGS_API_Sales::register_routes();
+                    TGS_API_Sales::ensure_internal_hook();
                 }
             }
         }
@@ -312,7 +337,7 @@ class TGS_POS_Ajax_Order
             if (file_exists($tgs_api_file)) {
                 require_once $tgs_api_file;
                 if (class_exists('TGS_API_Sales')) {
-                    TGS_API_Sales::register_routes();
+                    TGS_API_Sales::ensure_internal_hook();
                 }
             }
         }
