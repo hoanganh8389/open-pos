@@ -30,14 +30,14 @@
   - global_product_lots
   - list_product_lots trong local_ledger_item (và/hoặc local_ledger_item_meta)
 - Non-tracking:
-  - local_product_name (bucket tồn theo local_product_name_id)
+  - global product API/source + ledger stock theo global_product_name_id/SKU
 
 ## Rule cốt lõi
 - Tracking:
   - Chỉ hoàn vào lot đã xuất ở đơn gốc.
   - Re-activate đúng lot bằng local_product_lot_is_active = 1.
 - Non-tracking:
-  - Cộng lại đúng local_product_name_id đã trừ.
+  - Cong lai dung global_product_name_id/SKU da tru trong lan ban goc.
   - Nếu mô hình child HSD, cộng lại đúng child tương ứng.
 - Chống hoàn vượt:
   - qty_hoan_luy_ke <= qty_da_ban - qty_da_hoan_truoc

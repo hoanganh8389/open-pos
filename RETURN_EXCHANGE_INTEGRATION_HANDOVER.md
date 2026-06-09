@@ -41,7 +41,7 @@
   - local_ledger_item_meta (nếu có mapping lot trong meta).
 
 ### 4.3. Nhóm non-tracking
-- local_product_name: bucket tồn theo local_product_name_id.
+- Global product API/source + ledger stock theo global_product_name_id/SKU.
 - Trường hợp có mô hình parent/child theo HSD:
   - Cộng lại đúng child đã trừ trước đó, không dồn sang bucket khác.
 
@@ -50,7 +50,7 @@
   - Chỉ cho hoàn vào đúng lot đã xuất trong đơn gốc.
   - Re-activate đúng lot đó bằng local_product_lot_is_active = 1.
 - Non-tracking:
-  - Cộng lại đúng local_product_name_id đã trừ trong lần bán gốc.
+  - Cong lai dung global_product_name_id/SKU da tru trong lan ban goc.
   - Nếu là child HSD thì cộng lại đúng child tương ứng.
 - Giới hạn hoàn:
   - Tổng số lượng hoàn của từng dòng không vượt quá:

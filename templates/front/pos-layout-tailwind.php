@@ -2187,8 +2187,8 @@ if (
                                                     <p class="text-xs text-cyan-600 font-bold mb-0 whitespace-nowrap"
                                                         x-text="item.db_price_after_tax != null ? formatPrice(item.db_price_after_tax) : formatPrice(item.price)">
                                                     </p>
-                                                    <p class="text-xs text-gray-500 mb-0 whitespace-nowrap" x-show="item.local_product_sku || item.sku">
-                                                        SKU: <span class="font-semibold text-gray-700" x-text="item.local_product_sku || item.sku || '—'"></span>
+                                                    <p class="text-xs text-gray-500 mb-0 whitespace-nowrap" x-show="item.sku">
+                                                        SKU: <span class="font-semibold text-gray-700" x-text="item.sku || '—'"></span>
                                                     </p>
                                                 </div>
                                                 <p x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax"

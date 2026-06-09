@@ -93,6 +93,10 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_load_file()
         {
             // Load AJAX handlers mới (chỉ dùng TGS Shop Management)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-global-products.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-global-products.php';
+            }
+
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php';
             }

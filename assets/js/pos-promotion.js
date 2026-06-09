@@ -705,9 +705,10 @@ window.posPromotionMethods = {
       ["availableStock", source.availableStock],
       ["inventory_quantity", source.inventory_quantity],
       ["inventoryQuantity", source.inventoryQuantity],
+      ["actual_stock", source.actual_stock],
+      ["actualStock", source.actualStock],
       ["current_stock", source.current_stock],
       ["currentStock", source.currentStock],
-      ["local_product_quantity_no_tracking", source.local_product_quantity_no_tracking],
       ["stock", source.stock],
     ];
 
