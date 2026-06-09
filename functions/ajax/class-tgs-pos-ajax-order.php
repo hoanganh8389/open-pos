@@ -183,15 +183,7 @@ class TGS_POS_Ajax_Order
         }
 
         // Đảm bảo hook TGS đã sẵn sàng (trường hợp load thứ tự plugin khác)
-        if (!has_action('tgs_shop_create_sale_from_pos')) {
-            $tgs_api_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-sales.php';
-            if (file_exists($tgs_api_file)) {
-                require_once $tgs_api_file;
-                if (class_exists('TGS_API_Sales')) {
-                    TGS_API_Sales::ensure_internal_hook();
-                }
-            }
-        }
+        self::ensure_tgs_internal_sale_hook();
 
         if (!has_action('tgs_shop_create_sale_from_pos')) {
             wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)']);
@@ -332,15 +324,7 @@ class TGS_POS_Ajax_Order
             ? $payment_plan['pending_payment_receipts']
             : ($payment_plan['initial_receipts'] ?? []);
 
-        if (!has_action('tgs_shop_create_sale_from_pos')) {
-            $tgs_api_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-sales.php';
-            if (file_exists($tgs_api_file)) {
-                require_once $tgs_api_file;
-                if (class_exists('TGS_API_Sales')) {
-                    TGS_API_Sales::ensure_internal_hook();
-                }
-            }
-        }
+        self::ensure_tgs_internal_sale_hook();
 
         if (!has_action('tgs_shop_create_sale_from_pos')) {
             return new WP_Error('tgs_hook_missing', 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)');
