@@ -487,6 +487,10 @@ window.posCategoryMethods = {
       return;
     }
 
+    if (typeof this.enrichProductWithSaleUnits === "function") {
+      await this.enrichProductWithSaleUnits(product);
+    }
+
     if (!product.is_tracking) {
       // Sản phẩm không tracking có con HSD → mở modal chọn HSD
       if (
@@ -531,6 +535,11 @@ window.posCategoryMethods = {
 
     const shouldRefocusProductSearchAfterAdd =
       !!product?._refocusProductSearchAfterAdd;
+
+    if (typeof this.enrichProductWithSaleUnits === "function") {
+      await this.enrichProductWithSaleUnits(product);
+    }
+
     const tgs_product_id = product.tgs_product_id || product.id;
     product.tgsProductId = tgs_product_id;
     product.id = tgs_product_id;
@@ -583,6 +592,10 @@ window.posCategoryMethods = {
       !!product._refocusProductSearchAfterAdd;
     const quantity = parseInt(this.quantityToAdd) || 1;
     const tgs_product_id = product.tgs_product_id || product.id;
+
+    if (typeof this.enrichProductWithSaleUnits === "function") {
+      await this.enrichProductWithSaleUnits(product);
+    }
 
     this.showQuantityModal = false;
     this.keyword = "";

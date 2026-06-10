@@ -257,6 +257,9 @@ window.posBarcodeMethods = {
             is_under_24m: p.is_under_24m ?? 0,
             isUnder24m: p.is_under_24m == 1 || p.isUnder24m || false,
           };
+          if (typeof this.enrichProductWithSaleUnits === "function") {
+            await this.enrichProductWithSaleUnits(childProduct);
+          }
           const dummyBarcode = `NO_TRACK_${p.tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
           this.addToCartWithLot(childProduct, dummyBarcode);
           this.showCartFlash(p.tgs_product_id);

@@ -15,6 +15,197 @@ window.posCartMethods = {
     );
   },
 
+  normalizeSaleUnitConfigs(configs, fallbackBaseUnit = "đơn vị") {
+    const safeBaseUnit = String(fallbackBaseUnit || "đơn vị").trim() || "đơn vị";
+    const source = Array.isArray(configs) ? configs : [];
+    const normalized = source
+      .map((cfg) => ({
+        unit: String(cfg?.unit || "").trim(),
+        ratio: Number(cfg?.ratio || 0),
+      }))
+      .filter((cfg) => cfg.unit && Number.isFinite(cfg.ratio) && cfg.ratio > 0)
+      .sort((a, b) => a.ratio - b.ratio);
+
+    if (!normalized.some((cfg) => cfg.ratio === 1)) {
+      normalized.unshift({ unit: safeBaseUnit, ratio: 1 });
+    }
+
+    const deduped = [];
+    const seen = new Set();
+    normalized.forEach((cfg) => {
+      const key = `${cfg.unit.toLowerCase()}_${cfg.ratio}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        deduped.push(cfg);
+      }
+    });
+
+    return deduped;
+  },
+
+  async fetchSaleUnitConfigsBySkus(skus = []) {
+    const cache = this._saleUnitConfigCache || {};
+    this._saleUnitConfigCache = cache;
+
+    const safeSkus = Array.from(
+      new Set(
+        (Array.isArray(skus) ? skus : [])
+          .map((sku) => String(sku || "").trim())
+          .filter(Boolean),
+      ),
+    );
+
+    const missingSkus = safeSkus.filter((sku) => !(sku in cache));
+    if (missingSkus.length === 0) {
+      return cache;
+    }
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_get_converter_configs");
+      formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
+      formData.append("skus", JSON.stringify(missingSkus));
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const data = await response.json();
+      const configs = data?.success && data?.data?.configs ? data.data.configs : {};
+
+      missingSkus.forEach((sku) => {
+        cache[sku] = Array.isArray(configs?.[sku]) ? configs[sku] : [];
+      });
+    } catch (error) {
+      console.error("[POS] fetchSaleUnitConfigsBySkus failed:", error);
+      missingSkus.forEach((sku) => {
+        cache[sku] = [];
+      });
+    }
+
+    return cache;
+  },
+
+  async enrichProductWithSaleUnits(product) {
+    if (!product || typeof product !== "object") return product;
+
+    const sku = String(product.sku || "").trim();
+    const fallbackBaseUnit = String(product.unit || "đơn vị").trim() || "đơn vị";
+    let rawConfigs = [];
+
+    if (sku) {
+      const cache = await this.fetchSaleUnitConfigsBySkus([sku]);
+      rawConfigs = Array.isArray(cache?.[sku]) ? cache[sku] : [];
+    }
+
+    const saleUnitConfigs = this.normalizeSaleUnitConfigs(rawConfigs, fallbackBaseUnit);
+    const baseCfg = saleUnitConfigs.find((cfg) => Number(cfg.ratio) === 1) || saleUnitConfigs[0];
+
+    product.saleUnitConfigs = saleUnitConfigs;
+    product.baseSaleUnit = baseCfg?.unit || fallbackBaseUnit;
+    product.selectedSaleUnit = product.selectedSaleUnit || product.baseSaleUnit;
+    product.selectedSaleUnitRatio = Number(product.selectedSaleUnitRatio || 1) || 1;
+
+    return product;
+  },
+
+  getItemBaseQty(item) {
+    return Number(item?.lotBarcodes?.length || item?.qty || 0);
+  },
+
+  getSelectedSaleUnitRatio(item) {
+    const ratio = Number(item?.selectedSaleUnitRatio || 1);
+    return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  },
+
+  getSelectedSaleUnit(item) {
+    return String(item?.selectedSaleUnit || item?.baseSaleUnit || item?.unit || "đơn vị");
+  },
+
+  getDisplayQtyByUnit(item) {
+    const baseQty = this.getItemBaseQty(item);
+    const ratio = this.getSelectedSaleUnitRatio(item);
+    return Math.floor(baseQty / ratio);
+  },
+
+  getDisplayStockByUnit(item) {
+    const stock = Number(item?.stockQty || 0);
+    const ratio = this.getSelectedSaleUnitRatio(item);
+    return Math.floor(stock / ratio);
+  },
+
+  getMaxSaleQtyByUnit(item) {
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (rawItems.length === 0) return 0;
+
+    const rawItem = rawItems[0];
+    const currentBaseQty = this.getItemBaseQty(rawItem);
+    const tgsProductId = rawItem.tgsProductId || rawItem.productId;
+    const usedInOtherTabs = this.getUsedQuantityForProduct(tgsProductId) - currentBaseQty;
+    const maxBaseAvailable = Math.max(0, Number(rawItem.stockQty || item?.stockQty || 0) - usedInOtherTabs);
+    const ratio = this.getSelectedSaleUnitRatio(rawItem);
+
+    return Math.floor(maxBaseAvailable / ratio);
+  },
+
+  isUnitQtyAtMax(item) {
+    return this.getDisplayQtyByUnit(item) >= this.getMaxSaleQtyByUnit(item);
+  },
+
+  async setQtyByUnit(item, saleQty) {
+    const parsedQty = Math.max(0, parseInt(saleQty, 10) || 0);
+    const ratio = this.getSelectedSaleUnitRatio(item);
+    const maxSaleQty = this.getMaxSaleQtyByUnit(item);
+    const safeSaleQty = Math.min(parsedQty, maxSaleQty);
+    const targetBaseQty = safeSaleQty * ratio;
+
+    await this.setQtyNonTracking(item, targetBaseQty);
+  },
+
+  async addQtyByUnit(item, qtyToAdd = 1) {
+    const currentSaleQty = this.getDisplayQtyByUnit(item);
+    await this.setQtyByUnit(item, currentSaleQty + qtyToAdd);
+  },
+
+  async decreaseQtyByUnit(item, qtyToRemove = 1) {
+    const currentSaleQty = this.getDisplayQtyByUnit(item);
+    await this.setQtyByUnit(item, Math.max(0, currentSaleQty - qtyToRemove));
+  },
+
+  async changeSaleUnit(item, newUnit) {
+    const rawItems = this.getRawCartItemsForDisplayItem(item);
+    if (rawItems.length === 0) return;
+
+    const rawItem = rawItems[0];
+    const configs = Array.isArray(rawItem.saleUnitConfigs) ? rawItem.saleUnitConfigs : [];
+    const matched = configs.find((cfg) => String(cfg.unit) === String(newUnit));
+    if (!matched) return;
+
+    const newRatio = Number(matched.ratio || 1) || 1;
+    const currentBaseQty = this.getItemBaseQty(rawItem);
+
+    rawItem.selectedSaleUnit = matched.unit;
+    rawItem.selectedSaleUnitRatio = newRatio;
+
+    const targetSaleQty = Math.max(1, Math.round(currentBaseQty / newRatio));
+    await this.setQtyByUnit(rawItem, targetSaleQty);
+  },
+
+  getDisplayPriceByUnit(item) {
+    const basePrice = Number(item?.price || 0);
+    return Math.round(basePrice * this.getSelectedSaleUnitRatio(item));
+  },
+
+  getDisplayDbPriceByUnit(item) {
+    const dbBasePrice = Number(item?.db_price_after_tax || 0);
+    return Math.round(dbBasePrice * this.getSelectedSaleUnitRatio(item));
+  },
+
+  hasDisplayPriceDiffByUnit(item) {
+    if (item?.db_price_after_tax == null) return false;
+    return this.getDisplayPriceByUnit(item) !== this.getDisplayDbPriceByUnit(item);
+  },
+
   getDisplayCartItems(cartItems = null) {
     const sourceItems = Array.isArray(cartItems)
       ? cartItems
@@ -40,7 +231,7 @@ window.posCartMethods = {
       // HTSoft items (even in normal mode) always separate rows; normal items group by product+price
       const groupKey = (this.htSoftImportMode || item?.htsoft_discount != null)
         ? (item?.cartKey || String(itemIndex))
-        : `${baseGroupKey}_p${String(item?.price || 0)}`;
+        : `${baseGroupKey}_p${String(item?.price || 0)}_u${String(item?.selectedSaleUnit || "")}_${String(item?.selectedSaleUnitRatio || 1)}`;
       const effectiveLotBarcodes = Array.isArray(item?.lotBarcodes)
         ? item.lotBarcodes
         : [];
@@ -660,6 +851,21 @@ window.posCartMethods = {
     if (existingIndex !== -1) {
       const existingItem = tab.cart[existingIndex];
 
+      if (!Array.isArray(existingItem.saleUnitConfigs) || existingItem.saleUnitConfigs.length === 0) {
+        existingItem.saleUnitConfigs = Array.isArray(product.saleUnitConfigs)
+          ? product.saleUnitConfigs
+          : this.normalizeSaleUnitConfigs([], product.unit || existingItem.unit || "đơn vị");
+      }
+      if (!existingItem.baseSaleUnit) {
+        existingItem.baseSaleUnit = String(product.baseSaleUnit || product.unit || existingItem.unit || "đơn vị");
+      }
+      if (!existingItem.selectedSaleUnit) {
+        existingItem.selectedSaleUnit = String(product.selectedSaleUnit || existingItem.baseSaleUnit || "đơn vị");
+      }
+      if (!existingItem.selectedSaleUnitRatio) {
+        existingItem.selectedSaleUnitRatio = Number(product.selectedSaleUnitRatio || 1) || 1;
+      }
+
       if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {
         existingItem.lotBarcodes.push(lotBarcode);
         if (lotDetail) {
@@ -702,6 +908,12 @@ window.posCartMethods = {
         lotDetails: lotDetail ? [lotDetail] : [],
         stockQty: product.stockQty ?? product.stock_qty ?? 0,
         isTracking: product.isTracking || false,
+        saleUnitConfigs: Array.isArray(product.saleUnitConfigs)
+          ? product.saleUnitConfigs
+          : this.normalizeSaleUnitConfigs([], product.unit || "đơn vị"),
+        baseSaleUnit: String(product.baseSaleUnit || product.unit || "đơn vị"),
+        selectedSaleUnit: String(product.selectedSaleUnit || product.baseSaleUnit || product.unit || "đơn vị"),
+        selectedSaleUnitRatio: Number(product.selectedSaleUnitRatio || 1) || 1,
         is_hsd_child: product.is_hsd_child || false,
         parentProductId: product.parentProductId || null,
         isUnder24m: product.is_under_24m == 1 || product.isUnder24m || false,

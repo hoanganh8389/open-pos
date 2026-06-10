@@ -1057,29 +1057,42 @@ if (
                                                             style="width: calc(100% - 80px);" x-text="item.name">
                                                         </p>
                                                         <p class="text-xs text-cyan-600 font-bold mb-2"
-                                                            x-text="item.db_price_after_tax != null ? formatPrice(item.db_price_after_tax) : formatPrice(item.price)">
+                                                            x-text="formatPrice(getDisplayPriceByUnit(item))">
                                                         </p>
-                                                        <p x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax"
+                                                        <p x-show="hasDisplayPriceDiffByUnit(item)"
                                                             class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-300 rounded px-1.5 py-0.5 mb-1.5 inline-flex items-center gap-1">
                                                             <span>⚠️ Giá TT</span>
-                                                            <span x-text="Number(item.price || 0).toLocaleString('vi-VN') + 'đ'"></span>
+                                                            <span x-text="Number(getDisplayPriceByUnit(item) || 0).toLocaleString('vi-VN') + 'đ'"></span>
                                                             <span class="text-red-400">≠ web</span>
-                                                            <span x-text="item.db_price_after_tax != null ? Number(item.db_price_after_tax).toLocaleString('vi-VN') + 'đ' : ''"></span>
+                                                            <span x-text="Number(getDisplayDbPriceByUnit(item) || 0).toLocaleString('vi-VN') + 'đ'"></span>
                                                         </p>
                                                         <p class="text-xs text-gray-500 mb-2" x-show="item.sku">
                                                             SKU: <span class="" x-text="item.sku"></span>
                                                         </p>
+                                                        <div x-show="!item.isTracking && !htSoftImportMode && item.saleUnitConfigs && item.saleUnitConfigs.length > 1"
+                                                            class="mb-2 flex items-center gap-2">
+                                                            <span class="text-[11px] text-gray-500">Đơn vị:</span>
+                                                            <select
+                                                                class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white"
+                                                                :value="item.selectedSaleUnit"
+                                                                @change="changeSaleUnit(item, $event.target.value)">
+                                                                <template x-for="cfg in item.saleUnitConfigs" :key="cfg.unit + '_' + cfg.ratio">
+                                                                    <option :value="cfg.unit"
+                                                                        x-text="cfg.unit + (Number(cfg.ratio) > 1 ? (' (x' + Number(cfg.ratio) + ')') : '')"></option>
+                                                                </template>
+                                                            </select>
+                                                        </div>
                                                         <div class="flex align-center items-center gap-2 mb-0">
                                                             <p class="text-xs mb-0"
-                                                                :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                                Tồn: <span x-text="item.stockQty"
+                                                                :class="getDisplayStockByUnit(item) > 0 ? 'text-green-600' : 'text-red-600'">
+                                                                Tồn: <span x-text="getDisplayStockByUnit(item)"
                                                                     class="font-semibold"></span>
-                                                                đơn vị
+                                                                <span x-text="getSelectedSaleUnit(item)"></span>
                                                             </p>
                                                             <span class="text-sm text-gray-400 mb-1">||</span>
                                                             <p class="text-xs text-gray-700 mb-0">
                                                                 SL: <span class="font-semibold"
-                                                                    x-text="item.lotBarcodes.length"></span>
+                                                                    x-text="getDisplayQtyByUnit(item)"></span>
                                                             </p>
                                                         </div>
                                                     </div>
@@ -1118,19 +1131,19 @@ if (
                                             <div class="flex items-center gap-2">
                                                 <button
                                                     class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-xl"
-                                                    x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
+                                                    x-on:click="decreaseQtyByUnit(item)" title="Giảm số lượng">
                                                     -
                                                 </button>
                                                 <input type="number"
                                                     class="w-12 text-center font-semibold text-gray-800 text-lg border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                                    :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
-                                                    x-on:change="setQtyNonTracking(item, $event.target.value)"
+                                                    :value="getDisplayQtyByUnit(item)" min="0" :max="getMaxSaleQtyByUnit(item)"
+                                                    x-on:change="setQtyByUnit(item, $event.target.value)"
                                                     x-on:keydown.enter="$event.target.blur()" />
                                                 <button
                                                     class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-xl"
-                                                    x-on:click="addQtyNonTracking(item)"
-                                                    :disabled="item.lotBarcodes.length >= item.stockQty"
-                                                    :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
+                                                    x-on:click="addQtyByUnit(item)"
+                                                    :disabled="isUnitQtyAtMax(item)"
+                                                    :class="isUnitQtyAtMax(item) ? 'opacity-50 cursor-not-allowed' : ''"
                                                     title="Tăng số lượng">
                                                     +
                                                 </button>
@@ -1246,7 +1259,7 @@ if (
                                                             class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
                                                         <button @click="addQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
                                                     </div>
-                                                    <span x-show="!htSoftImportMode" x-text="item.lotBarcodes.length || item.qty || 1" class="font-semibold text-xs px-1"></span>
+                                                    <span x-show="!htSoftImportMode" x-text="getDisplayQtyByUnit(item)" class="font-semibold text-xs px-1"></span>
                                                 </div>
                                                 <div class="flex items-center justify-between border-t border-orange-200 pt-1">
                                                     <span class="text-gray-600 font-medium">Thành tiền:</span>
@@ -2185,25 +2198,38 @@ if (
                                                     style="width: calc(100% - 80px);" x-text="item.name"></p>
                                                 <div class="mt-1 flex items-center justify-between gap-2">
                                                     <p class="text-xs text-cyan-600 font-bold mb-0 whitespace-nowrap"
-                                                        x-text="item.db_price_after_tax != null ? formatPrice(item.db_price_after_tax) : formatPrice(item.price)">
+                                                        x-text="formatPrice(getDisplayPriceByUnit(item))">
                                                     </p>
                                                     <p class="text-xs text-gray-500 mb-0 whitespace-nowrap" x-show="item.sku">
                                                         SKU: <span class="font-semibold text-gray-700" x-text="item.sku || '—'"></span>
                                                     </p>
                                                 </div>
-                                                <p x-show="item.db_price_after_tax != null && item.price !== item.db_price_after_tax"
+                                                <p x-show="hasDisplayPriceDiffByUnit(item)"
                                                     class="text-[10px] font-bold text-red-600 bg-red-50 border border-red-300 rounded px-1.5 py-0.5 mb-0.5 inline-flex items-center gap-1">
                                                     <span>⚠️ Giá TT</span>
-                                                    <span x-text="Number(item.price || 0).toLocaleString('vi-VN') + 'đ'"></span>
+                                                    <span x-text="Number(getDisplayPriceByUnit(item) || 0).toLocaleString('vi-VN') + 'đ'"></span>
                                                     <span class="text-red-400">≠ web</span>
-                                                    <span x-text="item.db_price_after_tax != null ? Number(item.db_price_after_tax).toLocaleString('vi-VN') + 'đ' : ''"></span>
+                                                    <span x-text="Number(getDisplayDbPriceByUnit(item) || 0).toLocaleString('vi-VN') + 'đ'"></span>
                                                 </p>
+                                                <div x-show="!item.isTracking && !htSoftImportMode && item.saleUnitConfigs && item.saleUnitConfigs.length > 1"
+                                                    class="mt-1 flex items-center gap-2">
+                                                    <span class="text-[11px] text-gray-500">Đơn vị:</span>
+                                                    <select
+                                                        class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white"
+                                                        :value="item.selectedSaleUnit"
+                                                        @change="changeSaleUnit(item, $event.target.value)">
+                                                        <template x-for="cfg in item.saleUnitConfigs" :key="cfg.unit + '_' + cfg.ratio">
+                                                            <option :value="cfg.unit"
+                                                                x-text="cfg.unit + (Number(cfg.ratio) > 1 ? (' (x' + Number(cfg.ratio) + ')') : '')"></option>
+                                                        </template>
+                                                    </select>
+                                                </div>
                                                 <div class="mt-1 flex items-center justify-between gap-2">
                                                     <div class="flex min-w-0 flex-wrap items-center gap-1.5">
                                                         <p class="text-xs mb-0 whitespace-nowrap"
-                                                            :class="item.stockQty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                            Tồn: <span x-text="item.stockQty" class="font-semibold"></span>
-                                                            đơn vị
+                                                            :class="getDisplayStockByUnit(item) > 0 ? 'text-green-600' : 'text-red-600'">
+                                                            Tồn: <span x-text="getDisplayStockByUnit(item)" class="font-semibold"></span>
+                                                            <span x-text="getSelectedSaleUnit(item)"></span>
                                                         </p>
                                                     </div>
 
@@ -2224,19 +2250,19 @@ if (
                                                         <div x-show="!item.isTracking && !htSoftImportMode" class="flex items-center gap-1.5">
                                                             <button
                                                                 class="qty-change-btn w-5 h-5 flex items-center justify-center bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg transition-colors font-bold text-lg"
-                                                                x-on:click="decreaseQtyNonTracking(item)" title="Giảm số lượng">
+                                                                x-on:click="decreaseQtyByUnit(item)" title="Giảm số lượng">
                                                                 -
                                                             </button>
                                                             <input type="number"
                                                                 class="w-14 text-center font-semibold text-gray-800 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                                                                :value="item.lotBarcodes.length" min="0" :max="item.stockQty"
-                                                                x-on:change="setQtyNonTracking(item, $event.target.value)"
+                                                                :value="getDisplayQtyByUnit(item)" min="0" :max="getMaxSaleQtyByUnit(item)"
+                                                                x-on:change="setQtyByUnit(item, $event.target.value)"
                                                                 x-on:keydown.enter="$event.target.blur()" />
                                                             <button
                                                                 class="qty-change-btn w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-lg transition-colors font-bold text-lg"
-                                                                x-on:click="addQtyNonTracking(item)"
-                                                                :disabled="item.lotBarcodes.length >= item.stockQty"
-                                                                :class="item.lotBarcodes.length >= item.stockQty ? 'opacity-50 cursor-not-allowed' : ''"
+                                                                x-on:click="addQtyByUnit(item)"
+                                                                :disabled="isUnitQtyAtMax(item)"
+                                                                :class="isUnitQtyAtMax(item) ? 'opacity-50 cursor-not-allowed' : ''"
                                                                 title="Tăng số lượng">
                                                                 +
                                                             </button>
@@ -2369,7 +2395,7 @@ if (
                                                     class="w-10 px-1 py-0.5 text-center border border-gray-300 rounded text-xs">
                                                 <button @click="addQtyNonTracking(item)" class="w-5 h-5 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded font-bold leading-none">+</button>
                                             </div>
-                                            <span x-show="!htSoftImportMode" x-text="item.lotBarcodes.length || item.qty || 1" class="font-semibold text-xs px-1"></span>
+                                            <span x-show="!htSoftImportMode" x-text="getDisplayQtyByUnit(item)" class="font-semibold text-xs px-1"></span>
                                         </div>
                                         <div class="flex items-center justify-between border-t border-orange-200 pt-1">
                                             <span class="text-gray-600 font-medium">Thành tiền:</span>
