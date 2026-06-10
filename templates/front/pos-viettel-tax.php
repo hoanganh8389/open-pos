@@ -231,6 +231,98 @@ HTML;
                 <template x-if="!itemReview.isLoading">
                     <div class="space-y-3">
 
+                        <!-- ─── Thông tin khách hàng ─── -->
+                        <div class="rounded-xl border border-sky-200 bg-sky-50 overflow-hidden">
+                            <button type="button"
+                                x-on:click="itemReview.showCustomerForm = !itemReview.showCustomerForm"
+                                class="w-full flex items-center justify-between gap-2 px-3 py-2.5 text-left hover:bg-sky-100/50 transition-colors">
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-sky-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                    </svg>
+                                    <span class="text-sm font-semibold text-sky-800">Thông tin khách hàng</span>
+                                    <span x-show="itemReview.customerForm.customer_name || itemReview.customerForm.tax_code"
+                                        class="text-xs text-sky-600 truncate max-w-[180px]">
+                                        <span x-text="itemReview.customerForm.customer_name || itemReview.customerForm.tax_code || ''"></span>
+                                    </span>
+                                </div>
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-sky-500 flex-shrink-0 transition-transform"
+                                    :class="itemReview.showCustomerForm ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                                </svg>
+                            </button>
+
+                            <div x-show="itemReview.showCustomerForm" class="px-3 pb-3 space-y-2">
+                                <!-- Dòng 1: MST + Nút tra cứu -->
+                                <div class="flex gap-2">
+                                    <div class="flex-1">
+                                        <label class="block text-xs font-medium text-sky-700 mb-0.5">Mã số thuế</label>
+                                        <input type="text" x-model="itemReview.customerForm.tax_code"
+                                            class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                    </div>
+                                    <div class="flex-shrink-0 self-end">
+                                        <button type="button" x-on:click="lookupCustomerByTaxCode()"
+                                            :disabled="itemReview.customerLookupLoading"
+                                            class="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-medium hover:bg-sky-700 disabled:opacity-60 flex items-center gap-1">
+                                            <span x-show="!itemReview.customerLookupLoading">Tìm</span>
+                                            <svg x-show="itemReview.customerLookupLoading" class="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                                                <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                                                <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <!-- Kết quả tra cứu -->
+                                <div x-show="itemReview.customerLookupMessage"
+                                    class="text-xs rounded-lg px-2 py-1.5"
+                                    :class="itemReview.customerLookupResults.length > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
+                                    x-text="itemReview.customerLookupMessage" x-cloak></div>
+
+                                <template x-if="itemReview.customerLookupResults.length > 1">
+                                    <div class="space-y-1 max-h-32 overflow-y-auto">
+                                        <template x-for="c in itemReview.customerLookupResults" :key="c.id">
+                                            <button type="button" x-on:click="selectLookupCustomer(c)"
+                                                class="w-full text-left rounded-lg border border-sky-200 bg-white px-2.5 py-2 text-xs hover:bg-sky-50 transition-colors">
+                                                <span class="font-medium" x-text="c.name || '(không tên)'"></span>
+                                                <span x-show="c.tax_code" class="text-sky-600 ml-1" x-text="'(' + c.tax_code + ')'"></span>
+                                                <span x-show="c.phone" class="text-gray-500 ml-1" x-text="'· ' + c.phone"></span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                </template>
+
+                                <!-- Các field còn lại -->
+                                <div>
+                                    <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách hàng</label>
+                                    <input type="text" x-model="itemReview.customerForm.customer_name"
+                                        class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên công ty</label>
+                                    <input type="text" x-model="itemReview.customerForm.company_name"
+                                        class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-medium text-sky-700 mb-0.5">Địa chỉ</label>
+                                    <input type="text" x-model="itemReview.customerForm.address"
+                                        class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                </div>
+                                <div class="flex gap-2">
+                                    <div class="flex-1">
+                                        <label class="block text-xs font-medium text-sky-700 mb-0.5">Số điện thoại</label>
+                                        <input type="text" x-model="itemReview.customerForm.phone"
+                                            class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                    </div>
+                                    <div class="flex-1">
+                                        <label class="block text-xs font-medium text-sky-700 mb-0.5">Email</label>
+                                        <input type="email" x-model="itemReview.customerForm.email"
+                                            class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
                         <!-- Cảnh báo nguy hiểm: có SP chính dưới 24 tháng -->
                         <div x-show="itemReview.hasUnder24Main" class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3 flex gap-3">
                             <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-red-600 flex-shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -329,7 +421,7 @@ HTML;
                                             </div>
                                             <div class="flex-1 min-w-0">
                                                 <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <p class="text-sm font-medium text-gray-800 truncate" x-text="gift.name || ('Item #' + gift.item_id)"></p>
+                                                    <p class="text-sm font-medium text-gray-800 truncate mb-0" x-text="gift.name || ('Item #' + gift.item_id)"></p>
                                                     <span x-show="gift.sku" class="px-1 py-0 text-xs bg-white border border-gray-200 text-gray-500 rounded font-mono flex-shrink-0" x-text="gift.sku"></span>
                                                     <span x-show="gift.is_sku_ends_z" class="px-1.5 py-0.5 text-xs bg-purple-100 border border-purple-300 text-purple-800 rounded font-bold flex-shrink-0">Z</span>
                                                 </div>
@@ -513,12 +605,12 @@ HTML;
                                 <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:5px;">
                                     <tr><td style="border:1px solid #555;padding:5px 7px;">
                                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;">
-                                            <div>Họ tên người mua: <strong x-text="itemReview.customer?.name || 'Khách lẻ'"></strong></div>
-                                            <div>Tên đơn vị: <span x-text="itemReview.customer?.company_name || ''"></span></div>
-                                            <div>Mã số thuế: <span x-text="itemReview.customer?.tax_code || ''"></span></div>
-                                            <div>Địa chỉ: <span x-text="itemReview.customer?.address || ''"></span></div>
-                                            <div>Điện thoại: <span x-text="itemReview.customer?.phone || ''"></span></div>
-                                            <div>Hình thức TT: <strong>TM/CK</strong></div>
+                                            <div>Họ tên người mua: <strong x-text="itemReview.customerForm?.customer_name || itemReview.customer?.name || 'Khách lẻ'"></strong></div>
+                                            <div>Tên đơn vị: <span x-text="itemReview.customerForm?.company_name || itemReview.customer?.company_name || ''"></span></div>
+                                            <div>Mã số thuế: <span x-text="itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || ''"></span></div>
+                                            <div>Địa chỉ: <span x-text="itemReview.customerForm?.address || itemReview.customer?.address || ''"></span></div>
+                                            <div>Điện thoại: <span x-text="itemReview.customerForm?.phone || itemReview.customer?.phone || ''"></span></div>
+                                            <div>Email: <span x-text="itemReview.customerForm?.email || itemReview.customer?.email || ''"></span></div>
                                         </div>
                                     </td></tr>
                                 </table>

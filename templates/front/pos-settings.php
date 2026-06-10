@@ -35,7 +35,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
     <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Giao diện</h2>
         <div>
-            <h3 class="font-semibold text-gray-800 mb-2">Màu chủ đạo</h3>
+            <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Màu chủ đạo</h3>
             <div class="flex items-center gap-3">
                 <input type="color" id="pos-color" class="w-20 h-10 p-0 border rounded"
                     value="<?php echo esc_attr($current_theme_color); ?>"
@@ -49,7 +49,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
         </div>
         <div class="flex items-center justify-between">
             <div>
-                <h3 class="font-semibold text-gray-800">Quét camera</h3>
+                <h3 class="text-sm font-semibold text-gray-700">Quét camera</h3>
                 <p class="text-sm text-gray-500">Cho phép mở camera quét barcode</p>
             </div>
             <label class="inline-flex items-center cursor-pointer">
@@ -65,25 +65,69 @@ tgs_pos_layout_header('POS Settings', 'settings');
     <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
         <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Cấu hình hóa đơn</h2>
 
-        <div>
-            <h3 class="font-semibold text-gray-800 mb-2">Số điện thoại cửa hàng</h3>
-            <input type="text" id="store-phone"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: 1900636605"
-                value="<?php echo esc_attr(get_option('tgs_shop_phone', '1900636605')); ?>">
-        </div>
-
-        <div>
-            <h3 class="font-semibold text-gray-800 mb-2">Giờ mở cửa</h3>
-            <input type="text" id="store-hours"
-                class="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                placeholder="VD: 7h - 21h30" value="<?php echo esc_attr(get_option('tgs_shop_hours', '7h - 21h30')); ?>">
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Số điện thoại cửa hàng</h3>
+                <input type="text" id="store-phone"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                    placeholder="VD: 1900636605"
+                    value="<?php echo esc_attr(get_option('tgs_shop_phone', '1900636605')); ?>">
+            </div>
+            <div>
+                <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Giờ mở cửa</h3>
+                <input type="text" id="store-hours"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                    placeholder="VD: 7h - 21h30" value="<?php echo esc_attr(get_option('tgs_shop_hours', '7h - 21h30')); ?>">
+            </div>
         </div>
 
         <input type="hidden" id="store-website"
             value="<?php echo esc_attr(get_option('tgs_shop_website', 'www.thegioisua.com')); ?>">
         <input type="hidden" id="store-logo"
             value="<?php echo esc_attr(get_option('tgs_shop_logo', TMDPOS_PLUGIN_URL . 'assets/images/logo.webp')); ?>">
+    </div>
+
+    <!-- Viettel Invoice Shop Settings -->
+    <div class="bg-white rounded-xl shadow p-6 space-y-6 mb-6">
+        <h2 class="text-lg font-bold text-gray-800 border-b pb-2">Thông tin xuất hóa đơn điện tử</h2>
+        <p class="text-xs text-gray-500 -mt-4">Thông tin bên bán khi xuất hóa đơn lên cục thuế (Viettel VInvoice).</p>
+
+        <?php
+        $vi_settings = [];
+        if (class_exists('TGS_Viettel_Invoice_Plugin')) {
+            $vi_settings = TGS_Viettel_Invoice_Plugin::get_settings();
+        }
+        ?>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div>
+                <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Tên công ty</h3>
+                <input type="text" id="vi_company_name"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                    placeholder="Công ty TNHH..."
+                    value="<?php echo esc_attr($vi_settings['company_name'] ?? ''); ?>">
+            </div>
+            <div>
+                <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Mã số thuế (supplierTaxCode)</h3>
+                <input type="text" id="vi_supplier_tax_code"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                    placeholder="VD: 0100109106-507"
+                    value="<?php echo esc_attr($vi_settings['supplier_tax_code'] ?? ''); ?>">
+            </div>
+            <div>
+                <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Địa chỉ</h3>
+                <input type="text" id="vi_company_address"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                    placeholder="VD: Số 1, Đường ABC, Quận XYZ"
+                    value="<?php echo esc_attr($vi_settings['company_address'] ?? ''); ?>">
+            </div>
+            <div>
+                <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Điện thoại</h3>
+                <input type="text" id="vi_company_phone"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                    placeholder="VD: 1900636605"
+                    value="<?php echo esc_attr($vi_settings['company_phone'] ?? ''); ?>">
+            </div>
+        </div>
     </div>
 
     <!-- Category Filter Settings Section -->
@@ -104,7 +148,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <label class="flex items-center gap-2 p-2 hover:bg-gray-50 rounded cursor-pointer">
                 <input type="checkbox" :checked="isAllSelected()" @change="toggleSelectAll($event.target.checked)"
                     class="w-4 h-4 text-cyan-600 rounded focus:ring-2 focus:ring-cyan-500">
-                <span class="font-semibold text-gray-800">Chọn tất cả danh mục</span>
+                <span class="text-sm font-semibold text-gray-700">Chọn tất cả danh mục</span>
             </label>
 
             <div class="border-t pt-2 mt-2"></div>
@@ -113,13 +157,13 @@ tgs_pos_layout_header('POS Settings', 'settings');
             <template x-for="cat1 in categories" :key="cat1.path">
                 <div class="space-y-1">
                     <!-- Level 1 checkbox -->
-                    <label class="flex items-center gap-2 p-2 hover:bg-cyan-50 rounded cursor-pointer">
+                    <label class="flex items-center gap-2 hover:bg-cyan-50 rounded cursor-pointer">
                         <input type="checkbox" :value="cat1.path" :checked="selectedCategories.includes(cat1.path)"
                             @change="toggleCategory(cat1.path, $event.target.checked)"
                             class="w-4 h-4 text-cyan-600 rounded focus:ring-2 focus:ring-cyan-500">
                         <span class="font-medium text-gray-800 flex items-center gap-2">
                             <span>📁</span>
-                            <span x-text="cat1.name"></span>
+                            <span class="text-sm" x-text="cat1.name"></span>
                         </span>
                         <!-- Toggle expand button -->
                         <button x-show="cat1.children && cat1.children.length > 0"
@@ -388,6 +432,12 @@ tgs_pos_layout_header('POS Settings', 'settings');
     const bankAccountNoInput = document.getElementById('bank-account-no');
     const bankAccountNameInput = document.getElementById('bank-account-name');
 
+    // Viettel invoice shop inputs
+    const viCompanyNameInput = document.getElementById('vi_company_name');
+    const viSupplierTaxCodeInput = document.getElementById('vi_supplier_tax_code');
+    const viCompanyAddressInput = document.getElementById('vi_company_address');
+    const viCompanyPhoneInput = document.getElementById('vi_company_phone');
+
     // Get toggle track elements
     const cameraTrack = cameraInput.nextElementSibling;
 
@@ -499,6 +549,10 @@ tgs_pos_layout_header('POS Settings', 'settings');
             formData.append('bank_account_no', bankAccountNoInput ? bankAccountNoInput.value : '');
             formData.append('bank_account_name', bankAccountNameInput ? bankAccountNameInput.value : '');
             formData.append('selected_categories', JSON.stringify(uniqueCategories));
+            formData.append('vi_company_name', viCompanyNameInput ? viCompanyNameInput.value : '');
+            formData.append('vi_supplier_tax_code', viSupplierTaxCodeInput ? viSupplierTaxCodeInput.value : '');
+            formData.append('vi_company_address', viCompanyAddressInput ? viCompanyAddressInput.value : '');
+            formData.append('vi_company_phone', viCompanyPhoneInput ? viCompanyPhoneInput.value : '');
 
             const response = await fetch(ajaxUrl, {
                 method: 'POST',

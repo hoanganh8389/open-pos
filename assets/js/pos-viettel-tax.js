@@ -67,6 +67,19 @@ function initViettelTaxPage() {
       sale_date: '',
       customer: {},
       _preview: null,
+      // Customer override form
+      customerForm: {
+        tax_code: '',
+        customer_name: '',
+        company_name: '',
+        address: '',
+        phone: '',
+        email: '',
+      },
+      customerLookupResults: [],
+      customerLookupMessage: '',
+      customerLookupLoading: false,
+      showCustomerForm: true,
     },
 
     // ── Bootstrap ──────────────────────────────────────────────────────────
@@ -225,6 +238,18 @@ function initViettelTaxPage() {
         sale_date: '',
         customer: {},
         _preview: null,
+        customerForm: {
+          tax_code: '',
+          customer_name: '',
+          company_name: '',
+          address: '',
+          phone: '',
+          email: '',
+        },
+        customerLookupResults: [],
+        customerLookupMessage: '',
+        customerLookupLoading: false,
+        showCustomerForm: true,
       };
 
       try {
@@ -245,6 +270,7 @@ function initViettelTaxPage() {
         const _gi = Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [];
         const _mi = Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [];
         const _u24 = Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [];
+        const cust = data.customer || {};
         this.itemReview = {
           ...this.itemReview,
           isLoading: false,
@@ -259,8 +285,17 @@ function initViettelTaxPage() {
           statZMainCount: Number(data.stat_z_main_count || 0),
           sale_code: String(data.sale_code || ''),
           sale_date: String(data.sale_date || ''),
-          customer: data.customer || {},
+          customer: cust,
           _preview: window.tgsCalcInvoicePreview ? window.tgsCalcInvoicePreview(_gi, _mi, _u24) : null,
+          customerForm: {
+            tax_code: cust.tax_code || '',
+            customer_name: cust.name || '',
+            company_name: cust.company_name || '',
+            address: cust.address || '',
+            phone: cust.phone || '',
+            email: cust.email || '',
+          },
+          showCustomerForm: true,
         };
       } catch (err) {
         this.itemReview = { ...this.itemReview, isLoading: false, message: err.message || 'Không thể tải dữ liệu sản phẩm.' };
@@ -322,6 +357,82 @@ function initViettelTaxPage() {
       }
     },
 
+    async lookupCustomerByTaxCode() {
+      const taxCode = (this.itemReview.customerForm?.tax_code || '').trim();
+      if (!taxCode) {
+        this.itemReview = { ...this.itemReview, customerLookupResults: [], customerLookupMessage: 'Vui lòng nhập mã số thuế.' };
+        return;
+      }
+
+      this.itemReview = { ...this.itemReview, customerLookupLoading: true, customerLookupMessage: 'Đang tra cứu...', customerLookupResults: [] };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_lookup_customer_by_tax_code');
+        fd.append('tax_code', taxCode);
+        fd.append('nonce', this.nonce);
+
+        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const result = await res.json();
+        if (!result?.success) throw new Error(result?.data?.message || 'Tra cứu thất bại.');
+
+        const customers = Array.isArray(result.data.customers) ? result.data.customers : [];
+        const msg = result.data.message || '';
+
+        if (customers.length === 1) {
+          // Tự động điền form nếu chỉ có 1 kết quả
+          const c = customers[0];
+          this.itemReview = {
+            ...this.itemReview,
+            customerLookupLoading: false,
+            customerLookupResults: customers,
+            customerLookupMessage: msg,
+            customerForm: {
+              tax_code: c.tax_code || taxCode,
+              customer_name: c.name || '',
+              company_name: '',
+              address: c.address || '',
+              phone: c.phone || '',
+              email: c.email || '',
+            },
+            showCustomerForm: true,
+          };
+        } else {
+          this.itemReview = {
+            ...this.itemReview,
+            customerLookupLoading: false,
+            customerLookupResults: customers,
+            customerLookupMessage: msg,
+          };
+        }
+      } catch (err) {
+        this.itemReview = {
+          ...this.itemReview,
+          customerLookupLoading: false,
+          customerLookupResults: [],
+          customerLookupMessage: err.message || 'Lỗi tra cứu.',
+        };
+      }
+    },
+
+    selectLookupCustomer(customer) {
+      if (!customer) return;
+      this.itemReview = {
+        ...this.itemReview,
+        customerForm: {
+          tax_code: customer.tax_code || '',
+          customer_name: customer.name || '',
+          company_name: '',
+          address: customer.address || '',
+          phone: customer.phone || '',
+          email: customer.email || '',
+        },
+        customerLookupResults: [],
+        customerLookupMessage: '',
+        showCustomerForm: true,
+      };
+    },
+
     async _doRetryInvoice(saleLedgerId, saleCode, excludedItemIds = []) {
       this.statusPanel.isLoading = true;
 
@@ -331,6 +442,19 @@ function initViettelTaxPage() {
         fd.append('sale_ledger_id', saleLedgerId);
         fd.append('excluded_item_ids', JSON.stringify(excludedItemIds || []));
         fd.append('nonce', this.nonce);
+
+        // Truyền thông tin khách hàng nếu có thay đổi
+        const cf = this.itemReview?.customerForm || {};
+        const customerOverride = {};
+        if (cf.tax_code) customerOverride.customer_tax_code = cf.tax_code;
+        if (cf.customer_name) customerOverride.customer_name = cf.customer_name;
+        if (cf.company_name) customerOverride.customer_company_name = cf.company_name;
+        if (cf.address) customerOverride.customer_address = cf.address;
+        if (cf.phone) customerOverride.customer_phone = cf.phone;
+        if (cf.email) customerOverride.customer_email = cf.email;
+        if (Object.keys(customerOverride).length > 0) {
+          fd.append('customer_override', JSON.stringify(customerOverride));
+        }
 
         const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
         const rawText = await resp.text();

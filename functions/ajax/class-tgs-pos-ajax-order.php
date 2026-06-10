@@ -3799,6 +3799,24 @@ class TGS_POS_Ajax_Order
         update_option('tgs_bank_account_name', $bank_account_name);
         update_option('tgs_pos_selected_categories', $selected_categories);
 
+        // Lưu thông tin xuất hóa đơn Viettel
+        $vi_company_name = sanitize_text_field($_POST['vi_company_name'] ?? '');
+        $vi_supplier_tax_code = sanitize_text_field($_POST['vi_supplier_tax_code'] ?? '');
+        $vi_company_address = sanitize_text_field($_POST['vi_company_address'] ?? '');
+        $vi_company_phone = sanitize_text_field($_POST['vi_company_phone'] ?? '');
+        if (defined('TGS_VIETTEL_INVOICE_VERSION')) {
+            $vi_option_key = 'tgs_viettel_invoice_settings';
+            $vi_settings = get_option($vi_option_key, []);
+            if (!is_array($vi_settings)) {
+                $vi_settings = [];
+            }
+            $vi_settings['company_name'] = $vi_company_name;
+            $vi_settings['supplier_tax_code'] = $vi_supplier_tax_code;
+            $vi_settings['company_address'] = $vi_company_address;
+            $vi_settings['company_phone'] = $vi_company_phone;
+            update_option($vi_option_key, $vi_settings, false);
+        }
+
         wp_send_json_success([
             'message' => 'Đã lưu cấu hình thành công',
             'theme_color' => $theme_color,

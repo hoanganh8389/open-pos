@@ -245,6 +245,18 @@ function initPosApp() {
       message: '',
       confirmStep: false,
       excludedItemIds: [],
+      customerForm: {
+        tax_code: '',
+        customer_name: '',
+        company_name: '',
+        address: '',
+        phone: '',
+        email: '',
+      },
+      customerLookupResults: [],
+      customerLookupMessage: '',
+      customerLookupLoading: false,
+      showCustomerForm: true,
     },
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END
 
