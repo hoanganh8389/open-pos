@@ -406,9 +406,6 @@ window.posPaymentMethods = {
         phone: '',
         email: '',
       },
-      customerLookupResults: [],
-      customerLookupMessage: '',
-      customerLookupLoading: false,
       showCustomerForm: true,
     };
 
@@ -553,91 +550,6 @@ window.posPaymentMethods = {
         message: error?.message || "Lỗi khi lưu dữ liệu.",
       };
     }
-  },
-
-  // ── Tra cứu thông tin khách hàng theo mã số thuế ─────────────────────
-  async lookupCustomerByTaxCode() {
-    const taxCode = (this.viettelItemReview?.customerForm?.tax_code || '').trim();
-    if (!taxCode) {
-      this.viettelItemReview = {
-        ...this.viettelItemReview,
-        customerLookupResults: [],
-        customerLookupMessage: 'Vui lòng nhập mã số thuế.',
-      };
-      return;
-    }
-
-    this.viettelItemReview = {
-      ...this.viettelItemReview,
-      customerLookupLoading: true,
-      customerLookupMessage: 'Đang tra cứu...',
-      customerLookupResults: [],
-    };
-
-    try {
-      const fd = new FormData();
-      fd.append('action', 'tgs_viettel_lookup_customer_by_tax_code');
-      fd.append('tax_code', taxCode);
-      fd.append('nonce', window.posTailwindConfig?.nonce || '');
-
-      const res = await fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', { method: 'POST', body: fd });
-      const result = await res.json();
-      if (!result?.success) throw new Error(result?.data?.message || 'Tra cứu thất bại.');
-
-      const customers = Array.isArray(result.data.customers) ? result.data.customers : [];
-      const msg = result.data.message || '';
-
-      if (customers.length === 1) {
-        const c = customers[0];
-        this.viettelItemReview = {
-          ...this.viettelItemReview,
-          customerLookupLoading: false,
-          customerLookupResults: customers,
-          customerLookupMessage: msg,
-          customerForm: {
-            tax_code: c.tax_code || taxCode,
-            customer_name: c.name || '',
-            company_name: '',
-            address: c.address || '',
-            phone: c.phone || '',
-            email: c.email || '',
-          },
-          showCustomerForm: true,
-        };
-      } else {
-        this.viettelItemReview = {
-          ...this.viettelItemReview,
-          customerLookupLoading: false,
-          customerLookupResults: customers,
-          customerLookupMessage: msg,
-        };
-      }
-    } catch (err) {
-      this.viettelItemReview = {
-        ...this.viettelItemReview,
-        customerLookupLoading: false,
-        customerLookupResults: [],
-        customerLookupMessage: err.message || 'Lỗi tra cứu.',
-      };
-    }
-  },
-
-  selectLookupCustomer(customer) {
-    if (!customer) return;
-    this.viettelItemReview = {
-      ...this.viettelItemReview,
-      customerForm: {
-        tax_code: customer.tax_code || '',
-        customer_name: customer.name || '',
-        company_name: '',
-        address: customer.address || '',
-        phone: customer.phone || '',
-        email: customer.email || '',
-      },
-      customerLookupResults: [],
-      customerLookupMessage: '',
-      showCustomerForm: true,
-    };
   },
 
   // Mở popup theo dõi gửi CQT từ popup in hóa đơn POS.

@@ -3507,46 +3507,11 @@ if (
                                     </button>
 
                                     <div x-show="viettelItemReview.showCustomerForm" class="px-3 pb-3 space-y-2">
-                                        <!-- Dòng 1: MST + Nút tra cứu -->
-                                        <div class="flex gap-2">
-                                            <div class="flex-1">
-                                                <label class="block text-xs font-medium text-sky-700 mb-0.5">Mã số thuế</label>
-                                                <input type="text" x-model="viettelItemReview.customerForm.tax_code"
-                                                    class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
-                                            </div>
-                                            <div class="flex-shrink-0 self-end">
-                                                <button type="button" x-on:click="lookupCustomerByTaxCode()"
-                                                    :disabled="viettelItemReview.customerLookupLoading"
-                                                    class="px-3 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-medium hover:bg-sky-700 disabled:opacity-60 flex items-center gap-1">
-                                                    <span x-show="!viettelItemReview.customerLookupLoading">Tìm</span>
-                                                    <svg x-show="viettelItemReview.customerLookupLoading" class="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
-                                                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
-                                                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
-                                                    </svg>
-                                                </button>
-                                            </div>
+                                        <div>
+                                            <label class="block text-xs font-medium text-sky-700 mb-0.5">Mã số thuế</label>
+                                            <input type="text" x-model="viettelItemReview.customerForm.tax_code"
+                                                class="w-full rounded-lg border border-sky-300 px-2.5 py-1.5 text-sm focus:border-sky-500 focus:ring-1 focus:ring-sky-500 bg-white">
                                         </div>
-
-                                        <!-- Kết quả tra cứu -->
-                                        <div x-show="viettelItemReview.customerLookupMessage"
-                                            class="text-xs rounded-lg px-2 py-1.5"
-                                            :class="viettelItemReview.customerLookupResults.length > 0 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-amber-50 text-amber-700 border border-amber-200'"
-                                            x-text="viettelItemReview.customerLookupMessage" x-cloak></div>
-
-                                        <template x-if="viettelItemReview.customerLookupResults.length > 1">
-                                            <div class="space-y-1 max-h-32 overflow-y-auto">
-                                                <template x-for="c in viettelItemReview.customerLookupResults" :key="c.id">
-                                                    <button type="button" x-on:click="selectLookupCustomer(c)"
-                                                        class="w-full text-left rounded-lg border border-sky-200 bg-white px-2.5 py-2 text-xs hover:bg-sky-50 transition-colors">
-                                                        <span class="font-medium" x-text="c.name || '(không tên)'"></span>
-                                                        <span x-show="c.tax_code" class="text-sky-600 ml-1" x-text="'(' + c.tax_code + ')'"></span>
-                                                        <span x-show="c.phone" class="text-gray-500 ml-1" x-text="'· ' + c.phone"></span>
-                                                    </button>
-                                                </template>
-                                            </div>
-                                        </template>
-
-                                        <!-- Các field còn lại -->
                                         <div>
                                             <label class="block text-xs font-medium text-sky-700 mb-0.5">Tên khách hàng</label>
                                             <input type="text" x-model="viettelItemReview.customerForm.customer_name"

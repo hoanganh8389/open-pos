@@ -253,9 +253,6 @@ function initPosApp() {
         phone: '',
         email: '',
       },
-      customerLookupResults: [],
-      customerLookupMessage: '',
-      customerLookupLoading: false,
       showCustomerForm: true,
     },
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] END

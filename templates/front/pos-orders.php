@@ -28,24 +28,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
     </div>
 
-    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-4">
-        <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-            <label class="block">
-                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Từ ngày</span>
-                <input type="date" id="order-start-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <label class="block">
-                <span class="text-xs text-gray-500 font-semibold uppercase tracking-wide">Đến ngày</span>
-                <input type="date" id="order-end-date" class="mt-1 w-full h-10 rounded-lg border border-gray-200 px-3 text-sm bg-gray-50 focus:outline-none focus:ring-2 focus:ring-cyan-400">
-            </label>
-            <button type="button" id="order-apply-date" class="h-10 mt-auto px-4 rounded-lg border border-cyan-200 text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100">
-                Lọc theo ngày
-            </button>
-            <button type="button" id="order-reset-date" class="h-10 mt-auto px-4 rounded-lg border border-gray-200 text-sm font-medium text-gray-600 hover:bg-gray-50">
-                Hôm nay
-            </button>
-        </div>
-    </div>
+    <?php
+    tgs_pos_render_date_filter_card([
+        'start_id'   => 'order-start-date',
+        'end_id'     => 'order-end-date',
+        'apply_id'   => 'order-apply-date',
+        'reset_id'   => 'order-reset-date',
+    ]);
+    ?>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
@@ -784,10 +774,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
         });
     }
 
+    (function () {
+        var el = document.getElementById('order-start-date');
+        if (el) el.value = getTodayIso();
+        el = document.getElementById('order-end-date');
+        if (el) el.value = getTodayIso();
+    })();
+
     document.addEventListener('DOMContentLoaded', () => {
-        const today = getTodayIso();
-        document.getElementById('order-start-date').value = today;
-        document.getElementById('order-end-date').value = today;
         initEvents();
         loadOrders();
     });

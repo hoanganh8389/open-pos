@@ -76,9 +76,6 @@ function initViettelTaxPage() {
         phone: '',
         email: '',
       },
-      customerLookupResults: [],
-      customerLookupMessage: '',
-      customerLookupLoading: false,
       showCustomerForm: true,
     },
 
@@ -246,9 +243,6 @@ function initViettelTaxPage() {
           phone: '',
           email: '',
         },
-        customerLookupResults: [],
-        customerLookupMessage: '',
-        customerLookupLoading: false,
         showCustomerForm: true,
       };
 
@@ -355,82 +349,6 @@ function initViettelTaxPage() {
       } catch (err) {
         this.itemReview = { ...this.itemReview, isSaving: false, confirmStep: false, message: err.message || 'Lỗi khi lưu dữ liệu.' };
       }
-    },
-
-    async lookupCustomerByTaxCode() {
-      const taxCode = (this.itemReview.customerForm?.tax_code || '').trim();
-      if (!taxCode) {
-        this.itemReview = { ...this.itemReview, customerLookupResults: [], customerLookupMessage: 'Vui lòng nhập mã số thuế.' };
-        return;
-      }
-
-      this.itemReview = { ...this.itemReview, customerLookupLoading: true, customerLookupMessage: 'Đang tra cứu...', customerLookupResults: [] };
-
-      try {
-        const fd = new FormData();
-        fd.append('action', 'tgs_viettel_lookup_customer_by_tax_code');
-        fd.append('tax_code', taxCode);
-        fd.append('nonce', this.nonce);
-
-        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
-        const result = await res.json();
-        if (!result?.success) throw new Error(result?.data?.message || 'Tra cứu thất bại.');
-
-        const customers = Array.isArray(result.data.customers) ? result.data.customers : [];
-        const msg = result.data.message || '';
-
-        if (customers.length === 1) {
-          // Tự động điền form nếu chỉ có 1 kết quả
-          const c = customers[0];
-          this.itemReview = {
-            ...this.itemReview,
-            customerLookupLoading: false,
-            customerLookupResults: customers,
-            customerLookupMessage: msg,
-            customerForm: {
-              tax_code: c.tax_code || taxCode,
-              customer_name: c.name || '',
-              company_name: '',
-              address: c.address || '',
-              phone: c.phone || '',
-              email: c.email || '',
-            },
-            showCustomerForm: true,
-          };
-        } else {
-          this.itemReview = {
-            ...this.itemReview,
-            customerLookupLoading: false,
-            customerLookupResults: customers,
-            customerLookupMessage: msg,
-          };
-        }
-      } catch (err) {
-        this.itemReview = {
-          ...this.itemReview,
-          customerLookupLoading: false,
-          customerLookupResults: [],
-          customerLookupMessage: err.message || 'Lỗi tra cứu.',
-        };
-      }
-    },
-
-    selectLookupCustomer(customer) {
-      if (!customer) return;
-      this.itemReview = {
-        ...this.itemReview,
-        customerForm: {
-          tax_code: customer.tax_code || '',
-          customer_name: customer.name || '',
-          company_name: '',
-          address: customer.address || '',
-          phone: customer.phone || '',
-          email: customer.email || '',
-        },
-        customerLookupResults: [],
-        customerLookupMessage: '',
-        showCustomerForm: true,
-      };
     },
 
     async _doRetryInvoice(saleLedgerId, saleCode, excludedItemIds = []) {

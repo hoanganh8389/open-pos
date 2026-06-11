@@ -389,10 +389,14 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         }
     });
 
+    (function () {
+        var el = document.getElementById('return-start-date');
+        if (el) el.value = rnGetTodayIso();
+        el = document.getElementById('return-end-date');
+        if (el) el.value = rnGetTodayIso();
+    })();
+
     document.addEventListener('DOMContentLoaded', function () {
-        const today = rnGetTodayIso();
-        document.getElementById('return-start-date').value = today;
-        document.getElementById('return-end-date').value = today;
         bindReturnFilters();
         loadReturnList();
     });
