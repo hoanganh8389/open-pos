@@ -490,14 +490,20 @@ class TGS_POS_Ajax_Product
         }
 
         $products = array_values($products);
-        usort($products, static function ($left, $right) {
-            if ((int) $left['qty_sold'] === (int) $right['qty_sold']) {
-                if ((float) $left['revenue'] === (float) $right['revenue']) {
-                    return strcmp((string) $left['name'], (string) $right['name']);
-                }
+        $default_img = TGS_POS_Global_Products::default_image();
+        usort($products, static function ($left, $right) use ($default_img) {
+            if ((int) $left['qty_sold'] !== (int) $right['qty_sold']) {
+                return (int) $right['qty_sold'] <=> (int) $left['qty_sold'];
+            }
+            $left_has_img  = !empty($left['image'])  && $left['image']  !== $default_img;
+            $right_has_img = !empty($right['image']) && $right['image'] !== $default_img;
+            if ($left_has_img !== $right_has_img) {
+                return $right_has_img ? 1 : -1;
+            }
+            if ((float) $left['revenue'] !== (float) $right['revenue']) {
                 return (float) $right['revenue'] <=> (float) $left['revenue'];
             }
-            return (int) $right['qty_sold'] <=> (int) $left['qty_sold'];
+            return strcmp((string) $left['name'], (string) $right['name']);
         });
 
         return $products;
@@ -559,7 +565,17 @@ class TGS_POS_Ajax_Product
             'blog_id' => get_current_blog_id(),
         ]);
 
-        wp_send_json_success(TGS_POS_Global_Products::pos_rows_from_products($result['items'], get_current_blog_id()));
+        $rows = TGS_POS_Global_Products::pos_rows_from_products($result['items'], get_current_blog_id());
+        $default_img = TGS_POS_Global_Products::default_image();
+        usort($rows, static function ($a, $b) use ($default_img) {
+            $a_has_img = !empty($a['image']) && $a['image'] !== $default_img;
+            $b_has_img = !empty($b['image']) && $b['image'] !== $default_img;
+            if ($a_has_img !== $b_has_img) {
+                return $b_has_img ? 1 : -1;
+            }
+            return strcmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
+        });
+        wp_send_json_success($rows);
     }
 
     public static function get_hsd_children()
