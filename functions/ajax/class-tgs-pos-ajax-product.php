@@ -560,22 +560,14 @@ class TGS_POS_Ajax_Product
             'tracking_filter' => $tracking_filter,
             'parent_only' => true,
             'per_page' => 500,
-            'order_by' => 'global_product_name',
+            'order_by' => 'thumbnail_priority',
             'order_dir' => 'ASC',
+            'order_by_2' => 'global_product_name',
+            'order_dir_2' => 'ASC',
             'blog_id' => get_current_blog_id(),
         ]);
 
-        $rows = TGS_POS_Global_Products::pos_rows_from_products($result['items'], get_current_blog_id());
-        $default_img = TGS_POS_Global_Products::default_image();
-        usort($rows, static function ($a, $b) use ($default_img) {
-            $a_has_img = !empty($a['image']) && $a['image'] !== $default_img;
-            $b_has_img = !empty($b['image']) && $b['image'] !== $default_img;
-            if ($a_has_img !== $b_has_img) {
-                return $b_has_img ? 1 : -1;
-            }
-            return strcmp((string) ($a['name'] ?? ''), (string) ($b['name'] ?? ''));
-        });
-        wp_send_json_success($rows);
+        wp_send_json_success(TGS_POS_Global_Products::pos_rows_from_products($result['items'], get_current_blog_id()));
     }
 
     public static function get_hsd_children()
