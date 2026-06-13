@@ -2733,6 +2733,26 @@ class TGS_POS_Ajax_Order
             ];
         }
 
+        if ($filter === 'custom') {
+            $start_input = sanitize_text_field(wp_unslash($_REQUEST['start_date'] ?? ''));
+            $end_input = sanitize_text_field(wp_unslash($_REQUEST['end_date'] ?? ''));
+
+            $start_ts = strtotime($start_input);
+            $end_ts = strtotime($end_input);
+
+            if ($start_ts && $end_ts) {
+                $start_day = strtotime(date('Y-m-d 00:00:00', $start_ts));
+                $end_day_next = strtotime('+1 day', strtotime(date('Y-m-d 00:00:00', $end_ts)));
+
+                return [
+                    'start' => date('Y-m-d H:i:s', $start_day),
+                    'end' => date('Y-m-d H:i:s', $end_day_next),
+                ];
+            }
+
+            return ['start' => null, 'end' => null];
+        }
+
         return ['start' => null, 'end' => null];
     }
 
