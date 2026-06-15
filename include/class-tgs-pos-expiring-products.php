@@ -223,31 +223,51 @@ class TGS_POS_Expiring_Products
 
     private static function get_non_tracking_products($exp_date_limit, $hsd_filter = 'all')
     {
-        $result = TGS_POS_Global_Products::query_products([
+        $blog_id = get_current_blog_id();
+        $base_query = [
             'tracking_filter' => 'no-tracking',
             'parent_only' => true,
             'per_page' => 1000,
-            'blog_id' => get_current_blog_id(),
+            'blog_id' => $blog_id,
             'order_by' => 'global_product_name',
             'order_dir' => 'ASC',
-        ]);
+        ];
 
-        if (empty($result['items'])) {
+        $all_items = [];
+        $page = 1;
+        $total_pages = 1;
+
+        do {
+            $page_result = TGS_POS_Global_Products::query_products(array_merge($base_query, [
+                'page' => $page,
+            ]));
+
+            $page_items = $page_result['items'] ?? [];
+            if (empty($page_items)) {
+                break;
+            }
+
+            $all_items = array_merge($all_items, $page_items);
+            $total_pages = max(1, (int) ($page_result['total_pages'] ?? 1));
+            $page++;
+        } while ($page <= $total_pages);
+
+        if (empty($all_items)) {
             return [];
         }
 
         $products = [];
         $parent_skus = [];
-        foreach ($result['items'] as $parent) {
+        foreach ($all_items as $parent) {
             $sku = trim((string) ($parent['global_product_sku'] ?? ''));
             if ($sku !== '') {
                 $parent_skus[] = $sku;
             }
         }
 
-        $children_by_parent = TGS_POS_Global_Products::get_children_by_parent_skus($parent_skus, get_current_blog_id());
+        $children_by_parent = TGS_POS_Global_Products::get_children_by_parent_skus($parent_skus, $blog_id);
 
-        foreach ($result['items'] as $parent) {
+        foreach ($all_items as $parent) {
             $pos = TGS_POS_Global_Products::product_to_pos($parent);
             $product_id = (int) $pos['id'];
             $sku = (string) $pos['sku'];
