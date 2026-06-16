@@ -73,7 +73,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
     .tgs-filter-table thead tr.tgs-filter-row th {
         background: #fff;
-        padding: 8px 8px;
+        padding: 4px;
         border-bottom: 1px solid #e5e7eb;
         position: sticky;
         top: 39px;
@@ -113,7 +113,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     .tgs-monitor-table th {
         background: #eff8f2;
         color: #4b5563;
-        padding: 8px;
+        padding: 4px;
         text-align: left;
         font-size: 13px;
         font-weight: 500;
@@ -121,7 +121,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     .tgs-monitor-table td {
-        padding: 8px;
+        padding: 4px;
         font-size: 13px;
         font-weight: 500;
         color: #4b5563;

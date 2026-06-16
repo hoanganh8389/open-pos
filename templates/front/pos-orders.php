@@ -227,7 +227,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     .pos-table-scroll-frame thead tr:nth-child(2) th {
         position: sticky;
-        top: 38px;
+        top: 29px;
         z-index: 29;
         background: #fff;
     }
@@ -405,14 +405,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
         tbody.innerHTML = filteredOrders.map((order) => {
             return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-order-id="${Number(order.id || 0)}">
-                    <td class="py-2 px-2">${escapeHtml(order.code || '')}</td>
-                    <td class="py-2 px-2">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
-                    <td class="py-2 px-2">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
-                    <td class="py-2 px-2">${escapeHtml(order.cashier_name || '-')}</td>
-                    <td class="py-2 px-2">${escapeHtml(order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
-                    <td class="py-2 px-2 text-right">${formatNumber(order.total || 0)}đ</td>
-                    <td class="py-2 px-2 text-right">${formatNumber(order.item_count || 0)}</td>
-                    <td class="py-2 px-2">${escapeHtml(formatDateTime(order.created_at))}</td>
+                    <td class="py-1 px-1">${escapeHtml(order.code || '')}</td>
+                    <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
+                    <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
+                    <td class="py-1 px-1">${escapeHtml(order.cashier_name || '-')}</td>
+                    <td class="py-1 px-1">${escapeHtml(order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
+                    <td class="py-1 px-1 text-right">${formatNumber(order.total || 0)}đ</td>
+                    <td class="py-1 px-1 text-right">${formatNumber(order.item_count || 0)}</td>
+                    <td class="py-1 px-1">${escapeHtml(formatDateTime(order.created_at))}</td>
                 </tr>
             `;
         }).join('');

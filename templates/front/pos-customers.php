@@ -180,12 +180,12 @@ tgs_pos_layout_header('POS Customers', 'customers');
             const orderCount = parseInt(c.order_count || 0, 10);
             return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-customer-idx="${idx}">
-                    <td class="py-2 px-2">${c.name || 'Khách hàng'}</td>
-                    <td class="py-2 px-2">${c.phone || '-'}</td>
-                    <td class="py-2 px-2 text-right">${formatNumber(points)}</td>
-                    <td class="py-2 px-2 text-right">${formatNumber(orderCount)}</td>
-                    <td class="py-2 px-2">${c.email || '-'}</td>
-                    <td class="py-2 px-2">${c.address || '-'}</td>
+                    <td class="py-1 px-1">${c.name || 'Khách hàng'}</td>
+                    <td class="py-1 px-1">${c.phone || '-'}</td>
+                    <td class="py-1 px-1 text-right">${formatNumber(points)}</td>
+                    <td class="py-1 px-1 text-right">${formatNumber(orderCount)}</td>
+                    <td class="py-1 px-1">${c.email || '-'}</td>
+                    <td class="py-1 px-1">${c.address || '-'}</td>
                 </tr>
             `;
         }).join('');

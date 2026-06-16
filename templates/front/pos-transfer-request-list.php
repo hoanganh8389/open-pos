@@ -207,13 +207,13 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             const st = poaStatusBadge(row.status);
             return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-po-id="${poaEsc(row.po_id)}">
-                    <td class="py-2 pr-2 font-medium">${poaEsc(row.po_code || '')}</td>
-                    <td class="py-2 pr-2"><span class="px-2 py-0.5 rounded-full text-xs ${st.cls}">${st.label}</span></td>
-                    <td class="py-2 pr-2">${poaEsc(row.transfer_blog_name || row.request_blog_name || '')}</td>
-                    <td class="py-2 pr-2">${poaEsc(row.receive_blog_name || '')}</td>
-                    <td class="py-2 pr-2 text-right">${poaFmtNumber(row.total_items || 0)}</td>
-                    <td class="py-2 pr-2 text-right">${poaFmtNumber(row.total_quantity || 0)}</td>
-                    <td class="py-2 pr-2">${poaEsc(poaFormatDateTime(row.created_at || ''))}</td>
+                    <td class="py-1 px-1 font-medium">${poaEsc(row.po_code || '')}</td>
+                    <td class="py-1 px-1"><span class="px-2 py-0.5 rounded-full text-xs ${st.cls}">${st.label}</span></td>
+                    <td class="py-1 px-1">${poaEsc(row.transfer_blog_name || row.request_blog_name || '')}</td>
+                    <td class="py-1 px-1">${poaEsc(row.receive_blog_name || '')}</td>
+                    <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_items || 0)}</td>
+                    <td class="py-1 px-1 text-right">${poaFmtNumber(row.total_quantity || 0)}</td>
+                    <td class="py-1 px-1">${poaEsc(poaFormatDateTime(row.created_at || ''))}</td>
                 </tr>
             `;
         }).join('');

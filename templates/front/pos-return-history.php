@@ -238,15 +238,15 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
         tbody.innerHTML = rowsForRender.map(function (row) {
             return '<tr class="border-b hover:bg-gray-50 cursor-pointer" data-rid="' + row.id + '">'
-                + '<td class="py-2 px-2">' + rnEsc(row.code) + '</td>'
-                + '<td class="py-2 px-2">' + rnEsc(row.sale_code || '-') + '</td>'
-                + '<td class="py-2 px-2">' + rnEsc(row.customer_name || 'Khách lẻ') + '</td>'
-                + '<td class="py-2 px-2">' + rnEsc(row.customer_phone || '-') + '</td>'
-                + '<td class="py-2 px-2">' + rnEsc(row.cashier_name || '-') + '</td>'
-                + '<td class="py-2 px-2 text-right">' + rnFmtNum(row.item_count) + '</td>'
-                + '<td class="py-2 px-2 text-right">' + rnFmtNum(row.total_amount) + 'đ</td>'
-                + '<td class="py-2 px-2 max-w-[220px] truncate" title="' + rnEsc(row.reason || '-') + '">' + rnEsc(row.reason || '-') + '</td>'
-                + '<td class="py-2 px-2">' + rnFmtDate(row.created_at) + '</td>'
+                + '<td class="py-1 px-1">' + rnEsc(row.code) + '</td>'
+                + '<td class="py-1 px-1">' + rnEsc(row.sale_code || '-') + '</td>'
+                + '<td class="py-1 px-1">' + rnEsc(row.customer_name || 'Khách lẻ') + '</td>'
+                + '<td class="py-1 px-1">' + rnEsc(row.customer_phone || '-') + '</td>'
+                + '<td class="py-1 px-1">' + rnEsc(row.cashier_name || '-') + '</td>'
+                + '<td class="py-1 px-1 text-right">' + rnFmtNum(row.item_count) + '</td>'
+                + '<td class="py-1 px-1 text-right">' + rnFmtNum(row.total_amount) + 'đ</td>'
+                + '<td class="py-1 px-1 max-w-[220px] truncate" title="' + rnEsc(row.reason || '-') + '">' + rnEsc(row.reason || '-') + '</td>'
+                + '<td class="py-1 px-1">' + rnFmtDate(row.created_at) + '</td>'
                 + '</tr>';
         }).join('');
     }

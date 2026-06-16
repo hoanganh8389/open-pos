@@ -174,14 +174,14 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
             }
 
             .pos-table-th {
-                padding: 8px;
+                padding: 4px;
                 font-size: 13px;
                 font-weight: 500;
                 color: #4b5563;
             }
 
             .pos-table-th-right {
-                padding: 8px;
+                padding: 4px;
                 text-align: right;
                 font-size: 13px;
                 font-weight: 500;
@@ -203,9 +203,9 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
             .column-filter {
                 width: 100%;
                 border: 1px solid #e5e7eb;
-                border-radius: 8px;
-                padding: 7px 9px;
-                font-size: 13px;
+                border-radius: 6px;
+                padding: 4px;
+                font-size: 12px;
                 font-weight: 500;
                 color: #4b5563;
                 background: #f9fafb;
@@ -233,7 +233,7 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
 
             .pos-table-scroll-frame thead tr:nth-child(2) th {
                 position: sticky;
-                top: 38px;
+                top: 29px;
                 z-index: 29;
                 background: #fff;
             }
