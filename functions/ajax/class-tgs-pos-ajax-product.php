@@ -529,6 +529,50 @@ class TGS_POS_Ajax_Product
         return false;
     }
 
+    private static function query_all_products(array $query_args)
+    {
+        $base_query = array_merge([
+            'per_page' => 1000,
+        ], $query_args);
+
+        $all_items = [];
+        $page = 1;
+        $total_pages = 1;
+
+        do {
+            $page_result = TGS_POS_Global_Products::query_products(array_merge($base_query, [
+                'page' => $page,
+            ]));
+
+            $page_items = $page_result['items'] ?? [];
+            if (empty($page_items)) {
+                break;
+            }
+
+            $all_items = array_merge($all_items, $page_items);
+            $total_pages = max(1, (int) ($page_result['total_pages'] ?? 1));
+            $page++;
+        } while ($page <= $total_pages);
+
+        return $all_items;
+    }
+
+    private static function sort_pos_rows_by_stock_priority(array $rows)
+    {
+        usort($rows, static function ($left, $right) {
+            $left_in_stock = (float) ($left['stock_qty'] ?? 0) > 0 ? 1 : 0;
+            $right_in_stock = (float) ($right['stock_qty'] ?? 0) > 0 ? 1 : 0;
+
+            if ($left_in_stock !== $right_in_stock) {
+                return $right_in_stock <=> $left_in_stock;
+            }
+
+            return strcmp((string) ($left['name'] ?? ''), (string) ($right['name'] ?? ''));
+        });
+
+        return $rows;
+    }
+
     public static function get_products_by_category()
     {
         $nonce = $_POST['nonce'] ?? '';
@@ -555,11 +599,10 @@ class TGS_POS_Ajax_Product
             $tracking_filter = 'under-24m';
         }
 
-        $result = TGS_POS_Global_Products::query_products([
+        $items = self::query_all_products([
             'category_path' => $category_path,
             'tracking_filter' => $tracking_filter,
             'parent_only' => true,
-            'per_page' => 500,
             'order_by' => 'thumbnail_priority',
             'order_dir' => 'ASC',
             'order_by_2' => 'global_product_name',
@@ -567,7 +610,8 @@ class TGS_POS_Ajax_Product
             'blog_id' => get_current_blog_id(),
         ]);
 
-        wp_send_json_success(TGS_POS_Global_Products::pos_rows_from_products($result['items'], get_current_blog_id()));
+        $rows = TGS_POS_Global_Products::pos_rows_from_products($items, get_current_blog_id());
+        wp_send_json_success(self::sort_pos_rows_by_stock_priority($rows));
     }
 
     public static function get_hsd_children()
