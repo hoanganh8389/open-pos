@@ -4,14 +4,14 @@
  */
 window.posPersistenceMethods = {
   _STORAGE_KEY: "tgs_pos_cart_state",
-  _SAVE_DEBOUNCE: null,
 
   /**
    * Lưu state giỏ hàng vào localStorage (debounced)
+   * Dùng window property thay vì this để tránh trigger Alpine reactivity
    */
   saveCartToStorage() {
-    clearTimeout(this._SAVE_DEBOUNCE);
-    this._SAVE_DEBOUNCE = setTimeout(() => {
+    clearTimeout(window.__tgs_save_debounce);
+    window.__tgs_save_debounce = setTimeout(() => {
       this._doSaveCart();
     }, 300);
   },
@@ -114,8 +114,8 @@ window.posPersistenceMethods = {
    * Gọi sau khi thanh toán thành công
    */
   clearCartStorage() {
-    clearTimeout(this._SAVE_DEBOUNCE);
-    this._SAVE_DEBOUNCE = null;
+    clearTimeout(window.__tgs_save_debounce);
+    window.__tgs_save_debounce = null;
     localStorage.removeItem(this._STORAGE_KEY);
   },
 

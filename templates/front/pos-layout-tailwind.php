@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 /**
  * POS Layout Tailwind - Enhanced Modern POS Interface v2
@@ -1183,7 +1183,8 @@ if (
                         <!-- Cart Items List -->
                         <div x-show="getCurrentTab().cart.length > 0"
                             class="flex-1 min-h-0 overflow-y-auto space-y-3 pr-1">
-                            <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
+                            <template x-for="(item, idx) in getDisplayCartItems()"
+                                :key="'checkout_' + (item.displayKey || item.cartKey || item.productId || idx)">
                                 <div class="bg-gray-50 rounded-lg p-2.5 border"
                                     :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
                                     <div class="flex items-start gap-2">
@@ -1326,8 +1327,8 @@ if (
                                         </div>
                                     </div>
                                     <!-- Nâng cao / HTSoft Mode: per-item edit panel -->
-                                    <template x-if="htSoftImportMode || item.htsoft_discount != null">
-                                        <div
+                                    <div x-show="htSoftImportMode || item.htsoft_discount != null"
+                                       
                                             class="mt-1.5 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5 text-xs space-y-1.5">
                                             <div class="flex items-center gap-1.5">
                                                 <span class="text-gray-400 shrink-0">SKU:</span>
@@ -1436,14 +1437,6 @@ if (
                                                     x-text="formatPrice(calcHtSoftLineTotal(item))"></span>
                                             </div>
                                         </div>
-                                    </template>
-                                    <!-- Item Note -->
-                                    <div class="hidden mt-1">
-                                        <input type="text" :value="getGroupedItemNote(item)"
-                                            @input="setGroupedItemNote(item, $event.target.value)"
-                                            class="w-full px-2 py-1 text-[11px] border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-cyan-400"
-                                            placeholder="Ghi chú SP...">
-                                    </div>
                                 </div>
                             </template>
                         </div>
@@ -1657,7 +1650,8 @@ if (
                     <div class="cart-content-section-inner mx-2 mb-2 p-2">
                         <p class="text-xs font-semibold text-gray-700 mb-2">Sản phẩm trong giỏ:</p>
                         <div class="space-y-2 overflow-y-auto">
-                            <template x-for="item in getDisplayCartItems()" :key="item.displayKey + '_preview'">
+                            <template x-for="(item, idx) in getDisplayCartItems()"
+                                :key="(item.displayKey || item.cartKey || item.productId || idx) + '_preview'">
                                 <div class="bg-gray-50 rounded-lg p-2 border border-gray-200">
                                     <div class="flex items-center gap-3">
                                         <img :src="item.image"
@@ -2468,7 +2462,8 @@ if (
 
                 <!-- Cart Items List -->
                 <div x-show="getCurrentTab().cart.length > 0" class="flex-1 min-h-0 overflow-y-auto space-y-2 pr-1">
-                    <template x-for="item in getDisplayCartItems()" :key="item.displayKey">
+                    <template x-for="(item, idx) in getDisplayCartItems()"
+                        :key="'pos_' + (item.displayKey || item.cartKey || item.productId || idx)">
                         <div class="bg-gray-50 rounded-lg p-2 border"
                             :class="flashedProductId === item.productId ? 'pos-cart-flash' : ((item.isTracking == true || item.isTracking == 1 || item.isTracking == '1') && (item.lotBarcodes?.length || 0) < (item.qty || 0) ? 'tracking-item-warning' : 'border-gray-200')">
                             <div class="flex items-start gap-2">
@@ -2613,8 +2608,8 @@ if (
                                 </div>
                             </div>
                             <!-- Nâng cao / HTSoft Mode: per-item edit panel (Desktop) -->
-                            <template x-if="htSoftImportMode || item.htsoft_discount != null">
-                                <div
+                            <div x-show="htSoftImportMode || item.htsoft_discount != null"
+                                
                                     class="mt-1.5 bg-orange-50 border border-orange-200 rounded-lg px-2 py-1.5 text-xs space-y-1.5">
                                     <div class="flex items-center gap-1.5">
                                         <span class="text-gray-400 shrink-0">SKU:</span>
@@ -2719,14 +2714,6 @@ if (
                                             x-text="formatPrice(calcHtSoftLineTotal(item))"></span>
                                     </div>
                                 </div>
-                            </template>
-                            <!-- Item Note (Desktop) -->
-                            <div class="hidden mt-1">
-                                <input type="text" :value="getGroupedItemNote(item)"
-                                    @input="setGroupedItemNote(item, $event.target.value)"
-                                    class="w-full px-2 py-1 text-[11px] border border-gray-200 rounded focus:outline-none focus:ring-1 focus:ring-cyan-400"
-                                    placeholder="Ghi chú SP...">
-                            </div>
                         </div>
                     </template>
                 </div>
@@ -5091,141 +5078,141 @@ if (
                                 </tr>
                             </thead>
                             <tbody>
-                                <template x-for="(item, idx) in htSoftMapResult" :key="idx">
+                                <template x-for="(mapItem, idx) in htSoftMapResult" :key="idx">
                                     <tr
-                                        :class="item.ambiguous ? 'bg-amber-50 ring-2 ring-amber-300' : (item.manual_choice ? 'bg-orange-50 ring-2 ring-orange-400 shadow-inner' : (item.found ? (item.selected ? 'bg-white' : 'bg-gray-100 opacity-60') : 'bg-red-50'))">
+                                        :class="mapItem.ambiguous ? 'bg-amber-50 ring-2 ring-amber-300' : (mapItem.manual_choice ? 'bg-orange-50 ring-2 ring-orange-400 shadow-inner' : (mapItem.found ? (mapItem.selected ? 'bg-white' : 'bg-gray-100 opacity-60') : 'bg-red-50'))">
                                         <!-- Checkbox -->
                                         <td class="px-1.5 py-1 border border-gray-200 text-center">
-                                            <input type="checkbox" :checked="item.selected"
+                                            <input type="checkbox" :checked="mapItem.selected"
                                                 @change="htSoftToggleRowSelected(idx, $event.target.checked)"
-                                                :disabled="!item.found">
+                                                :disabled="!mapItem.found">
                                         </td>
                                         <td class="px-1.5 py-1 border border-gray-200 text-center text-gray-600"
                                             x-text="idx + 1"></td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono text-gray-600">
                                             <span class="inline-flex items-center gap-1.5">
                                                 <span
-                                                    x-show="Boolean(item.manual_choice || item.is_fuzzy_warning || item.ambiguous)"
+                                                    x-show="Boolean(mapItem.manual_choice || mapItem.is_fuzzy_warning || mapItem.ambiguous)"
                                                     class="inline-flex items-center justify-center text-[18px] leading-none"
                                                     title="Dòng fuzzy / chọn thủ công">🟠</span>
-                                                <span x-text="item.htsoft_sku"></span>
+                                                <span x-text="mapItem.htsoft_sku"></span>
                                             </span>
                                         </td>
                                         <td class="px-2 py-1 border border-gray-200 font-mono"
-                                            :class="item.found ? 'text-green-700 font-semibold' : 'text-red-500'"
-                                            x-text="item.found ? item.mapped_sku : '—'"></td>
+                                            :class="mapItem.found ? 'text-green-700 font-semibold' : 'text-red-500'"
+                                            x-text="mapItem.found ? mapItem.mapped_sku : '—'"></td>
                                         <td class="px-2 py-1 border border-gray-200 text-gray-800"
-                                            x-text="item.found ? item.product_name : item.name || '—'"></td>
+                                            x-text="mapItem.found ? mapItem.product_name : mapItem.name || '—'"></td>
                                         <!-- ĐVT ảnh: select từ config nếu có, txt nếu không -->
                                         <td class="px-1.5 py-1 border border-gray-200 text-center bg-indigo-50">
                                             <template
-                                                x-if="item.found && item.img_unit_configs && item.img_unit_configs.length > 0">
+                                                x-if="mapItem.found && mapItem.img_unit_configs && mapItem.img_unit_configs.length > 0">
                                                 <select @change="htSoftChangeImgUnit(idx, $event.target.value)"
                                                     class="w-16 border border-indigo-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-indigo-400 focus:outline-none bg-white">
-                                                    <template x-for="cfg in item.img_unit_configs" :key="cfg.unit">
-                                                        <option :value="cfg.unit" :selected="cfg.unit === item.img_unit"
+                                                    <template x-for="cfg in mapItem.img_unit_configs" :key="cfg.unit">
+                                                        <option :value="cfg.unit" :selected="cfg.unit === mapItem.img_unit"
                                                             x-text="cfg.unit"></option>
                                                     </template>
                                                 </select>
                                             </template>
                                             <template
-                                                x-if="!item.found || !item.img_unit_configs || item.img_unit_configs.length === 0">
+                                                x-if="!mapItem.found || !mapItem.img_unit_configs || mapItem.img_unit_configs.length === 0">
                                                 <span class="text-gray-500"
-                                                    x-text="item.img_unit || item.unit || '—'"></span>
+                                                    x-text="mapItem.img_unit || mapItem.unit || '—'"></span>
                                             </template>
                                         </td>
                                         <!-- Tỷ lệ (auto, disabled) -->
                                         <td
                                             class="px-1.5 py-1 border border-gray-200 text-center text-indigo-700 font-semibold bg-indigo-50">
-                                            <span x-text="item.found ? (item.img_unit_ratio ?? 1) : '—'"></span>
+                                            <span x-text="mapItem.found ? (mapItem.img_unit_ratio ?? 1) : '—'"></span>
                                         </td>
                                         <!-- ĐVT cuối (đơn vị nhỏ nhất, disabled) -->
                                         <td
                                             class="px-1.5 py-1 border border-gray-200 text-center text-indigo-700 bg-indigo-50">
                                             <span
-                                                x-text="item.found ? (item.img_base_unit || item.unit || '—') : '—'"></span>
+                                                x-text="mapItem.found ? (mapItem.img_base_unit || mapItem.unit || '—') : '—'"></span>
                                         </td>
                                         <!-- SL ảnh (editable, cập nhật SL thực) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right">
-                                            <input x-show="item.found" type="number" :value="item.display_qty" min="1"
+                                            <input x-show="mapItem.found" type="number" :value="mapItem.display_qty" min="1"
                                                 step="1" @change="htSoftUpdateImgQty(idx, $event.target.value)"
                                                 class="w-12 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
-                                            <span x-show="!item.found" x-text="item.display_qty"></span>
+                                            <span x-show="!mapItem.found" x-text="mapItem.display_qty"></span>
                                         </td>
                                         <!-- SL thực (auto = SL ảnh × Tỷ lệ, disabled) -->
                                         <td
                                             class="px-2 py-1 border border-gray-200 text-right font-semibold text-blue-700 bg-blue-50">
                                             <span
-                                                x-text="item.found ? (item.img_actual_qty ?? item.display_qty ?? '—') : '—'"></span>
+                                                x-text="mapItem.found ? (mapItem.img_actual_qty ?? mapItem.display_qty ?? '—') : '—'"></span>
                                         </td>
                                         <!-- Đ.giá ảnh (editable, cập nhật Đ.giá cuối) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right">
-                                            <input x-show="item.found" type="number"
-                                                :value="item.display_unit_price_vat" min="0" step="500"
+                                            <input x-show="mapItem.found" type="number"
+                                                :value="mapItem.display_unit_price_vat" min="0" step="500"
                                                 @change="htSoftUpdateImgPrice(idx, $event.target.value)"
                                                 class="w-20 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
-                                            <span x-show="!item.found"
-                                                x-text="item.display_unit_price_vat ? item.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></span>
+                                            <span x-show="!mapItem.found"
+                                                x-text="mapItem.display_unit_price_vat ? mapItem.display_unit_price_vat.toLocaleString('vi-VN') : '—'"></span>
                                         </td>
                                         <!-- Đ.giá cuối (= Đ.giá ảnh / Tỷ lệ, auto, disabled) -->
                                         <td
                                             class="px-2 py-1 border border-gray-200 text-right font-semibold text-blue-700 bg-blue-50">
-                                            <span x-show="item.found"
-                                                x-text="item.img_actual_price != null ? Number(item.img_actual_price).toLocaleString('vi-VN') : '—'"></span>
-                                            <span x-show="!item.found">—</span>
+                                            <span x-show="mapItem.found"
+                                                x-text="mapItem.img_actual_price != null ? Number(mapItem.img_actual_price).toLocaleString('vi-VN') : '—'"></span>
+                                            <span x-show="!mapItem.found">—</span>
                                         </td>
                                         <!-- Giá web (từ DB, cảnh báo nếu lệch) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right whitespace-nowrap">
-                                            <span x-show="item.found && item.db_price_after_tax != null"
-                                                :class="(item.img_actual_price ?? item.display_unit_price_vat) !== item.db_price_after_tax ? 'text-white bg-red-500 font-bold rounded px-1' : 'text-green-700'"
-                                                x-text="item.db_price_after_tax ? Number(item.db_price_after_tax).toLocaleString('vi-VN') : ''"></span>
+                                            <span x-show="mapItem.found && mapItem.db_price_after_tax != null"
+                                                :class="(mapItem.img_actual_price ?? mapItem.display_unit_price_vat) !== mapItem.db_price_after_tax ? 'text-white bg-red-500 font-bold rounded px-1' : 'text-green-700'"
+                                                x-text="mapItem.db_price_after_tax ? Number(mapItem.db_price_after_tax).toLocaleString('vi-VN') : ''"></span>
                                             <span
-                                                x-show="item.found && item.db_price_after_tax != null && (item.img_actual_price ?? item.display_unit_price_vat) !== item.db_price_after_tax"
+                                                x-show="mapItem.found && mapItem.db_price_after_tax != null && (mapItem.img_actual_price ?? mapItem.display_unit_price_vat) !== mapItem.db_price_after_tax"
                                                 class="text-[10px] text-red-600 font-bold ml-0.5">⚠️</span>
-                                            <span x-show="!item.found || item.db_price_after_tax == null"
+                                            <span x-show="!mapItem.found || mapItem.db_price_after_tax == null"
                                                 class="text-gray-400">—</span>
                                         </td>
                                         <!-- CK% (editable nếu found) -->
                                         <td class="px-2 py-1 border border-gray-200 text-right">
-                                            <input x-show="item.found" type="number"
-                                                :value="item.db_discount_percent || 0" min="0" max="100" step="0.1"
+                                            <input x-show="mapItem.found" type="number"
+                                                :value="mapItem.db_discount_percent || 0" min="0" max="100" step="0.1"
                                                 @change="htSoftUpdateRowDiscount(idx, $event.target.value)"
                                                 class="w-14 text-right border border-gray-300 rounded px-1 py-0.5 text-xs focus:ring-1 focus:ring-orange-400 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none">
-                                            <span x-show="!item.found"
-                                                x-text="item.db_discount_percent ? item.db_discount_percent + '%' : '0%'"></span>
+                                            <span x-show="!mapItem.found"
+                                                x-text="mapItem.db_discount_percent ? mapItem.db_discount_percent + '%' : '0%'"></span>
                                         </td>
                                         <!-- Trạng thái -->
                                         <td class="px-2 py-1 border border-gray-200 text-center">
-                                            <template x-if="item.ambiguous">
+                                            <template x-if="mapItem.ambiguous">
                                                 <span
                                                     class="inline-block px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded text-[10px] font-medium">❗
                                                     Ambiguous - Chọn thủ công</span>
                                             </template>
-                                            <template x-if="item.found && item.is_tracking">
+                                            <template x-if="mapItem.found && mapItem.is_tracking">
                                                 <span
                                                     class="inline-block px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded text-[10px] font-medium">📦
-                                                    Theo dõi (scan <span x-text="item.display_qty"></span> lot)</span>
+                                                    Theo dõi (scan <span x-text="mapItem.display_qty"></span> lot)</span>
                                             </template>
-                                            <template x-if="item.found && !item.is_tracking">
+                                            <template x-if="mapItem.found && !mapItem.is_tracking">
                                                 <span
                                                     class="inline-block px-1.5 py-0.5 bg-green-100 text-green-700 rounded text-[10px] font-medium">✓
                                                     OK</span>
                                             </template>
-                                            <template x-if="!item.found && !item.ambiguous">
+                                            <template x-if="!mapItem.found && !mapItem.ambiguous">
                                                 <span
                                                     class="inline-block px-1.5 py-0.5 bg-red-100 text-red-700 rounded text-[10px] font-medium">⚠
                                                     Không tìm thấy</span>
                                             </template>
-                                            <template x-if="item.found && item.is_fuzzy_warning">
+                                            <template x-if="mapItem.found && mapItem.is_fuzzy_warning">
                                                 <div class="mt-0.5 text-[10px] text-amber-700 font-medium">
                                                     Fuzzy match: <span
-                                                        x-text="Math.round((item.confidence || 0) * 100)"></span>%
+                                                        x-text="Math.round((mapItem.confidence || 0) * 100)"></span>%
                                                 </div>
                                             </template>
                                             <template
-                                                x-if="item.ambiguous && item.candidates && item.candidates.length">
+                                                x-if="mapItem.ambiguous && mapItem.candidates && mapItem.candidates.length">
                                                 <div class="mt-1 space-y-1 text-left">
-                                                    <template x-for="(cand, cidx) in item.candidates" :key="cidx">
+                                                    <template x-for="(cand, cidx) in mapItem.candidates" :key="cidx">
                                                         <button @click="applyHtSoftSuggestion(idx, cidx)"
                                                             class="block w-full rounded border border-amber-300 bg-white px-2 py-1 text-[10px] text-amber-800 hover:bg-amber-100 transition-colors">
                                                             <span class="font-semibold" x-text="cand.mapped_sku"></span>
@@ -5237,15 +5224,15 @@ if (
                                                     </template>
                                                 </div>
                                             </template>
-                                            <template x-if="item.manual_choice">
+                                            <template x-if="mapItem.manual_choice">
                                                 <button @click="reselectHtSoftSuggestion(idx)"
                                                     class="mt-1 inline-flex items-center gap-1 rounded border border-orange-300 bg-orange-100 px-2 py-1 text-[10px] font-semibold text-orange-800 hover:bg-orange-200 transition-colors">
                                                     ↺ Chọn lại
                                                 </button>
                                             </template>
-                                            <template x-if="item.note">
+                                            <template x-if="mapItem.note">
                                                 <div class="mt-0.5 text-[10px] text-amber-700 italic"
-                                                    x-text="item.note"></div>
+                                                    x-text="mapItem.note"></div>
                                             </template>
                                         </td>
                                     </tr>

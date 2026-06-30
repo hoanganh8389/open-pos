@@ -22,6 +22,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
 class TGS_POS_Ajax_Order
 {
+    private static function normalize_money_amount($amount)
+    {
+        return (float) round((float) $amount, 0);
+    }
+
     /**
      * Initialize hooks
      */
@@ -110,10 +115,10 @@ class TGS_POS_Ajax_Order
 
         $items = json_decode(stripslashes($_POST['items'] ?? '[]'), true);
         $products_data = json_decode(stripslashes($_POST['products'] ?? '[]'), true);
-        $total = floatval($_POST['total'] ?? 0);
+        $total = self::normalize_money_amount($_POST['total'] ?? 0);
         $payment_method = sanitize_text_field($_POST['payment_method'] ?? 'cash');
-        $cash = floatval($_POST['cash'] ?? 0);
-        $change = floatval($_POST['change'] ?? 0);
+        $cash = self::normalize_money_amount($_POST['cash'] ?? 0);
+        $change = self::normalize_money_amount($_POST['change'] ?? 0);
         $receipt_no = sanitize_text_field($_POST['receipt_no'] ?? '');
         $customer_id = sanitize_text_field($_POST['customer_id'] ?? '');
         $customer_phone = sanitize_text_field($_POST['customer_phone'] ?? '');
@@ -123,7 +128,7 @@ class TGS_POS_Ajax_Order
         $tgs_person_id = intval($_POST['tgs_person_id'] ?? 0);
 
         // Promotion/Discount data
-        $discount = floatval($_POST['discount'] ?? 0);
+        $discount = self::normalize_money_amount($_POST['discount'] ?? 0);
         $discount_type = sanitize_text_field($_POST['discount_type'] ?? 'amount');
         $applied_promotions = json_decode(stripslashes($_POST['applied_promotions'] ?? '[]'), true);
         $gift_products = json_decode(stripslashes($_POST['gift_products'] ?? '[]'), true);
@@ -1893,6 +1898,7 @@ class TGS_POS_Ajax_Order
 
         $date_range = self::get_dashboard_date_range_from_request();
         $rows = self::get_dashboard_order_rows($date_range['start'], $date_range['end']);
+        $return_summary = self::get_dashboard_return_summary($date_range['start'], $date_range['end']);
         $status_map = self::get_list_order_status_map();
         $orders = [];
 
@@ -1904,6 +1910,8 @@ class TGS_POS_Ajax_Order
             'total_revenue' => 0,
             'total_orders' => count($orders),
             'promo_orders' => 0,
+            'return_orders' => intval($return_summary['return_orders'] ?? 0),
+            'return_amount' => floatval($return_summary['return_amount'] ?? 0),
         ];
 
         $hourly_breakdown = [];
@@ -1935,6 +1943,9 @@ class TGS_POS_Ajax_Order
                 $hourly_breakdown[$hour_key]['revenue'] += floatval($order['total'] ?? 0);
             }
         }
+
+        $summary['total_revenue'] = max(0, $summary['total_revenue'] - $summary['return_amount']);
+
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
         foreach ($hourly_breakdown as $bucket) {
             if (
@@ -2120,6 +2131,39 @@ class TGS_POS_Ajax_Order
                 ORDER BY l.created_at ASC, l.local_ledger_id ASC";
 
         return $wpdb->get_results($wpdb->prepare($sql, [$type_sale, $type_sale_order, $source_pos, $start, $end]), ARRAY_A);
+    }
+
+    private static function get_dashboard_return_summary($start, $end)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $return_type = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            return [
+                'return_orders' => 0,
+                'return_amount' => 0,
+            ];
+        }
+
+        $row = $wpdb->get_row($wpdb->prepare(
+            "SELECT COUNT(*) AS return_orders,
+                    COALESCE(SUM(local_ledger_total_amount), 0) AS return_amount
+             FROM $ledger_table
+             WHERE local_ledger_type = %d
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+               AND created_at >= %s
+               AND created_at < %s",
+            $return_type,
+            $start,
+            $end
+        ), ARRAY_A);
+
+        return [
+            'return_orders' => intval($row['return_orders'] ?? 0),
+            'return_amount' => floatval($row['return_amount'] ?? 0),
+        ];
     }
 
     private static function resolve_global_product_for_ledger_item(array $row)

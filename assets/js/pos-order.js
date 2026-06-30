@@ -56,7 +56,7 @@ window.posOrderMethods = {
     this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
     this.receiptDate = this.formatDate(time);
 
-    const total = this.getTotalWithTax();
+    const total = Math.round(this.getTotalWithTax() || 0);
     if (this.paymentMethod === "cash") {
       const given = this.customerCashGiven || 0;
       this.cash = given > 0 ? given : total;
@@ -179,6 +179,7 @@ window.posOrderMethods = {
     const orderCustomer = this.hasIdentifiedCustomer()
       ? this.normalizeCustomer(this.selectedCustomer)
       : null;
+    const orderTotal = Math.round(this.getTotalWithTax() || 0);
 
     const products = [];
     for (const item of tab.cart) {
@@ -271,7 +272,7 @@ window.posOrderMethods = {
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("items", JSON.stringify(tab.cart));
     formData.append("products", JSON.stringify(products));
-    formData.append("total", this.getTotalWithTax());
+    formData.append("total", orderTotal);
     formData.append("payment_method", this.paymentMethod);
     formData.append("cash", this.cash);
     formData.append("change", this.change);

@@ -34,7 +34,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     ]);
     ?>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Doanh thu</span>
             <strong id="dashboard-total-revenue" class="dashboard-card__value">0đ</strong>
@@ -44,6 +44,11 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <span class="dashboard-card__label">Số đơn</span>
             <strong id="dashboard-total-orders" class="dashboard-card__value">0</strong>
             <span class="dashboard-card__hint">Tổng số đơn POS</span>
+        </div>
+        <div class="dashboard-card">
+            <span class="dashboard-card__label">Đơn hoàn</span>
+            <strong id="dashboard-return-orders" class="dashboard-card__value">0</strong>
+            <span class="dashboard-card__hint">Tổng số phiếu hoàn hàng</span>
         </div>
         <div class="dashboard-card dashboard-card--soft">
             <span class="dashboard-card__label">Đơn có khuyến mãi</span>

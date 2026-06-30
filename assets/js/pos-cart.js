@@ -241,12 +241,31 @@ window.posCartMethods = {
 
       if (!groupMap.has(groupKey)) {
         const initialLotBarcodes = [...effectiveLotBarcodes];
+        const fallbackBaseUnit = String(item?.unit || "đơn vị");
+        const normalizedSaleUnitConfigs = Array.isArray(item?.saleUnitConfigs) && item.saleUnitConfigs.length > 0
+          ? this.normalizeSaleUnitConfigs(item.saleUnitConfigs, fallbackBaseUnit)
+          : this.normalizeSaleUnitConfigs([], fallbackBaseUnit);
+        const normalizedBaseSaleUnit = String(
+          item?.baseSaleUnit ||
+          normalizedSaleUnitConfigs.find((cfg) => Number(cfg?.ratio || 1) === 1)?.unit ||
+          fallbackBaseUnit,
+        );
+        const normalizedSelectedSaleUnit = String(
+          item?.selectedSaleUnit ||
+          normalizedBaseSaleUnit ||
+          fallbackBaseUnit,
+        );
+        const normalizedSelectedSaleUnitRatio = Number(item?.selectedSaleUnitRatio || 1) || 1;
 
         const groupedItem = {
           ...item,
           displayKey: `display_${groupKey}`,
           sourceCartKeys: item?.cartKey ? [item.cartKey] : [],
           sourceItems: [item],
+          saleUnitConfigs: normalizedSaleUnitConfigs,
+          baseSaleUnit: normalizedBaseSaleUnit,
+          selectedSaleUnit: normalizedSelectedSaleUnit,
+          selectedSaleUnitRatio: normalizedSelectedSaleUnitRatio,
           lotDetails: effectiveLotDetails,
           lotBarcodes: initialLotBarcodes,
           qty: (this.htSoftImportMode || item?.htsoft_discount != null)

@@ -518,15 +518,6 @@ window.posHtSoftImportMethods = {
     this.htSoftInvoiceDateTime = bill.invoice_datetime || '';
     this.fillHtSoftItemsToCart(appendMode);
 
-    this.htSoftExcelProcessedBillKeys = [...new Set([...(this.htSoftExcelProcessedBillKeys || []), targetKey])];
-    this.htSoftExcelBatchResult = (this.htSoftExcelBatchResult || []).map((row) => {
-      if (row.bill_key !== targetKey) return row;
-      return {
-        ...row,
-        processed: true,
-      };
-    });
-
     this.htSoftImportError = '';
   },
 
@@ -1281,10 +1272,7 @@ window.posHtSoftImportMethods = {
     const invoiceDateTime = options.invoiceDateTime || '';
     const importSource = options.importSource || this.htSoftImportSource || 'image';
 
-    // Xóa giỏ chỉ khi không phải append mode
-    if (!appendMode) {
-      tab.cart = [];
-    }
+    const newItems = [];
 
     for (const item of mapResult) {
       if (!item.found || !item.selected) continue;
@@ -1300,6 +1288,18 @@ window.posHtSoftImportMethods = {
 
       const cartKey = `htsoft_${item.product_id}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
+      const saleUnitConfigs = Array.isArray(item.img_unit_configs) && item.img_unit_configs.length > 0
+        ? this.normalizeSaleUnitConfigs(item.img_unit_configs, finalUnit || item.unit || 'đơn vị')
+        : this.normalizeSaleUnitConfigs([], finalUnit || item.unit || 'đơn vị');
+      const baseSaleUnit = String(
+        saleUnitConfigs.find((cfg) => Number(cfg?.ratio || 1) === 1)?.unit ||
+        finalUnit ||
+        item.unit ||
+        'đơn vị',
+      );
+      const selectedSaleUnit = String(item.img_unit || finalUnit || baseSaleUnit || 'đơn vị');
+      const selectedSaleUnitRatio = Number(item.img_unit_ratio || 1) || 1;
+
       const cartItem = {
         cartKey:         cartKey,
         productId:       item.product_id,
@@ -1308,6 +1308,10 @@ window.posHtSoftImportMethods = {
         name:            item.product_name,
         sku:             item.mapped_sku,
         unit:            finalUnit,
+        baseSaleUnit:    baseSaleUnit,
+        selectedSaleUnit: selectedSaleUnit,
+        selectedSaleUnitRatio: selectedSaleUnitRatio,
+        saleUnitConfigs: saleUnitConfigs,
         // Giá hiển thị = giá sau thuế (đơn vị nhỏ nhất)
         price:           actualPriceVat,
         // Giá trên phiếu — dùng cho Đ.giá input
@@ -1322,6 +1326,7 @@ window.posHtSoftImportMethods = {
         regularPrice:    item.db_price_after_tax != null ? item.db_price_after_tax : actualPriceVat,
         salePrice:       null,
         qty:             qty,
+        barcodeMain:     '',
         lotBarcodes:     [],
         lotDetails:      [],
         stockQty:        item.stock_qty ?? 0,
@@ -1338,7 +1343,14 @@ window.posHtSoftImportMethods = {
         _needs_lot_selection: isTracking,
       };
 
-      tab.cart.push(cartItem);
+      newItems.push(cartItem);
+    }
+
+    // Atomic assignment — avoids intermediate empty state that corrupts Alpine x-for scope
+    if (appendMode) {
+      tab.cart.push(...newItems);
+    } else {
+      tab.cart = newItems;
     }
 
     tab.htSoftInvoiceNo = invoiceNo || tab.htSoftInvoiceNo || '';
@@ -1350,7 +1362,9 @@ window.posHtSoftImportMethods = {
     // Trigger recalculate
     if (typeof this.updateChange === 'function') this.updateChange();
     if (typeof this.queueCartStateSave === 'function') this.queueCartStateSave();
-    if (typeof this.checkPromotions === 'function') this.checkPromotions();
+    // checkPromotions is intentionally skipped here — its async callback
+    // triggers an Alpine.js v2 re-render that corrupts the x-for scope.
+    // Promotions will be checked on next user cart interaction instead.
 
     // Fill khách hàng nếu có
     if (customerData?.phone) {
@@ -1619,8 +1633,12 @@ window.posHtSoftImportMethods = {
     this.htSoftInvoiceImages = [...(tab.htSoftImages || [])];
     this.htSoftInvoiceNo     = tab.htSoftInvoiceNo || '';
     this.htSoftInvoiceDateTime = tab.htSoftInvoiceDateTime || '';
-    this.htSoftImportSource = tab.htSoftImportSource || 'image';
-    this.htSoftMapResult = [...(tab.htSoftMapResult || [])];
+    this.htSoftImportSource = tab.htSoftImportSource || this.htSoftImportSource || 'image';
+    // Only restore map if tab has one; clearing htSoftMapResult tears down x-for scope
+    // which can corrupt sibling x-for scopes (cart template) during Alpine's update cycle
+    if (Array.isArray(tab.htSoftMapResult) && tab.htSoftMapResult.length) {
+      this.htSoftMapResult = tab.htSoftMapResult.map((item) => ({ ...item }));
+    }
     this.htSoftImageUploading = 0;
   },
 };

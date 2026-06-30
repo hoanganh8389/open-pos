@@ -538,6 +538,8 @@ class TGS_POS_Ajax_Product
         $all_items = [];
         $page = 1;
         $total_pages = 1;
+        $max_items = max(0, (int) ($base_query['max_items'] ?? 0));
+        unset($base_query['max_items']);
 
         do {
             $page_result = TGS_POS_Global_Products::query_products(array_merge($base_query, [
@@ -550,6 +552,10 @@ class TGS_POS_Ajax_Product
             }
 
             $all_items = array_merge($all_items, $page_items);
+            if ($max_items > 0 && count($all_items) >= $max_items) {
+                $all_items = array_slice($all_items, 0, $max_items);
+                break;
+            }
             $total_pages = max(1, (int) ($page_result['total_pages'] ?? 1));
             $page++;
         } while ($page <= $total_pages);
@@ -573,6 +579,222 @@ class TGS_POS_Ajax_Product
         return $rows;
     }
 
+    private static function build_product_filter_parts($table_alias, $category_path, $tracking_filter)
+    {
+        global $wpdb;
+
+        $where_clauses = [];
+        $where_values = [];
+
+        if (!empty($category_path)) {
+            $where_clauses[] = "{$table_alias}.global_product_category_path LIKE %s";
+            $where_values[] = '%' . $wpdb->esc_like($category_path) . '%';
+        }
+
+        if ($tracking_filter === 'tracking') {
+            $where_clauses[] = "{$table_alias}.global_product_is_tracking = 1";
+        } elseif ($tracking_filter === 'under-24m') {
+            $under24_table = $wpdb->base_prefix . 'global_milk_under24m';
+            if (self::table_exists($under24_table)) {
+                $where_clauses[] = "EXISTS (SELECT 1 FROM {$under24_table} u WHERE u.global_product_sku = {$table_alias}.global_product_sku)";
+            } else {
+                $where_clauses[] = '1=0';
+            }
+        }
+
+        $where_clauses[] = "({$table_alias}.global_product_parent_sku = '' OR {$table_alias}.global_product_parent_sku IS NULL)";
+
+        return [
+            'clauses' => $where_clauses,
+            'values' => $where_values,
+        ];
+    }
+
+    private static function query_products_ordered_by_stock($category_path, $tracking_filter, $page, $per_page, $blog_id)
+    {
+        global $wpdb;
+        
+        $global_table = $wpdb->base_prefix . 'global_product_name';
+        $prefix = $wpdb->get_blog_prefix($blog_id);
+        $item_table = $prefix . 'local_ledger_item';
+        $ledger_table = $prefix . 'local_ledger';
+        $item_qty_expression = self::get_sales_item_qty_expression($item_table);
+        
+        if (!self::table_exists($item_table) || !self::table_exists($ledger_table)) {
+            return TGS_POS_Global_Products::query_products([
+                'category_path' => $category_path,
+                'tracking_filter' => $tracking_filter,
+                'parent_only' => true,
+                'order_by' => 'global_product_name',
+                'order_dir' => 'ASC',
+                'blog_id' => $blog_id,
+                'page' => $page,
+                'per_page' => $per_page,
+            ]);
+        }
+        
+        $outer_filter = self::build_product_filter_parts('p', $category_path, $tracking_filter);
+        $stock_filter = self::build_product_filter_parts('sp', $category_path, $tracking_filter);
+        $where_sql = 'WHERE ' . implode(' AND ', $outer_filter['clauses']);
+        $stock_where_sql = 'WHERE ' . implode(' AND ', array_merge([
+            '(li.is_deleted = 0 OR li.is_deleted IS NULL)',
+            '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
+        ], $stock_filter['clauses']));
+        
+        $offset = ($page - 1) * $per_page;
+        
+        $count_sql = "SELECT COUNT(*) FROM {$global_table} p {$where_sql}";
+        if (!empty($outer_filter['values'])) {
+            $count_sql = $wpdb->prepare($count_sql, ...$outer_filter['values']);
+        }
+        $total_count = (int) $wpdb->get_var($count_sql);
+        
+        $sql = "
+            SELECT p.*, COALESCE(stock.actual_stock, 0) AS actual_stock
+            FROM {$global_table} p
+            LEFT JOIN (
+                SELECT li.local_product_sku,
+                       SUM(CASE 
+                           WHEN l.local_ledger_approver_status = 1 THEN 
+                               CASE 
+                                    WHEN li.local_ledger_item_type = 1 THEN ABS({$item_qty_expression})
+                                    WHEN li.local_ledger_item_type = 2 THEN -ABS({$item_qty_expression})
+                                    ELSE COALESCE({$item_qty_expression}, 0)
+                                END
+                           ELSE 0 
+                       END) AS actual_stock
+                FROM {$item_table} li
+                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                INNER JOIN {$global_table} sp ON sp.global_product_sku = li.local_product_sku
+                {$stock_where_sql}
+                GROUP BY li.local_product_sku
+            ) stock ON stock.local_product_sku = p.global_product_sku
+            {$where_sql}
+            ORDER BY COALESCE(stock.actual_stock, 0) DESC, p.global_product_name ASC
+            LIMIT %d OFFSET %d
+        ";
+        
+        $sql_values = array_merge($stock_filter['values'], $outer_filter['values'], [$per_page, $offset]);
+        $sql = $wpdb->prepare($sql, ...$sql_values);
+        
+        $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
+        
+        $items = [];
+        foreach ($rows as $row) {
+            $row['actual_stock'] = (float) ($row['actual_stock'] ?? 0);
+            $items[] = $row;
+        }
+        
+        return [
+            'items' => $items,
+            'total_count' => $total_count,
+            'total_pages' => max(1, (int) ceil($total_count / $per_page)),
+            'strategy' => 'optimized_category_scoped_stock',
+        ];
+    }
+
+    private static function query_products_ordered_by_stock_legacy($category_path, $tracking_filter, $page, $per_page, $blog_id)
+    {
+        global $wpdb;
+
+        $global_table = $wpdb->base_prefix . 'global_product_name';
+        $prefix = $wpdb->get_blog_prefix($blog_id);
+        $item_table = $prefix . 'local_ledger_item';
+        $ledger_table = $prefix . 'local_ledger';
+        $item_qty_expression = self::get_sales_item_qty_expression($item_table);
+
+        if (!self::table_exists($item_table) || !self::table_exists($ledger_table)) {
+            return TGS_POS_Global_Products::query_products([
+                'category_path' => $category_path,
+                'tracking_filter' => $tracking_filter,
+                'parent_only' => true,
+                'order_by' => 'global_product_name',
+                'order_dir' => 'ASC',
+                'blog_id' => $blog_id,
+                'page' => $page,
+                'per_page' => $per_page,
+            ]);
+        }
+
+        $where_clauses = [];
+        $where_values = [];
+
+        if (!empty($category_path)) {
+            $where_clauses[] = "p.global_product_category_path LIKE %s";
+            $where_values[] = '%' . $wpdb->esc_like($category_path) . '%';
+        }
+
+        if ($tracking_filter === 'tracking') {
+            $where_clauses[] = "p.global_product_is_tracking = 1";
+        } elseif ($tracking_filter === 'under-24m') {
+            $under24_table = $wpdb->base_prefix . 'global_milk_under24m';
+            if (self::table_exists($under24_table)) {
+                $where_clauses[] = "EXISTS (SELECT 1 FROM {$under24_table} u WHERE u.global_product_sku = p.global_product_sku)";
+            } else {
+                return ['items' => [], 'total_count' => 0, 'total_pages' => 1, 'strategy' => 'legacy_missing_under24_table'];
+            }
+        }
+
+        $where_clauses[] = "(p.global_product_parent_sku = '' OR p.global_product_parent_sku IS NULL)";
+        $where_sql = 'WHERE ' . implode(' AND ', $where_clauses);
+
+        $offset = ($page - 1) * $per_page;
+
+        $count_sql = "SELECT COUNT(*) FROM {$global_table} p {$where_sql}";
+        if (!empty($where_values)) {
+            $count_sql = $wpdb->prepare($count_sql, ...$where_values);
+        }
+        $total_count = (int) $wpdb->get_var($count_sql);
+
+        $sql = "
+            SELECT p.*, COALESCE(stock.actual_stock, 0) AS actual_stock
+            FROM {$global_table} p
+            LEFT JOIN (
+                SELECT li.local_product_sku,
+                       SUM(CASE 
+                           WHEN l.local_ledger_approver_status = 1 THEN 
+                               CASE 
+                                   WHEN li.local_ledger_item_type = 1 THEN ABS({$item_qty_expression})
+                                   WHEN li.local_ledger_item_type = 2 THEN -ABS({$item_qty_expression})
+                                   ELSE COALESCE({$item_qty_expression}, 0)
+                               END
+                           ELSE 0 
+                       END) AS actual_stock
+                FROM {$item_table} li
+                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                WHERE (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                GROUP BY li.local_product_sku
+            ) stock ON stock.local_product_sku = p.global_product_sku
+            {$where_sql}
+            ORDER BY COALESCE(stock.actual_stock, 0) DESC, p.global_product_name ASC
+            LIMIT %d OFFSET %d
+        ";
+
+        $sql_values = array_merge($where_values, [$per_page, $offset]);
+        $sql = $wpdb->prepare($sql, ...$sql_values);
+
+        $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
+        $items = [];
+        foreach ($rows as $row) {
+            $row['actual_stock'] = (float) ($row['actual_stock'] ?? 0);
+            $items[] = $row;
+        }
+
+        return [
+            'items' => $items,
+            'total_count' => $total_count,
+            'total_pages' => max(1, (int) ceil($total_count / $per_page)),
+            'strategy' => 'legacy_full_stock_scan',
+        ];
+    }
+
+    private static function table_exists($table_name)
+    {
+        global $wpdb;
+        return $wpdb->get_var($wpdb->prepare("SHOW TABLES LIKE %s", $table_name)) === $table_name;
+    }
+
     public static function get_products_by_category()
     {
         $nonce = $_POST['nonce'] ?? '';
@@ -583,13 +805,24 @@ class TGS_POS_Ajax_Product
         $category_path = self::normalize_category_path(sanitize_text_field(wp_unslash($_POST['category_path'] ?? '')));
         $cat_id = (int) ($_POST['cat_id'] ?? 0);
         $product_filter = sanitize_key($_POST['product_filter'] ?? 'strategic');
+        $page = max(1, (int) ($_POST['page'] ?? 1));
+        $per_page = min(200, max(1, (int) ($_POST['per_page'] ?? 24)));
 
         if (!in_array($product_filter, ['strategic', 'under_24m', 'all', 'best_selling'], true)) {
             $product_filter = 'strategic';
         }
 
         if ($product_filter === 'best_selling') {
-            wp_send_json_success(self::get_best_selling_products_by_category($category_path, $cat_id));
+            $all_products = self::get_best_selling_products_by_category($category_path, $cat_id);
+            $total_count = count($all_products);
+            $total_pages = max(1, (int) ceil($total_count / $per_page));
+            wp_send_json_success([
+                'products' => array_slice($all_products, ($page - 1) * $per_page, $per_page),
+                'total_count' => $total_count,
+                'total_pages' => $total_pages,
+                'page' => $page,
+                'per_page' => $per_page,
+            ]);
         }
 
         $tracking_filter = 'all';
@@ -599,19 +832,85 @@ class TGS_POS_Ajax_Product
             $tracking_filter = 'under-24m';
         }
 
-        $items = self::query_all_products([
-            'category_path' => $category_path,
-            'tracking_filter' => $tracking_filter,
-            'parent_only' => true,
-            'order_by' => 'thumbnail_priority',
-            'order_dir' => 'ASC',
-            'order_by_2' => 'global_product_name',
-            'order_dir_2' => 'ASC',
-            'blog_id' => get_current_blog_id(),
-        ]);
+        $query_started_at = microtime(true);
+        $result = self::query_products_ordered_by_stock(
+            $category_path,
+            $tracking_filter,
+            $page,
+            $per_page,
+            get_current_blog_id()
+        );
+
+        $fallback_used = false;
+        if ($page === 1 && empty($result['items']) && (int) ($result['total_count'] ?? 0) === 0) {
+            $legacy_result = self::query_products_ordered_by_stock_legacy(
+                $category_path,
+                $tracking_filter,
+                $page,
+                $per_page,
+                get_current_blog_id()
+            );
+            if (!empty($legacy_result['items']) || (int) ($legacy_result['total_count'] ?? 0) > 0) {
+                $result = $legacy_result;
+                $fallback_used = true;
+            }
+        }
+
+        if ($product_filter === 'all' && $page === 1 && empty($result['items']) && (int) ($result['total_count'] ?? 0) === 0) {
+            $all_items = self::query_all_products([
+                'category_path' => $category_path,
+                'parent_only' => true,
+                'blog_id' => get_current_blog_id(),
+                'order_by' => 'global_product_name',
+                'order_dir' => 'ASC',
+                'max_items' => 1000,
+            ]);
+
+            $fallback_rows = TGS_POS_Global_Products::pos_rows_from_products($all_items, get_current_blog_id());
+            $fallback_rows = self::sort_pos_rows_by_stock_priority($fallback_rows);
+
+            $result = [
+                'items' => [],
+                'total_count' => count($fallback_rows),
+                'total_pages' => max(1, (int) ceil(count($fallback_rows) / $per_page)),
+                'strategy' => 'all_products_first_1000_php_sort',
+            ];
+            $rows = array_slice($fallback_rows, ($page - 1) * $per_page, $per_page);
+
+            wp_send_json_success([
+                'products' => $rows,
+                'total_count' => $result['total_count'],
+                'total_pages' => $result['total_pages'],
+                'page' => $page,
+                'per_page' => $per_page,
+                'debug' => [
+                    'strategy' => 'all_products_first_1000_php_sort',
+                    'fallback_used' => true,
+                    'elapsed_ms' => (int) round((microtime(true) - $query_started_at) * 1000),
+                    'raw_item_count' => $result['total_count'],
+                ],
+            ]);
+        }
+
+        $items = $result['items'] ?? [];
+        $total_count = (int) ($result['total_count'] ?? 0);
+        $total_pages = max(1, (int) ($result['total_pages'] ?? 1));
 
         $rows = TGS_POS_Global_Products::pos_rows_from_products($items, get_current_blog_id());
-        wp_send_json_success(self::sort_pos_rows_by_stock_priority($rows));
+
+        wp_send_json_success([
+            'products' => $rows,
+            'total_count' => $total_count,
+            'total_pages' => $total_pages,
+            'page' => $page,
+            'per_page' => $per_page,
+            'debug' => [
+                'strategy' => (string) ($result['strategy'] ?? 'unknown'),
+                'fallback_used' => $fallback_used,
+                'elapsed_ms' => (int) round((microtime(true) - $query_started_at) * 1000),
+                'raw_item_count' => count($items),
+            ],
+        ]);
     }
 
     public static function get_hsd_children()

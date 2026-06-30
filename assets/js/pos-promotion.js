@@ -149,8 +149,8 @@ window.posPromotionMethods = {
    * Debounce 200ms để gộp nhiều thay đổi liên tiếp (ví dụ: thêm nhiều HSD child cùng lúc)
    */
   checkPromotions() {
-    clearTimeout(this._checkPromotionsTimer);
-    this._checkPromotionsTimer = setTimeout(() => {
+    clearTimeout(window.__tgs_check_promos);
+    window.__tgs_check_promos = setTimeout(() => {
       this._doCheckPromotions();
     }, 200);
   },
@@ -171,10 +171,10 @@ window.posPromotionMethods = {
     }
 
     // Hủy request cũ nếu còn đang chạy
-    if (this._checkPromotionsAbort) {
-      this._checkPromotionsAbort.abort();
+    if (window.__tgs_check_promos_abort) {
+      window.__tgs_check_promos_abort.abort();
     }
-    this._checkPromotionsAbort = new AbortController();
+    window.__tgs_check_promos_abort = new AbortController();
 
     this.isCheckingPromotions = true;
 
@@ -195,7 +195,7 @@ window.posPromotionMethods = {
         {
           method: "POST",
           body: formData,
-          signal: this._checkPromotionsAbort.signal,
+          signal: window.__tgs_check_promos_abort.signal,
         },
       );
       const data = await response.json();

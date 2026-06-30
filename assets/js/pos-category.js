@@ -8,6 +8,8 @@ window.posCategoryMethods = {
   categoryStack: [],
   slideDirection: "left",
   slideKey: 0,
+  totalPages: 1,
+  totalCount: 0,
 
   async quickSearchProducts() {
     const term = this.productQuickSearch.trim();
@@ -103,10 +105,10 @@ window.posCategoryMethods = {
     }
 
     this.productFilterMode = mode;
-    this.productPage = 1;
     this.loadCategoryProducts(
       this.selectedCategoryId || 0,
       this.selectedCategoryPath || "",
+      1,
     );
   },
 
@@ -120,20 +122,32 @@ window.posCategoryMethods = {
   },
 
   getVisibleProducts() {
-    const list = this.getGridProducts();
-    const start = (this.productPage - 1) * this.productPageSize;
-    return list.slice(start, start + this.productPageSize);
+    const isQuickSearch = (this.productQuickSearch || "").trim().length >= 2;
+    if (isQuickSearch) {
+      const list = this.productQuickResults;
+      const start = (this.productPage - 1) * (this.productPageSize || 24);
+      return list.slice(start, start + (this.productPageSize || 24));
+    }
+    return this.categoryProducts;
   },
 
   totalProductPages() {
-    const list = this.getGridProducts();
-    return Math.max(1, Math.ceil(list.length / this.productPageSize));
+    const isQuickSearch = (this.productQuickSearch || "").trim().length >= 2;
+    if (isQuickSearch) {
+      const list = this.productQuickResults;
+      return Math.max(1, Math.ceil(list.length / (this.productPageSize || 24)));
+    }
+    return this.totalPages || 1;
   },
 
   goProductPage(page) {
     const total = this.totalProductPages();
     if (page < 1 || page > total) return;
-    this.productPage = page;
+    this.loadCategoryProducts(
+      this.selectedCategoryId || 0,
+      this.selectedCategoryPath || "",
+      page,
+    );
   },
 
   loadCategories() {
@@ -424,10 +438,10 @@ window.posCategoryMethods = {
     return cat ? cat.name : "Danh mục";
   },
 
-  loadCategoryProducts(catId, catPath = "") {
+  loadCategoryProducts(catId, catPath = "", page = 1) {
     this.selectedCategoryId = catId;
     this.selectedCategoryPath = catPath || "";
-    this.productPage = 1;
+    this.productPage = page;
     this.productQuickSearch = "";
     this.productQuickResults = [];
     this.isLoadingCategoryProducts = true;
@@ -447,6 +461,8 @@ window.posCategoryMethods = {
       formData.append("cat_id", catId);
     }
     formData.append("product_filter", this.productFilterMode || "all");
+    formData.append("page", page);
+    formData.append("per_page", this.productPageSize || 24);
 
     fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
       method: "POST",
@@ -455,8 +471,8 @@ window.posCategoryMethods = {
       .then((res) => res.json())
       .then((data) => {
         this.isLoadingCategoryProducts = false;
-        if (data.success && Array.isArray(data.data)) {
-          this.categoryProducts = data.data.map((p) => ({
+        if (data.success && data.data && Array.isArray(data.data.products)) {
+          this.categoryProducts = data.data.products.map((p) => ({
             ...p,
             id: p.tgs_product_id || p.id,
             stock_qty: p.stock_qty || 0,
@@ -465,14 +481,20 @@ window.posCategoryMethods = {
             priceBeforeTax: p.price_before_tax || p.price || 0,
             image: p.image || window.posTailwindConfig?.placeholderImage || "",
           }));
+          this.totalPages = data.data.total_pages || 1;
+          this.totalCount = data.data.total_count || 0;
           if (catId === 0 && !catPath) this.allProductsLoaded = true;
         } else {
           this.categoryProducts = [];
+          this.totalPages = 1;
+          this.totalCount = 0;
         }
       })
       .catch(() => {
         this.isLoadingCategoryProducts = false;
         this.categoryProducts = [];
+        this.totalPages = 1;
+        this.totalCount = 0;
       });
   },
 

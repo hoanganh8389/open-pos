@@ -30,6 +30,7 @@
     rangeLabel: document.getElementById("dashboard-range-label"),
     totalRevenue: document.getElementById("dashboard-total-revenue"),
     totalOrders: document.getElementById("dashboard-total-orders"),
+    returnOrders: document.getElementById("dashboard-return-orders"),
     promoOrders: document.getElementById("dashboard-promo-orders"),
     peakHour: document.getElementById("dashboard-peak-hour"),
     modalPeakHour: document.getElementById("dashboard-modal-peak-hour"),
@@ -183,6 +184,9 @@
       summary.total_revenue || 0,
     );
     elements.totalOrders.textContent = formatNumber(summary.total_orders || 0);
+    if (elements.returnOrders) {
+      elements.returnOrders.textContent = formatNumber(summary.return_orders || 0);
+    }
     elements.promoOrders.textContent = formatNumber(summary.promo_orders || 0);
 
     renderHourly(hourlyBreakdown, data.peak_hour || null);
