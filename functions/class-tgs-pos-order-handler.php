@@ -387,9 +387,9 @@ class TGS_POS_Order_Handler
                 'local_product_name_id' => $product_id,
                 'local_product_sku' => $sku,
                 'quantity' => $quantity,
-                'local_ledger_item_price' => $price,
+                'price' => $price,
                 'local_ledger_item_discount_type' => $discount_type,
-                'local_ledger_item_discount_value' => $discount_value,
+                'local_ledger_item_discount' => $discount_value,
                 'local_ledger_item_discount_amount' => $discount_amount,
                 'local_ledger_item_type' => 2, // Type SALE (xuất)
                 'local_ledger_item_gift_type' => $is_gift ? 1 : 0,
