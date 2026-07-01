@@ -354,6 +354,127 @@ class TGS_POS_Ajax_Order
     }
 
     /**
+     * Build payment plan từ payment method và split payments
+     * (from main branch)
+     */
+    private static function build_payment_plan($payment_method, $total, $split_payments = [])
+    {
+        $payment_method = sanitize_text_field((string) $payment_method);
+        $total = floatval($total);
+        $split_payments = is_array($split_payments) ? $split_payments : [];
+
+        if (!empty($split_payments)) {
+            $rows = [];
+            foreach ($split_payments as $row) {
+                if (!is_array($row)) {
+                    continue;
+                }
+
+                $row_method = sanitize_text_field($row['method'] ?? 'cash');
+                $row_amount = floatval($row['amount'] ?? 0);
+                if ($row_amount <= 0) {
+                    continue;
+                }
+
+                if (self::is_woo_gateway($row_method)) {
+                    return new WP_Error(
+                        'unsupported_split_gateway',
+                        'Thanh toán hỗn hợp chưa hỗ trợ QR ngân hàng tự động. Hãy thanh toán QR ở một đơn riêng.'
+                    );
+                }
+
+                $rows[] = [
+                    'method' => $row_method,
+                    'amount' => $row_amount,
+                    'label' => sanitize_text_field($row['label'] ?? self::get_payment_method_label($row_method)),
+                ];
+            }
+
+            if (empty($rows)) {
+                return new WP_Error('invalid_split_payment', 'Không tìm thấy khoản thanh toán hợp lệ trong chế độ hỗn hợp.');
+            }
+
+            $split_total = array_reduce($rows, static function ($carry, $row) {
+                return $carry + floatval($row['amount'] ?? 0);
+            }, 0.0);
+            if (abs($split_total - $total) >= 1) {
+                return new WP_Error('split_payment_mismatch', 'Tổng tiền thanh toán hỗn hợp không khớp với tổng đơn hàng.');
+            }
+
+            $is_split_payment = count($rows) > 1;
+            $summary_method = $is_split_payment ? 'split' : $rows[0]['method'];
+            $summary_label = $is_split_payment
+                ? 'Hỗn hợp'
+                : sanitize_text_field($rows[0]['label'] ?? self::get_payment_method_label($rows[0]['method']));
+
+            return [
+                'payment_method' => $summary_method,
+                'payment_method_label' => $summary_label,
+                'initial_receipts' => $rows,
+                'pending_payment_receipts' => [],
+                'is_split_payment' => $is_split_payment ? 1 : 0,
+                'online_gateway_id' => '',
+            ];
+        }
+
+        if (self::is_woo_gateway($payment_method)) {
+            return [
+                'payment_method' => $payment_method,
+                'payment_method_label' => self::get_payment_method_label($payment_method),
+                'initial_receipts' => [],
+                'pending_payment_receipts' => $total > 0 ? [[
+                    'method' => $payment_method,
+                    'amount' => $total,
+                    'label' => self::get_payment_method_label($payment_method),
+                ]] : [],
+                'is_split_payment' => 0,
+                'online_gateway_id' => $payment_method,
+            ];
+        }
+
+        $single_label = self::get_payment_method_label($payment_method);
+
+        return [
+            'payment_method' => $payment_method,
+            'payment_method_label' => $single_label,
+            'initial_receipts' => $total > 0 ? [[
+                'method' => $payment_method,
+                'amount' => $total,
+                'label' => $single_label,
+            ]] : [],
+            'pending_payment_receipts' => [],
+            'is_split_payment' => 0,
+            'online_gateway_id' => '',
+        ];
+    }
+
+    /**
+     * Check if payment method is WooCommerce gateway
+     */
+    private static function is_woo_gateway($method)
+    {
+        return strpos((string) $method, 'ttck_up_') === 0;
+    }
+
+    /**
+     * Get payment method label
+     */
+    private static function get_payment_method_label($method)
+    {
+        $labels = [
+            'cash' => 'Tiền mặt',
+            'bank_transfer' => 'Chuyển khoản',
+            'momo' => 'MoMo',
+            'vnpay' => 'VNPay',
+            'zalopay' => 'ZaloPay',
+            'ttck_vnpay' => 'VNPay (TTCK)',
+            'ttck_momo' => 'MoMo (TTCK)',
+            'ttck_zalopay' => 'ZaloPay (TTCK)',
+        ];
+        return $labels[$method] ?? ucfirst(str_replace('_', ' ', $method));
+    }
+
+    /**
      * Get product stock for POS order
      */
     private static function get_product_stock_for_pos_order($product_id)
@@ -685,10 +806,6 @@ class TGS_POS_Ajax_Order
         return $filtered;
     }
 
-    private static function is_woo_gateway($method)
-    {
-        return strpos((string) $method, 'ttck_up_') === 0;
-    }
 
     /**
      * Map payment method từ POS sang TGS
