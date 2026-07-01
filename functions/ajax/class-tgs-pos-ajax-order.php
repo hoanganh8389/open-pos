@@ -858,6 +858,32 @@ class TGS_POS_Ajax_Order
     }
 
     /**
+     * Format payment receipts for response
+     * (from main branch)
+     */
+    private static function format_payment_receipts_for_response($receipts)
+    {
+        $rows = [];
+
+        foreach ((array) $receipts as $receipt) {
+            if (!is_array($receipt)) {
+                continue;
+            }
+
+            $method = sanitize_text_field($receipt['method'] ?? 'cash');
+            $note = sanitize_textarea_field($receipt['note'] ?? '');
+            $rows[] = [
+                'method' => $method,
+                'label' => sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method, $note)),
+                'amount' => floatval($receipt['amount'] ?? 0),
+                'note' => $note,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
      * Extract payment snapshot from meta for display
      * (from main branch - giống 100% code gốc)
      */
