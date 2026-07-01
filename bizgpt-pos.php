@@ -63,3 +63,9 @@ include_once TMDPOS_PLUGIN_PATH . 'include/class-tmdpos-init.php';
 if (class_exists('Tmdpos_Init') && empty($GLOBALS['tmdpos_init_instance'])) {
     $GLOBALS['tmdpos_init_instance'] = new Tmdpos_Init();
 }
+
+// Load Sync Integration (hook vào tgs-pos-sync)
+$sync_integration_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sync-integration.php';
+if (file_exists($sync_integration_file)) {
+    require_once $sync_integration_file;
+}

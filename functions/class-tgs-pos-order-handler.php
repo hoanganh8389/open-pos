@@ -98,6 +98,28 @@ class TGS_POS_Order_Handler
             // Commit transaction
             $wpdb->query('COMMIT');
 
+            // Prepare data for sync hook
+            $order_data = [
+                'order_id' => $sale_ledger_id,
+                'sale_code' => $sale_code,
+                'customer_id' => $customer_id,
+                'total' => $total,
+                'discount' => $discount,
+                'source_type' => $source_type,
+                'employee_id' => $employee_id,
+                'export_ledger_id' => $export_ledger_id,
+                'receipt_ids' => $receipt_ids,
+            ];
+
+            $metas = [
+                'applied_promotions' => $applied_promotions,
+                'payment_plan' => $payment_plan,
+                'created_at' => $now,
+            ];
+
+            // Trigger sync event
+            do_action('tgs_after_order_create', $sale_ledger_id, $order_data, $products_data, $metas);
+
             return [
                 'success' => true,
                 'order_id' => $sale_ledger_id,
