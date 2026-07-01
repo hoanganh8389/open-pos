@@ -365,12 +365,12 @@ class TGS_POS_Order_Handler
                 continue;
             }
 
-            // Lấy thông tin sản phẩm từ DB để có global_product_name_id
-            $product_table = $wpdb->prefix . 'local_product_name';
+            // Lấy thông tin sản phẩm từ GLOBAL table
+            $product_table = 'wp_global_product_name';
             $product_obj = $wpdb->get_row($wpdb->prepare(
                 "SELECT global_product_name_id, local_product_sku, local_product_is_tracking
                  FROM {$product_table}
-                 WHERE local_product_name_id = %d
+                 WHERE global_product_name_id = %d
                  LIMIT 1",
                 $product_id
             ));
