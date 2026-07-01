@@ -1,0 +1,606 @@
+<?php
+
+/**
+ * TGS POS Order Handler
+ * Xử lý tạo đơn hàng POS độc lập, không phụ thuộc tgs_shop_management
+ *
+ * Logic migrate từ TGS_API_Sales::create_sale()
+ *
+ * @package tgs_pos
+ * @subpackage Functions
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+class TGS_POS_Order_Handler
+{
+    /**
+     * Tạo đơn hàng POS
+     *
+     * @param array $args Các tham số đơn hàng
+     * @return array|WP_Error
+     */
+    public static function create_order($args)
+    {
+        global $wpdb;
+
+        // Extract args
+        $sale_code = sanitize_text_field($args['sale_code'] ?? '');
+        $receipt_no = sanitize_text_field($args['receipt_no'] ?? '');
+        $customer_id = intval($args['customer_id'] ?? 0);
+        $customer_name = sanitize_text_field($args['customer_name'] ?? 'Khách lẻ');
+        $customer_phone = sanitize_text_field($args['customer_phone'] ?? '');
+        $customer_email = sanitize_email($args['customer_email'] ?? '');
+        $customer_address = sanitize_text_field($args['customer_address'] ?? '');
+        $tgs_person_id = intval($args['tgs_person_id'] ?? 0);
+        $products_data = $args['products_data'] ?? [];
+        $total = floatval($args['total'] ?? 0);
+        $discount = floatval($args['discount'] ?? 0);
+        $applied_promotions = $args['applied_promotions'] ?? [];
+        $payment_plan = $args['payment_plan'] ?? [];
+        $source_type = intval($args['source_type'] ?? 1); // 1 = POS
+        $employee_id = get_current_user_id();
+
+        if (empty($products_data)) {
+            return new WP_Error('empty_products', 'Không có sản phẩm trong đơn hàng');
+        }
+
+        // Start transaction
+        $wpdb->query('START TRANSACTION');
+
+        try {
+            $now = current_time('mysql');
+
+            // STEP 1: Tạo/tìm khách hàng
+            $customer_result = self::handle_customer($tgs_person_id, $customer_name, $customer_phone, $customer_email, $customer_address, $employee_id, $source_type);
+            if (is_wp_error($customer_result)) {
+                throw new Exception($customer_result->get_error_message());
+            }
+            $customer_id = $customer_result['customer_id'];
+
+            // STEP 2: Tạo phiếu bán hàng (SALE_ORDER)
+            $sale_ledger_id = self::create_sale_ledger($sale_code, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now);
+            if (!$sale_ledger_id) {
+                throw new Exception('Không thể tạo phiếu bán hàng');
+            }
+
+            // STEP 3: Tạo phiếu thu (RECEIPT)
+            $receipt_ids = self::create_receipts($sale_code, $sale_ledger_id, $customer_id, $total, $payment_plan, $employee_id, $now);
+            if (empty($receipt_ids)) {
+                throw new Exception('Không thể tạo phiếu thu');
+            }
+
+            // STEP 4: Tạo phiếu xuất kho (SALE) + items
+            $export_result = self::create_export_ledger($sale_code, $sale_ledger_id, $customer_id, $products_data, $total, $discount, $applied_promotions, $employee_id, $now);
+            if (is_wp_error($export_result)) {
+                throw new Exception($export_result->get_error_message());
+            }
+            $export_ledger_id = $export_result['ledger_id'];
+            $export_item_ids = $export_result['item_ids'];
+
+            // STEP 5: Cập nhật local_ledger_item_id cho sale và receipts
+            $items_json = json_encode($export_item_ids, JSON_UNESCAPED_UNICODE);
+            self::update_ledger_items($sale_ledger_id, $receipt_ids, $items_json);
+
+            // STEP 6: Lưu applied_policies vào sale ledger
+            if (!empty($applied_promotions)) {
+                self::save_applied_promotions($sale_ledger_id, $applied_promotions);
+            }
+
+            // STEP 7: Đánh dấu đơn hàng đã đóng
+            self::close_sale_order($sale_ledger_id, $employee_id, $now);
+
+            // STEP 8: Auto-approve tất cả phiếu (POS)
+            self::auto_approve_pos_order($sale_ledger_id, $export_ledger_id, $receipt_ids, $employee_id, $now);
+
+            // Commit transaction
+            $wpdb->query('COMMIT');
+
+            return [
+                'success' => true,
+                'order_id' => $sale_ledger_id,
+                'sale_code' => $sale_code,
+                'receipt_ids' => $receipt_ids,
+                'export_ledger_id' => $export_ledger_id,
+            ];
+
+        } catch (Exception $e) {
+            $wpdb->query('ROLLBACK');
+            return new WP_Error('order_creation_failed', $e->getMessage());
+        }
+    }
+
+    /**
+     * Tạo/tìm khách hàng
+     */
+    private static function handle_customer($tgs_person_id, $name, $phone, $email, $address, $employee_id, $source_type)
+    {
+        global $wpdb;
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $customer_type = 2; // TGS_PERSON_TYPE_CUSTOMER
+
+        // Check table exists
+        if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") !== $person_table) {
+            return new WP_Error('table_missing', 'Bảng local_ledger_person không tồn tại');
+        }
+
+        $customer_id = 0;
+
+        // Tìm khách hàng theo tgs_person_id
+        if ($tgs_person_id > 0) {
+            $customer = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM $person_table
+                 WHERE local_ledger_person_id = %d
+                   AND local_ledger_person_type = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)",
+                $tgs_person_id,
+                $customer_type
+            ));
+
+            if ($customer) {
+                return ['customer_id' => $customer->local_ledger_person_id];
+            }
+        }
+
+        // Tìm theo phone
+        if (!empty($phone)) {
+            $customer = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM $person_table
+                 WHERE local_ledger_person_phone = %s
+                   AND local_ledger_person_type = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)",
+                $phone,
+                $customer_type
+            ));
+
+            if ($customer) {
+                return ['customer_id' => $customer->local_ledger_person_id];
+            }
+        }
+
+        // Guest singleton - khách lẻ không có phone
+        if (empty($phone) && (empty($name) || $name === 'Khách lẻ')) {
+            $guest = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM $person_table
+                 WHERE local_ledger_person_code = %s
+                   AND local_ledger_person_type = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 LIMIT 1",
+                'CUS-GUEST',
+                $customer_type
+            ));
+
+            if ($guest) {
+                return ['customer_id' => $guest->local_ledger_person_id];
+            }
+
+            // Tạo guest singleton
+            $now = current_time('mysql');
+            $wpdb->insert($person_table, [
+                'local_ledger_person_code' => 'CUS-GUEST',
+                'local_ledger_person_name' => 'Khách lẻ',
+                'local_ledger_person_phone' => '',
+                'local_ledger_person_type' => $customer_type,
+                'local_ledger_person_status' => 1,
+                'user_id' => $employee_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            return ['customer_id' => $wpdb->insert_id];
+        }
+
+        // Tạo khách hàng mới
+        $now = current_time('mysql');
+        $customer_code = $phone ?: ('CUS-' . str_pad(mt_rand(0, 99999999), 8, '0', STR_PAD_LEFT));
+
+        $wpdb->insert($person_table, [
+            'local_ledger_person_code' => $customer_code,
+            'local_ledger_person_name' => $name,
+            'local_ledger_person_phone' => $phone,
+            'local_ledger_person_email' => $email,
+            'local_ledger_person_address' => $address,
+            'local_ledger_person_type' => $customer_type,
+            'local_ledger_person_status' => 1,
+            'user_id' => $employee_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $customer_id = $wpdb->insert_id;
+        if (!$customer_id) {
+            return new WP_Error('customer_create_failed', 'Không thể tạo khách hàng');
+        }
+
+        return ['customer_id' => $customer_id];
+    }
+
+    /**
+     * Tạo phiếu bán hàng (local_ledger - type SALE_ORDER)
+     */
+    private static function create_sale_ledger($sale_code, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        $promo_note = '';
+        if (!empty($applied_promotions)) {
+            $promo_names = array_map(function ($p) {
+                return $p['name'] ?? '';
+            }, $applied_promotions);
+            $promo_note = ' | KM: ' . implode(', ', array_filter($promo_names));
+        }
+
+        $wpdb->insert($ledger_table, [
+            'local_ledger_code' => $sale_code,
+            'local_ledger_title' => 'Phiếu bán hàng ' . $sale_code . $promo_note,
+            'local_ledger_type' => 1, // TGS_LEDGER_TYPE_SALE_ORDER
+            'local_ledger_note' => 'Đơn POS ' . $sale_code,
+            'local_ledger_discount' => $discount,
+            'local_ledger_total_amount' => $total,
+            'local_ledger_person_id' => $customer_id,
+            'local_ledger_source' => $source_type,
+            'local_ledger_status' => 0, // pending
+            'user_id' => $employee_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return $wpdb->insert_id;
+    }
+
+    /**
+     * Tạo phiếu thu (local_ledger - type RECEIPT)
+     */
+    private static function create_receipts($sale_code, $sale_ledger_id, $customer_id, $total, $payment_plan, $employee_id, $now)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $receipt_ids = [];
+
+        $initial_receipts = $payment_plan['initial_receipts'] ?? [];
+
+        if (empty($initial_receipts)) {
+            // Tạo phiếu thu mặc định
+            $receipt_code = self::generate_ticket_code('PT');
+            $wpdb->insert($ledger_table, [
+                'local_ledger_code' => $receipt_code,
+                'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu tiền từ ' . $sale_code . ')',
+                'local_ledger_type' => 3, // TGS_LEDGER_TYPE_RECEIPT
+                'local_ledger_note' => 'Phiếu thu mặc định',
+                'local_ledger_total_amount' => 0,
+                'local_ledger_person_id' => $customer_id,
+                'local_ledger_parent_id' => $sale_ledger_id,
+                'local_ledger_status' => 0,
+                'user_id' => $employee_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $receipt_ids[] = $wpdb->insert_id;
+        } else {
+            // Tạo phiếu thu từ payment_plan
+            foreach ($initial_receipts as $receipt_data) {
+                $receipt_amount = floatval($receipt_data['amount'] ?? 0);
+                $receipt_method = sanitize_text_field($receipt_data['method'] ?? 'cash');
+                $receipt_note = sanitize_text_field($receipt_data['note'] ?? '');
+
+                if ($receipt_amount <= 0) {
+                    continue;
+                }
+
+                $receipt_code = self::generate_ticket_code('PT');
+                $wpdb->insert($ledger_table, [
+                    'local_ledger_code' => $receipt_code,
+                    'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu tiền từ ' . $sale_code . ')',
+                    'local_ledger_type' => 3,
+                    'local_ledger_note' => $receipt_note,
+                    'local_ledger_total_amount' => $receipt_amount,
+                    'local_ledger_person_id' => $customer_id,
+                    'local_ledger_parent_id' => $sale_ledger_id,
+                    'local_ledger_status' => 0,
+                    'user_id' => $employee_id,
+                    'is_deleted' => 0,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                $receipt_ids[] = $wpdb->insert_id;
+            }
+        }
+
+        return $receipt_ids;
+    }
+
+    /**
+     * Tạo phiếu xuất kho + items
+     */
+    private static function create_export_ledger($sale_code, $sale_ledger_id, $customer_id, $products_data, $total, $discount, $applied_promotions, $employee_id, $now)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+
+        $export_code = self::generate_ticket_code('PX');
+
+        // Tạo phiếu xuất
+        $wpdb->insert($ledger_table, [
+            'local_ledger_code' => $export_code,
+            'local_ledger_title' => 'Phiếu xuất hàng ' . $export_code . ' (từ bán hàng ' . $sale_code . ')',
+            'local_ledger_type' => 2, // TGS_LEDGER_TYPE_SALE
+            'local_ledger_note' => 'Phiếu xuất tự động từ phiếu bán hàng ' . $sale_code,
+            'local_ledger_discount' => $discount,
+            'local_ledger_total_amount' => $total,
+            'local_ledger_person_id' => $customer_id,
+            'local_ledger_parent_id' => $sale_ledger_id,
+            'local_ledger_status' => 0,
+            'user_id' => $employee_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $export_ledger_id = $wpdb->insert_id;
+        if (!$export_ledger_id) {
+            return new WP_Error('export_create_failed', 'Không thể tạo phiếu xuất');
+        }
+
+        // Tạo items
+        $item_ids = [];
+        foreach ($products_data as $product) {
+            $product_id = intval($product['tgs_product_id'] ?? $product['product_id'] ?? 0);
+            $quantity = floatval($product['quantity'] ?? 0);
+            $price = floatval($product['price'] ?? 0);
+            $sku = sanitize_text_field($product['sku'] ?? '');
+            $unit = sanitize_text_field($product['unit'] ?? '');
+            $lot_barcodes = $product['lot_barcodes'] ?? [];
+            $is_gift = !empty($product['is_gift']);
+
+            if ($product_id <= 0 || $quantity <= 0) {
+                continue;
+            }
+
+            // Xử lý discount cho gift
+            $discount_type = 'percent';
+            $discount_value = 0;
+            $discount_amount = 0;
+
+            if ($is_gift) {
+                $discount_type = 'percent';
+                $discount_value = 100;
+                $discount_amount = $price * $quantity;
+            }
+
+            // Xử lý lots
+            $lot_ids = [];
+            if (!empty($lot_barcodes)) {
+                $lot_ids = self::resolve_lot_ids($lot_barcodes);
+            }
+
+            $wpdb->insert($item_table, [
+                'local_ledger_id' => $export_ledger_id,
+                'local_product_name_id' => $product_id,
+                'local_product_sku' => $sku,
+                'local_product_unit' => $unit,
+                'quantity' => $quantity,
+                'local_ledger_item_price' => $price,
+                'local_ledger_item_discount_type' => $discount_type,
+                'local_ledger_item_discount_value' => $discount_value,
+                'local_ledger_item_discount_amount' => $discount_amount,
+                'local_ledger_item_type' => 2, // Type SALE (xuất)
+                'local_ledger_item_gift_type' => $is_gift ? 1 : 0,
+                'list_product_lots' => json_encode($lot_ids),
+                'user_id' => $employee_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $item_ids[] = $wpdb->insert_id;
+        }
+
+        return [
+            'ledger_id' => $export_ledger_id,
+            'item_ids' => $item_ids,
+        ];
+    }
+
+    /**
+     * Resolve lot IDs từ barcodes
+     */
+    private static function resolve_lot_ids($lot_barcodes)
+    {
+        global $wpdb;
+        $lot_table = 'wp_global_product_lots';
+        $lot_ids = [];
+
+        foreach ($lot_barcodes as $barcode) {
+            $lot = $wpdb->get_row($wpdb->prepare(
+                "SELECT global_product_lot_id FROM $lot_table
+                 WHERE global_product_lot_barcode = %s
+                   AND (deleted_at IS NULL OR deleted_at = '0000-00-00 00:00:00')
+                 LIMIT 1",
+                $barcode
+            ));
+
+            if ($lot) {
+                $lot_ids[] = $lot->global_product_lot_id;
+            }
+        }
+
+        return $lot_ids;
+    }
+
+    /**
+     * Cập nhật local_ledger_item_id cho sale và receipts
+     */
+    private static function update_ledger_items($sale_ledger_id, $receipt_ids, $items_json)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        $wpdb->update($ledger_table, ['local_ledger_item_id' => $items_json], ['local_ledger_id' => $sale_ledger_id]);
+
+        foreach ($receipt_ids as $receipt_id) {
+            $wpdb->update($ledger_table, ['local_ledger_item_id' => $items_json], ['local_ledger_id' => $receipt_id]);
+        }
+    }
+
+    /**
+     * Lưu applied_policies
+     */
+    private static function save_applied_promotions($sale_ledger_id, $applied_promotions)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        $policy_ids = array_values(array_filter(array_map(
+            fn($p) => intval($p['id'] ?? 0),
+            $applied_promotions
+        )));
+
+        if (!empty($policy_ids)) {
+            $wpdb->update($ledger_table, [
+                'local_ledger_applied_policies' => json_encode($policy_ids, JSON_UNESCAPED_UNICODE),
+                'local_ledger_applied_policies_meta' => json_encode($applied_promotions, JSON_UNESCAPED_UNICODE),
+            ], ['local_ledger_id' => $sale_ledger_id]);
+        }
+    }
+
+    /**
+     * Đánh dấu đơn hàng đã đóng
+     */
+    private static function close_sale_order($sale_ledger_id, $employee_id, $now)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $sale_meta_data = [
+            'is_closed' => true,
+            'closed_reason' => 'Đã tạo phiếu thu',
+            'closed_at' => $now,
+            'created_via' => 'pos',
+        ];
+
+        $wpdb->insert($meta_table, [
+            'local_ledger_meta_value' => json_encode($sale_meta_data, JSON_UNESCAPED_UNICODE),
+            'user_id' => $employee_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $meta_id = $wpdb->insert_id;
+        if ($meta_id) {
+            $wpdb->update($ledger_table, ['local_ledger_meta_id' => $meta_id], ['local_ledger_id' => $sale_ledger_id]);
+        }
+    }
+
+    /**
+     * Auto-approve tất cả phiếu POS
+     */
+    private static function auto_approve_pos_order($sale_ledger_id, $export_ledger_id, $receipt_ids, $employee_id, $now)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        // Approve phiếu bán hàng
+        $wpdb->update($ledger_table, [
+            'local_ledger_approver_status' => 1, // APPROVED
+            'local_ledger_status' => 4,
+            'local_ledger_approver_id' => $employee_id,
+            'updated_at' => $now,
+        ], ['local_ledger_id' => $sale_ledger_id]);
+
+        // Approve phiếu xuất
+        $wpdb->update($ledger_table, [
+            'local_ledger_approver_status' => 1,
+            'local_ledger_status' => 4,
+            'local_ledger_approver_id' => $employee_id,
+            'updated_at' => $now,
+        ], ['local_ledger_id' => $export_ledger_id]);
+
+        // Approve phiếu thu
+        foreach ($receipt_ids as $receipt_id) {
+            $wpdb->update($ledger_table, [
+                'local_ledger_approver_status' => 1,
+                'local_ledger_status' => 4,
+                'local_ledger_approver_id' => $employee_id,
+                'updated_at' => $now,
+            ], ['local_ledger_id' => $receipt_id]);
+        }
+
+        // Cập nhật global lots status
+        self::approve_global_lots($export_ledger_id);
+    }
+
+    /**
+     * Cập nhật global lots thành INACTIVE
+     */
+    private static function approve_global_lots($export_ledger_id)
+    {
+        global $wpdb;
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $lot_table = 'wp_global_product_lots';
+
+        // Lấy tất cả lot_ids từ export items
+        $items = $wpdb->get_results($wpdb->prepare(
+            "SELECT list_product_lots FROM $item_table
+             WHERE local_ledger_id = %d AND is_deleted = 0",
+            $export_ledger_id
+        ));
+
+        $all_lot_ids = [];
+        foreach ($items as $item) {
+            $lot_ids = json_decode($item->list_product_lots ?? '[]', true);
+            if (is_array($lot_ids)) {
+                $all_lot_ids = array_merge($all_lot_ids, $lot_ids);
+            }
+        }
+
+        if (empty($all_lot_ids)) {
+            return;
+        }
+
+        // Cập nhật global lots status = 0 (INACTIVE)
+        $lot_placeholders = implode(',', array_fill(0, count($all_lot_ids), '%d'));
+        $wpdb->query($wpdb->prepare(
+            "UPDATE $lot_table SET global_product_lot_status = 0 WHERE global_product_lot_id IN ($lot_placeholders)",
+            ...$all_lot_ids
+        ));
+    }
+
+    /**
+     * Generate ticket code
+     */
+    private static function generate_ticket_code($prefix)
+    {
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $blog_id = get_current_blog_id();
+        $date = date('ymd');
+
+        // Get max sequence today
+        $like_pattern = $prefix . $date . '%';
+        $max_code = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_code FROM $ledger_table
+             WHERE local_ledger_code LIKE %s
+             ORDER BY local_ledger_code DESC LIMIT 1",
+            $like_pattern
+        ));
+
+        if ($max_code) {
+            $seq = intval(substr($max_code, -4)) + 1;
+        } else {
+            $seq = 1;
+        }
+
+        return $prefix . $date . '_' . $blog_id . '_' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+    }
+}
