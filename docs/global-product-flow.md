@@ -3,26 +3,28 @@
 This document is the POS-side guide for product, stock, lot, promotion, return,
 and HTSoft flows after the global product migration.
 
+**IMPORTANT UPDATE (2026-07-01):**
+- Plugin `tgs_pos` now works INDEPENDENTLY without `tgs_shop_management`
+- Reads directly from synced global tables via `tgs-pos-sync` plugin
+- No need to install `tgs_shop_management` on local shop
+
 Read this together with:
 
-- `wp-content/plugins/tgs_shop_management/docs/global-product-api.md`
+- `wp-content/plugins/tgs_pos/docs/MIGRATION_INDEPENDENT.md`
 - `wp-content/plugins/tgs_pos/functions/class-tgs-pos-global-products.php`
 
 ## Core rule
 
-POS must not read the local product catalog table for product information.
-
-Use global product data from `tgs_shop_management`:
+POS reads directly from synced global tables:
 
 - Catalog: `wp_global_product_name`
 - Lots: `wp_global_product_lots`
 - Stock: approved ledger stock from `{blog_prefix}_local_ledger_item`
-- Product source/helper: `TGS_Global_Product_Source`
-- POS wrapper/helper: `TGS_POS_Global_Products`
+- Under-24m: `wp_global_milk_under24m`
+- POS wrapper/helper: `TGS_POS_Global_Products` (self-contained, no external dependency)
 
-The old names `local_product_name_id`, `local_product_sku`, and
-`local_product_quantity_no_tracking` may still exist in ledger rows, lot rows,
-or payload aliases. Treat them as legacy field names only.
+The old names `local_product_name_id`, `local_product_sku` may still exist in ledger rows
+or payload aliases for backward compatibility.
 
 In new POS code:
 
@@ -30,6 +32,21 @@ In new POS code:
 - Prefer `global_product_sku` or normalized `sku` for SKU.
 - Prefer `actual_stock` for sellable POS stock.
 - Do not query or join `wp_local_product_name` / `{blog_prefix}_local_product_name`.
+- **DO NOT** require `tgs_shop_management` plugin.
+
+## Data source
+
+All global data is synced from Hub via `tgs-pos-sync` plugin:
+
+```
+Hub (WordPress Multisite) --[Pull]--> Local Shop
+  - wp_global_product_name
+  - wp_global_product_lots  
+  - wp_global_product_cat
+  - wp_global_selling_policy
+```
+
+Stock is calculated locally from approved ledger items.
 
 ## Approved stock rule
 
