@@ -244,7 +244,7 @@ class TGS_POS_Order_Handler
             'local_ledger_total_amount' => $total,
             'local_ledger_person_id' => $customer_id,
             'local_ledger_source' => $source_type,
-            'local_ledger_software_source' => 'pos', // Đánh dấu đơn từ POS
+            'local_ledger_software_source' => json_encode(['source' => 'pos', 'version' => '1.0']), // JSON format
             'local_ledger_status' => 0, // pending
             'user_id' => $employee_id,
             'is_deleted' => 0,
