@@ -78,13 +78,18 @@ class TGS_POS_Expiring_Products
 
         $blog_id = (int) get_current_blog_id();
         $item_table = $wpdb->prefix . 'local_ledger_item';
+        $ledger_table = $wpdb->prefix . 'local_ledger';
 
-        if (!TGS_POS_Global_Products::table_exists($item_table)) {
+        if (!TGS_POS_Global_Products::table_exists($item_table) || !TGS_POS_Global_Products::table_exists($ledger_table)) {
             return [];
         }
 
-        // Query tất cả sản phẩm từ local_ledger_item, GROUP BY sku + exp_date
-        $where = ['(i.is_deleted = 0 OR i.is_deleted IS NULL)'];
+        // Query tất cả sản phẩm từ local_ledger_item, chỉ lấy phiếu đã duyệt
+        $where = [
+            '(i.is_deleted = 0 OR i.is_deleted IS NULL)',
+            '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
+            'l.local_ledger_approver_status = 1'
+        ];
         $params = [];
 
         if ($hsd_filter === 'has_hsd') {
@@ -102,6 +107,7 @@ class TGS_POS_Expiring_Products
 
         $sql = "SELECT i.local_product_sku, i.exp_date, SUM(i.quantity) as total_qty, MAX(i.is_tracking) as is_tracking
                 FROM {$item_table} i
+                INNER JOIN {$ledger_table} l ON l.local_ledger_id = i.local_ledger_id
                 WHERE " . implode(' AND ', $where) . "
                   AND i.local_product_sku IS NOT NULL AND TRIM(i.local_product_sku) <> ''
                 GROUP BY i.local_product_sku, i.exp_date
@@ -141,6 +147,9 @@ class TGS_POS_Expiring_Products
             }
         }
 
+        // Lấy tồn kho thực tế cho tất cả SKU
+        $stock_map = TGS_POS_Global_Products::get_stock_for_skus($skus, $blog_id);
+
         $products = [];
         foreach ($items as $item) {
             $sku = (string) $item['local_product_sku'];
@@ -164,6 +173,10 @@ class TGS_POS_Expiring_Products
             $qty = (float) ($item['total_qty'] ?? 0);
             $is_tracking = (int) ($item['is_tracking'] ?? 1);
 
+            // Lấy tồn kho thực tế từ stock_map
+            $stock = $stock_map[$sku] ?? ['actual_stock' => 0];
+            $actual_stock = (float) ($stock['actual_stock'] ?? 0);
+
             if (!isset($products[$product_id])) {
                 $products[$product_id] = [
                     'product_id' => $product_id,
@@ -173,7 +186,7 @@ class TGS_POS_Expiring_Products
                     'image' => (string) $pos['image'],
                     'sale_price' => (float) $pos['price'],
                     'is_tracking' => $is_tracking,
-                    'total_qty' => 0,
+                    'total_qty' => $actual_stock,
                     'total_entries' => 0,
                     'earliest_exp_date' => $is_no_hsd ? '' : $raw_exp_date,
                     'earliest_exp_date_formatted' => $exp_label,
@@ -183,7 +196,6 @@ class TGS_POS_Expiring_Products
                 ];
             }
 
-            $products[$product_id]['total_qty'] += $qty;
             if ($days_remaining !== null && ($products[$product_id]['min_days_remaining'] === null || $days_remaining < $products[$product_id]['min_days_remaining'])) {
                 $products[$product_id]['min_days_remaining'] = $days_remaining;
                 $products[$product_id]['earliest_exp_date'] = $raw_exp_date;
@@ -199,7 +211,7 @@ class TGS_POS_Expiring_Products
                     'label' => $exp_label,
                     'barcode' => '',
                     'lot_code' => '',
-                    'quantity' => 0,
+                    'quantity' => $qty,
                     'exp_date' => $exp_key,
                     'exp_date_formatted' => $exp_label,
                     'mfg_date' => '',
@@ -208,9 +220,6 @@ class TGS_POS_Expiring_Products
                     'child_skus' => [],
                 ];
             }
-
-            $idx = $products[$product_id]['_expiry_index'][$exp_key];
-            $products[$product_id]['expiry_entries'][$idx]['quantity'] += $qty;
         }
 
         foreach ($products as &$product) {
