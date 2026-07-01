@@ -457,11 +457,6 @@ class TGS_POS_Ajax_Order
     }
 
     /**
-     * Get payment method label
-     */
-    }
-
-    /**
      * Get product stock for POS order
      */
     private static function get_product_stock_for_pos_order($product_id)
