@@ -1,6 +1,6 @@
 <?php
 /**
- * POS Return History Page - Lich su hoan hang
+ * POS Return History Page
  */
 if (!defined('ABSPATH')) {
     exit;
@@ -22,119 +22,748 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         'end_id' => 'return-end-date',
         'apply_id' => 'return-apply-date',
         'reset_id' => 'return-reset-date',
+        'extra_html' => '<div class="mt-3 flex items-center justify-between gap-3">'
+            . '<p id="return-range-label" class="text-sm text-gray-500">Đang hiển thị dữ liệu hôm nay.</p>'
+            . '<div id="return-loading-chip" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">'
+            . '<div class="spinner"></div>'
+            . '<span>Đang tải dữ liệu...</span>'
+            . '</div>'
+            . '</div>',
     ]);
     ?>
 
-    <?php
-    tgs_pos_render_filter_table_card([
-        'table_id' => 'return-table',
-        'table_class' => 'pos-table min-w-full text-sm',
-        'columns' => [
-            ['label' => 'Mã hoàn', 'key' => 'code', 'placeholder' => 'Lọc mã hoàn'],
-            ['label' => 'Mã đơn gốc', 'key' => 'sale_code', 'placeholder' => 'Lọc mã đơn gốc'],
-            ['label' => 'Khách hàng', 'key' => 'customer', 'placeholder' => 'Lọc khách'],
-            ['label' => 'SĐT', 'key' => 'phone', 'placeholder' => 'Lọc SĐT'],
-            ['label' => 'Thu ngân', 'key' => 'cashier', 'placeholder' => 'Lọc thu ngân'],
-            ['label' => 'SL dòng', 'key' => 'items', 'placeholder' => 'Lọc SL', 'th_class' => 'pos-table-th-right'],
-            ['label' => 'Tổng hoàn', 'key' => 'total', 'placeholder' => 'Lọc tổng hoàn', 'th_class' => 'pos-table-th-right'],
-            ['label' => 'Lý do', 'key' => 'reason', 'placeholder' => 'Lọc lý do'],
-            ['label' => 'Ngày hoàn', 'key' => 'created', 'placeholder' => 'Lọc ngày'],
-        ],
-        'tbody_id' => 'return-list-body',
-        'empty_row_id' => 'return-list-empty',
-        'empty_colspan' => 9,
-        'empty_text' => 'Chưa có phiếu hoàn hàng.',
-    ]);
-    ?>
+    <section class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
+        <div class="return-metric-card">
+            <span class="return-metric-card__label">Phiếu hoàn</span>
+            <strong id="return-summary-count" class="return-metric-card__value">0</strong>
+            <span class="return-metric-card__hint">Số phiếu hoàn trong khoảng chọn</span>
+        </div>
+        <div class="return-metric-card return-metric-card--accent">
+            <span class="return-metric-card__label">Tổng tiền hoàn</span>
+            <strong id="return-summary-amount" class="return-metric-card__value">0đ</strong>
+            <span class="return-metric-card__hint">Tổng giá trị đã hoàn</span>
+        </div>
+        <div class="return-metric-card return-metric-card--soft">
+            <span class="return-metric-card__label">Khách hoàn</span>
+            <strong id="return-summary-customers" class="return-metric-card__value">0</strong>
+            <span class="return-metric-card__hint">Số khách có phát sinh hoàn hàng</span>
+        </div>
+    </section>
+
+    <section class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
+        <div class="px-5 py-4 border-b border-slate-200 bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_60%,#fef3f2_100%)]">
+            <div class="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
+                <div>
+                    <h2 class="text-lg font-semibold text-slate-900 mb-1">Danh sách phiếu hoàn</h2>
+                    <p class="text-sm text-slate-500 mb-0">Chọn một dòng để mở bảng chi tiết trượt từ bên phải.</p>
+                </div>
+                <div class="return-summary-pill">
+                    <span class="return-summary-pill__dot"></span>
+                    <span id="return-selected-status">Chưa chọn phiếu hoàn nào</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="overflow-x-auto pos-table-scroll-frame">
+            <table class="min-w-full text-sm" id="return-history-table">
+                <thead>
+                    <tr class="border-b border-slate-200 text-left">
+                        <th class="py-3 px-3">Mã hoàn</th>
+                        <th class="py-3 px-3">Đơn gốc</th>
+                        <th class="py-3 px-3">Khách hàng</th>
+                        <th class="py-3 px-3">Thu ngân</th>
+                        <th class="py-3 px-3 text-right">SL dòng</th>
+                        <th class="py-3 px-3 text-right">Tiền hoàn</th>
+                        <th class="py-3 px-3">Ngày hoàn</th>
+                        <th class="py-3 px-3">Lý do</th>
+                    </tr>
+                    <tr class="border-b border-slate-200 bg-slate-50/70">
+                        <th class="py-2 px-3"><input type="text" data-col-filter="code" class="return-column-filter" placeholder="Lọc mã hoàn"></th>
+                        <th class="py-2 px-3"><input type="text" data-col-filter="sale_code" class="return-column-filter" placeholder="Lọc đơn gốc"></th>
+                        <th class="py-2 px-3"><input type="text" data-col-filter="customer" class="return-column-filter" placeholder="Lọc khách hàng"></th>
+                        <th class="py-2 px-3"><input type="text" data-col-filter="cashier" class="return-column-filter" placeholder="Lọc thu ngân"></th>
+                        <th class="py-2 px-3"><input type="text" data-col-filter="items" class="return-column-filter" placeholder="Lọc SL dòng"></th>
+                        <th class="py-2 px-3"><input type="text" data-col-filter="total" class="return-column-filter" placeholder="Lọc tiền hoàn"></th>
+                        <th class="py-2 px-3"><input type="text" data-col-filter="created" class="return-column-filter" placeholder="Lọc ngày hoàn"></th>
+                        <th class="py-2 px-3"><input type="text" data-col-filter="reason" class="return-column-filter" placeholder="Lọc lý do"></th>
+                    </tr>
+                </thead>
+                <tbody id="return-list-body">
+                    <tr id="return-list-empty">
+                        <td colspan="8" class="text-center text-slate-400 py-10">Chưa có phiếu hoàn hàng.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </div>
 
-<div id="return-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4">
-    <div class="fixed inset-0 bg-black bg-opacity-40" data-close-modal="1"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
-        <div class="px-6 py-4 border-b flex items-center justify-between">
+<div id="return-detail-overlay" class="return-drawer-overlay hidden"></div>
+<aside id="return-detail-drawer" class="return-drawer" aria-hidden="true">
+    <div class="return-drawer__shell">
+        <div class="return-drawer__header">
             <div>
-                <h3 class="text-lg font-bold" id="return-detail-title">Chi tiết phiếu hoàn</h3>
-                <p class="text-xs text-gray-500 mt-1" id="return-detail-subtitle"></p>
+                <p class="return-drawer__eyebrow">Chi tiết phiếu hoàn</p>
+                <h3 id="return-detail-title" class="return-drawer__title">Chưa chọn phiếu</h3>
+                <p id="return-detail-subtitle" class="return-drawer__subtitle">Chọn một dòng ở bảng để xem chi tiết.</p>
             </div>
-            <button type="button" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100" data-close-modal="1" aria-label="Đóng modal">
+            <button type="button" class="return-drawer__close" id="return-detail-close" aria-label="Đóng panel">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
                     <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
                 </svg>
             </button>
         </div>
 
-        <div class="p-6 overflow-y-auto" id="return-detail-content">
-            <div id="return-detail-loading" class="text-center text-gray-500 py-8">Đang tải...</div>
+        <div class="return-drawer__body">
+            <div id="return-detail-loading" class="return-drawer__loading hidden">
+                <div class="spinner"></div>
+                <span>Đang tải chi tiết phiếu hoàn...</span>
+            </div>
+
+            <div id="return-detail-empty" class="return-drawer__empty">
+                <div class="return-drawer__empty-icon">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 14.25 4.5 9.75m0 0L9 5.25m-4.5 4.5H16.5a3 3 0 0 1 0 6H12" />
+                    </svg>
+                </div>
+                <h4>Chưa có dữ liệu chi tiết</h4>
+                <p>Nhấn vào một phiếu hoàn trong bảng để xem hàng hoàn, lý do và số tiền hoàn.</p>
+            </div>
+
             <div id="return-detail-main" class="hidden">
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4 text-sm">
-                    <div><span class="font-semibold">Mã đơn gốc:</span> <span id="ret-d-sale"></span></div>
-                    <div><span class="font-semibold">Khách hàng:</span> <span id="ret-d-customer"></span></div>
-                    <div><span class="font-semibold">Thu ngân:</span> <span id="ret-d-cashier"></span></div>
-                    <div><span class="font-semibold">Tổng hoàn:</span> <span id="ret-d-total"></span></div>
-                    <div><span class="font-semibold">Ngày hoàn:</span> <span id="ret-d-created"></span></div>
-                    <div><span class="font-semibold">SL dòng:</span> <span id="ret-d-count"></span></div>
-                    <div class="md:col-span-2"><span class="font-semibold">Lý do:</span> <span id="ret-d-reason"></span></div>
+                <div class="return-drawer__hero">
+                    <div>
+                        <p class="return-drawer__hero-label">Tổng tiền hoàn</p>
+                        <p id="ret-d-total" class="return-drawer__hero-value">0đ</p>
+                    </div>
+                    <div class="return-drawer__hero-meta">
+                        <span id="ret-d-created">-</span>
+                        <span id="ret-d-count">0 dòng</span>
+                    </div>
                 </div>
 
-                <div class="overflow-x-auto border border-gray-100 rounded-lg">
-                    <table class="min-w-full text-sm">
-                        <thead>
-                            <tr class="text-left text-gray-600 border-b">
-                                <th class="py-2 px-3">#</th>
-                                <th class="py-2 px-3">SKU</th>
-                                <th class="py-2 px-3">Tên sản phẩm</th>
-                                <th class="py-2 px-3">Số lượng</th>
-                                <th class="py-2 px-3">Đơn giá</th>
-                                <th class="py-2 px-3">Thành tiền</th>
-                            </tr>
-                        </thead>
-                        <tbody id="return-detail-items"></tbody>
-                    </table>
+                <div class="return-detail-grid">
+                    <article class="return-detail-card">
+                        <p class="return-detail-card__label">Đơn gốc</p>
+                        <p id="ret-d-sale" class="return-detail-card__value">-</p>
+                    </article>
+                    <article class="return-detail-card">
+                        <p class="return-detail-card__label">Khách hàng</p>
+                        <p id="ret-d-customer" class="return-detail-card__value">-</p>
+                    </article>
+                    <article class="return-detail-card">
+                        <p class="return-detail-card__label">Thu ngân</p>
+                        <p id="ret-d-cashier" class="return-detail-card__value">-</p>
+                    </article>
+                    <article class="return-detail-card">
+                        <p class="return-detail-card__label">Mã phiếu</p>
+                        <p id="ret-d-code" class="return-detail-card__value">-</p>
+                    </article>
                 </div>
+
+                <section class="return-detail-block">
+                    <div class="return-detail-block__head">
+                        <h4>Ghi chú hoàn hàng</h4>
+                    </div>
+                    <div id="ret-d-reason" class="return-detail-reason">-</div>
+                </section>
+
+                <section class="return-detail-block">
+                    <div class="return-detail-block__head">
+                        <h4>Danh sách hàng hoàn</h4>
+                        <span id="ret-d-items-summary" class="return-detail-block__badge">0 sản phẩm</span>
+                    </div>
+                    <div id="return-detail-items" class="return-item-stack"></div>
+                </section>
             </div>
         </div>
     </div>
-</div>
+</aside>
 
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
+<style>
+    .spinner {
+        width: 18px;
+        height: 18px;
+        border: 2px solid #e2e8f0;
+        border-top-color: var(--pos-accent);
+        border-radius: 9999px;
+        animation: return-spin 0.6s linear infinite;
+    }
+
+    @keyframes return-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
+    .pos-table-scroll-frame {
+        max-height: min(68vh, 760px);
+        overflow: auto;
+    }
+
+    .pos-table-scroll-frame thead tr:first-child th {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        background: #fff;
+    }
+
+    .pos-table-scroll-frame thead tr:nth-child(2) th {
+        position: sticky;
+        top: 47px;
+        z-index: 29;
+        background: rgba(248, 250, 252, 0.96);
+        backdrop-filter: blur(10px);
+    }
+
+    #return-history-table th,
+    #return-history-table td {
+        color: #475569;
+    }
+
+    .return-column-filter {
+        width: 100%;
+        border: 1px solid #e2e8f0;
+        border-radius: 0.8rem;
+        padding: 0.55rem 0.7rem;
+        font-size: 12px;
+        font-weight: 600;
+        color: #475569;
+        background: #fff;
+        outline: none;
+        transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+    }
+
+    .return-column-filter:focus {
+        border-color: var(--pos-accent);
+        box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos-accent) 18%, transparent);
+    }
+
+    .return-metric-card {
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+        min-height: 6rem;
+        padding: 0.95rem 1rem;
+        border-radius: 1.4rem;
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+        box-shadow: 0 14px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .return-metric-card--accent {
+        background: linear-gradient(145deg, color-mix(in srgb, var(--pos-accent) 14%, white) 0%, #ffffff 55%, #fff7ed 100%);
+        border-color: color-mix(in srgb, var(--pos-accent) 18%, rgba(148, 163, 184, 0.18));
+    }
+
+    .return-metric-card--soft {
+        background: linear-gradient(160deg, #ffffff 0%, #fef2f2 100%);
+    }
+
+    .return-metric-card__label {
+        font-size: 0.74rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #64748b;
+    }
+
+    .return-metric-card__value {
+        font-size: clamp(1.2rem, 1.9vw, 2rem);
+        line-height: 1.05;
+        color: #0f172a;
+    }
+
+    .return-metric-card__hint {
+        margin-top: auto;
+        font-size: 0.77rem;
+        color: #64748b;
+    }
+
+    .return-summary-pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        border-radius: 9999px;
+        border: 1px solid rgba(148, 163, 184, 0.2);
+        background: rgba(255, 255, 255, 0.82);
+        padding: 0.55rem 0.9rem;
+        font-size: 0.78rem;
+        font-weight: 600;
+        color: #475569;
+        backdrop-filter: blur(8px);
+    }
+
+    .return-summary-pill__dot {
+        width: 0.55rem;
+        height: 0.55rem;
+        border-radius: 9999px;
+        background: linear-gradient(135deg, var(--pos-accent) 0%, #f97316 100%);
+        box-shadow: 0 0 0 5px color-mix(in srgb, var(--pos-accent) 12%, transparent);
+    }
+
+    .return-row {
+        transition: background 0.18s ease, transform 0.18s ease;
+    }
+
+    .return-row:hover {
+        background: #f8fafc;
+    }
+
+    .return-row.is-active {
+        background: linear-gradient(90deg, color-mix(in srgb, var(--pos-accent) 12%, white) 0%, #fff7ed 100%);
+        box-shadow: inset 3px 0 0 var(--pos-accent);
+    }
+
+    .return-row__code {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.55rem;
+        font-weight: 700;
+        color: #0f172a;
+    }
+
+    .return-row__dot {
+        width: 0.45rem;
+        height: 0.45rem;
+        border-radius: 9999px;
+        background: #fb7185;
+    }
+
+    .return-row__amount {
+        font-weight: 800;
+        color: #be123c;
+    }
+
+    .return-row__reason {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        max-width: 18rem;
+        line-height: 1.35;
+    }
+
+    .return-drawer-overlay {
+        position: fixed;
+        inset: 0;
+        z-index: 60;
+        background: rgba(15, 23, 42, 0.36);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.24s ease;
+    }
+
+    .return-drawer-overlay.is-open {
+        opacity: 1;
+        pointer-events: auto;
+    }
+
+    .return-drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        z-index: 70;
+        width: min(100%, 36rem);
+        height: 100vh;
+        transform: translateX(100%);
+        transition: transform 0.28s ease;
+        pointer-events: none;
+    }
+
+    .return-drawer.is-open {
+        transform: translateX(0);
+        pointer-events: auto;
+    }
+
+    .return-drawer__shell {
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        background:
+            radial-gradient(circle at top right, rgba(251, 113, 133, 0.08), transparent 28%),
+            linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        border-left: 1px solid rgba(226, 232, 240, 0.9);
+        box-shadow: -20px 0 50px rgba(15, 23, 42, 0.16);
+    }
+
+    .return-drawer__header {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 1.15rem 1.15rem 1rem;
+        border-bottom: 1px solid rgba(226, 232, 240, 0.9);
+        background: rgba(255, 255, 255, 0.8);
+        backdrop-filter: blur(12px);
+    }
+
+    .return-drawer__eyebrow {
+        margin: 0 0 0.25rem;
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.09em;
+        color: #94a3b8;
+    }
+
+    .return-drawer__title {
+        margin: 0;
+        font-size: 1.15rem;
+        line-height: 1.2;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .return-drawer__subtitle {
+        margin: 0.35rem 0 0;
+        font-size: 0.86rem;
+        color: #64748b;
+    }
+
+    .return-drawer__close {
+        width: 2.7rem;
+        height: 2.7rem;
+        border-radius: 9999px;
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        background: #fff;
+        color: #475569;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    }
+
+    .return-drawer__close:hover {
+        background: #f8fafc;
+        color: #0f172a;
+        transform: rotate(90deg);
+    }
+
+    .return-drawer__body {
+        flex: 1;
+        overflow-y: auto;
+        padding: 1rem 1rem 1.3rem;
+    }
+
+    .return-drawer__loading,
+    .return-drawer__empty {
+        min-height: 16rem;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 0.85rem;
+        text-align: center;
+        color: #64748b;
+    }
+
+    .return-drawer__empty-icon {
+        width: 4rem;
+        height: 4rem;
+        border-radius: 1.3rem;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(145deg, #fff1f2 0%, #ffffff 100%);
+        color: #e11d48;
+        box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.18);
+    }
+
+    .return-drawer__hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 1rem;
+        border-radius: 1.5rem;
+        padding: 1rem 1.05rem;
+        margin-bottom: 1rem;
+        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, color-mix(in srgb, var(--pos-accent) 55%, #0f172a) 100%);
+        color: #fff;
+        box-shadow: 0 16px 34px rgba(15, 23, 42, 0.18);
+    }
+
+    .return-drawer__hero-label {
+        margin: 0 0 0.35rem;
+        font-size: 0.76rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.72);
+    }
+
+    .return-drawer__hero-value {
+        margin: 0;
+        font-size: clamp(1.45rem, 2vw, 2.2rem);
+        font-weight: 900;
+        line-height: 1.05;
+    }
+
+    .return-drawer__hero-meta {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 0.45rem;
+        font-size: 0.82rem;
+        color: rgba(255, 255, 255, 0.84);
+    }
+
+    .return-detail-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.8rem;
+        margin-bottom: 1rem;
+    }
+
+    .return-detail-card,
+    .return-detail-block {
+        border-radius: 1.3rem;
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        background: rgba(255, 255, 255, 0.92);
+        box-shadow: 0 10px 20px rgba(15, 23, 42, 0.04);
+    }
+
+    .return-detail-card {
+        padding: 0.95rem 1rem;
+    }
+
+    .return-detail-card__label {
+        margin: 0 0 0.32rem;
+        font-size: 0.72rem;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #94a3b8;
+        font-weight: 800;
+    }
+
+    .return-detail-card__value {
+        margin: 0;
+        font-size: 0.95rem;
+        line-height: 1.45;
+        color: #0f172a;
+        font-weight: 700;
+        word-break: break-word;
+    }
+
+    .return-detail-block {
+        padding: 1rem;
+        margin-bottom: 1rem;
+    }
+
+    .return-detail-block__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        margin-bottom: 0.9rem;
+    }
+
+    .return-detail-block__head h4 {
+        margin: 0;
+        font-size: 0.98rem;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .return-detail-block__badge {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 9999px;
+        background: #f8fafc;
+        color: #475569;
+        padding: 0.38rem 0.65rem;
+        font-size: 0.72rem;
+        font-weight: 700;
+    }
+
+    .return-detail-reason {
+        border-radius: 1rem;
+        background: #fff7ed;
+        color: #7c2d12;
+        padding: 0.85rem 0.95rem;
+        line-height: 1.55;
+        font-size: 0.9rem;
+        min-height: 3.6rem;
+        white-space: pre-wrap;
+    }
+
+    .return-item-stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+    }
+
+    .return-item {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto;
+        gap: 0.9rem;
+        border-radius: 1.2rem;
+        background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        padding: 0.9rem;
+    }
+
+    .return-item__name {
+        margin: 0 0 0.3rem;
+        font-size: 0.93rem;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .return-item__sku {
+        margin: 0 0 0.55rem;
+        font-size: 0.78rem;
+        color: #64748b;
+        font-weight: 600;
+    }
+
+    .return-item__meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.45rem;
+    }
+
+    .return-item__chip {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 9999px;
+        background: #fff;
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        color: #475569;
+        padding: 0.36rem 0.65rem;
+        font-size: 0.74rem;
+        font-weight: 700;
+    }
+
+    .return-item__amount {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-end;
+        gap: 0.2rem;
+        min-width: 6.7rem;
+    }
+
+    .return-item__amount-label {
+        font-size: 0.72rem;
+        color: #94a3b8;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+    }
+
+    .return-item__amount-value {
+        font-size: 1rem;
+        font-weight: 900;
+        color: #be123c;
+    }
+
+    .mobile-menu-overlay {
+        display: none;
+        position: fixed;
+        inset: 0;
+        background: rgba(0, 0, 0, 0.5);
+        z-index: 40;
+    }
+
+    .mobile-menu-overlay.active {
+        display: block;
+    }
+
+    body.return-drawer-open {
+        overflow: hidden;
+    }
+
+    @media (max-width: 1024px) {
+        .sidebar-panel {
+            position: fixed !important;
+            left: 0;
+            top: 0;
+            height: 100vh;
+            transform: translateX(-100%);
+            transition: transform 0.3s ease;
+            z-index: 50;
+        }
+
+        .sidebar-panel.open {
+            transform: translateX(0);
+        }
+
+        #mobile-menu-toggle {
+            display: flex !important;
+        }
+    }
+
+    @media (min-width: 1025px) {
+        #mobile-menu-toggle {
+            display: none !important;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .return-detail-grid {
+            grid-template-columns: 1fr;
+        }
+
+        .return-item {
+            grid-template-columns: 1fr;
+        }
+
+        .return-item__amount {
+            align-items: flex-start;
+        }
+
+        .return-drawer {
+            width: 100%;
+        }
+
+        .pos-table-scroll-frame thead tr:nth-child(2) th {
+            top: 45px;
+        }
+    }
+</style>
+
 <script>
-    const rnNonce = '<?php echo esc_js($nonce); ?>';
-    const rnAjaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
+    const returnHistoryNonce = '<?php echo esc_js($nonce); ?>';
+    const returnHistoryAjaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
 
     let returnRows = [];
     let filteredReturnRows = [];
+    let returnDrawerDetailCache = {};
+    let currentReturnDetailId = 0;
     let isReturnListLoading = false;
+
     const returnColumnFilters = {
         code: '',
         sale_code: '',
         customer: '',
-        phone: '',
         cashier: '',
         items: '',
         total: '',
-        reason: '',
         created: '',
+        reason: '',
     };
 
-    function rnEsc(str) {
-        return String(str || '').replace(/[&<>"']/g, function (m) {
-            return {
-                '&': '&amp;',
-                '<': '&lt;',
-                '>': '&gt;',
-                '"': '&quot;',
-                "'": '&#39;'
-            }[m];
-        });
+    function returnEsc(value) {
+        return String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/</g, '&lt;')
+            .replace(/>/g, '&gt;')
+            .replace(/"/g, '&quot;')
+            .replace(/'/g, '&#39;');
     }
 
-    function rnFmtNum(val) {
-        return Number(val || 0).toLocaleString('vi-VN');
+    function returnFormatNumber(value) {
+        return Number(value || 0).toLocaleString('vi-VN');
     }
 
-    function rnFmtDate(val) {
-        const raw = String(val || '').trim();
+    function returnFormatMoney(value) {
+        return returnFormatNumber(value) + 'đ';
+    }
+
+    function returnFormatDateTime(value) {
+        const raw = String(value || '').trim();
         if (!raw) return '';
         const date = new Date(raw.replace(' ', 'T'));
         if (Number.isNaN(date.getTime())) return raw;
@@ -146,7 +775,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         return d + '/' + m + '/' + y + ' ' + h + ':' + min;
     }
 
-    function rnGetTodayIso() {
+    function returnGetTodayIso() {
         const now = new Date();
         const y = now.getFullYear();
         const m = String(now.getMonth() + 1).padStart(2, '0');
@@ -154,185 +783,388 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         return y + '-' + m + '-' + d;
     }
 
-    function rnSetLoading(isLoading) {
-        isReturnListLoading = !!isLoading;
-        rnRenderRows();
-    }
-
-    function rnNormalizeText(value) {
+    function returnNormalizeText(value) {
         return String(value || '').toLowerCase().trim();
     }
 
-    function rnGetColumnValue(row, key) {
+    function returnGetRange() {
+        const startInput = document.getElementById('return-start-date');
+        const endInput = document.getElementById('return-end-date');
+        const startDate = String(startInput?.value || '').trim();
+        const endDate = String(endInput?.value || '').trim();
+        if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
+            return null;
+        }
+
+        return startDate <= endDate
+            ? { start: startDate, end: endDate }
+            : { start: endDate, end: startDate };
+    }
+
+    function returnUpdateRangeLabel() {
+        const el = document.getElementById('return-range-label');
+        if (!el) return;
+
+        const range = returnGetRange();
+        if (!range) {
+            el.textContent = 'Đang hiển thị toàn bộ dữ liệu hiện có.';
+            return;
+        }
+
+        const [startY, startM, startD] = range.start.split('-');
+        const [endY, endM, endD] = range.end.split('-');
+        if (range.start === range.end) {
+            el.textContent = 'Đang hiển thị dữ liệu ngày ' + startD + '/' + startM + '/' + startY + '.';
+            return;
+        }
+
+        el.textContent = 'Đang hiển thị dữ liệu từ ' + startD + '/' + startM + '/' + startY + ' đến ' + endD + '/' + endM + '/' + endY + '.';
+    }
+
+    function returnGetColumnValue(row, key) {
         if (key === 'code') return row.code || '';
         if (key === 'sale_code') return row.sale_code || '';
         if (key === 'customer') return row.customer_name || 'Khách lẻ';
-        if (key === 'phone') return row.customer_phone || '';
         if (key === 'cashier') return row.cashier_name || '';
         if (key === 'items') return String(row.item_count || 0);
-        if (key === 'total') return rnFmtNum(row.total_amount || 0) + 'đ';
+        if (key === 'total') return returnFormatMoney(row.total_amount || 0);
+        if (key === 'created') return returnFormatDateTime(row.created_at);
         if (key === 'reason') return row.reason || '';
-        if (key === 'created') return rnFmtDate(row.created_at);
         return '';
     }
 
-    function rnApplyColumnFilters() {
+    function returnApplyFilters() {
+        const range = returnGetRange();
+
         filteredReturnRows = returnRows.filter(function (row) {
+            const matchesDate = !range
+                ? true
+                : (function () {
+                    const createdDate = String(row.created_at || '').slice(0, 10);
+                    return createdDate >= range.start && createdDate <= range.end;
+                })();
+
+            if (!matchesDate) {
+                return false;
+            }
+
             return Object.keys(returnColumnFilters).every(function (key) {
-                const keyword = rnNormalizeText(returnColumnFilters[key]);
+                const keyword = returnNormalizeText(returnColumnFilters[key]);
                 if (!keyword) return true;
-                return rnNormalizeText(rnGetColumnValue(row, key)).includes(keyword);
+                return returnNormalizeText(returnGetColumnValue(row, key)).includes(keyword);
             });
         });
     }
 
-    function rnApplyDateFilter() {
-        const startDate = document.getElementById('return-start-date').value;
-        const endDate = document.getElementById('return-end-date').value;
-        if (!startDate || !endDate) {
-            filteredReturnRows = returnRows.slice();
-            return;
+    function returnUpdateSummary() {
+        const countEl = document.getElementById('return-summary-count');
+        const amountEl = document.getElementById('return-summary-amount');
+        const customerEl = document.getElementById('return-summary-customers');
+
+        if (countEl) {
+            countEl.textContent = returnFormatNumber(filteredReturnRows.length);
         }
 
-        const start = startDate <= endDate ? startDate : endDate;
-        const end = startDate <= endDate ? endDate : startDate;
+        const totalAmount = filteredReturnRows.reduce(function (sum, row) {
+            return sum + Number(row.total_amount || 0);
+        }, 0);
 
-        filteredReturnRows = returnRows.filter(function (row) {
-            const created = String(row.created_at || '').slice(0, 10);
-            if (!created || created.length !== 10) return false;
-            return created >= start && created <= end;
-        });
+        if (amountEl) {
+            amountEl.textContent = returnFormatMoney(totalAmount);
+        }
+
+        const customerCount = new Set(
+            filteredReturnRows
+                .map(function (row) {
+                    return returnNormalizeText((row.customer_name || 'Khách lẻ') + '|' + (row.customer_phone || ''));
+                })
+                .filter(Boolean)
+        ).size;
+
+        if (customerEl) {
+            customerEl.textContent = returnFormatNumber(customerCount);
+        }
     }
 
-    function rnRenderRows() {
+    function returnRenderRows() {
         const tbody = document.getElementById('return-list-body');
         if (!tbody) return;
 
         if (isReturnListLoading) {
-            tbody.innerHTML = `
-                <tr id="return-loading">
-                    <td colspan="9" class="py-8">
-                        <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
-                            <div class="spinner"></div>
-                            <span>Đang tải...</span>
-                        </div>
-                    </td>
-                </tr>
-            `;
+            tbody.innerHTML = ''
+                + '<tr id="return-loading-row">'
+                + '  <td colspan="8" class="py-10">'
+                + '    <div class="flex items-center justify-center gap-2 text-slate-500 text-sm">'
+                + '      <div class="spinner"></div>'
+                + '      <span>Đang tải lịch sử hoàn hàng...</span>'
+                + '    </div>'
+                + '  </td>'
+                + '</tr>';
             return;
         }
 
-        let rowsForRender = filteredReturnRows.slice();
-        rowsForRender = rowsForRender.filter(function (row) {
-            return Object.keys(returnColumnFilters).every(function (key) {
-                const keyword = rnNormalizeText(returnColumnFilters[key]);
-                if (!keyword) return true;
-                return rnNormalizeText(rnGetColumnValue(row, key)).includes(keyword);
-            });
-        });
-
-        if (!rowsForRender.length) {
-            tbody.innerHTML = '<tr id="return-list-empty"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng.</td></tr>';
+        if (!filteredReturnRows.length) {
+            tbody.innerHTML = '<tr id="return-list-empty"><td colspan="8" class="text-center text-slate-400 py-10">Không có phiếu hoàn nào trong khoảng đang lọc.</td></tr>';
             return;
         }
 
-        tbody.innerHTML = rowsForRender.map(function (row) {
-            return '<tr class="border-b hover:bg-gray-50 cursor-pointer" data-rid="' + row.id + '">'
-                + '<td class="py-1 px-1">' + rnEsc(row.code) + '</td>'
-                + '<td class="py-1 px-1">' + rnEsc(row.sale_code || '-') + '</td>'
-                + '<td class="py-1 px-1">' + rnEsc(row.customer_name || 'Khách lẻ') + '</td>'
-                + '<td class="py-1 px-1">' + rnEsc(row.customer_phone || '-') + '</td>'
-                + '<td class="py-1 px-1">' + rnEsc(row.cashier_name || '-') + '</td>'
-                + '<td class="py-1 px-1 text-right">' + rnFmtNum(row.item_count) + '</td>'
-                + '<td class="py-1 px-1 text-right">' + rnFmtNum(row.total_amount) + 'đ</td>'
-                + '<td class="py-1 px-1 max-w-[220px] truncate" title="' + rnEsc(row.reason || '-') + '">' + rnEsc(row.reason || '-') + '</td>'
-                + '<td class="py-1 px-1">' + rnFmtDate(row.created_at) + '</td>'
+        tbody.innerHTML = filteredReturnRows.map(function (row) {
+            const isActive = Number(row.id || 0) === Number(currentReturnDetailId || 0);
+            return ''
+                + '<tr class="return-row border-b border-slate-100 cursor-pointer ' + (isActive ? 'is-active' : '') + '" data-rid="' + Number(row.id || 0) + '">'
+                + '  <td class="py-3 px-3">'
+                + '    <div class="return-row__code"><span class="return-row__dot"></span><span>' + returnEsc(row.code || '') + '</span></div>'
+                + '  </td>'
+                + '  <td class="py-3 px-3 font-medium text-slate-700">' + returnEsc(row.sale_code || '-') + '</td>'
+                + '  <td class="py-3 px-3">'
+                + '    <div class="font-semibold text-slate-800">' + returnEsc(row.customer_name || 'Khách lẻ') + '</div>'
+                + (row.customer_phone ? '<div class="text-xs text-slate-500 mt-1">' + returnEsc(row.customer_phone) + '</div>' : '')
+                + '  </td>'
+                + '  <td class="py-3 px-3">' + returnEsc(row.cashier_name || '-') + '</td>'
+                + '  <td class="py-3 px-3 text-right font-semibold">' + returnFormatNumber(row.item_count || 0) + '</td>'
+                + '  <td class="py-3 px-3 text-right"><span class="return-row__amount">' + returnFormatMoney(row.total_amount || 0) + '</span></td>'
+                + '  <td class="py-3 px-3">' + returnEsc(returnFormatDateTime(row.created_at)) + '</td>'
+                + '  <td class="py-3 px-3"><div class="return-row__reason" title="' + returnEsc(row.reason || '-') + '">' + returnEsc(row.reason || '-') + '</div></td>'
                 + '</tr>';
         }).join('');
     }
 
+    function returnSetLoading(isLoading) {
+        isReturnListLoading = !!isLoading;
+        const chip = document.getElementById('return-loading-chip');
+        if (chip) {
+            chip.classList.toggle('hidden', !isReturnListLoading);
+            chip.classList.toggle('flex', isReturnListLoading);
+        }
+        returnRenderRows();
+    }
+
     async function loadReturnList() {
-        rnSetLoading(true);
+        returnSetLoading(true);
         try {
             const fd = new FormData();
             fd.append('action', 'tgs_pos_list_return_orders');
-            fd.append('nonce', rnNonce);
+            fd.append('nonce', returnHistoryNonce);
 
-            const res = await fetch(rnAjaxUrl, {
+            const response = await fetch(returnHistoryAjaxUrl, {
                 method: 'POST',
                 body: fd,
-                credentials: 'same-origin'
+                credentials: 'same-origin',
             });
-            const json = await res.json();
-            returnRows = (json.success && Array.isArray(json.data?.items)) ? json.data.items : [];
-            rnApplyDateFilter();
+            const json = await response.json();
+            returnRows = json && json.success && Array.isArray(json.data?.items) ? json.data.items : [];
+            returnApplyFilters();
+            returnUpdateSummary();
+            returnUpdateRangeLabel();
         } catch (error) {
             returnRows = [];
             filteredReturnRows = [];
+            returnUpdateSummary();
         } finally {
-            rnSetLoading(false);
+            returnSetLoading(false);
+            returnRenderRows();
         }
     }
 
-    function openReturnDetail(returnId) {
-        const modal = document.getElementById('return-detail-modal');
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        document.getElementById('return-detail-loading').classList.remove('hidden');
-        document.getElementById('return-detail-main').classList.add('hidden');
+    function returnOpenDrawer() {
+        const overlay = document.getElementById('return-detail-overlay');
+        const drawer = document.getElementById('return-detail-drawer');
+        if (!overlay || !drawer) return;
 
-        const fd = new FormData();
-        fd.append('action', 'tgs_pos_get_return_detail');
-        fd.append('nonce', rnNonce);
-        fd.append('return_id', String(returnId));
-
-        fetch(rnAjaxUrl, {
-            method: 'POST',
-            body: fd,
-            credentials: 'same-origin'
-        })
-            .then(function (r) {
-                return r.json();
-            })
-            .then(function (json) {
-                if (!json.success) {
-                    document.getElementById('return-detail-loading').textContent = json?.data?.message || 'Không tải được chi tiết.';
-                    return;
-                }
-
-                const h = json.data?.header || {};
-                const items = Array.isArray(json.data?.items) ? json.data.items : [];
-                document.getElementById('return-detail-title').textContent = 'Chi tiết phiếu ' + (h.code || '');
-                document.getElementById('return-detail-subtitle').textContent = 'ID: ' + (h.id || '');
-                document.getElementById('ret-d-sale').textContent = h.sale_code || '-';
-                document.getElementById('ret-d-customer').textContent = (h.customer_name || 'Khách lẻ') + (h.customer_phone ? ' - ' + h.customer_phone : '');
-                document.getElementById('ret-d-cashier').textContent = h.cashier_name || '-';
-                document.getElementById('ret-d-total').innerHTML = '<span class="font-bold text-rose-600">' + rnFmtNum(h.total_amount) + 'đ</span>';
-                document.getElementById('ret-d-created').textContent = rnFmtDate(h.created_at);
-                document.getElementById('ret-d-count').textContent = rnFmtNum(h.item_count || items.length);
-                document.getElementById('ret-d-reason').textContent = h.reason || '-';
-
-                const tbody = document.getElementById('return-detail-items');
-                tbody.innerHTML = items.map(function (it, idx) {
-                    return '<tr class="border-b last:border-b-0">'
-                        + '<td class="py-2 px-3 text-gray-500">' + (idx + 1) + '</td>'
-                        + '<td class="py-2 px-3">' + rnEsc(it.product_sku || '') + '</td>'
-                        + '<td class="py-2 px-3">' + rnEsc(it.product_name || '') + '</td>'
-                        + '<td class="py-2 px-3 text-right">' + rnFmtNum(it.quantity) + '</td>'
-                        + '<td class="py-2 px-3 text-right">' + rnFmtNum(it.price) + 'đ</td>'
-                        + '<td class="py-2 px-3 text-right">' + rnFmtNum(it.quantity * it.price) + 'đ</td>'
-                        + '</tr>';
-                }).join('') || '<tr><td colspan="6" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
-
-                document.getElementById('return-detail-loading').classList.add('hidden');
-                document.getElementById('return-detail-main').classList.remove('hidden');
-            });
+        overlay.classList.remove('hidden');
+        requestAnimationFrame(function () {
+            overlay.classList.add('is-open');
+            drawer.classList.add('is-open');
+            drawer.setAttribute('aria-hidden', 'false');
+            document.body.classList.add('return-drawer-open');
+        });
     }
 
-    function closeReturnDetail() {
-        const modal = document.getElementById('return-detail-modal');
-        modal.classList.add('hidden');
-        modal.classList.remove('flex');
+    function returnCloseDrawer() {
+        const overlay = document.getElementById('return-detail-overlay');
+        const drawer = document.getElementById('return-detail-drawer');
+        if (!overlay || !drawer) return;
+
+        overlay.classList.remove('is-open');
+        drawer.classList.remove('is-open');
+        drawer.setAttribute('aria-hidden', 'true');
+        document.body.classList.remove('return-drawer-open');
+
+        setTimeout(function () {
+            if (!overlay.classList.contains('is-open')) {
+                overlay.classList.add('hidden');
+            }
+        }, 280);
+    }
+
+    function returnSetDrawerState(options) {
+        const loadingEl = document.getElementById('return-detail-loading');
+        const emptyEl = document.getElementById('return-detail-empty');
+        const mainEl = document.getElementById('return-detail-main');
+
+        if (loadingEl) loadingEl.classList.toggle('hidden', !options.loading);
+        if (emptyEl) emptyEl.classList.toggle('hidden', !options.empty);
+        if (mainEl) mainEl.classList.toggle('hidden', !options.main);
+    }
+
+    function returnSetSelectedStatus(text) {
+        const el = document.getElementById('return-selected-status');
+        if (el) {
+            el.textContent = text;
+        }
+    }
+
+    function returnRenderDetail(payload) {
+        const header = payload?.header || {};
+        const items = Array.isArray(payload?.items) ? payload.items : [];
+        const customerText = (header.customer_name || 'Khách lẻ') + (header.customer_phone ? ' • ' + header.customer_phone : '');
+
+        document.getElementById('return-detail-title').textContent = header.code || 'Phiếu hoàn';
+        document.getElementById('return-detail-subtitle').textContent = 'Liên kết đơn gốc ' + (header.sale_code || '-') + ' • ID ' + (header.id || '-');
+        document.getElementById('ret-d-total').textContent = returnFormatMoney(header.total_amount || 0);
+        document.getElementById('ret-d-created').textContent = returnFormatDateTime(header.created_at);
+        document.getElementById('ret-d-count').textContent = returnFormatNumber(header.item_count || items.length) + ' dòng';
+        document.getElementById('ret-d-sale').textContent = header.sale_code || '-';
+        document.getElementById('ret-d-customer').textContent = customerText;
+        document.getElementById('ret-d-cashier').textContent = header.cashier_name || '-';
+        document.getElementById('ret-d-code').textContent = header.code || '-';
+        document.getElementById('ret-d-reason').textContent = header.reason || 'Không có ghi chú.';
+        document.getElementById('ret-d-items-summary').textContent = returnFormatNumber(items.length) + ' sản phẩm';
+
+        const itemsContainer = document.getElementById('return-detail-items');
+        if (itemsContainer) {
+            itemsContainer.innerHTML = items.length
+                ? items.map(function (item) {
+                    const lineTotal = Number(item.quantity || 0) * Number(item.price || 0);
+                    return ''
+                        + '<article class="return-item">'
+                        + '  <div>'
+                        + '    <p class="return-item__name">' + returnEsc(item.product_name || 'Sản phẩm') + '</p>'
+                        + '    <p class="return-item__sku">SKU: ' + returnEsc(item.product_sku || '-') + '</p>'
+                        + '    <div class="return-item__meta">'
+                        + '      <span class="return-item__chip">SL hoàn: ' + returnFormatNumber(item.quantity || 0) + '</span>'
+                        + '      <span class="return-item__chip">Đơn giá: ' + returnFormatMoney(item.price || 0) + '</span>'
+                        + (Number(item.is_tracking || 0) === 1 ? '<span class="return-item__chip">Có tracking</span>' : '<span class="return-item__chip">Không tracking</span>')
+                        + '    </div>'
+                        + '  </div>'
+                        + '  <div class="return-item__amount">'
+                        + '    <span class="return-item__amount-label">Thành tiền</span>'
+                        + '    <span class="return-item__amount-value">' + returnFormatMoney(lineTotal) + '</span>'
+                        + '  </div>'
+                        + '</article>';
+                }).join('')
+                : '<div class="text-center text-slate-400 py-8">Không có dòng sản phẩm trong phiếu hoàn này.</div>';
+        }
+
+        returnSetDrawerState({ loading: false, empty: false, main: true });
+        returnSetSelectedStatus('Đang xem ' + (header.code || 'phiếu hoàn'));
+        returnRenderRows();
+    }
+
+    async function openReturnDetail(returnId) {
+        const normalizedId = Number(returnId || 0);
+        if (normalizedId <= 0) return;
+
+        currentReturnDetailId = normalizedId;
+        returnOpenDrawer();
+        returnSetDrawerState({ loading: true, empty: false, main: false });
+        returnSetSelectedStatus('Đang tải chi tiết phiếu #' + normalizedId);
+        returnRenderRows();
+
+        if (returnDrawerDetailCache[normalizedId]) {
+            returnRenderDetail(returnDrawerDetailCache[normalizedId]);
+            return;
+        }
+
+        try {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_get_return_detail');
+            fd.append('nonce', returnHistoryNonce);
+            fd.append('return_id', String(normalizedId));
+
+            const response = await fetch(returnHistoryAjaxUrl, {
+                method: 'POST',
+                body: fd,
+                credentials: 'same-origin',
+            });
+            const json = await response.json();
+
+            if (!json.success || !json.data) {
+                throw new Error(json?.data?.message || 'Không tải được chi tiết phiếu hoàn.');
+            }
+
+            returnDrawerDetailCache[normalizedId] = json.data;
+            returnRenderDetail(json.data);
+        } catch (error) {
+            document.getElementById('return-detail-title').textContent = 'Không tải được dữ liệu';
+            document.getElementById('return-detail-subtitle').textContent = error.message || 'Đã xảy ra lỗi khi tải chi tiết.';
+            returnSetDrawerState({ loading: false, empty: true, main: false });
+            returnSetSelectedStatus('Không tải được phiếu hoàn');
+        }
+    }
+
+    function bindReturnEvents() {
+        document.querySelectorAll('.return-column-filter').forEach(function (input) {
+            input.addEventListener('input', function (event) {
+                const key = event.target.getAttribute('data-col-filter');
+                if (!key || !(key in returnColumnFilters)) return;
+                returnColumnFilters[key] = event.target.value || '';
+                returnApplyFilters();
+                returnUpdateSummary();
+                returnRenderRows();
+            });
+        });
+
+        const applyButton = document.getElementById('return-apply-date');
+        if (applyButton) {
+            applyButton.addEventListener('click', function () {
+                returnApplyFilters();
+                returnUpdateSummary();
+                returnUpdateRangeLabel();
+                returnRenderRows();
+            });
+        }
+
+        const resetButton = document.getElementById('return-reset-date');
+        if (resetButton) {
+            resetButton.addEventListener('click', function () {
+                const today = returnGetTodayIso();
+                const startInput = document.getElementById('return-start-date');
+                const endInput = document.getElementById('return-end-date');
+                if (startInput) startInput.value = today;
+                if (endInput) endInput.value = today;
+                returnApplyFilters();
+                returnUpdateSummary();
+                returnUpdateRangeLabel();
+                returnRenderRows();
+            });
+        }
+
+        const listBody = document.getElementById('return-list-body');
+        if (listBody) {
+            listBody.addEventListener('click', function (event) {
+                const row = event.target.closest('tr[data-rid]');
+                if (!row) return;
+                event.preventDefault();
+                openReturnDetail(Number(row.getAttribute('data-rid') || 0));
+            });
+        }
+
+        const overlay = document.getElementById('return-detail-overlay');
+        if (overlay) {
+            overlay.addEventListener('click', returnCloseDrawer);
+        }
+
+        const closeButton = document.getElementById('return-detail-close');
+        if (closeButton) {
+            closeButton.addEventListener('click', returnCloseDrawer);
+        }
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape') {
+                returnCloseDrawer();
+            }
+        });
     }
 
     function toggleMobileMenu() {
@@ -351,53 +1183,17 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         overlay.classList.remove('active');
     }
 
-    function bindReturnFilters() {
-        document.querySelectorAll('input[data-col-filter]').forEach(function (input) {
-            input.addEventListener('input', function (event) {
-                const key = event.target.getAttribute('data-col-filter');
-                if (!key || !(key in returnColumnFilters)) return;
-                returnColumnFilters[key] = event.target.value || '';
-                rnRenderRows();
-            });
-        });
-
-        document.getElementById('return-apply-date').addEventListener('click', function () {
-            rnApplyDateFilter();
-            rnRenderRows();
-        });
-
-        document.getElementById('return-reset-date').addEventListener('click', function () {
-            const today = rnGetTodayIso();
-            document.getElementById('return-start-date').value = today;
-            document.getElementById('return-end-date').value = today;
-            rnApplyDateFilter();
-            rnRenderRows();
-        });
-    }
-
-    document.addEventListener('click', function (e) {
-        const row = e.target.closest('tr[data-rid]');
-        if (row) {
-            e.preventDefault();
-            const rid = parseInt(row.getAttribute('data-rid') || '0', 10);
-            if (rid > 0) openReturnDetail(rid);
-            return;
-        }
-
-        if (e.target.closest('[data-close-modal="1"]')) {
-            closeReturnDetail();
-        }
-    });
-
-    (function () {
-        var el = document.getElementById('return-start-date');
-        if (el) el.value = rnGetTodayIso();
-        el = document.getElementById('return-end-date');
-        if (el) el.value = rnGetTodayIso();
+    (function seedReturnDateInputs() {
+        const today = returnGetTodayIso();
+        const startInput = document.getElementById('return-start-date');
+        const endInput = document.getElementById('return-end-date');
+        if (startInput && !startInput.value) startInput.value = today;
+        if (endInput && !endInput.value) endInput.value = today;
+        returnUpdateRangeLabel();
     })();
 
     document.addEventListener('DOMContentLoaded', function () {
-        bindReturnFilters();
+        bindReturnEvents();
         loadReturnList();
     });
 </script>

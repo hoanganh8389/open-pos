@@ -1305,9 +1305,11 @@ window.posCartMethods = {
     return tab.cart.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
       if (item.htsoft_discount != null) {
-        const price = parseFloat(item.price || 0);
+        const priceBeforeTax =
+          parseFloat(item.priceBeforeTax || item.price_before_tax || 0) ||
+          parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
-        return total + Math.round(price * qty * (1 - ck / 100));
+        return total + Math.round(priceBeforeTax * qty * (1 - ck / 100));
       }
       const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
       return total + priceBeforeTax * qty;
