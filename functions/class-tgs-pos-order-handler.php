@@ -365,6 +365,16 @@ class TGS_POS_Order_Handler
                 continue;
             }
 
+            // Lấy thông tin sản phẩm từ DB để có global_product_name_id
+            $product_table = $wpdb->prefix . 'local_product_name';
+            $product_obj = $wpdb->get_row($wpdb->prepare(
+                "SELECT global_product_name_id, local_product_sku, local_product_is_tracking
+                 FROM {$product_table}
+                 WHERE local_product_name_id = %d
+                 LIMIT 1",
+                $product_id
+            ));
+
             // Xử lý discount cho gift
             $discount_type = 'percent';
             $discount_value = 0;
@@ -376,24 +386,78 @@ class TGS_POS_Order_Handler
                 $discount_amount = $price * $quantity;
             }
 
+            // Tính giá sau discount
+            $subtotal_no_vat = $price * $quantity;
+            $price_after_discount = $subtotal_no_vat - $discount_amount;
+
+            // Xử lý tax (mặc định 0 cho POS đơn giản)
+            $tax_percent = floatval($product['tax_percent'] ?? 0);
+            $tax_amount = ($price_after_discount * $tax_percent) / 100;
+
             // Xử lý lots
             $lot_ids = [];
             if (!empty($lot_barcodes)) {
                 $lot_ids = self::resolve_lot_ids($lot_barcodes);
             }
 
+            // Xử lý unit conversion (mặc định 1:1 nếu không có)
+            $unit_quantity = floatval($product['unit_quantity'] ?? $quantity);
+            $unit_ratio = floatval($product['unit_ratio'] ?? 1);
+            $unit_name = sanitize_text_field($product['unit_name'] ?? $unit);
+            $total_weight_kg = floatval($product['total_weight_kg'] ?? 0);
+
+            // Tạo item_meta để lưu thông tin bổ sung
+            $item_meta = [
+                'sku' => $sku,
+                'unit' => $unit,
+                'unit_price_effective' => $price,
+                'subtotal_no_vat' => $subtotal_no_vat,
+                'discount_type' => $discount_type,
+                'discount_value' => $discount_value,
+                'discount_amount' => $discount_amount,
+                'tax_percent' => $tax_percent,
+                'tax_amount' => $tax_amount,
+                'unit_quantity' => $unit_quantity,
+                'unit_ratio' => $unit_ratio,
+                'unit_name' => $unit_name,
+                'total_weight_kg' => $total_weight_kg,
+            ];
+
+            // Fallback SKU: ưu tiên từ input, nếu không có thì lấy từ product object
+            $final_sku = !empty($sku) ? $sku : ($product_obj->local_product_sku ?? null);
+
             $wpdb->insert($item_table, [
                 'local_ledger_id' => $export_ledger_id,
                 'local_product_name_id' => $product_id,
-                'local_product_sku' => $sku,
+                'global_product_name_id' => $product_obj->global_product_name_id ?? null,
+                'local_product_sku' => $final_sku,
                 'quantity' => $quantity,
                 'price' => $price,
+                'local_ledger_item_unit_quantity' => $unit_quantity,
+                'local_ledger_item_unit_ratio' => $unit_ratio,
+                'local_ledger_item_unit_name' => $unit_name,
+                'local_ledger_item_total_weight_kg' => $total_weight_kg > 0 ? $total_weight_kg : null,
+                'local_ledger_item_price_after_discount' => $price_after_discount,
                 'local_ledger_item_discount_type' => $discount_type,
                 'local_ledger_item_discount' => $discount_value,
                 'local_ledger_item_discount_amount' => $discount_amount,
+                'local_ledger_item_tax_percent' => $tax_percent > 0 ? $tax_percent : null,
+                'local_ledger_item_tax_amount' => $tax_amount > 0 ? $tax_amount : null,
+                'local_ledger_item_note' => sanitize_textarea_field($product['note'] ?? ''),
+                'local_ledger_item_meta' => json_encode($item_meta, JSON_UNESCAPED_UNICODE),
                 'local_ledger_item_type' => 2, // Type SALE (xuất)
                 'local_ledger_item_gift_type' => $is_gift ? 1 : 0,
-                'list_product_lots' => json_encode($lot_ids),
+                'list_product_lots' => !empty($lot_ids) ? json_encode($lot_ids) : null,
+                'is_tracking' => intval($product_obj->local_product_is_tracking ?? 1),
+                'exp_date' => !empty($product['exp_date']) ? sanitize_text_field($product['exp_date']) : null,
+                'lot_code' => !empty($product['lot_code']) ? sanitize_text_field($product['lot_code']) : null,
+                'supplier_id' => !empty($product['supplier_id']) ? intval($product['supplier_id']) : null,
+                'batch_id' => !empty($product['batch_id']) ? intval($product['batch_id']) : null,
+                'local_ledger_item_doc_quantity' => isset($product['doc_quantity']) && floatval($product['doc_quantity']) > 0
+                    ? floatval($product['doc_quantity'])
+                    : null,
+                'local_ledger_item_software_source' => !empty($product['software_source']) ? sanitize_text_field($product['software_source']) : null,
+                'local_ledger_item_warehouse_zone' => !empty($product['warehouse_zone']) ? sanitize_text_field($product['warehouse_zone']) : null,
                 'user_id' => $employee_id,
                 'is_deleted' => 0,
                 'created_at' => $now,
