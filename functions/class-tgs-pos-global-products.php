@@ -8,55 +8,51 @@ if (!class_exists('TGS_POS_Global_Products')) {
     /**
      * POS-facing adapter for the global product catalog.
      *
-     * Catalog data comes from TGS_Global_Product_Source/global tables.
-     * POS stock is always approved stock (actual_stock) for the current shop.
+     * Reads directly from synced global tables (wp_global_product_name, wp_global_product_lots)
+     * No dependency on tgs_shop_management plugin.
      */
     final class TGS_POS_Global_Products
     {
-        private static $source_ready = null;
         private static $under24_cache = [];
 
-        public static function ensure_source()
+        public static function product_table()
         {
-            if (self::$source_ready !== null) {
-                return self::$source_ready;
-            }
-
-            $shop_dir = WP_PLUGIN_DIR . '/tgs_shop_management/';
-
-            if (!defined('TGS_TABLE_GLOBAL_PRODUCT_NAME')) {
-                $constants_file = $shop_dir . 'includes/class-tgs-constants.php';
-                if (file_exists($constants_file)) {
-                    require_once $constants_file;
-                    if (class_exists('TGS_Shop_Constants')) {
-                        TGS_Shop_Constants::init();
-                    }
-                }
-            }
-
-            if (!class_exists('TGS_Global_Product_Source')) {
-                $source_file = $shop_dir . 'functions/class-tgs-global-product-source.php';
-                if (file_exists($source_file)) {
-                    require_once $source_file;
-                }
-            }
-
-            self::$source_ready = class_exists('TGS_Global_Product_Source') && defined('TGS_TABLE_GLOBAL_PRODUCT_NAME');
-            return self::$source_ready;
+            global $wpdb;
+            return $wpdb->base_prefix . 'global_product_name';
         }
 
-        public static function ensure_category_helper()
+        public static function lot_table()
         {
-            if (class_exists('TGS_Global_Category_Helper')) {
-                return true;
-            }
+            global $wpdb;
+            return $wpdb->base_prefix . 'global_product_lots';
+        }
 
-            $helper_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/class-tgs-global-category-helper.php';
-            if (file_exists($helper_file)) {
-                require_once $helper_file;
-            }
+        public static function milk_under24_table()
+        {
+            global $wpdb;
+            return $wpdb->base_prefix . 'global_milk_under24m';
+        }
 
-            return class_exists('TGS_Global_Category_Helper');
+        public static function category_table()
+        {
+            global $wpdb;
+            return $wpdb->base_prefix . 'global_product_cat';
+        }
+
+        public static function policy_table()
+        {
+            global $wpdb;
+            return $wpdb->base_prefix . 'global_selling_policy';
+        }
+
+        public static function active_lot_status()
+        {
+            return 1;
+        }
+
+        public static function default_image()
+        {
+            return defined('TMDPOS_PLUGIN_URL') ? TMDPOS_PLUGIN_URL . 'assets/images/default.png' : '';
         }
 
         public static function table_exists($table)
@@ -65,69 +61,114 @@ if (!class_exists('TGS_POS_Global_Products')) {
             return (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === (string) $table;
         }
 
-        public static function product_table()
+        public static function ensure_source()
+        {
+            return self::table_exists(self::product_table());
+        }
+
+        public static function ensure_category_helper()
+        {
+            return self::table_exists(self::category_table());
+        }
+
+        /**
+         * Calculate stock from local ledger items
+         */
+        private static function calculate_stock($sku, $blog_id)
         {
             global $wpdb;
-            return defined('TGS_TABLE_GLOBAL_PRODUCT_NAME') ? TGS_TABLE_GLOBAL_PRODUCT_NAME : $wpdb->base_prefix . 'global_product_name';
-        }
 
-        public static function lot_table()
-        {
-            global $wpdb;
-            return defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : $wpdb->base_prefix . 'global_product_lots';
-        }
+            $prefix = $wpdb->get_blog_prefix($blog_id);
+            $item_table = $prefix . 'local_ledger_item';
+            $ledger_table = $prefix . 'local_ledger';
 
-        public static function milk_under24_table()
-        {
-            global $wpdb;
-            return defined('TGS_TABLE_GLOBAL_MILK_UNDER24M') ? TGS_TABLE_GLOBAL_MILK_UNDER24M : $wpdb->base_prefix . 'global_milk_under24m';
-        }
-
-        public static function active_lot_status()
-        {
-            return defined('TGS_PRODUCT_LOT_ACTIVE') ? TGS_PRODUCT_LOT_ACTIVE : 1;
-        }
-
-        public static function default_image()
-        {
-            return defined('TMDPOS_PLUGIN_URL') ? TMDPOS_PLUGIN_URL . 'assets/images/default.png' : '';
-        }
-
-        public static function query_products(array $args = [])
-        {
-            if (!self::ensure_source()) {
-                return [
-                    'items' => [],
-                    'total' => 0,
-                    'page' => 1,
-                    'per_page' => 0,
-                    'total_pages' => 0,
-                ];
+            if (!self::table_exists($item_table) || !self::table_exists($ledger_table)) {
+                return ['actual_stock' => 0, 'projected_stock' => 0, 'pending_stock_delta' => 0];
             }
 
-            $args = wp_parse_args($args, [
-                'blog_id' => get_current_blog_id(),
-                'with_stock' => true,
-                'with_local_aliases' => false,
-                'require_sku' => true,
-                'status_filter' => 'active',
-            ]);
+            $has_qty_col = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$item_table} LIKE %s", 'local_ledger_item_qty')) === 'local_ledger_item_qty';
+            $qty_col = $has_qty_col ? 'li.local_ledger_item_qty' : 'li.quantity';
 
-            $result = TGS_Global_Product_Source::query_products($args);
-            if (!empty($result['items'])) {
-                $result['items'] = self::hydrate_under24($result['items']);
+            $actual = (float) $wpdb->get_var($wpdb->prepare(
+                "SELECT SUM(CASE
+                    WHEN li.local_ledger_item_type = 1 THEN ABS({$qty_col})
+                    WHEN li.local_ledger_item_type = 2 THEN -ABS({$qty_col})
+                    ELSE COALESCE({$qty_col}, 0)
+                END)
+                FROM {$item_table} li
+                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                WHERE li.local_product_sku = %s
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                  AND l.local_ledger_approver_status = 1",
+                $sku
+            ));
+
+            $projected = (float) $wpdb->get_var($wpdb->prepare(
+                "SELECT SUM(CASE
+                    WHEN li.local_ledger_item_type = 1 THEN ABS({$qty_col})
+                    WHEN li.local_ledger_item_type = 2 THEN -ABS({$qty_col})
+                    ELSE COALESCE({$qty_col}, 0)
+                END)
+                FROM {$item_table} li
+                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                WHERE li.local_product_sku = %s
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)",
+                $sku
+            ));
+
+            return [
+                'actual_stock' => max(0, $actual),
+                'projected_stock' => max(0, $projected),
+                'pending_stock_delta' => $projected - $actual,
+            ];
+        }
+
+        public static function get_stock_for_skus(array $skus, $blog_id = null)
+        {
+            $blog_id = $blog_id ?: get_current_blog_id();
+            $stock_map = [];
+
+            foreach ($skus as $sku) {
+                $sku = trim((string) $sku);
+                if ($sku === '') continue;
+                $stock_map[$sku] = self::calculate_stock($sku, $blog_id);
             }
 
-            return $result;
+            return $stock_map;
+        }
+
+        private static function normalize_rows_with_stock(array $rows, $blog_id)
+        {
+            if (empty($rows)) {
+                return [];
+            }
+
+            $skus = array_values(array_filter(array_map(static function ($row) {
+                return trim((string) ($row['global_product_sku'] ?? ''));
+            }, $rows)));
+
+            $stock_map = self::get_stock_for_skus($skus, $blog_id);
+            $items = [];
+
+            foreach ($rows as $row) {
+                $sku = (string) ($row['global_product_sku'] ?? '');
+                $stock = $stock_map[$sku] ?? ['actual_stock' => 0, 'projected_stock' => 0, 'pending_stock_delta' => 0];
+
+                $row['actual_stock'] = $stock['actual_stock'];
+                $row['projected_stock'] = $stock['projected_stock'];
+                $row['pending_stock_delta'] = $stock['pending_stock_delta'];
+
+                $items[] = $row;
+            }
+
+            return self::hydrate_under24($items);
         }
 
         public static function search_products($query, $limit = 20, array $args = [])
         {
             global $wpdb;
-
-            if (!self::ensure_source()) {
-                return [];
-            }
 
             $table = self::product_table();
             if (!self::table_exists($table)) {
@@ -138,12 +179,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $query = trim((string) $query);
             $blog_id = (int) ($args['blog_id'] ?? get_current_blog_id());
             $parent_only = array_key_exists('parent_only', $args) ? (bool) $args['parent_only'] : true;
-            $tracking_filter = (string) ($args['tracking_filter'] ?? 'all');
 
             $where = [
-                '(p.is_deleted = 0 OR p.is_deleted IS NULL)',
+                '(p.deleted_at IS NULL)',
                 "p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''",
-                "(p.global_product_status = '1' OR p.global_product_status IS NULL OR p.global_product_status = '')",
             ];
             $params = [];
 
@@ -151,121 +190,141 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 $where[] = "(p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')";
             }
 
-            if ($tracking_filter === 'tracking') {
-                $where[] = 'p.global_product_is_tracking = 1';
-            } elseif ($tracking_filter === 'no-tracking') {
-                $where[] = '(p.global_product_is_tracking = 0 OR p.global_product_is_tracking IS NULL)';
-            } elseif ($tracking_filter === 'under-24m') {
-                $milk_table = self::milk_under24_table();
-                if (self::table_exists($milk_table)) {
-                    $where[] = "EXISTS (
-                        SELECT 1 FROM {$milk_table} m
-                        WHERE m.global_product_sku = p.global_product_sku
-                          AND (m.is_deleted = 0 OR m.is_deleted IS NULL)
-                    )";
-                } else {
-                    $where[] = '1=0';
-                }
-            }
-
             if ($query !== '') {
                 $phrase_like = '%' . $wpdb->esc_like($query) . '%';
-                $tokens = array_values(array_filter(preg_split('/\s+/u', $query) ?: [], static function ($token) {
-                    return trim((string) $token) !== '';
-                }));
-                $tokens = array_slice($tokens, 0, 6);
-
-                $name_parts = [];
-                foreach ($tokens as $token) {
-                    $name_parts[] = 'p.global_product_name LIKE %s';
-                    $params[] = '%' . $wpdb->esc_like($token) . '%';
-                }
-
-                $search_sql = [
-                    'p.global_product_barcode_main LIKE %s',
-                    'p.global_product_sku LIKE %s',
-                ];
-                $search_params = [$phrase_like, $phrase_like];
-                if (!empty($name_parts)) {
-                    $search_sql[] = '(' . implode(' AND ', $name_parts) . ')';
-                } else {
-                    $search_sql[] = 'p.global_product_name LIKE %s';
-                    $params[] = $phrase_like;
-                }
-
-                $where[] = '(' . implode(' OR ', $search_sql) . ')';
-                $params = array_merge($search_params, $params);
+                $where[] = '(p.global_product_barcode_main LIKE %s OR p.global_product_sku LIKE %s OR p.global_product_name LIKE %s)';
+                $params[] = $phrase_like;
+                $params[] = $phrase_like;
+                $params[] = $phrase_like;
             }
 
             $where_sql = implode(' AND ', $where);
-            $sql = "SELECT p.*
-                    FROM {$table} p
-                    WHERE {$where_sql}
-                    ORDER BY
-                        CASE
-                            WHEN p.global_product_sku = %s THEN 1
-                            WHEN p.global_product_barcode_main = %s THEN 2
-                            WHEN p.global_product_sku LIKE %s THEN 3
-                            ELSE 4
-                        END,
-                        p.global_product_name ASC
-                    LIMIT %d";
+            $sql = "SELECT p.* FROM {$table} p WHERE {$where_sql} ORDER BY p.global_product_name ASC LIMIT %d";
+            $params[] = $limit;
 
-            $order_params = [$query, $query, $wpdb->esc_like($query) . '%', $limit];
-            $rows = $wpdb->get_results($wpdb->prepare($sql, ...array_merge($params, $order_params)), ARRAY_A) ?: [];
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
 
             return self::normalize_rows_with_stock($rows, $blog_id);
         }
 
         public static function get_product($identifier, $by = 'id', $blog_id = null)
         {
-            if (!self::ensure_source()) {
+            global $wpdb;
+
+            $table = self::product_table();
+            if (!self::table_exists($table)) {
                 return null;
             }
 
-            $product = TGS_Global_Product_Source::get_product($identifier, [
-                'by' => $by,
-                'blog_id' => $blog_id ?: get_current_blog_id(),
-                'with_stock' => true,
-                'with_local_aliases' => false,
-            ]);
+            $blog_id = $blog_id ?: get_current_blog_id();
 
-            if (!$product) {
+            if ($by === 'sku') {
+                $row = $wpdb->get_row($wpdb->prepare(
+                    "SELECT * FROM {$table} WHERE global_product_sku = %s AND (deleted_at IS NULL) LIMIT 1",
+                    $identifier
+                ), ARRAY_A);
+            } else {
+                $row = $wpdb->get_row($wpdb->prepare(
+                    "SELECT * FROM {$table} WHERE global_product_name_id = %d AND (deleted_at IS NULL) LIMIT 1",
+                    (int) $identifier
+                ), ARRAY_A);
+            }
+
+            if (!$row) {
                 return null;
             }
 
-            $items = self::hydrate_under24([$product]);
-            return $items[0] ?? $product;
+            $items = self::normalize_rows_with_stock([$row], $blog_id);
+            return $items[0] ?? null;
         }
 
         public static function find_one($keyword, array $args = [])
         {
-            if (!self::ensure_source()) {
-                return null;
+            $results = self::search_products($keyword, 1, $args);
+            return $results[0] ?? null;
+        }
+
+        public static function get_products_by_skus(array $skus, $blog_id = null)
+        {
+            global $wpdb;
+
+            $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+                return trim((string) $sku);
+            }, $skus))));
+
+            if (empty($skus)) {
+                return [];
             }
 
-            $args = wp_parse_args($args, [
-                'blog_id' => get_current_blog_id(),
-                'with_stock' => true,
-                'with_local_aliases' => false,
-            ]);
-
-            $product = TGS_Global_Product_Source::find_one($keyword, $args);
-            if (!$product) {
-                return null;
+            $table = self::product_table();
+            if (!self::table_exists($table)) {
+                return [];
             }
 
-            $items = self::hydrate_under24([$product]);
-            return $items[0] ?? $product;
+            $blog_id = $blog_id ?: get_current_blog_id();
+            $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+            $sql = "SELECT * FROM {$table} WHERE global_product_sku IN ({$placeholders}) AND (deleted_at IS NULL)";
+
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) ?: [];
+            $items = self::normalize_rows_with_stock($rows, $blog_id);
+
+            $map = [];
+            foreach ($items as $item) {
+                $sku = (string) ($item['global_product_sku'] ?? '');
+                if ($sku !== '') {
+                    $map[$sku] = $item;
+                }
+            }
+
+            return $map;
+        }
+
+        public static function get_children_by_parent_skus(array $parent_skus, $blog_id = null)
+        {
+            global $wpdb;
+
+            $parent_skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+                return trim((string) $sku);
+            }, $parent_skus))));
+
+            if (empty($parent_skus)) {
+                return [];
+            }
+
+            $table = self::product_table();
+            if (!self::table_exists($table)) {
+                return [];
+            }
+
+            $blog_id = $blog_id ?: get_current_blog_id();
+            $placeholders = implode(',', array_fill(0, count($parent_skus), '%s'));
+            $sql = "SELECT * FROM {$table} WHERE (deleted_at IS NULL) AND global_product_parent_sku IN ({$placeholders}) ORDER BY global_product_hsd ASC";
+
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$parent_skus), ARRAY_A) ?: [];
+            $items = self::normalize_rows_with_stock($rows, $blog_id);
+
+            $grouped = [];
+            foreach ($items as $item) {
+                $parent_sku = (string) ($item['global_product_parent_sku'] ?? '');
+                if ($parent_sku === '') continue;
+                if (!isset($grouped[$parent_sku])) {
+                    $grouped[$parent_sku] = [];
+                }
+                $grouped[$parent_sku][] = $item;
+            }
+
+            return $grouped;
+        }
+
+        public static function has_hsd_children($sku, $blog_id = null)
+        {
+            $children = self::get_children_by_parent_skus([$sku], $blog_id ?: get_current_blog_id());
+            return !empty($children[$sku]);
         }
 
         public static function find_by_special_barcode($barcode, $children_only = true, $blog_id = null)
         {
             global $wpdb;
-
-            if (!self::ensure_source()) {
-                return null;
-            }
 
             $barcode = trim((string) $barcode);
             if ($barcode === '') {
@@ -278,8 +337,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             $where = [
-                '(is_deleted = 0 OR is_deleted IS NULL)',
-                "(global_product_status = '1' OR global_product_status IS NULL OR global_product_status = '')",
+                '(deleted_at IS NULL)',
                 '(global_product_special_barcode = %s OR global_product_sku = %s)',
             ];
             $params = [$barcode, $barcode];
@@ -301,89 +359,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
             return $items[0] ?? null;
         }
 
-        public static function get_products_by_skus(array $skus, $blog_id = null)
-        {
-            $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
-                return trim((string) $sku);
-            }, $skus))));
-
-            if (empty($skus)) {
-                return [];
-            }
-
-            $result = self::query_products([
-                'skus' => $skus,
-                'parent_only' => false,
-                'per_page' => count($skus),
-                'blog_id' => $blog_id ?: get_current_blog_id(),
-                'order_by' => 'global_product_name',
-                'order_dir' => 'ASC',
-            ]);
-
-            $map = [];
-            foreach ($result['items'] as $item) {
-                $sku = (string) ($item['global_product_sku'] ?? '');
-                if ($sku !== '') {
-                    $map[$sku] = $item;
-                }
-            }
-
-            return $map;
-        }
-
-        public static function get_children_by_parent_skus(array $parent_skus, $blog_id = null)
-        {
-            global $wpdb;
-
-            if (!self::ensure_source()) {
-                return [];
-            }
-
-            $parent_skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
-                return trim((string) $sku);
-            }, $parent_skus))));
-
-            if (empty($parent_skus)) {
-                return [];
-            }
-
-            $table = self::product_table();
-            if (!self::table_exists($table)) {
-                return [];
-            }
-
-            $placeholders = implode(',', array_fill(0, count($parent_skus), '%s'));
-            $sql = "SELECT *
-                    FROM {$table}
-                    WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                      AND global_product_parent_sku IN ({$placeholders})
-                      AND (global_product_status = '1' OR global_product_status IS NULL OR global_product_status = '')
-                    ORDER BY global_product_hsd ASC, global_product_name ASC";
-
-            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$parent_skus), ARRAY_A) ?: [];
-            $items = self::normalize_rows_with_stock($rows, $blog_id ?: get_current_blog_id());
-
-            $grouped = [];
-            foreach ($items as $item) {
-                $parent_sku = (string) ($item['global_product_parent_sku'] ?? '');
-                if ($parent_sku === '') {
-                    continue;
-                }
-                if (!isset($grouped[$parent_sku])) {
-                    $grouped[$parent_sku] = [];
-                }
-                $grouped[$parent_sku][] = $item;
-            }
-
-            return $grouped;
-        }
-
-        public static function has_hsd_children($sku, $blog_id = null)
-        {
-            $children = self::get_children_by_parent_skus([$sku], $blog_id ?: get_current_blog_id());
-            return !empty($children[$sku]);
-        }
-
         public static function get_current_stock($identifier, $by = 'id', $blog_id = null)
         {
             $product = self::get_product($identifier, $by, $blog_id ?: get_current_blog_id());
@@ -393,6 +368,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             $sku = trim((string) ($product['global_product_sku'] ?? ''));
             $is_tracking = (int) ($product['global_product_is_tracking'] ?? 0) === 1;
+
             if (!$is_tracking && $sku !== '') {
                 $children = self::get_children_by_parent_skus([$sku], $blog_id ?: get_current_blog_id());
                 if (!empty($children[$sku])) {
@@ -405,16 +381,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             return self::actual_stock($product);
-        }
-
-        public static function get_stock_for_skus(array $skus, $blog_id = null)
-        {
-            if (!self::ensure_source()) {
-                return [];
-            }
-
-            $blog_id = $blog_id ?: get_current_blog_id();
-            return TGS_Global_Product_Source::get_stock_for_skus($skus, $blog_id);
         }
 
         public static function find_lot_by_barcode($barcode, $blog_id = null)
@@ -435,15 +401,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $blog_id = (int) ($blog_id ?: get_current_blog_id());
 
             return $wpdb->get_row($wpdb->prepare(
-                "SELECT *
-                 FROM {$lot_table}
-                 WHERE (
-                    global_product_lot_barcode = %s
-                    OR global_product_lot_barcode = %s
-                    OR lot_code = %s
-                 )
-                 AND to_blog_id = %d
-                 AND (is_deleted = 0 OR is_deleted IS NULL)
+                "SELECT * FROM {$lot_table}
+                 WHERE (global_product_lot_barcode = %s OR global_product_lot_barcode = %s OR lot_code = %s)
+                   AND to_blog_id = %d
+                   AND (deleted_at IS NULL)
                  LIMIT 1",
                 $barcode,
                 $barcode_with_prefix,
@@ -464,14 +425,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             $global_id = (int) ($lot['global_product_name_id'] ?? 0);
             if ($global_id > 0) {
-                $product = self::get_product($global_id, 'id', $blog_id ?: get_current_blog_id());
-                if ($product) {
-                    return $product;
-                }
+                return self::get_product($global_id, 'id', $blog_id ?: get_current_blog_id());
             }
 
-            $legacy_id = (int) ($lot['local_product_name_id'] ?? 0);
-            return $legacy_id > 0 ? self::get_product($legacy_id, 'id', $blog_id ?: get_current_blog_id()) : null;
+            return null;
         }
 
         public static function get_lots_for_product(array $product, array $filters = [], $blog_id = null)
@@ -485,12 +442,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             $blog_id = (int) ($blog_id ?: get_current_blog_id());
             $active_status = self::active_lot_status();
-            $product_id = (int) ($product['global_product_name_id'] ?? 0);
             $sku = trim((string) ($product['global_product_sku'] ?? ''));
 
             $where = [
                 'l.to_blog_id = %d',
-                '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
+                '(l.deleted_at IS NULL)',
                 'l.local_product_lot_is_active = %d',
             ];
             $params = [$blog_id, $active_status];
@@ -498,10 +454,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
             if ($sku !== '') {
                 $where[] = 'l.local_product_sku = %s';
                 $params[] = $sku;
-            } else {
-                $where[] = '(l.global_product_name_id = %d OR l.local_product_name_id = %d)';
-                $params[] = $product_id;
-                $params[] = $product_id;
             }
 
             if (!empty($filters['lot_code'])) {
@@ -521,25 +473,73 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 $params[] = $like;
             }
 
-            $sql = "SELECT l.*
-                    FROM {$lot_table} l
-                    WHERE " . implode(' AND ', $where) . "
-                    ORDER BY l.exp_date ASC, l.mfg_date DESC, l.updated_at DESC";
+            $sql = "SELECT l.* FROM {$lot_table} l WHERE " . implode(' AND ', $where) . " ORDER BY l.exp_date ASC, l.mfg_date DESC, l.updated_at DESC";
 
             return $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
+        }
+
+        public static function query_products(array $args = [])
+        {
+            global $wpdb;
+
+            $table = self::product_table();
+            if (!self::table_exists($table)) {
+                return ['items' => [], 'total' => 0, 'page' => 1, 'per_page' => 0, 'total_pages' => 0];
+            }
+
+            $args = wp_parse_args($args, [
+                'blog_id' => get_current_blog_id(),
+                'page' => 1,
+                'per_page' => 24,
+                'parent_only' => true,
+                'category_path' => '',
+                'tracking_filter' => 'all',
+            ]);
+
+            $blog_id = (int) $args['blog_id'];
+            $page = max(1, (int) $args['page']);
+            $per_page = max(1, (int) $args['per_page']);
+            $offset = ($page - 1) * $per_page;
+
+            $where = ['(p.deleted_at IS NULL)'];
+            $params = [];
+
+            if ($args['parent_only']) {
+                $where[] = "(p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')";
+            }
+
+            if (!empty($args['category_path'])) {
+                $where[] = "p.global_product_category_path LIKE %s";
+                $params[] = '%' . $wpdb->esc_like($args['category_path']) . '%';
+            }
+
+            if ($args['tracking_filter'] === 'tracking') {
+                $where[] = 'p.global_product_is_tracking = 1';
+            }
+
+            $where_sql = implode(' AND ', $where);
+            $count_sql = "SELECT COUNT(*) FROM {$table} p WHERE {$where_sql}";
+            $total = (int) $wpdb->get_var(empty($params) ? $count_sql : $wpdb->prepare($count_sql, ...$params));
+
+            $sql = "SELECT p.* FROM {$table} p WHERE {$where_sql} ORDER BY p.global_product_name ASC LIMIT %d OFFSET %d";
+            $params[] = $per_page;
+            $params[] = $offset;
+
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
+            $items = self::normalize_rows_with_stock($rows, $blog_id);
+
+            return [
+                'items' => $items,
+                'total' => $total,
+                'page' => $page,
+                'per_page' => $per_page,
+                'total_pages' => max(1, (int) ceil($total / $per_page)),
+            ];
         }
 
         public static function category_product_maps()
         {
             global $wpdb;
-
-            if (!self::ensure_source()) {
-                return [
-                    'categories_with_products' => [],
-                    'category_product_counts' => [],
-                    'category_total_counts' => [],
-                ];
-            }
 
             $table = self::product_table();
             if (!self::table_exists($table)) {
@@ -551,9 +551,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             $paths = $wpdb->get_col(
-                "SELECT global_product_category_path
-                 FROM {$table}
-                 WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                "SELECT global_product_category_path FROM {$table}
+                 WHERE (deleted_at IS NULL)
                    AND (global_product_parent_sku IS NULL OR global_product_parent_sku = '')
                    AND global_product_category_path IS NOT NULL
                    AND global_product_category_path <> ''"
@@ -566,9 +565,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 $individual_paths = explode('|', (string) $path_string);
                 foreach ($individual_paths as $path) {
                     $path = trim($path);
-                    if ($path === '') {
-                        continue;
-                    }
+                    if ($path === '') continue;
 
                     $categories_with_products[$path] = true;
                     if (!isset($category_product_counts[$path])) {
@@ -629,10 +626,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
             foreach ($products as $product) {
                 $sku = trim((string) ($product['global_product_sku'] ?? ''));
                 $is_tracking = (int) ($product['global_product_is_tracking'] ?? 0) === 1;
-                $child_summary = [
-                    'has_children_hsd' => false,
-                    'stock_qty' => null,
-                ];
+                $child_summary = ['has_children_hsd' => false, 'stock_qty' => null];
 
                 if (!$is_tracking && $sku !== '' && !empty($children_by_parent[$sku])) {
                     $stock = 0;
@@ -675,12 +669,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 : self::actual_stock($product);
             $stock = self::normalize_quantity(max(0, (float) $stock));
             $is_tracking = (int) ($product['global_product_is_tracking'] ?? 0) === 1;
-            $image = !empty($product['global_product_thumbnail'])
-                ? (string) $product['global_product_thumbnail']
-                : self::default_image();
-            $is_under24 = array_key_exists('is_under_24m', $options)
-                ? (int) $options['is_under_24m']
-                : (int) ($product['is_under_24m'] ?? self::is_under24_sku($sku));
+            $image = !empty($product['global_product_thumbnail']) ? (string) $product['global_product_thumbnail'] : self::default_image();
+            $is_under24 = array_key_exists('is_under_24m', $options) ? (int) $options['is_under_24m'] : (int) ($product['is_under_24m'] ?? self::is_under24_sku($sku));
 
             return [
                 'id' => $id,
@@ -775,27 +765,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
             return $value;
         }
 
-        private static function normalize_rows_with_stock(array $rows, $blog_id)
-        {
-            if (empty($rows) || !self::ensure_source()) {
-                return [];
-            }
-
-            $skus = array_values(array_filter(array_map(static function ($row) {
-                return trim((string) ($row['global_product_sku'] ?? ''));
-            }, $rows)));
-            $stock_map = TGS_Global_Product_Source::get_stock_for_skus($skus, (int) $blog_id);
-            $items = [];
-
-            foreach ($rows as $row) {
-                $sku = (string) ($row['global_product_sku'] ?? '');
-                $stock = $stock_map[$sku] ?? TGS_Global_Product_Source::empty_stock($sku, (int) $blog_id);
-                $items[] = TGS_Global_Product_Source::normalize_product($row, $stock, false);
-            }
-
-            return self::hydrate_under24($items);
-        }
-
         private static function hydrate_under24(array $items)
         {
             foreach ($items as &$item) {
@@ -827,11 +796,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             self::$under24_cache[$sku] = (bool) $wpdb->get_var($wpdb->prepare(
-                "SELECT 1
-                 FROM {$table}
-                 WHERE global_product_sku = %s
-                   AND (is_deleted = 0 OR is_deleted IS NULL)
-                 LIMIT 1",
+                "SELECT 1 FROM {$table} WHERE global_product_sku = %s AND (deleted_at IS NULL) LIMIT 1",
                 $sku
             ));
 
@@ -839,3 +804,4 @@ if (!class_exists('TGS_POS_Global_Products')) {
         }
     }
 }
+
