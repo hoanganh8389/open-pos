@@ -520,6 +520,10 @@ class TGS_POS_Order_Handler
             $item_ids[] = $wpdb->insert_id;
         }
 
+        // Cập nhật local_ledger_item_id cho phiếu xuất (giống API cũ)
+        $items_json = json_encode($item_ids, JSON_UNESCAPED_UNICODE);
+        $wpdb->update($ledger_table, ['local_ledger_item_id' => $items_json], ['local_ledger_id' => $export_ledger_id]);
+
         return [
             'ledger_id' => $export_ledger_id,
             'item_ids' => $item_ids,
