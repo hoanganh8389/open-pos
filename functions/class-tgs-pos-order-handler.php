@@ -365,15 +365,21 @@ class TGS_POS_Order_Handler
                 continue;
             }
 
-            // Lấy thông tin sản phẩm từ GLOBAL table
+            // Query trực tiếp từ GLOBAL table (100% độc lập, không dùng tgs_shop_management)
             $product_table = 'wp_global_product_name';
             $product_obj = $wpdb->get_row($wpdb->prepare(
-                "SELECT global_product_name_id, local_product_sku, local_product_is_tracking
+                "SELECT global_product_name_id,
+                        global_product_sku,
+                        global_product_is_tracking
                  FROM {$product_table}
                  WHERE global_product_name_id = %d
                  LIMIT 1",
                 $product_id
             ));
+
+            if (!$product_obj) {
+                continue; // Skip product không tìm thấy
+            }
 
             // Xử lý discount cho gift
             $discount_type = 'percent';
@@ -424,7 +430,7 @@ class TGS_POS_Order_Handler
             ];
 
             // Fallback SKU: ưu tiên từ input, nếu không có thì lấy từ product object
-            $final_sku = !empty($sku) ? $sku : ($product_obj->local_product_sku ?? null);
+            $final_sku = !empty($sku) ? $sku : ($product_obj->global_product_sku ?? null);
 
             $wpdb->insert($item_table, [
                 'local_ledger_id' => $export_ledger_id,
@@ -448,7 +454,7 @@ class TGS_POS_Order_Handler
                 'local_ledger_item_type' => 2, // Type SALE (xuất)
                 'local_ledger_item_gift_type' => $is_gift ? 1 : 0,
                 'list_product_lots' => !empty($lot_ids) ? json_encode($lot_ids) : null,
-                'is_tracking' => intval($product_obj->local_product_is_tracking ?? 1),
+                'is_tracking' => intval($product_obj->global_product_is_tracking ?? 1),
                 'exp_date' => !empty($product['exp_date']) ? sanitize_text_field($product['exp_date']) : null,
                 'lot_code' => !empty($product['lot_code']) ? sanitize_text_field($product['lot_code']) : null,
                 'supplier_id' => !empty($product['supplier_id']) ? intval($product['supplier_id']) : null,
