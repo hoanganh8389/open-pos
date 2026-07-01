@@ -857,6 +857,28 @@ class TGS_POS_Ajax_Order
         return $labels[$method] ?? strtoupper($method);
     }
 
+    /**
+     * Extract payment snapshot from meta for display
+     * (from main branch - giống 100% code gốc)
+     */
+    private static function get_payment_snapshot_from_meta($meta, $fallback_method = 'cash')
+    {
+        $meta = is_array($meta) ? $meta : [];
+        $payment_method = sanitize_text_field($meta['payment_method'] ?? $fallback_method);
+        $payment_method_label = sanitize_text_field($meta['payment_method_label'] ?? self::get_payment_method_label($payment_method));
+        $payment_receipts = self::format_payment_receipts_for_response($meta['payment_receipts'] ?? []);
+        $pending_payment_receipts = self::format_payment_receipts_for_response($meta['pending_payment_receipts'] ?? []);
+
+        return [
+            'payment_method' => $payment_method,
+            'payment_method_label' => $payment_method_label,
+            'payment_receipts' => $payment_receipts,
+            'pending_payment_receipts' => $pending_payment_receipts,
+            'is_split_payment' => !empty($meta['is_split_payment']) ? 1 : ((count($payment_receipts) > 1 || $payment_method === 'split') ? 1 : 0),
+            'payment_sync_status' => sanitize_text_field($meta['payment_sync_status'] ?? (!empty($pending_payment_receipts) ? 'pending' : 'paid')),
+        ];
+    }
+
     private static function merge_order_meta($ledger_id, $meta_updates)
     {
         global $wpdb;
