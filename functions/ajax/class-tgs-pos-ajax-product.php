@@ -235,21 +235,8 @@ class TGS_POS_Ajax_Product
         }
 
         $maps = TGS_POS_Global_Products::category_product_maps();
-        if (TGS_POS_Global_Products::ensure_category_helper()) {
-            try {
-                $tree = TGS_Global_Category_Helper::build_category_tree(false);
-                wp_send_json_success(self::format_category_tree_for_pos(
-                    $tree,
-                    $maps['categories_with_products'],
-                    $maps['category_product_counts'],
-                    $maps['category_total_counts']
-                ));
-                return;
-            } catch (Exception $e) {
-                error_log('[TGS POS] global category helper failed: ' . $e->getMessage());
-            }
-        }
 
+        // Build category tree from global_product_category_path
         wp_send_json_success(self::build_category_tree_from_paths($maps['category_product_counts']));
     }
 
