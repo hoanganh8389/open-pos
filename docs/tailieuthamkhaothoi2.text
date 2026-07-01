@@ -1,0 +1,390 @@
+TÓM TẮT KIẾN TRÚC POS LOCAL-FIRST + HUB MULTISITE
+(Tham khảo từ tailieuthamkhaothoi.text)
+
+═══════════════════════════════════════════════════════════════════════
+1. TƯ DUY TỔNG QUAN
+═══════════════════════════════════════════════════════════════════════
+
+Server Multisite = POS Hub (API Hub, quản trị trung tâm)
+LocalWP tại cửa hàng = POS chính (bán hàng thực tế)
+
+→ Nhân viên BÁN HÀNG TẠI LOCAL, không bán trên server
+→ Server chỉ nhận dữ liệu đồng bộ, gom báo cáo, cấp cấu hình
+
+
+═══════════════════════════════════════════════════════════════════════
+2. 7 MỤC TIÊU THIẾT KẾ
+═══════════════════════════════════════════════════════════════════════
+
+1. POS chạy OFFLINE (mất mạng vẫn bán được)
+2. Dữ liệu ghi LOCAL TRƯỚC
+3. Chỉ sync DỮ LIỆU MỚI / THAY ĐỔI (không gửi hết DB)
+4. Server nhận EVENT/CHANGE LOG qua JSON API (không sync database thô)
+5. Mỗi cửa hàng = 1 blog_id riêng trên Multisite
+6. Local Plugin giao tiếp Hub QUA JSON API
+7. Hub gom báo cáo theo cửa hàng/chi nhánh/toàn hệ thống
+
+
+═══════════════════════════════════════════════════════════════════════
+3. CẤU TRÚC HỆ THỐNG
+═══════════════════════════════════════════════════════════════════════
+
+┌─────────────────────────────────────────────────────────────────┐
+│  POS HUB (Server Multisite)                                     │
+│  ├── blog_id 101: Cửa hàng A                                    │
+│  ├── blog_id 102: Cửa hàng B                                    │
+│  ├── blog_id 103: Cửa hàng C                                    │
+│  └── ...                                                        │
+│                                                                 │
+│  Plugin: POS Hub API Plugin                                     │
+│  - Nhận JSON từ Local                                           │
+│  - Trả config về Local                                          │
+│  - Quản lý token/license                                        │
+│  - Ghi log sync                                                 │
+│  - Kiểm tra idempotency (chống trùng)                           │
+└─────────────────────────────────────────────────────────────────┘
+                           ↕ JSON API (HTTPS)
+┌─────────────────────────────────────────────────────────────────┐
+│  LOCAL POS (LocalWP tại cửa hàng)                               │
+│  - Giao diện bán hàng chính                                     │
+│  - Ghi đơn hàng local                                           │
+│  - In bill local                                                │
+│  - Làm việc OFFLINE                                             │
+│  - Tạo event log khi có thay đổi                                │
+│  - Push event lên Hub khi CÓ MẠNG                               │
+│  - Pull config mới từ Hub về                                    │
+└─────────────────────────────────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════
+4. NGUYÊN TẮC DỮ LIỆU: LOCAL-FIRST
+═══════════════════════════════════════════════════════════════════════
+
+✓ ĐÚNG:
+Nhân viên bán hàng
+  → Ghi vào LOCAL DB
+  → Tạo event trong sync_outbox
+  → Nếu có mạng: push lên Hub
+  → Hub trả ACK
+  → Local đánh dấu đã sync
+
+✗ SAI:
+Nhân viên bán hàng
+  → Gọi API server
+  → Server tạo đơn
+  → Local chờ phản hồi
+(Cách này phụ thuộc mạng → mất mạng = ngừng bán)
+
+
+═══════════════════════════════════════════════════════════════════════
+5. CẤU TRÚC DATABASE LOCAL (Custom Tables)
+═══════════════════════════════════════════════════════════════════════
+
+wp_bizpos_orders                    ← Đơn hàng
+wp_bizpos_order_items               ← Chi tiết đơn
+wp_bizpos_customers                 ← Khách hàng
+wp_bizpos_products_snapshot         ← Sản phẩm snapshot
+wp_bizpos_inventory                 ← Tồn kho
+wp_bizpos_inventory_movements       ← Lịch sử nhập/xuất/điều chỉnh
+wp_bizpos_payments                  ← Thanh toán
+wp_bizpos_returns                   ← Trả hàng
+
+wp_bizpos_sync_outbox               ← Queue push lên Hub (★ QUAN TRỌNG)
+wp_bizpos_sync_inbox                ← Queue pull về từ Hub
+wp_bizpos_sync_state                ← Checkpoint sync
+wp_bizpos_id_map                    ← Map ID local ↔ Hub
+wp_bizpos_conflict_log              ← Log xung đột
+
+
+═══════════════════════════════════════════════════════════════════════
+6. CƠ CHẾ ĐỒNG BỘ
+═══════════════════════════════════════════════════════════════════════
+
+6.1. PUSH (Local → Hub)
+─────────────────────────────
+Trigger: Mỗi khi INSERT/UPDATE/DELETE bảng
+
+1. Local ghi wp_bizpos_sync_outbox (payload JSON):
+   {
+     "event_id": "evt_01J...",
+     "entity_type": "order",
+     "entity_id": "ord_local_123",
+     "operation": "created",
+     "store_id": "store_001",
+     "device_id": "pos_pc_001",
+     "occurred_at": "2026-06-27T10:15:00+07:00",
+     "payload": { ... },
+     "sync_status": "pending"
+   }
+
+2. Sync Worker kiểm tra mạng:
+   - Có mạng → POST /sync/push (batch events)
+   - Không mạng → Queue trong outbox
+
+3. Hub nhận → validate token → apply changes → trả ACK
+
+4. Local nhận ACK → cập nhật sync_status='synced', xóa outbox
+
+
+6.2. PULL (Hub → Local)
+─────────────────────────────
+Trigger: Mỗi 5 phút (WP Cron) hoặc click "Đồng bộ ngay"
+
+1. Local gọi: GET /sync/pull?last_pull_id=XXX
+
+2. Hub trả về thay đổi:
+   - Cập nhật sản phẩm
+   - Cập nhật bảng giá
+   - Cập nhật khuyến mại
+   - Cập nhật cấu hình
+
+3. Local ghi wp_bizpos_sync_inbox → apply từng record
+
+
+═══════════════════════════════════════════════════════════════════════
+7. XỬ LÝ XUNG ĐỘT (Conflict Resolution)
+═══════════════════════════════════════════════════════════════════════
+
+KHÔNG DÙNG QUY TẮC CHUNG "server thắng" hay "local thắng"
+Phải chia theo loại dữ liệu:
+
+┌─────────────────┬──────────────┬────────────────────────────────────┐
+│ Loại dữ liệu    │ Ưu tiên      │ Lý do                              │
+├─────────────────┼──────────────┼────────────────────────────────────┤
+│ Đơn hàng        │ LOCAL thắng  │ Có bill thực tế, thanh toán thực   │
+│ Khách hàng      │ MERGE        │ Merge theo SĐT/email/mã khách      │
+│ Sản phẩm        │ SERVER thắng │ Master data quản lý tập trung      │
+│ Giá bán         │ SERVER thắng │ Chuỗi quản lý tập trung            │
+│ Tồn kho         │ MOVEMENT     │ Sync theo lịch sử nhập/xuất, KHÔNG │
+│                 │              │ ghi đè số lượng trực tiếp          │
+└─────────────────┴──────────────┴────────────────────────────────────┘
+
+
+═══════════════════════════════════════════════════════════════════════
+8. BẢO MẬT (11 ĐIỂM BẮT BUỘC)
+═══════════════════════════════════════════════════════════════════════
+
+1. HTTPS bắt buộc
+2. Token riêng cho từng local/device
+3. Token gắn với: blog_id + store_id + device_id
+4. Signature cho payload quan trọng
+5. Idempotency key (chống duplicate)
+6. Rate limit endpoint
+7. Log toàn bộ request sync
+8. Cơ chế revoke device
+9. Cơ chế rotate token
+10. KHÔNG gửi password admin lên server
+11. KHÔNG để local dùng tài khoản admin multisite
+
+
+═══════════════════════════════════════════════════════════════════════
+9. API ENDPOINTS (Hub)
+═══════════════════════════════════════════════════════════════════════
+
+POST /wp-json/bizpos/v1/register-local    ← Kết nối lần đầu
+GET  /wp-json/bizpos/v1/config            ← Lấy cấu hình
+POST /wp-json/bizpos/v1/sync/push         ← Push events
+GET  /wp-json/bizpos/v1/sync/pull         ← Pull changes
+POST /wp-json/bizpos/v1/sync/ack          ← Xác nhận đã sync
+GET  /wp-json/bizpos/v1/health            ← Health check
+POST /wp-json/bizpos/v1/device/heartbeat  ← Ping định kỳ
+
+
+═══════════════════════════════════════════════════════════════════════
+10. LUỒNG KẾT NỐI BAN ĐẦU (Setup)
+═══════════════════════════════════════════════════════════════════════
+
+[Cửa hàng] Admin tạo blog_id trên Hub → sinh QR Code/Token
+     ↓
+[Cửa hàng] Cài LocalWP → cài POS Local Plugin
+     ↓
+[Local] Quét QR Code → gọi POST /register-local
+     ↓
+[Hub] Validate → trả về:
+     {
+       "blog_id": 205,
+       "client_token": "...",
+       "store_id": "store_001",
+       "api_base_url": "https://poshub.vn/wp-json/bizpos/v1"
+     }
+     ↓
+[Local] Lưu config → kích hoạt database schema
+     ↓
+[Local] Pull cấu hình ban đầu:
+     - Danh mục sản phẩm
+     - Bảng giá
+     - Khuyến mại
+     - Kho
+     - Cấu hình máy in
+     ↓
+[Local] Sẵn sàng bán hàng
+
+
+═══════════════════════════════════════════════════════════════════════
+11. IDEMPOTENCY (Tránh trùng dữ liệu)
+═══════════════════════════════════════════════════════════════════════
+
+Mỗi event PHẢI CÓ:
+- event_id          (unique)
+- entity_id         (ID bản ghi)
+- operation         (created/updated/deleted)
+- device_id         (máy nào tạo)
+- store_id          (cửa hàng nào)
+- occurred_at       (timestamp)
+- payload_hash      (MD5 của payload)
+
+→ Hub nhận event_id đã tồn tại → CHỈ TRẢ ACK, KHÔNG TẠO LẠI
+→ Quan trọng vì local có thể retry nhiều lần khi mạng yếu
+
+
+═══════════════════════════════════════════════════════════════════════
+12. SYNC WORKER (Không phụ thuộc WP-Cron)
+═══════════════════════════════════════════════════════════════════════
+
+MVP: Dùng WP-Cron + nút "Đồng bộ ngay"
+
+Production: Background service chạy mỗi 30-60 giây:
+1. Kiểm tra internet
+2. Lấy event pending từ sync_outbox
+3. Push batch lên Hub
+4. Nhận ACK
+5. Pull config/change mới
+6. Apply vào local
+7. Ghi log
+
+
+═══════════════════════════════════════════════════════════════════════
+13. LUỒNG BÁN HÀNG MỘT NGÀY TẠI CỬA HÀNG
+═══════════════════════════════════════════════════════════════════════
+
+Sáng: Mở ca
+  → Kiểm tra tồn đầu ca
+  → Sync pull cấu hình mới (nếu có mạng)
+
+Trong ngày: Bán hàng
+  → Quét/tìm sản phẩm
+  → Thêm vào giỏ
+  → Thanh toán
+  → In bill
+  → Ghi order local
+  → Ghi inventory movement
+  → Tạo event sync_outbox
+
+Mất mạng:
+  → POS VẪN BÁN BÌNH THƯỜNG
+  → Event nằm trong sync_outbox
+  → Giao diện hiện: "Chưa đồng bộ"
+
+Có mạng lại:
+  → Sync worker push event lên Hub
+  → Nhận ACK
+  → Cập nhật "Đã đồng bộ"
+
+Cuối ngày: Chốt ca
+  → Tổng hợp doanh thu
+  → Tổng hợp tiền mặt/chuyển khoản
+  → Tổng hợp tồn
+  → Push báo cáo cuối ngày lên Hub
+
+
+═══════════════════════════════════════════════════════════════════════
+14. MÔ HÌNH DỮ LIỆU TRÊN HUB (2 hướng)
+═══════════════════════════════════════════════════════════════════════
+
+Hướng A: Lưu theo blog table (wp_205_bizpos_orders)
+  ✓ Tách dữ liệu rõ ràng
+  ✓ Dễ backup từng client
+  ✓ Phù hợp Multisite
+  ✗ Báo cáo toàn hệ thống phải query nhiều bảng
+
+Hướng B: Lưu bảng global có blog_id (wp_bizpos_global_orders)
+  ✓ Dễ báo cáo toàn hệ thống
+  ✓ Dễ scale
+  ✗ Phải kiểm soát bảo mật tenant chặt chẽ
+
+ĐỀ XUẤT MVP: Dùng hướng lai
+  1. Dữ liệu vận hành → lưu theo blog_id
+  2. Dữ liệu báo cáo → mirror sang bảng global/reporting
+
+
+═══════════════════════════════════════════════════════════════════════
+15. NHỮNG ĐIỂM QUAN TRỌNG CẦN LƯU Ý
+═══════════════════════════════════════════════════════════════════════
+
+✓ ĐÚNG:
+  - Sync bằng event/change log (KHÔNG sync database thô)
+  - Local ghi trước, server nhận sau
+  - Mỗi event có idempotency key
+  - Tồn kho sync bằng movement (KHÔNG ghi đè số lượng)
+  - 1 cửa hàng = 1 local server, máy khác truy cập LAN (MVP)
+
+✗ SAI:
+  - Sync wp_posts/wp_postmeta trực tiếp
+  - Dùng blog_id làm khóa bảo mật (thiếu token/signature)
+  - Sync tồn kho bằng số lượng cuối cùng (dễ sai lệch)
+  - Nhiều máy local độc lập trong 1 cửa hàng (phức tạp conflict)
+
+⚠ CẦN CHÚ Ý:
+  - LocalWP chỉ phù hợp MVP
+  - Production cần đóng gói thành "BizPOS Local Runtime" ổn định hơn
+  - Cần auto backup local DB hằng ngày
+  - Cảnh báo nếu quá lâu không sync
+  - Cần cơ chế revoke/rotate token
+
+
+═══════════════════════════════════════════════════════════════════════
+16. ROADMAP TRIỂN KHAI MVP (5 Giai đoạn)
+═══════════════════════════════════════════════════════════════════════
+
+Phase 1: POS Local cơ bản
+  - Bán hàng, tạo đơn, tạo khách
+  - Tồn kho đơn giản
+  - In bill
+  - Lưu local
+
+Phase 2: POS Hub Multisite
+  - Tạo client/blog_id
+  - Tạo API key
+  - Endpoint config/push/pull
+  - Dashboard sync
+
+Phase 3: Đồng bộ event
+  - Local tạo sync_outbox
+  - Push order/customer/inventory movement
+  - Server ACK
+  - Retry + idempotency
+
+Phase 4: Báo cáo
+  - Báo cáo ngày/đơn hàng/tồn/khách hàng
+  - Báo cáo sync health
+
+Phase 5: Production hóa
+  - Đóng gói bộ cài local
+  - Auto-start service
+  - Auto backup
+  - Auto update
+  - Monitor lỗi sync
+
+
+═══════════════════════════════════════════════════════════════════════
+KẾT LUẬN
+═══════════════════════════════════════════════════════════════════════
+
+Kiến trúc này ĐÚNG với thực tế cửa hàng Việt Nam:
+  ✓ Mạng không ổn định
+  ✓ POS phải chạy local
+  ✓ Dữ liệu giữ lại ngay cả khi mất mạng
+  ✓ Server quản lý từng client qua blog_id
+  ✓ JSON API tách local và hub rõ ràng
+  ✓ Dễ mở rộng thành SaaS + local agent
+
+5 NGUYÊN TẮC BẮT BUỘC:
+  1. Sync bằng event, không sync database thô
+  2. Local ghi trước, server nhận sau
+  3. Mỗi event có idempotency key
+  4. Tồn kho sync bằng movement
+  5. LocalWP chỉ là MVP, cần production hóa thành Local Runtime
+
+════════════════════════════════════════════════════════════════════════
+HẾT TÓM TẮT
+════════════════════════════════════════════════════════════════════════

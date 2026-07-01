@@ -1,0 +1,36 @@
+bạn ơi, hệ thống của tôi hiện tại là multisite wordpress 650 cửa hàng, plugin chính hiện tại là tgs_shop_management,
+file class-tgs-database.php hiện tại đang tổng hợp toàn bộ database của hệ thống gồm các bảng dùng chung, các bảng dùng riêng. 
+mỗi khi kích hoạt plugin tgs_shop_management này lên là sẽ check bảng, cột mới, migration mới nếu có nó sẽ theo để tạo mới nếu chưa có. 
+Hiện tại đang bị phụ thuộc vào plugin tgs_shop_management này.  
+và có plugin tgs-transfer-management là plugin luân chuyển nội bộ.  
+plugin tgs_pos là plugin chính phục vụ cho mảng bán hàng pos ở cửa hàng. (cũng là plugin chính mà t sẽ nói đến ngay sau đây) 
+hiện tại các plugin đều đang bị phụ thuộc vào plugin tgs_shop_management kích hoạt trước. 
+
+Mà giờ thực tế  t sắp phải triển khai 650 cửa hàng độc lập, trước mắt là nói đến ở Chi nhánh Phú Thọ (chi nhánh tức là kho) sẽ quản lý 70 cửa hàng. 
+Thì t sẽ phải triển khai 70 cửa hàng độc lập. tức là bán hàng trên tgs_pos . Nhưng mà việc triển khai multisite trực tiếp trên server như thế rất nguy hiểm. 
+Nên cần phải làm cơ chế mỗi máy tính ở cửa hàng sẽ cài wordpress mới tinh, rồi quét QR từ trên web multisite thật đấy để làm key hay gì đấy kết nối sinh ra các bảng tương ứng (tất cả các bảng đang có với hệ thống tgs ) 
+nói chung là bán hàng độc lập được khi mất mạng, nó như là cài xampp lên ở máy tính. rồi đợi khoảng thời gian nào đấy (nó sẽ check mạng có thì nó sẽ đồng bộ lên web thật multisite cấp key cho nó, ý là thế)
+hoặc vào khoảng thời gian nào đấy, ở pos sẽ có mạng thì nó sẽ pull tất cả cái mới về, (nhưng mà ko lấy hết bảng, mà chỉ lấy cái nào mới, cái nào mới thay đổi, sửa, xóa, .... kiểu thế về)
+nói chung toàn bộ 2 chiều là ko lấy hết, mà chỉ lấy cái mới, cái có cập nhật. chính vì thế cần có bảng nhật ký đồng bộ để biết. 
+
+nói chung là ở tgs_pos ở cửa hàng sẽ cần một plugin đi trước chuyên cho việc cấu hình tạo bảng, đồng bộ xuống cửa hàng. 
+cả web thật multisite , và web local sẽ cài plugin chuyên này để cấp key tạo các bảng (bạn sẽ phải mang các bảng trên tgs-database.php mang xuống plugin đấy, để nó ko bị phụ thuộc vào pluin tgs_shop_management nữa. còn những gì dính dáng đến plugin tgs_shop_management sẽ điều chỉnh dần cho hết dính dáng nó là nhiệm vụ sau)
+
+tức là t cần cơ chế sao cho nó an toàn, độc lập, dễ dàng đồng bộ 2 chiều. (ở pos sẽ có full hết các bảng cần thiết, nó sẽ lấy đủ hết dữ liệu cần thiết) 
+(và hoàn toàn mình có thể có phần cấu hình bạn muốn đồng bộ các bảng global nào. còn local tức là các bảng riêng của website đó chắc chắn phải lấy hết) 
+việc cấu hình này giúp cho nó ko bị lấy các bảng ko cần thiết. 
+
+(còn cũng có những key hay user lưu ở bảng user wordpress cũng có liên quan) nói chung cũng có cơ chế đồng bộ các bảng kiểu đấy lên, thì đó là nhiệm vụ tiếp theo. (nói chung phức tạp thì để sau)
+nhưng mà khi bạn code thì chia các component function dễ dàng custom, và có nhật ký lưu log đồng bộ, để làm cơ chế đồng bộ thông minh. hoặc bất kì bảng nào thay đổi cũng cần lưu log đồng bộ (bảng của tgs thế giới sữa ý)
+
+nói chung là ở pos sau này máy tính ở cửa hàng cũng chỉ có khoảng 4gb,  với cả t sẽ cài hệ điều hành linus, rồi chạy docker , để ở cửa hàng khi tắt máy hay gì , cũng chỉ cần docker tự động restart lên là lại vào bán hàng được. (đấy là điều t muốn ).
+và hoàn toàn sau này có thể dễ dàng build hay cập nhật code gì nó cũng dễ dàng, chủ yếu ở cái plugin chuyên đồng bộ đấy. còn code tgs_pos cũng hoàn toàn đồng bộ qua docker cũng dễ dàng (code tgs_pos hiện tại nhưng sau hoàn toàn có thể phát triển theo ý muốn) 
+
+nói chung là cửa hàng sẽ cần độc lập. 
+
+Ngoài ra t có gửi bạn tài liệu nhanh ở file tailieuthamkhaothoi.text (bạn chỉ nên mang tính tham khảo thôi, còn code bạn làm sao để nó dễ dàng, gọn và dễ phát triển nhất nhé)
+
+oke bạn thấy oke rồi, thì đưa ra blank trước khi triển khai nhé, các bảng dự kiến ,.... ở 1 file md rồi t khảo sát qua rồi nói bạn triển khai theo thì mới triển khai nhé. và bạn cũng trong lúc làm nhớ hỏi ý kiến t cho chắc, vì nó là task làm sao để dễ đồng bộ sau này. 
+và code có thể đưa lên wordpress để ở đâu cũng có thể online cập nhật về. cũng đều là ý tưởng (song song với việc docker builde) nhé. nói chung là làm sao để oke nhất có thể nhé. 
+
+à t nghĩ bạn nên tóm tắt và thêm lại 1 file tailieuthamkhaothoi2.text để làm mới ngắn gọn ý của file tailieuthamkhaothoi.text đã. rồi mới quay lại đọc triển khai file kientruc_hubapi.text nhé. oke khảo sát và làm gọn lại ý đã. 
