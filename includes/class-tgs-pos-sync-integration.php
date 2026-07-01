@@ -174,5 +174,5 @@ class TGS_POS_Sync_Integration
     }
 }
 
-// Initialize
-TGS_POS_Sync_Integration::init();
+// Initialize - DEPRECATED: Listener đã chuyển sang tgs-pos-sync plugin
+// TGS_POS_Sync_Integration::init();
