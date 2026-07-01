@@ -235,16 +235,36 @@ class TGS_POS_Order_Handler
             $promo_note = ' | KM: ' . implode(', ', array_filter($promo_names));
         }
 
+        // Lấy thông tin khách hàng để tạo person_meta
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $customer = $wpdb->get_row($wpdb->prepare(
+            "SELECT * FROM {$person_table} WHERE local_ledger_person_id = %d LIMIT 1",
+            $customer_id
+        ));
+
+        // Tạo person_meta giống API cũ
+        $person_meta = json_encode([
+            'source' => $source_type,
+            'source_id' => '', // sẽ cập nhật sau nếu có receipt_no
+            'name' => $customer->local_ledger_person_name ?? 'Khách lẻ',
+            'phone' => $customer->local_ledger_person_phone ?? '',
+            'address' => $customer->local_ledger_person_address ?? '',
+            'email' => $customer->local_ledger_person_email ?? '',
+            'extra' => [],
+        ], JSON_UNESCAPED_UNICODE);
+
         $wpdb->insert($ledger_table, [
             'local_ledger_code' => $sale_code,
             'local_ledger_title' => 'Phiếu bán hàng ' . $sale_code . $promo_note,
-            'local_ledger_type' => 1, // TGS_LEDGER_TYPE_SALE_ORDER
+            'local_ledger_type' => 10, // TGS_LEDGER_TYPE_SALE_ORDER = 10
             'local_ledger_note' => 'Đơn POS ' . $sale_code,
             'local_ledger_discount' => $discount,
             'local_ledger_total_amount' => $total,
             'local_ledger_person_id' => $customer_id,
             'local_ledger_source' => $source_type,
-            'local_ledger_software_source' => json_encode(['source' => 'pos', 'version' => '1.0']), // JSON format
+            'local_ledger_source_id' => null, // Sẽ cập nhật sau nếu có receipt_no
+            'local_ledger_person_meta' => $person_meta,
+            'local_ledger_software_source' => json_encode(['pos']), // JSON array format
             'local_ledger_status' => 0, // pending
             'user_id' => $employee_id,
             'is_deleted' => 0,
@@ -272,7 +292,7 @@ class TGS_POS_Order_Handler
             $wpdb->insert($ledger_table, [
                 'local_ledger_code' => $receipt_code,
                 'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu tiền từ ' . $sale_code . ')',
-                'local_ledger_type' => 3, // TGS_LEDGER_TYPE_RECEIPT
+                'local_ledger_type' => 7, // TGS_LEDGER_TYPE_RECEIPT = 7
                 'local_ledger_note' => 'Phiếu thu mặc định',
                 'local_ledger_total_amount' => 0,
                 'local_ledger_person_id' => $customer_id,
@@ -299,7 +319,7 @@ class TGS_POS_Order_Handler
                 $wpdb->insert($ledger_table, [
                     'local_ledger_code' => $receipt_code,
                     'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu tiền từ ' . $sale_code . ')',
-                    'local_ledger_type' => 3,
+                    'local_ledger_type' => 7, // TGS_LEDGER_TYPE_RECEIPT = 7
                     'local_ledger_note' => $receipt_note,
                     'local_ledger_total_amount' => $receipt_amount,
                     'local_ledger_person_id' => $customer_id,
@@ -383,23 +403,45 @@ class TGS_POS_Order_Handler
             }
 
             // Xử lý discount cho gift
-            $discount_type = 'percent';
-            $discount_value = 0;
-            $discount_amount = 0;
+            $discount_type = sanitize_text_field($product['discount_type'] ?? 'percent');
+            $discount_value = floatval($product['discount_value'] ?? 0);
+            $discount_amount = floatval($product['discount_amount'] ?? 0);
 
             if ($is_gift) {
                 $discount_type = 'percent';
                 $discount_value = 100;
                 $discount_amount = $price * $quantity;
+            } elseif ($discount_value > 0 && $discount_amount <= 0) {
+                // Tính discount_amount nếu chưa có
+                if ($discount_type === 'percent') {
+                    $discount_amount = ($price * $quantity * $discount_value) / 100;
+                } else {
+                    $discount_amount = $discount_value * $quantity;
+                }
             }
 
             // Tính giá sau discount
             $subtotal_no_vat = $price * $quantity;
-            $price_after_discount = $subtotal_no_vat - $discount_amount;
+            $amount_after_discount = max(0, $subtotal_no_vat - $discount_amount);
+
+            // Tính đơn giá 1 sp sau khuyến mãi (cho hóa đơn thuế)
+            $price_after_discount = $price;
+            if ($discount_value > 0) {
+                if ($discount_type === 'percent') {
+                    $price_after_discount = max(0.0, $price * (1 - $discount_value / 100));
+                } else {
+                    $price_after_discount = max(0.0, $price - $discount_value);
+                }
+            }
 
             // Xử lý tax (mặc định 0 cho POS đơn giản)
             $tax_percent = floatval($product['tax_percent'] ?? 0);
-            $tax_amount = ($price_after_discount * $tax_percent) / 100;
+            $tax_amount = ($amount_after_discount * $tax_percent) / 100;
+
+            // Các trường tax/discount bổ sung (cho HTSoft sync)
+            $discount_after_tax = isset($product['discount_after_tax']) ? floatval($product['discount_after_tax']) : null;
+            $discount_amount_after_tax = isset($product['discount_amount_after_tax']) ? floatval($product['discount_amount_after_tax']) : null;
+            $tax_amount_before_discount = isset($product['tax_amount_before_discount']) ? floatval($product['tax_amount_before_discount']) : null;
 
             // Xử lý lots
             $lot_ids = [];
@@ -448,8 +490,12 @@ class TGS_POS_Order_Handler
                 'local_ledger_item_discount_type' => $discount_type,
                 'local_ledger_item_discount' => $discount_value,
                 'local_ledger_item_discount_amount' => $discount_amount,
+                'local_ledger_item_discount_after_tax' => $discount_after_tax,
+                'local_ledger_item_discount_amount_after_tax' => $discount_amount_after_tax,
                 'local_ledger_item_tax_percent' => $tax_percent > 0 ? $tax_percent : null,
                 'local_ledger_item_tax_amount' => $tax_amount > 0 ? $tax_amount : null,
+                'local_ledger_item_tax_amount_before_discount' => $tax_amount_before_discount,
+                'local_ledger_item_is_under24_promo_danger' => intval($product['is_under24_promo_danger'] ?? 0),
                 'local_ledger_item_note' => sanitize_textarea_field($product['note'] ?? ''),
                 'local_ledger_item_meta' => json_encode($item_meta, JSON_UNESCAPED_UNICODE),
                 'local_ledger_item_type' => 2, // Type SALE (xuất)
