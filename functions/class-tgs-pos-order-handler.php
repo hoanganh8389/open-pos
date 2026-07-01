@@ -386,7 +386,6 @@ class TGS_POS_Order_Handler
                 'local_ledger_id' => $export_ledger_id,
                 'local_product_name_id' => $product_id,
                 'local_product_sku' => $sku,
-                'local_product_unit' => $unit,
                 'quantity' => $quantity,
                 'local_ledger_item_price' => $price,
                 'local_ledger_item_discount_type' => $discount_type,
