@@ -435,14 +435,30 @@ if (class_exists('TGS_POS_Event_Logger')) {
 
 **Events push fail:**
 ```php
-// Check config
-$hub_url = TGS_POS_Config::get_hub_url();
-$token = TGS_POS_Config::get_client_token();
+// Check config (lưu trong wp_options)
+$hub_url = get_option('tgs_pos_hub_url');
+$token = get_option('tgs_pos_client_token');
+$blog_id = get_option('tgs_pos_blog_id');
+$is_registered = get_option('tgs_pos_is_registered');
 
 echo "Hub URL: {$hub_url}\n";
 echo "Token: {$token}\n";
+echo "Blog ID: {$blog_id}\n";
+echo "Registered: {$is_registered}\n";
 
-// Nếu null → Chưa quét QR Code
+// Nếu empty → Chưa quét QR Code
+```
+
+**Config keys trong wp_options:**
+```
+tgs_pos_hub_url                    → Hub URL
+tgs_pos_client_token               → Client token
+tgs_pos_blog_id                    → Blog ID trên Hub
+tgs_pos_store_id                   → Store ID
+tgs_pos_store_name                 → Tên cửa hàng
+tgs_pos_is_registered              → Đã đăng ký (1/0)
+tgs_pos_last_pull_global_data_at   → Watermark pull cuối
+tgs_pos_last_push_at               → Timestamp push cuối
 ```
 
 ---
