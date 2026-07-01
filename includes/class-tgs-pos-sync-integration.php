@@ -28,44 +28,59 @@ class TGS_POS_Sync_Integration
      * Log order creation event
      *
      * @param int $ledger_id Sale ledger ID (SALE_ORDER type 10)
-     * @param array $order_data Order data summary (có export_ledger_id)
+     * @param array $order_data Order data summary (có export_ledger_id, receipt_ids)
      * @param array $items Order items (products_data)
      * @param array $metas Order meta data
      */
     public static function log_order_create($ledger_id, $order_data, $items, $metas)
     {
         if (!class_exists('TGS_POS_Event_Logger')) {
-            return; // Plugin chưa active
+            return;
         }
 
         global $wpdb;
-
-        // Query bản ghi LEDGER đầy đủ 100% từ database (SALE_ORDER - type 10)
         $ledger_table = $wpdb->prefix . 'local_ledger';
-        $ledger_full = $wpdb->get_row($wpdb->prepare(
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        // Extract IDs from hook params
+        $export_ledger_id = $order_data['export_ledger_id'] ?? 0;
+        $receipt_ids = $order_data['receipt_ids'] ?? array();
+
+        // 1. Query SALE_ORDER ledger (type 10)
+        $sale_ledger = $wpdb->get_row($wpdb->prepare(
             "SELECT * FROM {$ledger_table} WHERE local_ledger_id = %d LIMIT 1",
             $ledger_id
         ), ARRAY_A);
 
-        if (!$ledger_full) {
-            return; // Không tìm thấy ledger
+        if (!$sale_ledger) {
+            return;
         }
 
-        // Query tất cả ITEMS đầy đủ 100% từ phiếu XUẤT KHO (SALE - type 2)
-        // Phiếu xuất có parent_id = sale_order_id
-        $item_table = $wpdb->prefix . 'local_ledger_item';
-        $export_ledger = $wpdb->get_row($wpdb->prepare(
-            "SELECT local_ledger_id FROM {$ledger_table}
-             WHERE local_ledger_parent_id = %d
-               AND local_ledger_type = 2
-               AND (is_deleted = 0 OR is_deleted IS NULL)
-             LIMIT 1",
-            $ledger_id
-        ), ARRAY_A);
+        // 2. Query EXPORT ledger (type 2) using export_ledger_id from hook
+        $export_ledger = null;
+        if ($export_ledger_id) {
+            $export_ledger = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM {$ledger_table} WHERE local_ledger_id = %d",
+                $export_ledger_id
+            ), ARRAY_A);
+        }
 
-        $items_full = [];
+        // 3. Query RECEIPT ledgers using receipt_ids from hook
+        $receipt_ledgers = array();
+        if (!empty($receipt_ids) && is_array($receipt_ids)) {
+            $placeholders = implode(',', array_fill(0, count($receipt_ids), '%d'));
+            $query = $wpdb->prepare(
+                "SELECT * FROM {$ledger_table} WHERE local_ledger_id IN ({$placeholders})",
+                ...$receipt_ids
+            );
+            $receipt_ledgers = $wpdb->get_results($query, ARRAY_A);
+        }
+
+        // 4. Query items from EXPORT ledger
+        $export_items = array();
         if ($export_ledger) {
-            $items_full = $wpdb->get_results($wpdb->prepare(
+            $export_items = $wpdb->get_results($wpdb->prepare(
                 "SELECT * FROM {$item_table}
                  WHERE local_ledger_id = %d
                    AND (is_deleted = 0 OR is_deleted IS NULL)",
@@ -73,24 +88,45 @@ class TGS_POS_Sync_Integration
             ), ARRAY_A);
         }
 
-        // Query META đầy đủ từ bảng meta (1-1 relationship via local_ledger_meta_id)
-        $metas_full = array();
-        if (!empty($ledger_full['local_ledger_meta_id'])) {
-            $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        // 5. Query meta for SALE_ORDER
+        $sale_meta = array();
+        if (!empty($sale_ledger['local_ledger_meta_id'])) {
             $meta_value = $wpdb->get_var($wpdb->prepare(
                 "SELECT local_ledger_meta_value FROM {$meta_table}
                  WHERE local_ledger_meta_id = %d
                    AND (is_deleted = 0 OR is_deleted IS NULL)",
-                $ledger_full['local_ledger_meta_id']
+                $sale_ledger['local_ledger_meta_id']
             ));
-
             if ($meta_value) {
-                $metas_full = json_decode($meta_value, true) ?: array();
+                $sale_meta = json_decode($meta_value, true) ?: array();
             }
         }
 
-        // Log với dữ liệu đầy đủ 100%
-        TGS_POS_Event_Logger::log_order_transaction($ledger_full, $items_full, $metas_full);
+        // 6. Query meta for each RECEIPT
+        foreach ($receipt_ledgers as &$receipt) {
+            if (!empty($receipt['local_ledger_meta_id'])) {
+                $meta_value = $wpdb->get_var($wpdb->prepare(
+                    "SELECT local_ledger_meta_value FROM {$meta_table}
+                     WHERE local_ledger_meta_id = %d
+                       AND (is_deleted = 0 OR is_deleted IS NULL)",
+                    $receipt['local_ledger_meta_id']
+                ));
+                if ($meta_value) {
+                    $receipt['meta'] = json_decode($meta_value, true) ?: array();
+                }
+            }
+        }
+
+        // Log all 3 ledgers as 1 transaction
+        $full_payload = array(
+            'sale_ledger' => $sale_ledger,
+            'sale_meta' => $sale_meta,
+            'export_ledger' => $export_ledger,
+            'export_items' => $export_items,
+            'receipt_ledgers' => $receipt_ledgers,
+        );
+
+        TGS_POS_Event_Logger::log_order_transaction($full_payload);
     }
 
     /**
