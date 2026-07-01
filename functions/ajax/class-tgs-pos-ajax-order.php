@@ -459,19 +459,6 @@ class TGS_POS_Ajax_Order
     /**
      * Get payment method label
      */
-    private static function get_payment_method_label($method)
-    {
-        $labels = [
-            'cash' => 'Tiền mặt',
-            'bank_transfer' => 'Chuyển khoản',
-            'momo' => 'MoMo',
-            'vnpay' => 'VNPay',
-            'zalopay' => 'ZaloPay',
-            'ttck_vnpay' => 'VNPay (TTCK)',
-            'ttck_momo' => 'MoMo (TTCK)',
-            'ttck_zalopay' => 'ZaloPay (TTCK)',
-        ];
-        return $labels[$method] ?? ucfirst(str_replace('_', ' ', $method));
     }
 
     /**
