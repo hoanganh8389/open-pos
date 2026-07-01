@@ -248,6 +248,7 @@ class TGS_POS_Order_Handler
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
 
         $promo_note = '';
         if (!empty($applied_promotions)) {
@@ -275,6 +276,22 @@ class TGS_POS_Order_Handler
             'extra' => [],
         ], JSON_UNESCAPED_UNICODE);
 
+        // Tạo SALE meta (theo chuẩn API cũ)
+        $sale_meta_data = [
+            'is_closed' => true,
+            'closed_reason' => 'Đơn POS đã hoàn thành',
+            'closed_at' => $now,
+            'created_via' => 'pos'
+        ];
+
+        $wpdb->insert($meta_table, [
+            'local_ledger_meta_value' => json_encode($sale_meta_data, JSON_UNESCAPED_UNICODE),
+            'user_id' => $employee_id,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $sale_meta_id = $wpdb->insert_id;
+
         $wpdb->insert($ledger_table, [
             'local_ledger_code' => $sale_code,
             'local_ledger_title' => 'Phiếu bán hàng ' . $sale_code . $promo_note,
@@ -287,6 +304,7 @@ class TGS_POS_Order_Handler
             'local_ledger_source_id' => null, // Sẽ cập nhật sau nếu có receipt_no
             'local_ledger_person_meta' => $person_meta,
             'local_ledger_software_source' => json_encode(['pos']), // JSON array format
+            'local_ledger_meta_id' => $sale_meta_id,
             'local_ledger_status' => 0, // pending
             'user_id' => $employee_id,
             'is_deleted' => 0,
@@ -304,6 +322,7 @@ class TGS_POS_Order_Handler
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
         $receipt_ids = [];
 
         $initial_receipts = $payment_plan['initial_receipts'] ?? [];
@@ -311,6 +330,22 @@ class TGS_POS_Order_Handler
         if (empty($initial_receipts)) {
             // Tạo phiếu thu mặc định
             $receipt_code = self::generate_ticket_code('PT');
+            $receipt_method = 'cash';
+
+            // Tạo RECEIPT meta (theo chuẩn API cũ)
+            $receipt_meta_data = [
+                'receipt_method' => $receipt_method,
+                'sale_code' => $sale_code
+            ];
+
+            $wpdb->insert($meta_table, [
+                'local_ledger_meta_value' => json_encode($receipt_meta_data, JSON_UNESCAPED_UNICODE),
+                'user_id' => $employee_id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+            $receipt_meta_id = $wpdb->insert_id;
+
             $wpdb->insert($ledger_table, [
                 'local_ledger_code' => $receipt_code,
                 'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu tiền từ ' . $sale_code . ')',
@@ -319,6 +354,7 @@ class TGS_POS_Order_Handler
                 'local_ledger_total_amount' => 0,
                 'local_ledger_person_id' => $customer_id,
                 'local_ledger_parent_id' => $sale_ledger_id,
+                'local_ledger_meta_id' => $receipt_meta_id,
                 'local_ledger_status' => 0,
                 'user_id' => $employee_id,
                 'is_deleted' => 0,
@@ -337,6 +373,20 @@ class TGS_POS_Order_Handler
                     continue;
                 }
 
+                // Tạo RECEIPT meta (theo chuẩn API cũ)
+                $receipt_meta_data = [
+                    'receipt_method' => $receipt_method,
+                    'sale_code' => $sale_code
+                ];
+
+                $wpdb->insert($meta_table, [
+                    'local_ledger_meta_value' => json_encode($receipt_meta_data, JSON_UNESCAPED_UNICODE),
+                    'user_id' => $employee_id,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+                $receipt_meta_id = $wpdb->insert_id;
+
                 $receipt_code = self::generate_ticket_code('PT');
                 $wpdb->insert($ledger_table, [
                     'local_ledger_code' => $receipt_code,
@@ -346,6 +396,7 @@ class TGS_POS_Order_Handler
                     'local_ledger_total_amount' => $receipt_amount,
                     'local_ledger_person_id' => $customer_id,
                     'local_ledger_parent_id' => $sale_ledger_id,
+                    'local_ledger_meta_id' => $receipt_meta_id,
                     'local_ledger_status' => 0,
                     'user_id' => $employee_id,
                     'is_deleted' => 0,
