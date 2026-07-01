@@ -73,19 +73,20 @@ class TGS_POS_Sync_Integration
             ), ARRAY_A);
         }
 
-        // Query META đầy đủ từ bảng meta (key-value pairs)
+        // Query META đầy đủ từ bảng meta (1-1 relationship via local_ledger_meta_id)
         $metas_full = array();
-        $meta_table = $wpdb->prefix . 'local_ledger_meta';
-        $meta_rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT * FROM {$meta_table}
-             WHERE local_ledger_id = %d
-               AND (is_deleted = 0 OR is_deleted IS NULL)",
-            $ledger_id
-        ), ARRAY_A);
+        if (!empty($ledger_full['local_ledger_meta_id'])) {
+            $meta_table = $wpdb->prefix . 'local_ledger_meta';
+            $meta_value = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_meta_value FROM {$meta_table}
+                 WHERE local_ledger_meta_id = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)",
+                $ledger_full['local_ledger_meta_id']
+            ));
 
-        // Convert to associative array for easier handling
-        foreach ($meta_rows as $meta) {
-            $metas_full[$meta['meta_key']] = $meta['meta_value'];
+            if ($meta_value) {
+                $metas_full = json_decode($meta_value, true) ?: array();
+            }
         }
 
         // Log với dữ liệu đầy đủ 100%
