@@ -321,20 +321,12 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
     <div id="tgs-sections" style="display: none;" class="space-y-4">
         <div class="pos-unified-block pos-page-card">
-            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <label class="pos-filter-label">
                     <span class="pos-filter-label-text">Bộ lọc HSD</span>
                     <select id="tgs-hsd-filter" class="pos-filter-input">
                         <option value="all" selected>Tất cả</option>
                         <option value="has_hsd">Có HSD</option>
-                    </select>
-                </label>
-                <label class="pos-filter-label">
-                    <span class="pos-filter-label-text">Tình trạng theo dõi</span>
-                    <select id="tgs-tracking-filter" class="pos-filter-input">
-                        <option value="all" selected>Tất cả</option>
-                        <option value="tracking">Có theo dõi</option>
-                        <option value="non_tracking">Không theo dõi</option>
                     </select>
                 </label>
                 <button type="button" id="tgs-refresh-btn" class="pos-btn pos-btn-primary">
@@ -729,7 +721,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         function loadDateMonitor() {
             var days = 0;
             var hsdFilter = $('#tgs-hsd-filter').val();
-            var trackingFilter = $('#tgs-tracking-filter').val();
 
             $('#tgs-loading').show();
             $('#tgs-empty').hide().html('<p class="text-base font-medium text-slate-600 mb-2">Không có sản phẩm phù hợp bộ lọc đang chọn.</p><p class="text-sm mb-0">Thử chuyển bộ lọc hoặc làm mới lại dữ liệu.</p>');
@@ -744,7 +735,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                     action: 'tgs_pos_get_expiring_products',
                     days: days,
                     hsd_filter: hsdFilter,
-                    tracking_filter: trackingFilter,
                     nonce: nonce
                 },
                 success: function(response) {
@@ -758,22 +748,14 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
                     var data = response.data;
                     var summary = data.summary || {};
-                    var nonTracking = Array.isArray(data.non_tracking_products) ? data.non_tracking_products : [];
-                    var tracking = Array.isArray(data.tracking_products) ? data.tracking_products : [];
-                    var products = Array.isArray(data.products) ? data.products : nonTracking.concat(tracking);
+                    var products = Array.isArray(data.products) ? data.products : [];
                     var hsdLabel = (data.hsd_filter || hsdFilter) === 'has_hsd' ? 'Có HSD' : 'Tất cả HSD';
-                    var trackingLabel = 'Có theo dõi + Không theo dõi';
-                    if ((data.tracking_filter || trackingFilter) === 'tracking') {
-                        trackingLabel = 'Có theo dõi';
-                    } else if ((data.tracking_filter || trackingFilter) === 'non_tracking') {
-                        trackingLabel = 'Không theo dõi';
-                    }
 
                     unifiedProducts = products.sort(function(left, right) {
                         return String(left.product_name || '').localeCompare(String(right.product_name || ''));
                     });
 
-                    $('#tgs-total-count').text(formatNumber(summary.total_products || 0) + ' SKU | ' + hsdLabel + ' | ' + trackingLabel);
+                    $('#tgs-total-count').text(formatNumber(summary.total_products || 0) + ' SKU | ' + hsdLabel);
                     setLastUpdated();
 
                     if (!unifiedProducts.length) {
@@ -794,7 +776,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         loadDateMonitor();
 
-        $('#tgs-hsd-filter, #tgs-tracking-filter').on('change', loadDateMonitor);
+        $('#tgs-hsd-filter').on('change', loadDateMonitor);
         $('#tgs-refresh-btn').on('click', loadDateMonitor);
         $('#tgs-reset-filters').on('click', resetFilterState);
         $('#tgs-filter-product, #tgs-filter-sku, #tgs-filter-barcode, #tgs-filter-tracking, #tgs-filter-price, #tgs-filter-quantity, #tgs-filter-expiry').on('input', function() {
