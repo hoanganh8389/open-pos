@@ -457,6 +457,27 @@ class TGS_POS_Ajax_Order
     }
 
     /**
+     * Generate sale code (HD{blog_id}_{random})
+     */
+    private static function generate_sale_code()
+    {
+        if (function_exists('tgs_shop_generate_sale_invoice_code')) {
+            return tgs_shop_generate_sale_invoice_code();
+        }
+
+        $blog_id = get_current_blog_id();
+        $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $suffix = '';
+        $max = strlen($chars) - 1;
+
+        for ($i = 0; $i < 5; $i++) {
+            $suffix .= $chars[random_int(0, $max)];
+        }
+
+        return 'HD' . $blog_id . '_' . $suffix;
+    }
+
+    /**
      * Get product stock for POS order
      */
     private static function get_product_stock_for_pos_order($product_id)
