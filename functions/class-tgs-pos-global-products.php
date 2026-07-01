@@ -515,6 +515,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             if ($args['tracking_filter'] === 'tracking') {
                 $where[] = 'p.global_product_is_tracking = 1';
+            } elseif ($args['tracking_filter'] === 'no-tracking') {
+                $where[] = 'p.global_product_is_tracking = 0';
             }
 
             $where_sql = implode(' AND ', $where);
