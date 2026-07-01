@@ -1785,11 +1785,16 @@ class TGS_POS_Ajax_Order
 
     private static function resolve_global_product_for_ledger_item(array $row)
     {
-        if (!class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::ensure_source()) {
+        if (!class_exists('TGS_POS_Global_Products')) {
+            return null;
+        }
+
+        if (!TGS_POS_Global_Products::ensure_source()) {
             return null;
         }
 
         $sku = trim((string) ($row['local_product_sku'] ?? $row['product_sku'] ?? $row['sku'] ?? ''));
+
         if ($sku !== '') {
             $product = TGS_POS_Global_Products::get_product($sku, 'sku', get_current_blog_id());
             if ($product) {
@@ -1821,7 +1826,7 @@ class TGS_POS_Ajax_Order
 
         $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
         $rows = $wpdb->get_results($wpdb->prepare(
