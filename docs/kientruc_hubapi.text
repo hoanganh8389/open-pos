@@ -28,9 +28,4 @@ và hoàn toàn sau này có thể dễ dàng build hay cập nhật code gì n�
 
 nói chung là cửa hàng sẽ cần độc lập. 
 
-Ngoài ra t có gửi bạn tài liệu nhanh ở file tailieuthamkhaothoi.text (bạn chỉ nên mang tính tham khảo thôi, còn code bạn làm sao để nó dễ dàng, gọn và dễ phát triển nhất nhé)
-
-oke bạn thấy oke rồi, thì đưa ra blank trước khi triển khai nhé, các bảng dự kiến ,.... ở 1 file md rồi t khảo sát qua rồi nói bạn triển khai theo thì mới triển khai nhé. và bạn cũng trong lúc làm nhớ hỏi ý kiến t cho chắc, vì nó là task làm sao để dễ đồng bộ sau này. 
-và code có thể đưa lên wordpress để ở đâu cũng có thể online cập nhật về. cũng đều là ý tưởng (song song với việc docker builde) nhé. nói chung là làm sao để oke nhất có thể nhé. 
-
-à t nghĩ bạn nên tóm tắt và thêm lại 1 file tailieuthamkhaothoi2.text để làm mới ngắn gọn ý của file tailieuthamkhaothoi.text đã. rồi mới quay lại đọc triển khai file kientruc_hubapi.text nhé. oke khảo sát và làm gọn lại ý đã. 
+Ngoài ra t có gửi bạn tài liệu nhanh ở file tailieuthamkhaothoi2.text để tham khảo
