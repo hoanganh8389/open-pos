@@ -600,8 +600,9 @@ class TGS_POS_Ajax_Product
     private static function query_products_ordered_by_stock($category_path, $tracking_filter, $page, $per_page, $blog_id)
     {
         global $wpdb;
-        
-        $global_table = $wpdb->base_prefix . 'global_product_name';
+
+        // Force wp_ prefix for global tables (shared across all blogs)
+        $global_table = 'wp_global_product_name';
         $prefix = $wpdb->get_blog_prefix($blog_id);
         $item_table = $prefix . 'local_ledger_item';
         $ledger_table = $prefix . 'local_ledger';
@@ -684,7 +685,8 @@ class TGS_POS_Ajax_Product
     {
         global $wpdb;
 
-        $global_table = $wpdb->base_prefix . 'global_product_name';
+        // Force wp_ prefix for global tables (shared across all blogs)
+        $global_table = 'wp_global_product_name';
         $prefix = $wpdb->get_blog_prefix($blog_id);
         $item_table = $prefix . 'local_ledger_item';
         $ledger_table = $prefix . 'local_ledger';

@@ -20,6 +20,13 @@ if (!class_exists('TGS_POS_Global_Products')) {
     }
 }
 
+if (!class_exists('TGS_POS_Order_Handler')) {
+    $order_handler_file = dirname(__DIR__) . '/class-tgs-pos-order-handler.php';
+    if (file_exists($order_handler_file)) {
+        require_once $order_handler_file;
+    }
+}
+
 class TGS_POS_Ajax_Order
 {
     private static function normalize_money_amount($amount)
@@ -78,30 +85,6 @@ class TGS_POS_Ajax_Order
         add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
     }
 
-    private static function ensure_tgs_internal_sale_hook()
-    {
-        if (has_action('tgs_shop_create_sale_from_pos')) {
-            return;
-        }
-
-        $tgs_api_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-sales.php';
-        if (file_exists($tgs_api_file)) {
-            require_once $tgs_api_file;
-        }
-
-        if (!class_exists('TGS_API_Sales')) {
-            return;
-        }
-
-        if (method_exists('TGS_API_Sales', 'ensure_internal_hook')) {
-            TGS_API_Sales::ensure_internal_hook();
-            return;
-        }
-
-        if (method_exists('TGS_API_Sales', 'handle_internal_sale')) {
-            add_action('tgs_shop_create_sale_from_pos', ['TGS_API_Sales', 'handle_internal_sale'], 10, 2);
-        }
-    }
 
     /**
      * Lưu đơn hàng từ POS
@@ -187,12 +170,6 @@ class TGS_POS_Ajax_Order
             }
         }
 
-        // Đảm bảo hook TGS đã sẵn sàng (trường hợp load thứ tự plugin khác)
-        self::ensure_tgs_internal_sale_hook();
-
-        if (!has_action('tgs_shop_create_sale_from_pos')) {
-            wp_send_json_error(['message' => 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)']);
-        }
 
         // STEP 1: Create WooCommerce order if using WC gateway
         $is_woo_gateway = !empty($payment_plan['online_gateway_id']);
@@ -295,73 +272,12 @@ class TGS_POS_Ajax_Order
      */
     private static function commit_pos_sale(array $args)
     {
-        global $wpdb;
-
         $sale_code = (string) ($args['sale_code'] ?? '');
-        $receipt_no = (string) ($args['receipt_no'] ?? '');
-        $customer_id = $args['customer_id'] ?? 0;
-        $customer_name = (string) ($args['customer_name'] ?? '');
-        $customer_phone = (string) ($args['customer_phone'] ?? '');
-        $customer_email = (string) ($args['customer_email'] ?? '');
-        $customer_address = (string) ($args['customer_address'] ?? '');
-        $tgs_person_id = intval($args['tgs_person_id'] ?? 0);
-        $items = is_array($args['items'] ?? null) ? $args['items'] : [];
         $products_data = is_array($args['products_data'] ?? null) ? $args['products_data'] : [];
-        $total = floatval($args['total'] ?? 0);
-        $discount = floatval($args['discount'] ?? 0);
-        $discount_type = (string) ($args['discount_type'] ?? 'amount');
-        $applied_promotions = is_array($args['applied_promotions'] ?? null) ? $args['applied_promotions'] : [];
         $gift_products = is_array($args['gift_products'] ?? null) ? $args['gift_products'] : [];
         $gift_product_lots = is_array($args['gift_product_lots'] ?? null) ? $args['gift_product_lots'] : [];
-        $points_used = intval($args['points_used'] ?? 0);
-        $selected_rewards = is_array($args['selected_rewards'] ?? null) ? $args['selected_rewards'] : [];
-        $payment_plan = is_array($args['payment_plan'] ?? null) ? $args['payment_plan'] : [];
-        $wc_order_id = intval($args['wc_order_id'] ?? 0);
-        $manual_confirmed = !empty($args['manual_confirmed']);
 
-        // Đối với cổng QR ngân hàng (WC online gateway): commit_pos_sale() chỉ được gọi
-        // SAU khi xác nhận thanh toán (auto từ ngân hàng hoặc nhân viên xác nhận thủ công).
-        // Lúc này phải coi pending_payment_receipts là phiếu thu thực sự để TGS tạo phiếu thu ngay.
-        $is_post_payment_commit = $wc_order_id > 0
-            && empty($payment_plan['initial_receipts'])
-            && !empty($payment_plan['pending_payment_receipts']);
-        $payload_initial_receipts = $is_post_payment_commit
-            ? $payment_plan['pending_payment_receipts']
-            : ($payment_plan['initial_receipts'] ?? []);
-
-        self::ensure_tgs_internal_sale_hook();
-
-        if (!has_action('tgs_shop_create_sale_from_pos')) {
-            return new WP_Error('tgs_hook_missing', 'Plugin TGS Shop Management chưa sẵn sàng (hook tgs_shop_create_sale_from_pos chưa đăng ký)');
-        }
-
-        $effective_applied_promotions = self::filter_effective_applied_promotions(
-            $applied_promotions,
-            $gift_products,
-            $selected_rewards,
-            $points_used
-        );
-        $applied_promotions = $effective_applied_promotions;
-
-        // Chuẩn bị ghi chú khuyến mãi
-        $promotion_note = '';
-        if (!empty($applied_promotions)) {
-            $promo_names = array_map(function ($p) {
-                return $p['name'] ?? '';
-            }, $applied_promotions);
-            $promotion_note = ' | KM: ' . implode(', ', array_filter($promo_names));
-        }
-
-        // Ghi chú trạng thái thanh toán cho phiếu (hiển thị trong ticket-sale-detail)
-        $payment_confirm_note = '';
-        if ($is_post_payment_commit) {
-            $payment_confirm_note = $manual_confirmed
-                ? ' | Nhân viên xác nhận thủ công chuyển khoản'
-                : ' | Chuyển khoản thành công';
-        }
-
-        // Thêm sản phẩm tặng vào danh sách products với giá = 0.
-        // Nếu quà hết hàng thì bỏ qua quà và vẫn cho tạo đơn bán bình thường.
+        // Thêm gift products vào products_data
         if (!empty($gift_products)) {
             foreach ($gift_products as $gift) {
                 if (!empty($gift['productId'])) {
@@ -385,287 +301,62 @@ class TGS_POS_Ajax_Order
                         continue;
                     }
 
+                    // Check stock
                     $current_stock = self::get_product_stock_for_pos_order($gift_product_id);
-                    if ($current_stock !== null) {
-                        if ($current_stock <= 0) {
-                            continue;
-                        }
-
-                        if ($gift_qty > $current_stock) {
-                            $gift_qty = $current_stock;
-                            if (!empty($lot_barcodes)) {
-                                $lot_barcodes = array_slice($lot_barcodes, 0, $gift_qty);
-                            }
-                        }
-                    }
-
-                    if ($gift_qty <= 0) {
+                    if ($current_stock !== null && $current_stock <= 0) {
                         continue;
                     }
+                    if ($current_stock !== null && $gift_qty > $current_stock) {
+                        $gift_qty = $current_stock;
+                        if (!empty($lot_barcodes)) {
+                            $lot_barcodes = array_slice($lot_barcodes, 0, $gift_qty);
+                        }
+                    }
 
+                    // Thêm vào products_data
                     $products_data[] = [
                         'product_id' => $gift_product_id,
+                        'tgs_product_id' => $gift_product_id,
                         'quantity' => $gift_qty,
                         'price' => 0,
-                        'tax' => 0,
                         'lot_barcodes' => $lot_barcodes,
-                        'note' => 'Quà tặng KM: ' . ($gift['promoName'] ?? 'Khuyến mãi'),
                         'is_gift' => true,
+                        'sku' => $gift['sku'] ?? '',
+                        'unit' => $gift['unit'] ?? '',
                     ];
                 }
             }
         }
 
-        $payload = [
-            'sale_code' => $sale_code,
-            'customer_id' => 0,
-            'person_name' => $customer_name,
-            'person_phone' => $customer_phone,
-            'person_email' => $customer_email,
-            'person_address' => $customer_address,
-            'source_type' => 1,
-            'source_id' => $receipt_no,
-            'products' => $products_data,
-            'total_amount' => $total,
-            'discount' => $discount,
-            'discount_type' => $discount_type,
-            'collect_payment_now' => !empty($payload_initial_receipts),
-            'payment_receipts' => self::build_tgs_payment_receipts($payload_initial_receipts, $receipt_no, $wc_order_id),
-            'sale_note' => 'Đơn hàng từ POS' . $promotion_note . $payment_confirm_note,
-            'employee_id' => get_current_user_id(),
-            'applied_promotions' => $applied_promotions,
-            'gift_products' => $gift_products,
-            'points_used' => $points_used,
-            'selected_rewards' => $selected_rewards,
-        ];
-
-        $result = null;
-        do_action_ref_array('tgs_shop_create_sale_from_pos', [&$payload, &$result]);
-
-        // Kiểm tra lỗi trả về
-        if (!$result) {
-            return new WP_Error('tgs_no_response', 'Không nhận được phản hồi từ hệ thống TGS');
+        // Gọi TGS_POS_Order_Handler để tạo đơn
+        if (!class_exists('TGS_POS_Order_Handler')) {
+            return new WP_Error('handler_missing', 'TGS_POS_Order_Handler class không tồn tại');
         }
 
-        if (is_wp_error($result)) {
-            return new WP_Error('tgs_create_failed', 'Lỗi khi tạo đơn hàng: ' . $result->get_error_message());
-        }
-
-        // Nếu là WP_REST_Response thì lấy data từ đó
-        if ($result instanceof WP_REST_Response) {
-            $result_data = $result->get_data();
-        } else {
-            $result_data = is_array($result) ? $result : [];
-        }
-
-        $sale_ledger_id = intval($result_data['data']['sale_ledger_id'] ?? $result_data['sale_ledger_id'] ?? 0);
-        $sale_code_res = $result_data['data']['sale_code'] ?? $result_data['sale_code'] ?? $sale_code;
-
-        if ($sale_ledger_id <= 0) {
-            return new WP_Error('tgs_missing_sale_id', 'TGS không trả về mã phiếu bán hàng. Vui lòng kiểm tra log API.');
-        }
-
-        // Sau khi đã commit thành công thì coi như online gateway cũng đã 'paid' (vì chỉ commit
-        // sau khi xác nhận thanh toán). Đẩy pending receipts sang initial nếu cần.
-        $effective_initial = $payload_initial_receipts;
-        $effective_pending = $is_post_payment_commit ? [] : ($payment_plan['pending_payment_receipts'] ?? []);
-
-        $payment_meta_updates = [
-            'payment_method' => $payment_plan['payment_method'],
-            'payment_method_label' => $payment_plan['payment_method_label'],
-            'payment_receipts' => self::build_meta_payment_receipts($effective_initial, $receipt_no, $wc_order_id),
-            'pending_payment_receipts' => self::build_meta_payment_receipts($effective_pending, $receipt_no, $wc_order_id),
-            'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
-            'payment_sync_status' => !empty($effective_pending) ? 'pending' : 'paid',
-            'wc_order_id' => $wc_order_id,
-        ];
-
-        $payment_snapshot = self::get_payment_snapshot_from_meta($payment_meta_updates, $payment_plan['payment_method']);
-
-        // Hook cho plugin tgs_einvoice (HĐĐT) lắng nghe — KHÔNG tự phát hành, chỉ ghi audit.
-        // Nhân viên sẽ chủ động bấm "Xuất HĐĐT" trên modal receipt để mở dialog HĐĐT.
-        do_action('tgs_pos_order_committed', $sale_ledger_id, $sale_code_res, $payload, [
-            'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
-            'gift_products'      => is_array($gift_products) ? array_values($gift_products) : [],
-        ]);
-
-        $response_data = [
-            'order_id' => $sale_ledger_id,
-            'sale_code' => $sale_code_res,
-            'wc_order_id' => $wc_order_id,
-            'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
-            'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
-            'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
-            'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
-            'gift_products' => is_array($gift_products) ? array_values($gift_products) : [],
-            'selected_rewards' => is_array($selected_rewards) ? array_values($selected_rewards) : [],
-            'points_used' => $points_used,
-            'issued_vouchers' => [],
-            'requires_qr_payment' => !empty($effective_pending),
-            'message' => 'Đã tạo đơn hàng thành công'
-        ];
-        $response_data = array_merge($response_data, $payment_snapshot);
-
-        // =========================================================================
-        // LOYALTY INTEGRATION: earn/redeem via tgs_loyalty_points
-        // =========================================================================
-        $person_table = $wpdb->prefix . 'local_ledger_person';
-        try {
-            if ($tgs_person_id > 0) {
-                $person_info = $wpdb->get_row($wpdb->prepare(
-                    "SELECT user_wp_id, local_ledger_person_name, local_ledger_person_phone FROM $person_table WHERE local_ledger_person_id = %d",
-                    $tgs_person_id
-                ));
-
-                if ($person_info && !empty($person_info->user_wp_id)) {
-                    $user_wp_id = intval($person_info->user_wp_id);
-                    $loyalty_warnings = [];
-                    $loyalty_settings = class_exists('TGS_Loyalty_DB') ? TGS_Loyalty_DB::get_settings() : [];
-
-                    if (class_exists('TGS_Loyalty_DB')) {
-                        TGS_Loyalty_DB::ensure_wallet($user_wp_id);
-                    }
-
-                    if ($points_used > 0) {
-                        if (empty($loyalty_settings['enable_pos_redeem'])) {
-                            $loyalty_warnings[] = 'POS redeem loyalty đang bị tắt trong cài đặt.';
-                        } elseif (function_exists('tgs_loyalty_redeem_points')) {
-                            $redeem_result = tgs_loyalty_redeem_points($user_wp_id, $points_used, [
-                                'reference_id' => (string) $sale_ledger_id,
-                                'reference_type' => 'sale_order',
-                                'description' => 'Đổi quà từ POS - ' . $sale_code_res,
-                            ]);
-
-                            if (!empty($redeem_result['success'])) {
-                                $response_data['points_redeemed'] = $redeem_result['points_redeemed'] ?? $points_used;
-                                $response_data['loyalty_points_before'] = $redeem_result['points_before'] ?? 0;
-                                $response_data['loyalty_points_after'] = $redeem_result['points_after'] ?? 0;
-
-                                if (function_exists('tgs_loyalty_issue_reward_vouchers') && !empty($selected_rewards)) {
-                                    $issued_vouchers = tgs_loyalty_issue_reward_vouchers($user_wp_id, $selected_rewards, [
-                                        'customer_id' => $tgs_person_id,
-                                        'sale_ledger_id' => $sale_ledger_id,
-                                        'sale_code' => $sale_code_res,
-                                        'store_id' => get_current_blog_id(),
-                                    ]);
-                                    if (!empty($issued_vouchers)) {
-                                        $response_data['issued_vouchers'] = array_values($issued_vouchers);
-                                    }
-                                }
-                            } else {
-                                $loyalty_warnings[] = $redeem_result['message'] ?? 'Không thể trừ điểm loyalty.';
-                            }
-                        } else {
-                            $loyalty_warnings[] = 'Plugin loyalty chưa sẵn sàng để trừ điểm.';
-                        }
-                    }
-
-                    $loyalty_cart_items = [];
-                    if (!empty($items) && is_array($items)) {
-                        foreach ($items as $item) {
-                            $qty = intval($item['qty'] ?? $item['quantity'] ?? 1);
-                            $price = floatval($item['price'] ?? 0);
-                            $is_gift = !empty($item['isGift']) || !empty($item['is_gift']) || !empty($item['gift']) || !empty($item['reward']);
-
-                            if ($qty <= 0 || $is_gift) {
-                                continue;
-                            }
-
-                            $loyalty_cart_items[] = [
-                                'sku' => sanitize_text_field($item['sku'] ?? $item['product_sku'] ?? ''),
-                                'qty' => $qty,
-                                'price' => $price,
-                            ];
-                        }
-                    }
-
-                    if (empty($loyalty_settings['enable_pos_earn'])) {
-                        $loyalty_warnings[] = 'POS earn loyalty đang bị tắt trong cài đặt.';
-                    } elseif (function_exists('tgs_loyalty_earn_points')) {
-                        $earn_result = tgs_loyalty_earn_points($user_wp_id, $total, [
-                            'store_id' => get_current_blog_id(),
-                            'reference_id' => (string) $sale_ledger_id,
-                            'reference_type' => 'sale_order',
-                            'cart_items' => $loyalty_cart_items,
-                            'customer_name' => $person_info->local_ledger_person_name,
-                            'customer_phone' => $person_info->local_ledger_person_phone,
-                        ]);
-
-                        if (!empty($earn_result['success'])) {
-                            $response_data['points_earned'] = $earn_result['points_earned'] ?? 0;
-                            $response_data['loyalty_tier'] = $earn_result['tier'] ?? '';
-                            $response_data['loyalty_points_after'] = $earn_result['points_after'] ?? ($response_data['loyalty_points_after'] ?? 0);
-                        } elseif (!empty($earn_result['message']) && $earn_result['message'] !== 'Không có chính sách tích điểm phù hợp.') {
-                            $loyalty_warnings[] = $earn_result['message'];
-                        }
-                    } else {
-                        $loyalty_warnings[] = 'Plugin loyalty chưa sẵn sàng để tích điểm.';
-                    }
-
-                    if (function_exists('tgs_loyalty_consume_issued_vouchers') && !empty($applied_promotions)) {
-                        $consumed_vouchers = tgs_loyalty_consume_issued_vouchers($applied_promotions, [
-                            'sale_ledger_id' => $sale_ledger_id,
-                            'sale_code' => $sale_code_res,
-                        ]);
-                        if (!empty($consumed_vouchers)) {
-                            $response_data['consumed_vouchers'] = array_values($consumed_vouchers);
-                        }
-                    }
-
-                    if (!empty($loyalty_warnings)) {
-                        $response_data['loyalty_warnings'] = $loyalty_warnings;
-                    }
-                } else {
-                    // Khách chưa liên kết tài khoản WP → điểm không được ghi nhận; báo về frontend
-                    $response_data['loyalty_warnings'] = ['Khách hàng chưa có tài khoản liên kết, điểm tích lũy chưa được ghi nhận.'];
-                }
-            }
-        } catch (Exception $e) {
-            // error_log('[TGS POS] Loyalty Point Error: ' . $e->getMessage());
-        }
-
-        self::merge_order_meta($sale_ledger_id, array_merge($payment_meta_updates, [
-            'applied_promotions' => is_array($applied_promotions) ? array_values($applied_promotions) : [],
-            'selected_rewards' => $response_data['selected_rewards'] ?? [],
-            'points_used' => $points_used,
-            'points_redeemed' => $response_data['points_redeemed'] ?? 0,
-            'points_earned' => $response_data['points_earned'] ?? 0,
-            'issued_vouchers' => $response_data['issued_vouchers'] ?? [],
-            'consumed_vouchers' => $response_data['consumed_vouchers'] ?? [],
-            'loyalty_points_before' => $response_data['loyalty_points_before'] ?? 0,
-            'loyalty_points_after' => $response_data['loyalty_points_after'] ?? 0,
-            'loyalty_tier' => $response_data['loyalty_tier'] ?? '',
-            'loyalty_warnings' => $response_data['loyalty_warnings'] ?? [],
+        $result = TGS_POS_Order_Handler::create_order(array_merge($args, [
+            'products_data' => $products_data,
         ]));
 
-        return $response_data;
+        if (is_wp_error($result)) {
+            return $result;
+        }
+
+        // Format response
+        return [
+            'order_id' => $result['order_id'],
+            'sale_code' => $result['sale_code'],
+            'wc_order_id' => $args['wc_order_id'] ?? 0,
+            'payment_receipts' => [],
+            'is_split_payment' => 0,
+            'payment_sync_status' => 'completed',
+            'message' => 'Đơn hàng đã được tạo thành công',
+        ];
     }
 
     /**
-     * Tạo mã bán hàng fallback theo chuẩn mới HD{blog_id}_{alnum-ngan}.
-     * Nếu plugin shop đã load helper thì dùng helper để đồng bộ tuyệt đối.
-     *
-     * @return string
+     * Build payment plan từ payment method và split payments
+     * (from main branch)
      */
-    private static function generate_sale_code()
-    {
-        if (function_exists('tgs_shop_generate_sale_invoice_code')) {
-            return tgs_shop_generate_sale_invoice_code();
-        }
-
-        $blog_id = get_current_blog_id();
-        $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-        $suffix = '';
-        $max = strlen($chars) - 1;
-
-        for ($i = 0; $i < 5; $i++) {
-            $suffix .= $chars[random_int(0, $max)];
-        }
-
-        return 'HD' . $blog_id . '_' . $suffix;
-    }
-
-
     private static function build_payment_plan($payment_method, $total, $split_payments = [])
     {
         $payment_method = sanitize_text_field((string) $payment_method);
@@ -757,156 +448,38 @@ class TGS_POS_Ajax_Order
         ];
     }
 
-    private static function build_tgs_payment_receipts($receipts, $receipt_no, $wc_order_id = 0)
+    /**
+     * Check if payment method is WooCommerce gateway
+     */
+    private static function is_woo_gateway($method)
     {
-        $payload = [];
-
-        foreach ((array) $receipts as $receipt) {
-            $meta_receipt = self::normalize_payment_receipt_meta_row($receipt, $receipt_no, $wc_order_id);
-            if (($meta_receipt['amount'] ?? 0) <= 0) {
-                continue;
-            }
-
-            $payload[] = [
-                'amount' => $meta_receipt['amount'],
-                'method' => self::map_payment_method($meta_receipt['method']),
-                'note' => $meta_receipt['note'],
-            ];
-        }
-
-        return $payload;
+        return strpos((string) $method, 'ttck_up_') === 0;
     }
 
-    private static function build_meta_payment_receipts($receipts, $receipt_no, $wc_order_id = 0)
+    /**
+     * Generate sale code (HD{blog_id}_{random})
+     */
+    private static function generate_sale_code()
     {
-        $rows = [];
-
-        foreach ((array) $receipts as $receipt) {
-            $meta_receipt = self::normalize_payment_receipt_meta_row($receipt, $receipt_no, $wc_order_id);
-            if (($meta_receipt['amount'] ?? 0) <= 0) {
-                continue;
-            }
-
-            $rows[] = $meta_receipt;
+        if (function_exists('tgs_shop_generate_sale_invoice_code')) {
+            return tgs_shop_generate_sale_invoice_code();
         }
 
-        return $rows;
+        $blog_id = get_current_blog_id();
+        $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+        $suffix = '';
+        $max = strlen($chars) - 1;
+
+        for ($i = 0; $i < 5; $i++) {
+            $suffix .= $chars[random_int(0, $max)];
+        }
+
+        return 'HD' . $blog_id . '_' . $suffix;
     }
 
-    private static function normalize_payment_receipt_meta_row($receipt, $receipt_no = '', $wc_order_id = 0)
-    {
-        $method = sanitize_text_field($receipt['method'] ?? 'cash');
-        $amount = floatval($receipt['amount'] ?? 0);
-        $note = sanitize_textarea_field($receipt['note'] ?? '');
-        $label = sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method, $note));
-
-        if ($note === '') {
-            $note = self::build_payment_receipt_note($method, $receipt_no, $wc_order_id, $label);
-        }
-
-        return [
-            'method' => $method,
-            'label' => $label,
-            'amount' => $amount,
-            'note' => $note,
-        ];
-    }
-
-    private static function build_payment_receipt_note($method, $receipt_no, $wc_order_id = 0, $label = '')
-    {
-        $method = sanitize_text_field((string) $method);
-        $receipt_no = sanitize_text_field((string) $receipt_no);
-        $label = sanitize_text_field((string) $label);
-
-        if (self::is_woo_gateway($method)) {
-            return 'QR Payment (' . self::get_gateway_title($method) . ') - WC Order #' . intval($wc_order_id);
-        }
-
-        if ($method === 'cash') {
-            return 'Thanh toán tiền mặt từ POS - ' . $receipt_no;
-        }
-
-        if ($method === 'transfer' || $method === 'bank_transfer') {
-            return 'Chuyển khoản từ POS - ' . $receipt_no;
-        }
-
-        if ($method === 'card') {
-            return 'Thanh toán thẻ từ POS - ' . $receipt_no;
-        }
-
-        return 'Thanh toán từ POS' . ($label !== '' ? ' (' . $label . ')' : '') . ' - ' . $receipt_no;
-    }
-
-    private static function format_payment_receipts_for_response($receipts)
-    {
-        $rows = [];
-
-        foreach ((array) $receipts as $receipt) {
-            if (!is_array($receipt)) {
-                continue;
-            }
-
-            $method = sanitize_text_field($receipt['method'] ?? 'cash');
-            $note = sanitize_textarea_field($receipt['note'] ?? '');
-            $rows[] = [
-                'method' => $method,
-                'label' => sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method, $note)),
-                'amount' => floatval($receipt['amount'] ?? 0),
-                'note' => $note,
-            ];
-        }
-
-        return $rows;
-    }
-
-    private static function get_payment_snapshot_from_meta($meta, $fallback_method = 'cash')
-    {
-        $meta = is_array($meta) ? $meta : [];
-        $payment_method = sanitize_text_field($meta['payment_method'] ?? $fallback_method);
-        $payment_method_label = sanitize_text_field($meta['payment_method_label'] ?? self::get_payment_method_label($payment_method));
-        $payment_receipts = self::format_payment_receipts_for_response($meta['payment_receipts'] ?? []);
-        $pending_payment_receipts = self::format_payment_receipts_for_response($meta['pending_payment_receipts'] ?? []);
-
-        return [
-            'payment_method' => $payment_method,
-            'payment_method_label' => $payment_method_label,
-            'payment_receipts' => $payment_receipts,
-            'pending_payment_receipts' => $pending_payment_receipts,
-            'is_split_payment' => !empty($meta['is_split_payment']) ? 1 : ((count($payment_receipts) > 1 || $payment_method === 'split') ? 1 : 0),
-            'payment_sync_status' => sanitize_text_field($meta['payment_sync_status'] ?? (!empty($pending_payment_receipts) ? 'pending' : 'paid')),
-        ];
-    }
-
-    private static function get_order_meta($ledger_id)
-    {
-        global $wpdb;
-
-        $ledger_id = intval($ledger_id);
-        if ($ledger_id <= 0) {
-            return [];
-        }
-
-        $ledger_table = $wpdb->prefix . 'local_ledger';
-        $meta_table = $wpdb->prefix . 'local_ledger_meta';
-
-        $ledger = $wpdb->get_row($wpdb->prepare(
-            "SELECT local_ledger_meta_id FROM $ledger_table WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
-            $ledger_id
-        ));
-
-        if (!$ledger || empty($ledger->local_ledger_meta_id)) {
-            return [];
-        }
-
-        $raw = $wpdb->get_var($wpdb->prepare(
-            "SELECT local_ledger_meta_value FROM $meta_table WHERE local_ledger_meta_id = %d",
-            intval($ledger->local_ledger_meta_id)
-        ));
-        $decoded = json_decode($raw, true);
-
-        return is_array($decoded) ? $decoded : [];
-    }
-
+    /**
+     * Get product stock for POS order
+     */
     private static function get_product_stock_for_pos_order($product_id)
     {
         $product_id = intval($product_id);
@@ -1236,10 +809,6 @@ class TGS_POS_Ajax_Order
         return $filtered;
     }
 
-    private static function is_woo_gateway($method)
-    {
-        return strpos((string) $method, 'ttck_up_') === 0;
-    }
 
     /**
      * Map payment method từ POS sang TGS
@@ -1286,6 +855,54 @@ class TGS_POS_Ajax_Order
         ];
 
         return $labels[$method] ?? strtoupper($method);
+    }
+
+    /**
+     * Format payment receipts for response
+     * (from main branch)
+     */
+    private static function format_payment_receipts_for_response($receipts)
+    {
+        $rows = [];
+
+        foreach ((array) $receipts as $receipt) {
+            if (!is_array($receipt)) {
+                continue;
+            }
+
+            $method = sanitize_text_field($receipt['method'] ?? 'cash');
+            $note = sanitize_textarea_field($receipt['note'] ?? '');
+            $rows[] = [
+                'method' => $method,
+                'label' => sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method, $note)),
+                'amount' => floatval($receipt['amount'] ?? 0),
+                'note' => $note,
+            ];
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Extract payment snapshot from meta for display
+     * (from main branch - giống 100% code gốc)
+     */
+    private static function get_payment_snapshot_from_meta($meta, $fallback_method = 'cash')
+    {
+        $meta = is_array($meta) ? $meta : [];
+        $payment_method = sanitize_text_field($meta['payment_method'] ?? $fallback_method);
+        $payment_method_label = sanitize_text_field($meta['payment_method_label'] ?? self::get_payment_method_label($payment_method));
+        $payment_receipts = self::format_payment_receipts_for_response($meta['payment_receipts'] ?? []);
+        $pending_payment_receipts = self::format_payment_receipts_for_response($meta['pending_payment_receipts'] ?? []);
+
+        return [
+            'payment_method' => $payment_method,
+            'payment_method_label' => $payment_method_label,
+            'payment_receipts' => $payment_receipts,
+            'pending_payment_receipts' => $pending_payment_receipts,
+            'is_split_payment' => !empty($meta['is_split_payment']) ? 1 : ((count($payment_receipts) > 1 || $payment_method === 'split') ? 1 : 0),
+            'payment_sync_status' => sanitize_text_field($meta['payment_sync_status'] ?? (!empty($pending_payment_receipts) ? 'pending' : 'paid')),
+        ];
     }
 
     private static function merge_order_meta($ledger_id, $meta_updates)
@@ -2168,11 +1785,16 @@ class TGS_POS_Ajax_Order
 
     private static function resolve_global_product_for_ledger_item(array $row)
     {
-        if (!class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::ensure_source()) {
+        if (!class_exists('TGS_POS_Global_Products')) {
+            return null;
+        }
+
+        if (!TGS_POS_Global_Products::ensure_source()) {
             return null;
         }
 
         $sku = trim((string) ($row['local_product_sku'] ?? $row['product_sku'] ?? $row['sku'] ?? ''));
+
         if ($sku !== '') {
             $product = TGS_POS_Global_Products::get_product($sku, 'sku', get_current_blog_id());
             if ($product) {
@@ -2204,7 +1826,7 @@ class TGS_POS_Ajax_Order
 
         $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
         $rows = $wpdb->get_results($wpdb->prepare(

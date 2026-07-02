@@ -24,22 +24,17 @@ class TGS_POS_Expiring_Products
 
         $days = max(0, min(365, (int) ($_POST['days'] ?? 0)));
         $hsd_filter = sanitize_key($_POST['hsd_filter'] ?? 'all');
-        $tracking_filter = sanitize_key($_POST['tracking_filter'] ?? 'all');
         if (!in_array($hsd_filter, ['all', 'has_hsd'], true)) {
             $hsd_filter = 'all';
         }
-        if (!in_array($tracking_filter, ['all', 'tracking', 'non_tracking'], true)) {
-            $tracking_filter = 'all';
-        }
 
-        $payload = self::build_date_monitor_payload($days, self::is_debug_requested(), $hsd_filter, $tracking_filter);
+        $payload = self::build_date_monitor_payload($days, self::is_debug_requested(), $hsd_filter);
         if (is_wp_error($payload)) {
             $data = ['message' => $payload->get_error_message()];
             if (self::is_debug_requested()) {
                 $data['debug'] = [
                     'days_filter' => $days,
                     'hsd_filter' => $hsd_filter,
-                    'tracking_filter' => $tracking_filter,
                     'db_last_error' => self::get_db_last_error(),
                 ];
             }
@@ -51,104 +46,123 @@ class TGS_POS_Expiring_Products
 
     public static function get_expiring_products($days = 30)
     {
-        return self::build_date_monitor_payload(max(0, min(365, (int) $days)), false, 'all', 'all');
+        return self::build_date_monitor_payload(max(0, min(365, (int) $days)), false, 'all');
     }
 
-    private static function build_date_monitor_payload($days, $debug_enabled = false, $hsd_filter = 'all', $tracking_filter = 'all')
+    private static function build_date_monitor_payload($days, $debug_enabled = false, $hsd_filter = 'all')
     {
         if (!class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::ensure_source()) {
             return new WP_Error('missing_global_product_source', 'Nguồn sản phẩm global chưa sẵn sàng');
         }
 
         $exp_date_limit = $days > 0 ? date('Y-m-d', strtotime("+{$days} days")) : null;
-        $tracking_products = self::get_tracking_products($exp_date_limit, $hsd_filter);
-        $non_tracking_products = self::get_non_tracking_products($exp_date_limit, $hsd_filter);
-
-        if ($tracking_filter === 'tracking') {
-            $non_tracking_products = [];
-        } elseif ($tracking_filter === 'non_tracking') {
-            $tracking_products = [];
-        }
+        $products = self::get_all_products($exp_date_limit, $hsd_filter);
 
         $payload = [
             'days_filter' => $days,
             'hsd_filter' => $hsd_filter,
-            'tracking_filter' => $tracking_filter,
-            'summary' => self::build_summary($tracking_products, $non_tracking_products),
-            'products' => self::build_legacy_products($tracking_products, $non_tracking_products),
-            'tracking_products' => $tracking_products,
-            'non_tracking_products' => $non_tracking_products,
-            'sections' => [
-                [
-                    'key' => 'non_tracking',
-                    'label' => 'Sản phẩm không theo dõi',
-                    'description' => 'Nhóm sản phẩm không quản lý theo từng mã riêng, hiển thị số lượng theo hạn dùng.',
-                    'items' => $non_tracking_products,
-                ],
-                [
-                    'key' => 'tracking',
-                    'label' => 'Sản phẩm có theo dõi',
-                    'description' => 'Nhóm sản phẩm quản lý theo từng mã riêng để xem hạn dùng chi tiết.',
-                    'items' => $tracking_products,
-                ],
-            ],
+            'summary' => self::build_summary($products),
+            'products' => $products,
         ];
 
         if ($debug_enabled) {
-            $payload['debug'] = self::build_debug_payload($exp_date_limit, $tracking_products, $non_tracking_products);
+            $payload['debug'] = self::build_debug_payload($exp_date_limit, $products);
         }
 
         return $payload;
     }
 
-    private static function get_tracking_products($exp_date_limit, $hsd_filter = 'all')
+    private static function get_all_products($exp_date_limit, $hsd_filter = 'all')
     {
         global $wpdb;
 
-        $lot_table = TGS_POS_Global_Products::lot_table();
-        if (!TGS_POS_Global_Products::table_exists($lot_table)) {
+        $blog_id = (int) get_current_blog_id();
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        if (!TGS_POS_Global_Products::table_exists($item_table) || !TGS_POS_Global_Products::table_exists($ledger_table)) {
             return [];
         }
 
-        $blog_id = (int) get_current_blog_id();
-        $active_status = TGS_POS_Global_Products::active_lot_status();
+        // Query tất cả sản phẩm từ local_ledger_item, chỉ lấy phiếu đã duyệt
         $where = [
-            '(is_deleted = 0 OR is_deleted IS NULL)',
-            'to_blog_id = %d',
-            'local_product_lot_is_active = %d',
+            '(i.is_deleted = 0 OR i.is_deleted IS NULL)',
+            '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
+            'l.local_ledger_approver_status = 1'
         ];
-        $params = [$blog_id, $active_status];
+        $params = [];
 
-        if (!empty($exp_date_limit)) {
-            if ($hsd_filter === 'has_hsd') {
-                $where[] = "exp_date IS NOT NULL AND TRIM(CAST(exp_date AS CHAR)) <> '' AND exp_date <> '0000-00-00' AND exp_date <= %s";
+        if ($hsd_filter === 'has_hsd') {
+            $where[] = "i.exp_date IS NOT NULL AND TRIM(i.exp_date) <> '' AND i.exp_date <> '0000-00-00'";
+            if (!empty($exp_date_limit)) {
+                $where[] = "i.exp_date <= %s";
                 $params[] = $exp_date_limit;
-            } else {
-                $where[] = "(exp_date IS NULL OR TRIM(CAST(exp_date AS CHAR)) = '' OR exp_date = '0000-00-00' OR exp_date <= %s)";
+            }
+        } else {
+            if (!empty($exp_date_limit)) {
+                $where[] = "(i.exp_date IS NULL OR TRIM(i.exp_date) = '' OR i.exp_date = '0000-00-00' OR i.exp_date <= %s)";
                 $params[] = $exp_date_limit;
             }
         }
 
-        $lots = $wpdb->get_results($wpdb->prepare(
-            "SELECT *
-             FROM {$lot_table}
-             WHERE " . implode(' AND ', $where) . "
-             ORDER BY exp_date ASC, global_product_lot_id DESC
-             LIMIT 5000",
-            ...$params
-        ), ARRAY_A) ?: [];
+        $sql = "SELECT i.local_product_sku, i.exp_date, SUM(i.quantity) as total_qty, MAX(i.is_tracking) as is_tracking
+                FROM {$item_table} i
+                INNER JOIN {$ledger_table} l ON l.local_ledger_id = i.local_ledger_id
+                WHERE " . implode(' AND ', $where) . "
+                  AND i.local_product_sku IS NOT NULL AND TRIM(i.local_product_sku) <> ''
+                GROUP BY i.local_product_sku, i.exp_date
+                ORDER BY i.exp_date ASC
+                LIMIT 500";
+
+        $items = $wpdb->get_results(
+            empty($params) ? $sql : $wpdb->prepare($sql, ...$params),
+            ARRAY_A
+        ) ?: [];
+
+        return self::build_products_from_items($items, $blog_id, $hsd_filter);
+    }
+
+    private static function build_products_from_items(array $items, $blog_id, $hsd_filter)
+    {
+        if (empty($items)) {
+            return [];
+        }
+
+        // Lấy thông tin sản phẩm từ global table
+        $skus = array_unique(array_column($items, 'local_product_sku'));
+        $product_map = [];
+
+        if (!empty($skus)) {
+            global $wpdb;
+            $table = TGS_POS_Global_Products::product_table();
+            $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+            $sql = "SELECT * FROM {$table} WHERE global_product_sku IN ({$placeholders}) AND (deleted_at IS NULL)";
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) ?: [];
+
+            foreach ($rows as $row) {
+                $sku = (string) ($row['global_product_sku'] ?? '');
+                if ($sku !== '') {
+                    $product_map[$sku] = $row;
+                }
+            }
+        }
+
+        // Lấy tồn kho thực tế cho tất cả SKU
+        $stock_map = TGS_POS_Global_Products::get_stock_for_skus($skus, $blog_id);
 
         $products = [];
-        foreach ($lots as $lot) {
-            $product = TGS_POS_Global_Products::product_from_lot($lot, $blog_id);
-            if (!$product || (int) ($product['global_product_is_tracking'] ?? 0) !== 1) {
+        foreach ($items as $item) {
+            $sku = (string) $item['local_product_sku'];
+            $global_product = $product_map[$sku] ?? null;
+            if (!$global_product) {
                 continue;
             }
 
-            $pos = TGS_POS_Global_Products::product_to_pos($product);
+            $pos = TGS_POS_Global_Products::product_to_pos($global_product);
             $product_id = (int) $pos['id'];
-            $raw_exp_date = TGS_POS_Global_Products::normalize_empty_date($lot['exp_date'] ?? '');
+            $raw_exp_date = TGS_POS_Global_Products::normalize_empty_date($item['exp_date'] ?? '');
             $is_no_hsd = empty($raw_exp_date);
+
             if ($hsd_filter === 'has_hsd' && $is_no_hsd) {
                 continue;
             }
@@ -156,27 +170,32 @@ class TGS_POS_Expiring_Products
             $exp_key = $is_no_hsd ? '__NO_HSD__' : $raw_exp_date;
             $exp_label = $is_no_hsd ? 'Không HSD' : self::format_date($raw_exp_date);
             $days_remaining = $is_no_hsd ? null : self::calculate_days_remaining($raw_exp_date);
+            $qty = (float) ($item['total_qty'] ?? 0);
+            $is_tracking = (int) ($item['is_tracking'] ?? 1);
+
+            // Lấy tồn kho thực tế từ stock_map
+            $stock = $stock_map[$sku] ?? ['actual_stock' => 0];
+            $actual_stock = (float) ($stock['actual_stock'] ?? 0);
 
             if (!isset($products[$product_id])) {
                 $products[$product_id] = [
                     'product_id' => $product_id,
                     'product_name' => (string) $pos['base_name'],
                     'barcode_main' => (string) $pos['barcode_main'],
-                    'sku' => (string) $pos['sku'],
+                    'sku' => $sku,
                     'image' => (string) $pos['image'],
                     'sale_price' => (float) $pos['price'],
-                    'is_tracking' => true,
-                    'total_qty' => 0,
+                    'is_tracking' => $is_tracking,
+                    'total_qty' => $actual_stock,
                     'total_entries' => 0,
                     'earliest_exp_date' => $is_no_hsd ? '' : $raw_exp_date,
-                    'earliest_exp_date_formatted' => $is_no_hsd ? 'Không HSD' : $exp_label,
+                    'earliest_exp_date_formatted' => $exp_label,
                     'min_days_remaining' => $days_remaining,
                     'expiry_entries' => [],
                     '_expiry_index' => [],
                 ];
             }
 
-            $products[$product_id]['total_qty'] += 1;
             if ($days_remaining !== null && ($products[$product_id]['min_days_remaining'] === null || $days_remaining < $products[$product_id]['min_days_remaining'])) {
                 $products[$product_id]['min_days_remaining'] = $days_remaining;
                 $products[$product_id]['earliest_exp_date'] = $raw_exp_date;
@@ -192,7 +211,7 @@ class TGS_POS_Expiring_Products
                     'label' => $exp_label,
                     'barcode' => '',
                     'lot_code' => '',
-                    'quantity' => 0,
+                    'quantity' => $qty,
                     'exp_date' => $exp_key,
                     'exp_date_formatted' => $exp_label,
                     'mfg_date' => '',
@@ -201,9 +220,6 @@ class TGS_POS_Expiring_Products
                     'child_skus' => [],
                 ];
             }
-
-            $idx = $products[$product_id]['_expiry_index'][$exp_key];
-            $products[$product_id]['expiry_entries'][$idx]['quantity'] += 1;
         }
 
         foreach ($products as &$product) {
@@ -213,204 +229,35 @@ class TGS_POS_Expiring_Products
         }
         unset($product);
 
-        $products = array_values(array_filter($products, static function ($product) {
-            return (int) ($product['total_qty'] ?? 0) > 0;
-        }));
-
+        $products = array_values($products);
         self::sort_products($products);
         return $products;
     }
 
-    private static function get_non_tracking_products($exp_date_limit, $hsd_filter = 'all')
+    private static function build_summary(array $products)
     {
-        $blog_id = get_current_blog_id();
-        $base_query = [
-            'tracking_filter' => 'no-tracking',
-            'parent_only' => true,
-            'per_page' => 1000,
-            'blog_id' => $blog_id,
-            'order_by' => 'global_product_name',
-            'order_dir' => 'ASC',
-        ];
+        $total_qty = 0;
+        $total_entries = 0;
+        $tracking_count = 0;
+        $non_tracking_count = 0;
 
-        $all_items = [];
-        $page = 1;
-        $total_pages = 1;
-
-        do {
-            $page_result = TGS_POS_Global_Products::query_products(array_merge($base_query, [
-                'page' => $page,
-            ]));
-
-            $page_items = $page_result['items'] ?? [];
-            if (empty($page_items)) {
-                break;
-            }
-
-            $all_items = array_merge($all_items, $page_items);
-            $total_pages = max(1, (int) ($page_result['total_pages'] ?? 1));
-            $page++;
-        } while ($page <= $total_pages);
-
-        if (empty($all_items)) {
-            return [];
-        }
-
-        $products = [];
-        $parent_skus = [];
-        foreach ($all_items as $parent) {
-            $sku = trim((string) ($parent['global_product_sku'] ?? ''));
-            if ($sku !== '') {
-                $parent_skus[] = $sku;
-            }
-        }
-
-        $children_by_parent = TGS_POS_Global_Products::get_children_by_parent_skus($parent_skus, $blog_id);
-
-        foreach ($all_items as $parent) {
-            $pos = TGS_POS_Global_Products::product_to_pos($parent);
-            $product_id = (int) $pos['id'];
-            $sku = (string) $pos['sku'];
-            $children = $children_by_parent[$sku] ?? [];
-
-            $product = [
-                'product_id' => $product_id,
-                'product_name' => (string) $pos['base_name'],
-                'barcode_main' => (string) $pos['barcode_main'],
-                'sku' => $sku,
-                'image' => (string) $pos['image'],
-                'sale_price' => (float) $pos['price'],
-                'is_tracking' => false,
-                'total_qty' => 0,
-                'total_entries' => 0,
-                'earliest_exp_date' => '',
-                'earliest_exp_date_formatted' => 'Không HSD',
-                'min_days_remaining' => null,
-                'expiry_entries' => [],
-                '_expiry_index' => [],
-            ];
-
-            if (!empty($children)) {
-                foreach ($children as $child) {
-                    self::add_non_tracking_entry($product, $child, $exp_date_limit, $hsd_filter);
-                }
+        foreach ($products as $product) {
+            $total_qty += (float) ($product['total_qty'] ?? 0);
+            $total_entries += (int) ($product['total_entries'] ?? 0);
+            if ($product['is_tracking']) {
+                $tracking_count++;
             } else {
-                self::add_non_tracking_entry($product, $parent, $exp_date_limit, $hsd_filter);
+                $non_tracking_count++;
             }
-
-            unset($product['_expiry_index']);
-            if ((int) $product['total_qty'] > 0) {
-                $product['total_entries'] = count($product['expiry_entries']);
-                $product['total_lots'] = $product['total_entries'];
-                $products[] = $product;
-            }
-        }
-
-        self::sort_products($products);
-        return $products;
-    }
-
-    private static function add_non_tracking_entry(array &$product, array $source_product, $exp_date_limit, $hsd_filter)
-    {
-        $raw_exp_date = TGS_POS_Global_Products::normalize_empty_date($source_product['global_product_hsd'] ?? '');
-        $is_no_hsd = empty($raw_exp_date);
-        if ($hsd_filter === 'has_hsd' && $is_no_hsd) {
-            return;
-        }
-
-        if (!empty($exp_date_limit) && !$is_no_hsd) {
-            $timestamp = strtotime($raw_exp_date);
-            if ($timestamp !== false && strtotime($exp_date_limit) !== false && $timestamp > strtotime($exp_date_limit)) {
-                return;
-            }
-        }
-
-        $qty = TGS_POS_Global_Products::actual_stock($source_product);
-        if ((float) $qty <= 0) {
-            return;
-        }
-
-        $exp_key = $is_no_hsd ? '__NO_HSD__' : $raw_exp_date;
-        $exp_label = $is_no_hsd ? 'Không HSD' : self::format_date($raw_exp_date);
-        $days_remaining = $is_no_hsd ? null : self::calculate_days_remaining($raw_exp_date);
-        $product['total_qty'] += (float) $qty;
-
-        if ($days_remaining !== null && ($product['min_days_remaining'] === null || $days_remaining < $product['min_days_remaining'])) {
-            $product['min_days_remaining'] = $days_remaining;
-            $product['earliest_exp_date'] = $raw_exp_date;
-            $product['earliest_exp_date_formatted'] = $exp_label;
-        }
-
-        if (!isset($product['_expiry_index'][$exp_key])) {
-            $product['_expiry_index'][$exp_key] = count($product['expiry_entries']);
-            $product['expiry_entries'][] = [
-                'entry_type' => 'hsd',
-                'entry_id' => $exp_key,
-                'lot_id' => $exp_key,
-                'label' => $exp_label,
-                'barcode' => '',
-                'lot_code' => '',
-                'quantity' => 0,
-                'exp_date' => $exp_key,
-                'exp_date_formatted' => $exp_label,
-                'mfg_date' => '',
-                'days_remaining' => $days_remaining,
-                'child_count' => 0,
-                'child_skus' => [],
-            ];
-        }
-
-        $idx = $product['_expiry_index'][$exp_key];
-        $product['expiry_entries'][$idx]['quantity'] += (float) $qty;
-        $product['expiry_entries'][$idx]['child_count']++;
-        $child_sku = trim((string) ($source_product['global_product_sku'] ?? ''));
-        if ($child_sku !== '') {
-            $product['expiry_entries'][$idx]['child_skus'][] = $child_sku;
-            $product['expiry_entries'][$idx]['child_skus'] = array_values(array_unique($product['expiry_entries'][$idx]['child_skus']));
-        }
-    }
-
-    private static function build_summary(array $tracking_products, array $non_tracking_products)
-    {
-        $tracking_qty = 0;
-        $tracking_entries = 0;
-        foreach ($tracking_products as $product) {
-            $tracking_qty += (float) ($product['total_qty'] ?? 0);
-            $tracking_entries += (int) ($product['total_entries'] ?? 0);
-        }
-
-        $non_tracking_qty = 0;
-        $non_tracking_entries = 0;
-        foreach ($non_tracking_products as $product) {
-            $non_tracking_qty += (float) ($product['total_qty'] ?? 0);
-            $non_tracking_entries += (int) ($product['total_entries'] ?? 0);
         }
 
         return [
-            'total_products' => count($tracking_products) + count($non_tracking_products),
-            'tracking_products' => count($tracking_products),
-            'tracking_entries' => $tracking_entries,
-            'tracking_qty' => TGS_POS_Global_Products::normalize_quantity($tracking_qty),
-            'non_tracking_products' => count($non_tracking_products),
-            'non_tracking_entries' => $non_tracking_entries,
-            'non_tracking_qty' => TGS_POS_Global_Products::normalize_quantity($non_tracking_qty),
+            'total_products' => count($products),
+            'tracking_products' => $tracking_count,
+            'non_tracking_products' => $non_tracking_count,
+            'total_entries' => $total_entries,
+            'total_qty' => TGS_POS_Global_Products::normalize_quantity($total_qty),
         ];
-    }
-
-    private static function build_legacy_products(array $tracking_products, array $non_tracking_products)
-    {
-        $legacy = [];
-        foreach (array_merge($non_tracking_products, $tracking_products) as $product) {
-            $product['lots'] = $product['expiry_entries'] ?? [];
-            $product['woo_product_id'] = null;
-            if (!isset($product['total_lots'])) {
-                $product['total_lots'] = (int) ($product['total_entries'] ?? 0);
-            }
-            $legacy[] = $product;
-        }
-
-        self::sort_products($legacy);
-        return $legacy;
     }
 
     private static function calculate_days_remaining($date_value)
@@ -460,19 +307,18 @@ class TGS_POS_Expiring_Products
         return !empty($wpdb->last_error) ? (string) $wpdb->last_error : '';
     }
 
-    private static function build_debug_payload($exp_date_limit, array $tracking_products, array $non_tracking_products)
+    private static function build_debug_payload($exp_date_limit, array $products)
     {
-        $lot_table = TGS_POS_Global_Products::lot_table();
+        global $wpdb;
+        $item_table = $wpdb->prefix . 'local_ledger_item';
         return [
             'blog_id' => (int) get_current_blog_id(),
             'days_filter' => isset($_POST['days']) ? (int) $_POST['days'] : null,
             'exp_date_limit' => $exp_date_limit,
             'has_product_table' => TGS_POS_Global_Products::table_exists(TGS_POS_Global_Products::product_table()),
-            'has_lot_table' => TGS_POS_Global_Products::table_exists($lot_table),
-            'tracking_products_count' => count($tracking_products),
-            'non_tracking_products_count' => count($non_tracking_products),
-            'tracking_first_product' => $tracking_products[0]['product_name'] ?? '',
-            'non_tracking_first_product' => $non_tracking_products[0]['product_name'] ?? '',
+            'has_item_table' => TGS_POS_Global_Products::table_exists($item_table),
+            'total_products' => count($products),
+            'first_product' => $products[0]['product_name'] ?? '',
             'db_last_error' => self::get_db_last_error(),
         ];
     }

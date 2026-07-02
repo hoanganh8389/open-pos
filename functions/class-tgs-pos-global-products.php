@@ -17,14 +17,14 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
         public static function product_table()
         {
-            global $wpdb;
-            return $wpdb->base_prefix . 'global_product_name';
+            // Force wp_ prefix for global tables (shared across all blogs)
+            return 'wp_global_product_name';
         }
 
         public static function lot_table()
         {
-            global $wpdb;
-            return $wpdb->base_prefix . 'global_product_lots';
+            // Force wp_ prefix for global tables (shared across all blogs)
+            return 'wp_global_product_lots';
         }
 
         public static function milk_under24_table()
@@ -35,14 +35,14 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
         public static function category_table()
         {
-            global $wpdb;
-            return $wpdb->base_prefix . 'global_product_cat';
+            // Force wp_ prefix for global tables (shared across all blogs)
+            return 'wp_global_product_cat';
         }
 
         public static function policy_table()
         {
-            global $wpdb;
-            return $wpdb->base_prefix . 'global_selling_policy';
+            // Force wp_ prefix for global tables (shared across all blogs)
+            return 'wp_global_selling_policy';
         }
 
         public static function active_lot_status()
@@ -515,6 +515,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             if ($args['tracking_filter'] === 'tracking') {
                 $where[] = 'p.global_product_is_tracking = 1';
+            } elseif ($args['tracking_filter'] === 'no-tracking') {
+                $where[] = 'p.global_product_is_tracking = 0';
             }
 
             $where_sql = implode(' AND ', $where);
