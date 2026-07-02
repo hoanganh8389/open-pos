@@ -57,10 +57,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                     <h2 class="text-lg font-semibold text-slate-900 mb-1">Danh sách phiếu hoàn</h2>
                     <p class="text-sm text-slate-500 mb-0">Chọn một dòng để mở bảng chi tiết trượt từ bên phải.</p>
                 </div>
-                <div class="return-summary-pill">
-                    <span class="return-summary-pill__dot"></span>
-                    <span id="return-selected-status">Chưa chọn phiếu hoàn nào</span>
-                </div>
             </div>
         </div>
 
@@ -132,48 +128,61 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
             <div id="return-detail-main" class="hidden">
                 <div class="return-drawer__hero">
-                    <div>
+                    <div class="return-drawer__hero-main">
                         <p class="return-drawer__hero-label">Tổng tiền hoàn</p>
                         <p id="ret-d-total" class="return-drawer__hero-value">0đ</p>
+                        <div class="return-drawer__hero-tags">
+                            <span id="ret-d-count" class="return-drawer__hero-tag return-drawer__hero-tag--strong">0 dòng</span>
+                            <span id="ret-d-items-summary" class="return-drawer__hero-tag">0 sản phẩm</span>
+                        </div>
                     </div>
                     <div class="return-drawer__hero-meta">
                         <span id="ret-d-created">-</span>
-                        <span id="ret-d-count">0 dòng</span>
+                        <span id="ret-d-code">-</span>
                     </div>
                 </div>
 
-                <div class="return-detail-grid">
-                    <article class="return-detail-card">
+                <div class="return-detail-grid return-detail-grid--primary">
+                    <article class="return-detail-card return-detail-card--primary">
                         <p class="return-detail-card__label">Đơn gốc</p>
                         <p id="ret-d-sale" class="return-detail-card__value">-</p>
                     </article>
-                    <article class="return-detail-card">
+                    <article class="return-detail-card return-detail-card--primary">
                         <p class="return-detail-card__label">Khách hàng</p>
                         <p id="ret-d-customer" class="return-detail-card__value">-</p>
                     </article>
-                    <article class="return-detail-card">
-                        <p class="return-detail-card__label">Thu ngân</p>
-                        <p id="ret-d-cashier" class="return-detail-card__value">-</p>
-                    </article>
-                    <article class="return-detail-card">
-                        <p class="return-detail-card__label">Mã phiếu</p>
-                        <p id="ret-d-code" class="return-detail-card__value">-</p>
-                    </article>
                 </div>
-
-                <section class="return-detail-block">
-                    <div class="return-detail-block__head">
-                        <h4>Ghi chú hoàn hàng</h4>
-                    </div>
-                    <div id="ret-d-reason" class="return-detail-reason">-</div>
-                </section>
 
                 <section class="return-detail-block">
                     <div class="return-detail-block__head">
                         <h4>Danh sách hàng hoàn</h4>
-                        <span id="ret-d-items-summary" class="return-detail-block__badge">0 sản phẩm</span>
+                        <span class="return-detail-block__badge return-detail-block__badge--accent">Thông tin chính</span>
                     </div>
                     <div id="return-detail-items" class="return-item-stack"></div>
+                </section>
+
+                <section class="return-detail-block">
+                    <div class="return-detail-block__head">
+                        <h4>Thông tin bổ sung</h4>
+                    </div>
+                    <div class="return-detail-grid return-detail-grid--secondary">
+                        <article class="return-detail-card return-detail-card--muted">
+                            <p class="return-detail-card__label">Thu ngân</p>
+                            <p id="ret-d-cashier" class="return-detail-card__value">-</p>
+                        </article>
+                        <article class="return-detail-card return-detail-card--muted">
+                            <p class="return-detail-card__label">Mã phiếu</p>
+                            <p id="ret-d-code-secondary" class="return-detail-card__value">-</p>
+                        </article>
+                    </div>
+                </section>
+
+                <section class="return-detail-block">
+                    <div class="return-detail-block__head">
+                        <h4>Ghi chú hoàn hàng</h4>
+                        <span class="return-detail-block__badge">Thông tin phụ</span>
+                    </div>
+                    <div id="ret-d-reason" class="return-detail-reason">-</div>
                 </section>
             </div>
         </div>
@@ -282,39 +291,12 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         color: #64748b;
     }
 
-    .return-summary-pill {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.55rem;
-        border-radius: 9999px;
-        border: 1px solid rgba(148, 163, 184, 0.2);
-        background: rgba(255, 255, 255, 0.82);
-        padding: 0.55rem 0.9rem;
-        font-size: 0.78rem;
-        font-weight: 600;
-        color: #475569;
-        backdrop-filter: blur(8px);
-    }
-
-    .return-summary-pill__dot {
-        width: 0.55rem;
-        height: 0.55rem;
-        border-radius: 9999px;
-        background: linear-gradient(135deg, var(--pos-accent) 0%, #f97316 100%);
-        box-shadow: 0 0 0 5px color-mix(in srgb, var(--pos-accent) 12%, transparent);
-    }
-
     .return-row {
         transition: background 0.18s ease, transform 0.18s ease;
     }
 
     .return-row:hover {
         background: #f8fafc;
-    }
-
-    .return-row.is-active {
-        background: linear-gradient(90deg, color-mix(in srgb, var(--pos-accent) 12%, white) 0%, #fff7ed 100%);
-        box-shadow: inset 3px 0 0 var(--pos-accent);
     }
 
     .return-row__code {
@@ -382,9 +364,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         height: 100%;
         display: flex;
         flex-direction: column;
-        background:
-            radial-gradient(circle at top right, rgba(251, 113, 133, 0.08), transparent 28%),
-            linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        background: #f8fafc;
         border-left: 1px solid rgba(226, 232, 240, 0.9);
         box-shadow: -20px 0 50px rgba(15, 23, 42, 0.16);
     }
@@ -396,7 +376,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         gap: 1rem;
         padding: 1.15rem 1.15rem 1rem;
         border-bottom: 1px solid rgba(226, 232, 240, 0.9);
-        background: rgba(255, 255, 255, 0.8);
+        background: rgba(248, 250, 252, 0.92);
         backdrop-filter: blur(12px);
     }
 
@@ -460,6 +440,12 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         color: #64748b;
     }
 
+    .return-drawer__loading.hidden,
+    .return-drawer__empty.hidden,
+    #return-detail-main.hidden {
+        display: none !important;
+    }
+
     .return-drawer__empty-icon {
         width: 4rem;
         height: 4rem;
@@ -474,15 +460,21 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
     .return-drawer__hero {
         display: flex;
-        align-items: flex-end;
+        align-items: flex-start;
         justify-content: space-between;
         gap: 1rem;
-        border-radius: 1.5rem;
+        border-radius: 1.2rem;
         padding: 1rem 1.05rem;
         margin-bottom: 1rem;
-        background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, color-mix(in srgb, var(--pos-accent) 55%, #0f172a) 100%);
-        color: #fff;
-        box-shadow: 0 16px 34px rgba(15, 23, 42, 0.18);
+        background: #fff;
+        color: #0f172a;
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+    }
+
+    .return-drawer__hero-main {
+        min-width: 0;
+        flex: 1;
     }
 
     .return-drawer__hero-label {
@@ -490,7 +482,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         font-size: 0.76rem;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: rgba(255, 255, 255, 0.72);
+        color: #94a3b8;
     }
 
     .return-drawer__hero-value {
@@ -498,6 +490,32 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         font-size: clamp(1.45rem, 2vw, 2.2rem);
         font-weight: 900;
         line-height: 1.05;
+        color: #be123c;
+    }
+
+    .return-drawer__hero-tags {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        margin-top: 0.8rem;
+    }
+
+    .return-drawer__hero-tag {
+        display: inline-flex;
+        align-items: center;
+        border-radius: 9999px;
+        background: #f8fafc;
+        border: 1px solid rgba(226, 232, 240, 0.95);
+        padding: 0.38rem 0.7rem;
+        font-size: 0.76rem;
+        font-weight: 700;
+        color: #334155;
+    }
+
+    .return-drawer__hero-tag--strong {
+        background: #fee2e2;
+        border-color: #fecaca;
+        color: #be123c;
     }
 
     .return-drawer__hero-meta {
@@ -506,7 +524,8 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         align-items: flex-end;
         gap: 0.45rem;
         font-size: 0.82rem;
-        color: rgba(255, 255, 255, 0.84);
+        color: #64748b;
+        text-align: right;
     }
 
     .return-detail-grid {
@@ -516,16 +535,32 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         margin-bottom: 1rem;
     }
 
+    .return-detail-grid--primary {
+        margin-bottom: 1rem;
+    }
+
+    .return-detail-grid--secondary {
+        margin-bottom: 0;
+    }
+
     .return-detail-card,
     .return-detail-block {
-        border-radius: 1.3rem;
+        border-radius: 1rem;
         border: 1px solid rgba(226, 232, 240, 0.95);
-        background: rgba(255, 255, 255, 0.92);
-        box-shadow: 0 10px 20px rgba(15, 23, 42, 0.04);
+        background: #fff;
+        box-shadow: none;
     }
 
     .return-detail-card {
         padding: 0.95rem 1rem;
+    }
+
+    .return-detail-card--primary {
+        background: #fff;
+    }
+
+    .return-detail-card--muted {
+        background: #f8fafc;
     }
 
     .return-detail-card__label {
@@ -577,6 +612,11 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         font-weight: 700;
     }
 
+    .return-detail-block__badge--accent {
+        background: #f1f5f9;
+        color: #475569;
+    }
+
     .return-detail-reason {
         border-radius: 1rem;
         background: #fff7ed;
@@ -599,14 +639,15 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         grid-template-columns: minmax(0, 1fr) auto;
         gap: 0.9rem;
         border-radius: 1.2rem;
-        background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
+        background: #fff;
         border: 1px solid rgba(226, 232, 240, 0.95);
         padding: 0.9rem;
+        box-shadow: none;
     }
 
     .return-item__name {
         margin: 0 0 0.3rem;
-        font-size: 0.93rem;
+        font-size: 1rem;
         font-weight: 800;
         color: #0f172a;
     }
@@ -622,6 +663,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         display: flex;
         flex-wrap: wrap;
         gap: 0.45rem;
+        align-items: center;
     }
 
     .return-item__chip {
@@ -634,6 +676,28 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         padding: 0.36rem 0.65rem;
         font-size: 0.74rem;
         font-weight: 700;
+    }
+
+    .return-item__qty {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 0.35rem;
+        margin: 0 0 0.7rem;
+        line-height: 1;
+    }
+
+    .return-item__qty-label {
+        font-size: 0.72rem;
+        font-weight: 800;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: #94a3b8;
+    }
+
+    .return-item__qty-value {
+        font-size: 1.55rem;
+        font-weight: 900;
+        color: #be123c;
     }
 
     .return-item__amount {
@@ -654,7 +718,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     }
 
     .return-item__amount-value {
-        font-size: 1rem;
+        font-size: 1.08rem;
         font-weight: 900;
         color: #be123c;
     }
@@ -704,6 +768,15 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     @media (max-width: 767px) {
         .return-detail-grid {
             grid-template-columns: 1fr;
+        }
+
+        .return-drawer__hero {
+            flex-direction: column;
+        }
+
+        .return-drawer__hero-meta {
+            align-items: flex-start;
+            text-align: left;
         }
 
         .return-item {
@@ -909,9 +982,8 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         }
 
         tbody.innerHTML = filteredReturnRows.map(function (row) {
-            const isActive = Number(row.id || 0) === Number(currentReturnDetailId || 0);
             return ''
-                + '<tr class="return-row border-b border-slate-100 cursor-pointer ' + (isActive ? 'is-active' : '') + '" data-rid="' + Number(row.id || 0) + '">'
+                + '<tr class="return-row border-b border-slate-100 cursor-pointer" data-rid="' + Number(row.id || 0) + '">'
                 + '  <td class="py-3 px-3">'
                 + '    <div class="return-row__code"><span class="return-row__dot"></span><span>' + returnEsc(row.code || '') + '</span></div>'
                 + '  </td>'
@@ -1007,13 +1079,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         if (mainEl) mainEl.classList.toggle('hidden', !options.main);
     }
 
-    function returnSetSelectedStatus(text) {
-        const el = document.getElementById('return-selected-status');
-        if (el) {
-            el.textContent = text;
-        }
-    }
-
     function returnRenderDetail(payload) {
         const header = payload?.header || {};
         const items = Array.isArray(payload?.items) ? payload.items : [];
@@ -1028,6 +1093,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         document.getElementById('ret-d-customer').textContent = customerText;
         document.getElementById('ret-d-cashier').textContent = header.cashier_name || '-';
         document.getElementById('ret-d-code').textContent = header.code || '-';
+        document.getElementById('ret-d-code-secondary').textContent = header.code || '-';
         document.getElementById('ret-d-reason').textContent = header.reason || 'Không có ghi chú.';
         document.getElementById('ret-d-items-summary').textContent = returnFormatNumber(items.length) + ' sản phẩm';
 
@@ -1041,8 +1107,11 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                         + '  <div>'
                         + '    <p class="return-item__name">' + returnEsc(item.product_name || 'Sản phẩm') + '</p>'
                         + '    <p class="return-item__sku">SKU: ' + returnEsc(item.product_sku || '-') + '</p>'
+                        + '    <div class="return-item__qty">'
+                        + '      <span class="return-item__qty-label">SL hoàn</span>'
+                        + '      <span class="return-item__qty-value">' + returnFormatNumber(item.quantity || 0) + '</span>'
+                        + '    </div>'
                         + '    <div class="return-item__meta">'
-                        + '      <span class="return-item__chip">SL hoàn: ' + returnFormatNumber(item.quantity || 0) + '</span>'
                         + '      <span class="return-item__chip">Đơn giá: ' + returnFormatMoney(item.price || 0) + '</span>'
                         + (Number(item.is_tracking || 0) === 1 ? '<span class="return-item__chip">Có tracking</span>' : '<span class="return-item__chip">Không tracking</span>')
                         + '    </div>'
@@ -1057,19 +1126,14 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         }
 
         returnSetDrawerState({ loading: false, empty: false, main: true });
-        returnSetSelectedStatus('Đang xem ' + (header.code || 'phiếu hoàn'));
-        returnRenderRows();
     }
 
     async function openReturnDetail(returnId) {
         const normalizedId = Number(returnId || 0);
         if (normalizedId <= 0) return;
 
-        currentReturnDetailId = normalizedId;
         returnOpenDrawer();
         returnSetDrawerState({ loading: true, empty: false, main: false });
-        returnSetSelectedStatus('Đang tải chi tiết phiếu #' + normalizedId);
-        returnRenderRows();
 
         if (returnDrawerDetailCache[normalizedId]) {
             returnRenderDetail(returnDrawerDetailCache[normalizedId]);
@@ -1099,7 +1163,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             document.getElementById('return-detail-title').textContent = 'Không tải được dữ liệu';
             document.getElementById('return-detail-subtitle').textContent = error.message || 'Đã xảy ra lỗi khi tải chi tiết.';
             returnSetDrawerState({ loading: false, empty: true, main: false });
-            returnSetSelectedStatus('Không tải được phiếu hoàn');
         }
     }
 

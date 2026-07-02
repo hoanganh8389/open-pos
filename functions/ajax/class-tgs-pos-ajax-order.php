@@ -2647,6 +2647,7 @@ class TGS_POS_Ajax_Order
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $item_table = $wpdb->prefix . 'local_ledger_item';
         $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
+        $return_type = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
         $item_ledger_id_expression = self::get_list_order_item_ledger_id_expression('parent_l', $ledger_table, $item_table);
@@ -3720,6 +3721,16 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        $return_count = intval($wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*)
+             FROM $ledger_table
+             WHERE local_ledger_parent_id = %d
+               AND local_ledger_type = %d
+               AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $order_id,
+            $return_type
+        )));
+
         wp_send_json_success([
             'id' => $order_id,
             'code' => $order->local_ledger_code ?? '',
@@ -3743,6 +3754,8 @@ class TGS_POS_Ajax_Order
             'payment_receipts' => $payment_receipts,
             'customer_cash_given' => $customer_cash_given,
             'sale_ledger_id' => $items_ledger_id,
+            'has_return' => $return_count > 0 ? 1 : 0,
+            'return_count' => $return_count,
         ]);
     }
 

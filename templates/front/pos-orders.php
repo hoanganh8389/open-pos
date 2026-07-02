@@ -492,13 +492,25 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     function updateOrderDetailActions() {
         const markBtn = document.getElementById('mark-printed-btn');
-        if (!markBtn) return;
+        const returnBtn = document.getElementById('detail-return-btn');
+        if (!markBtn && !returnBtn) return;
 
-        if (!currentOrderDetail || Number(currentOrderDetail.printed || 0) === 1) {
-            markBtn.classList.add('hidden');
-            return;
+        if (markBtn) {
+            if (!currentOrderDetail || Number(currentOrderDetail.printed || 0) === 1) {
+                markBtn.classList.add('hidden');
+            } else {
+                markBtn.classList.remove('hidden');
+            }
         }
-        markBtn.classList.remove('hidden');
+
+        if (returnBtn) {
+            const hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
+            returnBtn.disabled = hasReturn;
+            returnBtn.textContent = hasReturn ? 'Đã hoàn hàng' : 'Hoàn hàng';
+            returnBtn.classList.toggle('opacity-50', hasReturn);
+            returnBtn.classList.toggle('cursor-not-allowed', hasReturn);
+            returnBtn.classList.toggle('hover:bg-rose-600', !hasReturn);
+        }
     }
 
     function viewOrderDetail(orderId) {
@@ -625,6 +637,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     function openReturnModalFromDetail() {
         const orderId = Number((currentOrderDetail && currentOrderDetail.id) || 0);
+        if (Number((currentOrderDetail && currentOrderDetail.has_return) || 0) > 0) return;
         if (orderId <= 0) return;
         closeOrderDetail();
         openReturnModal(orderId);
