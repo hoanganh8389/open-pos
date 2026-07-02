@@ -952,11 +952,11 @@ window.posCartMethods = {
 
   getTotalLotCount() {
     const tab = this.getCurrentTab();
-    return tab.cart.reduce(
-      (total, item) =>
-        total + (item.lotBarcodes ? item.lotBarcodes.length : item.qty || 0),
-      0,
-    );
+    return tab.cart.reduce((total, item) => {
+      const baseQty = item.lotBarcodes ? item.lotBarcodes.length : item.qty || 0;
+      const ratio = this.getSelectedSaleUnitRatio(item);
+      return total + Math.floor(baseQty / ratio);
+    }, 0);
   },
 
   getCartGroupCount() {

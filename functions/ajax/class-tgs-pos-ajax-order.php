@@ -3593,11 +3593,22 @@ class TGS_POS_Ajax_Order
                     continue;
                 }
 
-                // Calculate item total with tax
-                // tax is percentage (%), need to convert to amount
-                $item_subtotal = $product_data['price'] * $product_data['quantity'];
-                $tax_rate = isset($product_data['tax']) ? floatval($product_data['tax']) / 100 : 0;
-                $item_tax = $item_subtotal * $tax_rate;
+                // Calculate item total with tax.
+                // Frontend gửi price = đơn giá TRƯỚC thuế, kèm tax_percent / tax_amount / subtotal_no_vat.
+                $item_subtotal = isset($product_data['subtotal_no_vat'])
+                    ? (float) $product_data['subtotal_no_vat']
+                    : (float) $product_data['price'] * $product_data['quantity'];
+
+                if (isset($product_data['tax_amount'])) {
+                    $item_tax = (float) $product_data['tax_amount'];
+                } else {
+                    // tax là phần trăm (%), ưu tiên tax_percent rồi tới tax
+                    $tax_percent = isset($product_data['tax_percent'])
+                        ? floatval($product_data['tax_percent'])
+                        : (isset($product_data['tax']) ? floatval($product_data['tax']) : 0);
+                    $item_tax = $item_subtotal * ($tax_percent / 100);
+                }
+
                 $item_total = $item_subtotal + $item_tax;
 
                 $order->add_product($product, $product_data['quantity'], [
