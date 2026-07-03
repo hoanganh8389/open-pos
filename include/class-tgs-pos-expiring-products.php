@@ -105,7 +105,15 @@ class TGS_POS_Expiring_Products
             }
         }
 
-        $sql = "SELECT i.local_product_sku, i.exp_date, SUM(i.quantity) as total_qty, MAX(i.is_tracking) as is_tracking
+        $has_qty_col = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$item_table} LIKE %s", 'local_ledger_item_qty')) === 'local_ledger_item_qty';
+        $qty_col = $has_qty_col ? 'i.local_ledger_item_qty' : 'i.quantity';
+        $qty_sum = "SUM(CASE
+                        WHEN i.local_ledger_item_type = 1 THEN ABS({$qty_col})
+                        WHEN i.local_ledger_item_type = 2 THEN -ABS({$qty_col})
+                        ELSE COALESCE({$qty_col}, 0)
+                    END)";
+
+        $sql = "SELECT i.local_product_sku, i.exp_date, {$qty_sum} as total_qty, MAX(i.is_tracking) as is_tracking
                 FROM {$item_table} i
                 INNER JOIN {$ledger_table} l ON l.local_ledger_id = i.local_ledger_id
                 WHERE " . implode(' AND ', $where) . "
@@ -150,6 +158,9 @@ class TGS_POS_Expiring_Products
         // Lấy tồn kho thực tế cho tất cả SKU
         $stock_map = TGS_POS_Global_Products::get_stock_for_skus($skus, $blog_id);
 
+        // Lấy cấu hình tồn max theo SKU + blog hiện tại
+        $max_qty_map = self::get_max_qty_for_skus($skus, $blog_id);
+
         $products = [];
         foreach ($items as $item) {
             $sku = (string) $item['local_product_sku'];
@@ -186,7 +197,9 @@ class TGS_POS_Expiring_Products
                     'image' => (string) $pos['image'],
                     'sale_price' => (float) $pos['price'],
                     'is_tracking' => $is_tracking,
-                    'total_qty' => $actual_stock,
+                    'total_qty' => 0,
+                    'actual_stock' => $actual_stock,
+                    'max_qty' => (float) ($max_qty_map[$sku] ?? 0),
                     'total_entries' => 0,
                     'earliest_exp_date' => $is_no_hsd ? '' : $raw_exp_date,
                     'earliest_exp_date_formatted' => $exp_label,
@@ -203,6 +216,7 @@ class TGS_POS_Expiring_Products
             }
 
             if (!isset($products[$product_id]['_expiry_index'][$exp_key])) {
+                $products[$product_id]['total_qty'] += $qty;
                 $products[$product_id]['_expiry_index'][$exp_key] = count($products[$product_id]['expiry_entries']);
                 $products[$product_id]['expiry_entries'][] = [
                     'entry_type' => 'hsd',
@@ -232,6 +246,41 @@ class TGS_POS_Expiring_Products
         $products = array_values($products);
         self::sort_products($products);
         return $products;
+    }
+
+    private static function get_max_qty_for_skus(array $skus, $blog_id)
+    {
+        global $wpdb;
+
+        $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+            return trim((string) $sku);
+        }, $skus))));
+
+        if (empty($skus)) {
+            return [];
+        }
+
+        $table = $wpdb->base_prefix . 'global_sku_stock_config';
+        if (!TGS_POS_Global_Products::table_exists($table)) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+        $params = $skus;
+        $params[] = (int) $blog_id;
+
+        $sql = "SELECT product_sku, max_qty FROM {$table} WHERE product_sku IN ({$placeholders}) AND blog_id = %d";
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
+
+        $map = [];
+        foreach ($rows as $row) {
+            $sku = (string) ($row['product_sku'] ?? '');
+            if ($sku !== '') {
+                $map[$sku] = (float) ($row['max_qty'] ?? 0);
+            }
+        }
+
+        return $map;
     }
 
     private static function build_summary(array $products)
