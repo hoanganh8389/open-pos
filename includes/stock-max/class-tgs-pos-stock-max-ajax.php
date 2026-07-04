@@ -311,7 +311,7 @@ class TGS_POS_Stock_Max_Ajax
     {
         self::verify_access();
         TGS_POS_Stock_Max_Helper::verify_nonce();
-        $rows = TGS_POS_Stock_Max_New_Repository::list_requests([
+        $rows = TGS_POS_Stock_Max_Repository::list_requests([
             'mode' => sanitize_key($_POST['mode'] ?? 'shop'),
             'status' => sanitize_key($_POST['status'] ?? ''),
             'search' => sanitize_text_field($_POST['search'] ?? ''),
@@ -341,7 +341,7 @@ class TGS_POS_Stock_Max_Ajax
             }
         }
 
-        $result = TGS_POS_Stock_Max_New_Repository::create_request([
+        $result = TGS_POS_Stock_Max_Repository::create_request([
             'request_title' => sanitize_text_field($_POST['request_title'] ?? ''),
             'note' => sanitize_textarea_field($_POST['note'] ?? ''),
             'items' => $items,
@@ -434,7 +434,7 @@ class TGS_POS_Stock_Max_Ajax
     {
         self::verify_access();
         TGS_POS_Stock_Max_Helper::verify_nonce();
-        $result = TGS_POS_Stock_Max_New_Repository::apply_request(absint($_POST['request_id'] ?? 0));
+        $result = TGS_POS_Stock_Max_Repository::apply_request(absint($_POST['request_id'] ?? 0));
         if (is_wp_error($result)) {
             wp_send_json_error(['message' => $result->get_error_message()], 400);
         }
