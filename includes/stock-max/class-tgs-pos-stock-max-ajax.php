@@ -255,12 +255,19 @@ class TGS_POS_Stock_Max_Ajax
             wp_send_json_success(['items' => []]);
         }
 
-        TGS_POS_Stock_Max_Helper::ensure_global_product_source();
-        if (!class_exists('TGS_Global_Product_Source')) {
+        // Dùng TGS_POS_Global_Products thay vì TGS_Global_Product_Source (độc lập với tgs_shop_management)
+        if (!class_exists('TGS_POS_Global_Products')) {
+            $file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-global-products.php';
+            if (file_exists($file)) {
+                require_once $file;
+            }
+        }
+
+        if (!class_exists('TGS_POS_Global_Products')) {
             wp_send_json_success(['items' => []]);
         }
 
-        $result = TGS_Global_Product_Source::query_products([
+        $result = TGS_POS_Global_Products::query_products([
             'search' => $keyword,
             'page' => 1,
             'per_page' => 30,
