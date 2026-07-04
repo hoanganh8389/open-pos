@@ -134,6 +134,9 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-repository.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-repository.php';
             }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-new-repository.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-new-repository.php';
+            }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-xlsx-writer.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-xlsx-writer.php';
             }
@@ -319,6 +322,18 @@ if (!class_exists('Tmdpos_Init')) {
                 wp_enqueue_script('tmdpos-stock-max-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-max.js', array('jquery'), '1.0.0', true);
 
                 wp_localize_script('tmdpos-stock-max-js', 'TgsPosSmr', array(
+                    'ajaxUrl' => admin_url('admin-ajax.php'),
+                    'nonce' => wp_create_nonce('tmd_pos_nonce'),
+                    'currentBlogId' => get_current_blog_id(),
+                ));
+            }
+
+            // Enqueue assets cho Stock Max New page
+            if (is_page('pos-stock-max-new')) {
+                wp_enqueue_style('tmdpos-stock-max-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-stock-max.css', array(), '1.0.0');
+                wp_enqueue_script('tmdpos-stock-max-new-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-max-new.js', array('jquery'), '1.0.0', true);
+
+                wp_localize_script('tmdpos-stock-max-new-js', 'TgsPosSmrNew', array(
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),
                     'currentBlogId' => get_current_blog_id(),
@@ -528,6 +543,20 @@ if (!class_exists('Tmdpos_Init')) {
                     'post_author' => 1,
                 ));
             }
+
+            // Page "Pos Stock Max New" (đăng ký max cho sản phẩm mới chưa có mã hàng)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max New'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Stock Max New',
+                    'post_name' => 'pos-stock-max-new',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
         }
 
         /*assign pos template to pos screen*/
@@ -635,6 +664,13 @@ if (!class_exists('Tmdpos_Init')) {
             $page = !empty($query->post) ? $query->post : null;
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-existing.php';
+            }
+
+            // Pos Stock Max New (đăng ký max cho sản phẩm mới chưa có mã hàng)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max New'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-new.php';
             }
 
             return $page_template;
