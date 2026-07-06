@@ -147,7 +147,7 @@
                 '<td><strong>' + esc(p.product_sku || p.global_product_sku) + '</strong></td>' +
                 '<td>' + esc(p.product_name || p.global_product_name) + '</td>' +
                 '<td class="text-end smre-current-max">' + esc(qty(p.current_max_qty || 0)) + '</td>' +
-                '<td><input type="number" min="0" step="0.001" class="form-control form-control-sm smre-new-max" placeholder="Max mới"></td>' +
+                '<td><input type="number" min="0" step="1" class="form-control form-control-sm smre-new-max" placeholder="Max mới"></td>' +
                 '<td><input type="text" class="form-control form-control-sm smre-row-note" placeholder="Ghi chú dòng"></td>' +
                 '<td class="smre-warning-cell text-muted">-</td>' +
             '</tr>';
@@ -279,8 +279,12 @@
         if (data.can_shop_edit) {
             html += '<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-2" style="background-color: var(--pos-accent);" id="smreSaveShopBtn"><i class="bx bx-save"></i> Lưu phiếu</button>';
         }
-        if (data.can_warehouse_review && data.request.status === 'submitted') {
+        // Nút Duyệt phiếu: chỉ hiển thị khi đang ở kho (isWarehouse = true)
+        if (state.isWarehouse && data.can_warehouse_review && data.request.status === 'submitted') {
             html += '<button type="button" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium inline-flex items-center gap-2" id="smreApproveBtn"><i class="bx bx-check"></i> Duyệt phiếu</button>';
+        }
+        // Nút Hủy: shop có thể hủy phiếu của mình khi đang chờ duyệt, kho cũng có thể hủy
+        if (data.request.status === 'submitted' && (data.can_shop_edit || (state.isWarehouse && data.can_warehouse_review))) {
             html += '<button type="button" class="px-4 py-2 border border-red-300 text-red-600 hover:bg-red-50 rounded-lg text-sm font-medium inline-flex items-center gap-2" id="smreCancelBtn"><i class="bx bx-x"></i> Hủy</button>';
         }
         if (data.can_apply && data.request.status === 'approved') {
@@ -321,14 +325,14 @@
             html += '<td class="px-4 py-3 text-right ' + (item.snapshot_changed ? 'text-orange-600 font-bold' : 'text-gray-600') + '">' + esc(item.latest_max_qty || '0') + '</td>';
 
             if (canShop) {
-                html += '<td class="px-4 py-3"><input type="number" min="0" step="0.001" class="w-24 px-2 py-1 border border-gray-300 rounded text-sm text-right focus:ring-2 focus:ring-blue-500 smre-detail-proposed" value="' + esc(qty(item.proposed_max_qty)) + '"></td>';
+                html += '<td class="px-4 py-3"><input type="number" min="0" step="1" class="w-24 px-2 py-1 border border-gray-300 rounded text-sm text-right focus:ring-2 focus:ring-blue-500 smre-detail-proposed" value="' + esc(qty(item.proposed_max_qty)) + '"></td>';
             } else {
                 html += '<td class="px-4 py-3 text-right"><strong class="text-blue-600">' + esc(item.proposed_max_qty_display || qty(item.proposed_max_qty)) + '</strong></td>';
             }
 
             if (isWarehouse) {
                 if (canWarehouse) {
-                    html += '<td class="px-4 py-3"><input type="number" min="0" step="0.001" class="w-24 px-2 py-1 border border-gray-300 rounded text-sm text-right focus:ring-2 focus:ring-blue-500 smre-warehouse-max" placeholder="Để trống" value="' + esc(qty(item.warehouse_max_qty)) + '"></td>';
+                    html += '<td class="px-4 py-3"><input type="number" min="0" step="1" class="w-24 px-2 py-1 border border-gray-300 rounded text-sm text-right focus:ring-2 focus:ring-blue-500 smre-warehouse-max" placeholder="Để trống" value="' + esc(qty(item.warehouse_max_qty)) + '"></td>';
                 } else {
                     html += '<td class="px-4 py-3 text-right text-gray-700">' + esc(item.warehouse_max_qty_display || '-') + '</td>';
                 }
