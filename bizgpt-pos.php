@@ -31,7 +31,7 @@ if (!defined('TMDPOS_IMAGE_PATH')) {
 }
 
 if (!defined('TMDPOS_PLUGIN_VERSION')) {
-    define('TMDPOS_PLUGIN_VERSION', '1.2.0');
+    define('TMDPOS_PLUGIN_VERSION', '1.2.1');
 }
 
 if (!defined('TMDPOS_POS_TABLE')) {
