@@ -132,13 +132,15 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Mã hàng</th>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tên hàng</th>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Max hiện tại</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Đang đo (ngày)</th>
+                                    <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Tốc bán/ngày</th>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Max mới</th>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ghi chú dòng</th>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Cảnh báo</th>
                                 </tr>
                             </thead>
                             <tbody id="smreProductBody">
-                                <tr><td colspan="6" class="text-center text-gray-400 py-6">Bấm Fill toàn bộ sản phẩm hoặc tìm SKU để bắt đầu.</td></tr>
+                                <tr><td colspan="8" class="text-center text-gray-400 py-6">Bấm Fill toàn bộ sản phẩm hoặc tìm SKU để bắt đầu.</td></tr>
                             </tbody>
                         </table>
                     </div>
@@ -203,6 +205,48 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
         </section>
 
         <div id="smreToast" class="hidden fixed bottom-4 right-4 px-4 py-3 rounded-lg text-sm text-white shadow-lg z-50"></div>
+    </div>
+</div>
+
+<!-- Modal Chi tiết tốc độ bán -->
+<div id="smreSellSpeedModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+    <div class="bg-white rounded-xl shadow-xl max-w-3xl w-full mx-4 max-h-[90vh] overflow-hidden flex flex-col">
+        <div class="flex items-center justify-between p-4 border-b border-gray-200">
+            <h3 class="text-lg font-bold text-gray-900" id="smreSellSpeedModalTitle">Chi tiết tốc độ bán</h3>
+            <button type="button" class="text-gray-400 hover:text-gray-600" id="smreSellSpeedModalClose">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+                </svg>
+            </button>
+        </div>
+        <div class="p-6 overflow-y-auto flex-1">
+            <div class="grid grid-cols-3 gap-4 mb-6">
+                <div class="bg-blue-50 rounded-lg p-4">
+                    <div class="text-xs text-gray-600 mb-1">Tổng bán</div>
+                    <div class="text-2xl font-bold text-blue-600" id="smreSellSpeedTotal">0</div>
+                </div>
+                <div class="bg-green-50 rounded-lg p-4">
+                    <div class="text-xs text-gray-600 mb-1">Trung bình/ngày</div>
+                    <div class="text-2xl font-bold text-green-600" id="smreSellSpeedAvg">0</div>
+                </div>
+                <div class="bg-purple-50 rounded-lg p-4">
+                    <div class="text-xs text-gray-600 mb-1">Đang đo</div>
+                    <div class="text-2xl font-bold text-purple-600" id="smreSellSpeedWindow">7 ngày</div>
+                </div>
+            </div>
+            <h4 class="text-sm font-semibold text-gray-700 mb-3">📊 Bán theo ngày</h4>
+            <div class="overflow-x-auto">
+                <table class="min-w-full text-sm">
+                    <thead class="bg-gray-50 border-b">
+                        <tr>
+                            <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ngày</th>
+                            <th class="px-3 py-2 text-right text-xs font-medium text-gray-500 uppercase">Số lượng bán</th>
+                        </tr>
+                    </thead>
+                    <tbody id="smreSellSpeedDays" class="divide-y divide-gray-100"></tbody>
+                </table>
+            </div>
+        </div>
     </div>
 </div>
 

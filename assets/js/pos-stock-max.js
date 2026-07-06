@@ -126,7 +126,7 @@
         saveChangedProducts();
 
         var $tbody = $('#smreProductTable tbody');
-        $tbody.html('<tr><td colspan="6" class="text-center text-muted">Đang tải sản phẩm...</td></tr>');
+        $tbody.html('<tr><td colspan="8" class="text-center text-muted">Đang tải sản phẩm...</td></tr>');
         return ajax('existing_products', {
             all: all ? 1 : 0,
             search: $('#smreProductSearch').val() || ''
@@ -164,29 +164,159 @@
             $('#smreProductCount').text('Đã tải ' + state.products.length + ' mã' +
                 (changedList.length > 0 ? ' (' + changedList.length + ' đã điền)' : '') +
                 (data.is_truncated ? ' (giới hạn)' : ''));
-            renderProductRows();
 
-            // Khôi phục giá trị đã điền
+            // Render ngay sản phẩm (chưa có tốc độ bán)
+            renderProductRows();
             restoreChangedProducts();
+
+            // Load tốc độ bán từng batch (progressive)
+            loadSellSpeedProgressive();
         }, function (msg) {
-            $tbody.html('<tr><td colspan="6" class="text-center text-danger">' + esc(msg) + '</td></tr>');
+            $tbody.html('<tr><td colspan="8" class="text-center text-danger">' + esc(msg) + '</td></tr>');
+        });
+    }
+
+    // Load tốc độ bán theo batch để không bị lag
+    function loadSellSpeedProgressive() {
+        if (!state.products.length) {
+            return;
+        }
+
+        var allSkus = state.products.map(function(p) {
+            return p.product_sku || p.global_product_sku || '';
+        }).filter(function(sku) { return sku !== ''; });
+
+        if (!allSkus.length) {
+            return;
+        }
+
+        // Bước 1: Query nhanh để phát hiện SKU nào có bán
+        $.ajax({
+            url: smrAjaxUrl,
+            method: 'POST',
+            dataType: 'json',
+            data: {
+                action: 'tgs_pos_smr_sell_speed',
+                nonce: smrNonce,
+                skus_json: JSON.stringify(allSkus) // Gửi dưới dạng JSON string
+            }
+        }).then(function(res) {
+            if (!res || !res.success) {
+                console.error('Không tải được thông tin tốc độ bán');
+                return;
+            }
+
+            var sellSpeedMap = res.data.sell_speed || {};
+            console.log('Sell speed map:', sellSpeedMap);
+
+            // Cập nhật data và phân loại
+            var withSales = [];
+            var withoutSales = [];
+
+            state.products.forEach(function(p) {
+                var sku = p.product_sku || p.global_product_sku || '';
+                if (sellSpeedMap[sku]) {
+                    p.sell_speed_avg = sellSpeedMap[sku].avg;
+                    p.sell_speed_window_days = sellSpeedMap[sku].window_days;
+                    p.sell_speed_total = sellSpeedMap[sku].total;
+                    p.sell_speed_days_with_sales = sellSpeedMap[sku].days_with_sales;
+                    p.has_sales = sellSpeedMap[sku].has_sales || false;
+
+                    console.log('SKU:', sku, 'Total:', p.sell_speed_total, 'Avg:', p.sell_speed_avg, 'Has sales:', p.has_sales);
+
+                    if (p.has_sales) {
+                        withSales.push(p);
+                    } else {
+                        withoutSales.push(p);
+                    }
+                } else {
+                    p.has_sales = false;
+                    withoutSales.push(p);
+                }
+            });
+
+            console.log('With sales:', withSales.length, 'Without sales:', withoutSales.length);
+
+            // Sắp xếp: có bán lên đầu (theo total desc), không bán xuống dưới
+            withSales.sort(function(a, b) {
+                return (b.sell_speed_total || 0) - (a.sell_speed_total || 0);
+            });
+
+            // Giữ lại các sản phẩm đã thay đổi ở đầu (ưu tiên cao nhất)
+            var changedSkus = Object.keys(state.changedProducts);
+            var changedList = [];
+            var notChangedWithSales = [];
+
+            withSales.forEach(function(p) {
+                var sku = p.product_sku || p.global_product_sku || '';
+                if (changedSkus.indexOf(sku) >= 0) {
+                    changedList.push(p);
+                } else {
+                    notChangedWithSales.push(p);
+                }
+            });
+
+            // Merge: đã thay đổi > có bán > không bán
+            state.products = changedList.concat(notChangedWithSales).concat(withoutSales);
+
+            console.log('Final order - first 5:', state.products.slice(0, 5).map(function(p) {
+                return {sku: p.product_sku || p.global_product_sku, total: p.sell_speed_total, avg: p.sell_speed_avg};
+            }));
+
+            // Re-render với thứ tự mới
+            renderProductRows();
+            restoreChangedProducts();
+
+            // Cập nhật tất cả display
+            updateSellSpeedDisplay(allSkus);
+        }, function() {
+            console.error('Lỗi khi tải tốc độ bán');
+        });
+    }
+
+    // Cập nhật hiển thị tốc độ bán cho các SKU cụ thể
+    function updateSellSpeedDisplay(skus) {
+        $('#smreProductTable tbody tr[data-sku]').each(function() {
+            var $tr = $(this);
+            var sku = $tr.data('sku') || '';
+            if (skus.indexOf(sku) < 0) return;
+
+            var idx = Number($tr.data('index'));
+            var p = state.products[idx];
+            if (!p) return;
+
+            var windowDays = p.sell_speed_window_days || 7;
+            var sellSpeed = p.sell_speed_avg || 0;
+            var sellSpeedDisplay = sellSpeed > 0
+                ? '<a href="#" class="text-blue-600 hover:underline smre-view-sell-speed" data-sku="' + esc(sku) + '">' + esc(qty(sellSpeed)) + '</a>'
+                : '-';
+
+            // Cập nhật 2 cột
+            $tr.find('td').eq(3).html(windowDays); // Cột "Đang đo"
+            $tr.find('td').eq(4).html(sellSpeedDisplay); // Cột "Tốc bán/ngày"
         });
     }
 
     function renderProductRows() {
         var $tbody = $('#smreProductTable tbody');
         if (!state.products.length) {
-            $tbody.html('<tr><td colspan="6" class="text-center text-muted">Không tìm thấy sản phẩm.</td></tr>');
+            $tbody.html('<tr><td colspan="8" class="text-center text-muted">Không tìm thấy sản phẩm.</td></tr>');
             return;
         }
 
         $tbody.html(state.products.map(function (p, idx) {
             var sku = p.product_sku || p.global_product_sku || '';
             var isChanged = state.changedProducts[sku] ? 'bg-yellow-50' : '';
+            var windowDays = p.sell_speed_window_days || 7;
+            var sellSpeed = p.sell_speed_avg || 0;
+            var sellSpeedDisplay = sellSpeed > 0 ? '<a href="#" class="text-blue-600 hover:underline smre-view-sell-speed" data-sku="' + esc(sku) + '">' + esc(qty(sellSpeed)) + '</a>' : '-';
+
             return '<tr data-index="' + idx + '" data-sku="' + esc(sku) + '" class="' + isChanged + '">' +
                 '<td><strong>' + esc(sku) + '</strong></td>' +
                 '<td>' + esc(p.product_name || p.global_product_name) + '</td>' +
                 '<td class="text-end smre-current-max">' + esc(qty(p.current_max_qty || 0)) + '</td>' +
+                '<td class="text-center text-gray-600">' + windowDays + '</td>' +
+                '<td class="text-center">' + sellSpeedDisplay + '</td>' +
                 '<td><input type="number" min="0" step="1" class="form-control form-control-sm smre-new-max" placeholder="Max mới"></td>' +
                 '<td><input type="text" class="form-control form-control-sm smre-row-note" placeholder="Ghi chú dòng"></td>' +
                 '<td class="smre-warning-cell text-muted">-</td>' +
@@ -576,6 +706,64 @@
         $('#smreDetailActions').on('click', '#smreApplyBtn', function () {
             saveWarehouseReview(false).then(applyRequest);
         });
+
+        // Modal tốc độ bán
+        $('#smreProductTable').on('click', '.smre-view-sell-speed', function (e) {
+            e.preventDefault();
+            var sku = $(this).data('sku');
+            openSellSpeedModal(sku);
+        });
+        $('#smreSellSpeedModalClose').on('click', closeSellSpeedModal);
+        $('#smreSellSpeedModal').on('click', function (e) {
+            if (e.target === this) closeSellSpeedModal();
+        });
+    }
+
+    function openSellSpeedModal(sku) {
+        $('#smreSellSpeedModalTitle').text('Chi tiết tốc độ bán - ' + sku);
+        $('#smreSellSpeedModal').removeClass('hidden');
+        $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-muted py-4">Đang tải...</td></tr>');
+
+        $.ajax({
+            url: smrAjaxUrl,
+            method: 'POST',
+            dataType: 'json',
+            data: {
+                action: 'tgs_pos_smr_sell_speed_detail',
+                nonce: smrNonce,
+                product_sku: sku
+            }
+        }).then(function (res) {
+            if (!res || !res.success) {
+                $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-danger">Không tải được dữ liệu.</td></tr>');
+                return;
+            }
+
+            var data = res.data;
+            $('#smreSellSpeedTotal').text(qty(data.total || 0));
+            $('#smreSellSpeedAvg').text(qty(data.avg || 0));
+            $('#smreSellSpeedWindow').text((data.window_days || 7) + ' ngày');
+
+            var days = data.days || [];
+            if (!days.length) {
+                $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-muted">Chưa có dữ liệu bán.</td></tr>');
+                return;
+            }
+
+            $('#smreSellSpeedDays').html(days.map(function (d) {
+                var rowClass = d.qty > 0 ? '' : 'text-gray-400';
+                return '<tr class="' + rowClass + '">' +
+                    '<td class="px-3 py-2">' + esc(d.date) + '</td>' +
+                    '<td class="px-3 py-2 text-right font-semibold">' + (d.qty > 0 ? esc(qty(d.qty)) : '-') + '</td>' +
+                '</tr>';
+            }).join(''));
+        }, function () {
+            $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-danger">Lỗi kết nối.</td></tr>');
+        });
+    }
+
+    function closeSellSpeedModal() {
+        $('#smreSellSpeedModal').addClass('hidden');
     }
 
     bindEvents();

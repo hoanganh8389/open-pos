@@ -148,6 +148,10 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-ajax.php';
                 TGS_POS_Stock_Max_Ajax::init();
             }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-sell-speed.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/stock-max/class-tgs-pos-stock-max-sell-speed.php';
+                TGS_POS_Stock_Max_Sell_Speed::init();
+            }
         }
 
         /**
