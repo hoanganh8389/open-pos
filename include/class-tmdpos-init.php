@@ -324,6 +324,23 @@ if (!class_exists('Tmdpos_Init')) {
             // Giao diện POS tự load assets trong template Tailwind, ở đây không enqueue thêm để nhẹ nhất
             wp_enqueue_script('jquery');
 
+            // Ẩn bizchat widget trên tất cả trang POS
+            $pos_pages = array('pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
+                              'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
+                              'pos-internal-transfers', 'pos-return-history', 'pos-stock-max-existing', 'pos-stock-max-new',
+                              'pos-expiring');
+
+            if (is_page($pos_pages)) {
+                wp_add_inline_style('wp-block-library', '
+                    #bizchat-float-btn,
+                    #button-contact-vr,
+                    .bizcity-float-widget,
+                    #bizcity-float-widget {
+                        display: none !important;
+                    }
+                ');
+            }
+
             // Enqueue assets cho Stock Max Existing page
             if (is_page('pos-stock-max-existing')) {
                 wp_enqueue_style('tmdpos-stock-max-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-stock-max.css', array(), '1.0.0');
