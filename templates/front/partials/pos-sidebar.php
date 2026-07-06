@@ -80,7 +80,7 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
 if (!function_exists('tgs_pos_render_sidebar')) {
     function tgs_pos_render_sidebar($active_menu = 'pos', $use_alpine = false)
     {
-        $logo_url = TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
+        $logo_url = add_query_arg('ver', TMDPOS_PLUGIN_VERSION, TMDPOS_PLUGIN_URL . 'assets/images/logo.webp');
         $store_name = get_bloginfo('name');
         $store_tagline = get_option('tgs_shop_address', get_bloginfo('description'));
         $logout_url = wp_logout_url(home_url('pos'));
