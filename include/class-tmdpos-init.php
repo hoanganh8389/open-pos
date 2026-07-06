@@ -122,6 +122,10 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php';
             }
 
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-internal-transfer.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-internal-transfer.php';
+            }
+
             // TGS POS Expiring Products
             if (file_exists(TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-expiring-products.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'include/class-tgs-pos-expiring-products.php';
@@ -516,6 +520,19 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Internal Transfers'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Internal Transfers',
+                    'post_name' => 'pos-internal-transfers',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
             // Page "Pos Return History" (lịch sử hoàn hàng)
             $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Return History'));
             $page = !empty($query->post) ? $query->post : null;
@@ -563,7 +580,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Return History', 'Pos Stock Max Existing');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Internal Transfers', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -650,6 +667,12 @@ if (!class_exists('Tmdpos_Init')) {
             $page = !empty($query->post) ? $query->post : null;
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request.php';
+            }
+
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Internal Transfers'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
             }
 
             // Pos Return History (lịch sử hoàn hàng)

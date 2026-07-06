@@ -1,89 +1,252 @@
 <?php
-if (!defined('ABSPATH'))
+if (!defined('ABSPATH')) {
     exit;
+}
+
+if (!function_exists('tgs_pos_get_sidebar_items')) {
+    function tgs_pos_get_sidebar_items()
+    {
+        return [
+            [
+                'section' => 'Bán hàng',
+                'items' => [
+                    ['key' => 'pos', 'label' => 'Bán hàng', 'url' => home_url('pos'), 'icon' => 'shopping-bag'],
+                    ['key' => 'dashboard', 'label' => 'Dashboard', 'url' => home_url('pos-dashboard'), 'icon' => 'chart'],
+                    ['key' => 'orders', 'label' => 'Đơn hàng', 'url' => home_url('pos-orders'), 'icon' => 'receipt'],
+                    ['key' => 'customers', 'label' => 'Khách hàng', 'url' => home_url('pos-customers'), 'icon' => 'users'],
+                    ['key' => 'return_history', 'label' => 'Hoàn hàng', 'url' => home_url('pos-return-history'), 'icon' => 'rotate-left'],
+                ],
+            ],
+            [
+                'section' => 'Kho vận',
+                'items' => [
+                    ['key' => 'internal_transfers', 'label' => 'Phiếu luân chuyển nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
+                    ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
+                    ['key' => 'expiring', 'label' => 'Hạn sử dụng', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
+                ],
+            ],
+            [
+                'section' => 'Vận hành',
+                'items' => [
+                    ['key' => 'stock_max_existing', 'label' => 'Đăng ký max hàng có sẵn', 'url' => home_url('pos-stock-max-existing'), 'icon' => 'layers'],
+                    ['key' => 'stock_max_new', 'label' => 'Đăng ký max hàng mới', 'url' => home_url('pos-stock-max-new'), 'icon' => 'spark-box'],
+                    ['key' => 'selling_policies', 'label' => 'Chính sách bán hàng', 'url' => home_url('pos-selling-policies'), 'icon' => 'shield-doc'],
+                    ['key' => 'viettel_tax', 'label' => 'Gửi thuế', 'url' => home_url('pos-viettel-tax'), 'icon' => 'paper-plane'],
+                    ['key' => 'settings', 'label' => 'Cài đặt', 'url' => home_url('pos-settings'), 'icon' => 'settings'],
+                ],
+            ],
+        ];
+    }
+}
+
+if (!function_exists('tgs_pos_render_sidebar_icon')) {
+    function tgs_pos_render_sidebar_icon($icon)
+    {
+        switch ($icon) {
+            case 'shopping-bag':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.75 7.75h14.5l-1.1 9.35a2 2 0 0 1-1.98 1.77H7.83a2 2 0 0 1-1.98-1.77L4.75 7.75Zm4-1.25V5.75a3.25 3.25 0 1 1 6.5 0v.75" />';
+            case 'chart':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 19.25h16M7.25 16V10.5m4.75 5.5V6.75M16.75 16v-3.5" />';
+            case 'receipt':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 4.75h10a1 1 0 0 1 1 1v12.5l-2-1.25-2 1.25-2-1.25-2 1.25-2-1.25-2 1.25V5.75a1 1 0 0 1 1-1Zm2.25 4h5.5m-5.5 3h5.5" />';
+            case 'users':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15.5 18.25a4.75 4.75 0 0 0-9.5 0M10.75 11a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5Zm7.5 6.5a3.75 3.75 0 0 0-3-3.67M16.75 10a2.25 2.25 0 1 0 0-4.5" />';
+            case 'rotate-left':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6.25 8.5H3.75v-2.5M4 8.25a7 7 0 1 1-1 4.5" />';
+            case 'arrow-down-box':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8.25 10.75 12 14.5l3.75-3.75M12 5.5v8.75M5.75 19h12.5a1.25 1.25 0 0 0 1.25-1.25V6.25A1.25 1.25 0 0 0 18.25 5H5.75A1.25 1.25 0 0 0 4.5 6.25v11.5A1.25 1.25 0 0 0 5.75 19Z" />';
+            case 'arrow-up-box':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m8.25 10.25 3.75-3.75 3.75 3.75M12 15.5V6.75M5.75 19h12.5a1.25 1.25 0 0 0 1.25-1.25V6.25A1.25 1.25 0 0 0 18.25 5H5.75A1.25 1.25 0 0 0 4.5 6.25v11.5A1.25 1.25 0 0 0 5.75 19Z" />';
+            case 'swap':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7 7.25h10.5m0 0-2.5-2.5m2.5 2.5-2.5 2.5M17 16.75H6.5m0 0 2.5-2.5m-2.5 2.5 2.5 2.5" />';
+            case 'calendar-alert':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M7.75 4.75v2.5m8.5-2.5v2.5M4.75 9.25h14.5M6.25 6.5h11.5a1.5 1.5 0 0 1 1.5 1.5v9.75a1.5 1.5 0 0 1-1.5 1.5H6.25a1.5 1.5 0 0 1-1.5-1.5V8a1.5 1.5 0 0 1 1.5-1.5Zm5.75 4v3.25m0 2h.01" />';
+            case 'layers':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m12 4.75 7 3.5-7 3.5-7-3.5 7-3.5Zm7 7-7 3.5-7-3.5m14 3.5-7 3.5-7-3.5" />';
+            case 'spark-box':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.75 18.5 8v8L12 19.25 5.5 16V8L12 4.75Zm0 4 1 2.25 2.25 1-2.25 1-1 2.25-1-2.25-2.25-1 2.25-1 1-2.25Z" />';
+            case 'shield-doc':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 4.75c1.8 1.35 3.94 2.1 6.2 2.15v4.57c0 3.94-2.36 6.69-6.2 7.78-3.84-1.09-6.2-3.84-6.2-7.78V6.9c2.26-.05 4.4-.8 6.2-2.15Zm-2 5.75h4m-4 3h4" />';
+            case 'paper-plane':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m4.75 11.5 13.5-5.5-3.75 12-3.25-4-4 .75 2-3.25-4.5-1Z" />';
+            case 'settings':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5Zm7 3.75-.96.56a1.2 1.2 0 0 0-.56 1.36l.2 1.08-1.9 1.1-.78-.8a1.2 1.2 0 0 0-1.34-.26l-1.04.42a1.2 1.2 0 0 0-.76 1.13V18h-2v-1.41a1.2 1.2 0 0 0-.76-1.13l-1.04-.42a1.2 1.2 0 0 0-1.34.26l-.78.8-1.9-1.1.2-1.08a1.2 1.2 0 0 0-.56-1.36L5 12l.96-.56a1.2 1.2 0 0 0 .56-1.36l-.2-1.08 1.9-1.1.78.8a1.2 1.2 0 0 0 1.34.26l1.04-.42a1.2 1.2 0 0 0 .76-1.13V6h2v1.41a1.2 1.2 0 0 0 .76 1.13l1.04.42a1.2 1.2 0 0 0 1.34-.26l.78-.8 1.9 1.1-.2 1.08a1.2 1.2 0 0 0 .56 1.36L19 12Z" />';
+            default:
+                return '<circle cx="12" cy="12" r="3.25" stroke-width="1.8" />';
+        }
+    }
+}
 
 if (!function_exists('tgs_pos_render_sidebar')) {
-    /**
-    * Render POS sidebar
-    * @param string $active - Active menu key: 'pos', 'dashboard', 'orders', 'transfer_request', 'stock_max_request', 'customers', 'returns', 'expiring', 'settings'
-     * @param bool $useAlpine - Whether to use Alpine.js bindings (for pos-layout-tailwind.php)
-     */
-    function tgs_pos_render_sidebar($active = 'pos', $useAlpine = false)
+    function tgs_pos_render_sidebar($active_menu = 'pos', $use_alpine = false)
     {
-        $links = [
-            'pos' => ['title' => 'Bán hàng', 'slug' => 'pos', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7.5 7.5V6.75a4.5 4.5 0 019 0V7.5m-12.75 2.25h16.5l-1.223 8.562a2.25 2.25 0 01-2.228 1.938H7.2a2.25 2.25 0 01-2.228-1.938L3.75 9.75z" />'],
-            'expiring' => ['title' => 'Theo dõi sản phẩm', 'slug' => 'pos-expiring', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.25 3.75v1.5m7.5-1.5v1.5M3.75 9h16.5m-15 10.5h13.5a1.5 1.5 0 001.5-1.5V7.5a1.5 1.5 0 00-1.5-1.5H5.25a1.5 1.5 0 00-1.5 1.5V18a1.5 1.5 0 001.5 1.5zM9 13.5h6" />'],
-            'dashboard' => ['title' => 'Thống kê ngày', 'slug' => 'pos-dashboard', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 19.5h15M7.5 16.5v-3.75m4.5 3.75v-9m4.5 9v-6" />'],
-            'orders' => ['title' => 'Lịch sử đơn hàng', 'slug' => 'pos-orders', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5.25H7.5A2.25 2.25 0 005.25 7.5v10.5A2.25 2.25 0 007.5 20.25h9A2.25 2.25 0 0018.75 18V7.5A2.25 2.25 0 0016.5 5.25H15m-6 0a3 3 0 006 0m-6 0a3 3 0 016 0M9 10.5h6m-6 3h6m-6 3h4.5" />'],
-            'transfer_request' => ['title' => 'Đề nghị điều chuyển', 'slug' => 'pos-transfer-request', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.25 7.5h7.5m-7.5 4.5h7.5m-7.5 4.5h3M3.75 6A2.25 2.25 0 016 3.75h12A2.25 2.25 0 0120.25 6v12A2.25 2.25 0 0118 20.25H6A2.25 2.25 0 013.75 18V6z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.5 14.25l2.25 2.25m0 0l2.25-2.25m-2.25 2.25v-6" />'],
-            'selling_policies' => ['title' => 'Chính sách bán hàng', 'slug' => 'pos-selling-policies', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6M8.25 4.5h7.5a2.25 2.25 0 012.25 2.25v10.5A2.25 2.25 0 0115.75 19.5h-7.5A2.25 2.25 0 016 17.25V6.75A2.25 2.25 0 018.25 4.5z" />'],
-            'viettel_tax' => ['title' => 'DS gửi thuế', 'slug' => 'pos-viettel-tax', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2.25 4.5H6.75A2.25 2.25 0 014.5 18.25V5.75A2.25 2.25 0 016.75 3.5h7.19a2.25 2.25 0 011.59.66l2.81 2.81a2.25 2.25 0 01.66 1.59v9.69A2.25 2.25 0 0116.75 20.5z" />'],
-            'return_history' => ['title' => 'Lịch sử hoàn hàng', 'slug' => 'pos-return-history', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 14.25 4.5 9.75m0 0L9 5.25m-4.5 4.5H16.5a3 3 0 0 1 0 6H12" />'],
-            'stock_max_existing' => ['title' => 'Đăng ký max (có SKU)', 'slug' => 'pos-stock-max-existing', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-3-3v6m-5.25 7.5h10.5a2.25 2.25 0 002.25-2.25V5.25A2.25 2.25 0 0017.25 3H6.75A2.25 2.25 0 004.5 5.25v13.5A2.25 2.25 0 006.75 20.25z" />'],
-            'stock_max_new' => ['title' => 'Đăng ký max (chưa SKU)', 'slug' => 'pos-stock-max-new', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v6m3-3H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />'],
-            'customers' => ['title' => 'Khách hàng', 'slug' => 'pos-customers', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 18.72a8.94 8.94 0 00-6-2.22 8.94 8.94 0 00-6 2.22M15 9a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zM5.25 12a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />'],
-            'settings' => ['title' => 'Cài đặt', 'slug' => 'pos-settings', 'icon' => '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.5 6h3m4.5 0h7.5M4.5 12h7.5m4.5 0h3M4.5 18h3m4.5 0h7.5M10.5 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm6 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0zm-6 6a1.5 1.5 0 11-3 0 1.5 1.5 0 013 0z" />'],
-        ];
+        $logo_url = get_option('tgs_shop_logo', '');
+        $store_name = get_bloginfo('name');
+        $store_tagline = get_option('tgs_shop_address', get_bloginfo('description'));
+        $logout_url = wp_logout_url(home_url('pos'));
+        $fallback_initials = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $store_name), 0, 2));
 
-        // Alpine.js attributes for pos-layout-tailwind.php
-        $containerStyle = 'style="background-color: white; border-right: 1px solid rgba(0,0,0,0.08);"';
-        $containerClass = $useAlpine ? ':class="isMobile ? (isMobileMenuOpen ? \'open\' : \'\') : \'\'"' : '';
-?>
-        <div class="flex flex-col w-48 bg-white py-1 flex-shrink-0 sidebar-panel"
-            <?php echo $containerStyle; ?>
-            <?php echo $containerClass; ?>>
-            <!-- Site Logo -->
-            <div class="flex flex-col items-center justify-center px-3 mb-6 min-h-[3rem] gap-0">
-                <img src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>"
-                    alt="<?php echo esc_attr(get_bloginfo('name')); ?>"
-                    class="block h-12 w-auto max-w-full object-contain">
-                <span class="text-xs font-bold text-center leading-tight truncate" style="color: var(--pos-accent);">
-                    <?php echo esc_html(get_bloginfo('name')); ?>
-                </span>
+        $aside_attrs = '';
+        $close_button_attrs = 'onclick="closeMobileMenu()"';
+        if ($use_alpine) {
+            $aside_attrs = ' x-cloak x-bind:class="isMobile ? (isMobileMenuOpen ? \'translate-x-0\' : \'-translate-x-full\') : \'translate-x-0\'"';
+            $close_button_attrs = 'x-on:click="closeMobileMenu()"';
+        }
+        ?>
+<style>
+.sidebar-panel {
+    width: 264px;
+    min-width: 264px;
+    background: #ffffff;
+    color: #111827;
+    border-right: 1px solid #e5e7eb;
+    position: relative;
+    z-index: 50;
+}
+
+.sidebar-panel a {
+    text-decoration: none;
+}
+
+.sidebar-logo {
+    height: 44px;
+}
+
+.sidebar-menu-link {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 600;
+    color: #111827;
+    transition: background-color 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.sidebar-menu-link:hover {
+    background: #f9fafb;
+    color: #0f172a;
+    transform: translateX(2px);
+}
+
+.sidebar-menu-link.is-active {
+    background: color-mix(in srgb, var(--pos-accent, #2B5BA8) 10%, white);
+    color: #0f172a;
+    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pos-accent, #2B5BA8) 32%, #dbeafe);
+}
+
+.sidebar-section-title {
+    margin: 0 0 8px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #6b7280;
+}
+
+.sidebar-menu-icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+    color: #4b5563;
+}
+
+.sidebar-menu-link.is-active .sidebar-menu-icon {
+    color: var(--pos-accent, #2B5BA8);
+}
+
+.sidebar-menu-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.sidebar-mobile-close {
+    display: none;
+}
+
+@media (max-width: 1024px) {
+    .sidebar-panel {
+        position: fixed;
+        inset: 0 auto 0 0;
+        height: 100vh;
+        transform: translateX(-100%);
+        transition: transform 0.25s ease;
+    }
+
+    .sidebar-panel.open {
+        transform: translateX(0);
+    }
+
+    .sidebar-mobile-close {
+        display: inline-flex;
+    }
+}
+</style>
+
+<aside class="sidebar-panel flex h-screen flex-col overflow-hidden shadow-2xl lg:translate-x-0"
+    <?php echo $aside_attrs; ?>>
+    <div class="flex items-center justify-center border-b border-gray-200 px-5 py-4">
+        <a href="<?php echo esc_url(home_url('pos')); ?>" class="min-w-0 gap-3">
+            <?php if ($logo_url) : ?>
+            <img class="sidebar-logo" src="<?php echo esc_url($logo_url); ?>"
+                alt="<?php echo esc_attr($store_name); ?>">
+            <?php else : ?>
+            <div class="sidebar-logo flex items-center justify-center text-sm font-bold text-gray-900">
+                <?php echo esc_html($fallback_initials !== '' ? $fallback_initials : 'POS'); ?>
             </div>
+            <?php endif; ?>
+            <div class="min-w-0">
+                <div class="truncate text-sm text-center font-semibold text-gray-900">
+                    <?php echo esc_html($store_name); ?></div>
+                <div class="truncate text-xs text-gray-500"><?php echo esc_html($store_tagline); ?></div>
+            </div>
+        </a>
+        <button type="button"
+            class="sidebar-mobile-close h-9 w-9 items-center justify-center rounded-xl border border-gray-200 text-gray-500 hover:bg-gray-50 lg:hidden"
+            <?php echo $close_button_attrs; ?> aria-label="Đóng menu">
+            x
+        </button>
+    </div>
 
-            <!-- Menu Items -->
-            <nav class="flex-1 flex flex-col items-stretch space-y-1 px-2">
-                <?php foreach ($links as $key => $link):
-                    $isActive = $key === $active;
-                    $activeStyle = $isActive
-                        ? 'background-color: color-mix(in srgb, var(--pos-accent) 12%, transparent); border-color: color-mix(in srgb, var(--pos-accent) 40%, transparent);'
-                        : 'border-color: transparent;';
-                    $alpineClick = ($useAlpine && !empty($link['alpine_click'])) ? $link['alpine_click'] : '';
-                ?>
-                    <a href="<?php echo esc_url($link['slug'] === '#' ? '#' : home_url($link['slug'])); ?>"
-                        <?php echo $alpineClick !== '' ? 'x-on:click.prevent="' . esc_attr($alpineClick) . '"' : ''; ?>
-                        <?php echo !empty($link['new_tab']) ? 'target="_blank" rel="noopener noreferrer"' : ''; ?>
-                        class="flex items-center gap-1 px-3 py-3 rounded-xl transition-colors hover:opacity-80"
-                        style="color: var(--pos-accent); text-decoration: none; <?php echo esc_attr($activeStyle); ?>"
-                        title="<?php echo esc_attr($link['title']); ?>">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <?php echo $link['icon']; ?>
-                        </svg>
-                        <span class="text-sm font-medium truncate"><?php echo esc_html($link['title']); ?></span>
-                    </a>
-                <?php endforeach; ?>
-            </nav>
-
-            <!-- Logout Button -->
-            <div class="px-2 mt-2">
-                <a href="<?php echo wp_logout_url(home_url()); ?>"
-                    class="flex items-center gap-3 px-3 py-2 rounded-xl transition-colors hover:opacity-80"
-                    style="color: var(--pos-accent); border: 1px solid transparent;"
-                    onmouseover="this.style.backgroundColor='color-mix(in srgb, var(--pos-accent) 8%, transparent)'"
-                    onmouseout="this.style.backgroundColor='transparent'"
-                    title="Đăng xuất">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
+    <div class="flex-1 overflow-y-auto px-4 py-4">
+        <?php foreach (tgs_pos_get_sidebar_items() as $group) : ?>
+        <div class="mb-5">
+            <p class="sidebar-section-title"><?php echo esc_html($group['section']); ?></p>
+            <div class="space-y-1">
+                <?php foreach ($group['items'] as $item) : ?>
+                <?php $is_active = $active_menu === $item['key']; ?>
+                <a class="sidebar-menu-link <?php echo $is_active ? 'is-active' : ''; ?>"
+                    href="<?php echo esc_url($item['url']); ?>">
+                    <svg class="sidebar-menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor" aria-hidden="true">
+                        <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
                     </svg>
-                    <span class="text-xs font-medium">Đăng xuất</span>
+                    <span class="sidebar-menu-text"><?php echo esc_html($item['label']); ?></span>
+                    <?php if ($is_active) : ?>
+                    <span class="inline-flex h-2.5 w-2.5 rounded-full"
+                        style="background-color: var(--pos-accent, #2B5BA8);"></span>
+                    <?php endif; ?>
                 </a>
+                <?php endforeach; ?>
             </div>
         </div>
+        <?php endforeach; ?>
+    </div>
+
+    <div class="border-t border-gray-200 px-4 py-4">
+        <a class="sidebar-menu-link" href="<?php echo esc_url($logout_url); ?>">
+            <svg class="sidebar-menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                stroke="currentColor" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                    d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
+            </svg>
+            <span class="sidebar-menu-text">Đăng xuất</span>
+        </a>
+    </div>
+</aside>
 <?php
     }
 }
-?>
