@@ -207,7 +207,6 @@
             }
 
             var sellSpeedMap = res.data.sell_speed || {};
-            console.log('Sell speed map:', sellSpeedMap);
 
             // Cập nhật data và phân loại
             var withSales = [];
@@ -222,8 +221,6 @@
                     p.sell_speed_days_with_sales = sellSpeedMap[sku].days_with_sales;
                     p.has_sales = sellSpeedMap[sku].has_sales || false;
 
-                    console.log('SKU:', sku, 'Total:', p.sell_speed_total, 'Avg:', p.sell_speed_avg, 'Has sales:', p.has_sales);
-
                     if (p.has_sales) {
                         withSales.push(p);
                     } else {
@@ -234,8 +231,6 @@
                     withoutSales.push(p);
                 }
             });
-
-            console.log('With sales:', withSales.length, 'Without sales:', withoutSales.length);
 
             // Sắp xếp: có bán lên đầu (theo total desc), không bán xuống dưới
             withSales.sort(function(a, b) {
@@ -258,10 +253,6 @@
 
             // Merge: đã thay đổi > có bán > không bán
             state.products = changedList.concat(notChangedWithSales).concat(withoutSales);
-
-            console.log('Final order - first 5:', state.products.slice(0, 5).map(function(p) {
-                return {sku: p.product_sku || p.global_product_sku, total: p.sell_speed_total, avg: p.sell_speed_avg};
-            }));
 
             // Re-render với thứ tự mới
             renderProductRows();
