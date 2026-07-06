@@ -7,6 +7,7 @@
     var state = {
         isWarehouse: $app.data('is-warehouse') === 1 || $app.data('is-warehouse') === '1',
         products: [],
+        changedProducts: {}, // Lưu trữ các sản phẩm đã thay đổi: {sku: {product, proposed_max, note}}
         current: null,
         requestTimer: null,
         productTimer: null
@@ -121,15 +122,52 @@
     }
 
     function loadProducts(all) {
+        // Lưu các sản phẩm đã thay đổi trước khi load
+        saveChangedProducts();
+
         var $tbody = $('#smreProductTable tbody');
         $tbody.html('<tr><td colspan="6" class="text-center text-muted">Đang tải sản phẩm...</td></tr>');
         return ajax('existing_products', {
             all: all ? 1 : 0,
             search: $('#smreProductSearch').val() || ''
         }).then(function (data) {
-            state.products = data.items || [];
-            $('#smreProductCount').text('Đã tải ' + state.products.length + ' mã' + (data.is_truncated ? ' (đang giới hạn)' : ''));
+            var newProducts = data.items || [];
+
+            // Merge: Các sản phẩm đã thay đổi lên đầu, sau đó là các sản phẩm mới
+            var changedSkus = Object.keys(state.changedProducts);
+            var changedList = [];
+            var unchangedList = [];
+
+            // Tách sản phẩm đã thay đổi ra trước
+            newProducts.forEach(function(p) {
+                var sku = p.product_sku || p.global_product_sku || '';
+                if (changedSkus.indexOf(sku) >= 0) {
+                    changedList.push(p);
+                } else {
+                    unchangedList.push(p);
+                }
+            });
+
+            // Thêm các sản phẩm đã thay đổi trước đó nhưng không có trong kết quả search
+            changedSkus.forEach(function(sku) {
+                var alreadyInList = changedList.some(function(p) {
+                    return (p.product_sku || p.global_product_sku) === sku;
+                });
+                if (!alreadyInList && state.changedProducts[sku].product) {
+                    changedList.unshift(state.changedProducts[sku].product);
+                }
+            });
+
+            // Merge: changed trước, unchanged sau
+            state.products = changedList.concat(unchangedList);
+
+            $('#smreProductCount').text('Đã tải ' + state.products.length + ' mã' +
+                (changedList.length > 0 ? ' (' + changedList.length + ' đã điền)' : '') +
+                (data.is_truncated ? ' (giới hạn)' : ''));
             renderProductRows();
+
+            // Khôi phục giá trị đã điền
+            restoreChangedProducts();
         }, function (msg) {
             $tbody.html('<tr><td colspan="6" class="text-center text-danger">' + esc(msg) + '</td></tr>');
         });
@@ -143,8 +181,10 @@
         }
 
         $tbody.html(state.products.map(function (p, idx) {
-            return '<tr data-index="' + idx + '">' +
-                '<td><strong>' + esc(p.product_sku || p.global_product_sku) + '</strong></td>' +
+            var sku = p.product_sku || p.global_product_sku || '';
+            var isChanged = state.changedProducts[sku] ? 'bg-yellow-50' : '';
+            return '<tr data-index="' + idx + '" data-sku="' + esc(sku) + '" class="' + isChanged + '">' +
+                '<td><strong>' + esc(sku) + '</strong></td>' +
                 '<td>' + esc(p.product_name || p.global_product_name) + '</td>' +
                 '<td class="text-end smre-current-max">' + esc(qty(p.current_max_qty || 0)) + '</td>' +
                 '<td><input type="number" min="0" step="1" class="form-control form-control-sm smre-new-max" placeholder="Max mới"></td>' +
@@ -152,6 +192,45 @@
                 '<td class="smre-warning-cell text-muted">-</td>' +
             '</tr>';
         }).join(''));
+    }
+
+    // Lưu các sản phẩm đã thay đổi vào state
+    function saveChangedProducts() {
+        $('#smreProductTable tbody tr[data-index]').each(function () {
+            var $tr = $(this);
+            var idx = Number($tr.data('index'));
+            var sku = $tr.data('sku') || '';
+            var p = state.products[idx] || {};
+            var proposed = numberValue($tr.find('.smre-new-max').val());
+            var note = $tr.find('.smre-row-note').val() || '';
+            var current = numberValue(p.current_max_qty || 0) || 0;
+
+            // Chỉ lưu nếu có thay đổi hợp lệ
+            if (proposed !== null && proposed !== false && Math.abs(proposed - current) > 0.0001) {
+                state.changedProducts[sku] = {
+                    product: p,
+                    proposed_max: proposed,
+                    note: note
+                };
+            } else if (state.changedProducts[sku] && proposed === null) {
+                // Nếu xóa giá trị thì xóa khỏi danh sách đã thay đổi
+                delete state.changedProducts[sku];
+            }
+        });
+    }
+
+    // Khôi phục giá trị đã điền
+    function restoreChangedProducts() {
+        $('#smreProductTable tbody tr[data-sku]').each(function () {
+            var $tr = $(this);
+            var sku = $tr.data('sku') || '';
+            if (state.changedProducts[sku]) {
+                $tr.find('.smre-new-max').val(state.changedProducts[sku].proposed_max);
+                $tr.find('.smre-row-note').val(state.changedProducts[sku].note);
+                $tr.addClass('bg-yellow-50');
+            }
+        });
+        updateCreateWarnings();
     }
 
     function updateCreateWarnings() {
@@ -175,6 +254,12 @@
                 $warning.text('Không đổi, sẽ bỏ qua').removeClass('text-muted text-success').addClass('text-danger');
             }
         });
+    }
+
+    // Lưu giá trị khi input thay đổi
+    function handleInputChange() {
+        saveChangedProducts();
+        updateCreateWarnings();
     }
 
     function collectCreateItems() {
@@ -210,6 +295,7 @@
             toast('Đã tạo phiếu đăng ký Max.');
             $('#smreCreateTitle, #smreCreateNote').val('');
             state.products = [];
+            state.changedProducts = {}; // Reset danh sách đã thay đổi
             renderProductRows();
             loadRequests();
             openRequest(data.request_id);
@@ -480,7 +566,7 @@
             clearTimeout(state.productTimer);
             state.productTimer = setTimeout(function () { loadProducts(false); }, 350);
         });
-        $('#smreProductTable').on('input', '.smre-new-max', updateCreateWarnings);
+        $('#smreProductTable').on('input', '.smre-new-max, .smre-row-note', handleInputChange);
         $('#smreCreateSubmitBtn').on('click', createRequest);
         $('#smreDetailActions').on('click', '#smreSaveShopBtn', saveShopRequest);
         $('#smreDetailActions').on('click', '#smreApproveBtn', function () {
