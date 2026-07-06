@@ -80,11 +80,10 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
 if (!function_exists('tgs_pos_render_sidebar')) {
     function tgs_pos_render_sidebar($active_menu = 'pos', $use_alpine = false)
     {
-        $logo_url = get_option('tgs_shop_logo', '');
+        $logo_url = TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
         $store_name = get_bloginfo('name');
         $store_tagline = get_option('tgs_shop_address', get_bloginfo('description'));
         $logout_url = wp_logout_url(home_url('pos'));
-        $fallback_initials = strtoupper(substr(preg_replace('/[^A-Za-z0-9]/', '', $store_name), 0, 2));
 
         $aside_attrs = '';
         $close_button_attrs = 'onclick="closeMobileMenu()"';
@@ -190,14 +189,8 @@ if (!function_exists('tgs_pos_render_sidebar')) {
     <?php echo $aside_attrs; ?>>
     <div class="flex items-center justify-center border-b border-gray-200 px-5 py-4">
         <a href="<?php echo esc_url(home_url('pos')); ?>" class="min-w-0 gap-3">
-            <?php if ($logo_url) : ?>
             <img class="sidebar-logo" src="<?php echo esc_url($logo_url); ?>"
                 alt="<?php echo esc_attr($store_name); ?>">
-            <?php else : ?>
-            <div class="sidebar-logo flex items-center justify-center text-sm font-bold text-gray-900">
-                <?php echo esc_html($fallback_initials !== '' ? $fallback_initials : 'POS'); ?>
-            </div>
-            <?php endif; ?>
             <div class="min-w-0">
                 <div class="truncate text-sm text-center font-semibold text-gray-900">
                     <?php echo esc_html($store_name); ?></div>
@@ -211,7 +204,7 @@ if (!function_exists('tgs_pos_render_sidebar')) {
         </button>
     </div>
 
-    <div class="flex-1 overflow-y-auto px-4 py-4">
+    <div class="flex-1 overflow-y-auto px-4 py-4" style="padding: 16px!important">
         <?php foreach (tgs_pos_get_sidebar_items() as $group) : ?>
         <div class="mb-5">
             <p class="sidebar-section-title"><?php echo esc_html($group['section']); ?></p>

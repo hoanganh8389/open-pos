@@ -1,9 +1,9 @@
 <?php
 /**
  * Plugin Name: TGS - POS Bán hàng
- * Description: Phần mềm bán lẻ cho chuỗi cửa hàng Thế Giới Sữa.
+ * Description: Update UI sidebar + Tồn max hàng
  * Plugin URI: http://bizgpt.vn/
- * Version: 1.3.0
+ * Version: Beta 1.0.0
  * Author: TGS Team
  * Author URI: http://bizgpt.vn/
  * Text Domain: tgs-pos
