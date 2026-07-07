@@ -1,10 +1,11 @@
 <?php
-
 /**
- * POS Customers Page - quản lý khách hàng nhanh (dùng TGS tables)
+ * POS Customers Page - quan ly khach hang nhanh (dung TGS tables)
  */
-if (!defined('ABSPATH'))
+if (!defined('ABSPATH')) {
     exit;
+}
+
 $nonce = wp_create_nonce('tmd_pos_nonce');
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
@@ -22,7 +23,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         'columns' => [
             ['label' => 'Khách hàng', 'key' => 'name', 'placeholder' => 'Lọc tên'],
             ['label' => 'SĐT', 'key' => 'phone', 'placeholder' => 'Lọc SĐT'],
-            ['label' => 'Điểm', 'key' => 'points', 'placeholder' => 'Lọc điểm', 'th_class' => 'pos-table-th-right'],
+            ['label' => 'Tổng chi', 'key' => 'total', 'placeholder' => 'Lọc tổng chi', 'th_class' => 'pos-table-th-right'],
             ['label' => 'Số đơn', 'key' => 'orders', 'placeholder' => 'Lọc số đơn', 'th_class' => 'pos-table-th-right'],
             ['label' => 'Email', 'key' => 'email', 'placeholder' => 'Lọc email'],
             ['label' => 'Địa chỉ', 'key' => 'address', 'placeholder' => 'Lọc địa chỉ'],
@@ -33,9 +34,22 @@ tgs_pos_layout_header('POS Customers', 'customers');
         'empty_text' => 'Chưa có khách hàng nào.',
     ]);
     ?>
+    <div class="flex items-center justify-between gap-3 px-4 py-3 bg-white border border-t-0 border-gray-200 rounded-b-xl">
+        <div id="customers-pagination-summary" class="text-sm text-gray-500">0 khách hàng</div>
+        <div class="flex items-center gap-2">
+            <button id="customers-prev-page" type="button"
+                class="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                Trước
+            </button>
+            <div id="customers-page-indicator" class="min-w-[96px] text-center text-sm font-medium text-gray-700">Trang 1/1</div>
+            <button id="customers-next-page" type="button"
+                class="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
+                Sau
+            </button>
+        </div>
+    </div>
 </div>
 
-<!-- Customer Orders History Modal -->
 <div id="customer-orders-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
     <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeCustomerOrders()"></div>
     <div class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[85vh] overflow-hidden flex flex-col">
@@ -60,13 +74,11 @@ tgs_pos_layout_header('POS Customers', 'customers');
                 </div>
             </div>
 
-            <!-- Loading -->
             <div id="customer-orders-loading" class="text-center text-lg text-gray-500 py-8">
                 <div class="spinner mx-auto mb-2"></div>
                 <span class="text-lg">Đang tải lịch sử...</span>
             </div>
 
-            <!-- Orders List -->
             <div id="customer-orders-list" class="hidden overflow-x-auto border border-gray-100 rounded-lg">
                 <table class="pos-table min-w-full text-sm" id="customer-orders-table">
                     <thead>
@@ -81,7 +93,6 @@ tgs_pos_layout_header('POS Customers', 'customers');
                 </table>
             </div>
 
-            <!-- Empty State -->
             <div id="customer-orders-empty" class="hidden text-lg text-center py-8 text-gray-400">
                 Chưa có đơn hàng nào
             </div>
@@ -96,60 +107,64 @@ tgs_pos_layout_header('POS Customers', 'customers');
     </div>
 </div>
 
-<style>
-</style>
-
-<!-- Mobile Menu Overlay -->
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
-</div>
 
 <script>
     const nonce = '<?php echo esc_js($nonce); ?>';
     const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
     let customers = [];
-    let filteredCustomers = [];
     let currentCustomer = null;
     let isCustomersLoading = false;
+    let customerFilterDebounce = null;
+    let customersPagination = {
+        page: 1,
+        per_page: 25,
+        total_items: 0,
+        total_pages: 1,
+    };
     const columnFilters = {
         name: '',
         phone: '',
+        total: '',
+        orders: '',
         email: '',
         address: '',
-        points: '',
-        orders: '',
     };
 
     function formatNumber(num) {
         return Number(num || 0).toLocaleString('vi-VN');
     }
 
-    function normalizeText(value) {
-        return String(value || '').toLowerCase().trim();
-    }
-
-    function getColumnValue(customer, key) {
-        if (key === 'name') return customer.name || 'Khách hàng';
-        if (key === 'phone') return customer.phone || '';
-        if (key === 'email') return customer.email || '';
-        if (key === 'address') return customer.address || '';
-        if (key === 'points') return String(parseInt(customer.loyalty_points || 0, 10));
-        if (key === 'orders') return String(parseInt(customer.order_count || 0, 10));
-        return '';
-    }
-
-    function applyColumnFilters() {
-        filteredCustomers = customers.filter((customer) => {
-            return Object.entries(columnFilters).every(([key, value]) => {
-                const needle = normalizeText(value);
-                if (!needle) return true;
-                return normalizeText(getColumnValue(customer, key)).includes(needle);
-            });
-        });
-    }
-
     function setCustomersLoading(isLoading) {
         isCustomersLoading = !!isLoading;
         renderCustomers();
+    }
+
+    function renderCustomersPagination() {
+        const summary = document.getElementById('customers-pagination-summary');
+        const indicator = document.getElementById('customers-page-indicator');
+        const prevBtn = document.getElementById('customers-prev-page');
+        const nextBtn = document.getElementById('customers-next-page');
+        const page = Number(customersPagination.page || 1);
+        const totalPages = Number(customersPagination.total_pages || 1);
+        const totalItems = Number(customersPagination.total_items || 0);
+
+        if (summary) {
+            if (!totalItems) {
+                summary.textContent = '0 khách hàng';
+            } else {
+                const start = ((page - 1) * Number(customersPagination.per_page || 25)) + 1;
+                const end = Math.min(start + customers.length - 1, totalItems);
+                summary.textContent = `${formatNumber(totalItems)} khách hàng, hiển thị ${formatNumber(start)}-${formatNumber(end)}`;
+            }
+        }
+
+        if (indicator) {
+            indicator.textContent = `Trang ${formatNumber(page)}/${formatNumber(totalPages)}`;
+        }
+
+        if (prevBtn) prevBtn.disabled = isCustomersLoading || page <= 1;
+        if (nextBtn) nextBtn.disabled = isCustomersLoading || page >= totalPages;
     }
 
     function renderCustomers() {
@@ -167,47 +182,64 @@ tgs_pos_layout_header('POS Customers', 'customers');
                     </td>
                 </tr>
             `;
+            renderCustomersPagination();
             return;
         }
 
-        if (!filteredCustomers.length) {
+        if (!customers.length) {
             tbody.innerHTML = '<tr id="cus-empty-row"><td colspan="6" class="text-center text-gray-400 py-8">Chưa có khách hàng nào.</td></tr>';
+            renderCustomersPagination();
             return;
         }
 
-        tbody.innerHTML = filteredCustomers.map((c, idx) => {
-            const points = parseInt(c.loyalty_points || 0, 10);
-            const orderCount = parseInt(c.order_count || 0, 10);
+        tbody.innerHTML = customers.map((customer, idx) => {
+            const totalSpent = Number(customer.total_spent || 0);
+            const orderCount = Number(customer.order_count || 0);
             return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-customer-idx="${idx}">
-                    <td class="py-1 px-1">${c.name || 'Khách hàng'}</td>
-                    <td class="py-1 px-1">${c.phone || '-'}</td>
-                    <td class="py-1 px-1 text-right">${formatNumber(points)}</td>
+                    <td class="py-1 px-1">${customer.name || 'Khách hàng'}</td>
+                    <td class="py-1 px-1">${customer.phone || '-'}</td>
+                    <td class="py-1 px-1 text-right">${formatNumber(totalSpent)}đ</td>
                     <td class="py-1 px-1 text-right">${formatNumber(orderCount)}</td>
-                    <td class="py-1 px-1">${c.email || '-'}</td>
-                    <td class="py-1 px-1">${c.address || '-'}</td>
+                    <td class="py-1 px-1">${customer.email || '-'}</td>
+                    <td class="py-1 px-1">${customer.address || '-'}</td>
                 </tr>
             `;
         }).join('');
+
+        renderCustomersPagination();
     }
 
-    function loadAllCustomers() {
+    function loadAllCustomers(page = 1) {
         setCustomersLoading(true);
         const fd = new FormData();
         fd.append('action', 'tgs_pos_search_customer');
         fd.append('query', '');
         fd.append('nonce', nonce);
         fd.append('get_all', '1');
+        fd.append('page', String(page));
+        fd.append('per_page', String(customersPagination.per_page || 25));
+        fd.append('column_filters', JSON.stringify(columnFilters));
+
         fetch(ajaxUrl, {
             method: 'POST',
             body: fd
-        }).then(r => r.json()).then(data => {
-            customers = (data.success && Array.isArray(data.data)) ? data.data : [];
-            applyColumnFilters();
+        }).then((response) => response.json()).then((data) => {
+            const payload = data && data.success ? data.data : {};
+            customers = Array.isArray(payload.items) ? payload.items : [];
+            customersPagination = {
+                ...customersPagination,
+                ...(payload.pagination || {}),
+            };
             renderCustomers();
         }).catch(() => {
             customers = [];
-            filteredCustomers = [];
+            customersPagination = {
+                ...customersPagination,
+                page: 1,
+                total_items: 0,
+                total_pages: 1,
+            };
             renderCustomers();
         }).finally(() => {
             setCustomersLoading(false);
@@ -219,25 +251,20 @@ tgs_pos_layout_header('POS Customers', 'customers');
         const modal = document.getElementById('customer-orders-modal');
         modal.classList.remove('hidden');
 
-        // Update modal title
         document.getElementById('customer-orders-title').textContent = `Lịch sử đơn hàng - ${customer.name || 'Khách hàng'}`;
         document.getElementById('customer-orders-subtitle').textContent = customer.phone || '';
-
-        // Show loading
         document.getElementById('customer-orders-loading').classList.remove('hidden');
         document.getElementById('customer-orders-summary').classList.add('hidden');
         document.getElementById('customer-orders-list').classList.add('hidden');
         document.getElementById('customer-orders-empty').classList.add('hidden');
 
-        // Parse customer ID (remove 'tgs_' prefix)
         let customerId = customer.id;
         if (typeof customerId === 'string' && customerId.startsWith('tgs_')) {
-            customerId = parseInt(customerId.replace('tgs_', ''));
+            customerId = parseInt(customerId.replace('tgs_', ''), 10);
         } else if (customer.tgs_person_id) {
-            customerId = parseInt(customer.tgs_person_id);
+            customerId = parseInt(customer.tgs_person_id, 10);
         }
 
-        // Fetch orders
         const fd = new FormData();
         fd.append('action', 'tgs_pos_get_customer_orders');
         fd.append('customer_id', customerId);
@@ -246,7 +273,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         fetch(ajaxUrl, {
             method: 'POST',
             body: fd
-        }).then(r => r.json()).then(data => {
+        }).then((response) => response.json()).then((data) => {
             document.getElementById('customer-orders-loading').classList.add('hidden');
 
             if (data.success && data.data && Array.isArray(data.data.data)) {
@@ -268,8 +295,8 @@ tgs_pos_layout_header('POS Customers', 'customers');
 
         const safeOrders = Array.isArray(orders) ? orders : [];
         const orderCount = safeOrders.length;
-        const totalSpent = safeOrders.reduce((sum, order) => sum + Number(order?.total || 0), 0);
-        const loyaltyPoints = Number(customerInfo?.loyalty_points || currentCustomer?.loyalty_points || 0);
+        const totalSpent = safeOrders.reduce((sum, order) => sum + Number(order && order.total ? order.total : 0), 0);
+        const loyaltyPoints = Number((customerInfo && customerInfo.loyalty_points) || (currentCustomer && currentCustomer.loyalty_points) || 0);
 
         document.getElementById('customer-summary-order-count').textContent = formatNumber(orderCount);
         document.getElementById('customer-summary-total-spent').textContent = formatNumber(totalSpent) + 'đ';
@@ -309,14 +336,17 @@ tgs_pos_layout_header('POS Customers', 'customers');
         currentCustomer = null;
     }
 
-    // Event listeners
     document.querySelectorAll('input[data-col-filter]').forEach((input) => {
         input.addEventListener('input', (event) => {
             const key = event.target.getAttribute('data-col-filter');
             if (!key || !(key in columnFilters)) return;
             columnFilters[key] = event.target.value || '';
-            applyColumnFilters();
-            renderCustomers();
+            if (customerFilterDebounce) {
+                clearTimeout(customerFilterDebounce);
+            }
+            customerFilterDebounce = setTimeout(() => {
+                loadAllCustomers(1);
+            }, 250);
         });
     });
 
@@ -324,17 +354,28 @@ tgs_pos_layout_header('POS Customers', 'customers');
         const row = event.target.closest('tr[data-customer-idx]');
         if (!row) return;
         const idx = Number(row.getAttribute('data-customer-idx') || -1);
-        if (idx < 0 || idx >= filteredCustomers.length) return;
-        viewCustomerOrders(filteredCustomers[idx]);
+        if (idx < 0 || idx >= customers.length) return;
+        viewCustomerOrders(customers[idx]);
     });
 
-    // Load customers on page load
-    document.addEventListener('DOMContentLoaded', loadAllCustomers);
+    document.getElementById('customers-prev-page').addEventListener('click', () => {
+        const targetPage = Number(customersPagination.page || 1) - 1;
+        if (targetPage < 1) return;
+        loadAllCustomers(targetPage);
+    });
 
-    // Mobile menu functions
+    document.getElementById('customers-next-page').addEventListener('click', () => {
+        const targetPage = Number(customersPagination.page || 1) + 1;
+        if (targetPage > Number(customersPagination.total_pages || 1)) return;
+        loadAllCustomers(targetPage);
+    });
+
+    document.addEventListener('DOMContentLoaded', () => loadAllCustomers(1));
+
     function toggleMobileMenu() {
         const sidebar = document.querySelector('.sidebar-panel');
         const overlay = document.getElementById('mobile-menu-overlay');
+        if (!sidebar || !overlay) return;
         sidebar.classList.toggle('open');
         overlay.classList.toggle('active');
     }
@@ -342,6 +383,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
     function closeMobileMenu() {
         const sidebar = document.querySelector('.sidebar-panel');
         const overlay = document.getElementById('mobile-menu-overlay');
+        if (!sidebar || !overlay) return;
         sidebar.classList.remove('open');
         overlay.classList.remove('active');
     }

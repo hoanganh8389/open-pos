@@ -531,6 +531,7 @@ class TGS_POS_Order_Handler
             // Tạo item_meta để lưu thông tin bổ sung
             $item_meta = [
                 'sku' => $sku,
+                'is_gift' => $is_gift,
                 'unit' => $unit,
                 'unit_price_effective' => $price,
                 'subtotal_no_vat' => $subtotal_no_vat,

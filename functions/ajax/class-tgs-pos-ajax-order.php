@@ -1194,8 +1194,13 @@ class TGS_POS_Ajax_Order
         global $wpdb;
         $query = sanitize_text_field($_POST['query'] ?? '');
         $get_all = sanitize_text_field($_POST['get_all'] ?? '');
+        $page = max(1, intval($_POST['page'] ?? 1));
+        $per_page = max(10, min(200, intval($_POST['per_page'] ?? 25)));
+        $column_filters = json_decode(wp_unslash($_POST['column_filters'] ?? '{}'), true);
+        $column_filters = is_array($column_filters) ? $column_filters : [];
 
         $results = [];
+        $response_pagination = null;
 
         // Tìm trong TGS ledger_person (khách hàng chính thức của hệ thống kho)
         $person_table = $wpdb->prefix . 'local_ledger_person';
@@ -1204,6 +1209,9 @@ class TGS_POS_Ajax_Order
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
             $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
             $supplier_type = defined('TGS_PERSON_TYPE_SUPPLIER') ? TGS_PERSON_TYPE_SUPPLIER : 1;
+            $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+            $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+            $ledger_table = $wpdb->prefix . 'local_ledger';
 
             $has_baby_birthdate_column = $wpdb->get_var($wpdb->prepare(
                 "SHOW COLUMNS FROM $person_table LIKE %s",
@@ -1245,19 +1253,106 @@ class TGS_POS_Ajax_Order
 
             // Nếu get_all=1 hoặc query rỗng -> lấy tất cả khách hàng (limit 50)
             if ($get_all === '1' || empty($query)) {
-                $persons = $wpdb->prepare(
-                    "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
-                            p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
-                            p.user_wp_id, u.user_login{$baby_birthdate_select}{$tax_code_select}
-                     FROM $person_table p
-                     LEFT JOIN $users_table u ON p.user_wp_id = u.ID
-                     WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
-                     AND p.local_ledger_person_type = %d
-                     ORDER BY p.local_ledger_person_id DESC
-                     LIMIT 50",
-                    $customer_type
-                );
-                $persons = $wpdb->get_results($persons);
+                $where = [
+                    '(p.is_deleted = 0 OR p.is_deleted IS NULL)',
+                    'p.local_ledger_person_type = %d',
+                    "TRIM(COALESCE(p.local_ledger_person_phone, '')) <> ''",
+                ];
+                $params = [$customer_type];
+                $summary_join = '';
+                $summary_select = '0 AS order_count, 0 AS total_spent';
+                $summary_order_by = 'p.local_ledger_person_id DESC';
+
+                if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
+                    $summary_join = $wpdb->prepare(
+                        " LEFT JOIN (
+                            SELECT local_ledger_person_id,
+                                   COUNT(*) AS order_count,
+                                   COALESCE(SUM(local_ledger_total_amount), 0) AS total_spent
+                            FROM $ledger_table
+                            WHERE local_ledger_type = %d
+                              AND local_ledger_source = %d
+                            GROUP BY local_ledger_person_id
+                        ) ls ON ls.local_ledger_person_id = p.local_ledger_person_id ",
+                        $type_sale_order,
+                        $source_pos
+                    );
+                    $summary_select = 'COALESCE(ls.order_count, 0) AS order_count, COALESCE(ls.total_spent, 0) AS total_spent';
+                    $summary_order_by = 'COALESCE(ls.total_spent, 0) DESC, p.local_ledger_person_id DESC';
+                }
+
+                $filter_name = sanitize_text_field($column_filters['name'] ?? '');
+                if ($filter_name !== '') {
+                    $where[] = 'p.local_ledger_person_name LIKE %s';
+                    $params[] = '%' . $wpdb->esc_like($filter_name) . '%';
+                }
+
+                $filter_phone = sanitize_text_field($column_filters['phone'] ?? '');
+                if ($filter_phone !== '') {
+                    $where[] = 'p.local_ledger_person_phone LIKE %s';
+                    $params[] = '%' . $wpdb->esc_like($filter_phone) . '%';
+                }
+
+                $filter_email = sanitize_text_field($column_filters['email'] ?? '');
+                if ($filter_email !== '') {
+                    $where[] = 'p.local_ledger_person_email LIKE %s';
+                    $params[] = '%' . $wpdb->esc_like($filter_email) . '%';
+                }
+
+                $filter_address = sanitize_text_field($column_filters['address'] ?? '');
+                if ($filter_address !== '') {
+                    $where[] = 'p.local_ledger_person_address LIKE %s';
+                    $params[] = '%' . $wpdb->esc_like($filter_address) . '%';
+                }
+
+                $filter_orders = sanitize_text_field($column_filters['orders'] ?? '');
+                if ($filter_orders !== '' && $summary_join !== '') {
+                    $where[] = 'CAST(COALESCE(ls.order_count, 0) AS CHAR) LIKE %s';
+                    $params[] = '%' . $wpdb->esc_like($filter_orders) . '%';
+                }
+
+                $filter_total = sanitize_text_field($column_filters['total'] ?? '');
+                if ($filter_total !== '' && $summary_join !== '') {
+                    $normalized_total = preg_replace('/[^\d]/', '', $filter_total);
+                    if ($normalized_total !== '') {
+                        $where[] = 'CAST(ROUND(COALESCE(ls.total_spent, 0), 0) AS CHAR) LIKE %s';
+                        $params[] = '%' . $wpdb->esc_like($normalized_total) . '%';
+                    }
+                }
+
+                if ($query !== '') {
+                    $like = '%' . $wpdb->esc_like($query) . '%';
+                    $where[] = '(p.local_ledger_person_phone LIKE %s OR p.local_ledger_person_name LIKE %s OR p.local_ledger_person_email LIKE %s OR p.local_ledger_person_address LIKE %s)';
+                    array_push($params, $like, $like, $like, $like);
+                }
+
+                $where_sql = implode(' AND ', $where);
+                $total_sql = "SELECT COUNT(*)
+                              FROM $person_table p
+                              $summary_join
+                              WHERE $where_sql";
+                $total_items = intval($wpdb->get_var($wpdb->prepare($total_sql, $params)));
+                $total_pages = max(1, (int) ceil($total_items / $per_page));
+                $page = min($page, $total_pages);
+                $offset = ($page - 1) * $per_page;
+
+                $persons_sql = "SELECT p.local_ledger_person_id, p.local_ledger_person_name, p.local_ledger_person_phone,
+                                       p.local_ledger_person_email, p.local_ledger_person_address, p.local_ledger_person_code,
+                                       p.user_wp_id, u.user_login{$baby_birthdate_select}{$tax_code_select},
+                                       $summary_select
+                                FROM $person_table p
+                                LEFT JOIN $users_table u ON p.user_wp_id = u.ID
+                                $summary_join
+                                WHERE $where_sql
+                                ORDER BY $summary_order_by
+                                LIMIT %d OFFSET %d";
+                $persons = $wpdb->get_results($wpdb->prepare($persons_sql, array_merge($params, [$per_page, $offset])));
+                $response_pagination = [
+                    'page' => $page,
+                    'per_page' => $per_page,
+                    'total_items' => $total_items,
+                    'total_pages' => $total_pages,
+                ];
             } elseif (strlen($query) >= 2) {
                 // Tìm theo phone hoặc name
                 $like = '%' . $query . '%';
@@ -1288,10 +1383,12 @@ class TGS_POS_Ajax_Order
             foreach ($persons as $person) {
                 // Kiểm tra đã có trong results chưa
                 $exists = false;
-                foreach ($results as $r) {
-                    if ($r['phone'] === $person->local_ledger_person_phone) {
-                        $exists = true;
-                        break;
+                if ($get_all !== '1') {
+                    foreach ($results as $r) {
+                        if ($r['phone'] === $person->local_ledger_person_phone) {
+                            $exists = true;
+                            break;
+                        }
                     }
                 }
 
@@ -1309,8 +1406,13 @@ class TGS_POS_Ajax_Order
                     $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
                     $ledger_table = $wpdb->prefix . 'local_ledger';
 
-                    $order_count = 0;
-                    if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
+                    $order_count = $get_all === '1'
+                        ? intval($person->order_count ?? 0)
+                        : 0;
+                    $total_spent = $get_all === '1'
+                        ? floatval($person->total_spent ?? 0)
+                        : 0;
+                    if ($get_all !== '1' && $wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
                         $order_count = intval($wpdb->get_var($wpdb->prepare(
                             "SELECT COUNT(*) FROM $ledger_table
                              WHERE local_ledger_type = %d
@@ -1335,10 +1437,33 @@ class TGS_POS_Ajax_Order
                         'user_wp_id' => $person->user_wp_id ?? null,
                         'user_login' => $person->user_login ?? '',
                         'loyalty_points' => $loyalty_points,
-                        'order_count' => $order_count
+                        'order_count' => $order_count,
+                        'total_spent' => $total_spent,
                     ];
                 }
             }
+        }
+
+        if (is_array($response_pagination)) {
+            $points_filter = sanitize_text_field($column_filters['points'] ?? '');
+            $orders_filter = sanitize_text_field($column_filters['orders'] ?? '');
+
+            if ($points_filter !== '' || $orders_filter !== '') {
+                $results = array_values(array_filter($results, static function ($row) use ($points_filter, $orders_filter) {
+                    if ($points_filter !== '' && strpos((string) intval($row['loyalty_points'] ?? 0), $points_filter) === false) {
+                        return false;
+                    }
+                    if ($orders_filter !== '' && strpos((string) intval($row['order_count'] ?? 0), $orders_filter) === false) {
+                        return false;
+                    }
+                    return true;
+                }));
+            }
+
+            wp_send_json_success([
+                'items' => $results,
+                'pagination' => $response_pagination,
+            ]);
         }
 
         wp_send_json_success($results);
@@ -2046,6 +2171,7 @@ class TGS_POS_Ajax_Order
                 li.global_product_name_id,
                 li.local_product_sku,
                 li.local_ledger_item_meta,
+                li.local_ledger_item_gift_type,
                 li.local_ledger_item_note,
                 li.price AS item_price_snapshot,
                 li.local_ledger_item_price_after_discount AS item_price_after_discount,
@@ -2086,7 +2212,9 @@ class TGS_POS_Ajax_Order
             }
 
             $item_note = (string) ($row['local_ledger_item_note'] ?? '');
-            $is_gift = !empty($item_meta['is_gift']) || stripos($item_note, 'Quà tặng KM') !== false;
+            $is_gift = !empty($item_meta['is_gift'])
+                || intval($row['local_ledger_item_gift_type'] ?? 0) === 1
+                || stripos($item_note, 'Quà tặng KM') !== false;
             if ($only_gift ? !$is_gift : $is_gift) {
                 continue;
             }
@@ -3417,10 +3545,14 @@ class TGS_POS_Ajax_Order
             // Kiểm tra xem có phải quà tặng không
             // Cách 1: Check is_gift trong meta
             // Cách 2: Check note có chứa "Quà tặng KM"
+            // Cách 3: Check cờ local_ledger_item_gift_type (luồng lưu hiện tại)
             $is_gift = false;
             $item_note = $item['local_ledger_item_note'] ?? '';
 
             if (!empty($item_meta['is_gift'])) {
+                $is_gift = true;
+            }
+            if (intval($item['local_ledger_item_gift_type'] ?? 0) === 1) {
                 $is_gift = true;
             }
             if (stripos($item_note, 'Quà tặng KM') !== false) {
