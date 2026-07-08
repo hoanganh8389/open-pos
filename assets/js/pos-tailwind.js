@@ -72,6 +72,7 @@ function initPosApp() {
     productDetail: null,
     // Quantity Modal (non-tracking)
     showQuantityModal: false,
+    isPreparingQuantityModal: false,
     selectedProductForQty: null,
     quantityToAdd: 1,
     // HSD Child Selection Modal

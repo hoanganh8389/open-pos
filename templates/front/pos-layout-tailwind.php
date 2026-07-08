@@ -425,38 +425,48 @@ if (
                         <div class="flex items-center justify-between text-sm text-gray-600 pb-1 border-b border-gray-100"
                             x-show="keyword.length > 0">
                             <span>Đang tìm: "<span class="font-semibold" x-text="keyword"></span>"</span>
-                            <span x-text="isSearching ? 'Đang tìm...' : (searchResults.length + ' kết quả')"></span>
+                            <span
+                                x-text="isResolvingSearch ? 'Đang tìm...' : (searchResults.length + ' kết quả')"></span>
                         </div>
-                        <template x-for="product in searchResults" :key="product.id">
-                            <div class="bg-white rounded-lg p-2.5 hover:shadow-md cursor-pointer border border-gray-200"
-                                x-on:click="selectProductFromSearch(product, { source: 'search' })">
-                                <div class="flex items-center gap-2.5 product-box">
-                                    <img :src="product.image"
-                                        class="w-12 h-12 xl:w-14 xl:h-14 rounded-lg object-cover" />
-                                    <div class="flex-grow">
-                                        <p class="font-medium text-gray-800 text-base xl:text-lg leading-5"
-                                            x-text="product.name"></p>
-                                        <p class="text-xs xl:text-sm text-cyan-600 font-bold"
-                                            x-text="formatPrice(product.price)">
-                                        </p>
-                                        <p class="text-xs text-gray-500" x-show="product.sku">
-                                            SKU: <span x-text="product.sku"></span>
-                                        </p>
-                                        <p class="text-xs text-gray-500" x-show="product.barcode_main">
-                                            Barcode: <span x-text="product.barcode_main"></span>
-                                        </p>
-                                        <p class="text-xs"
-                                            :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                            Hiện có: <span x-text="product.stock_qty"></span> đơn vị
-                                        </p>
+                        <div x-show="isResolvingSearch"
+                            class="flex items-center justify-center gap-3 h-52 bg-white border border-gray-200 rounded-xl text-gray-500">
+                            <div class="spinner" aria-hidden="true"></div>
+                            <div class="text-sm font-medium">Đang tìm sản phẩm...</div>
+                        </div>
+                        <template x-if="!isResolvingSearch">
+                            <div class="space-y-2">
+                                <template x-for="product in searchResults" :key="product.id">
+                                    <div class="bg-white rounded-lg p-2.5 hover:shadow-md cursor-pointer border border-gray-200"
+                                        x-on:click="selectProductFromSearch(product, { source: 'search' })">
+                                        <div class="flex items-center gap-2.5 product-box">
+                                            <img :src="product.image"
+                                                class="w-12 h-12 xl:w-14 xl:h-14 rounded-lg object-cover" />
+                                            <div class="flex-grow">
+                                                <p class="font-medium text-gray-800 text-base xl:text-lg leading-5"
+                                                    x-text="product.name"></p>
+                                                <p class="text-xs xl:text-sm text-cyan-600 font-bold"
+                                                    x-text="formatPrice(product.price)">
+                                                </p>
+                                                <p class="text-xs text-gray-500" x-show="product.sku">
+                                                    SKU: <span x-text="product.sku"></span>
+                                                </p>
+                                                <p class="text-xs text-gray-500" x-show="product.barcode_main">
+                                                    Barcode: <span x-text="product.barcode_main"></span>
+                                                </p>
+                                                <p class="text-xs"
+                                                    :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                    Hiện có: <span x-text="product.stock_qty"></span> đơn vị
+                                                </p>
+                                            </div>
+                                        </div>
                                     </div>
-                                </div>
+                                </template>
                             </div>
                         </template>
                     </div>
 
                     <!-- Empty Search State -->
-                    <div x-show="searchResults.length === 0 && keyword.length > 0 && !isSearching"
+                    <div x-show="searchResults.length === 0 && keyword.length > 0 && !isResolvingSearch"
                         class="flex flex-col items-center justify-center h-52 text-gray-400">
                         <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mb-3" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
@@ -5996,6 +6006,15 @@ if (
                     </button>
                 </div>
             </div>
+        </div>
+    </div>
+
+    <div x-show="isPreparingQuantityModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 60;"
+        x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50"></div>
+        <div class="relative bg-white rounded-2xl px-6 py-5 shadow-2xl flex items-center gap-3 text-gray-700">
+            <div class="spinner" aria-hidden="true"></div>
+            <div class="text-sm font-medium">Đang chuẩn bị chọn số lượng...</div>
         </div>
     </div>
 

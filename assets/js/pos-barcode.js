@@ -16,6 +16,26 @@ window.posBarcodeMethods = {
   keyword: "",
   searchResults: [],
   isSearching: false,
+  isResolvingSearch: false,
+  _pendingSearchOperations: 0,
+
+  beginSearchLoading() {
+    this._pendingSearchOperations = (this._pendingSearchOperations || 0) + 1;
+    this.isSearching = true;
+    this.isResolvingSearch = true;
+  },
+
+  endSearchLoading() {
+    this._pendingSearchOperations = Math.max(
+      0,
+      (this._pendingSearchOperations || 0) - 1,
+    );
+
+    if (this._pendingSearchOperations === 0) {
+      this.isSearching = false;
+      this.isResolvingSearch = false;
+    }
+  },
 
   normalizeSearchCode(value = "") {
     return String(value || "").trim().toLowerCase();
@@ -70,6 +90,9 @@ window.posBarcodeMethods = {
     this.isBarcodeScan = false;
     this.keyword = "";
     this.searchResults = [];
+    this.isSearching = false;
+    this.isResolvingSearch = false;
+    this._pendingSearchOperations = 0;
   },
 
   handleSuccessfulProductAdd() {
@@ -114,6 +137,8 @@ window.posBarcodeMethods = {
     if (!barcode) return;
     this.isProcessingScannedBarcode = true;
     this.keyword = barcode;
+    this.isSearching = true;
+    this.isResolvingSearch = true;
     const barcodeInput = document.getElementById("barcode-search-input");
     if (barcodeInput) {
       barcodeInput.value = barcode;
@@ -153,6 +178,18 @@ window.posBarcodeMethods = {
       return;
     }
 
+    const nextValue = String(e?.target?.value || "");
+    const trimmedNextValue = nextValue.trim();
+
+    if (trimmedNextValue.length > 0) {
+      this.isSearching = true;
+      this.isResolvingSearch = true;
+    } else {
+      this.isSearching = false;
+      this.isResolvingSearch = false;
+      this._pendingSearchOperations = 0;
+    }
+
     if (e.inputType === "insertText" && e.data) {
       this.barcodeBuffer += e.data;
     } else {
@@ -181,6 +218,8 @@ window.posBarcodeMethods = {
           }
         } else {
           this.searchResults = [];
+          this.isSearching = false;
+          this.isResolvingSearch = false;
         }
         return;
       }
@@ -196,6 +235,8 @@ window.posBarcodeMethods = {
         this.searchProducts();
       } else {
         this.searchResults = [];
+        this.isSearching = false;
+        this.isResolvingSearch = false;
       }
     }, delay);
   },
@@ -210,6 +251,8 @@ window.posBarcodeMethods = {
       this._barcodeAbortController.abort();
     }
     this._barcodeAbortController = new AbortController();
+    this.beginSearchLoading();
+    let shouldFallbackToProductSearch = false;
 
     try {
       const formData = new FormData();
@@ -339,11 +382,21 @@ window.posBarcodeMethods = {
         this.searchResults = [];
         return;
       }
-    } catch (error) {
-      console.error("Error searching lot barcode:", error);
-    }
 
-    this.searchProducts();
+      shouldFallbackToProductSearch = true;
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        return;
+      }
+
+      console.error("Error searching lot barcode:", error);
+      shouldFallbackToProductSearch = true;
+    } finally {
+      if (shouldFallbackToProductSearch) {
+        await this.searchProducts();
+      }
+      this.endSearchLoading();
+    }
   },
 
   /**
@@ -352,6 +405,8 @@ window.posBarcodeMethods = {
   async searchProducts() {
     if (!this.keyword || this.keyword.length < 1) {
       this.searchResults = [];
+      this.isSearching = false;
+      this.isResolvingSearch = false;
       return;
     }
 
@@ -361,8 +416,7 @@ window.posBarcodeMethods = {
       this._searchAbortController.abort();
     }
     this._searchAbortController = new AbortController();
-
-    this.isSearching = true;
+    this.beginSearchLoading();
 
     try {
       const formData = new FormData();
@@ -407,10 +461,12 @@ window.posBarcodeMethods = {
         this.searchResults = [];
       }
     } catch (error) {
-      console.error("Error searching products:", error);
-      this.searchResults = [];
+      if (error?.name !== "AbortError") {
+        console.error("Error searching products:", error);
+        this.searchResults = [];
+      }
     } finally {
-      this.isSearching = false;
+      this.endSearchLoading();
     }
   },
 
@@ -453,6 +509,8 @@ window.posBarcodeMethods = {
         if (code.length >= 4) {
           e.preventDefault();
           this.keyword = code;
+          this.isSearching = true;
+          this.isResolvingSearch = true;
           this.processBarcodeInput(code);
         }
         return;
@@ -470,6 +528,8 @@ window.posBarcodeMethods = {
         globalBuffer = '';
         if (code.length >= 4) {
           this.keyword = code;
+          this.isSearching = true;
+          this.isResolvingSearch = true;
           this.processBarcodeInput(code);
         }
       }, 150);

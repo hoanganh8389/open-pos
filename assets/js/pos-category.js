@@ -509,16 +509,15 @@ window.posCategoryMethods = {
       return;
     }
 
-    if (typeof this.enrichProductWithSaleUnits === "function") {
-      await this.enrichProductWithSaleUnits(product);
-    }
-
     if (!product.is_tracking) {
       // Sản phẩm không tracking có con HSD → mở modal chọn HSD
       if (
         product.has_children_hsd &&
         typeof this.prepareHsdChildSelection === "function"
       ) {
+        if (typeof this.enrichProductWithSaleUnits === "function") {
+          await this.enrichProductWithSaleUnits(product);
+        }
         await this.prepareHsdChildSelection({
           ...product,
           _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
@@ -526,14 +525,26 @@ window.posCategoryMethods = {
         return;
       }
 
-      this.selectedProductForQty = {
-        ...product,
-        isTracking: false,
-        _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
-      };
-      this.quantityToAdd = 1;
-      this.showQuantityModal = true;
+      this.isPreparingQuantityModal = true;
+      try {
+        if (typeof this.enrichProductWithSaleUnits === "function") {
+          await this.enrichProductWithSaleUnits(product);
+        }
+
+        this.selectedProductForQty = {
+          ...product,
+          isTracking: false,
+          _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+        };
+        this.quantityToAdd = 1;
+        this.showQuantityModal = true;
+      } finally {
+        this.isPreparingQuantityModal = false;
+      }
     } else {
+      if (typeof this.enrichProductWithSaleUnits === "function") {
+        await this.enrichProductWithSaleUnits(product);
+      }
       await this.prepareTrackingProductSelection({
         ...product,
         isTracking: true,
