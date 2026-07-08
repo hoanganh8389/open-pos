@@ -540,6 +540,7 @@ window.posPaymentMethods = {
       const excludedItemIds = allForExclude.filter(it => it.excluded).map(it => it.item_id);
 
       // Đóng review modal → mở CQT modal và tự động gửi ngay
+      this.receiptTaxSubmissionCompleted = true;
       this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false, excludedItemIds };
       this.openViettelCQTModal({ autoSend: true });
     } catch (error) {

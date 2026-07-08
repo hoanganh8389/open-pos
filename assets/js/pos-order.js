@@ -2,6 +2,27 @@
  * POS Order Module - Order submission, saving, receipt, printing, history
  */
 window.posOrderMethods = {
+  resetReceiptWorkflowState() {
+    this.receiptTaxSubmissionCompleted = false;
+    this.receiptPrintStarted = false;
+  },
+
+  canSendReceiptToCqt() {
+    return !this.isReceiptLoading && !this.receiptTaxSubmissionCompleted;
+  },
+
+  canPrintReceipt() {
+    return !this.isReceiptLoading && this.receiptTaxSubmissionCompleted;
+  },
+
+  canFinalizeReceipt() {
+    return (
+      !this.isReceiptLoading &&
+      this.receiptPrintStarted &&
+      !!(this.lastOrderInfo && this.lastOrderInfo.order_id)
+    );
+  },
+
   submitOrder() {
     if (!this.canSubmit()) return;
 
@@ -52,6 +73,7 @@ window.posOrderMethods = {
   },
 
   processSubmitOrder() {
+    this.resetReceiptWorkflowState();
     const time = new Date();
     this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
     this.receiptDate = this.formatDate(time);
@@ -401,6 +423,11 @@ window.posOrderMethods = {
   },
 
   async printReceipt() {
+    if (!this.receiptTaxSubmissionCompleted) {
+      this.showToast("warning", 'Cần bấm "Gửi lên cục thuế" trước khi in hóa đơn.');
+      return;
+    }
+
     const receiptTitle =
       this.receiptNo || this.lastOrderInfo?.sale_code || "Hóa đơn";
     const printHelper =
@@ -515,6 +542,7 @@ window.posOrderMethods = {
         printWindow.print();
       }
 
+      this.receiptPrintStarted = true;
       this.showToast(
         "info",
         "Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được.",
@@ -525,6 +553,11 @@ window.posOrderMethods = {
   },
 
   markPrinted() {
+    if (!this.receiptPrintStarted) {
+      this.showToast("warning", 'Cần in hóa đơn trước khi chọn "Đã in xong".');
+      return;
+    }
+
     if (!this.lastOrderInfo?.order_id) {
       this.showToast("warning", "Không tìm thấy mã phiếu để đánh dấu in");
       return;
@@ -565,6 +598,11 @@ window.posOrderMethods = {
   },
 
   markNotPrinted() {
+    if (!this.receiptPrintStarted) {
+      this.showToast("warning", 'Cần in hóa đơn trước khi chọn "Không in được".');
+      return;
+    }
+
     this.isReceiptLoading = true;
     this.isPrintPending = false;
     this.closeReceiptModalAndMaybeCloseTab();

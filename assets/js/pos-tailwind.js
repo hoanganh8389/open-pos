@@ -212,6 +212,8 @@ function initPosApp() {
     lastOrderInfo: {},
     isPrintPending: false,
     isReceiptLoading: false,
+    receiptTaxSubmissionCompleted: false,
+    receiptPrintStarted: false,
 
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START
     // Nhóm state riêng cho phần tích hợp POS <-> tgs-viettel-invoice.

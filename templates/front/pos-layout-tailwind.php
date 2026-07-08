@@ -3793,33 +3793,30 @@ if (
                 </div>
 
                 <!-- Row 1: in hóa đơn + đã in xong + không in được -->
-                <div class="flex gap-2 mb-2">
-                    <button x-on:click="printReceipt()" :disabled="isReceiptLoading"
-                        :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
-                        class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
+                <div class="flex w-full gap-2 mb-2">
+                    <button x-on:click="printReceipt()" :disabled="!canPrintReceipt()"
+                        :class="!canPrintReceipt() ? 'opacity-60 cursor-not-allowed' : ''"
+                        class="flex-1 min-w-0 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
                         In hóa đơn
                     </button>
                     <button x-on:click="markPrinted()"
-                        :disabled="isReceiptLoading || isMarkingPrinted || !(lastOrderInfo && lastOrderInfo.order_id)"
-                        class="flex-1 py-3 border border-cyan-500 text-cyan-600 rounded-xl text-sm font-medium hover:bg-cyan-50 disabled:opacity-60">Đã
+                        :disabled="!canFinalizeReceipt() || isMarkingPrinted"
+                        :class="(!canFinalizeReceipt() || isMarkingPrinted) ? 'opacity-60 cursor-not-allowed' : ''"
+                        class="flex-1 min-w-0 py-3 rounded-xl text-sm font-medium text-white"
+                        style="background-color: #f97316;">Đã
                         in xong</button>
-                    <button x-on:click="markNotPrinted()" :disabled="isReceiptLoading"
-                        :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
-                        class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
+                    <button x-on:click="markNotPrinted()" :disabled="!canFinalizeReceipt()"
+                        :class="!canFinalizeReceipt() ? 'opacity-60 cursor-not-allowed' : ''"
+                        class="flex-1 min-w-0 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
                         in được</button>
                 </div>
 
                 <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế -->
-                <div class="flex gap-2">
+                <div class="flex gap-2" :class="canSendReceiptToCqt() ? '' : 'opacity-60 pointer-events-none'">
                     <?php
                     // Hook để plugin tgs-viettel-invoice chèn nút gửi CQT.
                     do_action('tgs_pos_receipt_footer_buttons');
                     ?>
-                    <button type="button" x-on:click="openViettelStatusPanel()" :disabled="isReceiptLoading"
-                        :class="isReceiptLoading ? 'opacity-60 cursor-not-allowed' : ''"
-                        class="flex-1 py-2.5 bg-slate-100 border border-slate-300 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-200">
-                        📋 DS hóa đơn
-                    </button>
                 </div>
             </div>
         </div>
