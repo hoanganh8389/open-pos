@@ -835,6 +835,10 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         return returnFormatNumber(value) + 'đ';
     }
 
+    function returnFormatMoney(value) {
+        return Math.round(Number(value || 0)).toLocaleString('vi-VN') + 'đ';
+    }
+
     function returnFormatDateTime(value) {
         const raw = String(value || '').trim();
         if (!raw) return '';

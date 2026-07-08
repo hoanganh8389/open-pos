@@ -77,6 +77,10 @@ window.posOrderMethods = {
     const time = new Date();
     this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
     this.receiptDate = this.formatDate(time);
+    const splitQrRow =
+      typeof this.getPrimarySplitQrRow === "function"
+        ? this.getPrimarySplitQrRow()
+        : null;
 
     const total = Math.round(this.getTotalWithTax() || 0);
     if (this.paymentMethod === "cash") {
@@ -163,7 +167,9 @@ window.posOrderMethods = {
           );
         }
 
-        if (isWooGateway || this.paymentMethod === "transfer") {
+        if (splitQrRow) {
+          this.openSplitGatewayQr(splitQrRow);
+        } else if (isWooGateway || this.paymentMethod === "transfer") {
           if (isWooGateway) {
             this.qrImageUrl = result.data?.qr_url || "";
             this.qrOrderId = result.data?.wc_order_id || 0;

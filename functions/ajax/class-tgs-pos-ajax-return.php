@@ -27,6 +27,103 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
 class TGS_POS_Ajax_Return
 {
+    private static function normalize_money_amount($amount)
+    {
+        return (float) round((float) $amount, 0);
+    }
+
+    private static function normalize_return_items_prices($items)
+    {
+        if (!is_array($items)) {
+            return $items;
+        }
+
+        foreach ($items as &$item) {
+            if (is_array($item) && array_key_exists('price', $item)) {
+                $item['price'] = self::normalize_money_amount($item['price']);
+            }
+        }
+
+        unset($item);
+
+        return $items;
+    }
+
+    private static function get_sale_ledger_row($sale_ledger_id)
+    {
+        global $wpdb;
+
+        $ledger_tbl = $wpdb->prefix . 'local_ledger';
+
+        return $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, created_at
+             FROM {$ledger_tbl}
+             WHERE local_ledger_id = %d
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+             LIMIT 1",
+            $sale_ledger_id
+        ));
+    }
+
+    private static function get_return_deadline_for_sale($created_at)
+    {
+        if (empty($created_at)) {
+            return null;
+        }
+
+        try {
+            $timezone = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone(wp_timezone_string() ?: 'Asia/Ho_Chi_Minh');
+            $sale_date = new DateTimeImmutable((string) $created_at, $timezone);
+            $deadline = $sale_date->setTime(0, 0, 0);
+            $allowed_working_days = max(1, (int) apply_filters('tgs_pos_return_allowed_working_days', 3));
+            $working_weekdays = apply_filters('tgs_pos_return_working_weekdays', [1, 2, 3, 4, 5, 6]);
+            $working_weekdays = array_values(array_unique(array_map('intval', is_array($working_weekdays) ? $working_weekdays : [1, 2, 3, 4, 5, 6])));
+
+            $added_days = 0;
+            while ($added_days < $allowed_working_days) {
+                $deadline = $deadline->modify('+1 day');
+                if (in_array((int) $deadline->format('w'), $working_weekdays, true)) {
+                    $added_days++;
+                }
+            }
+
+            return $deadline->setTime(23, 59, 59);
+        } catch (Exception $e) {
+            return null;
+        }
+    }
+
+    private static function validate_return_time_window($sale_ledger_id)
+    {
+        $sale = self::get_sale_ledger_row($sale_ledger_id);
+        if (!$sale) {
+            return new WP_Error('sale_not_found', 'Không tìm thấy đơn bán cần hoàn.');
+        }
+
+        $deadline = self::get_return_deadline_for_sale($sale->created_at ?? '');
+        if (!$deadline) {
+            return true;
+        }
+
+        $timezone = function_exists('wp_timezone') ? wp_timezone() : new DateTimeZone(wp_timezone_string() ?: 'Asia/Ho_Chi_Minh');
+        $now = new DateTimeImmutable('now', $timezone);
+
+        if ($now > $deadline) {
+            $allowed_working_days = max(1, (int) apply_filters('tgs_pos_return_allowed_working_days', 3));
+            return new WP_Error(
+                'return_window_expired',
+                sprintf(
+                    'Đơn %s đã quá hạn hoàn hàng. Chỉ được hoàn trong vòng %d ngày làm việc, đến hết %s.',
+                    (string) ($sale->local_ledger_code ?: ('#' . (int) $sale->local_ledger_id)),
+                    $allowed_working_days,
+                    $deadline->format('d/m/Y')
+                )
+            );
+        }
+
+        return true;
+    }
+
     /**
      * Đăng ký AJAX hooks.
      */
@@ -86,6 +183,11 @@ class TGS_POS_Ajax_Return
             wp_send_json_error(['message' => 'sale_ledger_id không hợp lệ.'], 400);
         }
 
+        $window_check = self::validate_return_time_window($sale_ledger_id);
+        if (is_wp_error($window_check)) {
+            wp_send_json_error(['message' => $window_check->get_error_message()], 400);
+        }
+
         // Đảm bảo class handler của shop management đã load
         self::ensure_return_api_loaded();
 
@@ -102,6 +204,10 @@ class TGS_POS_Ajax_Return
 
         if (!is_array($result)) {
             wp_send_json_error(['message' => 'Không thể lấy thông tin đơn hoàn.'], 500);
+        }
+
+        if (isset($result['items'])) {
+            $result['items'] = self::normalize_return_items_prices($result['items']);
         }
 
         wp_send_json_success($result);
@@ -162,6 +268,11 @@ class TGS_POS_Ajax_Return
             wp_send_json_error(['message' => 'sale_ledger_id không hợp lệ.'], 400);
         }
 
+        $window_check = self::validate_return_time_window($sale_ledger_id);
+        if (is_wp_error($window_check)) {
+            wp_send_json_error(['message' => $window_check->get_error_message()], 400);
+        }
+
         $return_items = json_decode($return_items_raw, true);
         if (!is_array($return_items) || empty($return_items)) {
             wp_send_json_error(['message' => 'Danh sách dòng hoàn không hợp lệ hoặc rỗng.'], 400);
@@ -203,7 +314,7 @@ class TGS_POS_Ajax_Return
                 'source_item_id'        => $source_item_id,
                 'local_product_name_id' => $product_id,
                 'return_qty'            => $return_qty,
-                'price'                 => $price,
+                'price'                 => self::normalize_money_amount($price),
                 'is_tracking'           => $is_tracking,
                 'lot_ids_to_return'     => $lot_ids,
                 'exp_date'              => $exp_date,

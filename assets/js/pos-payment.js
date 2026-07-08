@@ -115,19 +115,66 @@ window.posPaymentMethods = {
     this.selectedGateway = gateway;
   },
 
-  generateQRCode() {
+  generateQRCode(options = {}) {
     if (!this.bankInfo) return;
 
-    const amount = this.getReceiptTotalWithTax();
+    const amount =
+      Number(options.amount ?? this.getReceiptTotalWithTax() ?? 0) || 0;
     const bankId = this.bankInfo.bankId || "";
     const accountNo = this.bankInfo.accountNo || "";
     const accountName = this.bankInfo.accountName || "";
     const template = "compact2";
-    const memo = this.receiptNo;
+    const memo = String(options.memo || this.receiptNo || "POS");
 
     this.qrImageUrl = `https://img.vietqr.io/image/${bankId}-${accountNo}-${template}.png?amount=${amount}&addInfo=${encodeURIComponent(
       memo,
     )}&accountName=${encodeURIComponent(accountName)}`;
+  },
+
+  openSplitTransferQr(row) {
+    const amount = Number(row?.amount || 0);
+    if (!(amount > 0)) {
+      this.showToast("warning", "Cần nhập số tiền chuyển khoản trước khi tạo QR.");
+      return;
+    }
+
+    const memo = String(this.receiptNo || this.lastOrderInfo?.sale_code || "POS-TAM");
+    this.qrModalMode = "split_preview";
+    this.qrPreviewAmount = amount;
+    this.qrPreviewMemo = memo;
+    this.qrPreviewTitle = row?.label || "Chuyển khoản";
+    this.selectedGateway = null;
+    this.qrGatewayInfo = null;
+    this.qrOrderId = null;
+    this.qrSaleLedgerId = null;
+    this.qrCheckAttempts = 0;
+    this.generateQRCode({ amount, memo });
+    this.showQRModal = true;
+  },
+
+  openSplitGatewayQr(row) {
+    const amount = Number(row?.amount || 0);
+    if (!(amount > 0)) {
+      this.showToast("warning", "Cần nhập số tiền chuyển khoản trước khi tạo QR.");
+      return;
+    }
+
+    const gateway = (this.wooGateways || []).find((g) => g.id === row?.method) || null;
+    const memo = String(this.receiptNo || this.lastOrderInfo?.sale_code || "POS");
+
+    this.qrModalMode = "payment";
+    this.selectedGateway = gateway;
+    this.qrGatewayInfo = {
+      amount,
+      account_number: this.bankInfo?.accountNo || "",
+      account_name: this.bankInfo?.accountName || "",
+      content: memo,
+    };
+    this.qrOrderId = null;
+    this.qrSaleLedgerId = this.lastOrderInfo?.order_id || 0;
+    this.qrCheckAttempts = 0;
+    this.generateQRCode({ amount, memo });
+    this.showQRModal = true;
   },
 
   async confirmBankTransfer({ skipVerify = false } = {}) {
@@ -747,6 +794,10 @@ window.posPaymentMethods = {
     this.stopPaymentAutoCheck();
     this.showQRModal = false;
     this.qrImageUrl = "";
+    this.qrModalMode = "payment";
+    this.qrPreviewAmount = 0;
+    this.qrPreviewMemo = "";
+    this.qrPreviewTitle = "";
     this.qrOrderId = null;
     this.qrSaleLedgerId = null;
     this.qrCheckAttempts = 0;

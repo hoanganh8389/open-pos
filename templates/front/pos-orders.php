@@ -290,6 +290,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
     let returnModalSaleLedgerId = null;
     let returnModalItems = [];
     let isOrdersLoading = false;
+    const returnAllowedWorkingDays = 3;
+    const returnWorkingWeekdays = [1, 2, 3, 4, 5, 6];
     const orderDetailCache = {};
     const columnFilters = {
         code: '',
@@ -326,6 +328,55 @@ tgs_pos_layout_header('POS Orders', 'orders');
         const h = String(date.getHours()).padStart(2, '0');
         const min = String(date.getMinutes()).padStart(2, '0');
         return `${d}/${m}/${y} ${h}:${min}`;
+    }
+
+    function parseLocalDateTime(dateStr) {
+        if (!dateStr) return null;
+        const normalized = typeof dateStr === 'string' ? dateStr.replace(' ', 'T') : dateStr;
+        const date = new Date(normalized);
+        return Number.isNaN(date.getTime()) ? null : date;
+    }
+
+    function getReturnDeadline(dateStr) {
+        const saleDate = parseLocalDateTime(dateStr);
+        if (!saleDate) return null;
+
+        const deadline = new Date(
+            saleDate.getFullYear(),
+            saleDate.getMonth(),
+            saleDate.getDate(),
+            0,
+            0,
+            0,
+            0
+        );
+
+        let addedDays = 0;
+        while (addedDays < returnAllowedWorkingDays) {
+            deadline.setDate(deadline.getDate() + 1);
+            if (returnWorkingWeekdays.includes(deadline.getDay())) {
+                addedDays++;
+            }
+        }
+
+        deadline.setHours(23, 59, 59, 999);
+        return deadline;
+    }
+
+    function getReturnEligibilityInfo(orderDetail) {
+        if (!orderDetail || !orderDetail.created_at) {
+            return { eligible: false, deadline: null };
+        }
+
+        const deadline = getReturnDeadline(orderDetail.created_at);
+        if (!deadline) {
+            return { eligible: false, deadline: null };
+        }
+
+        return {
+            eligible: Date.now() <= deadline.getTime(),
+            deadline,
+        };
     }
 
     function getPaymentMethodText(method) {
@@ -785,6 +836,56 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 closeOrderDetail();
             }
         });
+    }
+
+    function updateOrderDetailActions() {
+        const markBtn = document.getElementById('mark-printed-btn');
+        const returnBtn = document.getElementById('detail-return-btn');
+        if (!markBtn && !returnBtn) return;
+
+        if (markBtn) {
+            if (!currentOrderDetail || Number(currentOrderDetail.printed || 0) === 1) {
+                markBtn.classList.add('hidden');
+            } else {
+                markBtn.classList.remove('hidden');
+            }
+        }
+
+        if (returnBtn) {
+            const hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
+            const eligibility = getReturnEligibilityInfo(currentOrderDetail);
+            const canReturn = !hasReturn && eligibility.eligible;
+            const deadlineText = eligibility.deadline ? formatDateTime(eligibility.deadline) : '';
+
+            returnBtn.disabled = !canReturn;
+            returnBtn.textContent = hasReturn ? '\u0110\u00e3 ho\u00e0n h\u00e0ng' : (canReturn ? 'Ho\u00e0n h\u00e0ng' : 'Qu\u00e1 h\u1ea1n ho\u00e0n');
+            returnBtn.title = hasReturn
+                ? '\u0110\u01a1n n\u00e0y \u0111\u00e3 c\u00f3 phi\u1ebfu ho\u00e0n.'
+                : (canReturn
+                    ? (deadlineText ? `\u0110\u01b0\u1ee3c ho\u00e0n \u0111\u1ebfn h\u1ebft ${deadlineText}.` : '')
+                    : (deadlineText ? `Ch\u1ec9 \u0111\u01b0\u1ee3c ho\u00e0n trong v\u00f2ng 3 ng\u00e0y l\u00e0m vi\u1ec7c, \u0111\u1ebfn h\u1ebft ${deadlineText}.` : '\u0110\u01a1n \u0111\u00e3 qu\u00e1 h\u1ea1n ho\u00e0n.'));
+            returnBtn.classList.toggle('opacity-50', !canReturn);
+            returnBtn.classList.toggle('cursor-not-allowed', !canReturn);
+            returnBtn.classList.toggle('hover:bg-rose-600', canReturn);
+        }
+    }
+
+    function openReturnModalFromDetail() {
+        const orderId = Number((currentOrderDetail && currentOrderDetail.id) || 0);
+        if (Number((currentOrderDetail && currentOrderDetail.has_return) || 0) > 0) return;
+
+        const eligibility = getReturnEligibilityInfo(currentOrderDetail);
+        if (!eligibility.eligible) {
+            const deadlineText = eligibility.deadline ? formatDateTime(eligibility.deadline) : '';
+            alert(deadlineText
+                ? `Ch\u1ec9 \u0111\u01b0\u1ee3c ho\u00e0n h\u00e0ng trong v\u00f2ng 3 ng\u00e0y l\u00e0m vi\u1ec7c, \u0111\u1ebfn h\u1ebft ${deadlineText}.`
+                : '\u0110\u01a1n n\u00e0y \u0111\u00e3 qu\u00e1 h\u1ea1n ho\u00e0n h\u00e0ng.');
+            return;
+        }
+
+        if (orderId <= 0) return;
+        closeOrderDetail();
+        openReturnModal(orderId);
     }
 
     (function () {

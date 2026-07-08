@@ -365,6 +365,7 @@ class TGS_POS_Ajax_Order
 
         if (!empty($split_payments)) {
             $rows = [];
+            $gateway_rows = [];
             foreach ($split_payments as $row) {
                 if (!is_array($row)) {
                     continue;
@@ -376,22 +377,28 @@ class TGS_POS_Ajax_Order
                     continue;
                 }
 
-                if (self::is_woo_gateway($row_method)) {
-                    return new WP_Error(
-                        'unsupported_split_gateway',
-                        'Thanh toán hỗn hợp chưa hỗ trợ QR ngân hàng tự động. Hãy thanh toán QR ở một đơn riêng.'
-                    );
-                }
-
-                $rows[] = [
+                $normalized_row = [
                     'method' => $row_method,
                     'amount' => $row_amount,
                     'label' => sanitize_text_field($row['label'] ?? self::get_payment_method_label($row_method)),
                 ];
+
+                $rows[] = $normalized_row;
+
+                if (self::is_woo_gateway($row_method)) {
+                    $gateway_rows[] = $normalized_row;
+                }
             }
 
             if (empty($rows)) {
                 return new WP_Error('invalid_split_payment', 'Không tìm thấy khoản thanh toán hợp lệ trong chế độ hỗn hợp.');
+            }
+
+            if (count($gateway_rows) > 1) {
+                return new WP_Error(
+                    'multiple_split_gateways',
+                    'Chỉ được có 1 dòng ngân hàng trong thanh toán kết hợp.'
+                );
             }
 
             $split_total = array_reduce($rows, static function ($carry, $row) {
@@ -403,6 +410,22 @@ class TGS_POS_Ajax_Order
 
             $is_split_payment = count($rows) > 1;
             $summary_method = $is_split_payment ? 'split' : $rows[0]['method'];
+            $initial_receipts = [];
+            $pending_payment_receipts = [];
+            foreach ($rows as $row) {
+                if (self::is_woo_gateway($row['method'] ?? '')) {
+                    $pending_payment_receipts[] = $row;
+                } else {
+                    $initial_receipts[] = $row;
+                }
+            }
+
+            $online_gateway_id = '';
+            if (count($rows) === 1 && !empty($gateway_rows)) {
+                $online_gateway_id = $gateway_rows[0]['method'];
+                $initial_receipts = [];
+                $pending_payment_receipts = $rows;
+            }
             $summary_label = $is_split_payment
                 ? 'Hỗn hợp'
                 : sanitize_text_field($rows[0]['label'] ?? self::get_payment_method_label($rows[0]['method']));
@@ -410,10 +433,10 @@ class TGS_POS_Ajax_Order
             return [
                 'payment_method' => $summary_method,
                 'payment_method_label' => $summary_label,
-                'initial_receipts' => $rows,
-                'pending_payment_receipts' => [],
+                'initial_receipts' => $initial_receipts,
+                'pending_payment_receipts' => $pending_payment_receipts,
                 'is_split_payment' => $is_split_payment ? 1 : 0,
-                'online_gateway_id' => '',
+                'online_gateway_id' => $online_gateway_id,
             ];
         }
 
@@ -2876,6 +2899,15 @@ class TGS_POS_Ajax_Order
             $cashier_name = sanitize_text_field($row['cashier_user_login'] ?? '');
         }
 
+        $has_promotions = self::order_has_promotion_effects([
+            'discount' => $discount,
+            'points_used' => $points_used,
+            'loyalty_points_earned' => $loyalty_points_earned,
+            'promotion_names' => $promotion_names,
+            'selected_rewards' => $selected_rewards,
+            'issued_vouchers' => $issued_vouchers,
+        ]);
+
         return [
             'id' => $order_id,
             'code' => $row['local_ledger_code'],
@@ -2895,13 +2927,42 @@ class TGS_POS_Ajax_Order
             'discount' => $discount,
             'points_used' => $points_used,
             'loyalty_points_earned' => $loyalty_points_earned,
-            'has_promotions' => !empty($promotion_names) ? 1 : 0,
+            'has_promotions' => $has_promotions ? 1 : 0,
             'promotions_count' => count($promotion_names),
             'promotion_names' => $promotion_names,
             'has_gifts' => (!empty($selected_rewards) || !empty($issued_vouchers)) ? 1 : 0,
             'gift_count' => count($selected_rewards) + count($issued_vouchers),
             'is_split_payment' => $is_split_payment ? 1 : 0,
         ];
+    }
+
+    private static function order_has_promotion_effects(array $order)
+    {
+        $promotion_names = is_array($order['promotion_names'] ?? null) ? $order['promotion_names'] : [];
+        $selected_rewards = is_array($order['selected_rewards'] ?? null) ? $order['selected_rewards'] : [];
+        $issued_vouchers = is_array($order['issued_vouchers'] ?? null) ? $order['issued_vouchers'] : [];
+
+        if (!empty($promotion_names)) {
+            return true;
+        }
+
+        if (floatval($order['discount'] ?? 0) > 0) {
+            return true;
+        }
+
+        if (intval($order['points_used'] ?? 0) > 0) {
+            return true;
+        }
+
+        if (intval($order['loyalty_points_earned'] ?? 0) > 0) {
+            return true;
+        }
+
+        if (!empty($selected_rewards) || !empty($issued_vouchers)) {
+            return true;
+        }
+
+        return false;
     }
 
     private static function hydrate_list_order_searchable_lot_codes(array &$orders)

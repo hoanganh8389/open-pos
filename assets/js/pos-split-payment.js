@@ -1,118 +1,174 @@
 /**
  * POS Split Payment Module
- * Hỗ trợ thanh toán kết hợp nhiều phương thức (VD: tiền mặt + chuyển khoản)
+ * Ho tro thanh toan ket hop nhieu phuong thuc.
  *
  * Exports: window.posSplitPaymentMethods
  */
 window.posSplitPaymentMethods = {
-  // Split payment state
   isSplitPayment: false,
   splitPayments: [],
-  // [{method: 'cash', amount: 200000}, {method: 'transfer', amount: 100000}]
+
+  createSplitPaymentRow(method = "cash", amount = 0, label = "Tiền mặt") {
+    return {
+      method,
+      amount,
+      label,
+      _previousMethod: method,
+    };
+  },
+
+  isSplitQrMethod(method = "") {
+    return String(method || "").startsWith("ttck_up_");
+  },
+
+  hasOtherSplitQrRow(currentIndex) {
+    return this.splitPayments.some(
+      (row, idx) => idx !== currentIndex && this.isSplitQrMethod(row?.method),
+    );
+  },
 
   toggleSplitPayment() {
     this.isSplitPayment = !this.isSplitPayment;
     if (this.isSplitPayment) {
-      // Khởi tạo 2 hàng mặc định: Tiền mặt + Chuyển khoản
       this.splitPayments = [
-        { method: "cash", amount: this.getTotalWithTax(), label: "Tiền mặt" },
-        { method: "transfer", amount: 0, label: "Chuyển khoản" },
+        this.createSplitPaymentRow("cash", this.getTotalWithTax(), "Tiền mặt"),
+        this.createSplitPaymentRow("card", 0, "Thẻ"),
       ];
     } else {
       this.splitPayments = [];
-      // Quay lại single payment
       this.paymentMethod = "cash";
       this.cash = this.getTotalWithTax();
       this.updateChange();
     }
   },
 
-  /**
-   * Thêm một hàng thanh toán mới
-   */
   addSplitRow() {
-    this.splitPayments.push({ method: "cash", amount: 0, label: "Tiền mặt" });
+    this.splitPayments.push(this.createSplitPaymentRow("cash", 0, "Tiền mặt"));
   },
 
-  /**
-   * Xóa hàng thanh toán (phải còn ít nhất 2)
-   */
   removeSplitRow(index) {
     if (this.splitPayments.length <= 2) return;
     this.splitPayments.splice(index, 1);
+    this.rebalanceSplitPayments();
   },
 
-  /**
-   * Cập nhật label khi đổi method
-   */
+  handleSplitMethodChange(index, method) {
+    const row = this.splitPayments[index];
+    if (!row) return;
+
+    if (this.isSplitQrMethod(method) && this.hasOtherSplitQrRow(index)) {
+      this.showToast(
+        "warning",
+        "Chỉ được phép có 1 dòng ngân hàng trong thanh toán kết hợp.",
+      );
+      row.method = row._previousMethod || "cash";
+      this.updateSplitLabel(index);
+      return;
+    }
+
+    row.method = method;
+    row._previousMethod = method;
+    this.updateSplitLabel(index);
+  },
+
   updateSplitLabel(index) {
     const row = this.splitPayments[index];
     if (!row) return;
+
     const labels = {
       cash: "Tiền mặt",
-      transfer: "Chuyển khoản",
       card: "Thẻ",
     };
-    // Kiểm tra WooCommerce gateway
-    if (row.method.startsWith("ttck_up_")) {
+
+    if (this.isSplitQrMethod(row.method)) {
       const gw = (this.wooGateways || []).find((g) => g.id === row.method);
-      row.label = gw?.title || "CK ngân hàng";
-    } else {
-      row.label = labels[row.method] || row.method;
+      row.label = gw?.title || gw?.name || "CK ngân hàng";
+      return;
     }
+
+    row.label = labels[row.method] || row.method;
   },
 
-  /**
-   * Cập nhật số tiền split row
-   */
   updateSplitAmount(index, value) {
     const row = this.splitPayments[index];
     if (!row) return;
+
     row.amount = parseFloat(String(value).replace(/[^0-9]/g, "")) || 0;
+    this.rebalanceSplitPayments(index);
   },
 
-  /**
-   * Auto-fill: hàng đầu tiên = total - tổng các hàng khác
-   */
+  rebalanceSplitPayments(changedIndex = 0) {
+    if (!Array.isArray(this.splitPayments) || this.splitPayments.length < 2) {
+      return;
+    }
+
+    const total = Number(this.getTotalWithTax() || 0);
+    const safeChangedIndex = Math.max(
+      0,
+      Math.min(changedIndex, this.splitPayments.length - 1),
+    );
+    const balanceIndex = safeChangedIndex === 0 ? 1 : 0;
+
+    this.splitPayments.forEach((row) => {
+      row.amount = Math.max(0, parseFloat(row.amount) || 0);
+    });
+
+    const fixedOtherSum = this.splitPayments.reduce((sum, row, idx) => {
+      if (idx === safeChangedIndex || idx === balanceIndex) {
+        return sum;
+      }
+      return sum + (row.amount || 0);
+    }, 0);
+
+    const changedRow = this.splitPayments[safeChangedIndex];
+    const maxChangedAmount = Math.max(0, total - fixedOtherSum);
+    changedRow.amount = Math.min(changedRow.amount || 0, maxChangedAmount);
+
+    const balanceRow = this.splitPayments[balanceIndex];
+    balanceRow.amount = Math.max(
+      0,
+      total - fixedOtherSum - (changedRow.amount || 0),
+    );
+  },
+
   autoFillFirstSplit() {
     if (this.splitPayments.length < 2) return;
-    const total = this.getTotalWithTax();
-    const othersSum = this.splitPayments
-      .slice(1)
-      .reduce((s, r) => s + (r.amount || 0), 0);
-    this.splitPayments[0].amount = Math.max(0, total - othersSum);
+    this.rebalanceSplitPayments(1);
   },
 
-  /**
-   * Tổng đã nhập trong split
-   */
+  getSplitQrRows() {
+    if (!this.isSplitPayment || !Array.isArray(this.splitPayments)) {
+      return [];
+    }
+
+    return this.splitPayments.filter(
+      (row) => this.isSplitQrMethod(row?.method) && Number(row?.amount || 0) > 0,
+    );
+  },
+
+  getPrimarySplitQrRow() {
+    const rows = this.getSplitQrRows();
+    return rows.length > 0 ? rows[0] : null;
+  },
+
   getSplitTotal() {
-    return this.splitPayments.reduce((s, r) => s + (r.amount || 0), 0);
+    return this.splitPayments.reduce((sum, row) => sum + (row.amount || 0), 0);
   },
 
-  /**
-   * Còn thiếu / thừa
-   */
   getSplitRemaining() {
     return this.getTotalWithTax() - this.getSplitTotal();
   },
 
-  /**
-   * Validate split payment đủ tiền chưa
-   */
   isSplitPaymentValid() {
     if (!this.isSplitPayment) return true;
-    return Math.abs(this.getSplitRemaining()) < 1; // tolerance < 1đ
+    return Math.abs(this.getSplitRemaining()) < 1;
   },
 
-  /**
-   * Lấy text tóm tắt phương thức thanh toán (cho receipt)
-   */
   getSplitPaymentSummary() {
     if (!this.isSplitPayment || this.splitPayments.length === 0) return "";
     return this.splitPayments
-      .filter((r) => r.amount > 0)
-      .map((r) => `${r.label}: ${this.formatPrice(r.amount)}`)
+      .filter((row) => row.amount > 0)
+      .map((row) => `${row.label}: ${this.formatPrice(row.amount)}`)
       .join(" + ");
   },
 };

@@ -100,7 +100,7 @@ if (
     <!-- TEMP DEBUG CACHE FIX END -->
 
     <!-- POS Module Scripts (load before main app) -->
-    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js')); ?>
+    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-split-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-order.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js')); ?>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -1739,11 +1739,24 @@ if (
                             <div class="space-y-2 mb-2">
                                 <template x-for="(row, idx) in splitPayments" :key="idx">
                                     <div class="flex items-center gap-1">
-                                        <select x-model="row.method" @change="updateSplitLabel(idx)"
+                                        <select x-model="row.method"
+                                            @change="handleSplitMethodChange(idx, $event.target.value)"
                                             class="text-xs border border-gray-300 rounded px-1 py-1.5 w-24">
                                             <option value="cash">Tiền mặt</option>
-                                            <option value="transfer">CK</option>
+                                            <option value="card">Thẻ</option>
+                                            <template x-for="gw in (wooGateways || [])" :key="gw.id">
+                                                <option :value="gw.id"
+                                                    :disabled="hasOtherSplitQrRow(idx) && row.method !== gw.id"
+                                                    x-text="gw.name"></option>
+                                            </template>
+                                        </select>
+                                        <input type="text" :value="formatNumber(row.amount)"
+                                            @input="updateSplitAmount(idx, $event.target.value)"
+                                            class="flex-1 px-2 py-1.5 text-sm border border-gray-300 rounded text-right"
+                                            placeholder="Số tiền">
+                                        <button x-show="splitPayments.length > 2" @click="removeSplitRow(idx)"
                                             class="text-red-400 hover:text-red-600 text-xs px-1">Xóa</button>
+                                    </div>
                                 </template>
                                 <div class="flex items-center justify-between">
                                     <button @click="addSplitRow()" class="text-[10px] text-cyan-600 hover:underline">+
@@ -3102,13 +3115,15 @@ if (
                     <div class="space-y-2 mb-2">
                         <template x-for="(row, idx) in splitPayments" :key="idx">
                             <div class="flex items-center gap-1">
-                                <select x-model="row.method" @change="updateSplitLabel(idx)"
+                                <select x-model="row.method"
+                                    @change="handleSplitMethodChange(idx, $event.target.value)"
                                     class="text-xs border border-gray-300 rounded px-1 py-1.5 w-24">
                                     <option value="cash">Tiền mặt</option>
-                                    <option value="transfer">CK</option>
                                     <option value="card">Thẻ</option>
                                     <template x-for="gw in (wooGateways || [])" :key="gw.id">
-                                        <option :value="gw.id" x-text="gw.name"></option>
+                                        <option :value="gw.id"
+                                            :disabled="hasOtherSplitQrRow(idx) && row.method !== gw.id"
+                                            x-text="gw.name"></option>
                                     </template>
                                 </select>
                                 <input type="text" :value="formatNumber(row.amount)"
@@ -3498,10 +3513,11 @@ if (
             <div class="p-6 text-center">
                 <!-- Header with gateway name -->
                 <h3 class="text-lg font-bold text-gray-800 mb-2">
-                    <span x-text="selectedGateway ? selectedGateway.title : 'Quét mã QR để thanh toán'"></span>
+                    <span
+                        x-text="qrModalMode === 'split_preview' ? (qrPreviewTitle || 'QR chuyển khoản') : (selectedGateway ? selectedGateway.title : 'Quét mã QR để thanh toán')"></span>
                 </h3>
                 <p class="text-sm text-gray-500 mb-4">Số tiền: <span class="font-bold text-cyan-600"
-                        x-text="formatPrice(getTotalWithTax() > 0 ? getTotalWithTax() : (qrGatewayInfo && qrGatewayInfo.amount ? parseFloat(qrGatewayInfo.amount) : 0))"></span>
+                        x-text="formatPrice(qrModalMode === 'split_preview' ? qrPreviewAmount : (getTotalWithTax() > 0 ? getTotalWithTax() : (qrGatewayInfo && qrGatewayInfo.amount ? parseFloat(qrGatewayInfo.amount) : 0)))"></span>
                 </p>
 
                 <!-- QR Code -->
@@ -3522,7 +3538,8 @@ if (
                         <p><strong>Ngân hàng:</strong> <span x-text="bankInfo?.bankId || 'Chưa cấu hình'"></span></p>
                         <p><strong>Số TK:</strong> <span x-text="bankInfo?.accountNo || 'Chưa cấu hình'"></span></p>
                         <p><strong>Chủ TK:</strong> <span x-text="bankInfo?.accountName || 'Chưa cấu hình'"></span></p>
-                        <p><strong>Nội dung:</strong> <span x-text="receiptNo"></span></p>
+                        <p><strong>Nội dung:</strong> <span
+                                x-text="qrModalMode === 'split_preview' ? qrPreviewMemo : receiptNo"></span></p>
                     </div>
                 </template>
 
@@ -3572,7 +3589,8 @@ if (
             <div class="p-4 bg-gray-50 border-t flex gap-3">
                 <button x-on:click="closeQRModal()"
                     class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
-                <button x-on:click="confirmBankTransfer()" :disabled="isVerifyingBankTransfer"
+                <button x-show="qrModalMode !== 'split_preview'" x-on:click="confirmBankTransfer()"
+                    :disabled="isVerifyingBankTransfer"
                     :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
                     class="flex-1 py-3 rounded-xl text-sm font-medium text-white">
                     <span x-show="!isVerifyingBankTransfer">Đã thanh toán</span>
