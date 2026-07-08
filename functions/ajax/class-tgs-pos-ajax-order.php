@@ -2066,7 +2066,7 @@ class TGS_POS_Ajax_Order
 
         $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
         $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
@@ -2092,7 +2092,30 @@ class TGS_POS_Ajax_Order
                                l.local_ledger_id
                            )
                            AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                       ) AS item_count
+                       ) AS item_count,
+                       (
+                           SELECT COUNT(*)
+                           FROM $item_table li
+                           WHERE li.local_ledger_id = COALESCE(
+                               (
+                                   SELECT child_l.local_ledger_id
+                                   FROM $ledger_table child_l
+                                   WHERE child_l.local_ledger_parent_id = l.local_ledger_id
+                                   AND child_l.local_ledger_type = %d
+                                   AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                                   ORDER BY child_l.local_ledger_id DESC
+                                   LIMIT 1
+                               ),
+                               l.local_ledger_id
+                           )
+                           AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                           AND (
+                               COALESCE(li.local_ledger_item_gift_type, 0) = 1
+                               OR li.local_ledger_item_note LIKE %s
+                               OR li.local_ledger_item_meta LIKE %s
+                               OR li.local_ledger_item_meta LIKE %s
+                           )
+                       ) AS gift_item_count
                 FROM $ledger_table l
                 LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
                 LEFT JOIN $users_table customer_user ON p.user_wp_id = customer_user.ID
@@ -2105,7 +2128,17 @@ class TGS_POS_Ajax_Order
                   AND l.created_at < %s
                 ORDER BY l.created_at ASC, l.local_ledger_id ASC";
 
-        return $wpdb->get_results($wpdb->prepare($sql, [$type_sale, $type_sale_order, $source_pos, $start, $end]), ARRAY_A);
+        return $wpdb->get_results($wpdb->prepare($sql, [
+            $type_sale,
+            $type_sale,
+            '%Quà tặng KM%',
+            '%"is_gift":true%',
+            '%"is_gift":1%',
+            $type_sale_order,
+            $source_pos,
+            $start,
+            $end
+        ]), ARRAY_A);
     }
 
     private static function get_dashboard_return_summary($start, $end)
@@ -2899,11 +2932,14 @@ class TGS_POS_Ajax_Order
             $cashier_name = sanitize_text_field($row['cashier_user_login'] ?? '');
         }
 
+        $gift_item_count = intval($row['gift_item_count'] ?? 0);
+        $has_gifts = $gift_item_count > 0 || !empty($selected_rewards) || !empty($issued_vouchers);
         $has_promotions = self::order_has_promotion_effects([
             'discount' => $discount,
             'points_used' => $points_used,
             'loyalty_points_earned' => $loyalty_points_earned,
             'promotion_names' => $promotion_names,
+            'gift_item_count' => $gift_item_count,
             'selected_rewards' => $selected_rewards,
             'issued_vouchers' => $issued_vouchers,
         ]);
@@ -2930,8 +2966,8 @@ class TGS_POS_Ajax_Order
             'has_promotions' => $has_promotions ? 1 : 0,
             'promotions_count' => count($promotion_names),
             'promotion_names' => $promotion_names,
-            'has_gifts' => (!empty($selected_rewards) || !empty($issued_vouchers)) ? 1 : 0,
-            'gift_count' => count($selected_rewards) + count($issued_vouchers),
+            'has_gifts' => $has_gifts ? 1 : 0,
+            'gift_count' => max($gift_item_count, count($selected_rewards) + count($issued_vouchers)),
             'is_split_payment' => $is_split_payment ? 1 : 0,
         ];
     }
@@ -2955,6 +2991,10 @@ class TGS_POS_Ajax_Order
         }
 
         if (intval($order['loyalty_points_earned'] ?? 0) > 0) {
+            return true;
+        }
+
+        if (intval($order['gift_item_count'] ?? 0) > 0) {
             return true;
         }
 
@@ -3510,7 +3550,7 @@ class TGS_POS_Ajax_Order
         // Đối với SALE_ORDER (type 10), items nằm ở phiếu xuất hàng ngầm (child ledger type = SALE = 12)
         $items_ledger_id = $order_id;
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 12;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
 
         if (intval($order->local_ledger_type) === $type_sale_order) {
             // Tìm phiếu xuất hàng ngầm (child có parent_id = order_id và type = SALE)
