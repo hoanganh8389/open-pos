@@ -8,6 +8,146 @@
  *   pos-dashboard.js, pos-notes.js, pos-split-payment.js
  */
 
+function installPosAdminAjaxSessionGuard() {
+  if (
+    typeof window === "undefined" ||
+    typeof window.fetch !== "function" ||
+    window.__tgsPosAdminAjaxGuardInstalled
+  ) {
+    return;
+  }
+
+  const originalFetch = window.fetch.bind(window);
+
+  const getConfig = () => window.posTailwindConfig || window.posCommonConfig || {};
+
+  const getLoginUrl = () =>
+    getConfig().loginUrl || getConfig().dashboardUrl || "/wp-login.php";
+
+  const getPosAppData = () => {
+    const alpineRoot = document.querySelector("[x-data]");
+    if (!alpineRoot) {
+      return null;
+    }
+
+    if (typeof window.Alpine !== "undefined" && typeof window.Alpine.$data === "function") {
+      const alpineData = window.Alpine.$data(alpineRoot);
+      if (alpineData) {
+        return alpineData;
+      }
+    }
+
+    if (alpineRoot.__x && alpineRoot.__x.$data) {
+      return alpineRoot.__x.$data;
+    }
+
+    return null;
+  };
+
+  const showExpiredSessionNotice = () => {
+    if (window.__tgsPosExpiredSessionNotified) {
+      return;
+    }
+
+    window.__tgsPosExpiredSessionNotified = true;
+
+    const message =
+      "Phiên đăng nhập POS đã hết hạn. Vui lòng đăng nhập lại để tiếp tục bán hàng.";
+
+    const appData = getPosAppData();
+
+    if (appData && typeof appData.showSessionExpiredDialog === "function") {
+      appData.showSessionExpiredDialog(message);
+    } else {
+      window.alert(message);
+    }
+
+    window.setTimeout(() => {
+      const latestAppData = getPosAppData();
+      if (
+        latestAppData &&
+        latestAppData.showSessionExpiredModal &&
+        typeof latestAppData.redirectToLogin === "function"
+      ) {
+        return;
+      }
+      window.location.href = getLoginUrl();
+    }, 1500);
+  };
+
+  const extractUrl = (input) => {
+    if (typeof input === "string") {
+      return input;
+    }
+
+    if (input && typeof input.url === "string") {
+      return input.url;
+    }
+
+    return "";
+  };
+
+  const isAdminAjaxRequest = (input) => extractUrl(input).includes("admin-ajax.php");
+
+  const isExpiredAdminAjaxResponse = (response, text) => {
+    if (!response) {
+      return false;
+    }
+
+    const responseUrl = typeof response.url === "string" ? response.url : "";
+    if (response.redirected && responseUrl.includes("wp-login.php")) {
+      return true;
+    }
+
+    if (response.status === 401 || response.status === 403) {
+      return true;
+    }
+
+    const normalizedText = typeof text === "string" ? text.trim() : "";
+    if (normalizedText === "0" || normalizedText === "-1") {
+      return true;
+    }
+
+    const contentType = (response.headers.get("content-type") || "").toLowerCase();
+    if (
+      contentType.includes("text/html") &&
+      (normalizedText.includes("wp-login.php") ||
+        normalizedText.includes('id="loginform"') ||
+        normalizedText.includes('name="log"'))
+    ) {
+      return true;
+    }
+
+    return false;
+  };
+
+  window.fetch = async function posAdminAjaxSessionGuard(input, init) {
+    const response = await originalFetch(input, init);
+
+    if (!isAdminAjaxRequest(input)) {
+      return response;
+    }
+
+    try {
+      const responseText = await response.clone().text();
+      if (isExpiredAdminAjaxResponse(response, responseText)) {
+        showExpiredSessionNotice();
+        throw new Error("POS session expired");
+      }
+    } catch (error) {
+      if (error && error.message === "POS session expired") {
+        throw error;
+      }
+    }
+
+    return response;
+  };
+
+  window.__tgsPosAdminAjaxGuardInstalled = true;
+}
+
+installPosAdminAjaxSessionGuard();
+
 function initPosApp() {
   // Mix in methods from external module files
   const giftLotMethods = window.posGiftLotMethods || {};
@@ -309,6 +449,10 @@ function initPosApp() {
     confirmModalTitle: "",
     confirmModalMessage: "",
     confirmModalCallback: null,
+    showSessionExpiredModal: false,
+    sessionExpiredTitle: "Phiên đăng nhập đã hết hạn",
+    sessionExpiredMessage:
+      "Phiên đăng nhập POS đã hết hạn. Vui lòng đăng nhập lại để tiếp tục bán hàng.",
 
     // ===== INIT =====
 

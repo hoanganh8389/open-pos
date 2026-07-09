@@ -102,7 +102,9 @@ class TGS_POS_Ajax_Order
         $payment_method = sanitize_text_field($_POST['payment_method'] ?? 'cash');
         $cash = self::normalize_money_amount($_POST['cash'] ?? 0);
         $change = self::normalize_money_amount($_POST['change'] ?? 0);
+        $customer_cash_given = self::normalize_money_amount($_POST['customer_cash_given'] ?? 0);
         $receipt_no = sanitize_text_field($_POST['receipt_no'] ?? '');
+        $order_note = sanitize_textarea_field($_POST['order_note'] ?? '');
         $customer_id = sanitize_text_field($_POST['customer_id'] ?? '');
         $customer_phone = sanitize_text_field($_POST['customer_phone'] ?? '');
         $customer_name = sanitize_text_field($_POST['customer_name'] ?? '');
@@ -206,6 +208,7 @@ class TGS_POS_Ajax_Order
         $sale_args = [
             'sale_code' => $sale_code,
             'receipt_no' => $receipt_no,
+            'order_note' => $order_note,
             'customer_id' => $customer_id,
             'customer_name' => $customer_name,
             'customer_phone' => $customer_phone,
@@ -223,6 +226,7 @@ class TGS_POS_Ajax_Order
             'points_used' => $points_used,
             'selected_rewards' => $selected_rewards,
             'payment_plan' => $payment_plan,
+            'customer_cash_given' => $customer_cash_given,
             'wc_order_id' => $wc_order_id,
         ];
 
@@ -2931,6 +2935,15 @@ class TGS_POS_Ajax_Order
         if ($cashier_name === '') {
             $cashier_name = sanitize_text_field($row['cashier_user_login'] ?? '');
         }
+        $raw_order_note = trim((string) ($row['local_ledger_note'] ?? ''));
+        $order_note = '';
+        if ($raw_order_note !== '') {
+            if (preg_match('/\|\s*Ghi chú:\s*(.+)$/u', $raw_order_note, $matches)) {
+                $order_note = trim((string) ($matches[1] ?? ''));
+            } elseif (strpos($raw_order_note, 'Đơn POS ') !== 0) {
+                $order_note = $raw_order_note;
+            }
+        }
 
         $gift_item_count = intval($row['gift_item_count'] ?? 0);
         $has_gifts = $gift_item_count > 0 || !empty($selected_rewards) || !empty($issued_vouchers);
@@ -2958,6 +2971,7 @@ class TGS_POS_Ajax_Order
             'user_login' => sanitize_text_field($row['customer_user_login'] ?? ''),
             'customer_type' => !empty($row['user_wp_id']) ? 'member' : 'guest',
             'cashier_name' => $cashier_name,
+            'order_note' => $order_note,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
             'discount' => $discount,

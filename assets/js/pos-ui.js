@@ -285,6 +285,23 @@ window.posUiMethods = {
     this.confirmModalCallback = null;
   },
 
+  showSessionExpiredDialog(message) {
+    this.sessionExpiredTitle = "Phiên đăng nhập đã hết hạn";
+    this.sessionExpiredMessage =
+      message ||
+      "Phiên đăng nhập POS đã hết hạn. Vui lòng đăng nhập lại để tiếp tục bán hàng.";
+    this.showSessionExpiredModal = true;
+  },
+
+  redirectToLogin() {
+    const loginUrl =
+      window.posTailwindConfig?.loginUrl ||
+      window.posCommonConfig?.loginUrl ||
+      window.posTailwindConfig?.dashboardUrl ||
+      "/wp-login.php";
+    window.location.href = loginUrl;
+  },
+
   // === FORMATTING ===
 
   formatNumber(number) {

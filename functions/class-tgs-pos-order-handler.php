@@ -29,6 +29,7 @@ class TGS_POS_Order_Handler
         // Extract args
         $sale_code = sanitize_text_field($args['sale_code'] ?? '');
         $receipt_no = sanitize_text_field($args['receipt_no'] ?? '');
+        $order_note = sanitize_textarea_field($args['order_note'] ?? '');
         $customer_id = intval($args['customer_id'] ?? 0);
         $customer_name = sanitize_text_field($args['customer_name'] ?? 'Khách lẻ');
         $customer_phone = sanitize_text_field($args['customer_phone'] ?? '');
@@ -40,6 +41,7 @@ class TGS_POS_Order_Handler
         $discount = floatval($args['discount'] ?? 0);
         $applied_promotions = $args['applied_promotions'] ?? [];
         $payment_plan = $args['payment_plan'] ?? [];
+        $customer_cash_given = floatval($args['customer_cash_given'] ?? 0);
         $source_type = intval($args['source_type'] ?? 1); // 1 = POS
         $employee_id = get_current_user_id();
 
@@ -61,7 +63,7 @@ class TGS_POS_Order_Handler
             $customer_id = $customer_result['customer_id'];
 
             // STEP 2: Tạo phiếu bán hàng (SALE_ORDER)
-            $sale_ledger_id = self::create_sale_ledger($sale_code, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now);
+            $sale_ledger_id = self::create_sale_ledger($sale_code, $order_note, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now);
             if (!$sale_ledger_id) {
                 throw new Exception('Không thể tạo phiếu bán hàng');
             }
@@ -90,7 +92,7 @@ class TGS_POS_Order_Handler
             }
 
             // STEP 7: Đánh dấu đơn hàng đã đóng
-            self::close_sale_order($sale_ledger_id, $employee_id, $now);
+            self::close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given);
 
             // STEP 8: Auto-approve tất cả phiếu (POS)
             self::auto_approve_pos_order($sale_ledger_id, $export_ledger_id, $receipt_ids, $employee_id, $now);
@@ -244,7 +246,7 @@ class TGS_POS_Order_Handler
     /**
      * Tạo phiếu bán hàng (local_ledger - type SALE_ORDER)
      */
-    private static function create_sale_ledger($sale_code, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now)
+    private static function create_sale_ledger($sale_code, $order_note, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now)
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -256,6 +258,11 @@ class TGS_POS_Order_Handler
                 return $p['name'] ?? '';
             }, $applied_promotions);
             $promo_note = ' | KM: ' . implode(', ', array_filter($promo_names));
+        }
+        $normalized_order_note = trim((string) $order_note);
+        $ledger_note = 'Đơn POS ' . $sale_code;
+        if ($normalized_order_note !== '') {
+            $ledger_note .= ' | Ghi chú: ' . $normalized_order_note;
         }
 
         // Lấy thông tin khách hàng để tạo person_meta
@@ -296,7 +303,7 @@ class TGS_POS_Order_Handler
             'local_ledger_code' => $sale_code,
             'local_ledger_title' => 'Phiếu bán hàng ' . $sale_code . $promo_note,
             'local_ledger_type' => 10, // TGS_LEDGER_TYPE_SALE_ORDER = 10
-            'local_ledger_note' => 'Đơn POS ' . $sale_code,
+            'local_ledger_note' => $ledger_note,
             'local_ledger_discount' => $discount,
             'local_ledger_total_amount' => $total,
             'local_ledger_person_id' => $customer_id,
@@ -669,7 +676,7 @@ class TGS_POS_Order_Handler
     /**
      * Đánh dấu đơn hàng đã đóng
      */
-    private static function close_sale_order($sale_ledger_id, $employee_id, $now)
+    private static function close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given = 0)
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -680,6 +687,7 @@ class TGS_POS_Order_Handler
             'closed_reason' => 'Đã tạo phiếu thu',
             'closed_at' => $now,
             'created_via' => 'pos',
+            'customer_cash_given' => floatval($customer_cash_given),
         ];
 
         $wpdb->insert($meta_table, [

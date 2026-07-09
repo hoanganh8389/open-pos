@@ -79,6 +79,7 @@ if (
         nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
         tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
         dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',
+        loginUrl: '<?php echo esc_js(wp_login_url(home_url('pos'))); ?>',
         storeName: '<?php echo esc_js($store_name); ?>',
         storeAddress: '<?php echo esc_js($store_address); ?>',
         storePhone: '<?php echo esc_js($store_phone); ?>',
@@ -1713,15 +1714,22 @@ if (
                                 </template>
                             </div>
                         </template>
+
+                        <template x-if="orderNote && orderNote.trim() !== ''">
+                            <div class="mt-2 pt-2 border-t border-cyan-200">
+                                <p class="text-xs font-semibold text-cyan-700 mb-1">Ghi chú đơn hàng:</p>
+                                <p class="text-xs text-gray-700 whitespace-pre-line break-words" x-text="orderNote"></p>
+                            </div>
+                        </template>
                     </div>
 
                     <!-- Order Note -->
-                    <!-- <div class="cart-content-section-inner p-2 mb-2">
-                                <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
-                                <textarea x-model="orderNote" rows="2"
-                                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
-                                    placeholder="Ghi chú cho đơn hàng..."></textarea>
-                            </div> -->
+                    <div class="cart-content-section-inner p-2 mb-2">
+                        <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
+                        <textarea x-model="orderNote" rows="2"
+                            class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                            placeholder="Ghi chú cho đơn hàng..."></textarea>
+                    </div>
 
                     <!-- Payment Method -->
                     <div class="cart-content-section-inner cart-payment-block p-2">
@@ -2747,12 +2755,12 @@ if (
         <div class=" payment-section p-2 pb-2 border-gray-100 z-10 bg-blue-gray-50">
 
             <!-- Order Note (Desktop) -->
-            <!-- <div class="cart-content-section-inner p-2">
-                    <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
-                    <textarea x-model="orderNote" rows="2"
-                        class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
-                        placeholder="Ghi chú cho đơn hàng..."></textarea>
-                </div> -->
+            <div class="cart-content-section-inner p-2">
+                <p class="text-xs text-gray-500 mb-1">Ghi chú đơn hàng</p>
+                <textarea x-model="orderNote" rows="2"
+                    class="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-cyan-400 resize-none"
+                    placeholder="Ghi chú cho đơn hàng..."></textarea>
+            </div>
 
             <!-- Coupon Input -->
             <!-- <div class="cart-content-section-inner p-2">
@@ -3812,25 +3820,21 @@ if (
 
                 <!-- Row 1: in hóa đơn + đã in xong + không in được -->
                 <div class="flex w-full gap-2 mb-2">
-                    <button x-on:click="printReceipt()" :disabled="!canPrintReceipt()"
-                        :class="!canPrintReceipt() ? 'opacity-60 cursor-not-allowed' : ''"
+                    <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
                         In hóa đơn
                     </button>
                     <button x-on:click="markPrinted()"
-                        :disabled="!canFinalizeReceipt() || isMarkingPrinted"
-                        :class="(!canFinalizeReceipt() || isMarkingPrinted) ? 'opacity-60 cursor-not-allowed' : ''"
                         class="flex-1 min-w-0 py-3 rounded-xl text-sm font-medium text-white"
                         style="background-color: #f97316;">Đã
                         in xong</button>
-                    <button x-on:click="markNotPrinted()" :disabled="!canFinalizeReceipt()"
-                        :class="!canFinalizeReceipt() ? 'opacity-60 cursor-not-allowed' : ''"
+                    <button x-on:click="markNotPrinted()"
                         class="flex-1 min-w-0 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
                         in được</button>
                 </div>
 
                 <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế -->
-                <div class="flex gap-2" :class="canSendReceiptToCqt() ? '' : 'opacity-60 pointer-events-none'">
+                <div class="flex gap-2">
                     <?php
                     // Hook để plugin tgs-viettel-invoice chèn nút gửi CQT.
                     do_action('tgs_pos_receipt_footer_buttons');
@@ -5791,6 +5795,32 @@ if (
                 <button x-on:click="confirmAction()"
                     class="flex-1 py-3 h-12 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Xác
                     nhận</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Session Expired Modal -->
+    <div x-show="showSessionExpiredModal" class="fixed inset-0 pos-modal-layer--raised flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]"></div>
+        <div class="relative w-full max-w-md overflow-hidden rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200/80">
+            <div class="bg-gradient-to-r from-amber-50 via-white to-red-50 px-6 pt-7 pb-5 text-center border-b border-slate-100">
+                <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 shadow-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-amber-600" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 9v2m0 4h.01m-7.938 4h15.876c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L2.33 16c-.77 1.333.192 3 1.732 3z" />
+                    </svg>
+                </div>
+                <h3 class="text-xl font-bold tracking-tight text-slate-900" x-text="sessionExpiredTitle">Phiên đăng nhập đã hết hạn</h3>
+                <p class="mt-3 text-sm leading-6 text-slate-500" x-text="sessionExpiredMessage">
+                    Phiên đăng nhập POS đã hết hạn. Vui lòng đăng nhập lại để tiếp tục bán hàng.
+                </p>
+            </div>
+            <div class="px-6 py-5">
+                <button x-on:click="redirectToLogin()"
+                    class="flex h-12 w-full items-center justify-center rounded-2xl bg-cyan-500 px-4 text-sm font-semibold text-white transition hover:bg-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-300">
+                    Đăng nhập lại
+                </button>
             </div>
         </div>
     </div>

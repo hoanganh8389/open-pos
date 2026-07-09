@@ -20,9 +20,6 @@ window.TGSReceiptTemplate = {
     );
   },
 
-  /**
-   * Format number to Vietnamese locale
-   */
   formatNumber: function (num) {
     return Number(num || 0).toLocaleString("vi-VN");
   },
@@ -71,54 +68,10 @@ window.TGSReceiptTemplate = {
       bank_transfer: "CHUYỂN KHOẢN",
       card: "THẺ",
       qr: "QR CODE",
+      split: "HỖN HỢP",
     };
 
     return methodMap[method] || String(method || "cash").toUpperCase();
-  },
-
-  getPromotionDiscount: function (promo) {
-    return Number(
-      promo?.calculated_result?.discount_amount || promo?.discount_amount || 0,
-    );
-  },
-
-  getPromotionPointsEarned: function (promo) {
-    return Number(
-      promo?.points_earned || promo?.calculated_result?.points_earned || 0,
-    );
-  },
-
-  getPromotionLabel: function (promo) {
-    const discount = this.getPromotionDiscount(promo);
-    const pointsEarned = this.getPromotionPointsEarned(promo);
-    const giftQuantity = Number(
-      promo?.calculated_result?.gift_quantity || promo?.gift_quantity || 0,
-    );
-    const pointsUsed = Number(
-      promo?.calculated_result?.points_used || promo?.points_used || 0,
-    );
-
-    if (discount > 0) {
-      return `-${this.formatNumber(discount)}`;
-    }
-
-    if (giftQuantity > 0) {
-      return `Tặng ${giftQuantity}`;
-    }
-
-    if (pointsUsed > 0) {
-      return `-${this.formatNumber(pointsUsed)} điểm`;
-    }
-
-    if (pointsEarned > 0) {
-      return `+${this.formatNumber(pointsEarned)} điểm`;
-    }
-
-    if (promo?.appliedViaCoupon) {
-      return "Mã KM";
-    }
-
-    return "Đã áp dụng";
   },
 
   groupItemsByProduct: function (items) {
@@ -173,19 +126,51 @@ window.TGSReceiptTemplate = {
     return groupedItems;
   },
 
-  /**
-   * Generate receipt HTML
-   * @param {Object} order - Order data
-   * @param {Object} store - Store configuration
-   * @returns {string} HTML string
-   */
+  generateLotDetailsHtml: function (lotDetails, lotBarcodes, borderClass = "border-gray-300") {
+    const details = Array.isArray(lotDetails) ? lotDetails : [];
+    const barcodes = Array.isArray(lotBarcodes) ? lotBarcodes : [];
+
+    if (details.length > 0) {
+      return `
+        <div class="mt-1 pl-2 border-l ${borderClass}">
+          ${details
+            .map((lot) => {
+              const barcodeText = lot?.barcode || lot?.lot_code || "";
+              const lotCodeText =
+                this.hasDisplayValue(lot?.lot_code) &&
+                this.hasDisplayValue(lot?.barcode) &&
+                lot.lot_code !== lot.barcode
+                  ? ` - Lô: ${lot.lot_code}`
+                  : "";
+              const lotExpDateText = this.hasDisplayValue(lot?.exp_date)
+                ? ` - HSD: ${lot.exp_date}`
+                : "";
+              return `<div class="text-xs text-gray-500 font-mono">${barcodeText}${lotCodeText}${lotExpDateText}</div>`;
+            })
+            .join("")}
+        </div>
+      `;
+    }
+
+    if (barcodes.length > 0) {
+      return `
+        <div class="mt-1 pl-2 border-l ${borderClass}">
+          ${barcodes
+            .map((barcode) => `<div class="text-xs text-gray-500 font-mono">${barcode}</div>`)
+            .join("")}
+        </div>
+      `;
+    }
+
+    return "";
+  },
+
   generate: function (order, store) {
     const {
       code = "",
       created_at = "",
       customer_name = "Khách lẻ",
       customer_phone = "",
-      user_login = "",
       items = [],
       total = 0,
       payment_method = "cash",
@@ -193,9 +178,7 @@ window.TGSReceiptTemplate = {
       payment_receipts = [],
       cashier_name = "",
       customer_cash_given = 0,
-      change_amount = 0,
       gift_products = [],
-      applied_promotions = [],
       discount = 0,
       points_used = 0,
       loyalty_points_earned = 0,
@@ -217,190 +200,134 @@ window.TGSReceiptTemplate = {
     const normalizedStoreLogo = storeLogo || defaultLogo || "";
     const maskedCustomerPhone = this.maskPhone(customer_phone);
 
-    let itemsHtml = "";
     let totalQty = 0;
     let subtotalAmount = 0;
-    const groupedItems = this.groupItemsByProduct(items);
 
-    groupedItems.forEach((item) => {
-      const qty = Number(
-        item.qty ||
-          item.quantity ||
-          item.lot_barcodes?.length ||
-          item.lotBarcodes?.length ||
-          0,
-      );
-      const price = Number(item.price || 0);
-      const priceBeforeTax = Number(
-        item.price_before_tax || item.priceBeforeTax || price,
-      );
-      const tax = Number(item.tax || 0);
-      const itemTotal = qty * price;
-      totalQty += qty;
-      subtotalAmount += itemTotal;
+    const itemsHtml = this.groupItemsByProduct(items)
+      .map((item) => {
+        const qty = Number(
+          item.qty ||
+            item.quantity ||
+            item.lot_barcodes?.length ||
+            item.lotBarcodes?.length ||
+            0,
+        );
+        const price = Number(item.price || 0);
+        const tax = Number(item.tax || 0);
+        const discountPercent = Number(item.htsoft_discount || 0);
+        const itemTotal =
+          item.htsoft_discount != null
+            ? Math.round(qty * price * (1 - discountPercent / 100))
+            : qty * price;
 
-      let lotDetailsHtml = "";
-      if (item.lot_details && item.lot_details.length > 0) {
-        item.lot_details.forEach((lot) => {
-          const barcodeText = lot.barcode || lot.lot_code || "";
-          const lotCodeText =
-            this.hasDisplayValue(lot.lot_code) &&
-            this.hasDisplayValue(lot.barcode) &&
-            lot.lot_code !== lot.barcode
-              ? ` - Lô: ${lot.lot_code}`
+        totalQty += qty;
+        subtotalAmount += itemTotal;
+
+        const discountHtml =
+          item.htsoft_discount != null && discountPercent > 0
+            ? `<div class="flex justify-end text-gray-500"><span>CK ${item.htsoft_discount}% (−${this.formatNumber(Math.round(qty * price * (discountPercent / 100)))})</span></div>`
             : "";
-          const lotExpDateText = this.hasDisplayValue(lot.exp_date)
-            ? ` - HSD: ${lot.exp_date}`
-            : "";
-          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${barcodeText}${lotCodeText}${lotExpDateText}</div>`;
-        });
-      } else if (item.lot_barcodes && item.lot_barcodes.length > 0) {
-        item.lot_barcodes.forEach((code) => {
-          lotDetailsHtml += `<div class="text-xs text-gray-500 font-mono">${code}</div>`;
-        });
-      }
 
-        itemsHtml += `
-            <div class="text-xs">
-              <div class="font-medium uppercase">${item.name || ""}</div>
-              <div class="flex justify-between text-gray-600">
-                <span>${item.sku || item.product_sku || "—"}</span>
-                ${tax > 0 ? `<span>VAT ${tax}%</span>` : "<span></span>"}
-              </div>
-              <div class="flex">
-                <span class="w-1/3">×${qty}</span>
-                <span class="w-1/3 text-center">${this.formatNumber(priceBeforeTax)}</span>
-                <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
-              </div>
-              ${lotDetailsHtml ? `<div class="mt-1 pl-2 border-l border-gray-300">${lotDetailsHtml}</div>` : ""}
+        const lotDetailsHtml = this.generateLotDetailsHtml(
+          item.lot_details || item.lotDetails,
+          item.lot_barcodes || item.lotBarcodes,
+        );
+
+        return `
+          <div class="text-xs">
+            <div class="font-medium uppercase">${item.name || ""}</div>
+            <div class="flex text-gray-600">
+              <span>${item.sku || item.product_sku || "—"}</span>
             </div>
-          `;
-    });
+            <div class="flex">
+              <span class="w-1/3">×${qty}</span>
+              <div class="w-1/3 text-center">
+                <div>${this.formatNumber(price)}</div>
+                ${tax > 0 ? `<div class="text-gray-500">VAT ${tax}%</div>` : ""}
+              </div>
+              <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
+            </div>
+            ${discountHtml}
+            ${lotDetailsHtml}
+          </div>
+        `;
+      })
+      .join("");
 
-    let giftProductsHtml = "";
-    if (gift_products && gift_products.length > 0) {
-      giftProductsHtml = `
-                <div class="text-xs mb-2">
-                    <div class="font-bold mb-1">Quà tặng kèm:</div>
-                    ${gift_products
-                      .map((gift) => {
-                        const lotDetails =
-                          gift.lotDetails || gift.lot_details || [];
-                        const lotDetailsHtml =
-                          Array.isArray(lotDetails) && lotDetails.length > 0
-                            ? `<div class="mt-1 pl-2 border-l border-purple-300">
-                                ${lotDetails
-                                  .map((lot) => {
-                                    const barcode =
-                                      typeof lot === "object"
-                                        ? lot.barcode || ""
-                                        : lot || "";
-                                    const lotCode =
-                                      typeof lot === "object" &&
-                                      this.hasDisplayValue(lot.lot_code)
-                                        ? String(lot.lot_code)
-                                        : "";
-                                    const expDate =
-                                      typeof lot === "object"
-                                        ? lot.exp_date
-                                        : null;
-                                    const showLotCode =
-                                      lotCode && lotCode !== barcode;
-
-                                    return `
-                                    <div class="text-xs text-gray-500 font-mono">
-                                        ${barcode || lotCode}${showLotCode ? " - Lô: " + lotCode : ""}${this.hasDisplayValue(expDate) ? " - HSD: " + expDate : ""}
-                                    </div>
-                                `;
-                                  })
-                                  .join("")}
-                            </div>`
-                            : "";
-
-                        return `
-                            <div>
-                                <div class="flex justify-between">
-                                    <span>${gift.productName || gift.product_name || ""} ×${gift.quantity || 1}</span>
-                                    <span>Tặng</span>
-                                </div>
-                                ${lotDetailsHtml}
-                            </div>
-                        `;
-                      })
-                      .join("")}
-                </div>
-            `;
-    }
-
-    const displayPromotions = (applied_promotions || []).filter(
-      (promo) => !!(promo?.name || promo?.id),
+    const normalizedGiftProducts = Array.isArray(gift_products)
+      ? gift_products.filter((gift) => !!gift)
+      : [];
+    totalQty += normalizedGiftProducts.reduce(
+      (sum, gift) => sum + Number(gift?.quantity || 0),
+      0,
     );
 
-    const promotionHtml =
-      displayPromotions.length > 0
+    const giftProductsHtml =
+      normalizedGiftProducts.length > 0
         ? `
-                <div class="text-xs mb-2">
-                    <div class="font-bold mb-1">Khuyến mãi đã áp dụng:</div>
-                    ${displayPromotions
-                      .map(
-                        (promo) => {
-                          const promoDiscount = this.getPromotionDiscount(promo);
-                          const discountDisplay = promoDiscount > 0
-                            ? `<span class="font-medium">-${this.formatNumber(promoDiscount)}</span>`
-                            : `<span>${this.getPromotionLabel(promo)}</span>`;
-                          return `
-                        <div class="flex justify-between">
-                            <span>${promo.name || ""}</span>
-                            ${discountDisplay}
-                        </div>
-                    `;
-                        },
-                      )
-                      .join("")}
-                </div>
-            `
+          <div class="text-xs mb-2">
+            <div class="font-bold mb-1">Quà tặng kèm:</div>
+            ${normalizedGiftProducts
+              .map((gift) => {
+                const lotDetailsHtml = this.generateLotDetailsHtml(
+                  gift.lotDetails || gift.lot_details,
+                  [],
+                  "border-purple-300",
+                );
+                return `
+                  <div>
+                    <div class="flex justify-between">
+                      <span>${gift.productName || gift.product_name || ""} ×${gift.quantity || 1}</span>
+                      <span>Tặng</span>
+                    </div>
+                    ${lotDetailsHtml}
+                  </div>
+                `;
+              })
+              .join("")}
+          </div>
+        `
         : "";
 
     const redeemedRewards = Array.isArray(selected_rewards)
       ? selected_rewards.filter((reward) => !!reward)
       : [];
-
     const redeemedRewardsHtml =
       redeemedRewards.length > 0
         ? `
-                <div class="text-xs mb-2">
-                    <div class="font-bold mb-1">Quà/Voucher đã đổi điểm:</div>
-                    ${redeemedRewards
-                      .map(
-                        (reward) => `
-                        <div class="flex justify-between gap-2">
-                            <span>${reward.product_name || reward.name || "Quà đổi điểm"}${reward.reward_type === "voucher" ? " (Voucher)" : ""}</span>
-                            <span>${this.formatNumber(reward.points || 0)} điểm</span>
-                        </div>
-                    `,
-                      )
-                      .join("")}
-                </div>
-            `
+          <div class="text-xs mb-2">
+            <div class="font-bold mb-1">Quà/Voucher đã đổi điểm:</div>
+            ${redeemedRewards
+              .map(
+                (reward) => `
+                  <div class="flex justify-between gap-2">
+                    <span>${reward.product_name || reward.name || "Quà đổi điểm"}${reward.reward_type === "voucher" ? " (Voucher)" : ""}</span>
+                    <span>${this.formatNumber(reward.points || 0)} điểm</span>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+        `
         : "";
 
     const issuedVouchersHtml =
       Array.isArray(issued_vouchers) && issued_vouchers.length > 0
         ? `
-                <div class="text-xs mb-2 p-2 border border-dashed border-cyan-400 bg-cyan-50 rounded">
-                    <div class="font-bold text-cyan-700 mb-1">Voucher đã phát:</div>
-                    ${issued_vouchers
-                      .map(
-                        (voucher) => `
-                        <div class="flex justify-between gap-2">
-                            <span>${voucher.reward_name || "Voucher đổi điểm"}</span>
-                            <span class="font-bold">${voucher.code || ""}</span>
-                        </div>
-                    `,
-                      )
-                      .join("")}
-                </div>
-            `
+          <div class="text-xs mb-2 p-2 border border-dashed border-cyan-400 bg-cyan-50 rounded">
+            <div class="font-bold text-cyan-700 mb-1">Voucher đã phát:</div>
+            ${issued_vouchers
+              .map(
+                (voucher) => `
+                  <div class="flex justify-between gap-2">
+                    <span>${voucher.reward_name || "Voucher đổi điểm"}</span>
+                    <span class="font-bold">${voucher.code || ""}</span>
+                  </div>
+                `,
+              )
+              .join("")}
+          </div>
+        `
         : "";
 
     const computedTotal = Math.max(0, subtotalAmount - Number(discount || 0));
@@ -411,307 +338,150 @@ window.TGSReceiptTemplate = {
         : [
             {
               method: payment_method,
-              label: this.getPaymentMethodText(
-                payment_method,
-                payment_method_label,
-              ),
+              label: this.getPaymentMethodText(payment_method, payment_method_label),
               amount: finalTotal,
             },
           ];
-    const cashReceiptLine = paymentLines.find(
-      (line) => String(line?.method || "").toLowerCase() === "cash",
+    const fallbackPaid = paymentLines.reduce(
+      (sum, line) => sum + Number(line?.amount || 0),
+      0,
     );
-    const customerCashGiven = Number(
-      customer_cash_given || cashReceiptLine?.amount || 0,
-    );
+    const customerPaidAmount = Number(customer_cash_given || 0) > 0
+      ? Number(customer_cash_given || 0)
+      : (fallbackPaid > 0 ? fallbackPaid : finalTotal);
+    const changeToCustomer = Math.max(customerPaidAmount - finalTotal, 0);
+    const remainingUnpaid = Math.max(finalTotal - customerPaidAmount, 0);
 
     return `
-            <div id="receipt-content" class="p-6 text-sm">
-                <!-- 1. Logo -->
-                ${
-                  normalizedStoreLogo
-                    ? `
-                <div class="text-center mb-2">
-                    <img src="${normalizedStoreLogo}" alt="Logo" class="mx-auto h-12 mb-2" style="object-fit: contain" onerror="this.style.display='none'" />
+      <div id="receipt-content" class="p-6 text-sm">
+        ${normalizedStoreLogo ? `<div class="text-center mb-2"><img src="${normalizedStoreLogo}" alt="Logo" class="mx-auto h-12 mb-2" style="object-fit: contain" onerror="this.style.display='none'" /></div>` : ""}
+        ${storeName ? `<div class="text-center"><h2 class="text-xl font-bold uppercase mb-0">${storeName}</h2></div>` : ""}
+        ${this.hasDisplayValue(storePhone) || this.hasDisplayValue(storeWebsite) ? `<div class="text-center text-xs mb-1"><p class="mb-1">${this.hasDisplayValue(storePhone) ? storePhone : ""}${this.hasDisplayValue(storePhone) && this.hasDisplayValue(storeWebsite) ? " - " : ""}${this.hasDisplayValue(storeWebsite) ? storeWebsite : ""}</p></div>` : ""}
+        ${this.hasDisplayValue(storeHours) ? `<div class="text-center text-xs mb-3"><p>Giờ mở cửa: ${storeHours}</p></div>` : ""}
+
+        <hr class="border-dashed border-gray-400 my-2">
+
+        ${(customer_name && customer_name !== "Khách lẻ") || customer_phone ? `
+          <div class="text-xs mb-2">
+            ${customer_name && customer_name !== "Khách lẻ" ? `<div class="flex justify-start gap-2"><span class="font-bold">Khách hàng:</span><span>${customer_name}</span></div>` : ""}
+            ${customer_phone ? `<div class="flex justify-start gap-2"><span class="font-bold">SĐT:</span><span>${maskedCustomerPhone}</span></div>` : ""}
+          </div>
+          <hr class="border-dashed border-gray-400 my-2">
+        ` : ""}
+
+        <div class="text-xs mb-1">
+          <div class="flex">
+            <span class="w-1/3">Sản phẩm</span>
+          </div>
+          <div class="flex">
+            <span class="w-1/3">Mã hàng</span>
+          </div>
+          <div class="flex">
+            <span class="w-1/3">Số lượng</span>
+            <span class="w-1/3 text-center">Đơn giá sau thuế</span>
+            <span class="w-1/3 text-right">Thành tiền</span>
+          </div>
+        </div>
+
+        <hr class="border-double border-gray-600 my-1">
+
+        <div class="space-y-2 mb-2">${itemsHtml}</div>
+
+        ${giftProductsHtml ? `<hr class="border-dashed border-gray-400 my-2">${giftProductsHtml}` : ""}
+
+        <hr class="border-dashed border-gray-400 my-2">
+
+        <div class="flex justify-between text-xs mb-1">
+          <span class="font-bold">Số lượng mặt hàng:</span>
+          <span class="font-bold">${totalQty}</span>
+        </div>
+
+        ${Number(discount || 0) > 0 ? `
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-bold">Tạm tính:</span>
+            <span class="font-bold">${this.formatNumber(subtotalAmount)}</span>
+          </div>
+          <hr class="border-dashed border-gray-400 my-2">
+          <div class="flex justify-between text-xs mb-1">
+            <span class="font-bold">Tổng giảm giá:</span>
+            <span class="font-bold">-${this.formatNumber(discount)}</span>
+          </div>
+        ` : ""}
+
+        <div class="text-xs mb-1">
+          <div class="font-bold">Phương thức thanh toán:</div>
+          ${paymentLines
+            .map(
+              (line) => `
+                <div class="flex justify-between">
+                  <span>${this.getPaymentMethodText(line.method, line.label)}</span>
+                  <span>${this.formatNumber(line.amount || 0)}</span>
                 </div>
-                `
-                    : ""
-                }
+              `,
+            )
+            .join("")}
+        </div>
 
-                <!-- 2. Store Name -->
-                ${
-                  storeName
-                    ? `
-                <div class="text-center">
-                    <h2 class="text-xl font-bold uppercase mb-0">${storeName}</h2>
-                </div>
-                `
-                    : ""
-                }
+        ${Number(points_used || 0) > 0 ? `<div class="text-xs mb-2 p-2 border border-dashed border-orange-400 bg-orange-50 rounded"><div class="flex justify-between items-center"><span class="font-bold text-orange-700">Điểm đã dùng:</span><span class="font-bold text-orange-600">-${this.formatNumber(points_used)} điểm</span></div></div>` : ""}
 
-                <!-- 3. Phone & Website -->
-                ${
-                  this.hasDisplayValue(storePhone) ||
-                  this.hasDisplayValue(storeWebsite)
-                    ? `
-                <div class="text-center text-xs mb-1">
-                    <p class="mb-1">
-                        ${this.hasDisplayValue(storePhone) ? storePhone : ""}${this.hasDisplayValue(storePhone) && this.hasDisplayValue(storeWebsite) ? " - " : ""}${this.hasDisplayValue(storeWebsite) ? storeWebsite : ""}
-                    </p>
-                </div>
-                `
-                    : ""
-                }
+        ${redeemedRewardsHtml}
+        ${issuedVouchersHtml}
 
-                <!-- 4. Opening Hours -->
-                ${
-                  this.hasDisplayValue(storeHours)
-                    ? `
-                <div class="text-center text-xs mb-3">
-                    <p>Giờ mở cửa: ${storeHours}</p>
-                </div>
-                `
-                    : ""
-                }
+        <hr class="border-dashed border-gray-400 my-2">
 
-                <hr class="border-dashed border-gray-400 my-2">
+        <div class="flex justify-between text-sm font-bold mb-1">
+          <span>Tổng thanh toán:</span>
+          <span>${this.formatNumber(finalTotal)}</span>
+        </div>
 
-                <!-- Customer Information -->
-                ${
-                  (customer_name && customer_name !== "Khách lẻ") ||
-                  customer_phone ||
-                  user_login
-                    ? `
-                <div class="text-xs mb-2">
-                    ${
-                      customer_name && customer_name !== "Khách lẻ"
-                        ? `
-                    <div class="flex justify-start gap-2">
-                        <span class="font-bold">Khách hàng:</span>
-                        <span>${customer_name}</span>
-                    </div>
-                    `
-                        : ""
-                    }
-                    ${
-                      customer_phone
-                        ? `
-                    <div class="flex justify-start gap-2">
-                        <span class="font-bold">SĐT:</span>
-                        <span>${maskedCustomerPhone}</span>
-                    </div>
-                    `
-                        : ""
-                    }
-                    ${
-                      user_login
-                        ? `
-                    <div class="flex justify-start gap-2">
-                        <span class="font-bold">Mã KH:</span>
-                        <span>${user_login}</span>
-                    </div>
-                    `
-                        : ""
-                    }
-                </div>
-                <hr class="border-dashed border-gray-400 my-2">
-                `
-                    : ""
-                }
+        <div>
+          <div class="flex justify-between text-xs mb-1">
+            <span>Khách thanh toán:</span>
+            <span>${this.formatNumber(customerPaidAmount)}</span>
+          </div>
+          <div class="flex justify-between text-xs mb-1">
+            <span>Tiền trả lại khách:</span>
+            <span class="font-medium">${this.formatNumber(changeToCustomer)}</span>
+          </div>
+          <div class="flex justify-between text-xs mb-1">
+            <span>Chưa thanh toán:</span>
+            <span class="font-medium">${this.formatNumber(remainingUnpaid)}</span>
+          </div>
+        </div>
 
-                <!-- 5. Product List Header -->
-                <div class="text-xs mb-1">
-                    <div class="flex">
-                        <span class="w-1/3">Sản phẩm</span>
-                    </div>
-                    <div class="flex justify-between">
-                        <span class="w-1/3">Mã hàng</span>
-                        <span class="w-1/3 text-right">VAT</span>
-                    </div>
-                    <div class="flex">
-                        <span class="w-1/3">Số lượng</span>
-                        <span class="w-1/3 text-center">Đơn giá</span>
-                        <span class="w-1/3 text-right">Thành tiền</span>
-                    </div>
-                </div>
+        ${Number(loyalty_points_earned || 0) > 0 ? `<div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded"><div class="flex justify-between items-center"><span class="font-bold text-yellow-700">Điểm tích lũy:</span><span class="font-bold text-yellow-600">+${this.formatNumber(loyalty_points_earned)} điểm</span></div></div>` : ""}
+        ${Number(loyalty_points_after || 0) > 0 ? `<div class="text-xs mb-2 p-2 border border-dashed border-emerald-400 bg-emerald-50 rounded"><div class="flex justify-between items-center"><span class="font-bold text-emerald-700">Điểm còn lại sau đơn:</span><span class="font-bold text-emerald-600">${this.formatNumber(loyalty_points_after)} điểm</span></div></div>` : ""}
 
-                <hr class="border-double border-gray-600 my-1">
+        <hr class="border-dashed border-gray-400 my-2">
 
-                <!-- Products -->
-                <div class="space-y-2 mb-2">
-                    ${itemsHtml}
-                </div>
+        <div class="text-xs text-center font-bold mb-2 font-mono">
+          GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
+        </div>
 
-                ${giftProductsHtml ? `<hr class="border-dashed border-gray-400 my-2">${giftProductsHtml}` : ""}
+        <hr class="border-dashed border-gray-400 my-2">
 
-                <hr class="border-dashed border-gray-400 my-2">
+        ${cashier_name ? `<div class="text-xs mb-1"><span class="font-bold">Thu ngân:</span> <span>${cashier_name}</span></div>` : ""}
 
-                <!-- 6. Total Items Count -->
-                <div class="flex justify-between text-xs mb-1">
-                    <span class="font-bold">Số lượng mặt hàng:</span>
-                    <span class="font-bold">${totalQty}</span>
-                </div>
+        <div class="text-xs mb-2">
+          <span class="font-bold">Số HĐ:</span> <span>${code}</span>
+          <span class="ml-4" style="float: right;">${receiptDate}</span>
+        </div>
 
-                ${
-                  Number(discount || 0) > 0
-                    ? `
-                <!-- Subtotal before discount -->
-                <div class="flex justify-between text-xs mb-1">
-                    <span class="font-bold">Tạm tính:</span>
-                    <span class="font-bold">${this.formatNumber(subtotalAmount)}</span>
-                </div>
+        <hr class="border-dashed border-gray-400 my-2">
 
-                <hr class="border-dashed border-gray-400 my-2">
-                `
-                    : ""
-                }
+        <div class="text-xs text-center mb-3 leading-tight font-mono">
+          VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
+        </div>
 
-                ${promotionHtml}
+        <hr class="border-dashed border-gray-400 my-2">
 
-                ${
-                  Number(discount || 0) > 0
-                    ? `
-                <div class="flex justify-between text-xs mb-1">
-                    <span class="font-bold">Tổng giảm giá:</span>
-                    <span class="font-bold">-${this.formatNumber(discount)}</span>
-                </div>
-                `
-                    : ""
-                }
-
-                <!-- 7. Payment Method -->
-                <div class="text-xs mb-1">
-                    <div class="font-bold">Phương thức thanh toán:</div>
-                    ${paymentLines
-                      .map(
-                        (line) => `
-                        <div class="flex justify-between">
-                            <span>${this.getPaymentMethodText(line.method, line.label)}</span>
-                            <span>${this.formatNumber(line.amount || 0)}</span>
-                        </div>
-                    `,
-                      )
-                      .join("")}
-                </div>
-
-                ${
-                  Number(points_used || 0) > 0
-                    ? `
-                <div class="text-xs mb-2 p-2 border border-dashed border-orange-400 bg-orange-50 rounded">
-                    <div class="flex justify-between items-center">
-                        <span class="font-bold text-orange-700">Điểm đã dùng:</span>
-                        <span class="font-bold text-orange-600">-${this.formatNumber(points_used)} điểm</span>
-                    </div>
-                </div>
-                `
-                    : ""
-                }
-
-                ${redeemedRewardsHtml}
-
-                ${issuedVouchersHtml}
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 8. Total + Cash breakdown -->
-                <div class="flex justify-between text-sm font-bold mb-1">
-                    <span>Tổng thanh toán:</span>
-                    <span>${this.formatNumber(finalTotal)}</span>
-                </div>
-
-                ${
-                  payment_method === "cash"
-                  ? `
-                <div>
-                  <div class="flex justify-between text-xs mb-1">
-                    <span>Khách thanh toán:</span>
-                    <span>${this.formatNumber(customerCashGiven)}</span>
-                  </div>
-                  <div class="flex justify-between text-xs mb-1">
-                    <span>Tiền trả lại khách:</span>
-                    <span class="font-medium">${this.formatNumber(Math.max(customerCashGiven - finalTotal, 0))}</span>
-                  </div>
-                  <div class="flex justify-between text-xs mb-1">
-                    <span>Chưa thanh toán:</span>
-                    <span class="font-medium">${this.formatNumber(Math.max(finalTotal - customerCashGiven, 0))}</span>
-                  </div>
-                </div>
-                `
-                  : ""
-                }
-
-                ${
-                  Number(loyalty_points_earned || 0) > 0
-                    ? `
-                <div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded">
-                    <div class="flex justify-between items-center">
-                        <span class="font-bold text-yellow-700">Điểm tích lũy:</span>
-                        <span class="font-bold text-yellow-600">+${this.formatNumber(loyalty_points_earned)} điểm</span>
-                    </div>
-                </div>
-                `
-                    : ""
-                }
-
-                ${
-                  Number(loyalty_points_after || 0) > 0
-                    ? `
-                <div class="text-xs mb-2 p-2 border border-dashed border-emerald-400 bg-emerald-50 rounded">
-                  <div class="flex justify-between items-center">
-                    <span class="font-bold text-emerald-700">Điểm còn lại sau đơn:</span>
-                    <span class="font-bold text-emerald-600">${this.formatNumber(loyalty_points_after)} điểm</span>
-                  </div>
-                </div>
-                `
-                    : ""
-                }
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 9. VAT Note -->
-                <div class="text-xs text-center font-bold mb-2 font-mono">
-                  GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 10. Cashier Name -->
-                ${
-                  cashier_name
-                    ? `
-                <div class="text-xs mb-1">
-                    <span class="font-bold">Thu ngân:</span> <span>${cashier_name}</span>
-                </div>
-                `
-                    : ""
-                }
-
-                <!-- 11. Receipt No + DateTime -->
-                <div class="text-xs mb-2">
-                    <span class="font-bold">Số HĐ:</span> <span>${code}</span>
-                    <span class="ml-4" style="float: right;">${receiptDate}</span>
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 12. Return Policy -->
-                <div class="text-xs text-center mb-3 leading-tight font-mono">
-                    VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
-                </div>
-
-                <hr class="border-dashed border-gray-400 my-2">
-
-                <!-- 13. Thank You -->
-                <div class="text-center text-sm font-bold font-mono">
-                    Cảm ơn Quý Khách!
-                </div>
-            </div>
-        `;
+        <div class="text-center text-sm font-bold font-mono">
+          Cảm ơn Quý Khách!
+        </div>
+      </div>
+    `;
   },
 
-  /**
-   * Get print CSS styles
-   */
   getPrintStyles: function () {
     return `
             * {
@@ -821,6 +591,7 @@ window.TGSReceiptTemplate = {
             .items-center { align-items: center !important; }
             .justify-start { justify-content: flex-start !important; }
             .justify-between { justify-content: space-between !important; }
+            .justify-end { justify-content: flex-end !important; }
             .gap-2 { gap: 8px !important; }
             .gap-3 { gap: 12px !important; }
             .w-1\\/3 {
@@ -854,7 +625,8 @@ window.TGSReceiptTemplate = {
             .border-cyan-400,
             .border-gray-300,
             .border-gray-400,
-            .border-gray-600 {
+            .border-gray-600,
+            .border-purple-300 {
                 border-color: #9ca3af !important;
             }
 

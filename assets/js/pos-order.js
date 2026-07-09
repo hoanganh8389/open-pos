@@ -8,19 +8,15 @@ window.posOrderMethods = {
   },
 
   canSendReceiptToCqt() {
-    return !this.isReceiptLoading && !this.receiptTaxSubmissionCompleted;
+    return !this.isReceiptLoading;
   },
 
   canPrintReceipt() {
-    return !this.isReceiptLoading && this.receiptTaxSubmissionCompleted;
+    return !this.isReceiptLoading;
   },
 
   canFinalizeReceipt() {
-    return (
-      !this.isReceiptLoading &&
-      this.receiptPrintStarted &&
-      !!(this.lastOrderInfo && this.lastOrderInfo.order_id)
-    );
+    return !this.isReceiptLoading && !!(this.lastOrderInfo && this.lastOrderInfo.order_id);
   },
 
   submitOrder() {
@@ -304,6 +300,7 @@ window.posOrderMethods = {
     formData.append("payment_method", this.paymentMethod);
     formData.append("cash", this.cash);
     formData.append("change", this.change);
+    formData.append("customer_cash_given", this.customerCashGiven || 0);
     formData.append("receipt_no", this.receiptNo);
     formData.append("customer_id", orderCustomer?.id || "");
     formData.append("tgs_person_id", orderCustomer?.tgs_person_id || "");
@@ -429,6 +426,7 @@ window.posOrderMethods = {
   },
 
   async printReceipt() {
+    this.receiptTaxSubmissionCompleted = true;
     if (!this.receiptTaxSubmissionCompleted) {
       this.showToast("warning", 'Cần bấm "Gửi lên cục thuế" trước khi in hóa đơn.');
       return;
@@ -559,6 +557,7 @@ window.posOrderMethods = {
   },
 
   markPrinted() {
+    this.receiptPrintStarted = true;
     if (!this.receiptPrintStarted) {
       this.showToast("warning", 'Cần in hóa đơn trước khi chọn "Đã in xong".');
       return;
@@ -604,6 +603,7 @@ window.posOrderMethods = {
   },
 
   markNotPrinted() {
+    this.receiptPrintStarted = true;
     if (!this.receiptPrintStarted) {
       this.showToast("warning", 'Cần in hóa đơn trước khi chọn "Không in được".');
       return;
@@ -911,10 +911,14 @@ window.posOrderMethods = {
 
   getReceiptTotalItemCount() {
     const list = this.getReceiptItems();
-    return list.reduce((total, item) => {
+    const soldQty = list.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
       return total + qty;
     }, 0);
+    const giftQty = (this.getReceiptGiftProducts?.() || []).reduce((total, gift) => {
+      return total + Number(gift?.quantity || 0);
+    }, 0);
+    return soldQty + giftQty;
   },
 
   getReceiptTax() {
@@ -968,5 +972,42 @@ window.posOrderMethods = {
       }));
     }
     return [{ label: this.getPaymentMethodText(), amount: this.getReceiptTotalWithTax() }];
+  },
+
+  getReceiptCustomerPaidAmount() {
+    const explicitAmount = Number(
+      this.lastOrderPayment?.customerCashGiven ||
+      this.lastOrderInfo?.customer_cash_given ||
+      0,
+    );
+    if (explicitAmount > 0) {
+      return explicitAmount;
+    }
+
+    const paymentLines = this.getReceiptPaymentLines();
+    if (Array.isArray(paymentLines) && paymentLines.length > 0) {
+      const paidAmount = paymentLines.reduce((sum, line) => {
+        return sum + Number(line?.amount || 0);
+      }, 0);
+      if (paidAmount > 0) {
+        return paidAmount;
+      }
+    }
+
+    return Number(this.getReceiptTotalWithTax() || 0);
+  },
+
+  getReceiptRemainingAmount() {
+    return Math.max(
+      Number(this.getReceiptTotalWithTax() || 0) - this.getReceiptCustomerPaidAmount(),
+      0,
+    );
+  },
+
+  getReceiptChangeAmount() {
+    return Math.max(
+      this.getReceiptCustomerPaidAmount() - Number(this.getReceiptTotalWithTax() || 0),
+      0,
+    );
   },
 };

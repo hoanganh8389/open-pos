@@ -45,21 +45,21 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <th class="py-2 px-2">Mã đơn</th>
                         <th class="py-2 px-2">Khách hàng</th>
                         <th class="py-2 px-2">SĐT</th>
-                        <th class="py-2 px-2">Thu ngân</th>
                         <th class="py-2 px-2">Thanh toán</th>
                         <th class="py-2 px-2 text-right">Tổng tiền</th>
                         <th class="py-2 px-2 text-right">Số món</th>
                         <th class="py-2 px-2">Ngày tạo</th>
+                        <th class="py-2 px-2">Ghi chú</th>
                     </tr>
                     <tr class="border-b">
                         <th class="py-2 px-2"><input type="text" data-col-filter="code" class="column-filter" placeholder="Lọc mã"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="customer" class="column-filter" placeholder="Lọc khách"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="phone" class="column-filter" placeholder="Lọc SĐT"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="cashier" class="column-filter" placeholder="Lọc thu ngân"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="payment" class="column-filter" placeholder="Lọc thanh toán"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="total" class="column-filter" placeholder="Lọc tiền"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="items" class="column-filter" placeholder="Lọc số món"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter" placeholder="Lọc ngày"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="note" class="column-filter" placeholder="Lọc ghi chú"></th>
                     </tr>
                 </thead>
                 <tbody id="order-table-body">
@@ -150,6 +150,19 @@ tgs_pos_layout_header('POS Orders', 'orders');
     </div>
 </div>
 
+<div id="order-note-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
+    <div class="fixed inset-0 bg-black bg-opacity-40" onclick="closeOrderNoteModal()"></div>
+    <div class="relative w-full max-w-md rounded-2xl bg-white shadow-2xl border border-gray-200 overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <h3 class="text-base font-bold text-gray-900 mb-0">Ghi chú đơn hàng</h3>
+            <button type="button" onclick="closeOrderNoteModal()" class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500 text-lg leading-none">×</button>
+        </div>
+        <div class="px-5 py-4">
+            <p id="order-note-modal-text" class="text-sm text-gray-700 whitespace-pre-line break-words mb-0"></p>
+        </div>
+    </div>
+</div>
+
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <style>
@@ -211,6 +224,13 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     #orders-table thead th {
         color: #4b5563;
+    }
+
+    .order-note-cell {
+        max-width: 220px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
     }
 
     .pos-table-scroll-frame {
@@ -297,7 +317,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
         code: '',
         customer: '',
         phone: '',
-        cashier: '',
+        note: '',
         payment: '',
         total: '',
         items: '',
@@ -315,6 +335,12 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     function formatNumber(num) {
         return Number(num || 0).toLocaleString('vi-VN');
+    }
+
+    function truncateText(value, maxLength = 42) {
+        const normalized = String(value || '').trim();
+        if (normalized.length <= maxLength) return normalized;
+        return `${normalized.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
     }
 
     function formatDateTime(dateStr) {
@@ -412,12 +438,29 @@ tgs_pos_layout_header('POS Orders', 'orders');
         if (key === 'code') return order.code || '';
         if (key === 'customer') return order.customer_name || 'Khách lẻ';
         if (key === 'phone') return order.customer_phone || order.user_login || '';
-        if (key === 'cashier') return order.cashier_name || '';
+        if (key === 'note') return order.order_note || '';
         if (key === 'payment') return order.payment_method_label || getPaymentMethodText(order.payment_method);
         if (key === 'total') return `${formatNumber(order.total || 0)}đ`;
         if (key === 'items') return String(order.item_count || 0);
         if (key === 'created') return formatDateTime(order.created_at);
         return '';
+    }
+
+    function openOrderNoteModal(note) {
+        const modal = document.getElementById('order-note-modal');
+        const textEl = document.getElementById('order-note-modal-text');
+        if (!modal || !textEl) return;
+
+        textEl.textContent = String(note || '').trim() || 'Không có ghi chú.';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+    }
+
+    function closeOrderNoteModal() {
+        const modal = document.getElementById('order-note-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
     }
 
     function applyColumnFilters() {
@@ -459,11 +502,29 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     <td class="py-1 px-1">${escapeHtml(order.code || '')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
-                    <td class="py-1 px-1">${escapeHtml(order.cashier_name || '-')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.total || 0)}đ</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.item_count || 0)}</td>
                     <td class="py-1 px-1">${escapeHtml(formatDateTime(order.created_at))}</td>
+                    <td class="py-1 px-1">
+                        ${order.order_note
+                            ? `
+                                <div class="flex items-center gap-2 min-w-0">
+                                    <button
+                                        type="button"
+                                        class="order-note-btn inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 flex-shrink-0"
+                                        data-note="${escapeHtml(order.order_note || '')}"
+                                        title="Xem đầy đủ ghi chú"
+                                        aria-label="Xem đầy đủ ghi chú">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l4.35 4.35M10.5 16a5.5 5.5 0 100-11 5.5 5.5 0 000 11z" />
+                                        </svg>
+                                    </button>
+                                    <span class="order-note-cell block min-w-0" title="${escapeHtml(order.order_note || '')}">${escapeHtml(truncateText(order.order_note || ''))}</span>
+                                </div>
+                            `
+                            : '<span class="text-gray-300">-</span>'}
+                    </td>
                 </tr>
             `;
         }).join('');
@@ -823,6 +884,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
         });
 
         document.getElementById('order-table-body').addEventListener('click', (event) => {
+            const noteBtn = event.target.closest('.order-note-btn');
+            if (noteBtn) {
+                event.preventDefault();
+                event.stopPropagation();
+                openOrderNoteModal(noteBtn.getAttribute('data-note') || '');
+                return;
+            }
+
             const row = event.target.closest('tr[data-order-id]');
             if (!row) return;
             const id = Number(row.getAttribute('data-order-id') || 0);
@@ -833,6 +902,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
         document.addEventListener('keydown', (event) => {
             if (event.key === 'Escape') {
+                closeOrderNoteModal();
                 closeOrderDetail();
             }
         });
