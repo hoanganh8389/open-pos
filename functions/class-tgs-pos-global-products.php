@@ -14,6 +14,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
     final class TGS_POS_Global_Products
     {
         private static $under24_cache = [];
+        private static $table_exists_cache = [];
+        private static $stock_context_cache = [];
 
         public static function product_table()
         {
@@ -58,7 +60,21 @@ if (!class_exists('TGS_POS_Global_Products')) {
         public static function table_exists($table)
         {
             global $wpdb;
-            return (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === (string) $table;
+
+            $table = (string) $table;
+            if ($table === '') {
+                return false;
+            }
+
+            if (array_key_exists($table, self::$table_exists_cache)) {
+                return self::$table_exists_cache[$table];
+            }
+
+            self::$table_exists_cache[$table] = ((string) $wpdb->get_var(
+                $wpdb->prepare('SHOW TABLES LIKE %s', $table)
+            ) === $table);
+
+            return self::$table_exists_cache[$table];
         }
 
         public static function ensure_source()
@@ -71,69 +87,118 @@ if (!class_exists('TGS_POS_Global_Products')) {
             return self::table_exists(self::category_table());
         }
 
-        /**
-         * Calculate stock from local ledger items
-         */
-        private static function calculate_stock($sku, $blog_id)
+        private static function get_stock_context($blog_id)
         {
             global $wpdb;
+
+            $blog_id = (int) $blog_id;
+            if ($blog_id <= 0) {
+                $blog_id = get_current_blog_id();
+            }
+
+            if (array_key_exists($blog_id, self::$stock_context_cache)) {
+                return self::$stock_context_cache[$blog_id];
+            }
 
             $prefix = $wpdb->get_blog_prefix($blog_id);
             $item_table = $prefix . 'local_ledger_item';
             $ledger_table = $prefix . 'local_ledger';
 
             if (!self::table_exists($item_table) || !self::table_exists($ledger_table)) {
-                return ['actual_stock' => 0, 'projected_stock' => 0, 'pending_stock_delta' => 0];
+                self::$stock_context_cache[$blog_id] = null;
+                return null;
             }
 
             $has_qty_col = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$item_table} LIKE %s", 'local_ledger_item_qty')) === 'local_ledger_item_qty';
-            $qty_col = $has_qty_col ? 'li.local_ledger_item_qty' : 'li.quantity';
-
-            $actual = (float) $wpdb->get_var($wpdb->prepare(
-                "SELECT SUM(CASE
-                    WHEN li.local_ledger_item_type = 1 THEN ABS({$qty_col})
-                    WHEN li.local_ledger_item_type = 2 THEN -ABS({$qty_col})
-                    ELSE COALESCE({$qty_col}, 0)
-                END)
-                FROM {$item_table} li
-                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
-                WHERE li.local_product_sku = %s
-                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
-                  AND l.local_ledger_approver_status = 1",
-                $sku
-            ));
-
-            $projected = (float) $wpdb->get_var($wpdb->prepare(
-                "SELECT SUM(CASE
-                    WHEN li.local_ledger_item_type = 1 THEN ABS({$qty_col})
-                    WHEN li.local_ledger_item_type = 2 THEN -ABS({$qty_col})
-                    ELSE COALESCE({$qty_col}, 0)
-                END)
-                FROM {$item_table} li
-                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
-                WHERE li.local_product_sku = %s
-                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)",
-                $sku
-            ));
-
-            return [
-                'actual_stock' => max(0, $actual),
-                'projected_stock' => max(0, $projected),
-                'pending_stock_delta' => $projected - $actual,
+            self::$stock_context_cache[$blog_id] = [
+                'item_table' => $item_table,
+                'ledger_table' => $ledger_table,
+                'qty_col' => $has_qty_col ? 'li.local_ledger_item_qty' : 'li.quantity',
             ];
+
+            return self::$stock_context_cache[$blog_id];
         }
 
         public static function get_stock_for_skus(array $skus, $blog_id = null)
         {
+            global $wpdb;
+
             $blog_id = $blog_id ?: get_current_blog_id();
+            $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+                return trim((string) $sku);
+            }, $skus))));
             $stock_map = [];
 
             foreach ($skus as $sku) {
-                $sku = trim((string) $sku);
-                if ($sku === '') continue;
-                $stock_map[$sku] = self::calculate_stock($sku, $blog_id);
+                $stock_map[$sku] = ['actual_stock' => 0, 'projected_stock' => 0, 'pending_stock_delta' => 0];
+            }
+
+            if (empty($skus)) {
+                return $stock_map;
+            }
+
+            $context = self::get_stock_context($blog_id);
+            if (!$context) {
+                return $stock_map;
+            }
+
+            $item_table = $context['item_table'];
+            $ledger_table = $context['ledger_table'];
+            $qty_col = $context['qty_col'];
+            $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+
+            $actual_sql = "
+                SELECT li.local_product_sku AS sku,
+                       SUM(CASE
+                            WHEN li.local_ledger_item_type = 1 THEN ABS({$qty_col})
+                            WHEN li.local_ledger_item_type = 2 THEN -ABS({$qty_col})
+                            ELSE COALESCE({$qty_col}, 0)
+                       END) AS qty
+                FROM {$item_table} li
+                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                WHERE li.local_product_sku IN ({$placeholders})
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                  AND l.local_ledger_approver_status = 1
+                GROUP BY li.local_product_sku
+            ";
+
+            $projected_sql = "
+                SELECT li.local_product_sku AS sku,
+                       SUM(CASE
+                            WHEN li.local_ledger_item_type = 1 THEN ABS({$qty_col})
+                            WHEN li.local_ledger_item_type = 2 THEN -ABS({$qty_col})
+                            ELSE COALESCE({$qty_col}, 0)
+                       END) AS qty
+                FROM {$item_table} li
+                LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                WHERE li.local_product_sku IN ({$placeholders})
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                GROUP BY li.local_product_sku
+            ";
+
+            $actual_rows = $wpdb->get_results($wpdb->prepare($actual_sql, ...$skus), ARRAY_A) ?: [];
+            $projected_rows = $wpdb->get_results($wpdb->prepare($projected_sql, ...$skus), ARRAY_A) ?: [];
+
+            foreach ($actual_rows as $row) {
+                $sku = trim((string) ($row['sku'] ?? ''));
+                if ($sku === '' || !isset($stock_map[$sku])) {
+                    continue;
+                }
+                $stock_map[$sku]['actual_stock'] = max(0, (float) ($row['qty'] ?? 0));
+            }
+
+            foreach ($projected_rows as $row) {
+                $sku = trim((string) ($row['sku'] ?? ''));
+                if ($sku === '' || !isset($stock_map[$sku])) {
+                    continue;
+                }
+                $stock_map[$sku]['projected_stock'] = max(0, (float) ($row['qty'] ?? 0));
+            }
+
+            foreach ($stock_map as $sku => $stock) {
+                $stock_map[$sku]['pending_stock_delta'] = $stock['projected_stock'] - $stock['actual_stock'];
             }
 
             return $stock_map;
@@ -191,15 +256,67 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             if ($query !== '') {
+                $is_likely_code = (bool) preg_match('/^[a-z0-9._-]{4,}$/i', $query);
                 $phrase_like = '%' . $wpdb->esc_like($query) . '%';
-                $where[] = '(p.global_product_barcode_main LIKE %s OR p.global_product_sku LIKE %s OR p.global_product_name LIKE %s)';
-                $params[] = $phrase_like;
-                $params[] = $phrase_like;
-                $params[] = $phrase_like;
+
+                if ($is_likely_code) {
+                    $prefix_like = $wpdb->esc_like($query) . '%';
+                    $where[] = '(
+                        p.global_product_barcode_main = %s
+                        OR p.global_product_sku = %s
+                        OR p.global_product_barcode_main LIKE %s
+                        OR p.global_product_sku LIKE %s
+                        OR p.global_product_name LIKE %s
+                    )';
+                    $params[] = $query;
+                    $params[] = $query;
+                    $params[] = $prefix_like;
+                    $params[] = $prefix_like;
+                    $params[] = $phrase_like;
+                } else {
+                    $tokens = array_values(array_filter(preg_split('/\s+/u', $query) ?: [], static function ($token) {
+                        return trim((string) $token) !== '';
+                    }));
+                    $tokens = array_slice($tokens, 0, 6);
+
+                    $name_parts = [];
+                    foreach ($tokens as $token) {
+                        $name_parts[] = 'p.global_product_name LIKE %s';
+                        $params[] = '%' . $wpdb->esc_like($token) . '%';
+                    }
+
+                    $search_sql = [
+                        'p.global_product_barcode_main LIKE %s',
+                        'p.global_product_sku LIKE %s',
+                    ];
+                    $search_params = [$phrase_like, $phrase_like];
+
+                    if (!empty($name_parts)) {
+                        $search_sql[] = '(' . implode(' AND ', $name_parts) . ')';
+                    } else {
+                        $search_sql[] = 'p.global_product_name LIKE %s';
+                        $params[] = $phrase_like;
+                    }
+
+                    $where[] = '(' . implode(' OR ', $search_sql) . ')';
+                    $params = array_merge($search_params, $params);
+                }
             }
 
             $where_sql = implode(' AND ', $where);
-            $sql = "SELECT p.* FROM {$table} p WHERE {$where_sql} ORDER BY p.global_product_name ASC LIMIT %d";
+            $sql = "SELECT p.* FROM {$table} p WHERE {$where_sql}
+                ORDER BY
+                    CASE
+                        WHEN p.global_product_sku = %s THEN 1
+                        WHEN p.global_product_barcode_main = %s THEN 2
+                        WHEN p.global_product_sku LIKE %s THEN 3
+                        ELSE 4
+                    END,
+                    p.global_product_name ASC
+                LIMIT %d";
+            $params[] = $query;
+            $params[] = $query;
+            $params[] = $wpdb->esc_like($query) . '%';
             $params[] = $limit;
 
             $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
@@ -769,6 +886,45 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
         private static function hydrate_under24(array $items)
         {
+            global $wpdb;
+
+            $missing_skus = [];
+            foreach ($items as $item) {
+                $sku = trim((string) ($item['global_product_sku'] ?? ''));
+                if ($sku === '' || array_key_exists($sku, self::$under24_cache)) {
+                    continue;
+                }
+                $missing_skus[] = $sku;
+            }
+
+            $missing_skus = array_values(array_unique($missing_skus));
+            if (!empty($missing_skus)) {
+                $table = self::milk_under24_table();
+                if (self::table_exists($table)) {
+                    $placeholders = implode(',', array_fill(0, count($missing_skus), '%s'));
+                    $rows = $wpdb->get_col($wpdb->prepare(
+                        "SELECT global_product_sku
+                         FROM {$table}
+                         WHERE global_product_sku IN ({$placeholders})
+                           AND (deleted_at IS NULL)",
+                        ...$missing_skus
+                    )) ?: [];
+
+                    $found_map = [];
+                    foreach ($rows as $sku) {
+                        $found_map[trim((string) $sku)] = true;
+                    }
+
+                    foreach ($missing_skus as $sku) {
+                        self::$under24_cache[$sku] = !empty($found_map[$sku]);
+                    }
+                } else {
+                    foreach ($missing_skus as $sku) {
+                        self::$under24_cache[$sku] = false;
+                    }
+                }
+            }
+
             foreach ($items as &$item) {
                 $sku = (string) ($item['global_product_sku'] ?? '');
                 $item['is_under_24m'] = self::is_under24_sku($sku) ? 1 : 0;

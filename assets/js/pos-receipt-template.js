@@ -255,7 +255,9 @@ window.TGSReceiptTemplate = {
       .join("");
 
     const normalizedGiftProducts = Array.isArray(gift_products)
-      ? gift_products.filter((gift) => !!gift)
+      ? gift_products.filter(
+          (gift) => !!gift && Number(gift?.quantity || gift?.qty || 0) > 0,
+        )
       : [];
     totalQty += normalizedGiftProducts.reduce(
       (sum, gift) => sum + Number(gift?.quantity || 0),

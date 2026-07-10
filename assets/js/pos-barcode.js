@@ -206,7 +206,7 @@ window.posBarcodeMethods = {
 
       // Nhập thủ công: tìm kiếm like ngay (không cần qua barcode lookup)
       if (isManual) {
-        if (trimmedKeyword.length >= 1) {
+        if (trimmedKeyword.length >= 2) {
           // Với chuỗi dạng mã định danh, ưu tiên lookup lot để không bỏ sót dữ liệu global_product_lots.
           if (
             trimmedKeyword.length >= 4 &&
@@ -403,14 +403,13 @@ window.posBarcodeMethods = {
    * Tìm kiếm sản phẩm theo barcode chính, tên, hoặc SKU
    */
   async searchProducts() {
-    if (!this.keyword || this.keyword.length < 1) {
+    const currentQuery = String(this.keyword || "").trim();
+    if (!currentQuery || currentQuery.length < 2) {
       this.searchResults = [];
       this.isSearching = false;
       this.isResolvingSearch = false;
       return;
     }
-
-    const currentQuery = String(this.keyword || "").trim();
 
     if (this._searchAbortController) {
       this._searchAbortController.abort();

@@ -1596,7 +1596,13 @@ window.posPromotionMethods = {
     const gifts = this.getReceiptRawGiftProducts();
 
     // Exclude pending-choice placeholders (not actual chosen gifts)
-    let filteredGifts = gifts.filter((g) => !g.needsChoice);
+    let filteredGifts = gifts.filter((g) => {
+      if (!g || g.needsChoice) {
+        return false;
+      }
+
+      return Number(g.quantity || g.qty || 0) > 0;
+    });
 
     // Merge HSD children by parentProductId for cleaner receipt display
     const mergedGifts = [];
@@ -1618,7 +1624,7 @@ window.posPromotionMethods = {
       }
     }
 
-    return mergedGifts;
+    return mergedGifts.filter((gift) => Number(gift?.quantity || gift?.qty || 0) > 0);
   },
 
   // === POINTS REDEMPTION ===

@@ -121,7 +121,9 @@ window.posOrderMethods = {
         );
         this.lastOrderDiscount = this.totalDiscount;
         this.lastOrderLoyaltyPoints = this.getTotalLoyaltyPoints();
-        this.lastOrderGiftProducts = this.getGiftProducts();
+        this.lastOrderGiftProducts = this.getGiftProducts().filter(
+          (gift) => Number(gift?.quantity || gift?.qty || 0) > 0,
+        );
         this.lastOrderPointsUsed = this.pointsToDeduct;
 
         // Đối với cổng QR ngân hàng (WC gateway) chưa thanh toán xong:
@@ -811,7 +813,8 @@ window.posOrderMethods = {
   },
 
   getReceiptRawGiftProducts() {
-    const gifts = (Array.isArray(this.lastOrderInfo?.gift_products) && this.lastOrderInfo.gift_products.length > 0)
+    const hasCommittedGiftProducts = Array.isArray(this.lastOrderInfo?.gift_products);
+    const gifts = hasCommittedGiftProducts
       ? this.lastOrderInfo.gift_products
       : (this.lastOrderGiftProducts && this.lastOrderGiftProducts.length > 0)
         ? this.lastOrderGiftProducts
