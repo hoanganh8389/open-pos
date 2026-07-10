@@ -3862,6 +3862,28 @@ if (
             if (dv <= 0) return p;
             return dt === 'percent' ? Math.max(0, p * (1 - dv / 100)) : Math.max(0, p - dv);
         }
+        function lineWithoutTax(it, qty, up) {
+            var rawSubtotal = qty * (parseFloat(it.price) || 0);
+            var discountAmount = parseFloat(it.discount_amount) || 0;
+            if (discountAmount > 0 && !it.is_gift) return Math.max(0, Math.round(rawSubtotal - discountAmount));
+            return Math.round(qty * up);
+        }
+        function lineTaxAmount(it, lineWithout, taxPct) {
+            var stored = parseFloat(it.tax_amount);
+            if (!isNaN(stored) && stored > 0) return Math.round(stored);
+            return Math.round(lineWithout * taxPct / 100);
+        }
+        function lineDiscountText(it) {
+            var dv = parseFloat(it.discount_value) || 0;
+            var da = parseFloat(it.discount_amount) || 0;
+            var dt = it.discount_type || 'percent';
+            if (dt === 'percent' && dv > 0) {
+                return 'CK ' + String(dv).replace(/\.0+$/, '') + '%' + (da > 0 ? ' (' + window.tgsFmtNum(da) + 'đ)' : '');
+            }
+            if (da > 0) return 'CK ' + window.tgsFmtNum(da) + 'đ';
+            if (dv > 0) return 'CK ' + window.tgsFmtNum(dv) + 'đ';
+            return '';
+        }
         var aG = (giftItems || []).filter(function(x) {
             return !x.excluded;
         });
@@ -3889,11 +3911,8 @@ if (
                 up = unitPrice(it),
                 tp = parseFloat(it.tax_percent) || 8;
 
-            function tn(x) {
-                return Math.round(x / 10) * 10;
-            } // tròn chục
-            var lw = tn(qty * up),
-                ta = tn(lw * tp / 100),
+            var lw = lineWithoutTax(it, qty, up),
+                ta = lineTaxAmount(it, lw, tp),
                 lwt = lw + ta;
             sw += lw;
             st += ta;
@@ -3914,6 +3933,7 @@ if (
                 unit: it.unit_name || '',
                 qty: qty,
                 unitPrice: up,
+                discountText: lineDiscountText(it),
                 lineWithout: lw,
                 taxPct: tp,
                 taxAmt: ta,
@@ -4482,6 +4502,8 @@ if (
                                                         x-text="line.lineNumber"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;">
                                                         <span x-text="line.name"></span>
+                                                        <div x-show="line.discountText" style="font-size:10px;color:#d97706;"
+                                                            x-text="line.discountText"></div>
                                                         <span x-show="line.is_gift"
                                                             style="font-size:10px;color:#059669;margin-left:4px;">(KM)</span>
                                                     </td>

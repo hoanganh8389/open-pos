@@ -607,7 +607,7 @@ HTML;
                                             <template x-for="line in (itemReview._preview?.lines || [])" :key="line.lineNumber">
                                                 <tr :style="line.is_gift ? 'background:#f0fdf4;' : ''">
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.lineNumber"></td>
-                                                    <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;"><span x-text="line.name"></span><span x-show="line.is_gift" style="font-size:10px;color:#059669;margin-left:4px;">(KM)</span></td>
+                                                    <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;"><span x-text="line.name"></span><div x-show="line.discountText" style="font-size:10px;color:#d97706;" x-text="line.discountText"></div><span x-show="line.is_gift" style="font-size:10px;color:#059669;margin-left:4px;">(KM)</span></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.unit || ''"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.qty"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.unitPrice)"></td>
@@ -884,6 +884,26 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         if (dv <= 0) return p;
         return dt === 'percent' ? Math.max(0, p * (1 - dv / 100)) : Math.max(0, p - dv);
     }
+    function lineWithoutTax(it, qty, up) {
+        var rawSubtotal = qty * (parseFloat(it.price) || 0);
+        var discountAmount = parseFloat(it.discount_amount) || 0;
+        if (discountAmount > 0 && !it.is_gift) return Math.max(0, Math.round(rawSubtotal - discountAmount));
+        return Math.round(qty * up);
+    }
+    function lineTaxAmount(it, lineWithout, taxPct) {
+        var stored = parseFloat(it.tax_amount);
+        if (!isNaN(stored) && stored > 0) return Math.round(stored);
+        return Math.round(lineWithout * taxPct / 100);
+    }
+    function lineDiscountText(it) {
+        var dv = parseFloat(it.discount_value) || 0;
+        var da = parseFloat(it.discount_amount) || 0;
+        var dt = it.discount_type || 'percent';
+        if (dt === 'percent' && dv > 0) return 'CK ' + String(dv).replace(/\.0+$/, '') + '%' + (da > 0 ? ' (' + window.tgsFmtNum(da) + 'đ)' : '');
+        if (da > 0) return 'CK ' + window.tgsFmtNum(da) + 'đ';
+        if (dv > 0) return 'CK ' + window.tgsFmtNum(dv) + 'đ';
+        return '';
+    }
     var aG = (giftItems || []).filter(function(x) { return !x.excluded; });
     var aM = (mainItems || []).filter(function(x) { return !x.excluded; });
     var sorted = aM.filter(function(x) { return !u24[x.sku]; })
@@ -893,14 +913,13 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
     var sw = 0, st = 0, swt = 0, breakdownMap = {};
     var lines = sorted.map(function(it, idx) {
         var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = parseFloat(it.tax_percent) || 8;
-        function tn(x) { return Math.round(x / 10) * 10; } // tròn chục
-        var lw = tn(qty * up), ta = tn(lw * tp / 100), lwt = lw + ta;
+        var lw = lineWithoutTax(it, qty, up), ta = lineTaxAmount(it, lw, tp), lwt = lw + ta;
         sw += lw; st += ta; swt += lwt;
         var bk = String(tp);
         if (!breakdownMap[bk]) { breakdownMap[bk] = { taxPct: tp, taxableAmount: 0, taxAmount: 0 }; }
         breakdownMap[bk].taxableAmount += lw;
         breakdownMap[bk].taxAmount += ta;
-        return { lineNumber: idx + 1, name: it.name || ('Item #' + it.item_id), unit: it.unit_name || '', qty: qty, unitPrice: up, lineWithout: lw, taxPct: tp, taxAmt: ta, lineWith: lwt, is_gift: !!it.is_gift };
+        return { lineNumber: idx + 1, name: it.name || ('Item #' + it.item_id), unit: it.unit_name || '', qty: qty, unitPrice: up, discountText: lineDiscountText(it), lineWithout: lw, taxPct: tp, taxAmt: ta, lineWith: lwt, is_gift: !!it.is_gift };
     });
     var breakdowns = Object.keys(breakdownMap).sort().map(function(k) { return breakdownMap[k]; });
     return { lines: lines, sumWithout: sw, sumTax: st, sumWith: swt, taxBreakdowns: breakdowns };
