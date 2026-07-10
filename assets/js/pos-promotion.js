@@ -120,10 +120,80 @@ window.posPromotionMethods = {
     this.updateChange();
   },
 
+  getEffectiveGiftProducts() {
+    return this.getGiftProducts().filter((gift) => {
+      if (!gift || gift.needsChoice) {
+        return false;
+      }
+
+      return Number(gift.quantity || gift.qty || 0) > 0;
+    });
+  },
+
+  promotionHasSelectedGift(promo, giftProducts = null) {
+    const promoId = String(promo?.id ?? "");
+    if (!promoId) {
+      return false;
+    }
+
+    const effectiveGiftProducts = Array.isArray(giftProducts)
+      ? giftProducts
+      : this.getEffectiveGiftProducts();
+
+    return effectiveGiftProducts.some((gift) => {
+      const promoKeys = [
+        String(gift?.promoId ?? ""),
+        String(gift?.parentPromoId ?? ""),
+      ].filter(Boolean);
+
+      return promoKeys.some(
+        (giftPromoId) =>
+          giftPromoId === promoId || giftPromoId.startsWith(`${promoId}_`),
+      );
+    });
+  },
+
+  getEffectiveAppliedPromotions(promotions = null, giftProducts = null) {
+    const sourcePromotions = Array.isArray(promotions)
+      ? promotions
+      : this.appliedPromotions;
+    const effectiveGiftProducts = Array.isArray(giftProducts)
+      ? giftProducts
+      : this.getEffectiveGiftProducts();
+
+    return sourcePromotions.map((promo) => {
+      if (!promo || typeof promo !== "object") {
+        return promo;
+      }
+
+      if (!this.promotionHasSelectedGift(promo, effectiveGiftProducts)) {
+        return promo;
+      }
+
+      const calculatedResult =
+        promo.calculated_result && typeof promo.calculated_result === "object"
+          ? { ...promo.calculated_result }
+          : {};
+
+      if (!Number(calculatedResult.discount_amount || 0)) {
+        return promo;
+      }
+
+      calculatedResult.discount_amount = 0;
+
+      return {
+        ...promo,
+        calculated_result: calculatedResult,
+        giftDiscountResolved: true,
+      };
+    });
+  },
+
   calculatePromotionDiscountTotal(promotions = []) {
     let total = 0;
+    const effectivePromotions = this.getEffectiveAppliedPromotions(promotions);
 
-    for (const promo of promotions) {
+    for (const promo of effectivePromotions) {
       if (promo.type === "loyalty_points") {
         continue;
       }
@@ -623,6 +693,7 @@ window.posPromotionMethods = {
         }
       });
     }
+    this.calculateTotalDiscount();
     this.togglePromotionDetails(true);
   },
 
@@ -662,6 +733,7 @@ window.posPromotionMethods = {
         if (k.startsWith(optKey + '_')) delete this.giftHsdSelections[k];
       });
     }
+    this.calculateTotalDiscount();
     this.togglePromotionDetails(true);
   },
 
@@ -995,6 +1067,7 @@ window.posPromotionMethods = {
     if (!current && !(key in this.manualGiftQty)) {
       this.manualGiftQty = { ...this.manualGiftQty, [key]: gift.suggestedQty ?? gift.quantity ?? 1 };
     }
+    this.calculateTotalDiscount();
     this.togglePromotionDetails(true);
   },
 
@@ -1014,6 +1087,7 @@ window.posPromotionMethods = {
     const parsed = parseInt(value, 10);
     const clamped = Number.isFinite(parsed) ? Math.max(0, Math.min(parsed, max)) : max;
     this.manualGiftQty = { ...this.manualGiftQty, [key]: clamped };
+    this.calculateTotalDiscount();
     this.togglePromotionDetails(true);
   },
 
@@ -1036,6 +1110,7 @@ window.posPromotionMethods = {
         if (k.startsWith(optKey + '_')) delete this.giftHsdSelections[k];
       });
     }
+    this.calculateTotalDiscount();
     this.togglePromotionDetails(true);
   },
 
@@ -1463,7 +1538,7 @@ window.posPromotionMethods = {
   },
 
   getPromotionDetailItems() {
-    return this.appliedPromotions.filter(
+    return this.getEffectiveAppliedPromotions().filter(
       (promo) => promo && promo.type !== "loyalty_points",
     );
   },

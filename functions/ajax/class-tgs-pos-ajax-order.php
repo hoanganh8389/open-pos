@@ -119,6 +119,11 @@ class TGS_POS_Ajax_Order
         $gift_products = json_decode(stripslashes($_POST['gift_products'] ?? '[]'), true);
         $gift_product_lots = json_decode(stripslashes($_POST['gift_product_lots'] ?? '{}'), true);
 
+        $applied_promotions = is_array($applied_promotions) ? $applied_promotions : [];
+        $gift_products = is_array($gift_products) ? $gift_products : [];
+        $applied_promotions = self::resolve_gift_discount_conflicts($applied_promotions, $gift_products);
+        $discount = self::calculate_applied_promotion_discount_total($applied_promotions);
+
         // Points redemption data
         $points_used = intval($_POST['points_used'] ?? 0);
         $selected_rewards = json_decode(stripslashes($_POST['selected_rewards'] ?? '[]'), true);
@@ -858,6 +863,58 @@ class TGS_POS_Ajax_Order
         return false;
     }
 
+    private static function resolve_gift_discount_conflicts(array $applied_promotions, array $gift_products)
+    {
+        $normalized = [];
+
+        foreach ($applied_promotions as $promo) {
+            if (!is_array($promo)) {
+                continue;
+            }
+
+            if (!self::has_effective_gift_for_promo($promo, $gift_products)) {
+                $normalized[] = $promo;
+                continue;
+            }
+
+            $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+            $discount_amount = floatval($result['discount_amount'] ?? 0);
+
+            if ($discount_amount <= 0) {
+                $normalized[] = $promo;
+                continue;
+            }
+
+            $result['discount_amount'] = 0;
+            $promo['calculated_result'] = $result;
+            $promo['discount_amount'] = 0;
+            $promo['gift_discount_resolved'] = 1;
+            $normalized[] = $promo;
+        }
+
+        return $normalized;
+    }
+
+    private static function calculate_applied_promotion_discount_total(array $applied_promotions)
+    {
+        $total = 0.0;
+
+        foreach ($applied_promotions as $promo) {
+            if (!is_array($promo)) {
+                continue;
+            }
+
+            if (($promo['type'] ?? '') === 'loyalty_points') {
+                continue;
+            }
+
+            $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+            $total += floatval($result['discount_amount'] ?? 0);
+        }
+
+        return max(0, floor($total));
+    }
+
     private static function filter_effective_applied_promotions(array $applied_promotions, array $gift_products, array $selected_rewards = [], $points_used = 0)
     {
         $filtered = [];
@@ -867,6 +924,7 @@ class TGS_POS_Ajax_Order
                 continue;
             }
 
+            $promo = self::resolve_gift_discount_conflicts([$promo], $gift_products)[0] ?? $promo;
             $type = (string) ($promo['type'] ?? '');
             $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
             $discount_amount = floatval($result['discount_amount'] ?? 0);

@@ -117,13 +117,11 @@ window.posOrderMethods = {
             : [],
         };
         this.lastOrderPromotions = JSON.parse(
-          JSON.stringify(this.appliedPromotions),
+          JSON.stringify(this.getEffectiveAppliedPromotions()),
         );
         this.lastOrderDiscount = this.totalDiscount;
         this.lastOrderLoyaltyPoints = this.getTotalLoyaltyPoints();
-        this.lastOrderGiftProducts = this.getGiftProducts().filter(
-          (gift) => Number(gift?.quantity || gift?.qty || 0) > 0,
-        );
+        this.lastOrderGiftProducts = this.getEffectiveGiftProducts();
         this.lastOrderPointsUsed = this.pointsToDeduct;
 
         // Đối với cổng QR ngân hàng (WC gateway) chưa thanh toán xong:
@@ -206,6 +204,11 @@ window.posOrderMethods = {
       ? this.normalizeCustomer(this.selectedCustomer)
       : null;
     const orderTotal = Math.round(this.getTotalWithTax() || 0);
+    const effectiveGiftProducts = this.getEffectiveGiftProducts();
+    const effectiveAppliedPromotions = this.getEffectiveAppliedPromotions(
+      this.appliedPromotions,
+      effectiveGiftProducts,
+    );
 
     const products = [];
     for (const item of tab.cart) {
@@ -329,12 +332,15 @@ window.posOrderMethods = {
       );
     }
 
-    formData.append("discount", this.totalDiscount || 0);
+    formData.append(
+      "discount",
+      this.calculatePromotionDiscountTotal(effectiveAppliedPromotions) || 0,
+    );
     formData.append("discount_type", "amount");
     formData.append(
       "applied_promotions",
       JSON.stringify(
-        this.appliedPromotions.map((p) => ({
+        effectiveAppliedPromotions.map((p) => ({
           id: p.id,
           name: p.name,
           type: p.type,
@@ -350,7 +356,7 @@ window.posOrderMethods = {
       ),
     );
 
-    const giftProducts = this.getGiftProducts().filter((g) => !g.needsChoice && g.quantity > 0);
+    const giftProducts = effectiveGiftProducts;
     formData.append("gift_products", JSON.stringify(giftProducts));
     formData.append(
       "gift_product_lots",
