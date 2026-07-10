@@ -261,9 +261,12 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
                 if ($is_likely_code) {
                     $prefix_like = $wpdb->esc_like($query) . '%';
+                    $contains_like = '%' . $wpdb->esc_like($query) . '%';
                     $where[] = '(
                         p.global_product_barcode_main = %s
                         OR p.global_product_sku = %s
+                        OR p.global_product_barcode_main LIKE %s
+                        OR p.global_product_sku LIKE %s
                         OR p.global_product_barcode_main LIKE %s
                         OR p.global_product_sku LIKE %s
                         OR p.global_product_name LIKE %s
@@ -272,6 +275,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     $params[] = $query;
                     $params[] = $prefix_like;
                     $params[] = $prefix_like;
+                    $params[] = $contains_like;
+                    $params[] = $contains_like;
                     $params[] = $phrase_like;
                 } else {
                     $tokens = array_values(array_filter(preg_split('/\s+/u', $query) ?: [], static function ($token) {
@@ -310,13 +315,19 @@ if (!class_exists('TGS_POS_Global_Products')) {
                         WHEN p.global_product_sku = %s THEN 1
                         WHEN p.global_product_barcode_main = %s THEN 2
                         WHEN p.global_product_sku LIKE %s THEN 3
-                        ELSE 4
+                        WHEN p.global_product_barcode_main LIKE %s THEN 4
+                        WHEN p.global_product_sku LIKE %s THEN 5
+                        WHEN p.global_product_barcode_main LIKE %s THEN 6
+                        ELSE 7
                     END,
                     p.global_product_name ASC
                 LIMIT %d";
             $params[] = $query;
             $params[] = $query;
             $params[] = $wpdb->esc_like($query) . '%';
+            $params[] = $wpdb->esc_like($query) . '%';
+            $params[] = '%' . $wpdb->esc_like($query) . '%';
+            $params[] = '%' . $wpdb->esc_like($query) . '%';
             $params[] = $limit;
 
             $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];

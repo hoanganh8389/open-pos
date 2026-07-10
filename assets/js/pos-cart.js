@@ -100,11 +100,17 @@ window.posCartMethods = {
 
     const saleUnitConfigs = this.normalizeSaleUnitConfigs(rawConfigs, fallbackBaseUnit);
     const baseCfg = saleUnitConfigs.find((cfg) => Number(cfg.ratio) === 1) || saleUnitConfigs[0];
+    const preferredCfg = this.getPreferredSaleUnitConfig(
+      saleUnitConfigs,
+      fallbackBaseUnit,
+    );
 
     product.saleUnitConfigs = saleUnitConfigs;
     product.baseSaleUnit = baseCfg?.unit || fallbackBaseUnit;
-    product.selectedSaleUnit = product.selectedSaleUnit || product.baseSaleUnit;
-    product.selectedSaleUnitRatio = Number(product.selectedSaleUnitRatio || 1) || 1;
+    product.selectedSaleUnit =
+      product.selectedSaleUnit || preferredCfg?.unit || product.baseSaleUnit;
+    product.selectedSaleUnitRatio =
+      Number(product.selectedSaleUnitRatio || preferredCfg?.ratio || 1) || 1;
 
     return product;
   },
@@ -120,6 +126,28 @@ window.posCartMethods = {
 
   getSelectedSaleUnit(item) {
     return String(item?.selectedSaleUnit || item?.baseSaleUnit || item?.unit || "đơn vị");
+  },
+
+  getPreferredSaleUnitConfig(configs = [], fallbackBaseUnit = "Ä‘Æ¡n vá»‹") {
+    const normalizedConfigs = this.normalizeSaleUnitConfigs(
+      configs,
+      fallbackBaseUnit,
+    );
+    if (!Array.isArray(normalizedConfigs) || normalizedConfigs.length === 0) {
+      return {
+        unit: String(fallbackBaseUnit || "Ä‘Æ¡n vá»‹"),
+        ratio: 1,
+      };
+    }
+
+    const sortedConfigs = [...normalizedConfigs].sort(
+      (left, right) => Number(right?.ratio || 1) - Number(left?.ratio || 1),
+    );
+
+    return sortedConfigs[0] || {
+      unit: String(fallbackBaseUnit || "Ä‘Æ¡n vá»‹"),
+      ratio: 1,
+    };
   },
 
   getDisplayQtyByUnit(item) {
@@ -878,10 +906,10 @@ window.posCartMethods = {
       if (!existingItem.baseSaleUnit) {
         existingItem.baseSaleUnit = String(product.baseSaleUnit || product.unit || existingItem.unit || "đơn vị");
       }
-      if (!existingItem.selectedSaleUnit) {
+      if (true || !existingItem.selectedSaleUnit) {
         existingItem.selectedSaleUnit = String(product.selectedSaleUnit || existingItem.baseSaleUnit || "đơn vị");
       }
-      if (!existingItem.selectedSaleUnitRatio) {
+      if (true || !existingItem.selectedSaleUnitRatio) {
         existingItem.selectedSaleUnitRatio = Number(product.selectedSaleUnitRatio || 1) || 1;
       }
 

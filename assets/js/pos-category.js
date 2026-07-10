@@ -525,6 +525,15 @@ window.posCategoryMethods = {
         return;
       }
 
+      if (shouldRefocusProductSearchAfterAdd) {
+        await this.addProductWithNearestLot({
+          ...product,
+          isTracking: false,
+          _refocusProductSearchAfterAdd: true,
+        });
+        return;
+      }
+
       this.isPreparingQuantityModal = true;
       try {
         if (typeof this.enrichProductWithSaleUnits === "function") {
@@ -534,7 +543,7 @@ window.posCategoryMethods = {
         this.selectedProductForQty = {
           ...product,
           isTracking: false,
-          _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+          _refocusProductSearchAfterAdd: false,
         };
         this.quantityToAdd = 1;
         this.showQuantityModal = true;
@@ -584,11 +593,13 @@ window.posCategoryMethods = {
       return;
     }
 
-    const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random()
-      .toString(36)
-      .substr(2, 9)}`;
-
-    this.addToCartWithLot(product, dummyBarcode);
+    const saleUnitRatio = Number(product.selectedSaleUnitRatio || 1) || 1;
+    for (let i = 0; i < saleUnitRatio; i++) {
+      const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random()
+        .toString(36)
+        .substr(2, 9)}_${i}`;
+      this.addToCartWithLot(product, dummyBarcode);
+    }
     // this.showToast("success", "Đã thêm sp vào giỏ hàng");
 
     if (
