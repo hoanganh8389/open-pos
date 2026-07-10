@@ -69,3 +69,15 @@ $sync_integration_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sync-integ
 if (file_exists($sync_integration_file)) {
     require_once $sync_integration_file;
 }
+
+// Load Activity Logger (JSONL logging system)
+$activity_logger_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-logger.php';
+if (file_exists($activity_logger_file)) {
+    require_once $activity_logger_file;
+}
+
+// Load Activity Hook (hook vào các AJAX endpoints)
+$activity_hook_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-hook.php';
+if (file_exists($activity_hook_file)) {
+    require_once $activity_hook_file;
+}

@@ -212,6 +212,16 @@ if (!class_exists('Tmdpos_Init')) {
                 'dashicons-store',
                 54
             );
+
+            // Submenu: Activities Log
+            add_submenu_page(
+                'bizgpt-tmd-pos',
+                'Nhật ký hoạt động',
+                'Nhật ký hoạt động',
+                'read',
+                'tgs-pos-activities',
+                array($this, 'tmdpos_activities_log_page')
+            );
         }
 
 
@@ -244,6 +254,11 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_expiring_products()
         {
             include_once TMDPOS_PLUGIN_PATH . 'templates/pos-report/expiring-products.php';
+        }
+
+        public function tmdpos_activities_log_page()
+        {
+            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-user/activities-log.php';
         }
 
         /**
