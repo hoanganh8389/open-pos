@@ -35,6 +35,12 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'settings', 'label' => 'Cài đặt', 'url' => home_url('pos-settings'), 'icon' => 'settings'],
                 ],
             ],
+            [
+                'section' => 'Học tập',
+                'items' => [
+                    ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
+                ],
+            ],
         ];
     }
 }
@@ -71,6 +77,8 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m4.75 11.5 13.5-5.5-3.75 12-3.25-4-4 .75 2-3.25-4.5-1Z" />';
             case 'settings':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5Zm7 3.75-.96.56a1.2 1.2 0 0 0-.56 1.36l.2 1.08-1.9 1.1-.78-.8a1.2 1.2 0 0 0-1.34-.26l-1.04.42a1.2 1.2 0 0 0-.76 1.13V18h-2v-1.41a1.2 1.2 0 0 0-.76-1.13l-1.04-.42a1.2 1.2 0 0 0-1.34.26l-.78.8-1.9-1.1.2-1.08a1.2 1.2 0 0 0-.56-1.36L5 12l.96-.56a1.2 1.2 0 0 0 .56-1.36l-.2-1.08 1.9-1.1.78.8a1.2 1.2 0 0 0 1.34.26l1.04-.42a1.2 1.2 0 0 0 .76-1.13V6h2v1.41a1.2 1.2 0 0 0 .76 1.13l1.04.42a1.2 1.2 0 0 0 1.34-.26l.78-.8 1.9 1.1-.2 1.08a1.2 1.2 0 0 0 .56 1.36L19 12Z" />';
+            case 'book-open':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.75v12m0-12c-1.5-1.5-3.5-2-5.5-2s-4 .5-5.5 2v12c1.5-1.5 3.5-2 5.5-2s4 .5 5.5 2m0-12c1.5-1.5 3.5-2 5.5-2s4 .5 5.5 2v12c-1.5-1.5-3.5-2-5.5-2s-4 .5-5.5 2" />';
             default:
                 return '<circle cx="12" cy="12" r="3.25" stroke-width="1.8" />';
         }

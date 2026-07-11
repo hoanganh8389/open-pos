@@ -229,6 +229,16 @@ if (!class_exists('Tmdpos_Init')) {
                 'tgs-pos-activities',
                 array($this, 'tmdpos_activities_log_page')
             );
+
+            // Submenu: Đào tạo
+            add_submenu_page(
+                'bizgpt-tmd-pos',
+                'Đào tạo',
+                'Đào tạo',
+                'read',
+                'tgs-pos-training',
+                array($this, 'tmdpos_training_page')
+            );
         }
 
 
@@ -266,6 +276,11 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_activities_log_page()
         {
             include_once TMDPOS_PLUGIN_PATH . 'templates/pos-user/activities-log.php';
+        }
+
+        public function tmdpos_training_page()
+        {
+            include_once TMDPOS_PLUGIN_PATH . 'templates/pos-user/training-page.php';
         }
 
         /**
@@ -350,7 +365,7 @@ if (!class_exists('Tmdpos_Init')) {
             $pos_pages = array('pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
                               'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-internal-transfers', 'pos-return-history', 'pos-stock-max-existing', 'pos-stock-max-new',
-                              'pos-expiring');
+                              'pos-expiring', 'pos-training');
 
             if (is_page($pos_pages)) {
                 wp_add_inline_style('wp-block-library', '
@@ -661,13 +676,27 @@ if (!class_exists('Tmdpos_Init')) {
                     'post_author' => 1,
                 ));
             }
+
+            // Page "Pos Training" (đào tạo nhân viên)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Training'));
+            $page = !empty($query->post) ? $query->post : null;
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Training',
+                    'post_name' => 'pos-training',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
         }
 
         /*assign pos template to pos screen*/
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Internal Transfers', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Internal Transfers', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -781,6 +810,13 @@ if (!class_exists('Tmdpos_Init')) {
             $page = !empty($query->post) ? $query->post : null;
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-new.php';
+            }
+
+            // Pos Training (đào tạo nhân viên)
+            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Training'));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-training.php';
             }
 
             return $page_template;
