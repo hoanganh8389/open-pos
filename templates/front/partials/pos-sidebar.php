@@ -38,7 +38,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
             [
                 'section' => 'Học tập',
                 'items' => [
-                    ['key' => 'training', 'label' => 'Đào tạo', 'url' => admin_url('admin.php?page=tgs-pos-training'), 'icon' => 'book-open'],
+                    ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                 ],
             ],
         ];
