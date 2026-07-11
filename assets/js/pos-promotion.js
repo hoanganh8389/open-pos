@@ -153,6 +153,48 @@ window.posPromotionMethods = {
     });
   },
 
+  extractPromotionSkuScope(promo) {
+    const result =
+      promo?.calculated_result && typeof promo.calculated_result === "object"
+        ? promo.calculated_result
+        : {};
+    const skuSet = new Set();
+    const collect = (values) => {
+      for (const rawValue of Array.isArray(values) ? values : [values]) {
+        const sku = String(rawValue || "").trim();
+        if (sku) {
+          skuSet.add(sku);
+        }
+      }
+    };
+
+    collect(result.buy_skus);
+    collect(result.matched_skus);
+    collect(result.buy_sku);
+
+    return Array.from(skuSet);
+  },
+
+  promotionsConflictBySku(leftPromo, rightPromo) {
+    const leftSkus = this.extractPromotionSkuScope(leftPromo);
+    const rightSkus = this.extractPromotionSkuScope(rightPromo);
+
+    if (!leftSkus.length || !rightSkus.length) {
+      return false;
+    }
+
+    const rightLookup = new Set(rightSkus);
+    return leftSkus.some((sku) => rightLookup.has(sku));
+  },
+
+  promotionAllowsStacking(promo) {
+    return !!(
+      promo?.allow_with_other_policies ||
+      promo?.allowWithOtherPolicies ||
+      promo?.calculated_result?.allow_with_other_policies
+    );
+  },
+
   getEffectiveAppliedPromotions(promotions = null, giftProducts = null) {
     const sourcePromotions = Array.isArray(promotions)
       ? promotions
@@ -160,13 +202,30 @@ window.posPromotionMethods = {
     const effectiveGiftProducts = Array.isArray(giftProducts)
       ? giftProducts
       : this.getEffectiveGiftProducts();
+    const selectedGiftPromotions = sourcePromotions.filter((promo) =>
+      this.promotionHasSelectedGift(promo, effectiveGiftProducts),
+    );
 
     return sourcePromotions.map((promo) => {
       if (!promo || typeof promo !== "object") {
         return promo;
       }
 
-      if (!this.promotionHasSelectedGift(promo, effectiveGiftProducts)) {
+      const hasSelectedGift = this.promotionHasSelectedGift(
+        promo,
+        effectiveGiftProducts,
+      );
+      const conflictsWithSelectedGift = selectedGiftPromotions.some(
+        (giftPromo) =>
+          String(giftPromo?.id ?? "") !== String(promo?.id ?? "") &&
+          !(
+            this.promotionAllowsStacking(giftPromo) &&
+            this.promotionAllowsStacking(promo)
+          ) &&
+          this.promotionsConflictBySku(giftPromo, promo),
+      );
+
+      if (!hasSelectedGift && !conflictsWithSelectedGift) {
         return promo;
       }
 

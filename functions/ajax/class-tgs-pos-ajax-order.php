@@ -866,13 +866,37 @@ class TGS_POS_Ajax_Order
     private static function resolve_gift_discount_conflicts(array $applied_promotions, array $gift_products)
     {
         $normalized = [];
+        $selected_gift_promotions = [];
+
+        foreach ($applied_promotions as $promo) {
+            if (is_array($promo) && self::has_effective_gift_for_promo($promo, $gift_products)) {
+                $selected_gift_promotions[] = $promo;
+            }
+        }
 
         foreach ($applied_promotions as $promo) {
             if (!is_array($promo)) {
                 continue;
             }
 
-            if (!self::has_effective_gift_for_promo($promo, $gift_products)) {
+            $has_selected_gift = self::has_effective_gift_for_promo($promo, $gift_products);
+            $conflicts_with_selected_gift = false;
+            foreach ($selected_gift_promotions as $gift_promo) {
+                if ((string) ($gift_promo['id'] ?? '') === (string) ($promo['id'] ?? '')) {
+                    continue;
+                }
+
+                if (self::promotion_allows_stacking($gift_promo) && self::promotion_allows_stacking($promo)) {
+                    continue;
+                }
+
+                if (self::promotions_conflict_by_sku($gift_promo, $promo)) {
+                    $conflicts_with_selected_gift = true;
+                    break;
+                }
+            }
+
+            if (!$has_selected_gift && !$conflicts_with_selected_gift) {
                 $normalized[] = $promo;
                 continue;
             }
@@ -893,6 +917,49 @@ class TGS_POS_Ajax_Order
         }
 
         return $normalized;
+    }
+
+    private static function extract_promotion_sku_scope(array $promo)
+    {
+        $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+        $sku_set = [];
+        $collect = static function ($values) use (&$sku_set) {
+            $items = is_array($values) ? $values : [$values];
+            foreach ($items as $raw_value) {
+                $sku = trim((string) $raw_value);
+                if ($sku !== '') {
+                    $sku_set[$sku] = true;
+                }
+            }
+        };
+
+        $collect($result['buy_skus'] ?? []);
+        $collect($result['matched_skus'] ?? []);
+        $collect($result['buy_sku'] ?? '');
+
+        return array_keys($sku_set);
+    }
+
+    private static function promotions_conflict_by_sku(array $left_promo, array $right_promo)
+    {
+        $left_skus = self::extract_promotion_sku_scope($left_promo);
+        $right_skus = self::extract_promotion_sku_scope($right_promo);
+
+        if (empty($left_skus) || empty($right_skus)) {
+            return false;
+        }
+
+        return !empty(array_intersect($left_skus, $right_skus));
+    }
+
+    private static function promotion_allows_stacking(array $promo)
+    {
+        if (!empty($promo['allow_with_other_policies'])) {
+            return true;
+        }
+
+        $result = is_array($promo['calculated_result'] ?? null) ? $promo['calculated_result'] : [];
+        return !empty($result['allow_with_other_policies']);
     }
 
     private static function calculate_applied_promotion_discount_total(array $applied_promotions)
@@ -1945,6 +2012,8 @@ class TGS_POS_Ajax_Order
 
         $summary = [
             'total_revenue' => 0,
+            'cash_revenue' => 0,
+            'transfer_revenue' => 0,
             'total_orders' => count($orders),
             'promo_orders' => 0,
             'return_orders' => intval($return_summary['return_orders'] ?? 0),
@@ -1964,6 +2033,9 @@ class TGS_POS_Ajax_Order
         foreach ($orders as $order) {
             $summary['total_revenue'] += floatval($order['total'] ?? 0);
             $summary['promo_orders'] += intval($order['has_promotions'] ?? 0) === 1 ? 1 : 0;
+            $payment_breakdown = self::get_dashboard_order_payment_breakdown($order);
+            $summary['cash_revenue'] += floatval($payment_breakdown['cash'] ?? 0);
+            $summary['transfer_revenue'] += floatval($payment_breakdown['transfer'] ?? 0);
 
             $timestamp = strtotime((string) ($order['created_at'] ?? ''));
             if ($timestamp !== false) {
@@ -1982,6 +2054,8 @@ class TGS_POS_Ajax_Order
         }
 
         $summary['total_revenue'] = max(0, $summary['total_revenue'] - $summary['return_amount']);
+        $summary['cash_revenue'] = max(0, $summary['cash_revenue']);
+        $summary['transfer_revenue'] = max(0, $summary['transfer_revenue']);
 
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
         foreach ($hourly_breakdown as $bucket) {
@@ -2357,23 +2431,19 @@ class TGS_POS_Ajax_Order
 
             $pos = TGS_POS_Global_Products::product_to_pos($product);
             $product_key = !empty($pos['sku']) ? 'sku_' . md5((string) $pos['sku']) : 'product_' . intval($pos['id']);
-            $unit_price = floatval($pos['price'] ?? 0);
-            if ($unit_price <= 0 && !empty($item_meta)) {
-                $unit_price = floatval(
+            $line_price_after_discount = floatval($row['item_price_after_discount'] ?? 0);
+            if ($line_price_after_discount <= 0) {
+                $line_price_after_discount = floatval(
                     $item_meta['unit_price_after_tax']
                     ?? $item_meta['price_after_tax']
-                    ?? $item_meta['unit_price_effective']
-                    ?? $item_meta['unit_price_input_raw']
-                    ?? $item_meta['price']
                     ?? 0
                 );
             }
-            if ($unit_price <= 0) {
-                $unit_price = floatval($row['item_price_after_discount'] ?? $row['item_price_snapshot'] ?? 0);
+            if ($line_price_after_discount <= 0) {
+                $line_price_after_discount = floatval($row['item_price_snapshot'] ?? 0);
             }
-            if ($unit_price <= 0) {
-                $unit_price = floatval($row['item_price_snapshot'] ?? 0) + floatval($row['item_tax_amount'] ?? 0);
-            }
+            $line_tax_amount = max(0, floatval($row['item_tax_amount'] ?? 0));
+            $line_revenue = max(0, ($line_price_after_discount * $qty_sold) + $line_tax_amount);
 
             if (!isset($products[$product_key])) {
                 $ending_stock = TGS_POS_Global_Products::get_current_stock((int) $pos['id'], 'id', get_current_blog_id());
@@ -2392,7 +2462,7 @@ class TGS_POS_Ajax_Order
             }
 
             $products[$product_key]['qty_sold'] += $qty_sold;
-            $products[$product_key]['revenue'] += floatval($unit_price * $qty_sold);
+            $products[$product_key]['revenue'] += $line_revenue;
         }
 
         $products = array_values($products);
@@ -3032,6 +3102,7 @@ class TGS_POS_Ajax_Order
             'order_note' => $order_note,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
+            'payment_receipts' => $payment_receipts,
             'discount' => $discount,
             'points_used' => $points_used,
             'loyalty_points_earned' => $loyalty_points_earned,
@@ -3506,6 +3577,43 @@ class TGS_POS_Ajax_Order
         }
 
         return $method ?: 'cash';
+    }
+
+    private static function get_dashboard_order_payment_breakdown($order)
+    {
+        $breakdown = [
+            'cash' => 0,
+            'transfer' => 0,
+        ];
+
+        $payment_receipts = is_array($order['payment_receipts'] ?? null) ? $order['payment_receipts'] : [];
+        if (!empty($payment_receipts)) {
+            foreach ($payment_receipts as $receipt) {
+                $method = self::normalize_list_order_payment_method($receipt['method'] ?? '');
+                $amount = floatval($receipt['amount'] ?? 0);
+                if ($amount <= 0) {
+                    continue;
+                }
+
+                if ($method === 'cash') {
+                    $breakdown['cash'] += $amount;
+                } elseif ($method === 'transfer') {
+                    $breakdown['transfer'] += $amount;
+                }
+            }
+
+            return $breakdown;
+        }
+
+        $order_total = floatval($order['total'] ?? 0);
+        $method = self::normalize_list_order_payment_method($order['payment_method'] ?? 'cash');
+        if ($method === 'transfer') {
+            $breakdown['transfer'] = $order_total;
+        } elseif ($method === 'cash') {
+            $breakdown['cash'] = $order_total;
+        }
+
+        return $breakdown;
     }
 
     private static function matches_list_order_payment_filter($order, $filter)
@@ -4338,7 +4446,15 @@ class TGS_POS_Ajax_Order
      */
     public static function check_payment_status()
     {
-        check_ajax_referer('tmd_pos_nonce', 'nonce');
+        $nonce = sanitize_text_field(wp_unslash($_POST['nonce'] ?? ''));
+        $nonce_valid = wp_verify_nonce($nonce, 'tmd_pos_nonce');
+
+        // QR polling có thể chạy trên trang POS đang mở lâu hoặc qua HTML cache/service worker,
+        // khiến nonce FE bị cũ dù người dùng vẫn còn đăng nhập hợp lệ.
+        // Trong trường hợp đó vẫn cho phép poll/check trạng thái nếu user đang đăng nhập.
+        if (!$nonce_valid && !is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.'], 401);
+        }
 
         $wc_order_id = intval($_POST['wc_order_id'] ?? 0);
         $sale_ledger_id = intval($_POST['sale_ledger_id'] ?? 0);
@@ -4374,6 +4490,7 @@ class TGS_POS_Ajax_Order
             'auto_paid' => $is_paid,
             'manual_confirmed' => $force_commit && !$is_paid,
             'payment_synced' => false,
+            'nonce_valid' => (bool) $nonce_valid,
         ];
 
         if ($effective_paid) {

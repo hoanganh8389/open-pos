@@ -1,4 +1,4 @@
-(function () {
+﻿(function () {
   const page = document.getElementById("tgs-pos-dashboard-page");
   if (!page) {
     return;
@@ -9,7 +9,7 @@
   const state = {
     startDate: formatDateInput(today),
     endDate: formatDateInput(today),
-    productsTab: "sold",
+    productsTab: "all",
     isLoading: false,
     productFilters: {
       index: "",
@@ -17,6 +17,7 @@
       sku: "",
       beginning: "",
       sold: "",
+      revenue: "",
       ending: "",
     },
   };
@@ -28,7 +29,8 @@
     resetDateButton: document.getElementById("dashboard-reset-date"),
     loading: document.getElementById("dashboard-loading"),
     rangeLabel: document.getElementById("dashboard-range-label"),
-    totalRevenue: document.getElementById("dashboard-total-revenue"),
+    cashRevenue: document.getElementById("dashboard-cash-revenue"),
+    transferRevenue: document.getElementById("dashboard-transfer-revenue"),
     totalOrders: document.getElementById("dashboard-total-orders"),
     returnOrders: document.getElementById("dashboard-return-orders"),
     promoOrders: document.getElementById("dashboard-promo-orders"),
@@ -43,6 +45,12 @@
     allProducts: document.getElementById("dashboard-all-products"),
     columnFilters: Array.from(document.querySelectorAll(".dashboard-column-filter")),
     productsTabs: Array.from(document.querySelectorAll(".dashboard-products-tab")),
+  };
+
+  let dashboardProductsData = {
+    all: [],
+    sold: [],
+    gift: [],
   };
 
   bindEvents();
@@ -77,7 +85,7 @@
 
     elements.productsTabs.forEach((button) => {
       button.addEventListener("click", () => {
-        const tab = button.dataset.tab === "gift" ? "gift" : "sold";
+        const tab = normalizeProductsTab(button.dataset.tab);
         if (state.productsTab === tab) {
           return;
         }
@@ -120,7 +128,6 @@
     elements.hourlyModalClose.forEach((el) => {
       el.addEventListener("click", closeHourlyModal);
     });
-
   }
 
   async function loadDashboard() {
@@ -140,13 +147,10 @@
       formData.append("start_date", state.startDate);
       formData.append("end_date", state.endDate);
 
-      const response = await fetch(
-        config.ajaxUrl || "/wp-admin/admin-ajax.php",
-        {
-          method: "POST",
-          body: formData,
-        },
-      );
+      const response = await fetch(config.ajaxUrl || "/wp-admin/admin-ajax.php", {
+        method: "POST",
+        body: formData,
+      });
       const json = await response.json();
 
       if (!json.success) {
@@ -156,8 +160,7 @@
       renderDashboard(json.data || {});
     } catch (error) {
       renderDashboard({});
-      elements.rangeLabel.textContent =
-        error.message || "Không thể tải thống kê.";
+      elements.rangeLabel.textContent = error.message || "Không thể tải thống kê.";
     } finally {
       state.isLoading = false;
       elements.loading.classList.add("hidden");
@@ -167,22 +170,17 @@
 
   function renderDashboard(data) {
     const summary = data.summary || {};
-    const hourlyBreakdown = Array.isArray(data.hourly_breakdown)
-      ? data.hourly_breakdown
-      : [];
-    const topProducts = Array.isArray(data.top_products)
-      ? data.top_products
-      : [];
-    const giftProducts = Array.isArray(data.gift_products)
-      ? data.gift_products
-      : [];
+    const hourlyBreakdown = Array.isArray(data.hourly_breakdown) ? data.hourly_breakdown : [];
+    const soldProducts = Array.isArray(data.top_products) ? data.top_products : [];
+    const giftProducts = Array.isArray(data.gift_products) ? data.gift_products : [];
 
-    elements.rangeLabel.textContent =
-      data.range_label ||
-      buildFallbackRangeLabel(state.startDate, state.endDate);
-    elements.totalRevenue.textContent = formatCurrency(
-      summary.total_revenue || 0,
-    );
+    elements.rangeLabel.textContent = data.range_label || buildFallbackRangeLabel(state.startDate, state.endDate);
+    if (elements.cashRevenue) {
+      elements.cashRevenue.textContent = formatCurrency(summary.cash_revenue || 0);
+    }
+    if (elements.transferRevenue) {
+      elements.transferRevenue.textContent = formatCurrency(summary.transfer_revenue || 0);
+    }
     elements.totalOrders.textContent = formatNumber(summary.total_orders || 0);
     if (elements.returnOrders) {
       elements.returnOrders.textContent = formatNumber(summary.return_orders || 0);
@@ -190,28 +188,30 @@
     elements.promoOrders.textContent = formatNumber(summary.promo_orders || 0);
 
     renderHourly(hourlyBreakdown, data.peak_hour || null);
-    storeProductsForExport(topProducts, giftProducts);
+    storeProductsForExport(soldProducts, giftProducts);
     syncProductsTabs();
     renderProductsByActiveTab();
   }
 
   function renderProductsByActiveTab() {
-    const isGiftTab = state.productsTab === "gift";
-    const rawItems = isGiftTab ? dashboardProductsData.gift : dashboardProductsData.sold;
+    const rawItems = state.productsTab === "gift"
+      ? dashboardProductsData.gift
+      : state.productsTab === "sold"
+        ? dashboardProductsData.sold
+        : dashboardProductsData.all;
     const items = applyProductFilters(rawItems);
-    const emptyMessage = isGiftTab
+    const emptyMessage = state.productsTab === "gift"
       ? "Chưa có dữ liệu hàng tặng trong khoảng thời gian đã chọn."
-      : "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.";
+      : state.productsTab === "sold"
+        ? "Chưa có dữ liệu hàng bán trong khoảng thời gian đã chọn."
+        : "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.";
     renderTopProducts(items, emptyMessage);
   }
 
   function renderHourly(items, peakHour) {
     elements.hourlyChart.innerHTML = "";
 
-    if (
-      !items.length ||
-      items.every((item) => Number(item.orders || 0) === 0)
-    ) {
+    if (!items.length || items.every((item) => Number(item.orders || 0) === 0)) {
       elements.hourlyEmpty.classList.remove("hidden");
       if (elements.peakHour) {
         elements.peakHour.textContent = "Chưa có dữ liệu";
@@ -223,10 +223,7 @@
     }
 
     elements.hourlyEmpty.classList.add("hidden");
-    const maxOrders = Math.max(
-      ...items.map((item) => Number(item.orders || 0)),
-      1,
-    );
+    const maxOrders = Math.max(...items.map((item) => Number(item.orders || 0)), 1);
 
     items.forEach((item) => {
       const orders = Number(item.orders || 0);
@@ -245,63 +242,49 @@
       elements.hourlyChart.appendChild(bar);
     });
 
-    if (peakHour && Number(peakHour.orders || 0) > 0) {
-      const peakText = `${peakHour.hour_label} • ${formatNumber(
-        peakHour.orders,
-      )} đơn • ${formatCurrency(peakHour.revenue || 0)}`;
-      if (elements.peakHour) {
-        elements.peakHour.textContent = peakText;
-      }
-      if (elements.modalPeakHour) {
-        elements.modalPeakHour.textContent = peakText;
-      }
-    } else {
-      if (elements.peakHour) {
-        elements.peakHour.textContent = "Chưa có dữ liệu";
-      }
-      if (elements.modalPeakHour) {
-        elements.modalPeakHour.textContent = "Chưa có dữ liệu";
-      }
+    const peakText = peakHour && Number(peakHour.orders || 0) > 0
+      ? `${peakHour.hour_label} • ${formatNumber(peakHour.orders)} đơn • ${formatCurrency(peakHour.revenue || 0)}`
+      : "Chưa có dữ liệu";
+
+    if (elements.peakHour) {
+      elements.peakHour.textContent = peakText;
+    }
+    if (elements.modalPeakHour) {
+      elements.modalPeakHour.textContent = peakText;
     }
   }
 
   function renderTopProducts(items, emptyMessage) {
     if (!items.length) {
-      elements.allProducts.innerHTML =
-        `<tr><td colspan="6" class="px-3 py-8 text-center text-sm text-gray-400">${escapeHtml(emptyMessage || "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.")}</td></tr>`;
+      elements.allProducts.innerHTML = `<tr><td colspan="7" class="px-3 py-8 text-center text-sm text-gray-400">${escapeHtml(emptyMessage || "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.")}</td></tr>`;
       return;
     }
 
-    elements.allProducts.innerHTML = items
-      .map((item, index) => {
-        const sku = item.product_sku
-          ? escapeHtml(item.product_sku)
-          : '<span class="text-gray-300">-</span>';
-        const beginningInv = formatNumber(item.beginning_inventory || 0);
-        const endingInv = formatNumber(item.ending_inventory || 0);
-        const qtySold = formatNumber(item.qty_sold || 0);
-        return `
-          <tr class="border-b border-gray-100 last:border-b-0">
-            <td class="px-1 py-1 font-semibold text-gray-600">${index + 1}</td>
-            <td class="px-1 py-1">
-              <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
-            </td>
-            <td class="px-1 py-1 text-gray-500">${sku}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${beginningInv}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${qtySold}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${endingInv}</td>
-          </tr>
-        `;
-      })
-      .join("");
+    elements.allProducts.innerHTML = items.map((item, index) => {
+      const sku = item.product_sku ? escapeHtml(item.product_sku) : '<span class="text-gray-300">-</span>';
+      const beginningInv = formatNumber(item.beginning_inventory || 0);
+      const endingInv = formatNumber(item.ending_inventory || 0);
+      const qtySold = formatNumber(item.qty_sold || 0);
+      const revenue = formatCurrency(item.revenue || 0);
+      return `
+        <tr class="border-b border-gray-100 last:border-b-0">
+          <td class="px-1 py-1 font-semibold text-gray-600">${index + 1}</td>
+          <td class="px-1 py-1">
+            <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
+          </td>
+          <td class="px-1 py-1 text-gray-500">${sku}</td>
+          <td class="px-1 py-1 text-right font-semibold text-gray-700">${beginningInv}</td>
+          <td class="px-1 py-1 text-right font-semibold text-gray-700">${qtySold}</td>
+          <td class="px-1 py-1 text-right font-semibold text-gray-700">${escapeHtml(revenue)}</td>
+          <td class="px-1 py-1 text-right font-semibold text-gray-700">${endingInv}</td>
+        </tr>
+      `;
+    }).join("");
   }
 
   function syncProductsTabs() {
     elements.productsTabs.forEach((button) => {
-      button.classList.toggle(
-        "is-active",
-        button.dataset.tab === state.productsTab,
-      );
+      button.classList.toggle("is-active", button.dataset.tab === state.productsTab);
     });
   }
 
@@ -319,7 +302,6 @@
     if (startDate === endDate) {
       return `Đang hiển thị dữ liệu ngày ${formatDisplayDate(startDate)}.`;
     }
-
     return `Đang hiển thị dữ liệu từ ${formatDisplayDate(startDate)} đến ${formatDisplayDate(endDate)}.`;
   }
 
@@ -346,6 +328,7 @@
         sku: String(item?.product_sku || ""),
         beginning: formatNumber(item?.beginning_inventory || 0),
         sold: formatNumber(item?.qty_sold || 0),
+        revenue: formatCurrency(item?.revenue || 0),
         ending: formatNumber(item?.ending_inventory || 0),
       };
 
@@ -367,16 +350,14 @@
 
   function formatCompactCurrency(value) {
     const amount = Number(value || 0);
-    if (amount === 0) {
-      return "0đ";
-    }
+    if (amount === 0) return "0d";
     if (amount >= 1000000) {
       return `${(amount / 1000000).toFixed(amount >= 10000000 ? 0 : 1)}tr`;
     }
     if (amount >= 1000) {
       return `${Math.round(amount / 1000)}k`;
     }
-    return `${Math.round(amount)}đ`;
+    return `${Math.round(amount)}d`;
   }
 
   function formatNumber(value) {
@@ -392,18 +373,51 @@
       .replace(/'/g, "&#39;");
   }
 
-  // Store current products data for export
-  let dashboardProductsData = {
-    sold: [],
-    gift: [],
-  };
-
   function storeProductsForExport(soldItems, giftItems) {
+    const sold = Array.isArray(soldItems) ? soldItems : [];
+    const gift = Array.isArray(giftItems) ? giftItems : [];
     dashboardProductsData = {
-      sold: Array.isArray(soldItems) ? soldItems : [],
-      gift: Array.isArray(giftItems) ? giftItems : [],
+      all: mergeProductCollections(sold, gift),
+      sold,
+      gift,
     };
   }
 
+  function normalizeProductsTab(value) {
+    return value === "gift" || value === "sold" || value === "all" ? value : "all";
+  }
 
+  function mergeProductCollections(soldItems, giftItems) {
+    const merged = new Map();
+
+    const appendItem = (item) => {
+      const key = String(item?.product_id || item?.wp_product_id || item?.product_sku || item?.barcode_main || item?.product_name || "");
+      if (!merged.has(key)) {
+        merged.set(key, {
+          ...item,
+          qty_sold: Number(item?.qty_sold || 0),
+          revenue: Number(item?.revenue || 0),
+          beginning_inventory: Number(item?.beginning_inventory || 0),
+          ending_inventory: Number(item?.ending_inventory || 0),
+        });
+        return;
+      }
+
+      const current = merged.get(key);
+      current.qty_sold += Number(item?.qty_sold || 0);
+      current.revenue += Number(item?.revenue || 0);
+      current.beginning_inventory = Math.max(Number(current.beginning_inventory || 0), Number(item?.beginning_inventory || 0));
+      current.ending_inventory = Math.max(Number(current.ending_inventory || 0), Number(item?.ending_inventory || 0));
+    };
+
+    soldItems.forEach(appendItem);
+    giftItems.forEach(appendItem);
+
+    return Array.from(merged.values()).sort((left, right) => {
+      if (Number(left.qty_sold || 0) === Number(right.qty_sold || 0)) {
+        return String(left.product_name || "").localeCompare(String(right.product_name || ""), "vi");
+      }
+      return Number(right.qty_sold || 0) - Number(left.qty_sold || 0);
+    });
+  }
 })();

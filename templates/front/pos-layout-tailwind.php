@@ -233,6 +233,17 @@ if (
         z-index: 1201;
     }
 
+    .pos-session-expired-backdrop {
+        background: rgba(2, 6, 23, 0.7);
+        backdrop-filter: blur(4px);
+        -webkit-backdrop-filter: blur(4px);
+    }
+
+    .pos-session-expired-card {
+        border-radius: 32px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
     .pos-desktop-promo-float-enter,
     .pos-desktop-promo-float-leave {
         transition: opacity 280ms cubic-bezier(0.22, 1, 0.36, 1), transform 320ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
@@ -5822,11 +5833,11 @@ if (
     </div>
 
     <!-- Session Expired Modal -->
-    <div x-show="showSessionExpiredModal" class="fixed inset-0 pos-modal-layer--raised flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-slate-950/55 backdrop-blur-[2px]"></div>
-        <div class="relative w-full max-w-md overflow-hidden rounded-[28px] bg-white shadow-2xl ring-1 ring-slate-200/80">
-            <div class="bg-gradient-to-r from-amber-50 via-white to-red-50 px-6 pt-7 pb-5 text-center border-b border-slate-100">
-                <div class="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 shadow-sm">
+    <div x-show="showSessionExpiredModal" class="fixed inset-0 pos-modal-layer--raised flex items-center justify-center p-2 sm:p-3" x-cloak>
+        <div class="fixed inset-0 pos-session-expired-backdrop"></div>
+        <div class="relative w-full max-w-md overflow-hidden pos-session-expired-card bg-white shadow-2xl ring-1 ring-slate-300/70">
+            <div class="bg-gradient-to-r from-amber-50 via-white to-red-50 px-4 pt-5 pb-4 text-center border-b border-slate-100 sm:px-5 sm:pt-6 sm:pb-4">
+                <div class="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-amber-100 shadow-sm">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-amber-600" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -5834,11 +5845,11 @@ if (
                     </svg>
                 </div>
                 <h3 class="text-xl font-bold tracking-tight text-slate-900" x-text="sessionExpiredTitle">Phiên đăng nhập đã hết hạn</h3>
-                <p class="mt-3 text-sm leading-6 text-slate-500" x-text="sessionExpiredMessage">
+                <p class="mt-2 text-sm leading-6 text-slate-500" x-text="sessionExpiredMessage">
                     Phiên đăng nhập POS đã hết hạn. Vui lòng đăng nhập lại để tiếp tục bán hàng.
                 </p>
             </div>
-            <div class="px-6 py-5">
+            <div class="px-4 py-4 sm:px-5 sm:py-4">
                 <button x-on:click="redirectToLogin()"
                     class="flex h-12 w-full items-center justify-center rounded-2xl bg-cyan-500 px-4 text-sm font-semibold text-white transition hover:bg-cyan-600 focus:outline-none focus:ring-2 focus:ring-cyan-300">
                     Đăng nhập lại

@@ -21,8 +21,56 @@ function installPosAdminAjaxSessionGuard() {
 
   const getConfig = () => window.posTailwindConfig || window.posCommonConfig || {};
 
+  const getPosAction = (input, init) => {
+    const body = init?.body;
+    if (!body) {
+      return "";
+    }
+
+    try {
+      if (typeof FormData !== "undefined" && body instanceof FormData) {
+        return String(body.get("action") || "");
+      }
+
+      if (typeof URLSearchParams !== "undefined" && body instanceof URLSearchParams) {
+        return String(body.get("action") || "");
+      }
+
+      if (typeof body === "string") {
+        const params = new URLSearchParams(body);
+        return String(params.get("action") || "");
+      }
+    } catch (error) {
+      return "";
+    }
+
+    return "";
+  };
+
   const getLoginUrl = () =>
     getConfig().loginUrl || getConfig().dashboardUrl || "/wp-login.php";
+
+  const updatePosNonces = (payload) => {
+    if (!payload || typeof payload !== "object") {
+      return;
+    }
+
+    if (!window.posTailwindConfig) {
+      window.posTailwindConfig = {};
+    }
+
+    if (payload.nonce) {
+      window.posTailwindConfig.nonce = payload.nonce;
+    }
+
+    if (payload.tgs_nonce) {
+      window.posTailwindConfig.tgsNonce = payload.tgs_nonce;
+    }
+
+    if (payload.login_url) {
+      window.posTailwindConfig.loginUrl = payload.login_url;
+    }
+  };
 
   const getPosAppData = () => {
     const alpineRoot = document.querySelector("[x-data]");
@@ -89,7 +137,19 @@ function installPosAdminAjaxSessionGuard() {
 
   const isAdminAjaxRequest = (input) => extractUrl(input).includes("admin-ajax.php");
 
-  const isExpiredAdminAjaxResponse = (response, text) => {
+  const parseJsonSafely = (text) => {
+    if (typeof text !== "string" || text.trim() === "") {
+      return null;
+    }
+
+    try {
+      return JSON.parse(text);
+    } catch (error) {
+      return null;
+    }
+  };
+
+  const isExpiredAdminAjaxResponse = (response, text, input, init) => {
     if (!response) {
       return false;
     }
@@ -99,12 +159,31 @@ function installPosAdminAjaxSessionGuard() {
       return true;
     }
 
-    if (response.status === 401 || response.status === 403) {
+    if (response.status === 401) {
       return true;
     }
 
     const normalizedText = typeof text === "string" ? text.trim() : "";
-    if (normalizedText === "0" || normalizedText === "-1") {
+    const jsonPayload = parseJsonSafely(normalizedText);
+    const jsonMessage = String(
+      jsonPayload?.data?.message || jsonPayload?.message || "",
+    ).toLowerCase();
+
+    if (
+      jsonMessage.includes("đăng nhập") ||
+      jsonMessage.includes("login") ||
+      jsonMessage.includes("logged in") ||
+      jsonMessage.includes("session expired")
+    ) {
+      return true;
+    }
+
+    const action = getPosAction(input, init);
+    if (
+      normalizedText === "0" &&
+      typeof action === "string" &&
+      action.indexOf("tgs_pos_") === 0
+    ) {
       return true;
     }
 
@@ -121,6 +200,80 @@ function installPosAdminAjaxSessionGuard() {
     return false;
   };
 
+  const checkPosSession = async (options = {}) => {
+    if (window.__tgsPosExpiredSessionNotified) {
+      return { active: false, reason: "expired" };
+    }
+
+    if (window.__tgsPosSessionCheckPromise) {
+      return window.__tgsPosSessionCheckPromise;
+    }
+
+    const requestPromise = (async () => {
+      try {
+        const formData = new FormData();
+        formData.append("action", "tgs_pos_check_session");
+
+        const response = await originalFetch(
+          getConfig().ajaxUrl || "/wp-admin/admin-ajax.php",
+          {
+            method: "POST",
+            body: formData,
+            credentials: "same-origin",
+            cache: "no-store",
+          },
+        );
+
+        const rawText = await response.text();
+        const payload = parseJsonSafely(rawText);
+
+        if (!response.ok || !payload?.success) {
+          if (response.status === 401) {
+            showExpiredSessionNotice();
+            return { active: false, reason: "expired" };
+          }
+
+          return { active: false, reason: "unknown" };
+        }
+
+        updatePosNonces(payload.data || {});
+        return { active: true, data: payload.data || {} };
+      } catch (error) {
+        if (!options.silent) {
+          console.error("POS session check failed:", error);
+        }
+        return { active: false, reason: "network" };
+      } finally {
+        window.__tgsPosSessionCheckPromise = null;
+      }
+    })();
+
+    window.__tgsPosSessionCheckPromise = requestPromise;
+    return requestPromise;
+  };
+
+  const installPosSessionMonitor = () => {
+    if (window.__tgsPosSessionMonitorInstalled) {
+      return;
+    }
+
+    window.__tgsPosSessionMonitorInstalled = true;
+
+    const runSilentSessionCheck = () => {
+      checkPosSession({ silent: true });
+    };
+
+    window.addEventListener("focus", runSilentSessionCheck);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") {
+        runSilentSessionCheck();
+      }
+    });
+
+    window.setInterval(runSilentSessionCheck, 60000);
+    window.setTimeout(runSilentSessionCheck, 5000);
+  };
+
   window.fetch = async function posAdminAjaxSessionGuard(input, init) {
     const response = await originalFetch(input, init);
 
@@ -130,7 +283,12 @@ function installPosAdminAjaxSessionGuard() {
 
     try {
       const responseText = await response.clone().text();
-      if (isExpiredAdminAjaxResponse(response, responseText)) {
+      const responseJson = parseJsonSafely(responseText);
+      if (responseJson?.success && responseJson?.data) {
+        updatePosNonces(responseJson.data);
+      }
+
+      if (isExpiredAdminAjaxResponse(response, responseText, input, init)) {
         showExpiredSessionNotice();
         throw new Error("POS session expired");
       }
@@ -144,6 +302,8 @@ function installPosAdminAjaxSessionGuard() {
   };
 
   window.__tgsPosAdminAjaxGuardInstalled = true;
+  window.tgsPosCheckSession = checkPosSession;
+  installPosSessionMonitor();
 }
 
 installPosAdminAjaxSessionGuard();

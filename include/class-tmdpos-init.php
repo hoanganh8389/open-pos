@@ -46,6 +46,13 @@ if (!class_exists('Tmdpos_Init')) {
             // add pos user role
             add_action('admin_init', array($this, 'add_pos_user_roles'));
 
+            // Kéo dài thời gian đăng nhập cho user sử dụng POS để hạn chế bị out giữa ca làm việc
+            add_filter('auth_cookie_expiration', array($this, 'tgs_pos_auth_cookie_expiration'), 10, 3);
+
+            // Endpoint kiểm tra phiên đăng nhập chủ động cho frontend POS
+            add_action('wp_ajax_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
+            add_action('wp_ajax_nopriv_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
+
             // add pos menu
             add_action('admin_init', array($this, 'tmdpos_add_pos_screen'));
 
@@ -411,6 +418,50 @@ if (!class_exists('Tmdpos_Init')) {
                     'publish_post' => true
                 )
             );
+        }
+
+        public function tgs_pos_auth_cookie_expiration($length, $user_id, $remember)
+        {
+            $user_id = intval($user_id);
+            if ($user_id <= 0) {
+                return $length;
+            }
+
+            $user = get_user_by('id', $user_id);
+            if (!$user || !($user instanceof WP_User)) {
+                return $length;
+            }
+
+            $roles = is_array($user->roles) ? $user->roles : [];
+            $is_pos_user = in_array('tmd_pos_user', $roles, true)
+                || user_can($user, 'edit_posts')
+                || user_can($user, 'manage_options');
+
+            if (!$is_pos_user) {
+                return $length;
+            }
+
+            $minimum_pos_session = 14 * DAY_IN_SECONDS;
+            return max((int) $length, $minimum_pos_session);
+        }
+
+        public function tgs_pos_check_session()
+        {
+            if (!is_user_logged_in()) {
+                wp_send_json_error([
+                    'message' => 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+                    'login_url' => wp_login_url(home_url('pos')),
+                ], 401);
+            }
+
+            wp_send_json_success([
+                'message' => 'Phiên đăng nhập còn hiệu lực.',
+                'user_id' => get_current_user_id(),
+                'nonce' => wp_create_nonce('tmd_pos_nonce'),
+                'tgs_nonce' => wp_create_nonce('tgs_pos_nonce'),
+                'login_url' => wp_login_url(home_url('pos')),
+                'server_time' => time(),
+            ]);
         }
 
         /*tmd pos screen*/

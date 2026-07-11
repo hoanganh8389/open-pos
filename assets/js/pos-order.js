@@ -89,6 +89,9 @@ window.posOrderMethods = {
     this.saveOrderToServer()
       .then((result) => {
         this.isSavingOrder = false;
+        if (!result?.success && (result?.sessionExpired || this.showSessionExpiredModal)) {
+          return;
+        }
         if (!result?.success) {
           this.showToast("error", result?.message || "Lưu đơn thất bại");
           return;
@@ -194,6 +197,9 @@ window.posOrderMethods = {
       })
       .catch(() => {
         this.isSavingOrder = false;
+        if (this.showSessionExpiredModal) {
+          return;
+        }
         this.showToast("error", "Không thể lưu đơn hàng");
       });
   },
@@ -346,6 +352,7 @@ window.posOrderMethods = {
           type: p.type,
           code: p.code || "",
           priority: p.priority || 0,
+          allow_with_other_policies: p.allow_with_other_policies ? 1 : 0,
           discount_amount: p.calculated_result?.discount_amount || 0,
           points_earned: p.calculated_result?.points_earned || 0,
           appliedViaCoupon: p.appliedViaCoupon || false,

@@ -34,11 +34,16 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     ]);
     ?>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-5">
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 mb-5">
         <div class="dashboard-card">
-            <span class="dashboard-card__label">Doanh thu</span>
-            <strong id="dashboard-total-revenue" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Tổng doanh thu trong khoảng chọn</span>
+            <span class="dashboard-card__label">Tiền mặt</span>
+            <strong id="dashboard-cash-revenue" class="dashboard-card__value">0d</strong>
+            <span class="dashboard-card__hint">Doanh thu thanh toán bằng tiền mặt</span>
+        </div>
+        <div class="dashboard-card">
+            <span class="dashboard-card__label">Chuyển khoản</span>
+            <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0d</strong>
+            <span class="dashboard-card__hint">Doanh thu thanh toán qua chuyển khoản</span>
         </div>
         <div class="dashboard-card">
             <span class="dashboard-card__label">Số đơn</span>
@@ -57,7 +62,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         </div>
     </div>
 
-    <!-- All Sold Products Section -->
     <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
         <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
             <div>
@@ -76,19 +80,20 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 ['label' => 'Sản phẩm', 'key' => 'name', 'placeholder' => 'Lọc sản phẩm'],
                 ['label' => 'SKU', 'key' => 'sku', 'placeholder' => 'Lọc SKU'],
                 ['label' => 'Tồn đầu', 'key' => 'beginning', 'placeholder' => 'Lọc tồn đầu', 'th_class' => 'pos-table-th-right'],
-                ['label' => 'SL bán', 'key' => 'sold', 'placeholder' => 'Lọc SL bán', 'th_class' => 'pos-table-th-right'],
+                ['label' => 'Số lượng', 'key' => 'sold', 'placeholder' => 'Lọc số lượng', 'th_class' => 'pos-table-th-right'],
+                ['label' => 'Doanh thu', 'key' => 'revenue', 'placeholder' => 'Lọc doanh thu', 'th_class' => 'pos-table-th-right'],
                 ['label' => 'Tồn cuối', 'key' => 'ending', 'placeholder' => 'Lọc tồn cuối', 'th_class' => 'pos-table-th-right'],
             ],
             'tbody_id' => 'dashboard-all-products',
             'render_empty_row' => false,
             'before_table_html' => '<div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">'
-                . '<button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab is-active">Hàng bán</button>'
+                . '<button type="button" id="dashboard-products-tab-all" data-tab="all" class="dashboard-products-tab is-active">Tất cả</button>'
+                . '<button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab">Hàng bán</button>'
                 . '<button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>'
                 . '</div>',
         ]);
         ?>
     </section>
-
 </div>
 
 <button id="dashboard-open-hourly-modal-fixed" type="button" class="dashboard-hourly-floating-btn">
@@ -257,7 +262,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             min-width: 48rem;
         }
     }
-
 </style>
 
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
