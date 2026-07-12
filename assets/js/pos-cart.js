@@ -34,12 +34,22 @@ window.posCartMethods = {
       .map((cfg) => ({
         unit: String(cfg?.unit || "").trim(),
         ratio: Number(cfg?.ratio || 0),
+        unit_price:
+          cfg?.unit_price === null || cfg?.unit_price === undefined || cfg?.unit_price === ""
+            ? null
+            : Number(cfg.unit_price),
       }))
-      .filter((cfg) => cfg.unit && Number.isFinite(cfg.ratio) && cfg.ratio > 0)
+      .filter(
+        (cfg) =>
+          cfg.unit &&
+          Number.isFinite(cfg.ratio) &&
+          cfg.ratio > 0 &&
+          (cfg.unit_price === null || Number.isFinite(cfg.unit_price)),
+      )
       .sort((a, b) => a.ratio - b.ratio);
 
     if (!normalized.some((cfg) => cfg.ratio === 1)) {
-      normalized.unshift({ unit: safeBaseUnit, ratio: 1 });
+      normalized.unshift({ unit: safeBaseUnit, ratio: 1, unit_price: null });
     }
 
     const deduped = [];
@@ -53,6 +63,69 @@ window.posCartMethods = {
     });
 
     return deduped;
+  },
+
+  getSaleUnitConfig(configs = [], unitName = "", ratio = null) {
+    const normalizedUnit = String(unitName || "").trim().toLowerCase();
+    const normalizedRatio = ratio === null || ratio === undefined ? null : Number(ratio || 0);
+    return (Array.isArray(configs) ? configs : []).find((cfg) => {
+      if (!cfg || typeof cfg !== "object") {
+        return false;
+      }
+
+      const sameUnit =
+        normalizedUnit !== "" &&
+        String(cfg.unit || "").trim().toLowerCase() === normalizedUnit;
+      const sameRatio =
+        normalizedRatio !== null &&
+        Number.isFinite(normalizedRatio) &&
+        normalizedRatio > 0 &&
+        Number(cfg.ratio || 0) === normalizedRatio;
+
+      return sameUnit || sameRatio;
+    }) || null;
+  },
+
+  _roundUnitBasePrice(value) {
+    const numeric = Number(value || 0);
+    if (!Number.isFinite(numeric)) {
+      return 0;
+    }
+
+    return Math.round(numeric * 10000) / 10000;
+  },
+
+  applySaleUnitPricing(item, unitConfig = null) {
+    if (!item || typeof item !== "object") {
+      return item;
+    }
+
+    const configs = Array.isArray(item.saleUnitConfigs) ? item.saleUnitConfigs : [];
+    const matchedConfig =
+      unitConfig ||
+      this.getSaleUnitConfig(
+        configs,
+        item.selectedSaleUnit || item.baseSaleUnit || item.unit || "",
+        item.selectedSaleUnitRatio || 1,
+      );
+
+    const ratio = Number(matchedConfig?.ratio || item.selectedSaleUnitRatio || 1) || 1;
+    const directUnitPrice = Number(matchedConfig?.unit_price);
+    if (!(ratio > 0) || !Number.isFinite(directUnitPrice) || !(directUnitPrice > 0)) {
+      return item;
+    }
+
+    const taxPct = Number(item.tax || 0) || 0;
+    const divisor = 1 + taxPct / 100;
+    const basePriceWithTax = this._roundUnitBasePrice(directUnitPrice / ratio);
+    const unitPriceBeforeTax = taxPct > 0 ? (directUnitPrice / divisor) : directUnitPrice;
+    const basePriceBeforeTax = this._roundUnitBasePrice(unitPriceBeforeTax / ratio);
+
+    item.price = basePriceWithTax;
+    item.db_price_after_tax = basePriceWithTax;
+    item.priceBeforeTax = basePriceBeforeTax;
+    item.regularPrice = basePriceWithTax;
+    return item;
   },
 
   async fetchSaleUnitConfigsBySkus(skus = []) {
@@ -123,6 +196,7 @@ window.posCartMethods = {
       product.selectedSaleUnit || preferredCfg?.unit || product.baseSaleUnit;
     product.selectedSaleUnitRatio =
       Number(product.selectedSaleUnitRatio || preferredCfg?.ratio || 1) || 1;
+    this.applySaleUnitPricing(product, preferredCfg);
 
     return product;
   },
@@ -226,17 +300,38 @@ window.posCartMethods = {
 
     rawItem.selectedSaleUnit = matched.unit;
     rawItem.selectedSaleUnitRatio = newRatio;
+    this.applySaleUnitPricing(rawItem, matched);
 
     const targetSaleQty = Math.max(1, Math.round(currentBaseQty / newRatio));
     await this.setQtyByUnit(rawItem, targetSaleQty);
   },
 
   getDisplayPriceByUnit(item) {
+    const matchedConfig = this.getSaleUnitConfig(
+      item?.saleUnitConfigs || [],
+      item?.selectedSaleUnit || item?.baseSaleUnit || item?.unit || "",
+      item?.selectedSaleUnitRatio || 1,
+    );
+    const configuredPrice = Number(matchedConfig?.unit_price);
+    if (Number.isFinite(configuredPrice) && configuredPrice > 0) {
+      return Math.round(configuredPrice);
+    }
+
     const basePrice = Number(item?.price || 0);
     return Math.round(basePrice * this.getSelectedSaleUnitRatio(item));
   },
 
   getDisplayDbPriceByUnit(item) {
+    const matchedConfig = this.getSaleUnitConfig(
+      item?.saleUnitConfigs || [],
+      item?.selectedSaleUnit || item?.baseSaleUnit || item?.unit || "",
+      item?.selectedSaleUnitRatio || 1,
+    );
+    const configuredPrice = Number(matchedConfig?.unit_price);
+    if (Number.isFinite(configuredPrice) && configuredPrice > 0) {
+      return Math.round(configuredPrice);
+    }
+
     const dbBasePrice = Number(item?.db_price_after_tax || 0);
     return Math.round(dbBasePrice * this.getSelectedSaleUnitRatio(item));
   },

@@ -813,7 +813,7 @@ if (
                                                 <template x-for="row in getPromotionSelectionRows()"
                                                     :key="'promo_row_' + row.rowKey">
                                                     <tr class="border-b border-slate-100 last:border-b-0"
-                                                        :class="row.disabled ? 'opacity-55 bg-slate-200' : ''">
+                                                        :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                                         <td class="px-2 py-1 text-center">
                                                             <input type="checkbox" :checked="row.selected"
                                                                 :disabled="row.disabled"
@@ -2010,7 +2010,7 @@ if (
                                             <template x-for="row in getPromotionSelectionRows()"
                                                 :key="'mobile_promo_row_' + row.rowKey">
                                                 <tr class="border-b border-slate-100 last:border-b-0"
-                                                    :class="row.disabled ? 'opacity-55 bg-slate-200' : ''">
+                                                    :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                                     <td class="px-2 py-1 text-center"><input type="checkbox"
                                                             :checked="row.selected" :disabled="row.disabled"
                                                             @change="togglePromotionSelectionRow(row.rowKey)"
@@ -3075,7 +3075,7 @@ if (
                                     <template x-for="row in getPromotionSelectionRows()"
                                         :key="'keyword_promo_row_' + row.rowKey">
                                         <tr class="border-b border-slate-100 last:border-b-0"
-                                            :class="row.disabled ? 'opacity-55 bg-slate-200' : ''">
+                                            :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                             <td class="px-2 py-1 text-center"><input type="checkbox"
                                                     :checked="row.selected" :disabled="row.disabled"
                                                     @change="togglePromotionSelectionRow(row.rowKey)"
