@@ -1353,17 +1353,23 @@ if (
                                                     <div x-show="!item.isTracking && !htSoftImportMode && item.saleUnitConfigs && item.saleUnitConfigs.length > 1"
                                                         class="mb-2 flex items-center gap-2">
                                                         <span class="text-[11px] text-gray-500">Đơn vị:</span>
-                                                        <select
-                                                            class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white"
-                                                            :value="item.selectedSaleUnit"
-                                                            @change="changeSaleUnit(item, $event.target.value)">
-                                                            <template x-for="cfg in item.saleUnitConfigs"
-                                                                :key="cfg.unit + '_' + cfg.ratio">
-                                                                <option :value="cfg.unit"
-                                                                    x-text="cfg.unit + (Number(cfg.ratio) > 1 ? (' (x' + Number(cfg.ratio) + ')') : '')">
-                                                                </option>
-                                                            </template>
-                                                        </select>
+                                                        <template x-if="item.promotionGiftShadow">
+                                                            <span class="text-xs font-medium text-gray-700"
+                                                                x-text="getSelectedSaleUnit(item)"></span>
+                                                        </template>
+                                                        <template x-if="!item.promotionGiftShadow">
+                                                            <select
+                                                                class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white"
+                                                                :value="item.selectedSaleUnit"
+                                                                @change="changeSaleUnit(item, $event.target.value)">
+                                                                <template x-for="cfg in item.saleUnitConfigs"
+                                                                    :key="cfg.unit + '_' + cfg.ratio">
+                                                                    <option :value="cfg.unit"
+                                                                        x-text="cfg.unit + (Number(cfg.ratio) > 1 ? (' (x' + Number(cfg.ratio) + ')') : '')">
+                                                                    </option>
+                                                                </template>
+                                                            </select>
+                                                        </template>
                                                     </div>
                                                     <div class="flex align-center items-center gap-2 mb-0">
                                                         <p class="text-xs mb-0"
@@ -2774,17 +2780,23 @@ if (
                                             <div x-show="!item.isTracking && !htSoftImportMode && item.saleUnitConfigs && item.saleUnitConfigs.length > 1"
                                                 class="mt-1 flex items-center gap-2">
                                                 <span class="text-[11px] text-gray-500">Đơn vị:</span>
-                                                <select
-                                                    class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white"
-                                                    :value="item.selectedSaleUnit"
-                                                    @change="changeSaleUnit(item, $event.target.value)">
-                                                    <template x-for="cfg in item.saleUnitConfigs"
-                                                        :key="cfg.unit + '_' + cfg.ratio">
-                                                        <option :value="cfg.unit"
-                                                            x-text="cfg.unit + (Number(cfg.ratio) > 1 ? (' (x' + Number(cfg.ratio) + ')') : '')">
-                                                        </option>
-                                                    </template>
-                                                </select>
+                                                <template x-if="item.promotionGiftShadow">
+                                                    <span class="text-xs font-medium text-gray-700"
+                                                        x-text="getSelectedSaleUnit(item)"></span>
+                                                </template>
+                                                <template x-if="!item.promotionGiftShadow">
+                                                    <select
+                                                        class="text-xs border border-gray-300 rounded px-1.5 py-0.5 bg-white"
+                                                        :value="item.selectedSaleUnit"
+                                                        @change="changeSaleUnit(item, $event.target.value)">
+                                                        <template x-for="cfg in item.saleUnitConfigs"
+                                                            :key="cfg.unit + '_' + cfg.ratio">
+                                                            <option :value="cfg.unit"
+                                                                x-text="cfg.unit + (Number(cfg.ratio) > 1 ? (' (x' + Number(cfg.ratio) + ')') : '')">
+                                                            </option>
+                                                        </template>
+                                                    </select>
+                                                </template>
                                             </div>
                                             <div class="mt-1 flex items-center justify-between gap-2">
                                                 <div class="flex min-w-0 flex-wrap items-center gap-1.5">

@@ -1319,7 +1319,11 @@ window.posCartMethods = {
     // Nâng cao mode: luôn tạo dòng mới, không gộp vào item cũ
     const existingIndex = this.htSoftImportMode
       ? -1
-      : tab.cart.findIndex((item) => item.productId === product.id);
+      : tab.cart.findIndex(
+          (item) =>
+            !this.isPromotionGiftCartItem(item) &&
+            item.productId === product.id,
+        );
 
     if (lotBarcode && this.isLotUsedInOtherTabs(lotBarcode, tab.id)) {
       this.showToast("warning", "Mã này đang ở hóa đơn khác, không thể thêm.");
