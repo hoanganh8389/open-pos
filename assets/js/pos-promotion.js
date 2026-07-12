@@ -277,6 +277,10 @@ window.posPromotionMethods = {
 
     const detailLookup = result.discount_line_details || {};
     const details = Array.isArray(detailLookup[sku]) ? detailLookup[sku] : [];
+    const fixedPriceDetail = details.find((detail) => detail?.kind === "fixed_price");
+    if (fixedPriceDetail && Number(fixedPriceDetail.fixed_price || 0) > 0) {
+      return Math.max(0, parseFloat(fixedPriceDetail.fixed_price || 0) || 0);
+    }
     const fixedBundle = details.find((detail) => detail?.kind === "fixed_bundle");
     if (fixedBundle && Number(fixedBundle.fixed_discount_amount || 0) > 0) {
       return Math.max(0, retailPrice - (parseFloat(fixedBundle.fixed_discount_amount || 0) || 0));
@@ -583,6 +587,12 @@ window.posPromotionMethods = {
           });
         });
       };
+
+      if (promo.type === "fixed_price" && Array.isArray(result.matched_skus)) {
+        pushDiscountRowsForSkus(result.matched_skus, (sku, retailPrice, index) =>
+          this._getPromotionSelectionPromoPrice(result, sku, retailPrice, index),
+        );
+      }
 
       if (promo.type === "percent_discount" && Array.isArray(result.matched_skus)) {
         pushDiscountRowsForSkus(result.matched_skus, (sku, retailPrice, index) =>
@@ -1160,6 +1170,9 @@ window.posPromotionMethods = {
       next[rowKey] = 1;
     }
     this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(next);
+    this.syncAppliedPromotionsFromSelections();
+    this.promotionPickerOpen = this.promotionSelectionRows.length > 0;
+    this.togglePromotionDetails(true);
   },
 
   confirmPromotionSelections() {

@@ -842,14 +842,6 @@ if (
                                             </tbody>
                                         </table>
                                     </div>
-                                    <div class="mt-2 flex items-center justify-end gap-2">
-                                        <button type="button" @click="cancelPromotionSelections()"
-                                            class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy
-                                            bỏ</button>
-                                        <button type="button" @click="confirmPromotionSelections()"
-                                            class="rounded border border-cyan-500 bg-cyan-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-600">Đồng
-                                            ý</button>
-                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2045,14 +2037,6 @@ if (
                                         </tbody>
                                     </table>
                                 </div>
-                                <div class="mt-2 flex items-center justify-end gap-2">
-                                    <button type="button" @click="cancelPromotionSelections()"
-                                        class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy
-                                        bỏ</button>
-                                    <button type="button" @click="confirmPromotionSelections()"
-                                        class="rounded border border-cyan-500 bg-cyan-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-600">Đồng
-                                        ý</button>
-                                </div>
                             </div>
                         </div>
                     </div>
@@ -3115,14 +3099,6 @@ if (
                                     </template>
                                 </tbody>
                             </table>
-                        </div>
-                        <div class="mt-2 flex items-center justify-end gap-2">
-                            <button type="button" @click="cancelPromotionSelections()"
-                                class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy
-                                bỏ</button>
-                            <button type="button" @click="confirmPromotionSelections()"
-                                class="rounded border border-cyan-500 bg-cyan-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-600">Đồng
-                                ý</button>
                         </div>
                     </div>
                 </div>
