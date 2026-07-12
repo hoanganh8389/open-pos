@@ -70,6 +70,12 @@ if (file_exists($sync_integration_file)) {
     require_once $sync_integration_file;
 }
 
+// Load POS permission helper
+$permission_helper_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-permission.php';
+if (file_exists($permission_helper_file)) {
+    require_once $permission_helper_file;
+}
+
 // Load Activity Logger (JSONL logging system)
 $activity_logger_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-logger.php';
 if (file_exists($activity_logger_file)) {

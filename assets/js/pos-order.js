@@ -104,7 +104,7 @@ window.posOrderMethods = {
 
         // Snapshot trước khi clear (vẫn cần để in receipt sau này)
         this.lastOrderCart = JSON.parse(
-          JSON.stringify(this.getCurrentTab().cart),
+          JSON.stringify(this.getBackendCartItems(this.getCurrentTab().cart)),
         );
         this.lastOrderCustomer = this.hasIdentifiedCustomer()
           ? { ...this.selectedCustomer }
@@ -216,26 +216,18 @@ window.posOrderMethods = {
       effectiveGiftProducts,
     );
 
+    const saleCartItems = this.getBackendCartItems(tab.cart);
+    const displaySaleItems = this.getDisplayCartItems(saleCartItems).filter(
+      (item) => !this.isPromotionGiftCartItem(item),
+    );
     const products = [];
-    for (const item of tab.cart) {
+    for (const item of displaySaleItems) {
       const tgs_product_id = item.tgsProductId || item.productId;
       const isHtSoft = item.htsoft_discount != null;
 
       // HTSoft items: không gộp (mỗi dòng có CK% riêng)
       // Normal items: gộp các dòng cùng product_id
-      const existing = isHtSoft
-        ? null
-        : products.find((p) => p.product_id === tgs_product_id && !p._is_htsoft);
-
-      if (existing) {
-        existing.quantity += item.qty;
-        if (item.lotBarcodes && item.lotBarcodes.length > 0) {
-          existing.lot_barcodes = existing.lot_barcodes.concat(
-            item.lotBarcodes,
-          );
-          existing.lot_barcodes = [...new Set(existing.lot_barcodes)];
-        }
-      } else if (isHtSoft) {
+      if (isHtSoft) {
         // HTSoft item: tính sẵn các giá trị trước thuế để TGS API lưu đúng
         const priceWithTax = parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
@@ -270,10 +262,22 @@ window.posOrderMethods = {
         });
       } else {
         const qty = parseFloat(item.qty || 0);
+        const saleQty = Math.max(0, Number(this.getDisplayQtyByUnit(item) || 0));
+        const saleUnitRatio = Math.max(
+          1,
+          Number(this.getSelectedSaleUnitRatio(item) || 1),
+        );
+        const saleUnitName =
+          item.selectedSaleUnit || item.baseSaleUnit || item.unit || "";
         const priceWithTax = parseFloat(item.price || 0);
         const taxPct = parseFloat(item.tax || 0);
         const divisor = 1 + taxPct / 100;
         const lineTotalWithTax = Math.round(priceWithTax * qty);
+        const lineDiscountWithTax = Math.max(
+          0,
+          Math.round(this.getCartItemPromotionDiscount(item) || 0),
+        );
+        const finalLineTotalWithTax = Math.max(0, lineTotalWithTax - lineDiscountWithTax);
 
         // Prefer DB pre-tax unit price if present to keep totals stable for multi-qty orders.
         let priceBeforeTax = parseFloat(item.priceBeforeTax || item.price_before_tax || 0);
@@ -281,12 +285,36 @@ window.posOrderMethods = {
           priceBeforeTax = taxPct > 0 ? Math.round(priceWithTax / divisor) : priceWithTax;
         }
 
-        let subtotalNoVat = Math.round(priceBeforeTax * qty);
-        let taxAmount = Math.max(0, lineTotalWithTax - subtotalNoVat);
+        const subtotalNoVatBeforeDiscount = Math.round(priceBeforeTax * qty);
+        let subtotalNoVat = taxPct > 0
+          ? Math.max(0, Math.round(finalLineTotalWithTax / divisor))
+          : finalLineTotalWithTax;
+        subtotalNoVat = Math.min(subtotalNoVatBeforeDiscount, subtotalNoVat);
+        let taxAmount = Math.max(0, finalLineTotalWithTax - subtotalNoVat);
         if (taxPct <= 0) {
-          subtotalNoVat = lineTotalWithTax;
+          subtotalNoVat = finalLineTotalWithTax;
           taxAmount = 0;
         }
+
+        const discountAmountBeforeTax = Math.max(
+          0,
+          subtotalNoVatBeforeDiscount - subtotalNoVat,
+        );
+        const unitDiscountBeforeTax = qty > 0 ? discountAmountBeforeTax / qty : 0;
+        const unitPriceAfterDiscount = qty > 0 ? subtotalNoVat / qty : priceBeforeTax;
+        const taxAmountBeforeDiscount = Math.max(
+          0,
+          lineTotalWithTax - subtotalNoVatBeforeDiscount,
+        );
+        const promotionDiscountMeta =
+          typeof this.getCartItemPromotionMeta === "function"
+            ? this.getCartItemPromotionMeta(item)
+            : null;
+        const hasFixedBundleDiscount =
+          Array.isArray(promotionDiscountMeta?.details) &&
+          promotionDiscountMeta.details.some(
+            (detail) => String(detail?.kind || "") === "fixed_bundle",
+          );
 
         products.push({
           product_id: tgs_product_id,
@@ -296,8 +324,19 @@ window.posOrderMethods = {
           tax_percent: taxPct,
           tax_amount: taxAmount,
           subtotal_no_vat: subtotalNoVat,
+          price_after_discount: unitPriceAfterDiscount,
+          discount_type: discountAmountBeforeTax > 0 ? (hasFixedBundleDiscount ? "vnd_line" : "vnd") : "",
+          discount_value: discountAmountBeforeTax > 0 ? (hasFixedBundleDiscount ? discountAmountBeforeTax : unitDiscountBeforeTax) : 0,
+          discount_amount: discountAmountBeforeTax,
+          tax_amount_before_discount: taxAmountBeforeDiscount,
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "Bán lẻ theo đơn POS",
+          sku: item.sku || "",
+          unit: item.unit || item.baseSaleUnit || "",
+          unit_quantity: saleQty,
+          unit_ratio: saleUnitRatio,
+          unit_name: saleUnitName,
+          promotion_discount_meta: promotionDiscountMeta,
         });
       }
     }
@@ -305,7 +344,7 @@ window.posOrderMethods = {
     const formData = new FormData();
     formData.append("action", "tgs_pos_save_order");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
-    formData.append("items", JSON.stringify(tab.cart));
+    formData.append("items", JSON.stringify(saleCartItems));
     formData.append("products", JSON.stringify(products));
     formData.append("total", orderTotal);
     formData.append("payment_method", this.paymentMethod);

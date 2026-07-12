@@ -506,7 +506,9 @@ class TGS_POS_Order_Handler
 
             // Tính đơn giá 1 sp sau khuyến mãi (cho hóa đơn thuế)
             $price_after_discount = $price;
-            if ($discount_value > 0) {
+            if (array_key_exists('price_after_discount', $product)) {
+                $price_after_discount = max(0.0, floatval($product['price_after_discount']));
+            } elseif ($discount_value > 0) {
                 if ($discount_type === 'percent') {
                     $price_after_discount = max(0.0, $price * (1 - $discount_value / 100));
                 } else {
@@ -516,7 +518,9 @@ class TGS_POS_Order_Handler
 
             // Xử lý tax (mặc định 0 cho POS đơn giản)
             $tax_percent = floatval($product['tax_percent'] ?? 0);
-            $tax_amount = ($amount_after_discount * $tax_percent) / 100;
+            $tax_amount = array_key_exists('tax_amount', $product)
+                ? max(0.0, floatval($product['tax_amount']))
+                : (($amount_after_discount * $tax_percent) / 100);
 
             // Các trường tax/discount bổ sung (cho HTSoft sync)
             $discount_after_tax = isset($product['discount_after_tax']) ? floatval($product['discount_after_tax']) : null;
@@ -552,6 +556,9 @@ class TGS_POS_Order_Handler
                 'unit_name' => $unit_name,
                 'total_weight_kg' => $total_weight_kg,
             ];
+            if (!empty($product['promotion_discount_meta']) && is_array($product['promotion_discount_meta'])) {
+                $item_meta['promotion_discount_meta'] = $product['promotion_discount_meta'];
+            }
 
             // Fallback SKU: ưu tiên từ input, nếu không có thì lấy từ product object
             $final_sku = !empty($sku) ? $sku : ($product_obj->global_product_sku ?? null);

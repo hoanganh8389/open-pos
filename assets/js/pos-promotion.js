@@ -288,7 +288,9 @@ window.posPromotionMethods = {
     const tab = this.getCurrentTab();
     const tabId = tab?.id ?? this.activeTabId;
 
-    if (!tab || tab.cart.length === 0) {
+    const saleCartItems = this.getBackendCartItems(tab?.cart || []);
+
+    if (!tab || saleCartItems.length === 0) {
       this.availablePromotions = [];
       this.appliedPromotions = [];
       this.totalDiscount = 0;
@@ -310,7 +312,7 @@ window.posPromotionMethods = {
     const formData = new FormData();
     formData.append("action", "tgs_pos_check_promotions");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
-    formData.append("cart_items", JSON.stringify(tab.cart));
+    formData.append("cart_items", JSON.stringify(saleCartItems));
     formData.append("cart_total", this.getTotalPrice()); // dùng tổng GỐC (trước giảm giá) để tránh circular dependency
     formData.append(
       "extra_discount_total",
@@ -393,6 +395,7 @@ window.posPromotionMethods = {
     // Reset gift lot / HSD selections when the required quantity has increased
     // so the cashier is prompted to re-select the correct amount.
     this._syncGiftLotsToNewQuantities();
+    this.syncPromotionGiftCartItems();
 
     this.calculateTotalDiscount();
   },
@@ -529,7 +532,10 @@ window.posPromotionMethods = {
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("coupon_code", this.couponCode.trim());
     formData.append("cart_total", this.getTotalPrice());
-    formData.append("cart_items", JSON.stringify(tab?.cart || []));
+    formData.append(
+      "cart_items",
+      JSON.stringify(this.getBackendCartItems(tab?.cart || [])),
+    );
     formData.append("customer_id", this.selectedCustomer?.tgs_person_id || 0);
 
     try {
@@ -760,6 +766,249 @@ window.posPromotionMethods = {
    * Điều chỉnh số lượng quà theo từng option khi có nhiều lựa chọn.
    * Cashier có thể phân bổ tự do: tổng số lần chọn không vượt quá gift.times.
    */
+  _getPromotionGiftGroupIdFromGift(gift) {
+    if (!gift || typeof gift !== "object") {
+      return "";
+    }
+
+    if (gift.parentPromoId) {
+      return String(gift.parentPromoId);
+    }
+
+    if (gift.giftOptionQtysRef) {
+      return String(gift.giftOptionQtysRef);
+    }
+
+    return String(gift.promoId || "");
+  },
+
+  _getPromotionGiftGroupDefinitions() {
+    const groups = [];
+
+    const pushChoiceGroup = (promo, sourceResult, groupId, groupIndex, isExtraGroup) => {
+      const options = Array.isArray(sourceResult?.gift_options)
+        ? sourceResult.gift_options
+        : [];
+      if (!options.length) {
+        return;
+      }
+
+      const selectedQtys = Array.isArray(this.giftOptionQtys?.[groupId])
+        ? [...this.giftOptionQtys[groupId]]
+        : [];
+      const totalTimes = Math.max(1, parseInt(sourceResult?.times, 10) || 1);
+      const totalSelected = selectedQtys.reduce(
+        (sum, qty) => sum + (parseInt(qty, 10) || 0),
+        0,
+      );
+
+      groups.push({
+        policyId: String(promo?.id ?? ""),
+        policyName: promo?.name || "",
+        policyType: promo?.type || "",
+        groupId: String(groupId),
+        groupIndex,
+        isExtraGroup: isExtraGroup === true,
+        mode: "choice",
+        sourceResult,
+        totalTimes,
+        optionCount: options.length,
+        giftOptions: options,
+        selectedQtys,
+        totalSelected,
+        remaining: Math.max(0, totalTimes - totalSelected),
+      });
+    };
+
+    const pushFixedGroup = (promo, sourceResult, groupId, groupIndex, isExtraGroup) => {
+      const freeItems = parseInt(sourceResult?.free_items, 10) || 0;
+      const hasDirectGift =
+        freeItems > 0 ||
+        sourceResult?.gift_product_id ||
+        sourceResult?.gift_id;
+      if (!hasDirectGift) {
+        return;
+      }
+
+      groups.push({
+        policyId: String(promo?.id ?? ""),
+        policyName: promo?.name || "",
+        policyType: promo?.type || "",
+        groupId: String(groupId),
+        groupIndex,
+        isExtraGroup: isExtraGroup === true,
+        mode: "fixed",
+        sourceResult,
+        totalTimes: Math.max(1, parseInt(sourceResult?.times, 10) || 1),
+        optionCount: 0,
+        giftOptions: [],
+        selectedQtys: [],
+        totalSelected: 0,
+        remaining: 0,
+      });
+    };
+
+    for (const promo of this.appliedPromotions) {
+      if (!promo || typeof promo !== "object") {
+        continue;
+      }
+
+      const result =
+        promo.calculated_result && typeof promo.calculated_result === "object"
+          ? promo.calculated_result
+          : null;
+      if (!result) {
+        continue;
+      }
+
+      if (
+        promo.type === "buy_x_get_y" &&
+        result.pending_gift_choice &&
+        Array.isArray(result.gift_options)
+      ) {
+        pushChoiceGroup(promo, result, promo.id, 0, false);
+      } else if (promo.type === "buy_x_get_y" && result.free_items > 0) {
+        pushFixedGroup(promo, result, promo.id, 0, false);
+      } else if (
+        (promo.type === "buy_product_get_product" && result.gift_product_id) ||
+        (promo.type === "gift_by_amount" && result.gift_id) ||
+        ((promo.type === "grand_opening" || promo.type === "birthday") &&
+          result.gift_product_id) ||
+        (promo.type === "points_redemption" &&
+          result.redeemed &&
+          result.gift_product_id)
+      ) {
+        pushFixedGroup(promo, result, promo.id, 0, false);
+      }
+
+      if (promo.type === "buy_x_get_y" && Array.isArray(result.extra_gifts)) {
+        result.extra_gifts.forEach((extraGift, extraIndex) => {
+          const extraGroupId = `${promo.id}_eg${extraIndex}`;
+          if (
+            extraGift?.pending_gift_choice &&
+            Array.isArray(extraGift.gift_options)
+          ) {
+            pushChoiceGroup(
+              promo,
+              extraGift,
+              extraGroupId,
+              extraIndex + 1,
+              true,
+            );
+            return;
+          }
+
+          if (extraGift?.free_items > 0) {
+            pushFixedGroup(
+              promo,
+              extraGift,
+              extraGroupId,
+              extraIndex + 1,
+              true,
+            );
+          }
+        });
+      }
+    }
+
+    return groups;
+  },
+
+  getPromotionGiftGroups() {
+    const flatGifts = this.getGiftProducts();
+    const giftsByGroup = new Map();
+
+    flatGifts.forEach((gift) => {
+      const groupId = this._getPromotionGiftGroupIdFromGift(gift);
+      if (!groupId) {
+        return;
+      }
+
+      if (!giftsByGroup.has(groupId)) {
+        giftsByGroup.set(groupId, []);
+      }
+
+      giftsByGroup.get(groupId).push(gift);
+    });
+
+    return this._getPromotionGiftGroupDefinitions().map((group) => {
+      const groupGifts = giftsByGroup.get(group.groupId) || [];
+      const pendingChoiceGifts = groupGifts.filter((gift) => gift?.needsChoice);
+      const resolvedGifts = groupGifts.filter((gift) => !gift?.needsChoice);
+      const blockingGifts = resolvedGifts.filter((gift) =>
+        this.isBlockingPromotionGift(gift),
+      );
+      const completedGifts = resolvedGifts.filter(
+        (gift) => !this.isBlockingPromotionGift(gift),
+      );
+
+      let status = "ready";
+      if (pendingChoiceGifts.length > 0) {
+        status = "pending_choice";
+      } else if (blockingGifts.length > 0) {
+        status = "pending_fulfillment";
+      } else if (completedGifts.length > 0) {
+        status = "completed";
+      }
+
+      return {
+        ...group,
+        gifts: groupGifts,
+        pendingChoiceGifts,
+        resolvedGifts,
+        blockingGifts,
+        completedGifts,
+        pendingActionCount: pendingChoiceGifts.length + blockingGifts.length,
+        hasPendingChoice: pendingChoiceGifts.length > 0,
+        hasBlockingGifts: blockingGifts.length > 0,
+        hasCompletedGifts: completedGifts.length > 0,
+        status,
+      };
+    });
+  },
+
+  getPromotionGiftPolicies() {
+    const groupBuckets = new Map();
+
+    this.getPromotionGiftGroups().forEach((group) => {
+      const policyId = String(group.policyId || "");
+      if (!policyId) {
+        return;
+      }
+
+      if (!groupBuckets.has(policyId)) {
+        groupBuckets.set(policyId, {
+          policyId,
+          policyName: group.policyName || "",
+          policyType: group.policyType || "",
+          groups: [],
+        });
+      }
+
+      groupBuckets.get(policyId).groups.push(group);
+    });
+
+    return Array.from(groupBuckets.values()).map((policy) => {
+      const groups = [...policy.groups].sort(
+        (left, right) => (left.groupIndex || 0) - (right.groupIndex || 0),
+      );
+      const pendingActionCount = groups.reduce(
+        (sum, group) => sum + (group.pendingActionCount || 0),
+        0,
+      );
+
+      return {
+        ...policy,
+        groups,
+        pendingActionCount,
+        hasPendingActions: pendingActionCount > 0,
+        hasPendingChoice: groups.some((group) => group.hasPendingChoice),
+        hasBlockingGifts: groups.some((group) => group.hasBlockingGifts),
+        hasCompletedGifts: groups.some((group) => group.hasCompletedGifts),
+      };
+    });
+  },
+
   adjustGiftOptionQty(promoId, optionIndex, delta, totalTimes, optionCount, opt = null) {
     if (!this.giftOptionQtys) this.giftOptionQtys = {};
     const qtys = this.giftOptionQtys[promoId]
@@ -1126,6 +1375,7 @@ window.posPromotionMethods = {
     if (!current && !(key in this.manualGiftQty)) {
       this.manualGiftQty = { ...this.manualGiftQty, [key]: gift.suggestedQty ?? gift.quantity ?? 1 };
     }
+    this.syncPromotionGiftCartItems();
     this.calculateTotalDiscount();
     this.togglePromotionDetails(true);
   },
@@ -1146,8 +1396,140 @@ window.posPromotionMethods = {
     const parsed = parseInt(value, 10);
     const clamped = Number.isFinite(parsed) ? Math.max(0, Math.min(parsed, max)) : max;
     this.manualGiftQty = { ...this.manualGiftQty, [key]: clamped };
+    this.syncPromotionGiftCartItems();
     this.calculateTotalDiscount();
     this.togglePromotionDetails(true);
+  },
+
+  buildPromotionGiftCartItem(gift) {
+    const key = this._manualGiftKey(gift);
+    const qty = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+    const lotBarcodes = Array.from(
+      { length: qty },
+      (_, index) => `PROMO_GIFT_${key}_${index + 1}`,
+    );
+    const matchedProduct =
+      this.searchResults.find((product) => (product.tgsProductId || product.id) == gift.productId) ||
+      this.categoryProducts.find((product) => (product.tgsProductId || product.id) == gift.productId) ||
+      {};
+
+    return {
+      cartKey: `promo_gift_${key}`,
+      productId: gift.productId,
+      tgsProductId: gift.productId,
+      image: matchedProduct.image || "",
+      name: gift.productName || matchedProduct.name || "Quà tặng",
+      price: 0,
+      db_price_after_tax: 0,
+      priceBeforeTax: 0,
+      tax: 0,
+      regularPrice: Number(matchedProduct.price || 0),
+      qty,
+      barcodeMain: matchedProduct.barcodeMain || matchedProduct.barcode_main || "",
+      sku: matchedProduct.sku || gift.sku || "",
+      lotBarcodes,
+      lotDetails: [],
+      stockQty: gift.stockQty ?? matchedProduct.stockQty ?? matchedProduct.stock_qty ?? qty,
+      isTracking: false,
+      saleUnitConfigs: this.normalizeSaleUnitConfigs([], matchedProduct.unit || "đơn vị"),
+      baseSaleUnit: String(matchedProduct.unit || "đơn vị"),
+      selectedSaleUnit: String(matchedProduct.unit || "đơn vị"),
+      selectedSaleUnitRatio: 1,
+      promotionGiftShadow: true,
+      isPromotionGiftShadow: true,
+      gift_type: 1,
+      promoGiftKey: key,
+      promoId: gift.promoId,
+      note: `Quà tặng KM: ${gift.promoName || ""}`.trim(),
+    };
+  },
+
+  syncPromotionGiftCartItems() {
+    const tab = this.getCurrentTab();
+    if (!tab || !Array.isArray(tab.cart)) {
+      return;
+    }
+
+    const manualGifts = this.getGiftProducts().filter((gift) => gift?.isManualGift);
+    const manualGiftMap = new Map();
+    manualGifts.forEach((gift) => manualGiftMap.set(this._manualGiftKey(gift), gift));
+
+    tab.cart = tab.cart.filter((item) => {
+      if (!item?.promotionGiftShadow) {
+        return true;
+      }
+
+      const key = String(item.promoGiftKey || "");
+      const gift = manualGiftMap.get(key);
+      if (!gift || !this.isManualGiftEnabled(gift)) {
+        return false;
+      }
+
+      const qty = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+      if (!(qty > 0)) {
+        return false;
+      }
+
+      item.qty = qty;
+      item.price = 0;
+      item.priceBeforeTax = 0;
+      item.db_price_after_tax = 0;
+      item.lotBarcodes = Array.from(
+        { length: qty },
+        (_, index) => `PROMO_GIFT_${key}_${index + 1}`,
+      );
+      return true;
+    });
+
+    manualGifts.forEach((gift) => {
+      const key = this._manualGiftKey(gift);
+      const qty = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+      if (!this.isManualGiftEnabled(gift) || !(qty > 0)) {
+        return;
+      }
+
+      const existing = tab.cart.find(
+        (item) => item?.promotionGiftShadow && item?.promoGiftKey === key,
+      );
+      if (!existing) {
+        tab.cart.push(this.buildPromotionGiftCartItem(gift));
+      }
+    });
+
+    this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
+  },
+
+  updatePromotionGiftCartItemQty(item, value) {
+    const key = String(item?.promoGiftKey || "");
+    if (!key) return;
+
+    const gift = this.getGiftProducts().find(
+      (candidate) => this._manualGiftKey(candidate) === key,
+    );
+    if (!gift) return;
+
+    const parsed = parseInt(value, 10) || 0;
+    if (parsed <= 0) {
+      this.manualGiftEnabled = { ...this.manualGiftEnabled, [key]: false };
+      this.syncPromotionGiftCartItems();
+      this.calculateTotalDiscount();
+      return;
+    }
+
+    this.manualGiftEnabled = { ...this.manualGiftEnabled, [key]: true };
+    this.setManualGiftQty(gift, parsed);
+  },
+
+  detachPromotionGiftFromCartItem(item) {
+    const key = String(item?.promoGiftKey || "");
+    if (!key) return;
+
+    this.manualGiftEnabled = { ...this.manualGiftEnabled, [key]: false };
+    this.syncPromotionGiftCartItems();
+    this.calculateTotalDiscount();
   },
 
   /** Reset qty của 1 option cụ thể về 0, trả lại vào pool chưa chọn */
@@ -1261,6 +1643,7 @@ window.posPromotionMethods = {
           promoName: promo.name,
           promoType: promo.type,
           productId: productId,
+          sku: result.free_product_sku || result.gift_product_sku || result.gift_sku || "",
           productName: result.free_product_name || "Sản phẩm tặng",
           quantity: suggestedQty,
           suggestedQty: suggestedQty,
@@ -1297,6 +1680,7 @@ window.posPromotionMethods = {
             promoName: promo.name,
             promoType: promo.type,
             productId: productId,
+            sku: opt.sku || opt.product_sku || "",
             productName: opt.product_name || opt.sku || "Sản phẩm tặng",
             quantity: selectedQty * (opt.qty || 1),
             isGift: true,
@@ -1352,6 +1736,7 @@ window.posPromotionMethods = {
               promoName: promo.name,
               promoType: promo.type,
               productId: productId,
+              sku: eg.free_product_sku || eg.gift_product_sku || eg.gift_sku || "",
               productName: eg.free_product_name || "Sản phẩm tặng",
               quantity: suggestedQty,
               suggestedQty: suggestedQty,
@@ -1385,6 +1770,7 @@ window.posPromotionMethods = {
                 promoName: promo.name,
                 promoType: promo.type,
                 productId: productId,
+                sku: opt.sku || opt.product_sku || "",
                 productName: opt.product_name || opt.sku || "Sản phẩm tặng",
                 quantity: selectedQty * (opt.qty || 1),
                 isGift: true,
@@ -1440,6 +1826,7 @@ window.posPromotionMethods = {
           promoName: promo.name,
           promoType: promo.type,
           productId: productId,
+          sku: result.gift_product_sku || result.gift_sku || "",
           productName: result.gift_product_name || "Sản phẩm tặng",
           quantity: result.gift_quantity || 1,
           isGift: true,
@@ -1470,6 +1857,7 @@ window.posPromotionMethods = {
           promoName: promo.name,
           promoType: promo.type,
           productId: productId,
+          sku: result.gift_sku || result.gift_product_sku || "",
           productName: result.gift_name || "Quà tặng",
           quantity: 1,
           isGift: true,
@@ -1503,6 +1891,7 @@ window.posPromotionMethods = {
           promoName: promo.name,
           promoType: promo.type,
           productId: productId,
+          sku: result.gift_product_sku || result.gift_sku || result.free_product_sku || "",
           productName:
             result.gift_product_name || result.gift_name || "Quà tặng",
           quantity: result.gift_quantity || 1,
@@ -1538,6 +1927,7 @@ window.posPromotionMethods = {
           promoName: promo.name,
           promoType: promo.type,
           productId: productId,
+          sku: result.gift_product_sku || result.gift_sku || "",
           productName: result.gift_product_name || "Quà đổi điểm",
           quantity: result.gift_quantity || 1,
           isGift: true,
@@ -1863,7 +2253,10 @@ window.posPromotionMethods = {
     const formData = new FormData();
     formData.append("action", "tgs_pos_check_promotions");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
-    formData.append("cart_items", JSON.stringify(this.getCurrentTab().cart));
+    formData.append(
+      "cart_items",
+      JSON.stringify(this.getBackendCartItems(this.getCurrentTab().cart)),
+    );
     formData.append("cart_total", this.getTotalWithTax()); // dùng tổng sau giảm giá để check min_order_amount chính xác
     formData.append(
       "customer_id",

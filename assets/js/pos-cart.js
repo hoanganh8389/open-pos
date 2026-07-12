@@ -2,6 +2,18 @@
  * POS Cart Module - Cart operations, lot management, quantity management, totals
  */
 window.posCartMethods = {
+  isPromotionGiftCartItem(item) {
+    return !!(item?.promotionGiftShadow || item?.isPromotionGiftShadow);
+  },
+
+  getBackendCartItems(cartItems = null) {
+    const sourceItems = Array.isArray(cartItems)
+      ? cartItems
+      : this.getCurrentTab()?.cart || [];
+
+    return sourceItems.filter((item) => !this.isPromotionGiftCartItem(item));
+  },
+
   hasDisplayValue(value) {
     const normalized = String(value ?? "")
       .replace(/\u00A0/g, " ")
@@ -227,6 +239,330 @@ window.posCartMethods = {
   getDisplayDbPriceByUnit(item) {
     const dbBasePrice = Number(item?.db_price_after_tax || 0);
     return Math.round(dbBasePrice * this.getSelectedSaleUnitRatio(item));
+  },
+
+  getCartItemDiscountKey(item) {
+    if (!item || typeof item !== "object") {
+      return "";
+    }
+
+    return String(
+      item.displayKey ||
+      item.cartKey ||
+      item.promoGiftKey ||
+      item.productId ||
+      item.tgsProductId ||
+      item.sku ||
+      item.name ||
+      "",
+    );
+  },
+
+  allocateDiscountAcrossKeys(weightEntries = [], targetTotal = 0) {
+    const safeTarget = Math.max(0, Math.round(Number(targetTotal || 0)));
+    const normalizedEntries = (Array.isArray(weightEntries) ? weightEntries : [])
+      .map((entry, index) => ({
+        key: String(entry?.key || `entry_${index}`),
+        weight: Math.max(0, Number(entry?.weight || 0)),
+      }))
+      .filter((entry) => entry.key);
+
+    if (!(safeTarget > 0) || normalizedEntries.length === 0) {
+      return {};
+    }
+
+    const totalWeight = normalizedEntries.reduce((sum, entry) => sum + entry.weight, 0);
+    if (!(totalWeight > 0)) {
+      return {};
+    }
+
+    const provisional = normalizedEntries.map((entry) => {
+      const raw = safeTarget * (entry.weight / totalWeight);
+      const floored = Math.floor(raw);
+      return {
+        ...entry,
+        raw,
+        floored,
+        fraction: raw - floored,
+      };
+    });
+
+    let remainder = safeTarget - provisional.reduce((sum, entry) => sum + entry.floored, 0);
+    provisional.sort((left, right) => {
+      if (right.fraction !== left.fraction) {
+        return right.fraction - left.fraction;
+      }
+      if (right.weight !== left.weight) {
+        return right.weight - left.weight;
+      }
+      return left.key.localeCompare(right.key);
+    });
+
+    for (let index = 0; index < provisional.length && remainder > 0; index += 1) {
+      provisional[index].floored += 1;
+      remainder -= 1;
+    }
+
+    return provisional.reduce((result, entry) => {
+      result[entry.key] = Math.max(0, entry.floored);
+      return result;
+    }, {});
+  },
+
+  getPromotionDiscountMapBySku() {
+    const effectivePromotions =
+      typeof this.getEffectiveAppliedPromotions === "function"
+        ? this.getEffectiveAppliedPromotions()
+        : this.appliedPromotions || [];
+    const combined = {};
+
+    for (const promo of effectivePromotions) {
+      if (!promo || promo.type === "loyalty_points") {
+        continue;
+      }
+
+      const promoDiscount = Math.max(
+        0,
+        Math.floor(Number(promo?.calculated_result?.discount_amount || 0)),
+      );
+      if (!(promoDiscount > 0)) {
+        continue;
+      }
+
+      const exactLines =
+        promo?.calculated_result && typeof promo.calculated_result === "object"
+          ? promo.calculated_result.discount_lines
+          : null;
+      let promoDiscountBySku = {};
+
+      if (exactLines && typeof exactLines === "object" && !Array.isArray(exactLines)) {
+        const weightedEntries = Object.entries(exactLines)
+          .map(([sku, amount]) => ({
+            key: String(sku || "").trim(),
+            weight: Math.max(0, Number(amount || 0)),
+          }))
+          .filter((entry) => entry.key && entry.weight > 0);
+        promoDiscountBySku = this.allocateDiscountAcrossKeys(weightedEntries, promoDiscount);
+      } else {
+        const scope =
+          typeof this.extractPromotionSkuScope === "function"
+            ? this.extractPromotionSkuScope(promo)
+            : [];
+
+        if (!Array.isArray(scope) || scope.length === 0) {
+          continue;
+        }
+
+        const scopedItems = (this.getDisplayCartItems() || []).filter((cartItem) => {
+          if (!cartItem || this.isPromotionGiftCartItem(cartItem)) {
+            return false;
+          }
+
+          const cartSku = String(cartItem?.sku || "").trim();
+          return cartSku && scope.includes(cartSku);
+        });
+
+        const skuWeightMap = scopedItems.reduce((result, cartItem) => {
+          const cartSku = String(cartItem?.sku || "").trim();
+          const lineSubtotal =
+            this.getDisplayPriceByUnit(cartItem) * this.getDisplayQtyByUnit(cartItem);
+          if (cartSku && lineSubtotal > 0) {
+            result[cartSku] = (result[cartSku] || 0) + lineSubtotal;
+          }
+          return result;
+        }, {});
+
+        promoDiscountBySku = this.allocateDiscountAcrossKeys(
+          Object.entries(skuWeightMap).map(([sku, amount]) => ({
+            key: sku,
+            weight: amount,
+          })),
+          promoDiscount,
+        );
+      }
+
+      Object.entries(promoDiscountBySku).forEach(([sku, amount]) => {
+        combined[sku] = (combined[sku] || 0) + Math.max(0, Math.round(Number(amount || 0)));
+      });
+    }
+
+    return combined;
+  },
+
+  getPromotionDiscountDetailMapBySku() {
+    const effectivePromotions =
+      typeof this.getEffectiveAppliedPromotions === "function"
+        ? this.getEffectiveAppliedPromotions()
+        : this.appliedPromotions || [];
+    const combined = {};
+
+    for (const promo of effectivePromotions) {
+      const detailMap =
+        promo?.calculated_result && typeof promo.calculated_result === "object"
+          ? promo.calculated_result.discount_line_details
+          : null;
+      if (!detailMap || typeof detailMap !== "object" || Array.isArray(detailMap)) {
+        continue;
+      }
+
+      Object.entries(detailMap).forEach(([sku, details]) => {
+        const normalizedSku = String(sku || "").trim();
+        if (!normalizedSku || !Array.isArray(details) || details.length === 0) {
+          return;
+        }
+        if (!combined[normalizedSku]) {
+          combined[normalizedSku] = [];
+        }
+        details.forEach((detail) => {
+          if (detail && typeof detail === "object") {
+            combined[normalizedSku].push({
+              ...detail,
+              promo_name: promo.name || "",
+            });
+          }
+        });
+      });
+    }
+
+    return combined;
+  },
+
+  getCartItemPromotionMeta(item) {
+    if (!item || this.isPromotionGiftCartItem(item)) {
+      return null;
+    }
+
+    const sku = String(item?.sku || "").trim();
+    if (!sku) {
+      return null;
+    }
+
+    const details = this.getPromotionDiscountDetailMapBySku()?.[sku] || [];
+    if (!Array.isArray(details) || details.length === 0) {
+      return null;
+    }
+
+    const sameSkuItems = (this.getDisplayCartItems() || []).filter((cartItem) => {
+      if (!cartItem || this.isPromotionGiftCartItem(cartItem)) {
+        return false;
+      }
+      return String(cartItem?.sku || "").trim() === sku;
+    });
+
+    return {
+      sku,
+      details,
+      same_sku_row_count: sameSkuItems.length,
+    };
+  },
+
+  getCartItemPromotionSummary(item) {
+    const meta = this.getCartItemPromotionMeta(item);
+    if (!meta || !Array.isArray(meta.details) || meta.details.length === 0) {
+      return "";
+    }
+
+    const fixedBundleDetail = meta.details.find(
+      (detail) => String(detail?.kind || "") === "fixed_bundle",
+    );
+    if (!fixedBundleDetail) {
+      return "";
+    }
+
+    const label = String(fixedBundleDetail?.display_label || "").trim();
+    if (!label) {
+      return "";
+    }
+
+    if (Number(meta.same_sku_row_count || 0) > 1) {
+      return "\u0110\u00e3 \u00e1p chi\u1ebft kh\u1ea5u theo quy \u0111\u1ed5i";
+    }
+
+    return label;
+  },
+
+  getCartItemPromotionDiscount(item) {
+    if (!item || this.isPromotionGiftCartItem(item)) {
+      return 0;
+    }
+
+    const sku = String(item?.sku || "").trim();
+    if (!sku) {
+      return 0;
+    }
+
+    const qty = this.getDisplayQtyByUnit(item);
+    if (!(qty > 0)) {
+      return 0;
+    }
+
+    const skuDiscountTotal = Math.max(
+      0,
+      Number(this.getPromotionDiscountMapBySku()?.[sku] || 0),
+    );
+    if (!(skuDiscountTotal > 0)) {
+      return 0;
+    }
+
+    const sameSkuItems = (this.getDisplayCartItems() || []).filter((cartItem) => {
+      if (!cartItem || this.isPromotionGiftCartItem(cartItem)) {
+        return false;
+      }
+
+      return String(cartItem?.sku || "").trim() === sku;
+    });
+
+    if (sameSkuItems.length <= 1) {
+      return Math.max(0, Math.round(skuDiscountTotal));
+    }
+
+    const sameSkuDiscountMap = this.allocateDiscountAcrossKeys(
+      sameSkuItems.map((cartItem, index) => ({
+        key: this.getCartItemDiscountKey(cartItem) || `${sku}_${index}`,
+        weight: this.getDisplayPriceByUnit(cartItem) * this.getDisplayQtyByUnit(cartItem),
+      })),
+      skuDiscountTotal,
+    );
+
+    return Math.max(
+      0,
+      Number(sameSkuDiscountMap[this.getCartItemDiscountKey(item)] || 0),
+    );
+  },
+
+  getCartItemOriginalLineTotal(item) {
+    const qty = this.getDisplayQtyByUnit(item);
+    return Math.max(0, Math.round(this.getDisplayPriceByUnit(item) * qty));
+  },
+
+  getCartItemFinalLineTotal(item) {
+    if (this.isPromotionGiftCartItem(item)) {
+      return 0;
+    }
+
+    const originalTotal = this.getCartItemOriginalLineTotal(item);
+    return Math.max(0, originalTotal - this.getCartItemPromotionDiscount(item));
+  },
+
+  getCartItemOriginalUnitPrice(item) {
+    return Math.max(0, Math.round(this.getDisplayPriceByUnit(item)));
+  },
+
+  getCartItemFinalUnitPrice(item) {
+    if (this.isPromotionGiftCartItem(item)) {
+      return 0;
+    }
+
+    const qty = this.getDisplayQtyByUnit(item);
+    if (!(qty > 0)) {
+      return this.getCartItemOriginalUnitPrice(item);
+    }
+
+    return Math.max(0, Math.round(this.getCartItemFinalLineTotal(item) / qty));
+  },
+
+  hasCartItemPromotionDiscount(item) {
+    return this.getCartItemPromotionDiscount(item) > 0;
   },
 
   hasDisplayPriceDiffByUnit(item) {
@@ -1139,6 +1475,11 @@ window.posCartMethods = {
   },
 
   async setQtyNonTracking(item, newQty) {
+    if (this.isPromotionGiftCartItem(item) && typeof this.updatePromotionGiftCartItemQty === "function") {
+      this.updatePromotionGiftCartItemQty(item, newQty);
+      return;
+    }
+
     const rawItems = this.getRawCartItemsForDisplayItem(item);
     if (rawItems.length === 0) return;
     const rawItem = rawItems[0];
@@ -1194,6 +1535,11 @@ window.posCartMethods = {
   },
 
   removeFromCart(item) {
+    if (this.isPromotionGiftCartItem(item) && typeof this.detachPromotionGiftFromCartItem === "function") {
+      this.detachPromotionGiftFromCartItem(item);
+      return;
+    }
+
     const tab = this.getCurrentTab();
     const rawItems = this.getRawCartItemsForDisplayItem(item);
     if (rawItems.length === 0) return;

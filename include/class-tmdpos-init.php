@@ -125,6 +125,9 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // TGS POS Return Order (hoàn hàng)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';
+            }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-return.php';
             }

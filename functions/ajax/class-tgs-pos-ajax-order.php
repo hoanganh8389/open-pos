@@ -4604,6 +4604,7 @@ class TGS_POS_Ajax_Order
                 'store_id' => $store_id,
                 'cart_total' => $cart_total,
                 'quantity' => $total_quantity,
+                'order_type' => 'retail',
                 'product_ids' => array_unique($product_ids),
                 'category_ids' => array_unique($category_ids),
                 'customer_id' => $customer_id,

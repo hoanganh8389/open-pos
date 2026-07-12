@@ -27,6 +27,15 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
 class TGS_POS_Ajax_Return
 {
+    private static function current_user_can_access_pos()
+    {
+        if (class_exists('TGS_POS_Permission')) {
+            return TGS_POS_Permission::current_user_can_use_pos();
+        }
+
+        return is_user_logged_in() && current_user_can('read');
+    }
+
     private static function normalize_money_amount($amount)
     {
         return (float) round((float) $amount, 0);
@@ -173,7 +182,7 @@ class TGS_POS_Ajax_Return
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-        if (!current_user_can('read')) {
+        if (!self::current_user_can_access_pos()) {
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
         }
 
@@ -253,7 +262,7 @@ class TGS_POS_Ajax_Return
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-        if (!current_user_can('read')) {
+        if (!self::current_user_can_access_pos()) {
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
         }
 
@@ -364,7 +373,7 @@ class TGS_POS_Ajax_Return
     public static function list_return_orders()
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
-        if (!current_user_can('read')) {
+        if (!self::current_user_can_access_pos()) {
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
         }
 
@@ -444,7 +453,7 @@ class TGS_POS_Ajax_Return
     public static function get_return_detail()
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
-        if (!current_user_can('read')) {
+        if (!self::current_user_can_access_pos()) {
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
         }
 
@@ -556,17 +565,27 @@ class TGS_POS_Ajax_Return
     // =========================================================================
 
     /**
-     * Load class TGS_API_Return từ tgs_shop_management nếu chưa được load.
+     * Load service hoàn hàng nội bộ của POS; fallback sang shop management nếu cần.
      */
     private static function ensure_return_api_loaded()
     {
-        if (class_exists('TGS_API_Return')) {
+        if (class_exists('TGS_POS_Return_Service') || class_exists('TGS_API_Return')) {
             return;
         }
 
-        $file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-return.php';
+        $file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';
         if (file_exists($file)) {
             require_once $file;
+        }
+
+        if (class_exists('TGS_POS_Return_Service')) {
+            TGS_POS_Return_Service::register_hooks();
+            return;
+        }
+
+        $fallback_file = WP_PLUGIN_DIR . '/tgs_shop_management/functions/api/class-tgs-api-return.php';
+        if (file_exists($fallback_file)) {
+            require_once $fallback_file;
         }
     }
 }
