@@ -291,6 +291,20 @@ class TGS_POS_Ajax_Order
             foreach ($gift_products as $gift) {
                 if (!empty($gift['productId'])) {
                     $gift_product_id = intval($gift['productId']);
+                    $existing_gift_index = null;
+                    foreach ($products_data as $existing_index => $existing_product) {
+                        $existing_product_id = intval($existing_product['tgs_product_id'] ?? $existing_product['product_id'] ?? 0);
+                        $existing_is_gift = !empty($existing_product['is_gift']);
+                        if ($existing_is_gift && $existing_product_id === $gift_product_id) {
+                            $existing_gift_index = $existing_index;
+                            break;
+                        }
+                    }
+
+                    if ($existing_gift_index !== null) {
+                        continue;
+                    }
+
                     $key = ($gift['promoId'] ?? '') . '_' . $gift['productId'];
                     $raw_lots = isset($gift_product_lots[$key]) && is_array($gift_product_lots[$key])
                         ? $gift_product_lots[$key]

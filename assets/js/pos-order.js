@@ -104,7 +104,7 @@ window.posOrderMethods = {
 
         // Snapshot trước khi clear (vẫn cần để in receipt sau này)
         this.lastOrderCart = JSON.parse(
-          JSON.stringify(this.getBackendCartItems(this.getCurrentTab().cart)),
+          JSON.stringify(this.getCurrentTab().cart || []),
         );
         this.lastOrderCustomer = this.hasIdentifiedCustomer()
           ? { ...this.selectedCustomer }
@@ -216,10 +216,9 @@ window.posOrderMethods = {
       effectiveGiftProducts,
     );
 
-    const saleCartItems = this.getBackendCartItems(tab.cart);
-    const displaySaleItems = this.getDisplayCartItems(saleCartItems).filter(
-      (item) => !this.isPromotionGiftCartItem(item),
-    );
+    const orderCartItems = Array.isArray(tab?.cart) ? tab.cart : [];
+    const saleCartItems = this.getBackendCartItems(orderCartItems);
+    const displaySaleItems = this.getDisplayCartItems(orderCartItems);
     const products = [];
     for (const item of displaySaleItems) {
       const tgs_product_id = item.tgsProductId || item.productId;
@@ -331,6 +330,8 @@ window.posOrderMethods = {
           tax_amount_before_discount: taxAmountBeforeDiscount,
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "Bán lẻ theo đơn POS",
+          is_gift: item.gift_type ? 1 : 0,
+          is_under24_promo_danger: item.gift_type ? 1 : 0,
           sku: item.sku || "",
           unit: item.unit || item.baseSaleUnit || "",
           unit_quantity: saleQty,
@@ -344,7 +345,7 @@ window.posOrderMethods = {
     const formData = new FormData();
     formData.append("action", "tgs_pos_save_order");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
-    formData.append("items", JSON.stringify(saleCartItems));
+    formData.append("items", JSON.stringify(orderCartItems));
     formData.append("products", JSON.stringify(products));
     formData.append("total", orderTotal);
     formData.append("payment_method", this.paymentMethod);

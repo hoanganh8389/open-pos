@@ -1088,7 +1088,7 @@ window.posCartMethods = {
     this.keyword = "";
     this.searchResults = [];
 
-    if (wasPromotionDetailsOpen) {
+    if (wasPromotionDetailsOpen && this.promotionPickerOpen) {
       this.togglePromotionDetails(true);
     }
 
