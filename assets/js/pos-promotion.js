@@ -855,6 +855,41 @@ window.posPromotionMethods = {
     });
   },
 
+  _promotionSelectionRowMatchesGift(row, gift) {
+    if (!row || !gift || row.rowType !== "gift") {
+      return false;
+    }
+
+    const rowProductId = String(row.productId || "");
+    const giftProductId = String(gift.productId || "");
+    if (!rowProductId || !giftProductId || rowProductId !== giftProductId) {
+      return false;
+    }
+
+    const rowGroupId = String(row.groupId || "");
+    const rowOptionIndex =
+      row.optionIndex === null || row.optionIndex === undefined
+        ? null
+        : String(row.optionIndex);
+    const giftPromoId = String(gift.promoId || "");
+    const giftParentPromoId = String(gift.parentPromoId || "");
+    const giftOptionIndex =
+      gift.optionIndex === null || gift.optionIndex === undefined
+        ? null
+        : String(gift.optionIndex);
+
+    if (rowOptionIndex !== null || giftOptionIndex !== null) {
+      return (
+        rowGroupId === giftParentPromoId &&
+        rowOptionIndex !== null &&
+        giftOptionIndex !== null &&
+        rowOptionIndex === giftOptionIndex
+      );
+    }
+
+    return rowGroupId === giftPromoId;
+  },
+
   promotionHasSelectedGift(promo, giftProducts = null) {
     const promoId = String(promo?.id ?? "");
     if (!promoId) {
@@ -1261,19 +1296,17 @@ window.posPromotionMethods = {
   syncAppliedPromotionsFromSelections() {
     this.appliedPromotions = this._buildAppliedPromotionsFromSelections();
     const selectedRows = this.getPromotionSelectionRows().filter((row) => row.selected);
-    const selectedGiftKeys = new Set(
-      selectedRows
-        .filter((row) => row.rowType === "gift")
-        .map((row) => `${row.groupId}_${row.productId || "noProduct"}`),
-    );
     const nextManualGiftEnabled = { ...(this.manualGiftEnabled || {}) };
     this.getGiftProducts().forEach((gift) => {
       if (!gift?.isManualGift) {
         return;
       }
       const key = this._manualGiftKey(gift);
-      nextManualGiftEnabled[key] = selectedGiftKeys.has(key);
-      if (selectedGiftKeys.has(key) && !(key in (this.manualGiftQty || {}))) {
+      const isSelected = selectedRows.some((row) =>
+        this._promotionSelectionRowMatchesGift(row, gift),
+      );
+      nextManualGiftEnabled[key] = isSelected;
+      if (isSelected && !(key in (this.manualGiftQty || {}))) {
         this.manualGiftQty = {
           ...(this.manualGiftQty || {}),
           [key]: gift.suggestedQty ?? gift.quantity ?? 1,
