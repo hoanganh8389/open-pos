@@ -748,6 +748,81 @@ if (
                             </template>
                         </div>
                         <?php if (!wp_is_mobile()) { ?>
+                        <div x-show="!isMobile && promotionSelectionRows.length > 0 && !htSoftImportMode"
+                            x-transition:enter="pos-desktop-promo-float-enter"
+                            x-transition:enter-start="pos-desktop-promo-float-enter-start"
+                            x-transition:enter-end="pos-desktop-promo-float-enter-end"
+                            x-transition:leave="pos-desktop-promo-float-leave"
+                            x-transition:leave-start="pos-desktop-promo-float-leave-start"
+                            x-transition:leave-end="pos-desktop-promo-float-leave-end" class="pos-desktop-promo-float">
+                            <div class="pos-desktop-promo-float__panel rounded-xl border border-slate-300 bg-white">
+                                <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="min-w-0 flex-1">
+                                            <div class="flex items-center gap-2">
+                                                <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">CTKM</span>
+                                                <p class="text-xs font-medium text-slate-800 mb-0">Danh sách quà/giá khuyến mãi đủ điều kiện</p>
+                                            </div>
+                                            <div class="mt-1 flex flex-wrap gap-1.5">
+                                                <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span x-text="promotionSelectionRows.length"></span> dòng</span>
+                                                <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span x-text="Object.keys(selectedPromotionRowKeys || {}).length"></span> đã chọn</span>
+                                            </div>
+                                        </div>
+                                        <div class="flex items-center gap-1 flex-shrink-0 text-slate-700">
+                                            <span class="text-[11px] font-medium" x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform"
+                                                :class="showPromotionDetails ? 'rotate-180' : ''" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M19 9l-7 7-7-7" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </button>
+                                <div x-show="showPromotionDetails" class="border-t border-slate-200 p-2">
+                                    <div class="overflow-auto rounded border border-slate-200">
+                                        <table class="min-w-full text-[10px]">
+                                            <thead class="bg-slate-100 text-slate-700">
+                                                <tr>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-center">Chọn</th>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-left">Mã hàng</th>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng</th>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng</th>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán lẻ</th>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Giá khuyến mãi</th>
+                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng được chọn</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template x-for="row in getPromotionSelectionRows()" :key="'promo_row_' + row.rowKey">
+                                                    <tr class="border-b border-slate-100 last:border-b-0">
+                                                        <td class="px-2 py-1 text-center">
+                                                            <input type="checkbox" :checked="row.selected"
+                                                                @change="togglePromotionSelectionRow(row.rowKey)"
+                                                                class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer">
+                                                        </td>
+                                                        <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap" x-text="row.sku"></td>
+                                                        <td class="px-2 py-1 text-slate-700 min-w-[260px]" x-text="row.productName"></td>
+                                                        <td class="px-2 py-1 text-slate-700 whitespace-nowrap" x-text="row.unitName"></td>
+                                                        <td class="px-2 py-1 text-right text-slate-700" x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                                        <td class="px-2 py-1 text-right text-slate-700" x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
+                                                        <td class="px-2 py-1 text-right text-cyan-700" x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
+                                                        <td class="px-2 py-1 text-right font-medium text-slate-700" x-text="formatNumber(row.selectedQty || 0)"></td>
+                                                    </tr>
+                                                </template>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div class="mt-2 flex items-center justify-end gap-2">
+                                        <button type="button" @click="cancelPromotionSelections()"
+                                            class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy bỏ</button>
+                                        <button type="button" @click="confirmPromotionSelections()"
+                                            class="rounded border border-cyan-500 bg-cyan-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-600">Đồng ý</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
                         <div x-show="!isMobile && appliedPromotions.length > 0 && !htSoftImportMode"
                             x-transition:enter="pos-desktop-promo-float-enter"
                             x-transition:enter-start="pos-desktop-promo-float-enter-start"
@@ -1785,6 +1860,64 @@ if (
                         </div> -->
 
                     <!-- Applied Promotions -->
+                    <div x-show="promotionSelectionRows.length > 0 && !htSoftImportMode"
+                        class="cart-content-section-inner p-2 mb-2">
+                        <div class="rounded-lg border border-slate-300 bg-white">
+                            <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">CTKM</span>
+                                            <p class="text-xs font-medium text-slate-800 mb-0">Danh sách quà/giá khuyến mãi đủ điều kiện</p>
+                                        </div>
+                                        <div class="mt-1 flex flex-wrap gap-1.5">
+                                            <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span x-text="promotionSelectionRows.length"></span> dòng</span>
+                                            <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span x-text="Object.keys(selectedPromotionRowKeys || {}).length"></span> đã chọn</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 flex-shrink-0 text-slate-700">
+                                        <span class="text-[11px] font-medium" x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
+                                    </div>
+                                </div>
+                            </button>
+                            <div x-show="showPromotionDetails" class="border-t border-slate-200 p-2">
+                                <div class="overflow-auto rounded border border-slate-200">
+                                    <table class="min-w-full text-[10px]">
+                                        <thead class="bg-slate-100 text-slate-700">
+                                            <tr>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-center">Chọn</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-left">Mã hàng</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán lẻ</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Giá khuyến mãi</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng được chọn</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="row in getPromotionSelectionRows()" :key="'mobile_promo_row_' + row.rowKey">
+                                                <tr class="border-b border-slate-100 last:border-b-0">
+                                                    <td class="px-2 py-1 text-center"><input type="checkbox" :checked="row.selected" @change="togglePromotionSelectionRow(row.rowKey)" class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer"></td>
+                                                    <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap" x-text="row.sku"></td>
+                                                    <td class="px-2 py-1 text-slate-700 min-w-[220px]" x-text="row.productName"></td>
+                                                    <td class="px-2 py-1 text-slate-700 whitespace-nowrap" x-text="row.unitName"></td>
+                                                    <td class="px-2 py-1 text-right text-slate-700" x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                                    <td class="px-2 py-1 text-right text-slate-700" x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
+                                                    <td class="px-2 py-1 text-right text-cyan-700" x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
+                                                    <td class="px-2 py-1 text-right font-medium text-slate-700" x-text="formatNumber(row.selectedQty || 0)"></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <div class="mt-2 flex items-center justify-end gap-2">
+                                    <button type="button" @click="cancelPromotionSelections()" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy bỏ</button>
+                                    <button type="button" @click="confirmPromotionSelections()" class="rounded border border-cyan-500 bg-cyan-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-600">Đồng ý</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
                     <div x-show="appliedPromotions.length > 0 && !htSoftImportMode"
                         class="cart-content-section-inner p-2 mb-2">
                         <div class="rounded-lg border border-green-200 bg-green-50">
@@ -2706,6 +2839,61 @@ if (
                 </div> -->
 
             <!-- Applied Promotions -->
+            <div x-show="promotionSelectionRows.length > 0 && (isMobile || keyword.length > 0) && !htSoftImportMode"
+                class="cart-content-section-inner p-2 mb-2">
+                <div class="rounded-lg border border-slate-300 bg-white">
+                    <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
+                        <div class="flex items-start justify-between gap-2">
+                            <div class="min-w-0 flex-1">
+                                <div class="flex items-center gap-2">
+                                    <span class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">CTKM</span>
+                                    <p class="text-xs font-medium text-slate-800 mb-0">Danh sách quà/giá khuyến mãi đủ điều kiện</p>
+                                </div>
+                                <div class="mt-1 flex flex-wrap gap-1.5">
+                                    <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span x-text="promotionSelectionRows.length"></span> dòng</span>
+                                    <span class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span x-text="Object.keys(selectedPromotionRowKeys || {}).length"></span> đã chọn</span>
+                                </div>
+                            </div>
+                        </div>
+                    </button>
+                    <div x-show="showPromotionDetails" class="border-t border-slate-200 p-2">
+                        <div class="overflow-auto rounded border border-slate-200">
+                            <table class="min-w-full text-[10px]">
+                                <thead class="bg-slate-100 text-slate-700">
+                                    <tr>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-center">Chọn</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-left">Mã hàng</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán lẻ</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-right">Giá khuyến mãi</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng được chọn</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="row in getPromotionSelectionRows()" :key="'keyword_promo_row_' + row.rowKey">
+                                        <tr class="border-b border-slate-100 last:border-b-0">
+                                            <td class="px-2 py-1 text-center"><input type="checkbox" :checked="row.selected" @change="togglePromotionSelectionRow(row.rowKey)" class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer"></td>
+                                            <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap" x-text="row.sku"></td>
+                                            <td class="px-2 py-1 text-slate-700 min-w-[220px]" x-text="row.productName"></td>
+                                            <td class="px-2 py-1 text-slate-700 whitespace-nowrap" x-text="row.unitName"></td>
+                                            <td class="px-2 py-1 text-right text-slate-700" x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                            <td class="px-2 py-1 text-right text-slate-700" x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
+                                            <td class="px-2 py-1 text-right text-cyan-700" x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
+                                            <td class="px-2 py-1 text-right font-medium text-slate-700" x-text="formatNumber(row.selectedQty || 0)"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                            </table>
+                        </div>
+                        <div class="mt-2 flex items-center justify-end gap-2">
+                            <button type="button" @click="cancelPromotionSelections()" class="rounded border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50">Hủy bỏ</button>
+                            <button type="button" @click="confirmPromotionSelections()" class="rounded border border-cyan-500 bg-cyan-500 px-3 py-1.5 text-xs font-medium text-white hover:bg-cyan-600">Đồng ý</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
             <div x-show="appliedPromotions.length > 0 && (isMobile || keyword.length > 0) && !htSoftImportMode"
                 class="cart-content-section-inner p-2 mb-2">
                 <div class="rounded-lg border border-green-200 bg-green-50">

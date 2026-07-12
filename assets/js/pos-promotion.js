@@ -6,6 +6,9 @@ window.posPromotionMethods = {
     return {
       availablePromotions: [],
       appliedPromotions: [],
+      promotionSelectionRows: [],
+      selectedPromotionRowKeys: {},
+      promotionPickerOpen: false,
       totalDiscount: 0,
       couponCode: "",
       couponError: "",
@@ -33,6 +36,12 @@ window.posPromotionMethods = {
       ),
       appliedPromotions: JSON.parse(
         JSON.stringify(state?.appliedPromotions || defaults.appliedPromotions),
+      ),
+      promotionSelectionRows: JSON.parse(
+        JSON.stringify(state?.promotionSelectionRows || defaults.promotionSelectionRows),
+      ),
+      selectedPromotionRowKeys: JSON.parse(
+        JSON.stringify(state?.selectedPromotionRowKeys || defaults.selectedPromotionRowKeys),
       ),
       giftProductLots: JSON.parse(
         JSON.stringify(state?.giftProductLots || defaults.giftProductLots),
@@ -73,6 +82,9 @@ window.posPromotionMethods = {
     return this.clonePromotionState({
       availablePromotions: this.availablePromotions,
       appliedPromotions: this.appliedPromotions,
+      promotionSelectionRows: this.promotionSelectionRows,
+      selectedPromotionRowKeys: this.selectedPromotionRowKeys,
+      promotionPickerOpen: this.promotionPickerOpen,
       totalDiscount: this.totalDiscount,
       couponCode: this.couponCode,
       couponError: this.couponError,
@@ -104,6 +116,9 @@ window.posPromotionMethods = {
 
     this.availablePromotions = state.availablePromotions;
     this.appliedPromotions = state.appliedPromotions;
+    this.promotionSelectionRows = state.promotionSelectionRows || [];
+    this.selectedPromotionRowKeys = state.selectedPromotionRowKeys || {};
+    this.promotionPickerOpen = !!state.promotionPickerOpen;
     this.totalDiscount = state.totalDiscount;
     this.couponCode = state.couponCode;
     this.couponError = state.couponError;
@@ -118,6 +133,310 @@ window.posPromotionMethods = {
     this.customerPoints = state.customerPoints;
     this.pointsToDeduct = state.pointsToDeduct;
     this.updateChange();
+  },
+
+  _getPromotionSelectionRowKey(row) {
+    if (!row || typeof row !== "object") {
+      return "";
+    }
+
+    return [
+      String(row.promoId || ""),
+      String(row.groupId || ""),
+      String(row.optionIndex ?? ""),
+      String(row.productId || ""),
+      String(row.rowType || ""),
+    ].join("|");
+  },
+
+  _getDisplayProductUnitName(productId, sku = "") {
+    const normalizedSku = String(sku || "").trim();
+    const matchesProduct = (item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+
+      if (productId && (item.tgsProductId == productId || item.productId == productId || item.id == productId)) {
+        return true;
+      }
+
+      return normalizedSku !== "" && String(item.sku || item.product_sku || "").trim() === normalizedSku;
+    };
+
+    const sources = [
+      ...(Array.isArray(this.searchResults) ? this.searchResults : []),
+      ...(Array.isArray(this.categoryProducts) ? this.categoryProducts : []),
+      ...((this.getCurrentTab()?.cart || [])),
+    ];
+
+    const matched = sources.find(matchesProduct);
+    return String(
+      matched?.unit_name ||
+      matched?.unit ||
+      matched?.don_vi_tinh ||
+      matched?.dvt ||
+      "",
+    ).trim();
+  },
+
+  _getDisplayProductRetailPrice(productId, sku = "") {
+    const normalizedSku = String(sku || "").trim();
+    const cart = this.getCurrentTab()?.cart || [];
+    const matchedCart = cart.find((item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+
+      if (productId && (item.tgsProductId == productId || item.productId == productId)) {
+        return true;
+      }
+
+      return normalizedSku !== "" && String(item.sku || "").trim() === normalizedSku;
+    });
+
+    if (matchedCart) {
+      return parseFloat(
+        matchedCart.priceBeforeTax ??
+        matchedCart.price ??
+        matchedCart.price_before_tax ??
+        0,
+      ) || 0;
+    }
+
+    const catalogSources = [
+      ...(Array.isArray(this.searchResults) ? this.searchResults : []),
+      ...(Array.isArray(this.categoryProducts) ? this.categoryProducts : []),
+    ];
+    const matchedProduct = catalogSources.find((item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+
+      if (productId && (item.tgsProductId == productId || item.id == productId)) {
+        return true;
+      }
+
+      return normalizedSku !== "" && String(item.sku || item.product_sku || "").trim() === normalizedSku;
+    });
+
+    return parseFloat(
+      matchedProduct?.priceBeforeTax ??
+      matchedProduct?.price ??
+      matchedProduct?.sale_price ??
+      matchedProduct?.regular_price ??
+      0,
+    ) || 0;
+  },
+
+  _getDisplayProductName(productId, sku = "") {
+    const normalizedSku = String(sku || "").trim();
+    const sources = [
+      ...((this.getCurrentTab()?.cart || [])),
+      ...(Array.isArray(this.searchResults) ? this.searchResults : []),
+      ...(Array.isArray(this.categoryProducts) ? this.categoryProducts : []),
+    ];
+
+    const matched = sources.find((item) => {
+      if (!item || typeof item !== "object") {
+        return false;
+      }
+
+      if (productId && (item.tgsProductId == productId || item.productId == productId || item.id == productId)) {
+        return true;
+      }
+
+      return normalizedSku !== "" && String(item.sku || item.product_sku || "").trim() === normalizedSku;
+    });
+
+    return String(
+      matched?.name ||
+      matched?.product_name ||
+      matched?.local_product_name ||
+      normalizedSku,
+    ).trim();
+  },
+
+  buildPromotionSelectionRows(promotions = null) {
+    const sourcePromotions = Array.isArray(promotions)
+      ? promotions
+      : this.availablePromotions;
+    const rows = [];
+
+    const pushRow = (row) => {
+      const normalizedRow = {
+        promoId: row.promoId,
+        promoCode: row.promoCode || "",
+        promoName: row.promoName || "",
+        groupId: row.groupId || row.promoId,
+        groupIndex: row.groupIndex || 0,
+        optionIndex: row.optionIndex ?? null,
+        rowType: row.rowType || "gift",
+        productId: row.productId || 0,
+        sku: row.sku || "",
+        productName: row.productName || "",
+        unitName: row.unitName || "",
+        giftQty: parseFloat(row.giftQty || 0) || 0,
+        retailPrice: parseFloat(row.retailPrice || 0) || 0,
+        promoPrice: row.promoPrice === "" || row.promoPrice === null || row.promoPrice === undefined
+          ? ""
+          : (parseFloat(row.promoPrice) || 0),
+        selectedQty: parseFloat(row.selectedQty || 0) || 0,
+      };
+      normalizedRow.rowKey = this._getPromotionSelectionRowKey(normalizedRow);
+      rows.push(normalizedRow);
+    };
+
+    sourcePromotions.forEach((promo) => {
+      const result = promo?.calculated_result;
+      if (!promo || !result || typeof result !== "object") {
+        return;
+      }
+
+      const promoCode = String(promo.code || promo.selling_policy_code || "");
+      const buildDisplayName = (name) => {
+        const cleanName = String(name || "").trim();
+        return promoCode ? `${cleanName} (${promoCode})` : cleanName;
+      };
+
+      if (promo.type === "buy_x_get_y") {
+        const pushGiftRow = (groupId, groupIndex, productId, sku, productName, qty, unitName = "") => {
+          pushRow({
+            promoId: promo.id,
+            promoCode,
+            promoName: promo.name,
+            groupId,
+            groupIndex,
+            rowType: "gift",
+            productId,
+            sku,
+            productName: buildDisplayName(productName),
+            unitName: unitName || this._getDisplayProductUnitName(productId, sku),
+            giftQty: qty,
+            retailPrice: this._getDisplayProductRetailPrice(productId, sku),
+            promoPrice: "",
+            selectedQty: 0,
+          });
+        };
+
+        if (result.free_items > 0 && result.free_product_id) {
+          pushGiftRow(
+            String(promo.id),
+            0,
+            result.free_product_id,
+            result.free_product_sku || result.gift_product_sku || result.gift_sku || "",
+            result.free_product_name || "Quà tặng",
+            result.free_items,
+            result.unit_name || "",
+          );
+        }
+
+        if (Array.isArray(result.gift_options)) {
+          const times = parseInt(result.times, 10) || 1;
+          result.gift_options.forEach((opt, optionIndex) => {
+            pushGiftRow(
+              String(promo.id),
+              0,
+              opt.product_id || 0,
+              opt.sku || opt.product_sku || "",
+              opt.product_name || "Quà tặng",
+              times * (parseFloat(opt.qty || 1) || 1),
+              opt.unit_name || "",
+            );
+            rows[rows.length - 1].optionIndex = optionIndex;
+            rows[rows.length - 1].rowKey = this._getPromotionSelectionRowKey(rows[rows.length - 1]);
+          });
+        }
+
+        if (Array.isArray(result.extra_gifts)) {
+          result.extra_gifts.forEach((extraGift, extraIndex) => {
+            const groupId = `${promo.id}_eg${extraIndex}`;
+            if (extraGift.free_items > 0 && extraGift.free_product_id) {
+              pushGiftRow(
+                groupId,
+                extraIndex + 1,
+                extraGift.free_product_id,
+                extraGift.free_product_sku || extraGift.gift_product_sku || extraGift.gift_sku || "",
+                extraGift.free_product_name || "Quà tặng",
+                extraGift.free_items,
+                extraGift.unit_name || "",
+              );
+            }
+
+            if (Array.isArray(extraGift.gift_options)) {
+              const times = parseInt(extraGift.times, 10) || 1;
+              extraGift.gift_options.forEach((opt, optionIndex) => {
+                pushGiftRow(
+                  groupId,
+                  extraIndex + 1,
+                  opt.product_id || 0,
+                  opt.sku || opt.product_sku || "",
+                  opt.product_name || "Quà tặng",
+                  times * (parseFloat(opt.qty || 1) || 1),
+                  opt.unit_name || "",
+                );
+                rows[rows.length - 1].optionIndex = optionIndex;
+                rows[rows.length - 1].rowKey = this._getPromotionSelectionRowKey(rows[rows.length - 1]);
+              });
+            }
+          });
+        }
+      }
+
+      const pushDiscountRowsForSkus = (matchedSkus, promoPriceResolver = null) => {
+        (Array.isArray(matchedSkus) ? matchedSkus : []).forEach((sku, index) => {
+          const retailPrice = this._getDisplayProductRetailPrice(0, sku);
+          const promoPrice = typeof promoPriceResolver === "function"
+            ? promoPriceResolver(sku, retailPrice, index)
+            : "";
+          pushRow({
+            promoId: promo.id,
+            promoCode,
+            promoName: promo.name,
+            groupId: `${promo.id}_discount_${index}`,
+            groupIndex: index,
+            rowType: "discount",
+            productId: 0,
+            sku,
+            productName: buildDisplayName(this._getDisplayProductName(0, sku)),
+            unitName: this._getDisplayProductUnitName(0, sku),
+            giftQty: 0,
+            retailPrice,
+            promoPrice,
+            selectedQty: 0,
+          });
+        });
+      };
+
+      if (promo.type === "percent_discount" && Array.isArray(result.matched_skus)) {
+        const detailLookup = result.discount_line_details || {};
+        pushDiscountRowsForSkus(result.matched_skus, (sku, retailPrice) => {
+          const details = Array.isArray(detailLookup[sku]) ? detailLookup[sku] : [];
+          const fixedBundle = details.find((detail) => detail?.kind === "fixed_bundle");
+          if (fixedBundle && retailPrice > 0) {
+            return Math.max(0, retailPrice - (parseFloat(fixedBundle.fixed_discount_amount || 0) || 0));
+          }
+          return "";
+        });
+      }
+
+      if (promo.type === "batch_price" && result.batch_price > 0) {
+        const skuList = Array.isArray(result.matched_skus) && result.matched_skus.length > 0
+          ? result.matched_skus
+          : (Array.isArray(promo.calculated_result?.matched_skus) ? promo.calculated_result.matched_skus : []);
+        pushDiscountRowsForSkus(skuList, () => result.batch_price);
+      }
+    });
+
+    return rows;
+  },
+
+  getPromotionSelectionRows() {
+    const selectedLookup = this.selectedPromotionRowKeys || {};
+    return (this.promotionSelectionRows || []).map((row) => ({
+      ...row,
+      selected: !!selectedLookup[row.rowKey],
+      selectedQty: !!selectedLookup[row.rowKey] ? (row.rowType === "gift" ? row.giftQty : 0) : 0,
+    }));
   },
 
   getEffectiveGiftProducts() {
@@ -344,28 +663,37 @@ window.posPromotionMethods = {
           const couponPromotions = (targetState.appliedPromotions || []).filter(
             (promo) => promo.appliedViaCoupon,
           );
-          const couponPromoIds = couponPromotions.map((promo) => promo.id);
-          const autoPromotions = nextAvailablePromotions.filter(
-            (promo) => !couponPromoIds.includes(promo.id),
-          );
-          const nextAppliedPromotions = [
-            ...couponPromotions,
-            ...autoPromotions,
-          ];
+          const nextSelectionRows = this.buildPromotionSelectionRows(nextAvailablePromotions);
+          const allowedRowKeys = new Set(nextSelectionRows.map((row) => row.rowKey));
+          const preservedSelections = {};
+          Object.keys(targetState.selectedPromotionRowKeys || {}).forEach((rowKey) => {
+            if (allowedRowKeys.has(rowKey)) {
+              preservedSelections[rowKey] = 1;
+            }
+          });
 
           targetTab.promotionState = this.clonePromotionState({
             ...targetState,
             availablePromotions: nextAvailablePromotions,
-            appliedPromotions: nextAppliedPromotions,
-            totalDiscount: this.calculatePromotionDiscountTotal(
-              nextAppliedPromotions,
-            ),
+            promotionSelectionRows: nextSelectionRows,
+            selectedPromotionRowKeys: preservedSelections,
+            appliedPromotions: couponPromotions,
+            totalDiscount: this.calculatePromotionDiscountTotal(couponPromotions),
           });
           return;
         }
 
         this.availablePromotions = nextAvailablePromotions;
-        this.applyAllPromotions();
+        this.promotionSelectionRows = this.buildPromotionSelectionRows(nextAvailablePromotions);
+        const allowedRowKeys = new Set(this.promotionSelectionRows.map((row) => row.rowKey));
+        const nextSelections = {};
+        Object.keys(this.selectedPromotionRowKeys || {}).forEach((rowKey) => {
+          if (allowedRowKeys.has(rowKey)) {
+            nextSelections[rowKey] = 1;
+          }
+        });
+        this.selectedPromotionRowKeys = nextSelections;
+        this.syncAppliedPromotionsFromSelections();
         this.syncPromotionStateToTab(tab);
       }
     } catch (err) {
@@ -398,6 +726,143 @@ window.posPromotionMethods = {
     this.syncPromotionGiftCartItems();
 
     this.calculateTotalDiscount();
+  },
+
+  _clonePromotionForSelection(promo) {
+    return JSON.parse(JSON.stringify(promo || {}));
+  },
+
+  _buildAppliedPromotionsFromSelections() {
+    this.giftOptionQtys = {};
+    const couponPromotions = (this.appliedPromotions || []).filter(
+      (promo) => promo?.appliedViaCoupon,
+    );
+    const selectedRows = this.getPromotionSelectionRows().filter((row) => row.selected);
+    const selectedPromoIds = Array.from(new Set(selectedRows.map((row) => String(row.promoId || "")).filter(Boolean)));
+    const nextAppliedPromotions = [...couponPromotions];
+
+    selectedPromoIds.forEach((promoId) => {
+      const sourcePromo = (this.availablePromotions || []).find(
+        (promo) => String(promo?.id || "") === promoId,
+      );
+      if (!sourcePromo) {
+        return;
+      }
+
+      const clonedPromo = this._clonePromotionForSelection(sourcePromo);
+      if (clonedPromo?.type === "buy_x_get_y" && clonedPromo?.calculated_result) {
+        const selectedPromoRows = selectedRows.filter(
+          (row) => String(row.promoId || "") === promoId,
+        );
+        const result = clonedPromo.calculated_result;
+        const selectedGroupRows = {};
+        selectedPromoRows.forEach((row) => {
+          selectedGroupRows[String(row.groupId || "")] = selectedGroupRows[String(row.groupId || "")] || [];
+          selectedGroupRows[String(row.groupId || "")].push(row);
+        });
+
+        const baseGroupId = String(clonedPromo.id);
+        if (result.free_items > 0 && result.free_product_id) {
+          const hasBaseFixedSelection = (selectedGroupRows[baseGroupId] || []).some(
+            (row) => row.rowType === "gift" && row.optionIndex === null,
+          );
+          if (!hasBaseFixedSelection) {
+            result.free_items = 0;
+          }
+        }
+        if (Array.isArray(result.gift_options)) {
+          const selectedOptionRow = (selectedGroupRows[baseGroupId] || []).find(
+            (row) => row.optionIndex !== null && row.optionIndex !== undefined,
+          );
+          const times = Math.max(0, parseInt(result.times, 10) || 0);
+          this.giftOptionQtys[baseGroupId] = new Array(result.gift_options.length).fill(0);
+          if (selectedOptionRow) {
+            this.giftOptionQtys[baseGroupId][selectedOptionRow.optionIndex] = times;
+          } else {
+            result.times = 0;
+          }
+        }
+
+        if (Array.isArray(result.extra_gifts)) {
+          result.extra_gifts = result.extra_gifts.map((extraGift, extraIndex) => {
+            const groupId = `${clonedPromo.id}_eg${extraIndex}`;
+            const nextExtraGift = { ...extraGift };
+            const selectedExtraRows = selectedGroupRows[groupId] || [];
+
+            if (nextExtraGift.free_items > 0 && nextExtraGift.free_product_id) {
+              const hasSelectedFixedGift = selectedExtraRows.some(
+                (row) => row.rowType === "gift" && row.optionIndex === null,
+              );
+              if (!hasSelectedFixedGift) {
+                nextExtraGift.free_items = 0;
+              }
+            }
+
+            if (Array.isArray(nextExtraGift.gift_options)) {
+              const selectedOptionRow = selectedExtraRows.find(
+                (row) => row.optionIndex !== null && row.optionIndex !== undefined,
+              );
+              const times = Math.max(0, parseInt(nextExtraGift.times, 10) || 0);
+              this.giftOptionQtys[groupId] = new Array(nextExtraGift.gift_options.length).fill(0);
+              if (selectedOptionRow) {
+                this.giftOptionQtys[groupId][selectedOptionRow.optionIndex] = times;
+              } else {
+                nextExtraGift.times = 0;
+              }
+            }
+
+            return nextExtraGift;
+          });
+        }
+      }
+      nextAppliedPromotions.push(clonedPromo);
+    });
+
+    return nextAppliedPromotions;
+  },
+
+  syncAppliedPromotionsFromSelections() {
+    this.appliedPromotions = this._buildAppliedPromotionsFromSelections();
+    this._syncGiftLotsToNewQuantities();
+    this.syncPromotionGiftCartItems();
+    this.calculateTotalDiscount();
+    this.syncPromotionStateToTab();
+  },
+
+  togglePromotionSelectionRow(rowKey) {
+    const next = { ...(this.selectedPromotionRowKeys || {}) };
+    const row = (this.promotionSelectionRows || []).find((candidate) => candidate.rowKey === rowKey);
+    if (next[rowKey]) {
+      delete next[rowKey];
+    } else {
+      if (row?.rowType === "gift" && row?.optionIndex !== null && row?.optionIndex !== undefined) {
+        (this.promotionSelectionRows || []).forEach((candidate) => {
+          if (
+            candidate?.rowType === "gift" &&
+            candidate?.groupId === row.groupId &&
+            candidate?.optionIndex !== null &&
+            candidate?.optionIndex !== undefined
+          ) {
+            delete next[candidate.rowKey];
+          }
+        });
+      }
+      next[rowKey] = 1;
+    }
+    this.selectedPromotionRowKeys = next;
+  },
+
+  confirmPromotionSelections() {
+    this.syncAppliedPromotionsFromSelections();
+    this.promotionPickerOpen = false;
+    this.togglePromotionDetails(true);
+  },
+
+  cancelPromotionSelections() {
+    this.selectedPromotionRowKeys = {};
+    this.syncAppliedPromotionsFromSelections();
+    this.promotionPickerOpen = false;
+    this.togglePromotionDetails(false);
   },
 
   /**
@@ -659,6 +1124,9 @@ window.posPromotionMethods = {
   resetPromotions() {
     this.appliedPromotions = [];
     this.availablePromotions = [];
+    this.promotionSelectionRows = [];
+    this.selectedPromotionRowKeys = {};
+    this.promotionPickerOpen = false;
     this.totalDiscount = 0;
     this.couponCode = "";
     this.couponError = "";
