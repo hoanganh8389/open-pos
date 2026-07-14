@@ -4132,6 +4132,10 @@ class TGS_POS_Ajax_Order
         $store_hours = sanitize_text_field($_POST['store_hours'] ?? '');
         $store_logo = esc_url_raw($_POST['store_logo'] ?? '');
         $theme_color = sanitize_hex_color($_POST['theme_color'] ?? '') ?: '#2B5BA8';
+        $layout_mode = sanitize_text_field($_POST['layout_mode'] ?? 'classic');
+        if (!in_array($layout_mode, ['compact', 'classic'], true)) {
+            $layout_mode = 'classic';
+        }
         $bank_id = sanitize_text_field($_POST['bank_id'] ?? '');
         $bank_account_no = sanitize_text_field($_POST['bank_account_no'] ?? '');
         $bank_account_name = sanitize_text_field($_POST['bank_account_name'] ?? '');
@@ -4150,6 +4154,7 @@ class TGS_POS_Ajax_Order
         update_option('tgs_shop_hours', $store_hours);
         update_option('tgs_shop_logo', $store_logo);
         update_option('tgs_pos_theme_color', $theme_color);
+        update_option('tgs_pos_layout_mode', $layout_mode);
         update_option('tgs_bank_id', $bank_id);
         update_option('tgs_bank_account_no', $bank_account_no);
         update_option('tgs_bank_account_name', $bank_account_name);
@@ -4176,6 +4181,7 @@ class TGS_POS_Ajax_Order
         wp_send_json_success([
             'message' => 'Đã lưu cấu hình thành công',
             'theme_color' => $theme_color,
+            'layout_mode' => $layout_mode,
             'store_phone' => $store_phone,
             'store_website' => $store_website,
             'store_hours' => $store_hours,

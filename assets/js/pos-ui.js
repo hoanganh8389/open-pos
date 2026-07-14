@@ -302,6 +302,246 @@ window.posUiMethods = {
     window.location.href = loginUrl;
   },
 
+  // === COMPACT POS ===
+
+  getCompactCartRows() {
+    const currentTab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    const cartItems = Array.isArray(currentTab?.cart) ? currentTab.cart : [];
+    return typeof this.getDisplayCartItems === "function"
+      ? this.getDisplayCartItems(cartItems)
+      : cartItems;
+  },
+
+  getCompactCartLineTotal(item) {
+    if (!item) return 0;
+    const qty = Number(item.qty || 0);
+    const unitPrice = Number(item.price || 0);
+    const lineTotal = Math.round(qty * unitPrice);
+    const discount = typeof this.getCartItemPromotionDiscount === "function"
+      ? Math.round(this.getCartItemPromotionDiscount(item) || 0)
+      : 0;
+    return Math.max(0, lineTotal - discount);
+  },
+
+  getCompactCartDiscountValue(item) {
+    if (!item || typeof this.getCartItemPromotionDiscount !== "function") {
+      return 0;
+    }
+    return Math.max(0, Math.round(this.getCartItemPromotionDiscount(item) || 0));
+  },
+
+  getCompactCartDiscountPercent(item) {
+    const qty = Number(item?.qty || 0);
+    const unitPrice = Number(item?.price || 0);
+    const base = qty * unitPrice;
+    if (!(base > 0)) return 0;
+    return Math.round((this.getCompactCartDiscountValue(item) / base) * 10000) / 100;
+  },
+
+  getCompactCartRowCount() {
+    return this.getCompactCartRows().length;
+  },
+
+  getCompactCartQtyTotal() {
+    return this.getCompactCartRows().reduce((sum, item) => sum + Number(item?.qty || 0), 0);
+  },
+
+  getCompactCartExpiry(item) {
+    if (!item) return "";
+
+    const details = Array.isArray(item.lotDetails) ? item.lotDetails : [];
+    const detailDates = details
+      .map((lot) => String(lot?.exp_date || "").trim())
+      .filter(Boolean);
+
+    if (detailDates.length > 0) {
+      return Array.from(new Set(detailDates)).join(", ");
+    }
+
+    const hsd = String(item.hsd || item.hsd_display || "").trim();
+    return hsd;
+  },
+
+  getCompactCartExpiryClass(item) {
+    return this.getCompactCartExpiry(item) ? "text-slate-700" : "text-slate-400";
+  },
+
+  removeCompactCartRow(item) {
+    if (typeof this.removeFromCart === "function") {
+      this.removeFromCart(item);
+    }
+  },
+
+  hasSelectableCompactPromotionRows() {
+    if (typeof this.getPromotionSelectionRows !== "function") {
+      return false;
+    }
+
+    return this.getPromotionSelectionRows().some((row) => !row.disabled);
+  },
+
+  needsCompactPromotionReview() {
+    const hasPending =
+      typeof this.hasPromotionPendingActions === "function" &&
+      this.hasPromotionPendingActions();
+    const hasSelectableRows = this.hasSelectableCompactPromotionRows();
+    const selectedCount = Object.keys(this.selectedPromotionRowKeys || {}).length;
+
+    return hasPending || (hasSelectableRows && selectedCount === 0);
+  },
+
+  openCompactPromotionModal() {
+    this.showPromotionDetails = true;
+    this.showCompactPromotionModal = true;
+  },
+
+  closeCompactPromotionModal() {
+    this.showCompactPromotionModal = false;
+  },
+
+  applyCompactPromotionSelections() {
+    if (typeof this.confirmPromotionSelections === "function") {
+      this.confirmPromotionSelections();
+    }
+
+    if (this.needsCompactPromotionReview()) {
+      this.showToast("warning", "Cần chọn đủ quà tặng hoặc xử lý khuyến mãi trước khi thanh toán");
+      this.showCompactPromotionModal = true;
+      return;
+    }
+
+    this.showCompactPromotionModal = false;
+    this.showToast("info", "Đã áp dụng khuyến mãi. Bấm Thanh toán lần nữa để hoàn tất.");
+  },
+
+  handleCompactCheckout() {
+    if (this.needsCompactPromotionReview()) {
+      this.openCompactPromotionModal();
+      return;
+    }
+
+    if (this.canSubmit()) {
+      this.submitOrder();
+      return;
+    }
+
+    this.showToast("warning", "Kiểm tra lại hóa đơn trước khi thanh toán");
+  },
+
+  canStartCompactCheckout() {
+    const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    const subtotal =
+      typeof this.getTotalPrice === "function" ? Number(this.getTotalPrice() || 0) : 0;
+    return !!(tab && Array.isArray(tab.cart) && tab.cart.length > 0 && subtotal >= 0);
+  },
+
+  getCompactCustomerField(field) {
+    const customer = this.selectedCustomer || {};
+    if (field === "name") {
+      return customer?.name || "Khách lẻ";
+    }
+    return customer?.[field] || "";
+  },
+
+  getCompactCashierCode() {
+    const customer = window.posTailwindConfig || {};
+    return String(customer.cashierName || "").trim() ? "WP" : "";
+  },
+
+  getCompactSaleNotes() {
+    return String(this.orderNote || "").trim();
+  },
+
+  initCompactExcelColumns() {
+    if (this._compactExcelInitialized) return;
+    this._compactExcelInitialized = true;
+
+    this.$nextTick(() => {
+      const table = document.getElementById("pos-compact-cart-table");
+      if (!table) return;
+
+      const headers = table.querySelectorAll("th[data-column-key]");
+      headers.forEach((header) => {
+        if (header.querySelector(".pos-excel-resizer")) {
+          return;
+        }
+
+        const columnKey = header.dataset.columnKey;
+
+        const resizer = document.createElement("span");
+        resizer.className = "pos-excel-resizer";
+        header.appendChild(resizer);
+
+        let startX = 0;
+        let startWidth = 0;
+
+        const onMove = (event) => {
+          const delta = event.clientX - startX;
+          const nextWidth = Math.max(48, startWidth + delta);
+          this.setCompactColumnWidth(columnKey, nextWidth);
+        };
+
+        const stopResize = () => {
+          document.removeEventListener("mousemove", onMove);
+          document.removeEventListener("mouseup", stopResize);
+        };
+
+        resizer.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          startX = event.clientX;
+          startWidth = header.getBoundingClientRect().width;
+          document.addEventListener("mousemove", onMove);
+          document.addEventListener("mouseup", stopResize);
+        });
+
+        resizer.addEventListener("dblclick", (event) => {
+          event.preventDefault();
+          this.autoFitCompactColumn(header.dataset.columnKey);
+        });
+      });
+    });
+  },
+
+  setCompactColumnWidth(columnKey = "", width = 0) {
+    if (!columnKey || !width) return;
+
+    const safeWidth = Math.max(48, Math.round(width));
+    const header = document.querySelector(
+      `#pos-compact-cart-table th[data-column-key="${columnKey}"]`,
+    );
+    if (header) {
+      header.style.width = `${safeWidth}px`;
+      header.style.minWidth = `${safeWidth}px`;
+    }
+
+    const footerCell = document.querySelector(
+      `#pos-compact-cart-footer-table [data-footer-key="${columnKey}"]`,
+    );
+    if (footerCell) {
+      footerCell.style.width = `${safeWidth}px`;
+      footerCell.style.minWidth = `${safeWidth}px`;
+      footerCell.style.maxWidth = `${safeWidth}px`;
+    }
+  },
+
+  autoFitCompactColumn(columnKey = "") {
+    const table = document.getElementById("pos-compact-cart-table");
+    if (!table || !columnKey) return;
+
+    const header = table.querySelector(`th[data-column-key="${columnKey}"]`);
+    if (!header) return;
+
+    const cells = table.querySelectorAll(`[data-cell-key="${columnKey}"]`);
+    let maxWidth = header.scrollWidth + 20;
+
+    cells.forEach((cell) => {
+      maxWidth = Math.max(maxWidth, cell.scrollWidth + 20);
+    });
+
+    const safeWidth = Math.min(Math.max(maxWidth, 48), 420);
+    this.setCompactColumnWidth(columnKey, safeWidth);
+  },
+
   // === FORMATTING ===
 
   formatNumber(number) {

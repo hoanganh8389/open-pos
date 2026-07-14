@@ -308,6 +308,69 @@ window.posCustomerMethods = {
     return { name: query };
   },
 
+  async searchCustomerByQuery(query = "") {
+    const normalizedQuery = String(query || "").trim();
+    if (normalizedQuery.length < 2) {
+      return [];
+    }
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_search_customer");
+    formData.append("query", normalizedQuery);
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+    const response = await fetch(
+      window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+      {
+        method: "POST",
+        body: formData,
+      },
+    );
+    const data = await response.json();
+
+    if (data.success && Array.isArray(data.data)) {
+      return data.data;
+    }
+
+    return [];
+  },
+
+  async handleCompactCustomerPhoneEnter() {
+    const query = String(this.customerSearch || "").trim();
+    if (!query) {
+      this.selectGuestCustomer();
+      return;
+    }
+
+    try {
+      this.isSearchingCustomer = true;
+      const matches = await this.searchCustomerByQuery(query);
+      this.customerResults = matches;
+      this.isSearchingCustomer = false;
+
+      const exactMatch = matches.find((customer) => {
+        const phone = String(customer?.phone || "").replace(/\D/g, "");
+        const normalizedQuery = query.replace(/\D/g, "");
+        return phone && normalizedQuery && phone === normalizedQuery;
+      });
+
+      if (exactMatch) {
+        this.selectCustomer(exactMatch);
+        return;
+      }
+
+      if (matches.length > 0) {
+        this.selectCustomer(matches[0]);
+        return;
+      }
+
+      this.openCustomerModal({ phone: query, name: "Khách lẻ" });
+    } catch (error) {
+      this.isSearchingCustomer = false;
+      this.showToast("error", "Không tìm được khách hàng");
+    }
+  },
+
   searchCustomer() {
     if (!this.customerSearch || this.customerSearch.length < 2) {
       this.customerResults = [];
@@ -361,7 +424,7 @@ window.posCustomerMethods = {
     const normalizedCustomer = this.normalizeCustomer(customer);
 
     this.selectedCustomer = normalizedCustomer;
-    this.customerSearch = "";
+    this.customerSearch = normalizedCustomer.phone || "";
     this.customerResults = [];
     this.getCurrentTab().customer = normalizedCustomer;
     this.showCustomerDropdown = false;

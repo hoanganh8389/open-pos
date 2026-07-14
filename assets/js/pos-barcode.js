@@ -18,6 +18,8 @@ window.posBarcodeMethods = {
   isSearching: false,
   isResolvingSearch: false,
   _pendingSearchOperations: 0,
+  showCompactSearchModal: false,
+  highlightedSearchIndex: 0,
 
   beginSearchLoading() {
     this._pendingSearchOperations = (this._pendingSearchOperations || 0) + 1;
@@ -93,6 +95,8 @@ window.posBarcodeMethods = {
     this.isSearching = false;
     this.isResolvingSearch = false;
     this._pendingSearchOperations = 0;
+    this.showCompactSearchModal = false;
+    this.highlightedSearchIndex = 0;
   },
 
   handleSuccessfulProductAdd() {
@@ -151,6 +155,15 @@ window.posBarcodeMethods = {
    * Handle barcode keydown for detecting scan patterns
    */
   handleBarcodeKeydown(e) {
+    if (
+      this.shouldShowCompactSearchModal &&
+      this.shouldShowCompactSearchModal() &&
+      ["ArrowDown", "ArrowUp", "Enter", "Escape"].includes(e.key)
+    ) {
+      this.handleCompactSearchKeydown(e);
+      return;
+    }
+
     const now = Date.now();
     const timeDiff = now - this.lastInputTime;
 
@@ -184,10 +197,13 @@ window.posBarcodeMethods = {
     if (trimmedNextValue.length > 0) {
       this.isSearching = true;
       this.isResolvingSearch = true;
+      this.showCompactSearchModal = true;
     } else {
       this.isSearching = false;
       this.isResolvingSearch = false;
       this._pendingSearchOperations = 0;
+      this.showCompactSearchModal = false;
+      this.highlightedSearchIndex = 0;
     }
 
     if (e.inputType === "insertText" && e.data) {
@@ -207,6 +223,7 @@ window.posBarcodeMethods = {
       // Nhập thủ công: tìm kiếm like ngay (không cần qua barcode lookup)
       if (isManual) {
         if (trimmedKeyword.length >= 2) {
+          this.showCompactSearchModal = true;
           // Với chuỗi dạng mã định danh, ưu tiên lookup lot để không bỏ sót dữ liệu global_product_lots.
           if (
             trimmedKeyword.length >= 4 &&
@@ -220,6 +237,7 @@ window.posBarcodeMethods = {
           this.searchResults = [];
           this.isSearching = false;
           this.isResolvingSearch = false;
+          this.showCompactSearchModal = false;
         }
         return;
       }
@@ -232,11 +250,13 @@ window.posBarcodeMethods = {
         return;
       }
       if (trimmedKeyword.length >= 2) {
+        this.showCompactSearchModal = true;
         this.searchProducts();
       } else {
         this.searchResults = [];
         this.isSearching = false;
         this.isResolvingSearch = false;
+        this.showCompactSearchModal = false;
       }
     }, delay);
   },
@@ -447,6 +467,8 @@ window.posBarcodeMethods = {
         }));
 
         this.searchResults = mappedProducts;
+        this.showCompactSearchModal = true;
+        this.highlightedSearchIndex = 0;
 
         const exactProductMatch = this.getExactProductSearchMatch(
           mappedProducts,
@@ -458,11 +480,13 @@ window.posBarcodeMethods = {
         }
       } else {
         this.searchResults = [];
+        this.showCompactSearchModal = false;
       }
     } catch (error) {
       if (error?.name !== "AbortError") {
         console.error("Error searching products:", error);
         this.searchResults = [];
+        this.showCompactSearchModal = false;
       }
     } finally {
       this.endSearchLoading();
@@ -473,6 +497,73 @@ window.posBarcodeMethods = {
    * Global HID scanner listener — capture scans without needing to focus the search input.
    * Detects HID barcode scanners by keystroke timing (< 80ms between chars).
    */
+  shouldShowCompactSearchModal() {
+    return !!(
+      this.showCompactSearchModal &&
+      String(this.keyword || "").trim().length >= 2
+    );
+  },
+
+  closeCompactSearchModal() {
+    this.showCompactSearchModal = false;
+    this.highlightedSearchIndex = 0;
+  },
+
+  handleCompactSearchKeydown(e) {
+    const total = Array.isArray(this.searchResults) ? this.searchResults.length : 0;
+    if (total <= 0) {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        this.closeCompactSearchModal();
+      }
+      return;
+    }
+
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      this.highlightedSearchIndex = (this.highlightedSearchIndex + 1) % total;
+      this.scrollHighlightedSearchRowIntoView();
+      return;
+    }
+
+    if (e.key === "ArrowUp") {
+      e.preventDefault();
+      this.highlightedSearchIndex =
+        (this.highlightedSearchIndex - 1 + total) % total;
+      this.scrollHighlightedSearchRowIntoView();
+      return;
+    }
+
+    if (e.key === "Escape") {
+      e.preventDefault();
+      this.closeCompactSearchModal();
+      return;
+    }
+
+    if (e.key === "Enter") {
+      e.preventDefault();
+      const product = this.searchResults[this.highlightedSearchIndex];
+      if (!product) return;
+
+      Promise.resolve(
+        this.selectProductFromSearch(product, { source: "search" }),
+      ).finally(() => {
+        this.closeCompactSearchModal();
+      });
+    }
+  },
+
+  scrollHighlightedSearchRowIntoView() {
+    requestAnimationFrame(() => {
+      const activeRow = document.querySelector(
+        `.pos-search-modal-row[data-search-index="${this.highlightedSearchIndex}"]`,
+      );
+      if (activeRow && typeof activeRow.scrollIntoView === "function") {
+        activeRow.scrollIntoView({ block: "nearest" });
+      }
+    });
+  },
+
   initGlobalScannerListener() {
     if (this._globalScannerBound) return;
     this._globalScannerBound = true;

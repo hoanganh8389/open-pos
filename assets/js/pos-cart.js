@@ -230,7 +230,13 @@ window.posCartMethods = {
       (left, right) => Number(right?.ratio || 1) - Number(left?.ratio || 1),
     );
 
-    return sortedConfigs[0] || {
+    const preferredNonThung = sortedConfigs.find((cfg) => {
+      if (!cfg) return false;
+      if (sortedConfigs.length <= 1) return true;
+      return String(cfg.unit || "").trim().toLowerCase() !== "thùng";
+    });
+
+    return preferredNonThung || sortedConfigs[0] || {
       unit: String(fallbackBaseUnit || "Ä‘Æ¡n vá»‹"),
       ratio: 1,
     };

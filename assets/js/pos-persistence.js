@@ -30,8 +30,12 @@ window.posPersistenceMethods = {
       const state = {
         orderTabs: this.orderTabs.map((tab) => ({
           id: tab.id,
+          createdAt: tab.createdAt || null,
+          title: tab.title || "",
           cart: tab.cart,
           customer: tab.customer,
+          customerSearchDraft: tab.customerSearchDraft || "",
+          meta: tab.meta || null,
           promotionState:
             tab.id === this.activeTabId && currentPromotionState
               ? currentPromotionState
@@ -78,6 +82,10 @@ window.posPersistenceMethods = {
       // Khôi phục tabs
       this.orderTabs = state.orderTabs.map((tab) => ({
         ...tab,
+        createdAt: tab.createdAt || null,
+        title: tab.title || "",
+        customerSearchDraft: tab.customerSearchDraft || "",
+        meta: tab.meta || null,
         customer: this.normalizeCustomer(tab.customer),
         promotionState:
           typeof this.clonePromotionState === "function"

@@ -244,6 +244,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $query = trim((string) $query);
             $blog_id = (int) ($args['blog_id'] ?? get_current_blog_id());
             $parent_only = array_key_exists('parent_only', $args) ? (bool) $args['parent_only'] : true;
+            $exclude_gift_z = array_key_exists('exclude_gift_z', $args) ? (bool) $args['exclude_gift_z'] : false;
 
             $where = [
                 '(p.deleted_at IS NULL)',
@@ -253,6 +254,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             if ($parent_only) {
                 $where[] = "(p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')";
+            }
+
+            if ($exclude_gift_z) {
+                $where[] = "(p.global_product_name IS NULL OR p.global_product_name NOT LIKE '(Z)%')";
             }
 
             if ($query !== '') {

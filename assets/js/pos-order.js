@@ -71,7 +71,13 @@ window.posOrderMethods = {
   processSubmitOrder() {
     this.resetReceiptWorkflowState();
     const time = new Date();
-    this.receiptNo = `HD${Math.round(time.getTime() / 1000)}`;
+    const currentInvoiceCode =
+      typeof this.getCurrentInvoiceMeta === "function"
+        ? String(this.getCurrentInvoiceMeta()?.invoiceCode || "").trim()
+        : "";
+    this.receiptNo =
+      currentInvoiceCode ||
+      `HD1_${time.getTime().toString(36).toUpperCase().slice(-5)}`;
     this.receiptDate = this.formatDate(time);
     const splitQrRow =
       typeof this.getPrimarySplitQrRow === "function"

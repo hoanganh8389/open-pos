@@ -18,6 +18,7 @@
 // Exit if accessed directly
 
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-theme-accent.php';
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 
 // Get settings
 // $pos_table = $wpdb->base_prefix . "tmd_pos";
@@ -36,6 +37,8 @@ $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
 $store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
 $startup_logo = TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
+$layout_mode = get_option('tgs_pos_layout_mode', 'classic');
+$is_compact_layout = $layout_mode !== 'classic';
 $bank_info = [
     'bankId' => (string) get_option('tgs_bank_id', ''),
     'accountNo' => (string) get_option('tgs_bank_account_no', ''),
@@ -178,6 +181,7 @@ if (
     #pos-tailwind-app {
         overscroll-behavior: contain;
         touch-action: pan-y;
+        height: 98vh;
     }
 
     /* Prevent text selection on mobile */
@@ -291,6 +295,589 @@ if (
             max-width: 90%;
         }
     }
+
+    .pos-compact-shell {
+        background: linear-gradient(180deg, #f6f8fb 0%, #eef3f8 100%);
+        padding: 8px;
+    }
+
+    .pos-compact-shell__grid {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr) auto;
+        gap: 8px;
+        height: 100%;
+    }
+
+    .pos-compact-panel {
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid #d8e0ea;
+        border-radius: 14px;
+        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+    }
+
+    .pos-compact-panel--header {
+        display: grid;
+        grid-template-columns: 150px minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px;
+        position: relative;
+        overflow: visible;
+        z-index: 15;
+    }
+
+    .pos-compact-brand {
+        display: grid;
+        align-content: start;
+        gap: 8px;
+        min-width: 0;
+    }
+
+    .pos-compact-brand__logo-wrap {
+        width: 100%;
+    }
+
+    .pos-compact-brand__logo {
+        display: block;
+        width: 100%;
+        height: auto;
+        object-fit: contain;
+    }
+
+    .pos-compact-brand__title {
+        margin: 0;
+        font-size: 16px;
+        line-height: 1.1;
+        font-weight: 700;
+        color: #16324f;
+        text-align: center;
+    }
+
+    .pos-compact-header-main {
+        display: grid;
+        gap: 10px;
+        overflow: visible;
+    }
+
+    .pos-compact-menu {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        justify-content: flex-start;
+    }
+
+    .pos-compact-menu__btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid #cfe0f2;
+        background: linear-gradient(180deg, #ffffff 0%, #f3f8fe 100%);
+        color: #174067;
+        border-radius: 999px;
+        font-size: 11px;
+        line-height: 1;
+        font-weight: 600;
+        padding: 7px 10px;
+        text-decoration: none;
+    }
+
+    .pos-compact-menu__btn--muted {
+        color: #6b7280;
+        background: #f8fafc;
+    }
+
+    .pos-compact-menu__icon {
+        width: 14px;
+        height: 14px;
+        flex: 0 0 14px;
+    }
+
+    .pos-compact-toolbar {
+        display: grid;
+        grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
+        gap: 10px;
+        align-items: start;
+        overflow: visible;
+    }
+
+    .pos-compact-field {
+        display: grid;
+        gap: 4px;
+    }
+
+    .pos-compact-field--search {
+        position: relative;
+        overflow: visible;
+        z-index: 25;
+    }
+
+    .pos-compact-field__label {
+        font-size: 10px;
+        line-height: 1.2;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: #60758a;
+    }
+
+    .pos-compact-input,
+    .pos-compact-textarea,
+    .pos-compact-searchbox__input {
+        width: 100%;
+        border: 1px solid #cfd9e6;
+        background: #fbfdff;
+        color: #172b3f;
+        border-radius: 10px;
+        font-size: 12px;
+        line-height: 1.3;
+        padding: 7px 10px;
+        min-height: 34px;
+    }
+
+    .pos-compact-input[readonly] {
+        background: #f7fafc;
+    }
+
+    .pos-compact-searchbox {
+        position: relative;
+        overflow: visible;
+    }
+
+    .pos-compact-search-dropdown {
+        --pos-search-col-stt: 40px;
+        --pos-search-col-sku: 90px;
+        --pos-search-col-name: 300px;
+        --pos-search-col-unit: 60px;
+        --pos-search-col-stock: 50px;
+        --pos-search-col-price: 80px;
+        --pos-search-table-width: calc(var(--pos-search-col-stt) + var(--pos-search-col-sku) + var(--pos-search-col-name) + var(--pos-search-col-unit) + var(--pos-search-col-stock) + var(--pos-search-col-price));
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        width: var(--pos-search-table-width);
+        min-width: var(--pos-search-table-width);
+        max-width: calc(100vw - 24px);
+        z-index: 80;
+        max-height: 380px;
+        overflow-x: hidden;
+        overflow-y: auto;
+        background: #fff;
+        border: 1px solid #d8e0ea;
+        border-radius: 12px;
+        box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
+    }
+
+    .pos-compact-table--search {
+        width: var(--pos-search-table-width) !important;
+        min-width: var(--pos-search-table-width) !important;
+        max-width: var(--pos-search-table-width) !important;
+        table-layout: fixed !important;
+        font-size: 10px;
+    }
+
+    .pos-compact-table--search col.col-stt {
+        width: var(--pos-search-col-stt) !important;
+    }
+
+    .pos-compact-table--search col.col-sku {
+        width: var(--pos-search-col-sku) !important;
+    }
+
+    .pos-compact-table--search col.col-name {
+        width: var(--pos-search-col-name) !important;
+    }
+
+    .pos-compact-table--search col.col-unit {
+        width: var(--pos-search-col-unit) !important;
+    }
+
+    .pos-compact-table--search col.col-stock {
+        width: var(--pos-search-col-stock) !important;
+    }
+
+    .pos-compact-table--search col.col-price {
+        width: var(--pos-search-col-price) !important;
+    }
+
+    .pos-compact-table--search th,
+    .pos-compact-table--search td {
+        padding: 3px 5px;
+    }
+
+    .pos-compact-table--search th:nth-child(1),
+    .pos-compact-table--search td:nth-child(1) {
+        width: var(--pos-search-col-stt) !important;
+        min-width: var(--pos-search-col-stt) !important;
+        max-width: var(--pos-search-col-stt) !important;
+    }
+
+    .pos-compact-table--search th:nth-child(2),
+    .pos-compact-table--search td:nth-child(2) {
+        width: var(--pos-search-col-sku) !important;
+        min-width: var(--pos-search-col-sku) !important;
+        max-width: var(--pos-search-col-sku) !important;
+    }
+
+    .pos-compact-table--search th:nth-child(3),
+    .pos-compact-table--search td:nth-child(3) {
+        width: var(--pos-search-col-name) !important;
+        min-width: var(--pos-search-col-name) !important;
+        max-width: var(--pos-search-col-name) !important;
+    }
+
+    .pos-compact-table--search th:nth-child(4),
+    .pos-compact-table--search td:nth-child(4) {
+        width: var(--pos-search-col-unit) !important;
+        min-width: var(--pos-search-col-unit) !important;
+        max-width: var(--pos-search-col-unit) !important;
+    }
+
+    .pos-compact-table--search th:nth-child(5),
+    .pos-compact-table--search td:nth-child(5) {
+        width: var(--pos-search-col-stock) !important;
+        min-width: var(--pos-search-col-stock) !important;
+        max-width: var(--pos-search-col-stock) !important;
+    }
+
+    .pos-compact-table--search th:nth-child(6),
+    .pos-compact-table--search td:nth-child(6) {
+        width: var(--pos-search-col-price) !important;
+        min-width: var(--pos-search-col-price) !important;
+        max-width: var(--pos-search-col-price) !important;
+    }
+
+    .pos-compact-table--search td:nth-child(3),
+    .pos-compact-table--search th:nth-child(3) {
+        text-align: left;
+    }
+
+    .pos-compact-searchbox__input {
+        min-height: 42px;
+        padding-right: 44px;
+        font-size: 16px;
+        font-weight: 700;
+        background: linear-gradient(180deg, #ffffff 0%, #f3f8ff 100%);
+        border-color: #9fc4ef;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 3px rgba(43, 91, 168, 0.08);
+    }
+
+    .pos-compact-searchbox__icon {
+        position: absolute;
+        top: 50%;
+        right: 6px;
+        transform: translateY(-50%);
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        border: 1px solid #c7d7ea;
+        background: #ffffff;
+        color: #2b5ba8;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pos-compact-meta-grid {
+        display: grid;
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .pos-compact-panel--table {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 0;
+    }
+
+    .pos-compact-tabs {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 8px 10px 0;
+    }
+
+    .pos-compact-tabs__list {
+        display: flex;
+        gap: 6px;
+        overflow-x: auto;
+        padding-bottom: 6px;
+    }
+
+    .pos-compact-tab {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border-radius: 10px;
+        border: 1px solid #d4deea;
+        background: #f8fbff;
+        color: #4a5b70;
+        font-size: 12px;
+        font-weight: 600;
+        padding: 6px 10px;
+        white-space: nowrap;
+    }
+
+    .pos-compact-tab.is-active {
+        background: #2b5ba8;
+        border-color: #2b5ba8;
+        color: #fff;
+    }
+
+    .pos-compact-tab--add {
+        min-width: 34px;
+        justify-content: center;
+    }
+
+    .pos-compact-tab__count,
+    .pos-compact-tab__close {
+        font-size: 10px;
+        line-height: 1;
+        opacity: 0.85;
+    }
+
+    .pos-compact-table-wrap {
+        flex: 1 1 auto;
+        overflow: auto;
+        padding: 6px 10px 0;
+        min-height: 0;
+    }
+
+    .pos-compact-panel--table>.pos-compact-table-wrap {
+        display: block;
+    }
+
+    .pos-compact-table {
+        width: 100%;
+        min-width: 1180px;
+        border-collapse: collapse;
+        table-layout: fixed;
+        font-size: 11px;
+    }
+
+    .pos-compact-table th,
+    .pos-compact-table td {
+        position: relative;
+        border: 1px solid #cdd9e6;
+        padding: 4px 6px;
+        text-align: right;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pos-compact-table thead th {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: linear-gradient(180deg, #f2f7fd 0%, #dde9f8 100%);
+        color: #12395f;
+        font-weight: 700;
+        text-align: center;
+    }
+
+    .pos-compact-table-footer-wrap {
+        flex-shrink: 0;
+        overflow: hidden;
+        padding: 0 10px 10px;
+    }
+
+    .pos-compact-table--footer {
+        min-width: 1180px;
+    }
+
+    .pos-compact-table--footer td {
+        background: #fffbe8;
+        font-weight: 600;
+    }
+
+    .pos-compact-table__empty {
+        text-align: center !important;
+        color: #6b7280;
+        padding: 22px 10px !important;
+    }
+
+    .pos-excel-resizer {
+        position: absolute;
+        top: 0;
+        right: -3px;
+        width: 6px;
+        height: 100%;
+        cursor: col-resize;
+        user-select: none;
+    }
+
+    .pos-compact-row-remove {
+        width: 18px;
+        height: 18px;
+        border: 1px solid #f0b7b7;
+        border-radius: 999px;
+        background: #fff5f5;
+        color: #b42318;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 12px;
+        line-height: 1;
+        flex-shrink: 0;
+    }
+
+    .pos-compact-panel--footer {
+        display: grid;
+        grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.8fr);
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .pos-compact-customer {
+        display: grid;
+        gap: 10px;
+    }
+
+    .pos-compact-customer__grid {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    .pos-compact-customer__actions {
+        display: flex;
+        gap: 8px;
+    }
+
+    .pos-compact-summary {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 210px;
+        gap: 10px;
+    }
+
+    .pos-compact-textarea {
+        min-height: 110px;
+        resize: none;
+    }
+
+    .pos-compact-summary__totals {
+        display: grid;
+        align-content: start;
+        gap: 8px;
+    }
+
+    .pos-compact-summary__line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        font-size: 12px;
+        color: #334155;
+    }
+
+    .pos-compact-summary__line--grand {
+        background: linear-gradient(180deg, #2b5ba8 0%, #1d4f91 100%);
+        color: #fff;
+        border-radius: 12px;
+        padding: 10px 12px;
+        font-size: 14px;
+    }
+
+    .pos-compact-submit {
+        border: none;
+        border-radius: 12px;
+        background: linear-gradient(180deg, #3bb273 0%, #228b5b 100%);
+        color: #fff;
+        font-size: 14px;
+        font-weight: 700;
+        min-height: 42px;
+    }
+
+    .pos-compact-submit:disabled {
+        opacity: 0.5;
+    }
+
+    .pos-compact-search-modal {
+        z-index: 1150;
+    }
+
+    .pos-compact-promo-modal {
+        z-index: 1160;
+    }
+
+    .pos-compact-search-modal__dialog {
+        width: min(1280px, 96vw);
+        max-height: calc(100vh - 48px);
+        background: #fff;
+        border-radius: 18px;
+        border: 1px solid #d8e0ea;
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+        overflow: hidden;
+    }
+
+    .pos-compact-search-modal__header,
+    .pos-compact-search-modal__footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 10px 12px;
+        background: #f8fbff;
+        border-bottom: 1px solid #dbe6f2;
+    }
+
+    .pos-compact-search-modal__footer {
+        border-top: 1px solid #dbe6f2;
+        border-bottom: none;
+        font-size: 11px;
+        color: #64748b;
+    }
+
+    .pos-compact-search-modal__body {
+        overflow: auto;
+        max-height: calc(100vh - 180px);
+    }
+
+    .pos-search-modal-row {
+        cursor: pointer;
+    }
+
+    .pos-search-modal-row.is-active td,
+    .pos-search-modal-row:hover td {
+        background: #d9e8fb;
+    }
+
+    @media (max-width: 1280px) {
+
+        .pos-compact-panel--header,
+        .pos-compact-panel--footer,
+        .pos-compact-toolbar {
+            grid-template-columns: 1fr;
+        }
+
+        .pos-compact-meta-grid,
+        .pos-compact-customer__grid,
+        .pos-compact-summary {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    @media (max-width: 768px) {
+        .pos-compact-shell {
+            padding: 6px;
+        }
+
+        .pos-compact-panel--header,
+        .pos-compact-panel--footer {
+            padding: 8px;
+        }
+
+        .pos-compact-meta-grid,
+        .pos-compact-customer__grid,
+        .pos-compact-summary {
+            grid-template-columns: 1fr;
+        }
+
+        .pos-compact-tabs {
+            flex-direction: column;
+            align-items: stretch;
+        }
+    }
     </style>
 
     <?php wp_head(); ?>
@@ -330,889 +917,1313 @@ if (
             x-transition:enter="transition-opacity ease-out duration-200"
             x-transition:leave="transition-opacity ease-in duration-150"></div>
 
+        <?php if ($is_compact_layout) : ?>
+        <div class="pos-compact-shell flex-1 min-w-0 h-full">
+            <div class="pos-compact-shell__grid">
+                <section class="pos-compact-panel pos-compact-panel--header">
+                    <div class="pos-compact-brand">
+                        <div class="pos-compact-brand__logo-wrap">
+                            <img src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo"
+                                class="pos-compact-brand__logo">
+                        </div>
+                        <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
+                    </div>
+
+                    <div class="pos-compact-header-main">
+                        <div class="pos-compact-menu">
+                            <?php
+                            $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
+                            foreach ($compact_sidebar_groups as $group) :
+                                foreach (($group['items'] ?? []) as $item) :
+                            ?>
+                            <a href="<?php echo esc_url($item['url'] ?? '#'); ?>" class="pos-compact-menu__btn">
+                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
+                                </svg>
+                                <span><?php echo esc_html($item['label'] ?? ''); ?></span>
+                            </a>
+                            <?php
+                                endforeach;
+                            endforeach;
+                            ?>
+                            <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
+                                class="pos-compact-menu__btn pos-compact-menu__btn--muted">
+                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                        d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
+                                </svg>
+                                <span>Đăng xuất</span>
+                            </a>
+                        </div>
+
+                        <div class="pos-compact-toolbar">
+                            <div class="pos-compact-field pos-compact-field--search">
+                                <label class="pos-compact-field__label">Tìm sản phẩm</label>
+                                <div class="pos-compact-searchbox">
+                                    <input type="text" id="barcode-search-input" class="pos-compact-searchbox__input"
+                                        placeholder="SKU / barcode / tên sản phẩm" x-model="keyword"
+                                        x-on:keydown="handleBarcodeKeydown($event)"
+                                        x-on:input="handleSearchInput($event)">
+                                    <button type="button" class="pos-compact-searchbox__icon"
+                                        x-on:click="openBarcodeCapture()" title="Quét barcode">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M4 7V5a1 1 0 011-1h2m10 0h2a1 1 0 011 1v2m0 10v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2m3-5h10m-10 4h10" />
+                                        </svg>
+                                    </button>
+                                </div>
+                                <div x-show="shouldShowCompactSearchModal()" x-cloak
+                                    class="pos-compact-search-dropdown">
+                                    <table class="pos-compact-table pos-compact-table--search">
+                                        <colgroup>
+                                            <col class="col-stt">
+                                            <col class="col-sku">
+                                            <col class="col-name">
+                                            <col class="col-unit">
+                                            <col class="col-stock">
+                                            <col class="col-price">
+                                        </colgroup>
+                                        <thead>
+                                            <tr>
+                                                <th>STT</th>
+                                                <th>SKU</th>
+                                                <th>Tên SP</th>
+                                                <th>Đơn vị</th>
+                                                <th>Tồn</th>
+                                                <th>Đơn giá</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="(product, index) in searchResults"
+                                                :key="product.id || index">
+                                                <tr class="pos-search-modal-row" :data-search-index="index"
+                                                    :class="highlightedSearchIndex === index ? 'is-active' : ''"
+                                                    x-on:mouseenter="highlightedSearchIndex = index"
+                                                    x-on:click="selectProductFromSearch(product, { source: 'search' }); closeCompactSearchModal();">
+                                                    <td x-text="index + 1"></td>
+                                                    <td x-text="product.sku || product.barcodeMain || '—'"></td>
+                                                    <td class="text-left" x-text="product.name"></td>
+                                                    <td
+                                                        x-text="getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
+                                                    </td>
+                                                    <td :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
+                                                        x-text="formatNumber(product.stock_qty || 0)"></td>
+                                                    <td x-text="formatNumber(product.price || 0)"></td>
+                                                </tr>
+                                            </template>
+                                            <tr x-show="!isResolvingSearch && searchResults.length === 0">
+                                                <td colspan="6" class="pos-compact-table__empty">Không tìm thấy sản phẩm
+                                                    phù hợp.</td>
+                                            </tr>
+                                            <tr x-show="isResolvingSearch">
+                                                <td colspan="6" class="pos-compact-table__empty">Đang tìm sản phẩm...
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <div class="pos-compact-meta-grid">
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Số phiếu xuất</label>
+                                    <input type="text" class="pos-compact-input"
+                                        :value="getCurrentInvoiceMeta().invoiceCode" readonly>
+                                </div>
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Ngày xuất</label>
+                                    <input type="text" class="pos-compact-input" :value="getCompactInvoiceDateLabel()"
+                                        readonly>
+                                </div>
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Ca làm việc</label>
+                                    <input type="text" class="pos-compact-input"
+                                        :value="getCurrentInvoiceMeta().workShift" readonly>
+                                </div>
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Hình thức TT</label>
+                                    <select class="pos-compact-input" x-model="paymentMethod"
+                                        x-on:change="updateCurrentInvoiceMeta('paymentMethod', paymentMethod)">
+                                        <template x-for="option in getCompactPaymentOptions()" :key="option.value">
+                                            <option :value="option.value" x-text="option.label"></option>
+                                        </template>
+                                    </select>
+                                </div>
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Hình thức GH</label>
+                                    <select class="pos-compact-input" :value="getCurrentInvoiceMeta().deliveryMethod"
+                                        x-on:change="updateCurrentInvoiceMeta('deliveryMethod', $event.target.value)">
+                                        <template x-for="option in compactDeliveryOptions" :key="option">
+                                            <option :value="option" x-text="option"></option>
+                                        </template>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <section class="pos-compact-panel pos-compact-panel--table">
+                    <div class="pos-compact-tabs">
+                        <div class="pos-compact-tabs__list">
+                            <template x-for="(tab, index) in orderTabs" :key="tab.id">
+                                <button type="button" class="pos-compact-tab"
+                                    :class="activeTabId === tab.id ? 'is-active' : ''" x-on:click="switchTab(tab.id)">
+                                    <span x-text="getTabDisplayLabel(tab, index)"></span>
+                                    <span class="pos-compact-tab__count" x-text="tab.cart.length"></span>
+                                    <span x-show="orderTabs.length > 1" class="pos-compact-tab__close"
+                                        x-on:click.stop="requestCloseTab(tab.id)">×</span>
+                                </button>
+                            </template>
+                            <button type="button" class="pos-compact-tab pos-compact-tab--add"
+                                x-on:click="addNewTab()">+</button>
+                        </div>
+                        <div class="pos-compact-tabs__actions">
+                            <button type="button" class="pos-compact-menu__btn" x-on:click="clearCart()">Xóa
+                                giỏ</button>
+                        </div>
+                    </div>
+
+                    <div class="pos-compact-table-wrap" x-init="initCompactExcelColumns()">
+                        <table id="pos-compact-cart-table" class="pos-compact-table">
+                            <thead>
+                                <tr>
+                                    <th data-column-key="stt">STT</th>
+                                    <th data-column-key="sku">Mã hàng</th>
+                                    <th data-column-key="name">Tên hàng</th>
+                                    <th data-column-key="unit">ĐVT</th>
+                                    <th data-column-key="stock">Tồn</th>
+                                    <th data-column-key="qty">SL</th>
+                                    <th data-column-key="price">Đơn giá</th>
+                                    <th data-column-key="tax">Thuế(%)</th>
+                                    <th data-column-key="discount_percent">CK(%)</th>
+                                    <th data-column-key="discount_value">CK(VNĐ)</th>
+                                    <th data-column-key="total">Thành tiền</th>
+                                    <th data-column-key="expiry">HSD</th>
+                                    <th data-column-key="note">Ghi chú</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(item, index) in getCompactCartRows()"
+                                    :key="item.displayKey || item.cartKey || item.productId || index">
+                                    <tr>
+                                        <td data-cell-key="stt" x-text="index + 1"></td>
+                                        <td data-cell-key="sku"
+                                            x-text="item.sku || item.barcodeMain || item.productId || '—'"></td>
+                                        <td data-cell-key="name" class="text-left" x-text="item.name"></td>
+                                        <td data-cell-key="unit" x-text="getSelectedSaleUnit(item)"></td>
+                                        <td data-cell-key="stock" x-text="formatNumber(getDisplayStockByUnit(item))">
+                                        </td>
+                                        <td data-cell-key="qty" x-text="formatNumber(getDisplayQtyByUnit(item))"></td>
+                                        <td data-cell-key="price" x-text="formatNumber(getDisplayPriceByUnit(item))">
+                                        </td>
+                                        <td data-cell-key="tax" x-text="item.tax || 0"></td>
+                                        <td data-cell-key="discount_percent"
+                                            x-text="getCompactCartDiscountPercent(item)"></td>
+                                        <td data-cell-key="discount_value"
+                                            x-text="formatNumber(getCompactCartDiscountValue(item))"></td>
+                                        <td data-cell-key="total" x-text="formatNumber(getCompactCartLineTotal(item))">
+                                        </td>
+                                        <td data-cell-key="expiry" class="text-left"
+                                            :class="getCompactCartExpiryClass(item)"
+                                            x-text="getCompactCartExpiry(item) || '—'"></td>
+                                        <td data-cell-key="note" class="text-left">
+                                            <div class="flex items-center justify-between gap-2">
+                                                <span class="truncate" x-text="item.note || ''"></span>
+                                                <button type="button" class="pos-compact-row-remove"
+                                                    x-on:click="removeCompactCartRow(item)" title="Xóa dòng">×</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                </template>
+                                <tr x-show="getCompactCartRows().length === 0" class="pos-compact-table__empty-row">
+                                    <td colspan="13" class="pos-compact-table__empty">Chưa có sản phẩm trong hóa đơn.
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="pos-compact-table-footer-wrap">
+                        <table id="pos-compact-cart-footer-table" class="pos-compact-table pos-compact-table--footer">
+                            <tbody>
+                                <tr>
+                                    <td data-footer-key="stt" class="text-left font-semibold">Tổng hợp</td>
+                                    <td data-footer-key="sku"></td>
+                                    <td data-footer-key="name" class="text-left">
+                                        <span class="font-semibold">Mã hàng:</span>
+                                        <span x-text="formatNumber(getCompactCartRowCount())"></span>
+                                    </td>
+                                    <td data-footer-key="unit"></td>
+                                    <td data-footer-key="stock"></td>
+                                    <td data-footer-key="qty">
+                                        <span class="font-semibold"
+                                            x-text="formatNumber(getCompactCartQtyTotal())"></span>
+                                    </td>
+                                    <td data-footer-key="price"></td>
+                                    <td data-footer-key="tax"></td>
+                                    <td data-footer-key="discount_percent"></td>
+                                    <td data-footer-key="discount_value"></td>
+                                    <td data-footer-key="total" class="font-semibold"
+                                        x-text="formatNumber(getTotalWithTax())"></td>
+                                    <td data-footer-key="expiry"></td>
+                                    <td data-footer-key="note"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <section class="pos-compact-panel pos-compact-panel--footer">
+                    <div class="pos-compact-customer">
+                        <div class="pos-compact-customer__grid">
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">Mã KH</label>
+                                <input type="text" class="pos-compact-input"
+                                    :value="getCompactCustomerField('tgs_person_id')" readonly>
+                            </div>
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">Tên KH</label>
+                                <input type="text" class="pos-compact-input" :value="getCompactCustomerField('name')"
+                                    readonly>
+                            </div>
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">SĐT</label>
+                                <input type="text" class="pos-compact-input" placeholder="Nhập SĐT rồi Enter"
+                                    x-model="customerSearch"
+                                    x-on:keydown.enter.prevent="handleCompactCustomerPhoneEnter()">
+                            </div>
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">Địa chỉ</label>
+                                <input type="text" class="pos-compact-input" :value="getCompactCustomerField('address')"
+                                    readonly>
+                            </div>
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">MST</label>
+                                <input type="text" class="pos-compact-input"
+                                    :value="getCompactCustomerField('tax_code')" readonly>
+                            </div>
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">Người đại diện</label>
+                                <input type="text" class="pos-compact-input" :value="getCompactCustomerField('name')"
+                                    readonly>
+                            </div>
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">KHCS</label>
+                                <input type="text" class="pos-compact-input"
+                                    :value="hasIdentifiedCustomer() ? 'Khách thành viên' : 'Khách lẻ'" readonly>
+                            </div>
+                            <div class="pos-compact-field">
+                                <label class="pos-compact-field__label">Tên NV</label>
+                                <input type="text" class="pos-compact-input" :value="cashierName" readonly>
+                            </div>
+                        </div>
+
+                        <div class="pos-compact-customer__actions">
+                            <button type="button" class="pos-compact-menu__btn" x-on:click="openOrderHistory()">Lịch sử
+                                khách mua</button>
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--muted"
+                                title="Mục đổi trả sẽ làm sau">Hàng bán trả lại</button>
+                        </div>
+                    </div>
+
+                    <div class="pos-compact-summary">
+                        <div class="pos-compact-field">
+                            <label class="pos-compact-field__label">Ghi chú tổng</label>
+                            <textarea class="pos-compact-textarea" rows="4" x-model="orderNote"
+                                placeholder="Ghi chú hóa đơn..."></textarea>
+                        </div>
+
+                        <div class="pos-compact-summary__totals">
+                            <div class="pos-compact-summary__line">
+                                <span>Tiền hàng</span>
+                                <strong x-text="formatNumber(getTotalPrice())"></strong>
+                            </div>
+                            <div class="pos-compact-summary__line">
+                                <span>Chiết khấu</span>
+                                <strong x-text="formatNumber(totalDiscount)"></strong>
+                            </div>
+                            <div class="pos-compact-summary__line pos-compact-summary__line--grand">
+                                <span>Thành tiền</span>
+                                <strong x-text="formatNumber(getTotalWithTax())"></strong>
+                            </div>
+                            <button type="button" class="pos-compact-submit" :disabled="!canStartCompactCheckout()"
+                                x-on:click="handleCompactCheckout()">Thanh toán</button>
+                        </div>
+                    </div>
+                </section>
+            </div>
+        </div>
+        <?php endif; ?>
+
+        <?php if ($is_compact_layout) : ?>
+        <div x-show="showCompactPromotionModal" x-cloak
+            class="fixed inset-0 flex items-center justify-center p-4 pos-compact-promo-modal">
+            <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.35);"
+                x-on:click="closeCompactPromotionModal()"></div>
+            <div class="pos-compact-search-modal__dialog relative">
+                <div class="pos-compact-search-modal__header">
+                    <div>
+                        <div class="pos-compact-brand__eyebrow">Khuyến mãi</div>
+                        <div class="text-sm font-semibold text-slate-800">Chọn quà tặng / giá khuyến mãi trước khi thanh
+                            toán</div>
+                    </div>
+                    <button type="button" class="pos-compact-menu__btn"
+                        x-on:click="closeCompactPromotionModal()">Đóng</button>
+                </div>
+                <div class="pos-compact-search-modal__body">
+                    <div class="p-3 space-y-3">
+                        <div class="flex flex-wrap gap-2 text-[11px]">
+                            <span class="rounded-full border border-slate-200 bg-white px-2 py-1">
+                                <span x-text="promotionSelectionRows.length"></span> dòng khuyến mãi
+                            </span>
+                            <span class="rounded-full border border-slate-200 bg-white px-2 py-1">
+                                <span x-text="Object.keys(selectedPromotionRowKeys || {}).length"></span> đã chọn
+                            </span>
+                            <span x-show="hasPromotionPendingActions()"
+                                class="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-amber-700">
+                                <span x-text="getPromotionPendingActionCount()"></span> mục chưa hoàn tất
+                            </span>
+                        </div>
+
+                        <div class="overflow-auto rounded border border-slate-200">
+                            <table class="pos-compact-table pos-compact-table--search">
+                                <thead>
+                                    <tr>
+                                        <th>Chọn</th>
+                                        <th>Mã hàng</th>
+                                        <th>Tên hàng</th>
+                                        <th>ĐVT</th>
+                                        <th>Số lượng</th>
+                                        <th>Giá bán lẻ</th>
+                                        <th>Giá KM</th>
+                                        <th>Đã chọn</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="row in getPromotionSelectionRows()"
+                                        :key="'compact_promo_row_' + row.rowKey">
+                                        <tr
+                                            :class="row.outOfStock ? 'opacity-60 bg-red-50' : (row.disabled ? 'opacity-60 bg-slate-100' : '')">
+                                            <td class="text-center">
+                                                <input type="checkbox" :checked="row.selected" :disabled="row.disabled"
+                                                    @change="togglePromotionSelectionRow(row.rowKey)"
+                                                    class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
+                                            </td>
+                                            <td class="text-left" x-text="row.sku"></td>
+                                            <td class="text-left" x-text="row.productName"></td>
+                                            <td class="text-left" x-text="row.unitName"></td>
+                                            <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                            <td x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
+                                            <td x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
+                                            <td x-text="formatNumber(row.selectedQty || 0)"></td>
+                                        </tr>
+                                    </template>
+                                    <tr x-show="getPromotionSelectionRows().length === 0">
+                                        <td colspan="8" class="pos-compact-table__empty">Không có lựa chọn khuyến mãi
+                                            cần xác nhận.</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+
+                        <div x-show="hasPromotionPendingActions()"
+                            class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800">
+                            Cần chọn đủ quà / HSD / mã định danh thì mới cho thanh toán.
+                        </div>
+                    </div>
+                </div>
+                <div class="pos-compact-search-modal__footer">
+                    <span>Áp dụng khuyến mãi xong, bấm Thanh toán lần nữa để hoàn tất.</span>
+                    <div class="flex gap-2">
+                        <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--muted"
+                            x-on:click="closeCompactPromotionModal()">Đóng</button>
+                        <button type="button" class="pos-compact-menu__btn"
+                            x-on:click="applyCompactPromotionSelections()">Áp dụng</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <?php endif; ?>
+
         <!-- Left Sidebar -->
-        <?php
+        <div<?php echo $is_compact_layout ? ' class="hidden" style="display:none !important;"' : ''; ?>>
+            <?php
         include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
         tgs_pos_render_sidebar('pos', true); // true = use Alpine.js bindings
         ?>
+    </div>
 
 
-        <!-- Main Content Area -->
-        <div class="flex-grow flex flex-col h-full min-w-0">
+    <!-- Main Content Area -->
+    <div class="<?php echo $is_compact_layout ? 'hidden ' : ''; ?>flex-grow flex flex-col h-full min-w-0"
+        <?php echo $is_compact_layout ? 'style="display:none !important;"' : ''; ?>>
 
-            <!-- Top Bar: Search + Order Tabs -->
-            <div class="top-bar flex items-center bg-white px-3 py-2 gap-1 overflow-hidden min-h-16"
-                style="min-height: 52px;">
+        <!-- Top Bar: Search + Order Tabs -->
+        <div class="top-bar flex items-center bg-white px-3 py-2 gap-1 overflow-hidden min-h-16"
+            style="min-height: 52px;">
 
-                <div class="flex flex-row gap-1 w-72 2xl:w-80 flex-shrink-0 search-cart-row">
-                    <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
-                    <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
-                        class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M4 6h16M4 12h16M4 18h16" />
-                        </svg>
-                    </button>
-                    <!-- Search -->
-                    <div class="relative flex-shrink-0 w-60 md:w-72 2xl:w-80 search-container flex-1">
-                        <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                            </svg>
-                        </div>
-                        <input type="text" id="barcode-search-input"
-                            class="w-full bg-gray-100 rounded-lg text-sm h-9 pl-9 pr-9 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                            placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
-                            x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
-                        <!-- Barcode camera scanner button -->
-                        <button type="button"
-                            class="absolute right-1.5 top-1/2 transform -translate-y-1/2 w-7 h-7 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
-                            x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
-                            </svg>
-                        </button>
-                    </div>
-                    <!-- Mobile Cart Icon (only < 768px) -->
-                    <button type="button"
-                        class="mobile-cart-icon hidden w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg relative"
-                        x-on:click="expandMobileCart()" title="Mở giỏ hàng">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
-                        </svg>
-                    </button>
-
-                </div>
-
-                <!-- Order Tabs -->
-                <div
-                    class="tabs-container flex items-center gap-1.5 flex-grow min-w-0 overflow-x-auto overflow-y-hidden flex-nowrap">
-                    <template x-for="(tab, index) in orderTabs" :key="tab.id">
-                        <div class="tab-cart-btn relative flex flex-shrink-0 items-center px-2 py-1.5 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
-                            :class="activeTabId === tab.id ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
-                            x-on:click="switchTab(tab.id)">
-                            <span x-text="getTabDisplayLabel(tab, index)"></span>
-                            <span x-show="tab.cart.length > 0"
-                                class="ml-2 bg-white bg-opacity-30 text-xs rounded-full flex items-center justify-center text-gray-800"
-                                style="width: 16px; height: 16px;" x-text="tab.cart.length"></span>
-                            <button x-show="orderTabs.length > 1" x-on:click.stop="requestCloseTab(tab.id)"
-                                style="width: fit-content"
-                                class="ml-2 w-5 h-5 flex items-center tab-close-btn justify-center rounded-full hover:bg-black hover:bg-opacity-20 transition-colors">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                                    stroke="currentColor">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                        d="M6 18L18 6M6 6l12 12" />
-                                </svg>
-                            </button>
-                        </div>
-                    </template>
-
-                    <!-- Add Tab Button -->
-                    <button style="min-width: 28px;"
-                        class="flex items-center justify-center w-8 h-8 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0"
-                        x-on:click="addNewTab(); if(isMobile && mobileCartExpanded) collapseMobileCart();"
-                        title="Thêm hóa đơn mới">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                            stroke="currentColor">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                        </svg>
-                    </button>
-                </div>
-            </div>
-
-            <!-- Products Area -->
-            <div class="products-area flex-grow overflow-hidden p-2">
-                <div class="h-full overflow-y-auto">
-
-                    <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
-                    <div x-show="keyword.length > 0" class="space-y-2">
-                        <div class="flex items-center justify-between text-sm text-gray-600 pb-1 border-b border-gray-100"
-                            x-show="keyword.length > 0">
-                            <span>Đang tìm: "<span class="font-semibold" x-text="keyword"></span>"</span>
-                            <span
-                                x-text="isResolvingSearch ? 'Đang tìm...' : (searchResults.length + ' kết quả')"></span>
-                        </div>
-                        <div x-show="isResolvingSearch"
-                            class="flex items-center justify-center gap-3 h-52 bg-white border border-gray-200 rounded-xl text-gray-500">
-                            <div class="spinner" aria-hidden="true"></div>
-                            <div class="text-sm font-medium">Đang tìm sản phẩm...</div>
-                        </div>
-                        <template x-if="!isResolvingSearch">
-                            <div class="space-y-2">
-                                <template x-for="product in searchResults" :key="product.id">
-                                    <div class="bg-white rounded-lg p-2.5 hover:shadow-md cursor-pointer border border-gray-200"
-                                        x-on:click="selectProductFromSearch(product, { source: 'search' })">
-                                        <div class="flex items-center gap-2.5 product-box">
-                                            <img :src="product.image"
-                                                class="w-12 h-12 xl:w-14 xl:h-14 rounded-lg object-cover" />
-                                            <div class="flex-grow">
-                                                <p class="font-medium text-gray-800 text-base xl:text-lg leading-5"
-                                                    x-text="product.name"></p>
-                                                <p class="text-xs xl:text-sm text-cyan-600 font-bold"
-                                                    x-text="formatPrice(product.price)">
-                                                </p>
-                                                <p class="text-xs text-gray-500" x-show="product.sku">
-                                                    SKU: <span x-text="product.sku"></span>
-                                                </p>
-                                                <p class="text-xs text-gray-500" x-show="product.barcode_main">
-                                                    Barcode: <span x-text="product.barcode_main"></span>
-                                                </p>
-                                                <p class="text-xs"
-                                                    :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                    Hiện có: <span x-text="product.stock_qty"></span> đơn vị
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </template>
-                    </div>
-
-                    <!-- Empty Search State -->
-                    <div x-show="searchResults.length === 0 && keyword.length > 0 && !isResolvingSearch"
-                        class="flex flex-col items-center justify-center h-52 text-gray-400">
-                        <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mb-3" fill="none" viewBox="0 0 24 24"
+            <div class="flex flex-row gap-1 w-72 2xl:w-80 flex-shrink-0 search-cart-row">
+                <!-- Mobile Menu Toggle (visible on mobile/tablet) -->
+                <button id="mobile-menu-toggle" x-show="isMobile" x-on:click="toggleMobileMenu()"
+                    class="top-1.5 left-1.5 z-1 w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M4 6h16M4 12h16M4 18h16" />
+                    </svg>
+                </button>
+                <!-- Search -->
+                <div class="relative flex-shrink-0 w-60 md:w-72 2xl:w-80 search-container flex-1">
+                    <div class="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
                             stroke="currentColor">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                 d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                         </svg>
-                        <p class="text-base">Không tìm thấy "<span x-text="keyword" class="font-semibold"></span>"</p>
                     </div>
+                    <input type="text" id="barcode-search-input"
+                        class="w-full bg-gray-100 rounded-lg text-sm h-9 pl-9 pr-9 focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                        placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
+                        x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
+                    <!-- Barcode camera scanner button -->
+                    <button type="button"
+                        class="absolute right-1.5 top-1/2 transform -translate-y-1/2 w-7 h-7 flex items-center justify-center text-gray-500 hover:text-cyan-600 hover:bg-cyan-50 rounded-lg transition-colors"
+                        x-on:click="openBarcodeCapture()" title="Chụp ảnh barcode">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M12 4v1m6 11h2m-6 0h-2v4m0-11v3m0 0h.01M12 12h4.01M16 20h4M4 12h4m12 0h.01M5 8h2a1 1 0 001-1V5a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1zm12 0h2a1 1 0 001-1V5a1 1 0 00-1-1h-2a1 1 0 00-1 1v2a1 1 0 001 1zM5 20h2a1 1 0 001-1v-2a1 1 0 00-1-1H5a1 1 0 00-1 1v2a1 1 0 001 1z" />
+                        </svg>
+                    </button>
+                </div>
+                <!-- Mobile Cart Icon (only < 768px) -->
+                <button type="button"
+                    class="mobile-cart-icon hidden w-10 h-10 flex items-center justify-center bg-cyan-500 text-white rounded-lg relative"
+                    x-on:click="expandMobileCart()" title="Mở giỏ hàng">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+                    </svg>
+                </button>
 
-                    <!-- Danh mục & sản phẩm khi không nhập keyword -->
-                    <div x-show="keyword.length === 0" class="cate-pc relative flex gap-2.5 h-full min-h-96">
-                        <!-- Category list - Slide Navigation -->
-                        <div class="w-64 2xl:w-72 bg-white rounded-xl p-2.5 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col"
-                            x-show="showCategoryCol" x-transition:enter="transition ease-out duration-300"
-                            x-transition:enter-start="opacity-0 -translate-x-4"
-                            x-transition:enter-end="opacity-100 translate-x-0"
-                            x-transition:leave="transition ease-in duration-200"
-                            x-transition:leave-start="opacity-100 translate-x-0"
-                            x-transition:leave-end="opacity-0 -translate-x-4">
-                            <div class="flex items-center justify-between mb-2.5 gap-1.5">
-                                <h3 class="text-sm font-bold text-gray-800 mb-0 flex items-center gap-1.5">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-cyan-600" fill="none"
-                                        viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                            d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                    </svg>
-                                    Danh mục
-                                </h3>
-                                <div x-show="isLoadingCategories" class="spinner"></div>
-                            </div>
-                            <!-- Search input with icon + clear -->
-                            <div class="relative mb-2.5">
-                                <div
-                                    class="absolute left-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none"
-                                        viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                                    </svg>
+            </div>
+
+            <!-- Order Tabs -->
+            <div
+                class="tabs-container flex items-center gap-1.5 flex-grow min-w-0 overflow-x-auto overflow-y-hidden flex-nowrap">
+                <template x-for="(tab, index) in orderTabs" :key="tab.id">
+                    <div class="tab-cart-btn relative flex flex-shrink-0 items-center px-2 py-1.5 rounded-lg text-xs xl:text-sm font-medium whitespace-nowrap transition-colors cursor-pointer"
+                        :class="activeTabId === tab.id ? 'bg-cyan-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'"
+                        x-on:click="switchTab(tab.id)">
+                        <span x-text="getTabDisplayLabel(tab, index)"></span>
+                        <span x-show="tab.cart.length > 0"
+                            class="ml-2 bg-white bg-opacity-30 text-xs rounded-full flex items-center justify-center text-gray-800"
+                            style="width: 16px; height: 16px;" x-text="tab.cart.length"></span>
+                        <button x-show="orderTabs.length > 1" x-on:click.stop="requestCloseTab(tab.id)"
+                            style="width: fit-content"
+                            class="ml-2 w-5 h-5 flex items-center tab-close-btn justify-center rounded-full hover:bg-black hover:bg-opacity-20 transition-colors">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                                stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                    d="M6 18L18 6M6 6l12 12" />
+                            </svg>
+                        </button>
+                    </div>
+                </template>
+
+                <!-- Add Tab Button -->
+                <button style="min-width: 28px;"
+                    class="flex items-center justify-center w-8 h-8 bg-gray-100 text-gray-500 rounded-lg hover:bg-gray-200 transition-colors flex-shrink-0"
+                    x-on:click="addNewTab(); if(isMobile && mobileCartExpanded) collapseMobileCart();"
+                    title="Thêm hóa đơn mới">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Products Area -->
+        <div class="products-area flex-grow overflow-hidden p-2">
+            <div class="h-full overflow-y-auto">
+
+                <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
+                <div x-show="keyword.length > 0" class="space-y-2">
+                    <div class="flex items-center justify-between text-sm text-gray-600 pb-1 border-b border-gray-100"
+                        x-show="keyword.length > 0">
+                        <span>Đang tìm: "<span class="font-semibold" x-text="keyword"></span>"</span>
+                        <span x-text="isResolvingSearch ? 'Đang tìm...' : (searchResults.length + ' kết quả')"></span>
+                    </div>
+                    <div x-show="isResolvingSearch"
+                        class="flex items-center justify-center gap-3 h-52 bg-white border border-gray-200 rounded-xl text-gray-500">
+                        <div class="spinner" aria-hidden="true"></div>
+                        <div class="text-sm font-medium">Đang tìm sản phẩm...</div>
+                    </div>
+                    <template x-if="!isResolvingSearch">
+                        <div class="space-y-2">
+                            <template x-for="product in searchResults" :key="product.id">
+                                <div class="bg-white rounded-lg p-2.5 hover:shadow-md cursor-pointer border border-gray-200"
+                                    x-on:click="selectProductFromSearch(product, { source: 'search' })">
+                                    <div class="flex items-center gap-2.5 product-box">
+                                        <img :src="product.image"
+                                            class="w-12 h-12 xl:w-14 xl:h-14 rounded-lg object-cover" />
+                                        <div class="flex-grow">
+                                            <p class="font-medium text-gray-800 text-base xl:text-lg leading-5"
+                                                x-text="product.name"></p>
+                                            <p class="text-xs xl:text-sm text-cyan-600 font-bold"
+                                                x-text="formatPrice(product.price)">
+                                            </p>
+                                            <p class="text-xs text-gray-500" x-show="product.sku">
+                                                SKU: <span x-text="product.sku"></span>
+                                            </p>
+                                            <p class="text-xs text-gray-500" x-show="product.barcode_main">
+                                                Barcode: <span x-text="product.barcode_main"></span>
+                                            </p>
+                                            <p class="text-xs"
+                                                :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                Hiện có: <span x-text="product.stock_qty"></span> đơn vị
+                                            </p>
+                                        </div>
+                                    </div>
                                 </div>
-                                <input type="text"
-                                    class="w-full border border-gray-200 rounded-lg pl-8 pr-7 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-transparent bg-gray-50 transition-all"
-                                    placeholder="Tìm danh mục..." x-model="categorySearch">
-                                <button x-show="categorySearch.length > 0" x-on:click="categorySearch = ''"
-                                    class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
-                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none"
-                                        viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
-                                    </svg>
-                                </button>
-                            </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
 
-                            <!-- Back button - shown when drilled into children -->
-                            <div x-show="categoryStack.length > 0" class="mb-2">
-                                <button x-on:click="navigateBack()"
-                                    class="cat-slide-back w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 transition-all duration-200">
+                <!-- Empty Search State -->
+                <div x-show="searchResults.length === 0 && keyword.length > 0 && !isResolvingSearch"
+                    class="flex flex-col items-center justify-center h-52 text-gray-400">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-12 w-12 mb-3" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <p class="text-base">Không tìm thấy "<span x-text="keyword" class="font-semibold"></span>"</p>
+                </div>
+
+                <!-- Danh mục & sản phẩm khi không nhập keyword -->
+                <div x-show="keyword.length === 0" class="cate-pc relative flex gap-2.5 h-full min-h-96">
+                    <!-- Category list - Slide Navigation -->
+                    <div class="w-64 2xl:w-72 bg-white rounded-xl p-2.5 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col"
+                        x-show="showCategoryCol" x-transition:enter="transition ease-out duration-300"
+                        x-transition:enter-start="opacity-0 -translate-x-4"
+                        x-transition:enter-end="opacity-100 translate-x-0"
+                        x-transition:leave="transition ease-in duration-200"
+                        x-transition:leave-start="opacity-100 translate-x-0"
+                        x-transition:leave-end="opacity-0 -translate-x-4">
+                        <div class="flex items-center justify-between mb-2.5 gap-1.5">
+                            <h3 class="text-sm font-bold text-gray-800 mb-0 flex items-center gap-1.5">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-cyan-600" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                </svg>
+                                Danh mục
+                            </h3>
+                            <div x-show="isLoadingCategories" class="spinner"></div>
+                        </div>
+                        <!-- Search input with icon + clear -->
+                        <div class="relative mb-2.5">
+                            <div
+                                class="absolute left-2.5 top-1/2 transform -translate-y-1/2 text-gray-400 pointer-events-none">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                                </svg>
+                            </div>
+                            <input type="text"
+                                class="w-full border border-gray-200 rounded-lg pl-8 pr-7 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400 focus:border-transparent bg-gray-50 transition-all"
+                                placeholder="Tìm danh mục..." x-model="categorySearch">
+                            <button x-show="categorySearch.length > 0" x-on:click="categorySearch = ''"
+                                class="absolute right-2 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 transition-colors">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3.5 w-3.5" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                            </button>
+                        </div>
+
+                        <!-- Back button - shown when drilled into children -->
+                        <div x-show="categoryStack.length > 0" class="mb-2">
+                            <button x-on:click="navigateBack()"
+                                class="cat-slide-back w-full flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-sm font-medium text-cyan-700 bg-cyan-50 hover:bg-cyan-100 border border-cyan-200 transition-all duration-200">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                                </svg>
+                                <span class="truncate" x-text="'< ' + getBackLabel()"></span>
+                            </button>
+                        </div>
+
+                        <!-- Slide container -->
+                        <div class="cat-slide-container flex-1 overflow-hidden relative">
+                            <div class="cat-slide-panel overflow-y-auto h-full space-y-0.5" :key="slideKey"
+                                :class="slideDirection === 'left' ? 'cat-slide-enter-left' : 'cat-slide-enter-right'">
+
+                                <!-- "Tất cả danh mục" - chỉ hiện ở root -->
+                                <div x-show="categoryStack.length === 0"
+                                    class="cat-slide-item px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-2 transition-all duration-200"
+                                    :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'cat-active' : 'hover:bg-gray-50 text-gray-700'"
+                                    x-on:click="categoryStack = []; loadCategoryProducts(0, '')">
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none"
                                         viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                        <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
                                     </svg>
-                                    <span class="truncate" x-text="'< ' + getBackLabel()"></span>
-                                </button>
-                            </div>
+                                    <span class="text-sm font-medium flex-grow">Tất cả danh mục</span>
+                                </div>
 
-                            <!-- Slide container -->
-                            <div class="cat-slide-container flex-1 overflow-hidden relative">
-                                <div class="cat-slide-panel overflow-y-auto h-full space-y-0.5" :key="slideKey"
-                                    :class="slideDirection === 'left' ? 'cat-slide-enter-left' : 'cat-slide-enter-right'">
-
-                                    <!-- "Tất cả danh mục" - chỉ hiện ở root -->
-                                    <div x-show="categoryStack.length === 0"
-                                        class="cat-slide-item px-2.5 py-1.5 rounded-lg cursor-pointer flex items-center gap-2 transition-all duration-200"
-                                        :class="(selectedCategoryPath === '' && selectedCategoryId === 0) ? 'cat-active' : 'hover:bg-gray-50 text-gray-700'"
-                                        x-on:click="categoryStack = []; loadCategoryProducts(0, '')">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0"
-                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
-                                        </svg>
-                                        <span class="text-sm font-medium flex-grow">Tất cả danh mục</span>
-                                    </div>
-
-                                    <!-- Category items for current level -->
-                                    <template x-for="cat in getCurrentSlideCategories()" :key="cat.path || cat.id">
-                                        <div class="cat-slide-item rounded-lg cursor-pointer transition-all duration-200 px-2.5 py-1.5"
-                                            :class="{
+                                <!-- Category items for current level -->
+                                <template x-for="cat in getCurrentSlideCategories()" :key="cat.path || cat.id">
+                                    <div class="cat-slide-item rounded-lg cursor-pointer transition-all duration-200 px-2.5 py-1.5"
+                                        :class="{
                                                 'cat-active': selectedCategoryPath === cat.path,
                                                 'hover:bg-gray-50': selectedCategoryPath !== cat.path
                                             }" x-on:click="navigateToChildren(cat)">
-                                            <div class="flex items-center gap-2">
-                                                <!-- Category icon -->
-                                                <template x-if="cat.children && cat.children.length > 0">
-                                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                                        class="h-4 w-4 flex-shrink-0 transition-colors"
-                                                        :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-cyan-500'"
-                                                        fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                                                        stroke-width="1.5">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                                    </svg>
-                                                </template>
-                                                <template x-if="!cat.children || cat.children.length === 0">
-                                                    <svg xmlns="http://www.w3.org/2000/svg"
-                                                        class="h-4 w-4 flex-shrink-0 transition-colors"
-                                                        :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-gray-400'"
-                                                        fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                                                        stroke-width="1.5">
-                                                        <path stroke-linecap="round" stroke-linejoin="round"
-                                                            d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-                                                    </svg>
-                                                </template>
+                                        <div class="flex items-center gap-2">
+                                            <!-- Category icon -->
+                                            <template x-if="cat.children && cat.children.length > 0">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                    class="h-4 w-4 flex-shrink-0 transition-colors"
+                                                    :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-cyan-500'"
+                                                    fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                                    stroke-width="1.5">
+                                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                                        d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                                </svg>
+                                            </template>
+                                            <template x-if="!cat.children || cat.children.length === 0">
+                                                <svg xmlns="http://www.w3.org/2000/svg"
+                                                    class="h-4 w-4 flex-shrink-0 transition-colors"
+                                                    :class="selectedCategoryPath === cat.path ? 'text-white' : 'text-gray-400'"
+                                                    fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                                                    stroke-width="1.5">
+                                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                                        d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
+                                                </svg>
+                                            </template>
 
-                                                <!-- Category name -->
-                                                <span class="flex-grow truncate text-sm font-medium transition-colors"
-                                                    :class="{
+                                            <!-- Category name -->
+                                            <span class="flex-grow truncate text-sm font-medium transition-colors"
+                                                :class="{
                                                         'text-white font-bold': selectedCategoryPath === cat.path,
                                                         'text-gray-800': selectedCategoryPath !== cat.path
                                                     }" x-text="cat.name || cat.code">
-                                                </span>
+                                            </span>
 
-                                                <!-- Product count badge -->
-                                                <span x-show="cat.total_product_count > 0"
-                                                    class="cat-badge flex-shrink-0 text-xs leading-none rounded-full px-1.5 py-0.5 font-medium transition-colors"
-                                                    :class="selectedCategoryPath === cat.path ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-500'"
-                                                    x-text="cat.total_product_count">
-                                                </span>
+                                            <!-- Product count badge -->
+                                            <span x-show="cat.total_product_count > 0"
+                                                class="cat-badge flex-shrink-0 text-xs leading-none rounded-full px-1.5 py-0.5 font-medium transition-colors"
+                                                :class="selectedCategoryPath === cat.path ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-500'"
+                                                x-text="cat.total_product_count">
+                                            </span>
 
-                                                <!-- Arrow indicator if has children -->
-                                                <svg x-show="cat.children && cat.children.length > 0"
-                                                    xmlns="http://www.w3.org/2000/svg"
-                                                    class="h-3.5 w-3.5 flex-shrink-0 transition-colors"
-                                                    :class="selectedCategoryPath === cat.path ? 'text-white/70' : 'text-gray-300'"
-                                                    fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                                                    stroke-width="2">
-                                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                                        d="M9 5l7 7-7 7" />
-                                                </svg>
+                                            <!-- Arrow indicator if has children -->
+                                            <svg x-show="cat.children && cat.children.length > 0"
+                                                xmlns="http://www.w3.org/2000/svg"
+                                                class="h-3.5 w-3.5 flex-shrink-0 transition-colors"
+                                                :class="selectedCategoryPath === cat.path ? 'text-white/70' : 'text-gray-300'"
+                                                fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                                <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+                                            </svg>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                    <!-- Products by category -->
+                    <div class="flex-1 bg-white rounded-lg p-2.5 border border-gray-200 overflow-y-auto h-full">
+                        <div class="mb-2 space-y-2">
+                            <div class="flex items-center justify-between gap-1.5">
+                                <div class="flex items-center gap-1.5 flex-1 min-w-0">
+                                    <button x-show="!isMobile" x-on:click="showCategoryCol = !showCategoryCol"
+                                        class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border transition-all duration-200 flex-shrink-0"
+                                        :class="showCategoryCol ? 'bg-cyan-50 text-cyan-700 border-cyan-200 shadow-sm' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100 hover:text-gray-700'"
+                                        :title="showCategoryCol ? 'Ẩn danh mục' : 'Hiện danh mục'">
+                                        <svg xmlns="http://www.w3.org/2000/svg"
+                                            class="h-3.5 w-3.5 transition-transform duration-200"
+                                            :class="showCategoryCol ? 'rotate-0' : ''" fill="none" viewBox="0 0 24 24"
+                                            stroke="currentColor" stroke-width="2">
+                                            <path stroke-linecap="round" stroke-linejoin="round"
+                                                d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
+                                        </svg>
+                                        <span x-text="showCategoryCol ? 'Ẩn danh mục' : 'Danh mục'"></span>
+                                    </button>
+                                    <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
+                                        x-text="getProductHeading()" :title="getProductHeading()">Sản phẩm</h3>
+                                    <div x-show="isLoadingCategoryProducts || isSearchingQuickProducts" class="spinner">
+                                    </div>
+                                </div>
+                                <!-- Category button for mobile/tablet (< 1025px) -->
+                                <div class="flex items-center gap-1">
+                                    <!-- Reset to all categories button -->
+                                    <button x-show="selectedCategoryId !== 0 && selectedCategoryId !== null"
+                                        class="category-mobile-btn reset items-center justify-center w-9 h-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
+                                        x-on:click="selectCategoryFromModal(0)" title="Quay về tất cả danh mục">
+                                        <svg fill="#6b7280" version="1.1" id="Capa_1" xmlns="http://www.w3.org/2000/svg"
+                                            xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229"
+                                            xml:space="preserve">
+                                            <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
+                                            <g id="SVGRepo_tracerCarrier" stroke-linecap="round"
+                                                stroke-linejoin="round"></g>
+                                            <g id="SVGRepo_iconCarrier">
+                                                <g>
+                                                    <path
+                                                        d="M405.958,81.303c-15.021-17.78-32.731-33.265-52.6-45.852C316.754,12.259,274.402,0,230.884,0 C169.685,0,112.149,23.832,68.875,67.106C25.601,110.38,1.769,167.916,1.769,229.114S25.601,347.85,68.875,391.123 c43.274,43.273,100.81,67.105,162.009,67.105c47.021,0,92.212-14.145,130.688-40.906c37.567-26.131,66.195-62.395,82.788-104.87 l-52.094-20.351c-26.149,66.943-89.498,110.199-161.384,110.199c-95.496,0-173.188-77.691-173.188-173.188 S135.387,55.925,230.883,55.925c48.337,0,93.034,19.639,125.137,53.303l-60.872,34.043l79.391,47.296l79.392,47.299l1.263-92.403 l1.267-92.403L405.958,81.303z">
+                                                    </path>
+                                                </g>
+                                            </g>
+                                        </svg>
+                                    </button>
+                                    <button
+                                        class="category-mobile-btn items-center gap-1.5 px-2 py-1 h-9 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
+                                        x-on:click="showCategoryModal = true">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M4 6h16M4 10h16M4 14h16M4 18h16" />
+                                        </svg>
+                                        <span
+                                            x-text="(selectedCategoryPath === '' && (selectedCategoryId === 0 || selectedCategoryId === null)) ? 'Danh mục' : getCategoryName(selectedCategoryPath || selectedCategoryId)"></span>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                    :class="isProductFilterActive('all') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                    x-on:click="setProductFilter('all')">
+                                    Tất cả sản phẩm
+                                </button>
+                                <button type="button"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                    :class="isProductFilterActive('strategic') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                    x-on:click="setProductFilter('strategic')">
+                                    Sản phẩm chiến lược
+                                </button>
+                                <button type="button"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                    :class="isProductFilterActive('under_24m') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                    x-on:click="setProductFilter('under_24m')">
+                                    Sản phẩm 0-24 tháng
+                                </button>
+                                <button type="button"
+                                    class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
+                                    :class="isProductFilterActive('best_selling') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
+                                    x-on:click="setProductFilter('best_selling')">
+                                    Sản phẩm bán chạy
+                                </button>
+                            </div>
+                        </div>
+                        <div x-show="!isLoadingCategoryProducts && !isSearchingQuickProducts && getVisibleProducts().length === 0"
+                            class="text-gray-400 text-sm">
+                            Không có sản phẩm hiển thị. Hãy chọn danh mục hoặc tìm kiếm để lọc.
+                        </div>
+                        <div class="grid gap-2 md:grid-cols-2 2xl:grid-cols-3" x-show="getVisibleProducts().length > 0">
+                            <template x-for="product in getVisibleProducts()" :key="product.id">
+                                <div class="border border-gray-200 rounded-lg p-2.5 hover:shadow cursor-pointer"
+                                    x-on:click="selectProductFromSearch(product)">
+                                    <div class="flex items-start gap-2 product-box">
+                                        <img :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
+                                            class="w-10 h-10 xl:w-16 xl:h-16 rounded object-cover bg-gray-100" />
+                                        <div class="flex-1">
+                                            <div class="font-medium text-gray-800 text-sm xl:text-sm leading-5"
+                                                x-text="product.name">
+                                            </div>
+                                            <div class="text-xs xl:text-sm text-cyan-600 font-bold"
+                                                x-text="formatPrice(Math.round(product.price))">
+                                            </div>
+                                            <div x-show="productFilterMode === 'best_selling' && Number(product.qty_sold || 0) > 0"
+                                                class="mt-1 inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
+                                                x-text="formatNumber(product.qty_sold || 0) + ' sản phẩm đã bán'">
+                                            </div>
+                                            <div class="items-center gap-1.5">
+                                                <div class="text-xs text-gray-500" x-show="product.sku">
+                                                    SKU: <span x-text="product.sku"></span>
+                                                </div>
+                                                <div class="text-xs"
+                                                    :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
+                                                    Hiện có: <span x-text="product.stock_qty"></span> đơn vị
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                </div>
+                        </div>
+                        </template>
+                    </div>
+                    <?php if (!wp_is_mobile()) { ?>
+                    <div x-show="!isMobile && promotionPickerOpen && promotionSelectionRows.length > 0 && !htSoftImportMode"
+                        x-transition:enter="pos-desktop-promo-float-enter"
+                        x-transition:enter-start="pos-desktop-promo-float-enter-start"
+                        x-transition:enter-end="pos-desktop-promo-float-enter-end"
+                        x-transition:leave="pos-desktop-promo-float-leave"
+                        x-transition:leave-start="pos-desktop-promo-float-leave-start"
+                        x-transition:leave-end="pos-desktop-promo-float-leave-end" class="pos-desktop-promo-float">
+                        <div class="pos-desktop-promo-float__panel rounded-xl border border-slate-300 bg-white">
+                            <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <span
+                                                class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">CTKM</span>
+                                            <p class="text-xs font-medium text-slate-800 mb-0">Danh sách quà/giá
+                                                khuyến mãi đủ điều kiện</p>
+                                        </div>
+                                        <div class="mt-1 flex flex-wrap gap-1.5">
+                                            <span
+                                                class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span
+                                                    x-text="promotionSelectionRows.length"></span> dòng</span>
+                                            <span
+                                                class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span
+                                                    x-text="Object.keys(selectedPromotionRowKeys || {}).length"></span>
+                                                đã chọn</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 flex-shrink-0 text-slate-700">
+                                        <span class="text-[11px] font-medium"
+                                            x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform"
+                                            :class="showPromotionDetails ? 'rotate-180' : ''" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </div>
+                                </div>
+                            </button>
+                            <div x-show="showPromotionDetails" class="border-t border-slate-200 p-2">
+                                <div class="overflow-auto rounded border border-slate-200">
+                                    <table style="font-size: 12px;" class="min-w-[1160px] w-max text-[10px]">
+                                        <thead class="bg-slate-100 text-slate-700">
+                                            <tr>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-center">Chọn
+                                                </th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-left">Mã hàng
+                                                </th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng
+                                                </th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng
+                                                </th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán
+                                                    lẻ</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Giá
+                                                    khuyến mãi</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng
+                                                    được chọn</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="row in getPromotionSelectionRows()"
+                                                :key="'promo_row_' + row.rowKey">
+                                                <tr class="border-b border-slate-100 last:border-b-0"
+                                                    :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
+                                                    <td class="px-2 py-1 text-center">
+                                                        <input type="checkbox" :checked="row.selected"
+                                                            :disabled="row.disabled"
+                                                            @change="togglePromotionSelectionRow(row.rowKey)"
+                                                            class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
+                                                    </td>
+                                                    <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
+                                                        x-text="row.sku"></td>
+                                                    <td class="px-2 py-1 text-slate-700 min-w-[260px]"
+                                                        x-text="row.productName"></td>
+                                                    <td class="px-2 py-1 text-slate-700 whitespace-nowrap"
+                                                        x-text="row.unitName"></td>
+                                                    <td class="px-2 py-1 text-right text-slate-700"
+                                                        x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''">
+                                                    </td>
+                                                    <td class="px-2 py-1 text-right text-slate-700"
+                                                        x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''">
+                                                    </td>
+                                                    <td class="px-2 py-1 text-right text-cyan-700"
+                                                        x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''">
+                                                    </td>
+                                                    <td class="px-2 py-1 text-right font-medium text-slate-700"
+                                                        x-text="formatNumber(row.selectedQty || 0)"></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div x-show="false && !isMobile && appliedPromotions.length > 0 && !htSoftImportMode" x-cloak hidden
+                        aria-hidden="true" style="display:none !important;"
+                        x-transition:enter="pos-desktop-promo-float-enter"
+                        x-transition:enter-start="pos-desktop-promo-float-enter-start"
+                        x-transition:enter-end="pos-desktop-promo-float-enter-end"
+                        x-transition:leave="pos-desktop-promo-float-leave"
+                        x-transition:leave-start="pos-desktop-promo-float-leave-start"
+                        x-transition:leave-end="pos-desktop-promo-float-leave-end" class="pos-desktop-promo-float">
+                        <div class="pos-desktop-promo-float__panel rounded-xl border border-green-200 bg-green-50">
+                            <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
+                                <div class="flex items-start justify-between gap-2">
+                                    <div class="min-w-0 flex-1">
+                                        <div class="flex items-center gap-2">
+                                            <span
+                                                class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700">Ưu
+                                                đãi</span>
+                                            <p class="text-xs font-medium text-green-800 mb-0"
+                                                x-text="getPromotionSummaryHeadline()"></p>
+                                        </div>
+                                        <div class="mt-1 flex flex-wrap gap-1.5">
+                                            <span
+                                                class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span
+                                                    x-text="appliedPromotions.length"></span> CTKM</span>
+                                            <span x-show="totalDiscount > 0"
+                                                class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span
+                                                    x-text="formatPrice(totalDiscount)"></span></span>
+                                            <span x-show="getAppliedCouponCount() > 0"
+                                                class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span
+                                                    x-text="getAppliedCouponCount()"></span> mã</span>
+                                            <span x-show="getTotalLoyaltyPoints() > 0"
+                                                class="rounded-full border border-yellow-200 bg-white px-2 py-0.5 text-[10px] font-medium text-yellow-700">+<span
+                                                    x-text="formatNumber(getTotalLoyaltyPoints())"></span>
+                                                điểm</span>
+                                            <span x-show="getTotalGiftQuantity() > 0"
+                                                class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span
+                                                    x-text="getTotalGiftQuantity()"></span> quà</span>
+                                            <span x-show="hasPromotionPendingActions()"
+                                                class="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700"><span
+                                                    x-text="getPromotionPendingActionCount()"></span> chặn thanh
+                                                toán</span>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1 flex-shrink-0 text-green-700">
+                                        <span class="text-[11px] font-medium"
+                                            x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform"
+                                            :class="showPromotionDetails ? 'rotate-180' : ''" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                d="M19 9l-7 7-7-7" />
+                                        </svg>
+                                    </div>
+                                </div>
+                            </button>
+
+                            <div x-show="hasPromotionPendingActions()" class="border-t border-green-200 px-2 pb-2">
+                                <div class="space-y-2 pt-2">
+                                    <template
+                                        x-for="policy in getPromotionGiftPolicies().filter(policy => policy.hasPendingActions)"
+                                        :key="'desktop_float_pending_policy_' + policy.policyId">
+                                        <div class="rounded-lg border border-green-100 bg-white p-2">
+                                            <div class="mb-1 flex items-center justify-between gap-2">
+                                                <p class="min-w-0 flex-1 truncate text-[11px] font-semibold text-green-700"
+                                                    x-text="policy.policyName || ('CTKM #' + policy.policyId)"></p>
+                                                <span
+                                                    class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700"><span
+                                                        x-text="policy.pendingActionCount"></span> việc</span>
+                                            </div>
+                                            <div class="space-y-1.5">
+                                                <template
+                                                    x-for="group in policy.groups.filter(group => group.hasPendingChoice || group.hasBlockingGifts)"
+                                                    :key="'desktop_float_pending_group_' + group.groupId">
+                                                    <div class="rounded-lg border border-gray-200 bg-gray-50 p-2">
+                                                        <p class="mb-1 text-[10px] font-medium text-gray-500">Nhóm
+                                                            <span x-text="(group.groupIndex || 0) + 1"></span>
+                                                        </p>
+                                                        <template x-if="group.pendingChoiceGifts.length > 0">
+                                                            <div class="space-y-1.5">
+                                                                <template x-for="gift in group.pendingChoiceGifts"
+                                                                    :key="'desktop_float_pending_choice_' + gift.promoId">
+                                                                    <div
+                                                                        class="rounded-lg border border-amber-200 bg-amber-50 p-2">
+                                                                        <p
+                                                                            class="mb-1 text-[11px] font-semibold text-amber-700">
+                                                                            Chọn quà (<span
+                                                                                x-text="gift.remaining"></span> còn
+                                                                            lại)</p>
+                                                                        <div class="space-y-1">
+                                                                            <template
+                                                                                x-for="(opt, idx) in gift.giftOptions"
+                                                                                :key="idx">
+                                                                                <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1"
+                                                                                    :class="(getGiftOptionStockQty(opt) != null && getGiftOptionStockQty(opt) <= 0) ? 'opacity-50' : ''">
+                                                                                    <span
+                                                                                        class="text-[10px] text-gray-700 flex-1 min-w-0 truncate"
+                                                                                        x-text="((opt.sku || opt.product_sku) ? (opt.sku || opt.product_sku) + ' - ' : '') + (opt.product_name || 'Quà tặng')"></span>
+                                                                                    <span
+                                                                                        class="text-[10px] text-gray-400 flex-shrink-0 ml-1"
+                                                                                        x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')"
+                                                                                        x-show="getGiftOptionStockQty(opt) != null"></span>
+                                                                                    <div
+                                                                                        class="flex items-center gap-1 flex-shrink-0">
+                                                                                        <button
+                                                                                            @click="adjustGiftOptionQty(group.groupId, idx, -1, group.totalTimes, group.optionCount)"
+                                                                                            :disabled="getGiftOptionQty(group.groupId, idx) <= 0"
+                                                                                            class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
+                                                                                        <span
+                                                                                            class="text-[11px] font-bold text-amber-700 w-4 text-center"
+                                                                                            x-text="getGiftOptionQty(group.groupId, idx)"></span>
+                                                                                        <button
+                                                                                            @click="adjustGiftOptionQty(group.groupId, idx, 1, group.totalTimes, group.optionCount, opt)"
+                                                                                            :disabled="getRemainingGiftSelections(group.groupId, group.totalTimes) <= 0 || (getGiftOptionStockQty(opt) != null && getGiftOptionStockQty(opt) <= 0)"
+                                                                                            class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">+</button>
+                                                                                    </div>
+                                                                                </div>
+                                                                            </template>
+                                                                        </div>
+                                                                    </div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                        <template x-if="group.blockingGifts.length > 0">
+                                                            <div class="space-y-1.5">
+                                                                <template x-for="gift in group.blockingGifts"
+                                                                    :key="'desktop_float_pending_lot_' + gift.promoId + '_' + gift.productId">
+                                                                    <div class="rounded-lg border p-2"
+                                                                        :class="gift.hasChildrenHsd ? 'border-orange-200 bg-orange-50' : 'border-purple-200 bg-purple-50'">
+                                                                        <div
+                                                                            class="flex items-start justify-between gap-2">
+                                                                            <div class="min-w-0 flex-1">
+                                                                                <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4"
+                                                                                    :class="gift.hasChildrenHsd ? 'text-orange-700' : 'text-purple-700'"
+                                                                                    style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
+                                                                                    x-text="(gift.sku ? gift.sku + ' - ' : '') + (gift.productName || 'Quà tặng')">
+                                                                                </p>
+                                                                            </div>
+                                                                            <span
+                                                                                class="rounded-full border bg-white px-2 py-0.5 text-[10px] font-medium"
+                                                                                :class="gift.hasChildrenHsd ? 'border-orange-200 text-orange-700' : 'border-purple-200 text-purple-700'"><span
+                                                                                    x-text="gift.hasChildrenHsd ? getGiftHsdSelectedQty(gift) : getGiftProductLots(gift).length"></span>/<span
+                                                                                    x-text="gift.quantity"></span></span>
+                                                                        </div>
+                                                                        <div class="mt-1.5">
+                                                                            <template x-if="gift.hasChildrenHsd">
+                                                                                <button @click="openGiftHsdModal(gift)"
+                                                                                    class="inline-flex items-center justify-center gap-1 rounded-md border border-orange-300 bg-white px-2 py-1 text-[10px] font-medium text-orange-700 hover:bg-orange-100 transition-colors">
+                                                                                    <span>Chọn HSD</span>
+                                                                                    <span>(<span
+                                                                                            x-text="getGiftHsdSelectedQty(gift)"></span>/<span
+                                                                                            x-text="gift.quantity"></span>)</span>
+                                                                                </button>
+                                                                            </template>
+                                                                            <template x-if="!gift.hasChildrenHsd">
+                                                                                <button @click="openGiftLotModal(gift)"
+                                                                                    class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                                                    <span>Chọn Mã</span>
+                                                                                    <span>(<span
+                                                                                            x-text="getGiftProductLots(gift).length"></span>/<span
+                                                                                            x-text="gift.quantity"></span>)</span>
+                                                                                </button>
+                                                                            </template>
+                                                                        </div>
+                                                                    </div>
+                                                                </template>
+                                                            </div>
+                                                        </template>
+                                                    </div>
+                                                </template>
                                             </div>
                                         </div>
                                     </template>
                                 </div>
                             </div>
-                        </div>
-                        <!-- Products by category -->
-                        <div class="flex-1 bg-white rounded-lg p-2.5 border border-gray-200 overflow-y-auto h-full">
-                            <div class="mb-2 space-y-2">
-                                <div class="flex items-center justify-between gap-1.5">
-                                    <div class="flex items-center gap-1.5 flex-1 min-w-0">
-                                        <button x-show="!isMobile" x-on:click="showCategoryCol = !showCategoryCol"
-                                            class="flex items-center gap-1.5 px-2 py-1 rounded-lg text-xs font-medium border transition-all duration-200 flex-shrink-0"
-                                            :class="showCategoryCol ? 'bg-cyan-50 text-cyan-700 border-cyan-200 shadow-sm' : 'bg-gray-50 text-gray-500 border-gray-200 hover:bg-gray-100 hover:text-gray-700'"
-                                            :title="showCategoryCol ? 'Ẩn danh mục' : 'Hiện danh mục'">
-                                            <svg xmlns="http://www.w3.org/2000/svg"
-                                                class="h-3.5 w-3.5 transition-transform duration-200"
-                                                :class="showCategoryCol ? 'rotate-0' : ''" fill="none"
-                                                viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                                <path stroke-linecap="round" stroke-linejoin="round"
-                                                    d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z" />
-                                            </svg>
-                                            <span x-text="showCategoryCol ? 'Ẩn danh mục' : 'Danh mục'"></span>
-                                        </button>
-                                        <h3 class="text-sm font-semibold text-gray-700 mb-0 break-words"
-                                            x-text="getProductHeading()" :title="getProductHeading()">Sản phẩm</h3>
-                                        <div x-show="isLoadingCategoryProducts || isSearchingQuickProducts"
-                                            class="spinner">
-                                        </div>
-                                    </div>
-                                    <!-- Category button for mobile/tablet (< 1025px) -->
-                                    <div class="flex items-center gap-1">
-                                        <!-- Reset to all categories button -->
-                                        <button x-show="selectedCategoryId !== 0 && selectedCategoryId !== null"
-                                            class="category-mobile-btn reset items-center justify-center w-9 h-9 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg transition-colors"
-                                            x-on:click="selectCategoryFromModal(0)" title="Quay về tất cả danh mục">
-                                            <svg fill="#6b7280" version="1.1" id="Capa_1"
-                                                xmlns="http://www.w3.org/2000/svg"
-                                                xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 458.228 458.229"
-                                                xml:space="preserve">
-                                                <g id="SVGRepo_bgCarrier" stroke-width="0"></g>
-                                                <g id="SVGRepo_tracerCarrier" stroke-linecap="round"
-                                                    stroke-linejoin="round"></g>
-                                                <g id="SVGRepo_iconCarrier">
-                                                    <g>
-                                                        <path
-                                                            d="M405.958,81.303c-15.021-17.78-32.731-33.265-52.6-45.852C316.754,12.259,274.402,0,230.884,0 C169.685,0,112.149,23.832,68.875,67.106C25.601,110.38,1.769,167.916,1.769,229.114S25.601,347.85,68.875,391.123 c43.274,43.273,100.81,67.105,162.009,67.105c47.021,0,92.212-14.145,130.688-40.906c37.567-26.131,66.195-62.395,82.788-104.87 l-52.094-20.351c-26.149,66.943-89.498,110.199-161.384,110.199c-95.496,0-173.188-77.691-173.188-173.188 S135.387,55.925,230.883,55.925c48.337,0,93.034,19.639,125.137,53.303l-60.872,34.043l79.391,47.296l79.392,47.299l1.263-92.403 l1.267-92.403L405.958,81.303z">
-                                                        </path>
-                                                    </g>
-                                                </g>
-                                            </svg>
-                                        </button>
-                                        <button
-                                            class="category-mobile-btn items-center gap-1.5 px-2 py-1 h-9 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 border border-cyan-200 rounded-lg text-xs font-medium transition-colors"
-                                            x-on:click="showCategoryModal = true">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
-                                                viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M4 6h16M4 10h16M4 14h16M4 18h16" />
-                                            </svg>
-                                            <span
-                                                x-text="(selectedCategoryPath === '' && (selectedCategoryId === 0 || selectedCategoryId === null)) ? 'Danh mục' : getCategoryName(selectedCategoryPath || selectedCategoryId)"></span>
-                                        </button>
-                                    </div>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-2">
-                                    <button type="button"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
-                                        :class="isProductFilterActive('all') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
-                                        x-on:click="setProductFilter('all')">
-                                        Tất cả sản phẩm
-                                    </button>
-                                    <button type="button"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
-                                        :class="isProductFilterActive('strategic') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
-                                        x-on:click="setProductFilter('strategic')">
-                                        Sản phẩm chiến lược
-                                    </button>
-                                    <button type="button"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
-                                        :class="isProductFilterActive('under_24m') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
-                                        x-on:click="setProductFilter('under_24m')">
-                                        Sản phẩm 0-24 tháng
-                                    </button>
-                                    <button type="button"
-                                        class="px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors"
-                                        :class="isProductFilterActive('best_selling') ? 'bg-cyan-500 text-white border-cyan-500 shadow-sm' : 'bg-white text-gray-600 border-gray-200 hover:bg-gray-50 hover:text-gray-800'"
-                                        x-on:click="setProductFilter('best_selling')">
-                                        Sản phẩm bán chạy
-                                    </button>
-                                </div>
-                            </div>
-                            <div x-show="!isLoadingCategoryProducts && !isSearchingQuickProducts && getVisibleProducts().length === 0"
-                                class="text-gray-400 text-sm">
-                                Không có sản phẩm hiển thị. Hãy chọn danh mục hoặc tìm kiếm để lọc.
-                            </div>
-                            <div class="grid gap-2 md:grid-cols-2 2xl:grid-cols-3"
-                                x-show="getVisibleProducts().length > 0">
-                                <template x-for="product in getVisibleProducts()" :key="product.id">
-                                    <div class="border border-gray-200 rounded-lg p-2.5 hover:shadow cursor-pointer"
-                                        x-on:click="selectProductFromSearch(product)">
-                                        <div class="flex items-start gap-2 product-box">
-                                            <img :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
-                                                class="w-10 h-10 xl:w-16 xl:h-16 rounded object-cover bg-gray-100" />
-                                            <div class="flex-1">
-                                                <div class="font-medium text-gray-800 text-sm xl:text-sm leading-5"
-                                                    x-text="product.name">
-                                                </div>
-                                                <div class="text-xs xl:text-sm text-cyan-600 font-bold"
-                                                    x-text="formatPrice(Math.round(product.price))">
-                                                </div>
-                                                <div x-show="productFilterMode === 'best_selling' && Number(product.qty_sold || 0) > 0"
-                                                    class="mt-1 inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700"
-                                                    x-text="formatNumber(product.qty_sold || 0) + ' sản phẩm đã bán'">
-                                                </div>
-                                                <div class="items-center gap-1.5">
-                                                    <div class="text-xs text-gray-500" x-show="product.sku">
-                                                        SKU: <span x-text="product.sku"></span>
-                                                    </div>
-                                                    <div class="text-xs"
-                                                        :class="product.stock_qty > 0 ? 'text-green-600' : 'text-red-600'">
-                                                        Hiện có: <span x-text="product.stock_qty"></span> đơn vị
-                                                    </div>
-                                                </div>
-                                            </div>
 
-                                        </div>
-                                    </div>
-                            </div>
-                            </template>
-                        </div>
-                        <?php if (!wp_is_mobile()) { ?>
-                        <div x-show="!isMobile && promotionPickerOpen && promotionSelectionRows.length > 0 && !htSoftImportMode"
-                            x-transition:enter="pos-desktop-promo-float-enter"
-                            x-transition:enter-start="pos-desktop-promo-float-enter-start"
-                            x-transition:enter-end="pos-desktop-promo-float-enter-end"
-                            x-transition:leave="pos-desktop-promo-float-leave"
-                            x-transition:leave-start="pos-desktop-promo-float-leave-start"
-                            x-transition:leave-end="pos-desktop-promo-float-leave-end" class="pos-desktop-promo-float">
-                            <div class="pos-desktop-promo-float__panel rounded-xl border border-slate-300 bg-white">
-                                <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0 flex-1">
-                                            <div class="flex items-center gap-2">
-                                                <span
-                                                    class="inline-flex items-center rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-700">CTKM</span>
-                                                <p class="text-xs font-medium text-slate-800 mb-0">Danh sách quà/giá
-                                                    khuyến mãi đủ điều kiện</p>
-                                            </div>
-                                            <div class="mt-1 flex flex-wrap gap-1.5">
-                                                <span
-                                                    class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span
-                                                        x-text="promotionSelectionRows.length"></span> dòng</span>
-                                                <span
-                                                    class="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-medium text-slate-700"><span
-                                                        x-text="Object.keys(selectedPromotionRowKeys || {}).length"></span>
-                                                    đã chọn</span>
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center gap-1 flex-shrink-0 text-slate-700">
-                                            <span class="text-[11px] font-medium"
-                                                x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform"
-                                                :class="showPromotionDetails ? 'rotate-180' : ''" fill="none"
-                                                viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M19 9l-7 7-7-7" />
-                                            </svg>
-                                        </div>
-                                    </div>
-                                </button>
-                                <div x-show="showPromotionDetails" class="border-t border-slate-200 p-2">
-                                    <div class="overflow-auto rounded border border-slate-200">
-                                        <table style="font-size: 12px;" class="min-w-[1160px] w-max text-[10px]">
-                                            <thead class="bg-slate-100 text-slate-700">
-                                                <tr>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-center">Chọn
-                                                    </th>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-left">Mã hàng
-                                                    </th>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng
-                                                    </th>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng
-                                                    </th>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán
-                                                        lẻ</th>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Giá
-                                                        khuyến mãi</th>
-                                                    <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng
-                                                        được chọn</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <template x-for="row in getPromotionSelectionRows()"
-                                                    :key="'promo_row_' + row.rowKey">
-                                                    <tr class="border-b border-slate-100 last:border-b-0"
-                                                        :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
-                                                        <td class="px-2 py-1 text-center">
-                                                            <input type="checkbox" :checked="row.selected"
-                                                                :disabled="row.disabled"
-                                                                @change="togglePromotionSelectionRow(row.rowKey)"
-                                                                class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
-                                                        </td>
-                                                        <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
-                                                            x-text="row.sku"></td>
-                                                        <td class="px-2 py-1 text-slate-700 min-w-[260px]"
-                                                            x-text="row.productName"></td>
-                                                        <td class="px-2 py-1 text-slate-700 whitespace-nowrap"
-                                                            x-text="row.unitName"></td>
-                                                        <td class="px-2 py-1 text-right text-slate-700"
-                                                            x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''">
-                                                        </td>
-                                                        <td class="px-2 py-1 text-right text-slate-700"
-                                                            x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''">
-                                                        </td>
-                                                        <td class="px-2 py-1 text-right text-cyan-700"
-                                                            x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''">
-                                                        </td>
-                                                        <td class="px-2 py-1 text-right font-medium text-slate-700"
-                                                            x-text="formatNumber(row.selectedQty || 0)"></td>
-                                                    </tr>
-                                                </template>
-                                            </tbody>
-                                        </table>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        <div x-show="false && !isMobile && appliedPromotions.length > 0 && !htSoftImportMode" x-cloak
-                            hidden aria-hidden="true" style="display:none !important;"
-                            x-transition:enter="pos-desktop-promo-float-enter"
-                            x-transition:enter-start="pos-desktop-promo-float-enter-start"
-                            x-transition:enter-end="pos-desktop-promo-float-enter-end"
-                            x-transition:leave="pos-desktop-promo-float-leave"
-                            x-transition:leave-start="pos-desktop-promo-float-leave-start"
-                            x-transition:leave-end="pos-desktop-promo-float-leave-end" class="pos-desktop-promo-float">
-                            <div class="pos-desktop-promo-float__panel rounded-xl border border-green-200 bg-green-50">
-                                <button type="button" class="w-full p-2 text-left" @click="togglePromotionDetails()">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="min-w-0 flex-1">
-                                            <div class="flex items-center gap-2">
-                                                <span
-                                                    class="inline-flex items-center rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-green-700">Ưu
-                                                    đãi</span>
-                                                <p class="text-xs font-medium text-green-800 mb-0"
-                                                    x-text="getPromotionSummaryHeadline()"></p>
-                                            </div>
-                                            <div class="mt-1 flex flex-wrap gap-1.5">
-                                                <span
-                                                    class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span
-                                                        x-text="appliedPromotions.length"></span> CTKM</span>
-                                                <span x-show="totalDiscount > 0"
-                                                    class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span
-                                                        x-text="formatPrice(totalDiscount)"></span></span>
-                                                <span x-show="getAppliedCouponCount() > 0"
-                                                    class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span
-                                                        x-text="getAppliedCouponCount()"></span> mã</span>
-                                                <span x-show="getTotalLoyaltyPoints() > 0"
-                                                    class="rounded-full border border-yellow-200 bg-white px-2 py-0.5 text-[10px] font-medium text-yellow-700">+<span
-                                                        x-text="formatNumber(getTotalLoyaltyPoints())"></span>
-                                                    điểm</span>
-                                                <span x-show="getTotalGiftQuantity() > 0"
-                                                    class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span
-                                                        x-text="getTotalGiftQuantity()"></span> quà</span>
-                                                <span x-show="hasPromotionPendingActions()"
-                                                    class="rounded-full border border-amber-200 bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700"><span
-                                                        x-text="getPromotionPendingActionCount()"></span> chặn thanh
-                                                    toán</span>
-                                            </div>
-                                        </div>
-                                        <div class="flex items-center gap-1 flex-shrink-0 text-green-700">
-                                            <span class="text-[11px] font-medium"
-                                                x-text="showPromotionDetails ? 'Thu gọn' : 'Chi tiết'"></span>
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 transition-transform"
-                                                :class="showPromotionDetails ? 'rotate-180' : ''" fill="none"
-                                                viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                                    d="M19 9l-7 7-7-7" />
-                                            </svg>
-                                        </div>
-                                    </div>
-                                </button>
-
-                                <div x-show="hasPromotionPendingActions()" class="border-t border-green-200 px-2 pb-2">
-                                    <div class="space-y-2 pt-2">
-                                        <template
-                                            x-for="policy in getPromotionGiftPolicies().filter(policy => policy.hasPendingActions)"
-                                            :key="'desktop_float_pending_policy_' + policy.policyId">
-                                            <div class="rounded-lg border border-green-100 bg-white p-2">
-                                                <div class="mb-1 flex items-center justify-between gap-2">
-                                                    <p class="min-w-0 flex-1 truncate text-[11px] font-semibold text-green-700"
-                                                        x-text="policy.policyName || ('CTKM #' + policy.policyId)"></p>
-                                                    <span
-                                                        class="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-medium text-amber-700"><span
-                                                            x-text="policy.pendingActionCount"></span> việc</span>
-                                                </div>
-                                                <div class="space-y-1.5">
-                                                    <template
-                                                        x-for="group in policy.groups.filter(group => group.hasPendingChoice || group.hasBlockingGifts)"
-                                                        :key="'desktop_float_pending_group_' + group.groupId">
-                                                        <div class="rounded-lg border border-gray-200 bg-gray-50 p-2">
-                                                            <p class="mb-1 text-[10px] font-medium text-gray-500">Nhóm
-                                                                <span x-text="(group.groupIndex || 0) + 1"></span>
-                                                            </p>
-                                                            <template x-if="group.pendingChoiceGifts.length > 0">
+                            <div x-show="showPromotionDetails && getPromotionGiftPolicies().length > 0"
+                                x-transition:enter="pos-promo-detail-enter"
+                                x-transition:enter-start="pos-promo-detail-enter-start"
+                                x-transition:enter-end="pos-promo-detail-enter-end"
+                                x-transition:leave="pos-promo-detail-leave"
+                                x-transition:leave-start="pos-promo-detail-leave-start"
+                                x-transition:leave-end="pos-promo-detail-leave-end"
+                                class="border-t border-green-200 px-2 pb-2">
+                                <div class="space-y-2 pt-2">
+                                    <template
+                                        x-if="getPromotionGiftPolicies().some(policy => policy.hasCompletedGifts)">
+                                        <div>
+                                            <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
+                                            <template
+                                                x-for="policy in getPromotionGiftPolicies().filter(policy => policy.hasCompletedGifts)"
+                                                :key="'desktop_float_detail_policy_' + policy.policyId">
+                                                <div class="mb-2 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                                    <div class="mb-1.5 flex items-center justify-between gap-2">
+                                                        <p class="min-w-0 flex-1 truncate text-[11px] font-semibold text-purple-700"
+                                                            x-text="policy.policyName || ('CTKM #' + policy.policyId)">
+                                                        </p>
+                                                        <span
+                                                            class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span
+                                                                x-text="policy.groups.filter(group => group.hasCompletedGifts).length"></span>
+                                                            nhóm</span>
+                                                    </div>
+                                                    <div class="space-y-2">
+                                                        <template
+                                                            x-for="group in policy.groups.filter(group => group.completedGifts.length > 0)"
+                                                            :key="'desktop_float_detail_group_' + group.groupId">
+                                                            <div
+                                                                class="rounded-lg border border-purple-100 bg-white p-2">
+                                                                <p class="mb-1 text-[10px] font-medium text-gray-500">
+                                                                    Nhóm <span
+                                                                        x-text="(group.groupIndex || 0) + 1"></span>
+                                                                </p>
                                                                 <div class="space-y-1.5">
-                                                                    <template x-for="gift in group.pendingChoiceGifts"
-                                                                        :key="'desktop_float_pending_choice_' + gift.promoId">
+                                                                    <template x-for="gift in group.completedGifts"
+                                                                        :key="'desktop_float_gift_' + gift.promoId + '_' + (gift.productId || 'choice')">
                                                                         <div
-                                                                            class="rounded-lg border border-amber-200 bg-amber-50 p-2">
-                                                                            <p
-                                                                                class="mb-1 text-[11px] font-semibold text-amber-700">
-                                                                                Chọn quà (<span
-                                                                                    x-text="gift.remaining"></span> còn
-                                                                                lại)</p>
-                                                                            <div class="space-y-1">
-                                                                                <template
-                                                                                    x-for="(opt, idx) in gift.giftOptions"
-                                                                                    :key="idx">
-                                                                                    <div class="flex items-center justify-between gap-2 rounded border border-amber-200 bg-white px-2 py-1"
-                                                                                        :class="(getGiftOptionStockQty(opt) != null && getGiftOptionStockQty(opt) <= 0) ? 'opacity-50' : ''">
-                                                                                        <span
-                                                                                            class="text-[10px] text-gray-700 flex-1 min-w-0 truncate"
-                                                                                            x-text="((opt.sku || opt.product_sku) ? (opt.sku || opt.product_sku) + ' - ' : '') + (opt.product_name || 'Quà tặng')"></span>
-                                                                                        <span
-                                                                                            class="text-[10px] text-gray-400 flex-shrink-0 ml-1"
-                                                                                            x-text="(getGiftOptionStockQty(opt) != null ? '(còn ' + getGiftOptionStockQty(opt) + ')' : '')"
-                                                                                            x-show="getGiftOptionStockQty(opt) != null"></span>
-                                                                                        <div
-                                                                                            class="flex items-center gap-1 flex-shrink-0">
-                                                                                            <button
-                                                                                                @click="adjustGiftOptionQty(group.groupId, idx, -1, group.totalTimes, group.optionCount)"
-                                                                                                :disabled="getGiftOptionQty(group.groupId, idx) <= 0"
-                                                                                                class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">-</button>
-                                                                                            <span
-                                                                                                class="text-[11px] font-bold text-amber-700 w-4 text-center"
-                                                                                                x-text="getGiftOptionQty(group.groupId, idx)"></span>
-                                                                                            <button
-                                                                                                @click="adjustGiftOptionQty(group.groupId, idx, 1, group.totalTimes, group.optionCount, opt)"
-                                                                                                :disabled="getRemainingGiftSelections(group.groupId, group.totalTimes) <= 0 || (getGiftOptionStockQty(opt) != null && getGiftOptionStockQty(opt) <= 0)"
-                                                                                                class="w-5 h-5 flex items-center justify-center rounded border border-amber-300 text-amber-700 hover:bg-amber-100 disabled:opacity-30 text-xs">+</button>
-                                                                                        </div>
-                                                                                    </div>
-                                                                                </template>
-                                                                            </div>
-                                                                        </div>
-                                                                    </template>
-                                                                </div>
-                                                            </template>
-                                                            <template x-if="group.blockingGifts.length > 0">
-                                                                <div class="space-y-1.5">
-                                                                    <template x-for="gift in group.blockingGifts"
-                                                                        :key="'desktop_float_pending_lot_' + gift.promoId + '_' + gift.productId">
-                                                                        <div class="rounded-lg border p-2"
-                                                                            :class="gift.hasChildrenHsd ? 'border-orange-200 bg-orange-50' : 'border-purple-200 bg-purple-50'">
-                                                                            <div
-                                                                                class="flex items-start justify-between gap-2">
-                                                                                <div class="min-w-0 flex-1">
-                                                                                    <p class="mb-0.5 overflow-hidden text-[11px] font-semibold leading-4"
-                                                                                        :class="gift.hasChildrenHsd ? 'text-orange-700' : 'text-purple-700'"
+                                                                            class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
+                                                                            <div class="min-w-0">
+                                                                                <div
+                                                                                    class="flex items-start justify-between gap-2">
+                                                                                    <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700 flex-1"
                                                                                         style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
                                                                                         x-text="(gift.sku ? gift.sku + ' - ' : '') + (gift.productName || 'Quà tặng')">
                                                                                     </p>
+                                                                                    <template
+                                                                                        x-if="gift.parentPromoId !== undefined && gift.optionIndex !== undefined">
+                                                                                        <button
+                                                                                            @click="resetGiftOptionQty(gift.parentPromoId, gift.optionIndex)"
+                                                                                            class="flex-shrink-0 inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700 hover:bg-amber-100 transition-colors"
+                                                                                            title="Giảm về 0 và chọn lại">
+                                                                                            <span>Chọn lại</span>
+                                                                                        </button>
+                                                                                    </template>
                                                                                 </div>
-                                                                                <span
-                                                                                    class="rounded-full border bg-white px-2 py-0.5 text-[10px] font-medium"
-                                                                                    :class="gift.hasChildrenHsd ? 'border-orange-200 text-orange-700' : 'border-purple-200 text-purple-700'"><span
-                                                                                        x-text="gift.hasChildrenHsd ? getGiftHsdSelectedQty(gift) : getGiftProductLots(gift).length"></span>/<span
-                                                                                        x-text="gift.quantity"></span></span>
+                                                                                <p
+                                                                                    class="mb-0.5 text-[10px] text-purple-600">
+                                                                                    SL: <span class="font-bold"
+                                                                                        x-text="gift.quantity"></span>
+                                                                                    - <span class="text-green-600">Miễn
+                                                                                        phí</span></p>
                                                                             </div>
                                                                             <div class="mt-1.5">
-                                                                                <template x-if="gift.hasChildrenHsd">
-                                                                                    <button
-                                                                                        @click="openGiftHsdModal(gift)"
-                                                                                        class="inline-flex items-center justify-center gap-1 rounded-md border border-orange-300 bg-white px-2 py-1 text-[10px] font-medium text-orange-700 hover:bg-orange-100 transition-colors">
-                                                                                        <span>Chọn HSD</span>
-                                                                                        <span>(<span
-                                                                                                x-text="getGiftHsdSelectedQty(gift)"></span>/<span
-                                                                                                x-text="gift.quantity"></span>)</span>
-                                                                                    </button>
-                                                                                </template>
-                                                                                <template x-if="!gift.hasChildrenHsd">
+                                                                                <template
+                                                                                    x-if="checkIfGiftHasTracking(gift)">
                                                                                     <button
                                                                                         @click="openGiftLotModal(gift)"
-                                                                                        class="inline-flex items-center justify-center gap-1 rounded-md border border-purple-300 bg-white px-2 py-1 text-[10px] font-medium text-purple-700 hover:bg-purple-100 transition-colors">
+                                                                                        :class="getGiftProductLots(gift).length >= gift.quantity ? 'border-green-300 bg-green-100 text-green-700' : 'border-purple-300 bg-white text-purple-700'"
+                                                                                        class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-purple-100 transition-colors">
                                                                                         <span>Chọn Mã</span>
                                                                                         <span>(<span
                                                                                                 x-text="getGiftProductLots(gift).length"></span>/<span
                                                                                                 x-text="gift.quantity"></span>)</span>
                                                                                     </button>
                                                                                 </template>
-                                                                            </div>
-                                                                        </div>
-                                                                    </template>
-                                                                </div>
-                                                            </template>
-                                                        </div>
-                                                    </template>
-                                                </div>
-                                            </div>
-                                        </template>
-                                    </div>
-                                </div>
-
-                                <div x-show="showPromotionDetails && getPromotionGiftPolicies().length > 0"
-                                    x-transition:enter="pos-promo-detail-enter"
-                                    x-transition:enter-start="pos-promo-detail-enter-start"
-                                    x-transition:enter-end="pos-promo-detail-enter-end"
-                                    x-transition:leave="pos-promo-detail-leave"
-                                    x-transition:leave-start="pos-promo-detail-leave-start"
-                                    x-transition:leave-end="pos-promo-detail-leave-end"
-                                    class="border-t border-green-200 px-2 pb-2">
-                                    <div class="space-y-2 pt-2">
-                                        <template
-                                            x-if="getPromotionGiftPolicies().some(policy => policy.hasCompletedGifts)">
-                                            <div>
-                                                <p class="mb-1.5 text-[11px] font-semibold text-purple-700">Quà tặng</p>
-                                                <template
-                                                    x-for="policy in getPromotionGiftPolicies().filter(policy => policy.hasCompletedGifts)"
-                                                    :key="'desktop_float_detail_policy_' + policy.policyId">
-                                                    <div
-                                                        class="mb-2 rounded-lg border border-purple-100 bg-purple-50 p-2">
-                                                        <div class="mb-1.5 flex items-center justify-between gap-2">
-                                                            <p class="min-w-0 flex-1 truncate text-[11px] font-semibold text-purple-700"
-                                                                x-text="policy.policyName || ('CTKM #' + policy.policyId)">
-                                                            </p>
-                                                            <span
-                                                                class="rounded-full border border-purple-200 bg-white px-2 py-0.5 text-[10px] font-medium text-purple-700"><span
-                                                                    x-text="policy.groups.filter(group => group.hasCompletedGifts).length"></span>
-                                                                nhóm</span>
-                                                        </div>
-                                                        <div class="space-y-2">
-                                                            <template
-                                                                x-for="group in policy.groups.filter(group => group.completedGifts.length > 0)"
-                                                                :key="'desktop_float_detail_group_' + group.groupId">
-                                                                <div
-                                                                    class="rounded-lg border border-purple-100 bg-white p-2">
-                                                                    <p
-                                                                        class="mb-1 text-[10px] font-medium text-gray-500">
-                                                                        Nhóm <span
-                                                                            x-text="(group.groupIndex || 0) + 1"></span>
-                                                                    </p>
-                                                                    <div class="space-y-1.5">
-                                                                        <template x-for="gift in group.completedGifts"
-                                                                            :key="'desktop_float_gift_' + gift.promoId + '_' + (gift.productId || 'choice')">
-                                                                            <div
-                                                                                class="mb-0 rounded-lg border border-purple-100 bg-purple-50 p-2">
-                                                                                <div class="min-w-0">
-                                                                                    <div
-                                                                                        class="flex items-start justify-between gap-2">
-                                                                                        <p class="mb-0.5 overflow-hidden text-xs font-medium leading-4 text-purple-700 flex-1"
-                                                                                            style="display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;"
-                                                                                            x-text="(gift.sku ? gift.sku + ' - ' : '') + (gift.productName || 'Quà tặng')">
-                                                                                        </p>
-                                                                                        <template
-                                                                                            x-if="gift.parentPromoId !== undefined && gift.optionIndex !== undefined">
-                                                                                            <button
-                                                                                                @click="resetGiftOptionQty(gift.parentPromoId, gift.optionIndex)"
-                                                                                                class="flex-shrink-0 inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[10px] font-medium text-amber-700 hover:bg-amber-100 transition-colors"
-                                                                                                title="Giảm về 0 và chọn lại">
-                                                                                                <span>Chọn lại</span>
-                                                                                            </button>
-                                                                                        </template>
-                                                                                    </div>
-                                                                                    <p
-                                                                                        class="mb-0.5 text-[10px] text-purple-600">
-                                                                                        SL: <span class="font-bold"
-                                                                                            x-text="gift.quantity"></span>
-                                                                                        - <span
-                                                                                            class="text-green-600">Miễn
-                                                                                            phí</span></p>
-                                                                                </div>
-                                                                                <div class="mt-1.5">
-                                                                                    <template
-                                                                                        x-if="checkIfGiftHasTracking(gift)">
-                                                                                        <button
-                                                                                            @click="openGiftLotModal(gift)"
-                                                                                            :class="getGiftProductLots(gift).length >= gift.quantity ? 'border-green-300 bg-green-100 text-green-700' : 'border-purple-300 bg-white text-purple-700'"
-                                                                                            class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-purple-100 transition-colors">
-                                                                                            <span>Chọn Mã</span>
-                                                                                            <span>(<span
-                                                                                                    x-text="getGiftProductLots(gift).length"></span>/<span
-                                                                                                    x-text="gift.quantity"></span>)</span>
-                                                                                        </button>
-                                                                                    </template>
-                                                                                    <template
-                                                                                        x-if="!checkIfGiftHasTracking(gift) && gift.hasChildrenHsd">
-                                                                                        <button
-                                                                                            @click="openGiftHsdModal(gift)"
-                                                                                            :class="hasGiftHsdSelections(gift) ? 'border-green-300 bg-green-100 text-green-700' : 'border-orange-300 bg-white text-orange-700'"
-                                                                                            class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-orange-100 transition-colors">
-                                                                                            <span>Chọn HSD</span>
-                                                                                            <span>(<span
-                                                                                                    x-text="getGiftHsdSelectedQty(gift)"></span>/<span
-                                                                                                    x-text="gift.quantity"></span>)</span>
-                                                                                        </button>
-                                                                                    </template>
-                                                                                    <template
-                                                                                        x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
-                                                                                        <div class="mt-1 space-y-1">
-                                                                                            <label
-                                                                                                class="inline-flex items-center gap-1.5 cursor-pointer select-none">
-                                                                                                <input type="checkbox"
-                                                                                                    :checked="isManualGiftEnabled(gift)"
-                                                                                                    @change="toggleManualGift(gift)"
-                                                                                                    class="w-3.5 h-3.5 accent-green-600 cursor-pointer">
-                                                                                                <span
-                                                                                                    class="text-[10px] font-medium text-green-700">Tặng
-                                                                                                    quà</span>
-                                                                                                <span
-                                                                                                    class="text-[9px] text-gray-400">(gợi
-                                                                                                    ý: <span
-                                                                                                        x-text="gift.suggestedQty || gift.quantity"></span>)</span>
-                                                                                            </label>
-                                                                                            <template
-                                                                                                x-if="isManualGiftEnabled(gift)">
-                                                                                                <div
-                                                                                                    class="flex items-center gap-1">
-                                                                                                    <span
-                                                                                                        class="text-[10px] text-gray-500">SL:</span>
-                                                                                                    <button
-                                                                                                        @click="setManualGiftQty(gift, getManualGiftQty(gift) - 1)"
-                                                                                                        :disabled="getManualGiftQty(gift) <= 1"
-                                                                                                        class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">-</button>
-                                                                                                    <span
-                                                                                                        class="text-[11px] font-bold text-green-700 w-5 text-center"
-                                                                                                        x-text="getManualGiftQty(gift)"></span>
-                                                                                                    <button
-                                                                                                        @click="setManualGiftQty(gift, getManualGiftQty(gift) + 1)"
-                                                                                                        :disabled="getManualGiftQty(gift) >= (gift.suggestedQty || gift.quantity)"
-                                                                                                        class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">+</button>
-                                                                                                </div>
-                                                                                            </template>
-                                                                                        </div>
-                                                                                    </template>
-                                                                                </div>
                                                                                 <template
-                                                                                    x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
-                                                                                    <div class="mt-1.5 space-y-0.5">
+                                                                                    x-if="!checkIfGiftHasTracking(gift) && gift.hasChildrenHsd">
+                                                                                    <button
+                                                                                        @click="openGiftHsdModal(gift)"
+                                                                                        :class="hasGiftHsdSelections(gift) ? 'border-green-300 bg-green-100 text-green-700' : 'border-orange-300 bg-white text-orange-700'"
+                                                                                        class="inline-flex items-center justify-center gap-1 rounded-md border px-2 py-1 text-[10px] font-medium hover:bg-orange-100 transition-colors">
+                                                                                        <span>Chọn HSD</span>
+                                                                                        <span>(<span
+                                                                                                x-text="getGiftHsdSelectedQty(gift)"></span>/<span
+                                                                                                x-text="gift.quantity"></span>)</span>
+                                                                                    </button>
+                                                                                </template>
+                                                                                <template
+                                                                                    x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
+                                                                                    <div class="mt-1 space-y-1">
+                                                                                        <label
+                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                                            <input type="checkbox"
+                                                                                                :checked="isManualGiftEnabled(gift)"
+                                                                                                @change="toggleManualGift(gift)"
+                                                                                                class="w-3.5 h-3.5 accent-green-600 cursor-pointer">
+                                                                                            <span
+                                                                                                class="text-[10px] font-medium text-green-700">Tặng
+                                                                                                quà</span>
+                                                                                            <span
+                                                                                                class="text-[9px] text-gray-400">(gợi
+                                                                                                ý: <span
+                                                                                                    x-text="gift.suggestedQty || gift.quantity"></span>)</span>
+                                                                                        </label>
                                                                                         <template
-                                                                                            x-for="(lot, idx) in getGiftProductLots(gift)"
-                                                                                            :key="(lot.barcode || lot) + '_' + idx">
+                                                                                            x-if="isManualGiftEnabled(gift)">
                                                                                             <div
-                                                                                                class="flex items-center justify-between rounded border border-purple-100 bg-white px-1.5 py-0.5 text-[10px]">
+                                                                                                class="flex items-center gap-1">
                                                                                                 <span
-                                                                                                    class="font-mono text-gray-600">
-                                                                                                    <span
-                                                                                                        x-text="lot.barcode || lot"></span>
-                                                                                                    <span
-                                                                                                        x-show="hasDisplayValue(lot.exp_date)"
-                                                                                                        class="ml-1 text-orange-500">-
-                                                                                                        HSD: <span
-                                                                                                            x-text="lot.exp_date"></span></span>
-                                                                                                </span>
+                                                                                                    class="text-[10px] text-gray-500">SL:</span>
                                                                                                 <button
-                                                                                                    @click="removeGiftLot(gift, lot)"
-                                                                                                    class="ml-1 text-red-500 hover:text-red-700">x</button>
+                                                                                                    @click="setManualGiftQty(gift, getManualGiftQty(gift) - 1)"
+                                                                                                    :disabled="getManualGiftQty(gift) <= 1"
+                                                                                                    class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">-</button>
+                                                                                                <span
+                                                                                                    class="text-[11px] font-bold text-green-700 w-5 text-center"
+                                                                                                    x-text="getManualGiftQty(gift)"></span>
+                                                                                                <button
+                                                                                                    @click="setManualGiftQty(gift, getManualGiftQty(gift) + 1)"
+                                                                                                    :disabled="getManualGiftQty(gift) >= (gift.suggestedQty || gift.quantity)"
+                                                                                                    class="w-5 h-5 flex items-center justify-center rounded border border-green-300 text-green-700 hover:bg-green-100 disabled:opacity-30 text-xs">+</button>
                                                                                             </div>
                                                                                         </template>
                                                                                     </div>
                                                                                 </template>
                                                                             </div>
-                                                                        </template>
-                                                                    </div>
+                                                                            <template
+                                                                                x-if="checkIfGiftHasTracking(gift) && getGiftProductLots(gift).length > 0">
+                                                                                <div class="mt-1.5 space-y-0.5">
+                                                                                    <template
+                                                                                        x-for="(lot, idx) in getGiftProductLots(gift)"
+                                                                                        :key="(lot.barcode || lot) + '_' + idx">
+                                                                                        <div
+                                                                                            class="flex items-center justify-between rounded border border-purple-100 bg-white px-1.5 py-0.5 text-[10px]">
+                                                                                            <span
+                                                                                                class="font-mono text-gray-600">
+                                                                                                <span
+                                                                                                    x-text="lot.barcode || lot"></span>
+                                                                                                <span
+                                                                                                    x-show="hasDisplayValue(lot.exp_date)"
+                                                                                                    class="ml-1 text-orange-500">-
+                                                                                                    HSD: <span
+                                                                                                        x-text="lot.exp_date"></span></span>
+                                                                                            </span>
+                                                                                            <button
+                                                                                                @click="removeGiftLot(gift, lot)"
+                                                                                                class="ml-1 text-red-500 hover:text-red-700">x</button>
+                                                                                        </div>
+                                                                                    </template>
+                                                                                </div>
+                                                                            </template>
+                                                                        </div>
+                                                                    </template>
                                                                 </div>
-                                                            </template>
-                                                        </div>
+                                                            </div>
+                                                        </template>
                                                     </div>
-                                                </template>
-                                            </div>
-                                        </template>
-                                    </div>
+                                                </div>
+                                            </template>
+                                        </div>
+                                    </template>
                                 </div>
                             </div>
                         </div>
-                        <?php } ?>
-                        <div class="flex items-center justify-center gap-2 mt-3" x-show="totalProductPages() > 1">
-                            <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage - 1)"
-                                :disabled="productPage === 1">«</button>
-                            <span class="text-sm">Trang <span x-text="productPage"></span> / <span
-                                    x-text="totalProductPages()"></span></span>
-                            <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage + 1)"
-                                :disabled="productPage === totalProductPages()">»</button>
-                        </div>
+                    </div>
+                    <?php } ?>
+                    <div class="flex items-center justify-center gap-2 mt-3" x-show="totalProductPages() > 1">
+                        <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage - 1)"
+                            :disabled="productPage === 1">«</button>
+                        <span class="text-sm">Trang <span x-text="productPage"></span> / <span
+                                x-text="totalProductPages()"></span></span>
+                        <button class="px-3 py-1 text-sm border rounded" x-on:click="goProductPage(productPage + 1)"
+                            :disabled="productPage === totalProductPages()">»</button>
                     </div>
                 </div>
-
             </div>
+
         </div>
+    </div>
     </div>
 
     <!-- Right Side - Cart Panel -->
 
 
     <?php if (wp_is_mobile()) { ?>
-    <div class="cart-panel w-96 flex flex-col flex-shrink-0" :class="[
+    <div class="cart-panel w-96 flex flex-col flex-shrink-0<?php echo $is_compact_layout ? ' hidden' : ''; ?>"
+        <?php echo $is_compact_layout ? 'style="display:none !important;"' : ''; ?> :class="[
                 isMobile ? 'fixed inset-x-0 bottom-0 z-40 rounded-t-2xl' : '',
                 mobileCartExpanded ? 'mobile-cart-expanded' : 'mobile-cart-collapsed'
             ]" :style="isMobile ? 'height: ' + cartPanelHeight + 'vh' : ''" x-ref="cartPanel"
@@ -2470,7 +3481,8 @@ if (
     </div>
     </div>
     <?php } else { ?>
-    <div class="cart-panel w-96 flex flex-col flex-shrink-0">
+    <div class="cart-panel w-96 flex flex-col flex-shrink-0<?php echo $is_compact_layout ? ' hidden' : ''; ?>"
+        <?php echo $is_compact_layout ? 'style="display:none !important;"' : ''; ?>>
 
         <!-- Mobile Collapse/Expand Button -->
         <button type="button"

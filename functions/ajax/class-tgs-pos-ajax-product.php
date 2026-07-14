@@ -133,6 +133,7 @@ class TGS_POS_Ajax_Product
         $products = TGS_POS_Global_Products::search_products($query, 20, [
             'parent_only' => true,
             'blog_id' => get_current_blog_id(),
+            'exclude_gift_z' => true,
         ]);
 
         wp_send_json_success([

@@ -603,8 +603,10 @@ function initPosApp() {
     // UI / Modals
     showThemeModal: false,
     showOrderHistoryModal: false,
+    showCompactPromotionModal: false,
     orderHistory: [],
     isLoadingOrders: false,
+    compactDeliveryOptions: ["Tại chỗ", "Giao nội bộ", "Giao đối tác", "Khách tự lấy"],
     showConfirmModal: false,
     confirmModalTitle: "",
     confirmModalMessage: "",
@@ -630,6 +632,9 @@ function initPosApp() {
       if (typeof this.restoreCartFromStorage === "function") {
         this.restoreCartFromStorage();
       }
+      if (typeof this.ensureCompactTabMetaAcrossTabs === "function") {
+        this.ensureCompactTabMetaAcrossTabs();
+      }
       if (typeof this.ensureCustomerState === "function") {
         this.ensureCustomerState();
       }
@@ -647,6 +652,9 @@ function initPosApp() {
       }
       if (typeof this.startStockPolling === "function") {
         this.startStockPolling();
+      }
+      if (typeof this.initCompactExcelColumns === "function") {
+        this.initCompactExcelColumns();
       }
 
       document.addEventListener("click", (e) => {
@@ -675,12 +683,15 @@ function initPosApp() {
       }
 
       this.tabCounter++;
+      const createdAt = new Date().toISOString();
       const newTab = {
         id: this.tabCounter,
+        createdAt,
         cart: [],
         title: '',
         customer: this.createGuestCustomer(),
         customerSearchDraft: '',
+        meta: this.createInvoiceMeta(this.tabCounter, createdAt),
         promotionState:
           typeof this.createPromotionState === "function"
             ? this.createPromotionState()
@@ -695,6 +706,7 @@ function initPosApp() {
       this.orderTabs.push(newTab);
       this.activeTabId = newTab.id;
       this.selectedCustomer = newTab.customer;
+      this.paymentMethod = newTab.meta?.paymentMethod || "cash";
       this.restoreCustomerSearchFromTab(newTab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(newTab);
@@ -726,9 +738,11 @@ function initPosApp() {
 
       this.activeTabId = tabId;
       const tab = this.getCurrentTab();
+      this.ensureCompactMetaForTab(tab);
       const normalizedCustomer = this.normalizeCustomer(tab.customer);
       tab.customer = normalizedCustomer;
       this.selectedCustomer = normalizedCustomer;
+      this.paymentMethod = tab.meta?.paymentMethod || "cash";
       this.restoreCustomerSearchFromTab(tab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(tab);
@@ -773,9 +787,11 @@ function initPosApp() {
         }
 
         const activeTab = this.getCurrentTab();
+        this.ensureCompactMetaForTab(activeTab);
         const normalizedCustomer = this.normalizeCustomer(activeTab.customer);
         activeTab.customer = normalizedCustomer;
         this.selectedCustomer = normalizedCustomer;
+        this.paymentMethod = activeTab.meta?.paymentMethod || "cash";
         this.restoreCustomerSearchFromTab(activeTab);
         if (typeof this.restorePromotionStateFromTab === "function") {
           this.restorePromotionStateFromTab(activeTab);
@@ -799,7 +815,7 @@ function initPosApp() {
     getCurrentTab() {
       return (
         this.orderTabs.find((t) => t.id === this.activeTabId) ||
-        this.orderTabs[0] || { cart: [], customer: this.createGuestCustomer(), customerSearchDraft: '' }
+        this.orderTabs[0] || { cart: [], customer: this.createGuestCustomer(), customerSearchDraft: '', meta: this.createInvoiceMeta(1) }
       );
     },
 
@@ -826,6 +842,127 @@ function initPosApp() {
     getTabDisplayLabel(tab, index) {
       if (tab?.title) return tab.title;
       return 'Hóa đơn ' + (index + 1);
+    },
+
+    generateCompactSaleCode(tabId = 0, createdAt = null) {
+      const siteIdRaw =
+        window.posTailwindConfig?.blogId ||
+        window.posCommonConfig?.blogId ||
+        1;
+      const siteId = String(siteIdRaw).replace(/\D/g, "") || "1";
+      const baseDate = createdAt ? new Date(createdAt) : new Date();
+      const validDate = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
+      const timePart = validDate.getTime().toString(36).toUpperCase();
+      const tabPart = Number(tabId || this.tabCounter || 1)
+        .toString(36)
+        .toUpperCase()
+        .padStart(2, "0");
+      const token = `${timePart}${tabPart}`.replace(/[^A-Z0-9]/g, "").slice(-5);
+
+      return `HD${siteId}_${token || "00001"}`;
+    },
+
+    createInvoiceMeta(tabId = 0, createdAt = null) {
+      const baseDate = createdAt ? new Date(createdAt) : new Date();
+      const validDate = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
+
+      return {
+        invoiceCode: this.generateCompactSaleCode(tabId, validDate.toISOString()),
+        exportDate: validDate.toISOString(),
+        workShift: validDate.getHours() < 12 ? "Sáng" : "Chiều",
+        paymentMethod: "cash",
+        deliveryMethod: "Tại chỗ",
+      };
+    },
+
+    ensureCompactMetaForTab(tab) {
+      if (!tab) return this.createInvoiceMeta(1);
+
+      if (!tab.createdAt) {
+        tab.createdAt = new Date().toISOString();
+      }
+
+      const fallbackMeta = this.createInvoiceMeta(tab.id, tab.createdAt);
+      tab.meta = {
+        ...fallbackMeta,
+        ...(tab.meta || {}),
+      };
+      const currentInvoiceCode = String(tab.meta?.invoiceCode || "").trim().toUpperCase();
+      const expectedPattern = new RegExp(`^HD\\d+_[A-Z0-9]{5}$`);
+      tab.meta.invoiceCode = expectedPattern.test(currentInvoiceCode)
+        ? currentInvoiceCode
+        : fallbackMeta.invoiceCode;
+
+      return tab.meta;
+    },
+
+    ensureCompactTabMetaAcrossTabs() {
+      this.orderTabs = (this.orderTabs || []).map((tab, index) => {
+        const normalizedTab = {
+          ...tab,
+          id: tab?.id || index + 1,
+          createdAt: tab?.createdAt || new Date().toISOString(),
+        };
+        this.ensureCompactMetaForTab(normalizedTab);
+        return normalizedTab;
+      });
+
+      const activeTab = this.getCurrentTab();
+      this.ensureCompactMetaForTab(activeTab);
+      this.paymentMethod = activeTab.meta?.paymentMethod || this.paymentMethod || "cash";
+    },
+
+    getCurrentInvoiceMeta() {
+      const currentTab = this.getCurrentTab();
+      return this.ensureCompactMetaForTab(currentTab);
+    },
+
+    updateCurrentInvoiceMeta(field, value) {
+      const meta = this.getCurrentInvoiceMeta();
+      meta[field] = value;
+
+      if (field === "paymentMethod") {
+        this.paymentMethod = value || "cash";
+      }
+
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
+    },
+
+    getCompactInvoiceDateLabel() {
+      const meta = this.getCurrentInvoiceMeta();
+      const raw = String(meta?.exportDate || "").trim();
+      if (!raw) return "";
+
+      const date = new Date(raw);
+      if (Number.isNaN(date.getTime())) return raw;
+
+      const dd = String(date.getDate()).padStart(2, "0");
+      const mm = String(date.getMonth() + 1).padStart(2, "0");
+      const yyyy = date.getFullYear();
+      const hh = String(date.getHours()).padStart(2, "0");
+      const ii = String(date.getMinutes()).padStart(2, "0");
+      return `${dd}/${mm}/${yyyy} ${hh}:${ii}`;
+    },
+
+    getCompactPaymentOptions() {
+      const options = [{ value: "cash", label: "Tiền mặt" }];
+      const gateways = Array.isArray(this.wooGateways) ? this.wooGateways : [];
+
+      gateways.forEach((gateway) => {
+        if (!gateway?.id) return;
+        options.push({
+          value: gateway.id,
+          label: gateway.title || gateway.method_title || gateway.id,
+        });
+      });
+
+      if (!options.some((item) => item.value === "card")) {
+        options.push({ value: "card", label: "Thẻ" });
+      }
+
+      return options;
     },
   };
 }
