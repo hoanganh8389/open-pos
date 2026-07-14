@@ -661,6 +661,14 @@ function initPosApp() {
         if (!e.target.closest(".customer-search-container")) {
           this.showCustomerDropdown = false;
         }
+
+        if (
+          !e.target.closest(".pos-compact-field--search") &&
+          !e.target.closest(".search-container") &&
+          typeof this.closeCompactSearchModal === "function"
+        ) {
+          this.closeCompactSearchModal();
+        }
       });
       window.addEventListener("resize", () => this.checkMobile());
       this.preventMobileRefresh();

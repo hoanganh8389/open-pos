@@ -37,6 +37,48 @@ $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
 $store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
 $startup_logo = TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
+
+if (!function_exists('tgs_pos_normalize_current_site_logo_url')) {
+    function tgs_pos_normalize_current_site_logo_url($logo_url)
+    {
+        $logo_url = trim((string) $logo_url);
+        if ($logo_url === '') {
+            return '';
+        }
+
+        $parsed_logo = wp_parse_url($logo_url);
+        $current_home = wp_parse_url(home_url('/'));
+        if (empty($parsed_logo['host']) || empty($current_home['host'])) {
+            return $logo_url;
+        }
+
+        if (strcasecmp((string) $parsed_logo['host'], (string) $current_home['host']) === 0) {
+            return $logo_url;
+        }
+
+        $logo_path = (string) ($parsed_logo['path'] ?? '');
+        $uploads_marker = '/wp-content/uploads/';
+        $uploads_pos = strpos($logo_path, $uploads_marker);
+        if ($uploads_pos === false) {
+            return $logo_url;
+        }
+
+        $relative_upload_path = substr($logo_path, $uploads_pos + strlen($uploads_marker));
+        if ($relative_upload_path === false || $relative_upload_path === '') {
+            return $logo_url;
+        }
+
+        $upload_dir = wp_get_upload_dir();
+        $current_upload_base = (string) ($upload_dir['baseurl'] ?? '');
+        if ($current_upload_base === '') {
+            return $logo_url;
+        }
+
+        return trailingslashit($current_upload_base) . ltrim($relative_upload_path, '/');
+    }
+}
+
+$store_logo = tgs_pos_normalize_current_site_logo_url($store_logo);
 $layout_mode = get_option('tgs_pos_layout_mode', 'classic');
 $is_compact_layout = $layout_mode !== 'classic';
 $bank_info = [
@@ -327,7 +369,7 @@ if (
 
     .pos-compact-brand {
         display: grid;
-        align-content: start;
+        align-content: center;
         gap: 8px;
         min-width: 0;
     }
@@ -372,7 +414,7 @@ if (
         border: 1px solid #cfe0f2;
         background: linear-gradient(180deg, #ffffff 0%, #f3f8fe 100%);
         color: #174067;
-        border-radius: 999px;
+        border-radius: 6px;
         font-size: 11px;
         line-height: 1;
         font-weight: 600;
@@ -426,7 +468,7 @@ if (
         border: 1px solid #cfd9e6;
         background: #fbfdff;
         color: #172b3f;
-        border-radius: 10px;
+        border-radius: 6px;
         font-size: 12px;
         line-height: 1.3;
         padding: 7px 10px;
@@ -460,9 +502,12 @@ if (
         max-height: 380px;
         overflow-x: hidden;
         overflow-y: auto;
+        scrollbar-gutter: stable;
+        padding-right: 8px;
+        box-sizing: border-box;
         background: #fff;
         border: 1px solid #d8e0ea;
-        border-radius: 12px;
+        border-radius: 6px;
         box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
     }
 
@@ -607,7 +652,7 @@ if (
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        border-radius: 10px;
+        border-radius: 6px;
         border: 1px solid #d4deea;
         background: #f8fbff;
         color: #4a5b70;
@@ -773,14 +818,14 @@ if (
     .pos-compact-summary__line--grand {
         background: linear-gradient(180deg, #2b5ba8 0%, #1d4f91 100%);
         color: #fff;
-        border-radius: 12px;
+        border-radius: 6px;
         padding: 10px 12px;
         font-size: 14px;
     }
 
     .pos-compact-submit {
         border: none;
-        border-radius: 12px;
+        border-radius: 6px;
         background: linear-gradient(180deg, #3bb273 0%, #228b5b 100%);
         color: #fff;
         font-size: 14px;
