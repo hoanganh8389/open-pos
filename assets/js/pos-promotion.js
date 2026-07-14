@@ -1039,18 +1039,21 @@ window.posPromotionMethods = {
    */
   checkPromotions() {
     clearTimeout(window.__tgs_check_promos);
+    this.isPromotionCheckQueued = true;
     window.__tgs_check_promos = setTimeout(() => {
       this._doCheckPromotions();
     }, 200);
   },
 
   async _doCheckPromotions() {
+    this.isPromotionCheckQueued = false;
     const tab = this.getCurrentTab();
     const tabId = tab?.id ?? this.activeTabId;
 
     const saleCartItems = this.getBackendCartItems(tab?.cart || []);
 
     if (!tab || saleCartItems.length === 0) {
+      this.isCheckingPromotions = false;
       this.availablePromotions = [];
       this.appliedPromotions = [];
       this.promotionSelectionRows = [];

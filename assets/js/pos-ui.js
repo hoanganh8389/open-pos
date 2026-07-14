@@ -415,6 +415,10 @@ window.posUiMethods = {
   },
 
   handleCompactCheckout() {
+    if (this.isCompactCheckoutBusy()) {
+      return;
+    }
+
     if (this.needsCompactPromotionReview()) {
       this.openCompactPromotionModal();
       return;
@@ -432,7 +436,17 @@ window.posUiMethods = {
     const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
     const subtotal =
       typeof this.getTotalPrice === "function" ? Number(this.getTotalPrice() || 0) : 0;
-    return !!(tab && Array.isArray(tab.cart) && tab.cart.length > 0 && subtotal >= 0);
+    return !!(
+      tab &&
+      Array.isArray(tab.cart) &&
+      tab.cart.length > 0 &&
+      subtotal >= 0 &&
+      !this.isCompactCheckoutBusy()
+    );
+  },
+
+  isCompactCheckoutBusy() {
+    return !!(this.isPromotionCheckQueued || this.isCheckingPromotions);
   },
 
   getCompactCustomerField(field) {
@@ -450,6 +464,134 @@ window.posUiMethods = {
 
   getCompactSaleNotes() {
     return String(this.orderNote || "").trim();
+  },
+
+  getCompactCartEditKey(item) {
+    return String(
+      item?.displayKey ||
+      item?.cartKey ||
+      item?.promoGiftKey ||
+      item?.productId ||
+      item?.tgsProductId ||
+      item?.sku ||
+      "",
+    );
+  },
+
+  isCompactQtyEditing(item) {
+    return this.compactQtyEditKey === this.getCompactCartEditKey(item);
+  },
+
+  startCompactQtyEdit(item) {
+    if (!item) return;
+    this.compactQtyEditKey = this.getCompactCartEditKey(item);
+    this.compactQtyDraft = String(this.getDisplayQtyByUnit(item) || 0);
+
+    this.$nextTick(() => {
+      const input = document.querySelector(".pos-compact-qty-input");
+      if (input && typeof input.focus === "function") {
+        input.focus();
+        if (typeof input.select === "function") {
+          input.select();
+        }
+      }
+    });
+  },
+
+  cancelCompactQtyEdit() {
+    this.compactQtyEditKey = "";
+    this.compactQtyDraft = "";
+  },
+
+  async commitCompactQtyEdit(item) {
+    if (!item) {
+      this.cancelCompactQtyEdit();
+      return;
+    }
+
+    if (!this.isCompactQtyEditing(item)) {
+      return;
+    }
+
+    const nextQty = Math.max(0, parseInt(this.compactQtyDraft, 10) || 0);
+    const currentQty = Math.max(0, parseInt(this.getDisplayQtyByUnit(item), 10) || 0);
+    const ratio = Math.max(1, Number(this.getSelectedSaleUnitRatio(item) || 1));
+
+    this.cancelCompactQtyEdit();
+
+    if (nextQty === currentQty) {
+      return;
+    }
+
+    if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
+      if (typeof this.updatePromotionGiftCartItemQty === "function") {
+        this.updatePromotionGiftCartItemQty(item, nextQty);
+      }
+      return;
+    }
+
+    if (item?.htsoft_discount != null && typeof this.setHtSoftQty === "function") {
+      this.setHtSoftQty(item, nextQty * ratio);
+      if (typeof this.checkPromotions === "function") {
+        this.checkPromotions();
+      }
+      return;
+    }
+
+    const isTrackingItem =
+      item?.isTracking === true ||
+      item?.isTracking === 1 ||
+      item?.isTracking === "1";
+
+    if (isTrackingItem && nextQty > currentQty) {
+      this.showToast(
+        "warning",
+        "Sản phẩm theo dõi lô/HSD: tăng SL bằng chọn thêm mã định danh.",
+      );
+      return;
+    }
+
+    if (isTrackingItem && nextQty < currentQty) {
+      const rawItems = this.getRawCartItemsForDisplayItem(item);
+      const rawItem = rawItems[0];
+      if (!rawItem) {
+        return;
+      }
+
+      const targetBaseQty = nextQty * ratio;
+      while ((rawItem.lotBarcodes || []).length > targetBaseQty) {
+        const removedBarcode = rawItem.lotBarcodes.pop();
+        if (Array.isArray(rawItem.lotDetails)) {
+          const lotIndex = rawItem.lotDetails.findIndex(
+            (detail) => detail?.barcode === removedBarcode,
+          );
+          if (lotIndex !== -1) {
+            rawItem.lotDetails.splice(lotIndex, 1);
+          }
+        }
+      }
+
+      rawItem.qty = targetBaseQty;
+      this.updateChange();
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
+      if (typeof this.checkPromotions === "function") {
+        this.checkPromotions();
+      }
+      return;
+    }
+
+    if (typeof this.setQtyByUnit === "function") {
+      await this.setQtyByUnit(item, nextQty);
+    }
+  },
+
+  handleCompactQtyEditEnter(item, event) {
+    if (event) {
+      event.preventDefault();
+    }
+    this.commitCompactQtyEdit(item);
   },
 
   initCompactExcelColumns() {

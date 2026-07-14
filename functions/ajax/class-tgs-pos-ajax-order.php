@@ -5087,7 +5087,7 @@ class TGS_POS_Ajax_Order
 
         // Lấy thông tin khách hàng
         $customer = $wpdb->get_row($wpdb->prepare(
-            "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone, user_wp_id
+            "SELECT local_ledger_person_id, local_ledger_person_name, local_ledger_person_phone, local_ledger_person_code, user_wp_id
              FROM $person_table
              WHERE local_ledger_person_id = %d
                AND (is_deleted = 0 OR is_deleted IS NULL)",
@@ -5114,6 +5114,7 @@ class TGS_POS_Ajax_Order
         $orders = $wpdb->get_results($wpdb->prepare(
             "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, 
                     l.local_ledger_total_amount, l.created_at, l.local_ledger_person_id,
+                    l.local_ledger_note, l.user_id,
                     m.local_ledger_meta_value
              FROM $ledger_table l
              LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
@@ -5134,6 +5135,8 @@ class TGS_POS_Ajax_Order
         error_log('[TGS POS] get_customer_orders - orders found: ' . count($orders));
 
         $data = [];
+        $branch_name = get_bloginfo('name');
+
         foreach ($orders as $order) {
             $printed = false;
             if (!empty($order['local_ledger_meta_value'])) {
@@ -5143,9 +5146,33 @@ class TGS_POS_Ajax_Order
                 }
             }
 
+            $cashier_name = '';
+            $user_id = intval($order['user_id'] ?? 0);
+            if ($user_id > 0) {
+                $user = get_userdata($user_id);
+                if ($user) {
+                    $cashier_name = $user->display_name ?: $user->user_login;
+                }
+            }
+
+            $order_note = '';
+            $raw_order_note = trim((string) ($order['local_ledger_note'] ?? ''));
+            if ($raw_order_note !== '') {
+                if (preg_match('/\|\s*Ghi chú:\s*(.+)$/u', $raw_order_note, $matches)) {
+                    $order_note = trim((string) ($matches[1] ?? ''));
+                } elseif (strpos($raw_order_note, 'Đơn POS ') !== 0) {
+                    $order_note = $raw_order_note;
+                }
+            }
+
             $data[] = [
                 'id' => intval($order['local_ledger_id']),
                 'code' => $order['local_ledger_code'],
+                'customer_code' => (string) ($customer->local_ledger_person_code ?? ''),
+                'customer_name' => (string) ($customer->local_ledger_person_name ?? ''),
+                'cashier_name' => $cashier_name,
+                'note' => $order_note,
+                'branch_name' => $branch_name,
                 'total' => floatval($order['local_ledger_total_amount']),
                 'created_at' => $order['created_at'],
                 'printed' => $printed ? 1 : 0,

@@ -812,6 +812,156 @@ window.posOrderMethods = {
       });
   },
 
+  openOrderHistory() {
+    if (!this.hasIdentifiedCustomer()) {
+      this.showToast("warning", "Chưa có khách hàng nào được chọn");
+      return;
+    }
+
+    const customerId = parseInt(
+      this.selectedCustomer?.tgs_person_id || this.selectedCustomer?.id || 0,
+      10,
+    );
+
+    if (!customerId) {
+      this.showToast("warning", "Chưa có khách hàng nào được chọn");
+      return;
+    }
+
+    this.isLoadingOrders = true;
+    this.orderHistory = [];
+    this.selectedOrderHistoryId = 0;
+    this.selectedOrderHistoryCode = "";
+    this.orderHistoryDetailItems = [];
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_customer_orders");
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+    formData.append("customer_id", customerId);
+
+    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((response) => {
+        this.isLoadingOrders = false;
+
+        const orders = Array.isArray(response?.data?.data)
+          ? response.data.data
+          : [];
+
+        if (response?.success) {
+          this.orderHistory = orders.map((order) => ({
+            ...order,
+            status: order.status || (order.printed ? "Đã in" : "Chưa in"),
+          }));
+          this.showOrderHistoryModal = true;
+          return;
+        }
+
+        this.showToast(
+          "error",
+          response?.data?.message || "Không lấy được danh sách đơn",
+        );
+      })
+      .catch(() => {
+        this.isLoadingOrders = false;
+        this.showToast("error", "Không lấy được danh sách đơn");
+      });
+  },
+
+  normalizeOrderHistoryDetailRows(payload = {}) {
+    const saleItems = Array.isArray(payload?.items) ? payload.items : [];
+    const giftItems = Array.isArray(payload?.gift_products)
+      ? payload.gift_products
+      : [];
+
+    const saleRows = saleItems.map((item, index) => {
+      const qty = Number(item?.qty || 0);
+      const price = Number(item?.price || 0);
+      const discountAmount = Number(item?.discount_amount || 0);
+      const taxAmount =
+        Number(item?.item_tax_amount || 0) ||
+        Math.max(0, Number(item?.tax || 0)) * qty * price / 100;
+
+      return {
+        rowKey: `sale_${index}_${item?.sku || ""}`,
+        sku: item?.sku || "",
+        name: item?.name || "",
+        qty,
+        unit: item?.unit || "",
+        price,
+        discount: discountAmount,
+        taxAmount,
+        total: Math.max(0, qty * price - discountAmount),
+        note: item?.note || "",
+        isGift: false,
+      };
+    });
+
+    const giftRows = giftItems.map((item, index) => ({
+      rowKey: `gift_${index}_${item?.productId || ""}`,
+      sku: item?.productId || "",
+      name: item?.productName || "",
+      qty: Number(item?.quantity || 0),
+      unit: item?.unit || "",
+      price: 0,
+      discount: 0,
+      taxAmount: 0,
+      total: 0,
+      note: item?.note || "Quà tặng",
+      isGift: true,
+    }));
+
+    return [...saleRows, ...giftRows];
+  },
+
+  openOrderHistoryDetail(order) {
+    const orderId = parseInt(order?.id || 0, 10);
+    if (!orderId) {
+      this.showToast("warning", "Không tìm thấy đơn cần xem");
+      return;
+    }
+
+    this.selectedOrderHistoryId = orderId;
+    this.selectedOrderHistoryCode = order?.code || "";
+    this.orderHistoryDetailItems = [];
+    this.isLoadingOrderHistoryDetail = true;
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_order_detail");
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+    formData.append("order_id", orderId);
+
+    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((response) => {
+        this.isLoadingOrderHistoryDetail = false;
+
+        if (response?.success && response?.data) {
+          this.orderHistoryDetailItems = this.normalizeOrderHistoryDetailRows(
+            response.data,
+          );
+          return;
+        }
+
+        this.orderHistoryDetailItems = [];
+        this.showToast(
+          "error",
+          response?.data?.message || "Không tải được chi tiết đơn",
+        );
+      })
+      .catch(() => {
+        this.isLoadingOrderHistoryDetail = false;
+        this.orderHistoryDetailItems = [];
+        this.showToast("error", "Không tải được chi tiết đơn");
+      });
+  },
+
   // === RECEIPT GETTERS ===
 
   getReceiptItems() {

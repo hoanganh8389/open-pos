@@ -766,6 +766,32 @@ if (
         flex-shrink: 0;
     }
 
+    .pos-compact-qty-cell {
+        padding: 0 !important;
+    }
+
+    .pos-compact-qty-display {
+        display: block;
+        width: 100%;
+        padding: 4px 6px;
+        text-align: right;
+        cursor: text;
+    }
+
+    .pos-compact-qty-input {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        border-radius: 0;
+        padding: 4px 6px;
+        font-size: 11px;
+        line-height: 1.2;
+        text-align: right;
+        background: #fffef0;
+        outline: none;
+        box-shadow: inset 0 0 0 1px #93c5fd;
+    }
+
     .pos-compact-panel--footer {
         display: grid;
         grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.8fr);
@@ -1162,7 +1188,20 @@ if (
                                         <td data-cell-key="unit" x-text="getSelectedSaleUnit(item)"></td>
                                         <td data-cell-key="stock" x-text="formatNumber(getDisplayStockByUnit(item))">
                                         </td>
-                                        <td data-cell-key="qty" x-text="formatNumber(getDisplayQtyByUnit(item))"></td>
+                                        <td data-cell-key="qty" class="pos-compact-qty-cell">
+                                            <template x-if="!isCompactQtyEditing(item)">
+                                                <span class="pos-compact-qty-display"
+                                                    x-text="formatNumber(getDisplayQtyByUnit(item))"
+                                                    x-on:click="startCompactQtyEdit(item)"></span>
+                                            </template>
+                                            <template x-if="isCompactQtyEditing(item)">
+                                                <input type="text" class="pos-compact-qty-input"
+                                                    x-model="compactQtyDraft"
+                                                    x-on:keydown.enter.prevent="handleCompactQtyEditEnter(item, $event)"
+                                                    x-on:keydown.escape.prevent="cancelCompactQtyEdit()"
+                                                    x-on:blur="commitCompactQtyEdit(item)">
+                                            </template>
+                                        </td>
                                         <td data-cell-key="price" x-text="formatNumber(getDisplayPriceByUnit(item))">
                                         </td>
                                         <td data-cell-key="tax" x-text="item.tax || 0"></td>
@@ -1295,7 +1334,19 @@ if (
                                 <strong x-text="formatNumber(getTotalWithTax())"></strong>
                             </div>
                             <button type="button" class="pos-compact-submit" :disabled="!canStartCompactCheckout()"
-                                x-on:click="handleCompactCheckout()">Thanh toán</button>
+                                x-on:click="handleCompactCheckout()">
+                                <span x-show="!isCompactCheckoutBusy()">Thanh toán</span>
+                                <span x-show="isCompactCheckoutBusy()" class="inline-flex items-center justify-center"
+                                    aria-label="Đang tải chính sách">
+                                    <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"
+                                        xmlns="http://www.w3.org/2000/svg">
+                                        <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25"
+                                            stroke-width="3"></circle>
+                                        <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3"
+                                            stroke-linecap="round"></path>
+                                    </svg>
+                                </span>
+                            </button>
                         </div>
                     </div>
                 </section>
@@ -4868,12 +4919,141 @@ if (
         </div>
     </div>
 
+    <style>
+    .pos-compact-table--history,
+    .pos-compact-table--history-detail {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        font-size: 11px;
+        line-height: 1.25;
+    }
+
+    .pos-compact-table--history th,
+    .pos-compact-table--history td,
+    .pos-compact-table--history-detail th,
+    .pos-compact-table--history-detail td {
+        padding: 4px 6px;
+        border: 1px solid #c9d8ee;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pos-compact-table--history thead th,
+    .pos-compact-table--history-detail thead th {
+        background: linear-gradient(180deg, #e8f1ff 0%, #d5e6fb 100%);
+        color: #153b67;
+        font-weight: 700;
+    }
+
+    .pos-compact-table--history tfoot td,
+    .pos-compact-table--history-detail tfoot td {
+        background: #fffbe6;
+    }
+
+    .pos-compact-table--history tbody tr,
+    .pos-compact-table--history-detail tbody tr {
+        cursor: pointer;
+        transition: background-color 0.12s ease;
+    }
+
+    .pos-compact-table--history tbody tr:hover,
+    .pos-compact-table--history-detail tbody tr:hover,
+    .pos-compact-table--history tbody tr.is-selected {
+        background: #dcecff;
+    }
+
+    .pos-compact-table--history th:nth-child(1),
+    .pos-compact-table--history td:nth-child(1) {
+        width: 42px;
+        min-width: 42px;
+        max-width: 42px;
+        text-align: center;
+    }
+
+    .pos-compact-table--history th:nth-child(2),
+    .pos-compact-table--history td:nth-child(2) {
+        width: 140px;
+    }
+
+    .pos-compact-table--history th:nth-child(3),
+    .pos-compact-table--history td:nth-child(3) {
+        width: 120px;
+    }
+
+    .pos-compact-table--history th:nth-child(4),
+    .pos-compact-table--history td:nth-child(4) {
+        width: 110px;
+    }
+
+    .pos-compact-table--history th:nth-child(5),
+    .pos-compact-table--history td:nth-child(5) {
+        width: 160px;
+    }
+
+    .pos-compact-table--history th:nth-child(6),
+    .pos-compact-table--history td:nth-child(6) {
+        width: 150px;
+    }
+
+    .pos-compact-table--history th:nth-child(7),
+    .pos-compact-table--history td:nth-child(7) {
+        width: auto;
+    }
+
+    .pos-compact-table--history th:nth-child(8),
+    .pos-compact-table--history td:nth-child(8),
+    .pos-compact-table--history th:nth-child(9),
+    .pos-compact-table--history td:nth-child(9) {
+        width: 120px;
+    }
+
+    .pos-compact-table--history-detail th:nth-child(1),
+    .pos-compact-table--history-detail td:nth-child(1) {
+        width: 120px;
+    }
+
+    .pos-compact-table--history-detail th:nth-child(2),
+    .pos-compact-table--history-detail td:nth-child(2) {
+        width: auto;
+    }
+
+    .pos-compact-table--history-detail th:nth-child(3),
+    .pos-compact-table--history-detail td:nth-child(3),
+    .pos-compact-table--history-detail th:nth-child(4),
+    .pos-compact-table--history-detail td:nth-child(4) {
+        width: 72px;
+    }
+
+    .pos-compact-table--history-detail th:nth-child(5),
+    .pos-compact-table--history-detail td:nth-child(5),
+    .pos-compact-table--history-detail th:nth-child(6),
+    .pos-compact-table--history-detail td:nth-child(6),
+    .pos-compact-table--history-detail th:nth-child(7),
+    .pos-compact-table--history-detail td:nth-child(7),
+    .pos-compact-table--history-detail th:nth-child(8),
+    .pos-compact-table--history-detail td:nth-child(8) {
+        width: 110px;
+    }
+
+    .pos-compact-table--history-detail th:nth-child(9),
+    .pos-compact-table--history-detail td:nth-child(9) {
+        width: 180px;
+    }
+    </style>
+
     <!-- Order History Modal -->
     <div x-show="showOrderHistoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showOrderHistoryModal = false"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-4xl max-h-[85vh] overflow-auto">
-            <div class="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
-                <h3 class="text-lg font-bold text-gray-800">Đơn hàng POS gần đây</h3>
+        <div class="relative bg-white rounded-2xl w-full max-w-[1500px] h-[85vh] overflow-hidden flex flex-col">
+            <div class="sticky top-0 bg-white border-b px-5 py-3 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">Lịch sử khách mua</h3>
+                    <p class="text-[11px] text-slate-500">
+                        Nhấp đúp vào một phiếu ở bảng trên để nạp chi tiết sản phẩm và quà tặng xuống bảng dưới.
+                    </p>
+                </div>
                 <button x-on:click="showOrderHistoryModal = false" class="text-gray-400 hover:text-gray-600">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor">
@@ -4882,32 +5062,126 @@ if (
                     </svg>
                 </button>
             </div>
-            <div class="p-6">
-                <div x-show="isLoadingOrders" class="text-center text-gray-500 py-6">Đang tải...</div>
-                <div x-show="!isLoadingOrders && orderHistory.length === 0" class="text-center text-gray-400 py-6">
-                    Chưa
-                    có đơn nào</div>
-                <div x-show="!isLoadingOrders && orderHistory.length > 0" class="overflow-x-auto">
-                    <table class="w-full text-sm">
-                        <thead class="bg-gray-50">
-                            <tr>
-                                <th class="text-left px-3 py-2">Mã HĐ</th>
-                                <th class="text-center px-3 py-2">Trạng thái</th>
-                                <th class="text-right px-3 py-2">Tổng tiền</th>
-                                <th class="text-left px-3 py-2">Tạo lúc</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <template x-for="order in orderHistory" :key="order.id">
-                                <tr class="border-b">
-                                    <td class="px-3 py-2 font-medium" x-text="order.code"></td>
-                                    <td class="px-3 py-2 text-center" x-text="order.status"></td>
-                                    <td class="px-3 py-2 text-right" x-text="formatNumber(order.total)"></td>
-                                    <td class="px-3 py-2" x-text="order.created_at"></td>
-                                </tr>
-                            </template>
-                        </tbody>
-                    </table>
+            <div class="flex-1 min-h-0 p-4 bg-slate-50">
+                <div class="h-full grid grid-rows-[minmax(260px,1fr)_minmax(220px,0.9fr)] gap-4">
+                    <section class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+                        <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200">
+                            Số lần mua hàng
+                        </div>
+                        <div x-show="isLoadingOrders" class="flex-1 flex items-center justify-center text-sm text-slate-500">
+                            Đang tải...
+                        </div>
+                        <div x-show="!isLoadingOrders && orderHistory.length === 0"
+                            class="flex-1 flex items-center justify-center text-sm text-slate-400">
+                            Chưa có đơn nào
+                        </div>
+                        <div x-show="!isLoadingOrders && orderHistory.length > 0" class="flex-1 min-h-0 overflow-auto">
+                            <table class="pos-compact-table pos-compact-table--history">
+                                <thead>
+                                    <tr>
+                                        <th>STT</th>
+                                        <th>Số phiếu</th>
+                                        <th>Ngày hóa đơn</th>
+                                        <th>Mã KH</th>
+                                        <th>Khách hàng</th>
+                                        <th>Nhân viên</th>
+                                        <th>Diễn giải</th>
+                                        <th>Tổng tiền</th>
+                                        <th>Chi nhánh</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="(order, index) in orderHistory" :key="order.id">
+                                        <tr :class="selectedOrderHistoryId === order.id ? 'is-selected' : ''"
+                                            x-on:dblclick="openOrderHistoryDetail(order)">
+                                            <td x-text="index + 1"></td>
+                                            <td class="text-left font-semibold" x-text="order.code"></td>
+                                            <td class="text-left" x-text="order.created_at"></td>
+                                            <td class="text-left" x-text="order.customer_code || ''"></td>
+                                            <td class="text-left" x-text="order.customer_name || ''"></td>
+                                            <td class="text-left" x-text="order.cashier_name || ''"></td>
+                                            <td class="text-left" x-text="order.note || ''"></td>
+                                            <td class="text-right" x-text="formatNumber(order.total || 0)"></td>
+                                            <td class="text-left" x-text="order.branch_name || storeName"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="7" class="text-right font-semibold">Tổng hợp</td>
+                                        <td class="text-right font-semibold"
+                                            x-text="formatNumber(orderHistory.reduce((sum, order) => sum + Number(order.total || 0), 0))">
+                                        </td>
+                                        <td class="text-left font-semibold"
+                                            x-text="formatNumber(orderHistory.length) + ' phiếu'"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </section>
+
+                    <section class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+                        <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200 flex items-center justify-between">
+                            <span>Chi tiết từng lần mua hàng</span>
+                            <span class="text-[11px] font-medium text-slate-500"
+                                x-text="selectedOrderHistoryCode ? ('Phiếu: ' + selectedOrderHistoryCode) : 'Chưa chọn phiếu'"></span>
+                        </div>
+                        <div x-show="isLoadingOrderHistoryDetail"
+                            class="flex-1 flex items-center justify-center text-sm text-slate-500">
+                            Đang tải chi tiết phiếu...
+                        </div>
+                        <div x-show="!isLoadingOrderHistoryDetail && orderHistoryDetailItems.length === 0"
+                            class="flex-1 flex items-center justify-center text-sm text-slate-400">
+                            Nhấp đúp vào một phiếu ở bảng trên để xem chi tiết
+                        </div>
+                        <div x-show="!isLoadingOrderHistoryDetail && orderHistoryDetailItems.length > 0"
+                            class="flex-1 min-h-0 overflow-auto">
+                            <table class="pos-compact-table pos-compact-table--history-detail">
+                                <thead>
+                                    <tr>
+                                        <th>Mã hàng</th>
+                                        <th>Tên hàng</th>
+                                        <th>SL</th>
+                                        <th>ĐVT</th>
+                                        <th>Đơn giá</th>
+                                        <th>CK</th>
+                                        <th>Thuế VND</th>
+                                        <th>Thành tiền</th>
+                                        <th>Ghi chú</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <template x-for="row in orderHistoryDetailItems" :key="row.rowKey">
+                                        <tr :class="row.isGift ? 'bg-amber-50/80' : ''">
+                                            <td class="text-left" x-text="row.sku || ''"></td>
+                                            <td class="text-left" x-text="row.name || ''"></td>
+                                            <td class="text-right" x-text="formatNumber(row.qty || 0)"></td>
+                                            <td x-text="row.unit || ''"></td>
+                                            <td class="text-right" x-text="formatNumber(row.price || 0)"></td>
+                                            <td class="text-right" x-text="formatNumber(row.discount || 0)"></td>
+                                            <td class="text-right" x-text="formatNumber(row.taxAmount || 0)"></td>
+                                            <td class="text-right" x-text="formatNumber(row.total || 0)"></td>
+                                            <td class="text-left" x-text="row.note || (row.isGift ? 'Quà tặng' : '')"></td>
+                                        </tr>
+                                    </template>
+                                </tbody>
+                                <tfoot>
+                                    <tr>
+                                        <td colspan="2" class="text-right font-semibold">Tổng hợp</td>
+                                        <td class="text-right font-semibold"
+                                            x-text="formatNumber(orderHistoryDetailItems.reduce((sum, row) => sum + Number(row.qty || 0), 0))">
+                                        </td>
+                                        <td colspan="4"></td>
+                                        <td class="text-right font-semibold"
+                                            x-text="formatNumber(orderHistoryDetailItems.reduce((sum, row) => sum + Number(row.total || 0), 0))">
+                                        </td>
+                                        <td class="text-left font-semibold"
+                                            x-text="formatNumber(orderHistoryDetailItems.length) + ' dòng'"></td>
+                                    </tr>
+                                </tfoot>
+                            </table>
+                        </div>
+                    </section>
                 </div>
             </div>
         </div>

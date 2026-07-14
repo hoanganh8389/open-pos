@@ -1649,9 +1649,18 @@ window.posCartMethods = {
     const rawItems = this.getRawCartItemsForDisplayItem(item);
     if (rawItems.length === 0) return;
 
-    tab.cart = tab.cart.filter(
-      (cartItem) => !rawItems.some((rawItem) => rawItem.cartKey === cartItem.cartKey),
-    );
+    tab.cart = tab.cart.filter((cartItem) => {
+      const isRemovedSaleItem = rawItems.some((rawItem) => rawItem.cartKey === cartItem.cartKey);
+      if (isRemovedSaleItem) {
+        return false;
+      }
+
+      if (cartItem?.promotionGiftShadow) {
+        return false;
+      }
+
+      return true;
+    });
     this.updateChange();
     if (typeof this.queueCartStateSave === "function") {
       this.queueCartStateSave();
