@@ -1073,7 +1073,7 @@ if (
                                 <button type="button" class="pos-compact-tab"
                                     :class="activeTabId === tab.id ? 'is-active' : ''" x-on:click="switchTab(tab.id)">
                                     <span x-text="getTabDisplayLabel(tab, index)"></span>
-                                    <span class="pos-compact-tab__count" x-text="tab.cart.length"></span>
+                                    <!-- <span class="pos-compact-tab__count" x-text="tab.cart.length"></span> -->
                                     <span x-show="orderTabs.length > 1" class="pos-compact-tab__close"
                                         x-on:click.stop="requestCloseTab(tab.id)">×</span>
                                 </button>
