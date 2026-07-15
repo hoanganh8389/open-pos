@@ -366,6 +366,31 @@ window.posUiMethods = {
     return this.getCompactCartExpiry(item) ? "text-slate-700" : "text-slate-400";
   },
 
+  getCompactSaleUnitOptions(item) {
+    const configs = Array.isArray(item?.saleUnitConfigs) ? item.saleUnitConfigs : [];
+    if (configs.length > 0) {
+      return configs;
+    }
+
+    return [
+      {
+        unit: this.getSelectedSaleUnit(item),
+        ratio: this.getSelectedSaleUnitRatio(item),
+      },
+    ];
+  },
+
+  isCompactSaleUnitEditable(item) {
+    return this.getCompactSaleUnitOptions(item).length > 1;
+  },
+
+  getCompactCartRowClass(item) {
+    if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
+      return "is-promo-gift";
+    }
+    return "";
+  },
+
   removeCompactCartRow(item) {
     if (typeof this.removeFromCart === "function") {
       this.removeFromCart(item);
@@ -646,6 +671,26 @@ window.posUiMethods = {
       const table = document.getElementById("pos-compact-cart-table");
       if (!table) return;
 
+      const defaultWidths = {
+        stt: 48,
+        sku: 96,
+        name: 250,
+        unit: 62,
+        stock: 54,
+        qty: 52,
+        price: 84,
+        tax: 54,
+        discount_percent: 58,
+        discount_value: 82,
+        total: 96,
+        expiry: 88,
+        note: 118,
+      };
+
+      Object.entries(defaultWidths).forEach(([columnKey, width]) => {
+        this.setCompactColumnWidth(columnKey, width);
+      });
+
       const headers = table.querySelectorAll("th[data-column-key]");
       headers.forEach((header) => {
         if (header.querySelector(".pos-excel-resizer")) {
@@ -663,7 +708,7 @@ window.posUiMethods = {
 
         const onMove = (event) => {
           const delta = event.clientX - startX;
-          const nextWidth = Math.max(48, startWidth + delta);
+          const nextWidth = Math.max(40, startWidth + delta);
           this.setCompactColumnWidth(columnKey, nextWidth);
         };
 
@@ -691,7 +736,7 @@ window.posUiMethods = {
   setCompactColumnWidth(columnKey = "", width = 0) {
     if (!columnKey || !width) return;
 
-    const safeWidth = Math.max(48, Math.round(width));
+    const safeWidth = Math.max(40, Math.round(width));
     const header = document.querySelector(
       `#pos-compact-cart-table th[data-column-key="${columnKey}"]`,
     );
@@ -724,7 +769,7 @@ window.posUiMethods = {
       maxWidth = Math.max(maxWidth, cell.scrollWidth + 20);
     });
 
-    const safeWidth = Math.min(Math.max(maxWidth, 48), 420);
+    const safeWidth = Math.min(Math.max(maxWidth, 40), 420);
     this.setCompactColumnWidth(columnKey, safeWidth);
   },
 

@@ -759,6 +759,14 @@ if (
         text-overflow: ellipsis;
     }
 
+    .pos-compact-table tbody tr:not(.pos-compact-table__empty-row):hover td {
+        background: #eaf3ff;
+    }
+
+    .pos-compact-table tbody tr.is-promo-gift:hover td {
+        background: #eef8ef;
+    }
+
     .pos-compact-table thead th {
         position: sticky;
         top: 0;
@@ -819,12 +827,72 @@ if (
         padding: 0 !important;
     }
 
+    .pos-compact-cell-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .pos-compact-gift-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 14px;
+        flex: 0 0 14px;
+    }
+
+    .pos-compact-editable-select {
+        width: 100%;
+        min-width: 0;
+        border: 0;
+        border-radius: 0;
+        padding: 4px 16px 4px 6px;
+        font-size: 11px;
+        line-height: 1.2;
+        text-align: left;
+        background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+        color: #12395f;
+        outline: none;
+        appearance: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+    }
+
+    .pos-compact-editable-select:disabled {
+        color: #1f2937;
+        background: transparent;
+        cursor: default;
+    }
+
+    .pos-compact-unit-cell {
+        padding: 0 !important;
+    }
+
+    .pos-compact-unit-wrap,
+    .pos-compact-qty-display {
+        position: relative;
+    }
+
+    .pos-compact-edit-cue {
+        position: absolute;
+        top: 50%;
+        right: 5px;
+        transform: translateY(-50%);
+        font-size: 9px;
+        line-height: 1;
+        color: #5d82b1;
+        pointer-events: none;
+    }
+
     .pos-compact-qty-display {
         display: block;
         width: 100%;
-        padding: 4px 6px;
+        padding: 4px 16px 4px 6px;
         text-align: right;
         cursor: text;
+        background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+        color: #12395f;
     }
 
     .pos-compact-qty-input {
@@ -1102,8 +1170,7 @@ if (
                                         continue;
                                     }
                             ?>
-                            <button type="button" class="pos-compact-menu__btn"
-                                data-compact-page-trigger="1"
+                            <button type="button" class="pos-compact-menu__btn" data-compact-page-trigger="1"
                                 data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
                                 data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
                                 <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -1278,12 +1345,40 @@ if (
                             <tbody>
                                 <template x-for="(item, index) in getCompactCartRows()"
                                     :key="item.displayKey || item.cartKey || item.productId || index">
-                                    <tr>
-                                        <td data-cell-key="stt" x-text="index + 1"></td>
+                                    <tr :class="getCompactCartRowClass(item)">
+                                        <td data-cell-key="stt">
+                                            <span class="pos-compact-cell-badge">
+                                                <span x-show="isPromotionGiftCartItem(item)"
+                                                    class="pos-compact-gift-icon" title="Dòng quà tặng">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 57 57"
+                                                        class="h-3.5 w-3.5" aria-hidden="true">
+                                                        <rect x="1" y="13.002" fill="#CB465F" width="55" height="12" />
+                                                        <rect x="6" y="25.002" fill="#EF4D4D" width="46" height="30" />
+                                                        <path fill="#EBBA16"
+                                                            d="M56,12.002H41.741C42.556,10.837,43,9.453,43,7.995c0-1.875-0.726-3.633-2.043-4.95c-2.729-2.729-7.17-2.729-9.899,0l-2.829,2.829l-2.828-2.829c-2.729-2.729-7.17-2.729-9.899,0c-1.317,1.317-2.043,3.075-2.043,4.95c0,1.458,0.444,2.842,1.259,4.007H1c-0.552,0-1,0.447-1,1s0.448,1,1,1h27v24H6c-0.552,0-1,0.447-1,1s0.448,1,1,1h22v15c0,0.553,0.448,1,1,1s1-0.447,1-1v-15h22c0.552,0,1-0.447,1-1s-0.448-1-1-1H30v-24h26c0.552,0,1-0.447,1-1S56.552,12.002,56,12.002z M32.472,4.459c1.95-1.949,5.122-1.949,7.071,0C40.482,5.399,41,6.654,41,7.995c0,1.34-0.518,2.596-1.457,3.535l-0.472,0.472H24.929l4.006-4.006l0.001-0.001l0.001-0.001L32.472,4.459z M16.916,11.53c-0.939-0.939-1.457-2.195-1.457-3.535c0-1.341,0.518-2.596,1.457-3.536c1.95-1.949,5.122-1.949,7.071,0l2.828,2.829l-3.536,3.536c-0.331,0.331-0.622,0.735-0.898,1.179h-4.994L16.916,11.53z" />
+                                                    </svg>
+                                                </span>
+                                                <span x-text="index + 1"></span>
+                                            </span>
+                                        </td>
                                         <td data-cell-key="sku"
                                             x-text="item.sku || item.barcodeMain || item.productId || '—'"></td>
                                         <td data-cell-key="name" class="text-left" x-text="item.name"></td>
-                                        <td data-cell-key="unit" x-text="getSelectedSaleUnit(item)"></td>
+                                        <td data-cell-key="unit" class="pos-compact-unit-cell">
+                                            <div class="pos-compact-unit-wrap">
+                                                <select class="pos-compact-editable-select"
+                                                    :disabled="!isCompactSaleUnitEditable(item)"
+                                                    :value="getSelectedSaleUnit(item)"
+                                                    x-on:change="changeSaleUnit(item, $event.target.value)">
+                                                    <template x-for="option in getCompactSaleUnitOptions(item)"
+                                                        :key="String(option.unit) + '_' + String(option.ratio)">
+                                                        <option :value="option.unit" x-text="option.unit"></option>
+                                                    </template>
+                                                </select>
+                                                <span x-show="isCompactSaleUnitEditable(item)"
+                                                    class="pos-compact-edit-cue" aria-hidden="true">▼</span>
+                                            </div>
+                                        </td>
                                         <td data-cell-key="stock" x-text="formatNumber(getDisplayStockByUnit(item))">
                                         </td>
                                         <td data-cell-key="qty" class="pos-compact-qty-cell">

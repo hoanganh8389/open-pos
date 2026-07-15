@@ -302,14 +302,20 @@ window.posCartMethods = {
     if (!matched) return;
 
     const newRatio = Number(matched.ratio || 1) || 1;
-    const currentBaseQty = this.getItemBaseQty(rawItem);
 
-    rawItem.selectedSaleUnit = matched.unit;
-    rawItem.selectedSaleUnitRatio = newRatio;
-    this.applySaleUnitPricing(rawItem, matched);
+    rawItems.forEach((sourceItem) => {
+      sourceItem.selectedSaleUnit = matched.unit;
+      sourceItem.selectedSaleUnitRatio = newRatio;
+      this.applySaleUnitPricing(sourceItem, matched);
+    });
 
-    const targetSaleQty = Math.max(1, Math.round(currentBaseQty / newRatio));
-    await this.setQtyByUnit(rawItem, targetSaleQty);
+    this.updateChange();
+    if (typeof this.queueCartStateSave === "function") {
+      this.queueCartStateSave();
+    }
+    if (typeof this.checkPromotions === "function") {
+      this.checkPromotions();
+    }
   },
 
   getDisplayPriceByUnit(item) {
