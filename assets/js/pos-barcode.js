@@ -447,6 +447,9 @@ window.posBarcodeMethods = {
           barcodeMain: p.barcode_main || p.barcodeMain || "",
           tax: p.tax || 0,
           priceBeforeTax: p.price_before_tax || p.price || 0,
+          large_unit: p.large_unit || null,
+          large_unit_price: p.large_unit_price || null,
+          large_unit_ratio: p.large_unit_ratio || null,
         }));
         this.showCompactSearchModal = false; // DISABLED
         this.highlightedSearchIndex = 0;
@@ -495,6 +498,9 @@ window.posBarcodeMethods = {
           barcodeMain: p.barcode_main || p.barcodeMain || "",
           tax: p.tax || 0,
           priceBeforeTax: p.price_before_tax || p.price || 0,
+          large_unit: p.large_unit || null,
+          large_unit_price: p.large_unit_price || null,
+          large_unit_ratio: p.large_unit_ratio || null,
         }));
 
         this.searchResults = mappedProducts;

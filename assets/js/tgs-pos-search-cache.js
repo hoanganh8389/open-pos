@@ -263,6 +263,9 @@
                         priceBeforeTax: p.price_before_tax || p.price || 0,
                         isTracking: p.is_tracking,
                         isUnder24m: p.is_under_24m,
+                        large_unit: p.large_unit || null,
+                        large_unit_price: p.large_unit_price || null,
+                        large_unit_ratio: p.large_unit_ratio || null,
                     });
                 }
             }
@@ -299,6 +302,9 @@
                         id: p.id || p.tgs_product_id,
                         barcodeMain: p.barcode_main || p.barcodeMain || '',
                         stock_qty: p.stock_qty || 0,
+                        large_unit: p.large_unit || null,
+                        large_unit_price: p.large_unit_price || null,
+                        large_unit_ratio: p.large_unit_ratio || null,
                     };
                 }
             }

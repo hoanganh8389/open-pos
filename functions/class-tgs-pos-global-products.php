@@ -440,24 +440,64 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             $where_sql = implode(' AND ', $where);
 
-            // Query sản phẩm với ORDER BY tối ưu
-            $sql = "SELECT p.* FROM {$table} p WHERE {$where_sql}
-                ORDER BY
-                    CASE
-                        WHEN p.global_product_sku = %s THEN 1
-                        WHEN p.global_product_barcode_main = %s THEN 2
-                        WHEN p.global_product_sku LIKE %s THEN 3
-                        WHEN p.global_product_barcode_main LIKE %s THEN 4
-                        WHEN p.global_product_sku LIKE %s THEN 5
-                        WHEN p.global_product_barcode_main LIKE %s THEN 6
-                        ELSE 7
-                    END,
-                    CASE
-                        WHEN p.global_product_name LIKE '(Z)%%' THEN 1
-                        ELSE 0
-                    END,
-                    p.global_product_name ASC
-                LIMIT %d";
+            // Query sản phẩm với LEFT JOIN để lấy ĐVT lớn
+            $convert_table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
+            $has_convert_table = self::table_exists($convert_table);
+
+            if ($has_convert_table) {
+                $sql = "SELECT p.*,
+                            c.convert_unit AS large_unit,
+                            c.unit_price AS large_unit_price,
+                            c.convert_to_htsoft AS large_unit_ratio
+                        FROM {$table} p
+                        LEFT JOIN (
+                            SELECT
+                                global_product_sku,
+                                convert_unit,
+                                unit_price,
+                                convert_to_htsoft,
+                                ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
+                            FROM {$convert_table}
+                            WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                              AND convert_to_htsoft > 1
+                              AND unit_price IS NOT NULL
+                        ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
+                        WHERE {$where_sql}
+                        ORDER BY
+                            CASE
+                                WHEN p.global_product_sku = %s THEN 1
+                                WHEN p.global_product_barcode_main = %s THEN 2
+                                WHEN p.global_product_sku LIKE %s THEN 3
+                                WHEN p.global_product_barcode_main LIKE %s THEN 4
+                                WHEN p.global_product_sku LIKE %s THEN 5
+                                WHEN p.global_product_barcode_main LIKE %s THEN 6
+                                ELSE 7
+                            END,
+                            CASE
+                                WHEN p.global_product_name LIKE '(Z)%%' THEN 1
+                                ELSE 0
+                            END,
+                            p.global_product_name ASC
+                        LIMIT %d";
+            } else {
+                $sql = "SELECT p.* FROM {$table} p WHERE {$where_sql}
+                        ORDER BY
+                            CASE
+                                WHEN p.global_product_sku = %s THEN 1
+                                WHEN p.global_product_barcode_main = %s THEN 2
+                                WHEN p.global_product_sku LIKE %s THEN 3
+                                WHEN p.global_product_barcode_main LIKE %s THEN 4
+                                WHEN p.global_product_sku LIKE %s THEN 5
+                                WHEN p.global_product_barcode_main LIKE %s THEN 6
+                                ELSE 7
+                            END,
+                            CASE
+                                WHEN p.global_product_name LIKE '(Z)%%' THEN 1
+                                ELSE 0
+                            END,
+                            p.global_product_name ASC
+                        LIMIT %d";
+            }
             $params[] = $query;
             $params[] = $query;
             $params[] = $wpdb->esc_like($query) . '%';
@@ -1032,6 +1072,9 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'special_barcode' => (string) ($product['global_product_special_barcode'] ?? ''),
                 'special_barcode_url' => (string) ($product['global_product_special_barcode_url'] ?? ''),
                 'is_under_24m' => $is_under24,
+                'large_unit' => $product['large_unit'] ?? null,
+                'large_unit_price' => isset($product['large_unit_price']) ? (float) $product['large_unit_price'] : null,
+                'large_unit_ratio' => isset($product['large_unit_ratio']) ? (float) $product['large_unit_ratio'] : null,
             ];
         }
 
@@ -1195,29 +1238,71 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             // Query tất cả sản phẩm cha, chỉ lấy các trường cần cho search
-            $sql = "SELECT
-                        p.global_product_name_id AS id,
-                        p.global_product_sku AS sku,
-                        p.global_product_barcode_main AS barcode_main,
-                        p.global_product_name AS name,
-                        p.global_product_price AS price,
-                        p.global_product_image AS image,
-                        p.global_product_category_path AS category_path,
-                        p.global_product_is_tracking AS is_tracking,
-                        COALESCE(p.is_under_24m, 0) AS is_under_24m,
-                        p.global_product_unit AS unit,
-                        p.global_product_tax AS tax
-                    FROM {$table} p
-                    WHERE (p.deleted_at IS NULL)
-                      AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
-                      AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')
-                    ORDER BY p.global_product_name ASC";
+            // LEFT JOIN với wp_global_htsoft_stock_convert để lấy ĐVT lớn (convert_to_htsoft > 1, lấy nhỏ nhất)
+            $convert_table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
+            $has_convert_table = self::table_exists($convert_table);
+
+            if ($has_convert_table) {
+                $sql = "SELECT
+                            p.global_product_name_id AS id,
+                            p.global_product_sku AS sku,
+                            p.global_product_barcode_main AS barcode_main,
+                            p.global_product_name AS name,
+                            p.global_product_price AS price,
+                            p.global_product_image AS image,
+                            p.global_product_category_path AS category_path,
+                            p.global_product_is_tracking AS is_tracking,
+                            COALESCE(p.is_under_24m, 0) AS is_under_24m,
+                            p.global_product_unit AS unit,
+                            p.global_product_tax AS tax,
+                            c.convert_unit AS large_unit,
+                            c.unit_price AS large_unit_price,
+                            c.convert_to_htsoft AS large_unit_ratio
+                        FROM {$table} p
+                        LEFT JOIN (
+                            SELECT
+                                global_product_sku,
+                                convert_unit,
+                                unit_price,
+                                convert_to_htsoft,
+                                ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
+                            FROM {$convert_table}
+                            WHERE (is_deleted = 0 OR is_deleted IS NULL)
+                              AND convert_to_htsoft > 1
+                              AND unit_price IS NOT NULL
+                        ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
+                        WHERE (p.deleted_at IS NULL)
+                          AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
+                          AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')
+                        ORDER BY p.global_product_name ASC";
+            } else {
+                $sql = "SELECT
+                            p.global_product_name_id AS id,
+                            p.global_product_sku AS sku,
+                            p.global_product_barcode_main AS barcode_main,
+                            p.global_product_name AS name,
+                            p.global_product_price AS price,
+                            p.global_product_image AS image,
+                            p.global_product_category_path AS category_path,
+                            p.global_product_is_tracking AS is_tracking,
+                            COALESCE(p.is_under_24m, 0) AS is_under_24m,
+                            p.global_product_unit AS unit,
+                            p.global_product_tax AS tax,
+                            NULL AS large_unit,
+                            NULL AS large_unit_price,
+                            NULL AS large_unit_ratio
+                        FROM {$table} p
+                        WHERE (p.deleted_at IS NULL)
+                          AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
+                          AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')
+                        ORDER BY p.global_product_name ASC";
+            }
 
             $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
 
             // Chuẩn hóa dữ liệu
             $products = array_map(static function ($row) {
-                return [
+                $base = [
                     'id' => (int) ($row['id'] ?? 0),
                     'sku' => (string) ($row['sku'] ?? ''),
                     'barcode_main' => (string) ($row['barcode_main'] ?? ''),
@@ -1230,6 +1315,19 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     'unit' => (string) ($row['unit'] ?? ''),
                     'tax' => (float) ($row['tax'] ?? 0),
                 ];
+
+                // Thêm thông tin ĐVT lớn nếu có (ưu tiên có giá và > 1)
+                if (!empty($row['large_unit']) && !empty($row['large_unit_price']) && (float)($row['large_unit_ratio'] ?? 0) > 1) {
+                    $base['large_unit'] = (string) $row['large_unit'];
+                    $base['large_unit_price'] = (float) $row['large_unit_price'];
+                    $base['large_unit_ratio'] = (float) $row['large_unit_ratio'];
+                } else {
+                    $base['large_unit'] = null;
+                    $base['large_unit_price'] = null;
+                    $base['large_unit_ratio'] = null;
+                }
+
+                return $base;
             }, $rows);
 
             // Cache 60s trong PHP memory

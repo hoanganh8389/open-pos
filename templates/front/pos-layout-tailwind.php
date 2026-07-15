@@ -1422,12 +1422,11 @@ if (
                                                     <td x-text="index + 1"></td>
                                                     <td x-text="product.sku || product.barcodeMain || '—'"></td>
                                                     <td class="text-left" x-text="product.name"></td>
-                                                    <td
-                                                        x-text="getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
+                                                    <td x-text="product.large_unit || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
                                                     </td>
                                                     <td :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
-                                                        x-text="formatNumber(product.stock_qty || 0)"></td>
-                                                    <td x-text="formatNumber(product.price || 0)"></td>
+                                                        x-text="formatNumber(product.large_unit_ratio && product.large_unit_ratio > 1 ? Math.floor((product.stock_qty || 0) / product.large_unit_ratio) : (product.stock_qty || 0))"></td>
+                                                    <td x-text="formatNumber(product.large_unit_price || product.price || 0)"></td>
                                                 </tr>
                                             </template>
                                             <tr x-show="!isResolvingSearch && searchResults.length === 0">
