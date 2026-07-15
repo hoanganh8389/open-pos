@@ -1333,6 +1333,13 @@ if (
                                 <span>Thành tiền</span>
                                 <strong x-text="formatNumber(getTotalWithTax())"></strong>
                             </div>
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--muted"
+                                :class="shouldFlashCompactPromotionButton() ? 'pos-compact-promo-trigger is-alert' : ''"
+                                x-on:click="openCompactPromotionModal()">
+                                <span>Khuyến mãi</span>
+                                <span x-show="hasCompactPromotionRows()" class="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px]"
+                                    x-text="promotionSelectionRows.length"></span>
+                            </button>
                             <button type="button" class="pos-compact-submit" :disabled="!canStartCompactCheckout()"
                                 x-on:click="handleCompactCheckout()">
                                 <span x-show="!isCompactCheckoutBusy()">Thanh toán</span>
@@ -1399,7 +1406,7 @@ if (
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="row in getPromotionSelectionRows()"
+                                    <template x-for="row in promotionSelectionRows"
                                         :key="'compact_promo_row_' + row.rowKey">
                                         <tr
                                             :class="row.outOfStock ? 'opacity-60 bg-red-50' : (row.disabled ? 'opacity-60 bg-slate-100' : '')">
@@ -1417,7 +1424,7 @@ if (
                                             <td x-text="formatNumber(row.selectedQty || 0)"></td>
                                         </tr>
                                     </template>
-                                    <tr x-show="getPromotionSelectionRows().length === 0">
+                                    <tr x-show="promotionSelectionRows.length === 0">
                                         <td colspan="8" class="pos-compact-table__empty">Không có lựa chọn khuyến mãi
                                             cần xác nhận.</td>
                                     </tr>
@@ -5040,6 +5047,55 @@ if (
     .pos-compact-table--history-detail th:nth-child(9),
     .pos-compact-table--history-detail td:nth-child(9) {
         width: 180px;
+    }
+
+    .pos-compact-promo-trigger.is-alert {
+        position: relative;
+        border-color: #f59e0b !important;
+        background: linear-gradient(135deg, #fff7cc 0%, #fde68a 100%) !important;
+        color: #92400e !important;
+        contain: paint;
+        will-change: transform, opacity;
+        animation: posCompactPromoPulse 1s ease-in-out infinite;
+    }
+
+    .pos-compact-promo-trigger.is-alert::after {
+        content: "";
+        position: absolute;
+        top: 6px;
+        right: 8px;
+        width: 7px;
+        height: 7px;
+        border-radius: 999px;
+        background: #ef4444;
+        box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.95);
+        animation: posCompactPromoDot 0.9s ease-in-out infinite;
+        pointer-events: none;
+    }
+
+    @keyframes posCompactPromoPulse {
+        0%,
+        100% {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        50% {
+            transform: translateY(-1px);
+            opacity: 0.88;
+        }
+    }
+
+    @keyframes posCompactPromoDot {
+        0% {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: 0.35;
+            transform: scale(1.35);
+        }
     }
     </style>
 

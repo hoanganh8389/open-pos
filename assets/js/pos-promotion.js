@@ -9,6 +9,7 @@ window.posPromotionMethods = {
       promotionSelectionRows: [],
       selectedPromotionRowKeys: {},
       promotionPickerOpen: false,
+      compactPromoAcknowledged: true,
       totalDiscount: 0,
       couponCode: "",
       couponError: "",
@@ -43,6 +44,8 @@ window.posPromotionMethods = {
       selectedPromotionRowKeys: JSON.parse(
         JSON.stringify(state?.selectedPromotionRowKeys || defaults.selectedPromotionRowKeys),
       ),
+      compactPromoAcknowledged:
+        state?.compactPromoAcknowledged ?? defaults.compactPromoAcknowledged,
       giftProductLots: JSON.parse(
         JSON.stringify(state?.giftProductLots || defaults.giftProductLots),
       ),
@@ -85,6 +88,7 @@ window.posPromotionMethods = {
       promotionSelectionRows: this.promotionSelectionRows,
       selectedPromotionRowKeys: this.selectedPromotionRowKeys,
       promotionPickerOpen: this.promotionPickerOpen,
+      compactPromoAcknowledged: this.compactPromoAcknowledged,
       totalDiscount: this.totalDiscount,
       couponCode: this.couponCode,
       couponError: this.couponError,
@@ -119,6 +123,7 @@ window.posPromotionMethods = {
     this.promotionSelectionRows = state.promotionSelectionRows || [];
     this.selectedPromotionRowKeys = state.selectedPromotionRowKeys || {};
     this.promotionPickerOpen = !!state.promotionPickerOpen;
+    this.compactPromoAcknowledged = !!state.compactPromoAcknowledged;
     this.totalDiscount = state.totalDiscount;
     this.couponCode = state.couponCode;
     this.couponError = state.couponError;
@@ -739,6 +744,38 @@ window.posPromotionMethods = {
     }));
   },
 
+  refreshPromotionSelectionRowStates(rows = null, selectedLookup = null) {
+    const targetRows = Array.isArray(rows)
+      ? rows
+      : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
+    const lookup = selectedLookup || this.selectedPromotionRowKeys || {};
+
+    targetRows.forEach((row) => {
+      if (!row || typeof row !== "object") {
+        return;
+      }
+
+      row.outOfStock = this.isPromotionSelectionRowOutOfStock(row);
+      row.selected = !!lookup[row.rowKey];
+      row.disabled = this.isPromotionSelectionRowDisabled(row.rowKey, lookup, targetRows);
+      row.selectedQty = row.selected && row.rowType === "gift" ? (row.giftQty || 0) : 0;
+    });
+
+    return targetRows;
+  },
+
+  isPromotionSelectionRowSelected(rowKey) {
+    return !!(this.selectedPromotionRowKeys || {})[rowKey];
+  },
+
+  getPromotionSelectionRowSelectedQty(row) {
+    if (!row || !this.isPromotionSelectionRowSelected(row.rowKey)) {
+      return 0;
+    }
+
+    return row.rowType === "gift" ? row.giftQty : 0;
+  },
+
   isPromotionSelectionRowOutOfStock(row) {
     if (!row || row.rowType !== "gift") {
       return false;
@@ -928,6 +965,11 @@ window.posPromotionMethods = {
       }
     };
 
+    collect(result.selected_scope_skus);
+    if (skuSet.size > 0) {
+      return Array.from(skuSet);
+    }
+
     collect(result.buy_skus);
     collect(result.matched_skus);
     collect(result.buy_sku);
@@ -1059,6 +1101,7 @@ window.posPromotionMethods = {
       this.promotionSelectionRows = [];
       this.selectedPromotionRowKeys = {};
       this.promotionPickerOpen = false;
+      this.compactPromoAcknowledged = true;
       this.totalDiscount = 0;
       this.syncPromotionStateToTab(tab);
       if (typeof this.queueCartStateSave === "function") {
@@ -1135,11 +1178,13 @@ window.posPromotionMethods = {
               (targetState.promotionSelectionRows || []).length > 0 ||
               Object.keys(normalizedSelections).length === 0
             );
+          this.refreshPromotionSelectionRowStates(nextSelectionRows, normalizedSelections);
           targetTab.promotionState = this.clonePromotionState({
             ...targetState,
             availablePromotions: nextAvailablePromotions,
             promotionSelectionRows: nextSelectionRows,
             selectedPromotionRowKeys: normalizedSelections,
+            compactPromoAcknowledged: nextSelectionRows.length === 0 ? true : false,
             appliedPromotions: couponPromotions,
             totalDiscount: this.calculatePromotionDiscountTotal(couponPromotions),
             promotionPickerOpen: shouldKeepPickerOpen,
@@ -1161,6 +1206,7 @@ window.posPromotionMethods = {
           }
         });
         this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(nextSelections);
+        this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
         this.promotionPickerOpen =
           this.promotionSelectionRows.length > 0 &&
           (
@@ -1168,6 +1214,7 @@ window.posPromotionMethods = {
             previousSelectionRows.length > 0 ||
             Object.keys(this.selectedPromotionRowKeys || {}).length === 0
           );
+        this.compactPromoAcknowledged = this.promotionSelectionRows.length === 0;
         this.syncAppliedPromotionsFromSelections();
         this.syncPromotionStateToTab(tab);
       }
@@ -1230,6 +1277,14 @@ window.posPromotionMethods = {
           (row) => String(row.promoId || "") === promoId,
         );
         const result = clonedPromo.calculated_result;
+        result.selected_scope_skus = Array.from(
+          new Set(
+            selectedPromoRows
+              .flatMap((row) => (Array.isArray(row?.scopeSkus) ? row.scopeSkus : []))
+              .map((sku) => String(sku || "").trim())
+              .filter(Boolean),
+          ),
+        );
         const selectedGroupRows = {};
         selectedPromoRows.forEach((row) => {
           selectedGroupRows[String(row.groupId || "")] = selectedGroupRows[String(row.groupId || "")] || [];
@@ -1351,12 +1406,14 @@ window.posPromotionMethods = {
       next[rowKey] = 1;
     }
     this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(next);
+    this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
     this.syncAppliedPromotionsFromSelections();
     this.promotionPickerOpen = this.promotionSelectionRows.length > 0;
     this.togglePromotionDetails(true);
   },
 
   confirmPromotionSelections() {
+    this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
     this.syncAppliedPromotionsFromSelections();
     this.promotionPickerOpen = this.promotionSelectionRows.length > 0;
     this.togglePromotionDetails(true);
@@ -1364,6 +1421,7 @@ window.posPromotionMethods = {
 
   cancelPromotionSelections() {
     this.selectedPromotionRowKeys = {};
+    this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
     this.syncAppliedPromotionsFromSelections();
     this.promotionPickerOpen = false;
     this.togglePromotionDetails(false);

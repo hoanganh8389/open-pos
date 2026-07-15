@@ -119,7 +119,7 @@ if (!defined('ABSPATH')) {
 
     <hr class="border-dashed border-gray-400 my-2">
 
-    <template x-if="getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
+    <template x-if="false && getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
         <div class="text-xs mb-2">
             <div class="font-bold mb-1">Quà tặng kèm:</div>
             <template x-for="gift in getReceiptGiftProducts()" :key="gift.productId + '_' + gift.promoId">
@@ -149,7 +149,7 @@ if (!defined('ABSPATH')) {
         </div>
     </template>
 
-    <hr class="border-dashed border-gray-400 my-2">
+    <hr x-show="false" class="border-dashed border-gray-400 my-2">
 
     <div class="flex justify-between text-xs mb-1">
         <span class="font-bold">Số lượng mặt hàng:</span>

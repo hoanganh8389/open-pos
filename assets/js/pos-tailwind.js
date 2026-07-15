@@ -898,10 +898,27 @@ function initPosApp() {
       }
 
       const fallbackMeta = this.createInvoiceMeta(tab.id, tab.createdAt);
-      tab.meta = {
-        ...fallbackMeta,
-        ...(tab.meta || {}),
-      };
+      const currentMeta = tab.meta && typeof tab.meta === "object" ? tab.meta : null;
+      if (!currentMeta) {
+        tab.meta = { ...fallbackMeta };
+      } else {
+        if (!String(currentMeta.invoiceCode || "").trim()) {
+          currentMeta.invoiceCode = fallbackMeta.invoiceCode;
+        }
+        if (!String(currentMeta.exportDate || "").trim()) {
+          currentMeta.exportDate = fallbackMeta.exportDate;
+        }
+        if (!String(currentMeta.workShift || "").trim()) {
+          currentMeta.workShift = fallbackMeta.workShift;
+        }
+        if (!String(currentMeta.paymentMethod || "").trim()) {
+          currentMeta.paymentMethod = fallbackMeta.paymentMethod;
+        }
+        if (!String(currentMeta.deliveryMethod || "").trim()) {
+          currentMeta.deliveryMethod = fallbackMeta.deliveryMethod;
+        }
+      }
+
       const currentInvoiceCode = String(tab.meta?.invoiceCode || "").trim().toUpperCase();
       const expectedPattern = new RegExp(`^HD\\d+_[A-Z0-9]{5}$`);
       tab.meta.invoiceCode = expectedPattern.test(currentInvoiceCode)

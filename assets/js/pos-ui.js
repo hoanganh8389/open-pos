@@ -380,6 +380,18 @@ window.posUiMethods = {
     return this.getPromotionSelectionRows().some((row) => !row.disabled);
   },
 
+  hasCompactPromotionRows() {
+    if (typeof this.getPromotionSelectionRows !== "function") {
+      return false;
+    }
+
+    return this.getPromotionSelectionRows().length > 0;
+  },
+
+  shouldFlashCompactPromotionButton() {
+    return this.hasCompactPromotionRows() && !this.compactPromoAcknowledged;
+  },
+
   needsCompactPromotionReview() {
     const hasPending =
       typeof this.hasPromotionPendingActions === "function" &&
@@ -430,6 +442,38 @@ window.posUiMethods = {
     }
 
     this.showToast("warning", "Kiểm tra lại hóa đơn trước khi thanh toán");
+  },
+
+  applyCompactPromotionSelections() {
+    if (typeof this.confirmPromotionSelections === "function") {
+      this.confirmPromotionSelections();
+    }
+
+    if (this.needsCompactPromotionReview()) {
+      this.showToast("warning", "Can chon du khuyen mai truoc khi ap dung");
+      this.showCompactPromotionModal = true;
+      return;
+    }
+
+    this.compactPromoAcknowledged = true;
+    if (typeof this.syncPromotionStateToTab === "function") {
+      this.syncPromotionStateToTab();
+    }
+    this.showCompactPromotionModal = false;
+    this.showToast("info", "Da ap dung khuyen mai");
+  },
+
+  handleCompactCheckout() {
+    if (this.isCompactCheckoutBusy()) {
+      return;
+    }
+
+    if (this.canSubmit()) {
+      this.submitOrder();
+      return;
+    }
+
+    this.showToast("warning", "Kiem tra lai hoa don truoc khi thanh toan");
   },
 
   canStartCompactCheckout() {

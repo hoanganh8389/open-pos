@@ -1122,15 +1122,11 @@ window.posOrderMethods = {
   },
 
   getReceiptTotalItemCount() {
-    const list = this.getReceiptItems();
-    const soldQty = list.reduce((total, item) => {
+    const list = this.getDisplayReceiptItems();
+    return list.reduce((total, item) => {
       const qty = item.lotBarcodes?.length || item.qty || 0;
       return total + qty;
     }, 0);
-    const giftQty = (this.getReceiptGiftProducts?.() || []).reduce((total, gift) => {
-      return total + Number(gift?.quantity || 0);
-    }, 0);
-    return soldQty + giftQty;
   },
 
   getReceiptTax() {
