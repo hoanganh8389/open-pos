@@ -12,6 +12,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'items' => [
                     ['key' => 'pos', 'label' => 'Bán hàng', 'url' => home_url('pos'), 'icon' => 'shopping-bag'],
                     ['key' => 'dashboard', 'label' => 'Tổng quan', 'url' => home_url('pos-dashboard'), 'icon' => 'chart'],
+                    ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                     ['key' => 'orders', 'label' => 'Đơn hàng', 'url' => home_url('pos-orders'), 'icon' => 'receipt'],
                     ['key' => 'customers', 'label' => 'Khách hàng', 'url' => home_url('pos-customers'), 'icon' => 'users'],
                     ['key' => 'return_history', 'label' => 'Hoàn hàng', 'url' => home_url('pos-return-history'), 'icon' => 'rotate-left'],
@@ -33,12 +34,6 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'selling_policies', 'label' => 'Chính sách bán hàng', 'url' => home_url('pos-selling-policies'), 'icon' => 'shield-doc'],
                     ['key' => 'viettel_tax', 'label' => 'Gửi thuế', 'url' => home_url('pos-viettel-tax'), 'icon' => 'paper-plane'],
                     ['key' => 'settings', 'label' => 'Cài đặt', 'url' => home_url('pos-settings'), 'icon' => 'settings'],
-                ],
-            ],
-            [
-                'section' => 'Học tập',
-                'items' => [
-                    ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                 ],
             ],
         ];

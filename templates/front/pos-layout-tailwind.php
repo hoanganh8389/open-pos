@@ -9331,6 +9331,21 @@ if (
             iframe.addEventListener('load', function() {
                 loading.style.display = 'none';
             });
+
+            // Training auto-show: track visits, show max 3 times, then suppress
+            try {
+                var trainingKey = 'tgs_pos_training_shown';
+                var visits = parseInt(localStorage.getItem(trainingKey) || '0', 10);
+                if (visits < 3) {
+                    localStorage.setItem(trainingKey, String(visits + 1));
+                    setTimeout(function () {
+                        openModal(
+                            'Đào tạo',
+                            '<?php echo esc_url(home_url('pos-training')); ?>'
+                        );
+                    }, 2000);
+                }
+            } catch (e) {}
         }
 
         if (document.readyState === 'loading') {
