@@ -339,6 +339,10 @@ if (
     }
 
     .pos-compact-shell {
+        --pos-compact-border-strong: #8ea6c1;
+        --pos-compact-border-mid: #9fb4cc;
+        --pos-compact-border-soft: #afc2d8;
+        --pos-compact-border-accent: #6f95bf;
         background: linear-gradient(180deg, #f6f8fb 0%, #eef3f8 100%);
         padding: 8px;
     }
@@ -352,7 +356,7 @@ if (
 
     .pos-compact-panel {
         background: rgba(255, 255, 255, 0.96);
-        border: 1px solid #d8e0ea;
+        border: 1px solid var(--pos-compact-border-strong);
         border-radius: 14px;
         box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
     }
@@ -390,7 +394,7 @@ if (
         font-size: 16px;
         line-height: 1.1;
         font-weight: 700;
-        color: #16324f;
+        color: #000;
         text-align: center;
     }
 
@@ -411,9 +415,9 @@ if (
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        border: 1px solid #cfe0f2;
+        border: 1px solid var(--pos-compact-border-mid);
         background: linear-gradient(180deg, #ffffff 0%, #f3f8fe 100%);
-        color: #174067;
+        color: #000;
         border-radius: 6px;
         font-size: 11px;
         line-height: 1;
@@ -423,7 +427,7 @@ if (
     }
 
     .pos-compact-menu__btn--muted {
-        color: #6b7280;
+        color: #111827;
         background: #f8fafc;
     }
 
@@ -442,7 +446,7 @@ if (
     }
 
     .pos-compact-field {
-        display: grid;
+        /* display: grid; */
         gap: 4px;
     }
 
@@ -458,16 +462,17 @@ if (
         font-weight: 700;
         text-transform: uppercase;
         letter-spacing: 0.05em;
-        color: #60758a;
+        color: #111827;
+        margin-bottom: 8px;
     }
 
     .pos-compact-input,
     .pos-compact-textarea,
     .pos-compact-searchbox__input {
         width: 100%;
-        border: 1px solid #cfd9e6;
+        border: 1px solid var(--pos-compact-border-strong);
         background: #fbfdff;
-        color: #172b3f;
+        color: #000;
         border-radius: 6px;
         font-size: 12px;
         line-height: 1.3;
@@ -506,7 +511,7 @@ if (
         padding-right: 8px;
         box-sizing: border-box;
         background: #fff;
-        border: 1px solid #d8e0ea;
+        border: 1px solid var(--pos-compact-border-strong);
         border-radius: 6px;
         box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
     }
@@ -601,7 +606,7 @@ if (
         font-size: 16px;
         font-weight: 700;
         background: linear-gradient(180deg, #ffffff 0%, #f3f8ff 100%);
-        border-color: #9fc4ef;
+        border-color: var(--pos-compact-border-accent);
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 3px rgba(43, 91, 168, 0.08);
     }
 
@@ -613,7 +618,7 @@ if (
         width: 30px;
         height: 30px;
         border-radius: 8px;
-        border: 1px solid #c7d7ea;
+        border: 1px solid var(--pos-compact-border-mid);
         background: #ffffff;
         color: #2b5ba8;
         display: flex;
@@ -653,9 +658,9 @@ if (
         align-items: center;
         gap: 6px;
         border-radius: 6px;
-        border: 1px solid #d4deea;
+        border: 1px solid var(--pos-compact-border-strong);
         background: #f8fbff;
-        color: #4a5b70;
+        color: #111827;
         font-size: 12px;
         font-weight: 600;
         padding: 6px 10px;
@@ -702,7 +707,7 @@ if (
     .pos-compact-table th,
     .pos-compact-table td {
         position: relative;
-        border: 1px solid #cdd9e6;
+        border: 1px solid var(--pos-compact-border-strong);
         padding: 4px 6px;
         text-align: right;
         white-space: nowrap;
@@ -715,7 +720,7 @@ if (
         top: 0;
         z-index: 2;
         background: linear-gradient(180deg, #f2f7fd 0%, #dde9f8 100%);
-        color: #12395f;
+        color: #000;
         font-weight: 700;
         text-align: center;
     }
@@ -737,7 +742,7 @@ if (
 
     .pos-compact-table__empty {
         text-align: center !important;
-        color: #6b7280;
+        color: #111827;
         padding: 22px 10px !important;
     }
 
@@ -789,7 +794,7 @@ if (
         text-align: right;
         background: #fffef0;
         outline: none;
-        box-shadow: inset 0 0 0 1px #93c5fd;
+        box-shadow: inset 0 0 0 1px var(--pos-compact-border-accent);
     }
 
     .pos-compact-panel--footer {
@@ -838,7 +843,7 @@ if (
         justify-content: space-between;
         gap: 8px;
         font-size: 12px;
-        color: #334155;
+        color: #000;
     }
 
     .pos-compact-summary__line--grand {
@@ -876,7 +881,7 @@ if (
         max-height: calc(100vh - 48px);
         background: #fff;
         border-radius: 18px;
-        border: 1px solid #d8e0ea;
+        border: 1px solid var(--pos-compact-border-strong);
         box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
         overflow: hidden;
     }
@@ -889,14 +894,14 @@ if (
         gap: 8px;
         padding: 10px 12px;
         background: #f8fbff;
-        border-bottom: 1px solid #dbe6f2;
+        border-bottom: 1px solid var(--pos-compact-border-soft);
     }
 
     .pos-compact-search-modal__footer {
-        border-top: 1px solid #dbe6f2;
+        border-top: 1px solid var(--pos-compact-border-soft);
         border-bottom: none;
         font-size: 11px;
-        color: #64748b;
+        color: #111827;
     }
 
     .pos-compact-search-modal__body {
@@ -1337,7 +1342,8 @@ if (
                                 :class="shouldFlashCompactPromotionButton() ? 'pos-compact-promo-trigger is-alert' : ''"
                                 x-on:click="openCompactPromotionModal()">
                                 <span>Khuyến mãi</span>
-                                <span x-show="hasCompactPromotionRows()" class="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px]"
+                                <span x-show="hasCompactPromotionRows()"
+                                    class="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px]"
                                     x-text="promotionSelectionRows.length"></span>
                             </button>
                             <button type="button" class="pos-compact-submit" :disabled="!canStartCompactCheckout()"
@@ -4941,7 +4947,7 @@ if (
     .pos-compact-table--history-detail th,
     .pos-compact-table--history-detail td {
         padding: 4px 6px;
-        border: 1px solid #c9d8ee;
+        border: 1px solid #8ea6c1;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
@@ -4950,7 +4956,7 @@ if (
     .pos-compact-table--history thead th,
     .pos-compact-table--history-detail thead th {
         background: linear-gradient(180deg, #e8f1ff 0%, #d5e6fb 100%);
-        color: #153b67;
+        color: #000;
         font-weight: 700;
     }
 
@@ -5074,6 +5080,7 @@ if (
     }
 
     @keyframes posCompactPromoPulse {
+
         0%,
         100% {
             transform: translateY(0);
@@ -5120,11 +5127,13 @@ if (
             </div>
             <div class="flex-1 min-h-0 p-4 bg-slate-50">
                 <div class="h-full grid grid-rows-[minmax(260px,1fr)_minmax(220px,0.9fr)] gap-4">
-                    <section class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+                    <section
+                        class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
                         <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200">
                             Số lần mua hàng
                         </div>
-                        <div x-show="isLoadingOrders" class="flex-1 flex items-center justify-center text-sm text-slate-500">
+                        <div x-show="isLoadingOrders"
+                            class="flex-1 flex items-center justify-center text-sm text-slate-500">
                             Đang tải...
                         </div>
                         <div x-show="!isLoadingOrders && orderHistory.length === 0"
@@ -5176,8 +5185,10 @@ if (
                         </div>
                     </section>
 
-                    <section class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-                        <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200 flex items-center justify-between">
+                    <section
+                        class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+                        <div
+                            class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200 flex items-center justify-between">
                             <span>Chi tiết từng lần mua hàng</span>
                             <span class="text-[11px] font-medium text-slate-500"
                                 x-text="selectedOrderHistoryCode ? ('Phiếu: ' + selectedOrderHistoryCode) : 'Chưa chọn phiếu'"></span>
@@ -5217,7 +5228,8 @@ if (
                                             <td class="text-right" x-text="formatNumber(row.discount || 0)"></td>
                                             <td class="text-right" x-text="formatNumber(row.taxAmount || 0)"></td>
                                             <td class="text-right" x-text="formatNumber(row.total || 0)"></td>
-                                            <td class="text-left" x-text="row.note || (row.isGift ? 'Quà tặng' : '')"></td>
+                                            <td class="text-left" x-text="row.note || (row.isGift ? 'Quà tặng' : '')">
+                                            </td>
                                         </tr>
                                     </template>
                                 </tbody>
