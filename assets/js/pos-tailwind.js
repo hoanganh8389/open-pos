@@ -693,27 +693,19 @@ function initPosApp() {
     // ===== PRODUCT DATABASE (Client-Side Search) =====
 
     async initProductDatabase() {
-      // Đợi TGS_POS_Inventory init trước (có stock data)
-      await new Promise(resolve => {
-        const check = () => {
-          if (window.TGS_POS_Inventory && Object.keys(window.TGS_POS_Inventory.inventory).length > 0) {
-            resolve();
-          } else {
-            setTimeout(check, 100);
-          }
-        };
-        // Đợi tối đa 10s
-        setTimeout(resolve, 10000);
-        check();
-      });
-
       try {
         if (window.TGS_POS_ProductDB) {
+          // Load products (từ embedded HTML hoặc localStorage)
           await window.TGS_POS_ProductDB.loadAllProducts();
-          // Merge stock từ realtime inventory vào product DB
+
+          // Merge stock từ realtime inventory vào product DB (nếu đã có)
           if (window.TGS_POS_Inventory) {
-            window.TGS_POS_ProductDB.mergeStock(window.TGS_POS_Inventory.getInventoryMap());
+            const invMap = window.TGS_POS_Inventory.getInventoryMap();
+            if (Object.keys(invMap).length > 0) {
+              window.TGS_POS_ProductDB.mergeStock(invMap);
+            }
           }
+
           this.isLoadingProducts = false;
           console.log('[POS] Product DB ready:', window.TGS_POS_ProductDB.getCount(), 'products');
         } else {

@@ -196,7 +196,9 @@ window.posBarcodeMethods = {
 
     if (trimmedNextValue.length > 0) {
       this.isSearching = true;
-      this.isResolvingSearch = true;
+      // KHÔNG set isResolvingSearch = true ở đây — searchProducts() sẽ tự xử lý:
+      //   - Nếu local DB có kết quả → set false ngay (0ms, ko hiện "Đang tìm...")
+      //   - Nếu fallback AJAX → beginSearchLoading() set true
       this.showCompactSearchModal = true;
     } else {
       this.isSearching = false;

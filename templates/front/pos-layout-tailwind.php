@@ -114,6 +114,8 @@ if (
         href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-tailwind.css'); ?>">
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
+    <!-- jQuery (needed by POS modules) -->
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
     <!-- Barcode detector uses native API when available, ZXing fallback is loaded below -->
     <!-- Bootstrap JS Bundle (includes Popper) -->
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
@@ -137,6 +139,12 @@ if (
         selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>,
         blogId: <?php echo intval(get_current_blog_id()); ?>
     };
+
+    // Embedded product data for instant client-side search (không cần AJAX lần đầu)
+    <?php
+        $embedded_products = TGS_POS_Global_Products::get_all_products_for_search(get_current_blog_id());
+    ?>
+    window.__tgs_pos_embedded_products = <?php echo json_encode($embedded_products); ?>;
     </script>
 
     <!-- TEMP DEBUG CACHE FIX START: remove this block after local testing -->
@@ -146,8 +154,17 @@ if (
     </script>
     <!-- TEMP DEBUG CACHE FIX END -->
 
+    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-split-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-order.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-promotion.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-gift-lots.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/tgs-pos-search-cache.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/tgs-pos-realtime-inventory.js')); ?>
+
+    <!-- Client-Side Product Database + Realtime Inventory (load trước các module khác) -->
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/tgs-pos-search-cache.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/tgs-pos-realtime-inventory.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
+
     <!-- POS Module Scripts (load before main app) -->
-    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-split-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-order.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-promotion.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-gift-lots.js')); ?>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>

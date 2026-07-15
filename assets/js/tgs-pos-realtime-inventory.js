@@ -85,11 +85,11 @@
             this.isRefreshing = true;
 
             return $.ajax({
-                url: ajaxurl || '/wp-admin/admin-ajax.php',
+                url: (window.posTailwindConfig?.ajaxUrl) || '/wp-admin/admin-ajax.php',
                 type: 'POST',
                 data: {
                     action: 'tgs_pos_get_realtime_inventory',
-                    nonce: tgs_pos_nonce || '',
+                    nonce: window.posTailwindConfig?.tgsNonce || '',
                 },
                 dataType: 'json',
             }).done((response) => {

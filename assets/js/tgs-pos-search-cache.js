@@ -13,7 +13,7 @@
  * - Cross-tab sync
  */
 
-(function($) {
+(function() {
     'use strict';
 
     const CACHE_KEY = 'tgs_pos_product_db';
@@ -57,7 +57,19 @@
         },
 
         async _doLoad(forceRefresh) {
-            // 1. Try localStorage first (unless forced refresh)
+            // 1. Embedded products from PHP (siêu nhanh - không cần AJAX)
+            if (!forceRefresh && window.__tgs_pos_embedded_products) {
+                const embedded = window.__tgs_pos_embedded_products;
+                if (Array.isArray(embedded) && embedded.length > 0) {
+                    this._products = embedded;
+                    this._saveToStorage(embedded);
+                    // Xóa embedded data để giải phóng memory
+                    window.__tgs_pos_embedded_products = null;
+                    return embedded;
+                }
+            }
+
+            // 2. Try localStorage first (unless forced refresh)
             if (!forceRefresh) {
                 const cached = this._loadFromStorage();
                 if (cached) {
@@ -68,7 +80,7 @@
                 }
             }
 
-            // 2. Fetch from server
+            // 3. Fetch from server (fallback)
             try {
                 const products = await this._fetchFromServer();
                 this._products = products;
@@ -78,7 +90,7 @@
             } catch (error) {
                 console.error('TGS_POS_ProductDB: Failed to load products', error);
 
-                // 3. Fallback to localStorage even if expired
+                // 4. Fallback to localStorage even if expired
                 const stale = this._loadFromStorage(true);
                 if (stale) {
                     this._products = stale;
@@ -188,7 +200,17 @@
             const q = String(query || '').trim().toLowerCase();
             if (!q || q.length < 2) return [];
 
-            const products = this._products || this._loadFromStorage();
+            // Đảm bảo _products được load (ưu tiên embedded products)
+            if (!this._products) {
+                this._products = this._loadFromStorage();
+            }
+            if (!this._products && window.__tgs_pos_embedded_products) {
+                this._products = window.__tgs_pos_embedded_products;
+                window.__tgs_pos_embedded_products = null;
+                this._saveToStorage(this._products);
+            }
+
+            const products = this._products;
             if (!products || !Array.isArray(products)) return [];
 
             const results = [];
@@ -317,7 +339,13 @@
          * Check if products are loaded
          */
         isReady() {
-            return !!(this._products || this._loadFromStorage());
+            if (this._products) return true;
+            if (this._loadFromStorage()) return true;
+            // Kiểm tra embedded products — có sẵn đồng bộ ngay khi trang load
+            if (window.__tgs_pos_embedded_products && Array.isArray(window.__tgs_pos_embedded_products) && window.__tgs_pos_embedded_products.length > 0) {
+                return true;
+            }
+            return false;
         },
 
         /**
@@ -382,4 +410,4 @@
         }
     });
 
-})(jQuery);
+})();
