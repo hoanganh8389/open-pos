@@ -28,12 +28,18 @@ class TGS_POS_Return_Service
      */
     public static function register_hooks()
     {
-        if (has_action('tgs_pos_prepare_return_order') || has_action('tgs_pos_commit_return_order')) {
-            return;
+        if (class_exists('TGS_API_Return')) {
+            remove_action('tgs_pos_prepare_return_order', ['TGS_API_Return', 'prepare'], 10);
+            remove_action('tgs_pos_commit_return_order', ['TGS_API_Return', 'commit'], 10);
         }
 
-        add_action('tgs_pos_prepare_return_order', [__CLASS__, 'prepare'], 10, 2);
-        add_action('tgs_pos_commit_return_order',  [__CLASS__, 'commit'],  10, 2);
+        if (!has_action('tgs_pos_prepare_return_order', [__CLASS__, 'prepare'])) {
+            add_action('tgs_pos_prepare_return_order', [__CLASS__, 'prepare'], 10, 2);
+        }
+
+        if (!has_action('tgs_pos_commit_return_order', [__CLASS__, 'commit'])) {
+            add_action('tgs_pos_commit_return_order',  [__CLASS__, 'commit'],  10, 2);
+        }
     }
 
     private static function table_name($constant_name, $fallback)

@@ -565,17 +565,15 @@ class TGS_POS_Ajax_Return
     // =========================================================================
 
     /**
-     * Load service hoàn hàng nội bộ của POS; fallback sang shop management nếu cần.
+     * Load service hoàn hàng nội bộ của POS và ưu tiên hook của POS.
      */
     private static function ensure_return_api_loaded()
     {
-        if (class_exists('TGS_POS_Return_Service') || class_exists('TGS_API_Return')) {
-            return;
-        }
-
-        $file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';
-        if (file_exists($file)) {
-            require_once $file;
+        if (!class_exists('TGS_POS_Return_Service')) {
+            $file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';
+            if (file_exists($file)) {
+                require_once $file;
+            }
         }
 
         if (class_exists('TGS_POS_Return_Service')) {
