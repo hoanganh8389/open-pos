@@ -763,8 +763,12 @@ if (
         background: #eaf3ff;
     }
 
+    .pos-compact-table tbody tr.is-promo-gift td {
+        background: #fff9e8;
+    }
+
     .pos-compact-table tbody tr.is-promo-gift:hover td {
-        background: #eef8ef;
+        background: #fff2cc;
     }
 
     .pos-compact-table thead th {
@@ -825,6 +829,32 @@ if (
 
     .pos-compact-qty-cell {
         padding: 0 !important;
+    }
+
+    .pos-compact-qty-control {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr) 24px;
+        align-items: stretch;
+        min-height: 100%;
+        background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+    }
+
+    .pos-compact-qty-step {
+        appearance: none;
+        -webkit-appearance: none;
+        border: 0;
+        background: transparent;
+        color: #315b89;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .pos-compact-qty-step:disabled {
+        opacity: 0.35;
+        cursor: not-allowed;
     }
 
     .pos-compact-cell-badge {
@@ -1383,9 +1413,16 @@ if (
                                         </td>
                                         <td data-cell-key="qty" class="pos-compact-qty-cell">
                                             <template x-if="!isCompactQtyEditing(item)">
-                                                <span class="pos-compact-qty-display"
-                                                    x-text="formatNumber(getDisplayQtyByUnit(item))"
-                                                    x-on:click="startCompactQtyEdit(item)"></span>
+                                                <div class="pos-compact-qty-control">
+                                                    <button type="button" class="pos-compact-qty-step"
+                                                        :disabled="!canDecreaseCompactQty(item)"
+                                                        x-on:click="decreaseCompactQty(item)">−</button>
+                                                    <span class="pos-compact-qty-display"
+                                                        x-text="formatNumber(getDisplayQtyByUnit(item))"
+                                                        x-on:click="startCompactQtyEdit(item)"></span>
+                                                    <button type="button" class="pos-compact-qty-step"
+                                                        x-on:click="increaseCompactQty(item)">+</button>
+                                                </div>
                                             </template>
                                             <template x-if="isCompactQtyEditing(item)">
                                                 <input type="text" class="pos-compact-qty-input"

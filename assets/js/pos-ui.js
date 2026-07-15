@@ -572,6 +572,60 @@ window.posUiMethods = {
     this.compactQtyDraft = "";
   },
 
+  canDecreaseCompactQty(item) {
+    return Math.max(0, parseInt(this.getDisplayQtyByUnit(item), 10) || 0) > 1;
+  },
+
+  async decreaseCompactQty(item) {
+    if (!item) return;
+    const currentQty = Math.max(0, parseInt(this.getDisplayQtyByUnit(item), 10) || 0);
+    if (currentQty <= 1) {
+      return;
+    }
+
+    if (typeof this.setQtyByUnit === "function") {
+      await this.setQtyByUnit(item, currentQty - 1);
+    }
+  },
+
+  async increaseCompactQty(item) {
+    if (!item) return;
+    const currentQty = Math.max(0, parseInt(this.getDisplayQtyByUnit(item), 10) || 0);
+
+    if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
+      if (typeof this.updatePromotionGiftCartItemQty === "function") {
+        this.updatePromotionGiftCartItemQty(item, currentQty + 1);
+      }
+      return;
+    }
+
+    if (item?.htsoft_discount != null && typeof this.setHtSoftQty === "function") {
+      const ratio = Math.max(1, Number(this.getSelectedSaleUnitRatio(item) || 1));
+      this.setHtSoftQty(item, (currentQty + 1) * ratio);
+      if (typeof this.checkPromotions === "function") {
+        this.checkPromotions();
+      }
+      return;
+    }
+
+    const isTrackingItem =
+      item?.isTracking === true ||
+      item?.isTracking === 1 ||
+      item?.isTracking === "1";
+
+    if (isTrackingItem) {
+      this.showToast(
+        "warning",
+        "Sáº£n pháº©m theo dÃµi lÃ´/HSD: tăng SL bằng chọn thêm mã định danh.",
+      );
+      return;
+    }
+
+    if (typeof this.setQtyByUnit === "function") {
+      await this.setQtyByUnit(item, currentQty + 1);
+    }
+  },
+
   async commitCompactQtyEdit(item) {
     if (!item) {
       this.cancelCompactQtyEdit();
