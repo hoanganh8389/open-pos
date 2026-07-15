@@ -87,3 +87,46 @@ $activity_hook_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-hook
 if (file_exists($activity_hook_file)) {
     require_once $activity_hook_file;
 }
+
+// Load Realtime Inventory (query tồn kho từ wp_global_daily_rollup)
+$realtime_inventory_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-realtime-inventory.php';
+if (file_exists($realtime_inventory_file)) {
+    require_once $realtime_inventory_file;
+}
+
+// Load Realtime Inventory AJAX
+$realtime_inventory_ajax_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-realtime-inventory-ajax.php';
+if (file_exists($realtime_inventory_ajax_file)) {
+    require_once $realtime_inventory_ajax_file;
+}
+
+// Enqueue Realtime Inventory JS + Search Cache JS
+add_action('admin_enqueue_scripts', function($hook) {
+    // Chỉ load trên trang POS
+    if (strpos($hook, 'tgs-pos') === false && !isset($_GET['tgs_pos_view'])) {
+        return;
+    }
+
+    // Search Cache (load trước để realtime inventory có thể dùng)
+    wp_enqueue_script(
+        'tgs-pos-search-cache',
+        TMDPOS_PLUGIN_URL . 'assets/js/tgs-pos-search-cache.js',
+        ['jquery'],
+        TMDPOS_PLUGIN_VERSION,
+        true
+    );
+
+    // Realtime Inventory
+    wp_enqueue_script(
+        'tgs-pos-realtime-inventory',
+        TMDPOS_PLUGIN_URL . 'assets/js/tgs-pos-realtime-inventory.js',
+        ['jquery', 'tgs-pos-search-cache'],
+        TMDPOS_PLUGIN_VERSION,
+        true
+    );
+
+    wp_localize_script('tgs-pos-realtime-inventory', 'tgs_pos_inventory_config', [
+        'ajaxurl' => admin_url('admin-ajax.php'),
+        'nonce' => wp_create_nonce('tgs_pos_nonce'),
+    ]);
+});
