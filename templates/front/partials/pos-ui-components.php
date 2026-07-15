@@ -63,6 +63,10 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
     text-decoration: none;
 }
 
+.pos-back-link--hidden {
+    display: none !important;
+}
+
 .pos-back-link:hover {
     color: #374151;
     text-decoration: none;
@@ -312,6 +316,7 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
 if (!function_exists('tgs_pos_render_page_topbar')) {
     function tgs_pos_render_page_topbar($title, $actions_html = '')
     {
+        $is_compact_embed = isset($_GET['compact_embed']) && (string) $_GET['compact_embed'] === '1';
 ?>
 <div class="pos-page-topbar">
     <div class="pos-page-title-wrap">
@@ -329,7 +334,8 @@ if (!function_exists('tgs_pos_render_page_topbar')) {
         <?php if ($actions_html !== ''): ?>
         <?php echo $actions_html; ?>
         <?php endif; ?>
-        <a href="<?php echo esc_url(home_url('pos')); ?>" class="pos-back-link">← Quay về POS</a>
+        <a href="<?php echo esc_url(home_url('pos')); ?>"
+            class="pos-back-link<?php echo $is_compact_embed ? ' pos-back-link--hidden' : ''; ?>">← Quay về POS</a>
     </div>
 </div>
 <?php

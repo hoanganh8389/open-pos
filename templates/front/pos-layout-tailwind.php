@@ -81,6 +81,7 @@ if (!function_exists('tgs_pos_normalize_current_site_logo_url')) {
 $store_logo = tgs_pos_normalize_current_site_logo_url($store_logo);
 $layout_mode = get_option('tgs_pos_layout_mode', 'classic');
 $is_compact_layout = $layout_mode !== 'classic';
+$is_compact_embed = isset($_GET['compact_embed']) && (string) $_GET['compact_embed'] === '1';
 $bank_info = [
     'bankId' => (string) get_option('tgs_bank_id', ''),
     'accountNo' => (string) get_option('tgs_bank_account_no', ''),
@@ -406,29 +407,72 @@ if (
 
     .pos-compact-menu {
         display: flex;
-        flex-wrap: wrap;
-        gap: 6px;
+        flex-wrap: nowrap;
+        gap: 5px;
         justify-content: flex-start;
+        align-items: center;
+        overflow-x: auto;
+        overflow-y: hidden;
+        padding: 3px 4px 5px;
+        border: 1px solid var(--pos-compact-border-soft);
+        border-radius: 10px;
+        background: linear-gradient(180deg, #fdfefe 0%, #edf4fd 100%);
+        scrollbar-width: thin;
+        scrollbar-color: #9fb4cc transparent;
+    }
+
+    .pos-compact-menu::-webkit-scrollbar {
+        height: 8px;
+    }
+
+    .pos-compact-menu::-webkit-scrollbar-track {
+        background: transparent;
+    }
+
+    .pos-compact-menu::-webkit-scrollbar-thumb {
+        background: #a8bcd3;
+        border-radius: 999px;
     }
 
     .pos-compact-menu__btn {
+        appearance: none;
+        -webkit-appearance: none;
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        border: 1px solid var(--pos-compact-border-mid);
-        background: linear-gradient(180deg, #ffffff 0%, #f3f8fe 100%);
+        border: 1px solid var(--pos-compact-border-accent);
+        background: linear-gradient(180deg, #ffffff 0%, #e6f0ff 100%);
         color: #000;
         border-radius: 6px;
-        font-size: 11px;
+        font-size: 10.5px;
         line-height: 1;
-        font-weight: 600;
-        padding: 7px 10px;
+        font-weight: 700;
+        padding: 6px 9px;
         text-decoration: none;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(15, 23, 42, 0.08);
+        transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+        flex: 0 0 auto;
+        white-space: nowrap;
+    }
+
+    .pos-compact-menu__btn:hover,
+    .pos-compact-menu__btn:focus-visible {
+        background: linear-gradient(180deg, #ffffff 0%, #d8e7ff 100%);
+        border-color: #5d82b1;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(43, 91, 168, 0.12);
+        transform: translateY(-1px);
+        outline: none;
+    }
+
+    button.pos-compact-menu__btn {
+        border-width: 1px;
+        border-style: solid;
     }
 
     .pos-compact-menu__btn--muted {
         color: #111827;
-        background: #f8fafc;
+        background: linear-gradient(180deg, #ffffff 0%, #f2f5f9 100%);
+        border-color: var(--pos-compact-border-strong);
     }
 
     .pos-compact-menu__icon {
@@ -876,6 +920,10 @@ if (
         z-index: 1160;
     }
 
+    .pos-compact-page-modal {
+        z-index: 1170;
+    }
+
     .pos-compact-search-modal__dialog {
         width: min(1280px, 96vw);
         max-height: calc(100vh - 48px);
@@ -907,6 +955,45 @@ if (
     .pos-compact-search-modal__body {
         overflow: auto;
         max-height: calc(100vh - 180px);
+    }
+
+    .pos-compact-page-modal__dialog {
+        width: min(1600px, calc(100vw - 24px));
+        height: min(920px, calc(100vh - 24px));
+        background: #fff;
+        border-radius: 14px;
+        border: 1px solid var(--pos-compact-border-strong);
+        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+        overflow: hidden;
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .pos-compact-page-modal__body {
+        position: relative;
+        min-height: 0;
+        background: #f4f7fb;
+    }
+
+    .pos-compact-page-modal__iframe {
+        width: 100%;
+        height: 100%;
+        border: 0;
+        background: #fff;
+    }
+
+    .pos-compact-page-modal__loading {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: rgba(255, 255, 255, 0.82);
+        color: #000;
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
     }
 
     .pos-search-modal-row {
@@ -1011,14 +1098,20 @@ if (
                             $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
                             foreach ($compact_sidebar_groups as $group) :
                                 foreach (($group['items'] ?? []) as $item) :
+                                    if (($item['key'] ?? '') === 'pos') {
+                                        continue;
+                                    }
                             ?>
-                            <a href="<?php echo esc_url($item['url'] ?? '#'); ?>" class="pos-compact-menu__btn">
+                            <button type="button" class="pos-compact-menu__btn"
+                                data-compact-page-trigger="1"
+                                data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
+                                data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
                                 <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
                                     viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
                                 </svg>
                                 <span><?php echo esc_html($item['label'] ?? ''); ?></span>
-                            </a>
+                            </button>
                             <?php
                                 endforeach;
                             endforeach;
@@ -1368,6 +1461,31 @@ if (
         <?php endif; ?>
 
         <?php if ($is_compact_layout) : ?>
+        <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center p-3 pos-compact-page-modal"
+            style="display:none;">
+            <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
+            </div>
+            <div class="pos-compact-page-modal__dialog relative">
+                <div class="pos-compact-search-modal__header">
+                    <div>
+                        <div class="pos-compact-brand__eyebrow">Tiện ích</div>
+                        <div id="pos-compact-page-modal-title" class="text-sm font-semibold text-slate-800">
+                            Tiện ích
+                        </div>
+                    </div>
+                    <button type="button" class="pos-compact-menu__btn" data-compact-page-close="1">Đóng</button>
+                </div>
+                <div class="pos-compact-page-modal__body">
+                    <iframe id="pos-compact-page-modal-iframe" src="about:blank"
+                        class="pos-compact-page-modal__iframe"></iframe>
+                    <div id="pos-compact-page-modal-loading" class="pos-compact-page-modal__loading"
+                        style="display:none;">
+                        Đang tải...
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <div x-show="showCompactPromotionModal" x-cloak
             class="fixed inset-0 flex items-center justify-center p-4 pos-compact-promo-modal">
             <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.35);"
@@ -1458,10 +1576,12 @@ if (
         <?php endif; ?>
 
         <!-- Left Sidebar -->
-        <div<?php echo $is_compact_layout ? ' class="hidden" style="display:none !important;"' : ''; ?>>
+        <div<?php echo ($is_compact_layout || $is_compact_embed) ? ' class="hidden" style="display:none !important;"' : ''; ?>>
             <?php
-        include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
-        tgs_pos_render_sidebar('pos', true); // true = use Alpine.js bindings
+        if (!$is_compact_embed) {
+            include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
+            tgs_pos_render_sidebar('pos', true); // true = use Alpine.js bindings
+        }
         ?>
     </div>
 
@@ -8676,6 +8796,85 @@ if (
         }, 6500);
 
         renderState('Đang chuẩn bị dữ liệu bán hàng...');
+    })();
+    </script>
+
+    <script>
+    (function() {
+        if (window.__tgsCompactPageModalInit) {
+            return;
+        }
+        window.__tgsCompactPageModalInit = true;
+
+        function initCompactPageModal() {
+            var modal = document.getElementById('pos-compact-page-modal');
+            var titleNode = document.getElementById('pos-compact-page-modal-title');
+            var iframe = document.getElementById('pos-compact-page-modal-iframe');
+            var loading = document.getElementById('pos-compact-page-modal-loading');
+
+            if (!modal || !titleNode || !iframe || !loading) {
+                return;
+            }
+
+            function openModal(title, url) {
+                var normalizedUrl = String(url || '').trim();
+                if (!normalizedUrl || normalizedUrl === '#') {
+                    return;
+                }
+
+                try {
+                    var iframeUrl = new URL(normalizedUrl, window.location.origin);
+                    iframeUrl.searchParams.set('compact_embed', '1');
+                    normalizedUrl = iframeUrl.toString();
+                } catch (error) {}
+
+                titleNode.textContent = String(title || '').trim() || 'Tiện ích';
+                loading.style.display = 'flex';
+                iframe.src = normalizedUrl;
+                modal.style.display = 'flex';
+                document.body.style.overflow = 'hidden';
+            }
+
+            function closeModal() {
+                modal.style.display = 'none';
+                loading.style.display = 'none';
+                iframe.src = 'about:blank';
+                document.body.style.overflow = '';
+            }
+
+            document.addEventListener('click', function(event) {
+                var trigger = event.target.closest('[data-compact-page-trigger]');
+                if (trigger) {
+                    event.preventDefault();
+                    openModal(trigger.dataset.modalTitle, trigger.dataset.modalUrl);
+                    return;
+                }
+
+                var closeTrigger = event.target.closest('[data-compact-page-close]');
+                if (closeTrigger) {
+                    event.preventDefault();
+                    closeModal();
+                }
+            });
+
+            document.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape' && modal.style.display !== 'none') {
+                    closeModal();
+                }
+            });
+
+            iframe.addEventListener('load', function() {
+                loading.style.display = 'none';
+            });
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initCompactPageModal, {
+                once: true
+            });
+        } else {
+            initCompactPageModal();
+        }
     })();
     </script>
 

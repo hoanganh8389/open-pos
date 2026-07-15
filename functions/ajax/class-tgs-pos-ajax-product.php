@@ -126,14 +126,15 @@ class TGS_POS_Ajax_Product
         check_ajax_referer('tgs_pos_nonce', 'nonce');
 
         $query = sanitize_text_field(wp_unslash($_POST['query'] ?? ''));
+        $limit = max(1, min(100, (int) ($_POST['limit'] ?? 50)));
         if ($query === '') {
             wp_send_json_success(['products' => []]);
         }
 
-        $products = TGS_POS_Global_Products::search_products($query, 20, [
+        $products = TGS_POS_Global_Products::search_products($query, $limit, [
             'parent_only' => true,
             'blog_id' => get_current_blog_id(),
-            'exclude_gift_z' => true,
+            'include_projected_stock' => false,
         ]);
 
         wp_send_json_success([

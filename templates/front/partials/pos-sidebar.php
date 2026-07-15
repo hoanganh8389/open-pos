@@ -88,6 +88,11 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
 if (!function_exists('tgs_pos_render_sidebar')) {
     function tgs_pos_render_sidebar($active_menu = 'pos', $use_alpine = false)
     {
+        $is_compact_embed = isset($_GET['compact_embed']) && (string) $_GET['compact_embed'] === '1';
+        if ($is_compact_embed) {
+            return;
+        }
+
         $logo_url = add_query_arg('ver', TMDPOS_PLUGIN_VERSION, TMDPOS_PLUGIN_URL . 'assets/images/logo.webp');
         $store_name = get_bloginfo('name');
         $store_tagline = get_option('tgs_shop_address', get_bloginfo('description'));

@@ -607,6 +607,10 @@ function initPosApp() {
     showThemeModal: false,
     showOrderHistoryModal: false,
     showCompactPromotionModal: false,
+    showCompactPageModal: false,
+    compactPageModalTitle: "",
+    compactPageModalUrl: "",
+    isCompactPageModalLoading: false,
     orderHistory: [],
     selectedOrderHistoryId: 0,
     selectedOrderHistoryCode: "",
@@ -679,6 +683,29 @@ function initPosApp() {
       });
       window.addEventListener("resize", () => this.checkMobile());
       this.preventMobileRefresh();
+    },
+
+    openCompactPageModal(title, url) {
+      const normalizedUrl = String(url || "").trim();
+      if (!normalizedUrl || normalizedUrl === "#") {
+        return;
+      }
+
+      this.compactPageModalTitle = String(title || "").trim() || "Tiện ích";
+      this.compactPageModalUrl = normalizedUrl;
+      this.isCompactPageModalLoading = true;
+      this.showCompactPageModal = true;
+    },
+
+    closeCompactPageModal() {
+      this.showCompactPageModal = false;
+      this.isCompactPageModalLoading = false;
+      this.compactPageModalTitle = "";
+      this.compactPageModalUrl = "";
+    },
+
+    handleCompactPageModalLoaded() {
+      this.isCompactPageModalLoading = false;
     },
 
     // ===== TAB MANAGEMENT =====
