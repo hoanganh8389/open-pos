@@ -100,6 +100,12 @@ if (file_exists($realtime_inventory_ajax_file)) {
     require_once $realtime_inventory_ajax_file;
 }
 
+// Load Index Helper (auto-create indexes nếu chưa có)
+$index_helper_file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-index-helper.php';
+if (file_exists($index_helper_file)) {
+    require_once $index_helper_file;
+}
+
 // Enqueue Realtime Inventory JS + Search Cache JS
 add_action('admin_enqueue_scripts', function($hook) {
     // Chỉ load trên trang POS

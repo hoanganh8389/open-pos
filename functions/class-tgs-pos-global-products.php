@@ -343,6 +343,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 return [];
             }
 
+            // Ensure indexes exist (auto-create nếu chưa có)
+            if (class_exists('TGS_POS_Index_Helper')) {
+                TGS_POS_Index_Helper::ensure_search_indexes();
+            }
+
             $limit = max(1, min(100, (int) $limit));
             $query = trim((string) $query);
             $blog_id = (int) ($args['blog_id'] ?? get_current_blog_id());
