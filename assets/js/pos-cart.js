@@ -754,7 +754,14 @@ window.posCartMethods = {
       groupedItem.lotDetails = groupedItem.lotDetails.concat(effectiveLotDetails);
 
       groupedItem.qty += effectiveLotBarcodes.length || item?.qty || 0;
-      groupedItem.stockQty += Number(item?.stockQty || 0);
+
+      const nextStockQty = Number(item?.stockQty || 0);
+      if (Number.isFinite(nextStockQty) && nextStockQty > 0) {
+        groupedItem.stockQty = Math.max(
+          Number(groupedItem.stockQty || 0),
+          nextStockQty,
+        );
+      }
     });
 
     return groupedItems.map((groupedItem) => {
