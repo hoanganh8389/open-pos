@@ -953,13 +953,158 @@ if (
 
     .pos-compact-customer__grid {
         display: grid;
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: minmax(220px, 1.3fr) minmax(0, 1fr) minmax(190px, 0.8fr);
         gap: 8px;
     }
 
-    .pos-compact-customer__actions {
-        display: flex;
+    .pos-compact-customer__main,
+    .pos-compact-customer__details,
+    .pos-compact-customer__staff {
+        display: grid;
         gap: 8px;
+        align-content: start;
+    }
+
+    .pos-compact-customer__details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .pos-compact-customer__actions {
+        display: grid;
+        gap: 8px;
+    }
+
+    .pos-compact-customer-action {
+        min-height: 38px;
+        justify-content: center;
+        background: linear-gradient(180deg, #fffaf0 0%, #ffe7b8 100%);
+        border-color: #d6a34a;
+        color: #5f3b00;
+    }
+
+    .pos-compact-customer-action:hover,
+    .pos-compact-customer-action:focus-visible {
+        background: linear-gradient(180deg, #fff8e6 0%, #ffd98f 100%);
+        border-color: #b98321;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(214, 163, 74, 0.16);
+    }
+
+    .pos-compact-customer-action--muted {
+        background: linear-gradient(180deg, #f7fbff 0%, #dcecff 100%);
+        border-color: #84a8d4;
+        color: #143f6b;
+    }
+
+    .pos-compact-customer-action--muted:hover,
+    .pos-compact-customer-action--muted:focus-visible {
+        background: linear-gradient(180deg, #eef6ff 0%, #cfe3ff 100%);
+        border-color: #5f88bb;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(95, 136, 187, 0.16);
+    }
+
+    .pos-compact-customer-search {
+        position: relative;
+    }
+
+    .pos-compact-customer-search .pos-compact-input {
+        padding-right: 34px;
+    }
+
+    .pos-compact-customer-search__icon {
+        position: absolute;
+        top: 50%;
+        left: 10px;
+        transform: translateY(-50%);
+        color: #60758a;
+        pointer-events: none;
+    }
+
+    .pos-compact-customer-search__input {
+        padding-left: 30px !important;
+    }
+
+    .pos-compact-customer-search__clear,
+    .pos-compact-customer-search__loading {
+        position: absolute;
+        top: 50%;
+        right: 9px;
+        transform: translateY(-50%);
+    }
+
+    .pos-compact-customer-search__clear {
+        color: #6b7280;
+    }
+
+    .pos-compact-customer-dropdown {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: calc(100% + 6px);
+        background: #fff;
+        border: 1px solid var(--pos-compact-border-strong);
+        border-radius: 8px;
+        box-shadow: 0 16px 40px rgba(15, 23, 42, 0.16);
+        z-index: 95;
+        max-height: 250px;
+        overflow-y: auto;
+    }
+
+    .pos-compact-customer-dropdown__sticky {
+        position: sticky;
+        top: 0;
+        z-index: 2;
+        background: #fff;
+        border-bottom: 1px solid var(--pos-compact-border-soft);
+        padding: 6px;
+    }
+
+    .pos-compact-customer-dropdown__actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    .pos-compact-customer-dropdown__action {
+        border: 1px solid var(--pos-compact-border-strong);
+        border-radius: 6px;
+        background: #f8fbff;
+        padding: 6px 8px;
+        font-size: 10px;
+        font-weight: 600;
+        text-align: center;
+        color: #12395f;
+    }
+
+    .pos-compact-customer-dropdown__action--primary {
+        background: #2b5ba8;
+        border-color: #2b5ba8;
+        color: #fff;
+    }
+
+    .pos-compact-customer-dropdown__item {
+        padding: 7px 9px;
+        border-bottom: 1px solid #edf2f7;
+        cursor: pointer;
+    }
+
+    .pos-compact-customer-dropdown__item:last-child {
+        border-bottom: 0;
+    }
+
+    .pos-compact-customer-dropdown__item:hover,
+    .pos-compact-customer-dropdown__item.is-selected {
+        background: #eaf3ff;
+    }
+
+    .pos-compact-customer-dropdown__name {
+        font-size: 11px;
+        font-weight: 600;
+        color: #111827;
+    }
+
+    .pos-compact-customer-dropdown__meta {
+        font-size: 10px;
+        color: #6b7280;
     }
 
     .pos-compact-summary {
@@ -1493,53 +1638,127 @@ if (
                 <section class="pos-compact-panel pos-compact-panel--footer">
                     <div class="pos-compact-customer">
                         <div class="pos-compact-customer__grid">
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">Mã KH</label>
-                                <input type="text" class="pos-compact-input"
-                                    :value="getCompactCustomerField('tgs_person_id')" readonly>
-                            </div>
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">Tên KH</label>
-                                <input type="text" class="pos-compact-input" :value="getCompactCustomerField('name')"
-                                    readonly>
-                            </div>
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">SĐT</label>
-                                <input type="text" class="pos-compact-input" placeholder="Nhập SĐT rồi Enter"
-                                    x-model="customerSearch"
-                                    x-on:keydown.enter.prevent="handleCompactCustomerPhoneEnter()">
-                            </div>
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">Địa chỉ</label>
-                                <input type="text" class="pos-compact-input" :value="getCompactCustomerField('address')"
-                                    readonly>
-                            </div>
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">MST</label>
-                                <input type="text" class="pos-compact-input"
-                                    :value="getCompactCustomerField('tax_code')" readonly>
-                            </div>
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">Người đại diện</label>
-                                <input type="text" class="pos-compact-input" :value="getCompactCustomerField('name')"
-                                    readonly>
-                            </div>
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">KHCS</label>
-                                <input type="text" class="pos-compact-input"
-                                    :value="hasIdentifiedCustomer() ? 'Khách thành viên' : 'Khách lẻ'" readonly>
-                            </div>
-                            <div class="pos-compact-field">
-                                <label class="pos-compact-field__label">Tên NV</label>
-                                <input type="text" class="pos-compact-input" :value="cashierName" readonly>
-                            </div>
-                        </div>
+                            <div class="pos-compact-customer__main">
+                                <div class="pos-compact-field customer-search-container">
+                                    <label class="pos-compact-field__label">Khách hàng</label>
+                                    <div class="pos-compact-customer-search">
+                                        <span class="pos-compact-customer-search__icon">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                                            </svg>
+                                        </span>
+                                        <input type="text" x-ref="customerSearchInput"
+                                            class="pos-compact-input pos-compact-customer-search__input"
+                                            placeholder="Gõ tên hoặc SĐT khách hàng..." x-model="customerSearch"
+                                            x-on:input.debounce.300ms="searchCustomer()"
+                                            x-on:focus="showCustomerDropdown = customerSearch.length >= 2 || customerResults.length > 0"
+                                            x-on:keydown.enter.prevent="handleCustomerSearchEnter()">
+                                        <div x-show="isSearchingCustomer"
+                                            class="pos-compact-customer-search__loading">
+                                            <div class="spinner"></div>
+                                        </div>
+                                        <button x-show="customerSearch.length > 0 && !isSearchingCustomer"
+                                            x-on:click="clearCustomerSearch()" type="button"
+                                            class="pos-compact-customer-search__clear" title="Xóa tìm kiếm">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                        </button>
 
-                        <div class="pos-compact-customer__actions">
-                            <button type="button" class="pos-compact-menu__btn" x-on:click="openOrderHistory()">Lịch sử
-                                khách mua</button>
-                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--muted"
-                                title="Mục đổi trả sẽ làm sau">Hàng bán trả lại</button>
+                                        <div x-show="showCustomerDropdown && customerSearch.length >= 2" x-cloak
+                                            class="pos-compact-customer-dropdown">
+                                            <div class="pos-compact-customer-dropdown__sticky">
+                                                <div class="pos-compact-customer-dropdown__actions">
+                                                    <button type="button"
+                                                        class="pos-compact-customer-dropdown__action"
+                                                        x-on:click="selectGuestCustomer()">Khách lẻ</button>
+                                                    <button type="button"
+                                                        class="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary"
+                                                        x-on:click="openCustomerModalFromSearch()">+ Tạo khách</button>
+                                                </div>
+                                            </div>
+
+                                            <template x-if="customerResults.length > 0">
+                                                <div>
+                                                    <template x-for="customer in customerResults" :key="customer.id">
+                                                        <div class="pos-compact-customer-dropdown__item"
+                                                            :class="(!isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id) ? 'is-selected' : ''"
+                                                            x-on:click="selectCustomer(customer)">
+                                                            <div class="flex items-center justify-between gap-2">
+                                                                <span class="pos-compact-customer-dropdown__name"
+                                                                    x-text="customer.name || 'Khách hàng'"></span>
+                                                                <span x-show="customer.order_count"
+                                                                    class="text-[9px] rounded-full bg-cyan-100 px-1.5 py-0.5 text-cyan-700"
+                                                                    x-text="customer.order_count + ' đơn'"></span>
+                                                            </div>
+                                                            <div class="pos-compact-customer-dropdown__meta"
+                                                                x-text="customer.phone || ''"></div>
+                                                        </div>
+                                                    </template>
+                                                </div>
+                                            </template>
+
+                                            <div x-show="!isSearchingCustomer && customerResults.length === 0"
+                                                class="p-2 text-center text-[10px] text-gray-500">
+                                                Không tìm thấy khách phù hợp.
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Tên KH</label>
+                                    <input type="text" class="pos-compact-input"
+                                        :value="getCompactCustomerField('name')" readonly>
+                                </div>
+
+                                <div class="pos-compact-customer__actions">
+                                    <button type="button"
+                                        class="pos-compact-menu__btn pos-compact-customer-action w-full"
+                                        x-on:click="openTodayCustomersModal()">Khách mua hôm nay</button>
+                                </div>
+                            </div>
+
+                            <div class="pos-compact-customer__details">
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Địa chỉ</label>
+                                    <input type="text" class="pos-compact-input"
+                                        :value="getCompactCustomerField('address')" readonly>
+                                </div>
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">MST</label>
+                                    <input type="text" class="pos-compact-input"
+                                        :value="getCompactCustomerField('tax_code')" readonly>
+                                </div>
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Ngày sinh của bé</label>
+                                    <input type="text" class="pos-compact-input"
+                                        :value="getCompactCustomerField('baby_birthdate')" readonly>
+                                </div>
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Email</label>
+                                    <input type="text" class="pos-compact-input"
+                                        :value="getCompactCustomerField('email')" readonly>
+                                </div>
+                            </div>
+
+                            <div class="pos-compact-customer__staff">
+                                <div class="pos-compact-field">
+                                    <label class="pos-compact-field__label">Tên NV</label>
+                                    <input type="text" class="pos-compact-input" :value="cashierName" readonly>
+                                </div>
+                                <div class="pos-compact-customer__actions">
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
+                                        x-on:click="openOrderHistory()">Lịch sử khách mua</button>
+                                    <button type="button"
+                                        class="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
+                                        title="Mục đổi trả sẽ làm sau">Hàng bán trả lại</button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -5357,6 +5576,87 @@ if (
         }
     }
     </style>
+
+    <div x-show="showTodayCustomersModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showTodayCustomersModal = false"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-[1200px] h-[78vh] overflow-hidden flex flex-col">
+            <div class="sticky top-0 bg-white border-b px-5 py-3 flex items-center justify-between">
+                <div>
+                    <h3 class="text-base font-bold text-slate-800">Khách mua hôm nay</h3>
+                    <p class="text-[11px] text-slate-500">
+                        Bấm hoặc nhấp đúp vào dòng để chọn nhanh khách hàng vào hóa đơn hiện tại.
+                    </p>
+                </div>
+                <button x-on:click="showTodayCustomersModal = false" class="text-gray-400 hover:text-gray-600">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M6 18L18 6M6 6l12 12" />
+                    </svg>
+                </button>
+            </div>
+            <div class="flex-1 min-h-0 p-4 bg-slate-50">
+                <section class="h-full rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+                    <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200">
+                        Danh sách khách đã phát sinh mua hàng trong ngày
+                    </div>
+                    <div x-show="isLoadingTodayCustomers"
+                        class="flex-1 flex items-center justify-center text-sm text-slate-500">
+                        Đang tải...
+                    </div>
+                    <div x-show="!isLoadingTodayCustomers && todayCustomers.length === 0"
+                        class="flex-1 flex items-center justify-center text-sm text-slate-400">
+                        Hôm nay chưa có khách hàng nào phát sinh mua hàng
+                    </div>
+                    <div x-show="!isLoadingTodayCustomers && todayCustomers.length > 0" class="flex-1 min-h-0 overflow-auto">
+                        <table class="pos-compact-table pos-compact-table--history">
+                            <thead>
+                                <tr>
+                                    <th>STT</th>
+                                    <th>Tên KH</th>
+                                    <th>SĐT</th>
+                                    <th>MST</th>
+                                    <th>Địa chỉ</th>
+                                    <th>Đơn hôm nay</th>
+                                    <th>Tổng tiền</th>
+                                    <th>Mua cuối</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="(customer, index) in todayCustomers" :key="customer.id">
+                                    <tr :class="(!isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id) ? 'is-selected' : ''"
+                                        x-on:click="chooseTodayCustomer(customer)"
+                                        x-on:dblclick="chooseTodayCustomer(customer)">
+                                        <td x-text="index + 1"></td>
+                                        <td class="text-left font-semibold" x-text="customer.name || ''"></td>
+                                        <td class="text-left" x-text="customer.phone || ''"></td>
+                                        <td class="text-left" x-text="customer.tax_code || ''"></td>
+                                        <td class="text-left" x-text="customer.address || ''"></td>
+                                        <td class="text-right" x-text="formatNumber(customer.order_count || 0)"></td>
+                                        <td class="text-right" x-text="formatNumber(customer.total_spent || 0)"></td>
+                                        <td class="text-left" x-text="customer.last_order_at || ''"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                            <tfoot>
+                                <tr>
+                                    <td colspan="5" class="text-right font-semibold">Tổng hợp</td>
+                                    <td class="text-right font-semibold"
+                                        x-text="formatNumber(todayCustomers.reduce((sum, customer) => sum + Number(customer.order_count || 0), 0))">
+                                    </td>
+                                    <td class="text-right font-semibold"
+                                        x-text="formatNumber(todayCustomers.reduce((sum, customer) => sum + Number(customer.total_spent || 0), 0))">
+                                    </td>
+                                    <td class="text-left font-semibold"
+                                        x-text="formatNumber(todayCustomers.length) + ' khách'"></td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+    </div>
 
     <!-- Order History Modal -->
     <div x-show="showOrderHistoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>

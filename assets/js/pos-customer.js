@@ -637,6 +637,47 @@ window.posCustomerMethods = {
     }
   },
 
+  openTodayCustomersModal() {
+    this.isLoadingTodayCustomers = true;
+    this.todayCustomers = [];
+    this.showTodayCustomersModal = true;
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_today_customers");
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+
+    fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        this.isLoadingTodayCustomers = false;
+        if (data.success && Array.isArray(data.data)) {
+          this.todayCustomers = data.data.map((customer) =>
+            this.normalizeCustomer(customer),
+          );
+          return;
+        }
+
+        this.todayCustomers = [];
+        this.showToast(
+          "error",
+          data?.data?.message || "Không lấy được danh sách khách hôm nay",
+        );
+      })
+      .catch(() => {
+        this.isLoadingTodayCustomers = false;
+        this.todayCustomers = [];
+        this.showToast("error", "Không lấy được danh sách khách hôm nay");
+      });
+  },
+
+  chooseTodayCustomer(customer) {
+    this.selectCustomer(customer);
+    this.showTodayCustomersModal = false;
+  },
+
   saveCustomer() {
     if (!this.newCustomer.phone) {
       this.showToast("warning", "Vui lòng nhập số điện thoại");
