@@ -22,6 +22,7 @@ class TGS_POS_Ajax_Product
         add_action('wp_ajax_tgs_pos_get_hsd_children', [__CLASS__, 'get_hsd_children']);
         add_action('wp_ajax_tgs_pos_get_categories', [__CLASS__, 'get_categories']);
         add_action('wp_ajax_tgs_pos_get_products_by_category', [__CLASS__, 'get_products_by_category']);
+        add_action('wp_ajax_tgs_pos_get_all_products', [__CLASS__, 'get_all_products']);
     }
 
     public static function search_by_lot_barcode()
@@ -954,6 +955,21 @@ class TGS_POS_Ajax_Product
             'children' => $child_list,
             'total_stock' => TGS_POS_Global_Products::normalize_quantity($total_stock),
             'total_children' => count($child_list),
+        ]);
+    }
+
+    public static function get_all_products()
+    {
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tmd_pos_nonce') && !wp_verify_nonce($nonce, 'tgs_pos_nonce')) {
+            wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ'], 403);
+        }
+
+        $products = TGS_POS_Global_Products::get_all_products_for_search(get_current_blog_id());
+
+        wp_send_json_success([
+            'products' => $products,
+            'total' => count($products),
         ]);
     }
 }

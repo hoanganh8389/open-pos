@@ -421,6 +421,8 @@ window.posBarcodeMethods = {
 
   /**
    * Tìm kiếm sản phẩm theo barcode chính, tên, hoặc SKU
+   * Ưu tiên tìm từ client-side product DB (localStorage) trước → instant!
+   * Fallback AJAX nếu không tìm thấy
    */
   async searchProducts() {
     const currentQuery = String(this.keyword || "").trim();
@@ -431,6 +433,41 @@ window.posBarcodeMethods = {
       return;
     }
 
+    // Try client-side product database first (instant!)
+    if (window.TGS_POS_ProductDB && window.TGS_POS_ProductDB.isReady()) {
+      const localResults = window.TGS_POS_ProductDB.search(currentQuery, 100);
+      if (localResults && localResults.length > 0) {
+        // Merge realtime inventory stock
+        if (window.TGS_POS_Inventory) {
+          const invMap = window.TGS_POS_Inventory.getInventoryMap();
+          window.TGS_POS_ProductDB.mergeStock(invMap);
+          // Re-run search after stock merge to get fresh stock_qty
+          const freshResults = window.TGS_POS_ProductDB.search(currentQuery, 100);
+          this.searchResults = freshResults.map((p) => ({
+            ...p,
+            id: p.tgs_product_id || p.id,
+            inStock: p.stock_qty > 0,
+            stockQty: p.stock_qty || 0,
+            stock_qty: p.stock_qty || 0,
+            barcodeMain: p.barcode_main || p.barcodeMain || "",
+            tax: p.tax || 0,
+            priceBeforeTax: p.price_before_tax || p.price || 0,
+          }));
+          this.showCompactSearchModal = true;
+          this.highlightedSearchIndex = 0;
+          this.isSearching = false;
+          this.isResolvingSearch = false;
+
+          const exactProductMatch = this.getExactProductSearchMatch(this.searchResults, currentQuery);
+          if (exactProductMatch) {
+            await this.autoHandleExactProductMatch(exactProductMatch);
+          }
+          return;
+        }
+      }
+    }
+
+    // Fallback: AJAX search from server
     if (this._searchAbortController) {
       this._searchAbortController.abort();
     }

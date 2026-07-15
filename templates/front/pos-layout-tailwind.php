@@ -2033,8 +2033,16 @@ if (
         <div class="products-area flex-grow overflow-hidden p-2">
             <div class="h-full overflow-y-auto">
 
+                <!-- Loading Overlay (client-side product DB init) -->
+                <div x-show="isLoadingProducts"
+                    class="flex flex-col items-center justify-center gap-4 h-full min-h-[400px] bg-white border border-gray-200 rounded-xl text-gray-500">
+                    <div class="spinner" aria-hidden="true" style="width: 40px; height: 40px; border-width: 4px;"></div>
+                    <div class="text-base font-medium">Đang tải dữ liệu sản phẩm...</div>
+                    <div class="text-sm text-gray-400">Chuẩn bị sẵn sàng bán hàng</div>
+                </div>
+
                 <!-- Search Results List (khi tìm kiếm barcode chính/tên) -->
-                <div x-show="keyword.length > 0" class="space-y-2">
+                <div x-show="!isLoadingProducts && keyword.length > 0" class="space-y-2">
                     <div class="flex items-center justify-between text-sm text-gray-600 pb-1 border-b border-gray-100"
                         x-show="keyword.length > 0">
                         <span>Đang tìm: "<span class="font-semibold" x-text="keyword"></span>"</span>
@@ -2089,7 +2097,7 @@ if (
                 </div>
 
                 <!-- Danh mục & sản phẩm khi không nhập keyword -->
-                <div x-show="keyword.length === 0" class="cate-pc relative flex gap-2.5 h-full min-h-96">
+                <div x-show="!isLoadingProducts && keyword.length === 0" class="cate-pc relative flex gap-2.5 h-full min-h-96">
                     <!-- Category list - Slide Navigation -->
                     <div class="w-64 2xl:w-72 bg-white rounded-xl p-2.5 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col"
                         x-show="showCategoryCol" x-transition:enter="transition ease-out duration-300"

@@ -121,6 +121,14 @@
         },
 
         /**
+         * Lấy toàn bộ inventory dạng map { sku: { qty, value, avg_cost } }
+         * Dùng để merge stock vào client-side product database
+         */
+        getInventoryMap() {
+            return this.inventory || {};
+        },
+
+        /**
          * Cập nhật tồn kho của 1 SKU (optimistic update)
          */
         updateStock(sku, qtyDelta, valueDelta = 0) {

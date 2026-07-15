@@ -1168,6 +1168,75 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
             return self::$under24_cache[$sku];
         }
+
+        /**
+         * Lấy toàn bộ sản phẩm cha (parent only) cho client-side product DB
+         * Chỉ lấy các trường cần thiết cho search + display (ko lấy stock)
+         * Cache 60s để tránh load lại DB liên tục
+         */
+        public static function get_all_products_for_search($blog_id = null)
+        {
+            global $wpdb;
+
+            $table = self::product_table();
+            if (!self::table_exists($table)) {
+                return [];
+            }
+
+            $blog_id = (int) ($blog_id ?: get_current_blog_id());
+
+            // Cache key theo blog
+            $cache_key = 'tgs_pos_all_products_' . $blog_id;
+
+            // Check PHP memory cache trước
+            $cached = wp_cache_get($cache_key, 'tgs_pos');
+            if ($cached !== false) {
+                return is_array($cached) ? $cached : [];
+            }
+
+            // Query tất cả sản phẩm cha, chỉ lấy các trường cần cho search
+            $sql = "SELECT
+                        p.global_product_name_id AS id,
+                        p.global_product_sku AS sku,
+                        p.global_product_barcode_main AS barcode_main,
+                        p.global_product_name AS name,
+                        p.global_product_price AS price,
+                        p.global_product_image AS image,
+                        p.global_product_category_path AS category_path,
+                        p.global_product_is_tracking AS is_tracking,
+                        COALESCE(p.is_under_24m, 0) AS is_under_24m,
+                        p.global_product_unit AS unit,
+                        p.global_product_tax AS tax
+                    FROM {$table} p
+                    WHERE (p.deleted_at IS NULL)
+                      AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
+                      AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')
+                    ORDER BY p.global_product_name ASC";
+
+            $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
+
+            // Chuẩn hóa dữ liệu
+            $products = array_map(static function ($row) {
+                return [
+                    'id' => (int) ($row['id'] ?? 0),
+                    'sku' => (string) ($row['sku'] ?? ''),
+                    'barcode_main' => (string) ($row['barcode_main'] ?? ''),
+                    'name' => (string) ($row['name'] ?? ''),
+                    'price' => (float) ($row['price'] ?? 0),
+                    'image' => (string) ($row['image'] ?? ''),
+                    'category_path' => (string) ($row['category_path'] ?? ''),
+                    'is_tracking' => (int) ($row['is_tracking'] ?? 0) === 1,
+                    'is_under_24m' => (int) ($row['is_under_24m'] ?? 0),
+                    'unit' => (string) ($row['unit'] ?? ''),
+                    'tax' => (float) ($row['tax'] ?? 0),
+                ];
+            }, $rows);
+
+            // Cache 60s trong PHP memory
+            wp_cache_set($cache_key, $products, 'tgs_pos', 60);
+
+            return $products;
+        }
     }
 }
 
