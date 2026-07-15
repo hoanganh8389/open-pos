@@ -34,6 +34,24 @@ class TGS_POS_Ajax_Order
         return (float) round((float) $amount, 0);
     }
 
+    private static function ensure_person_optional_columns($person_table)
+    {
+        global $wpdb;
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") !== $person_table) {
+            return;
+        }
+
+        $has_tax_code_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $person_table LIKE %s",
+            'local_ledger_person_tax_code'
+        )) === 'local_ledger_person_tax_code';
+
+        if (!$has_tax_code_column) {
+            $wpdb->query("ALTER TABLE `$person_table` ADD COLUMN `local_ledger_person_tax_code` varchar(191) NULL DEFAULT NULL");
+        }
+    }
+
     /**
      * Initialize hooks
      */
@@ -83,6 +101,7 @@ class TGS_POS_Ajax_Order
 
         // Customer orders history
         add_action('wp_ajax_tgs_pos_get_customer_orders', [__CLASS__, 'get_customer_orders']);
+        add_action('wp_ajax_tgs_pos_get_today_customers', [__CLASS__, 'get_today_customers']);
     }
 
 
@@ -1373,6 +1392,7 @@ class TGS_POS_Ajax_Order
         $users_table = $wpdb->base_prefix . 'users'; // wp_users (multisite compatible)
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
+            self::ensure_person_optional_columns($person_table);
             $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
             $supplier_type = defined('TGS_PERSON_TYPE_SUPPLIER') ? TGS_PERSON_TYPE_SUPPLIER : 1;
             $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
@@ -1687,6 +1707,8 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Bảng khách hàng TGS không tồn tại']);
         }
 
+        self::ensure_person_optional_columns($person_table);
+
         $has_note_column = $wpdb->get_var($wpdb->prepare(
             "SHOW COLUMNS FROM $person_table LIKE %s",
             'local_ledger_person_note'
@@ -1805,6 +1827,7 @@ class TGS_POS_Ajax_Order
                 'phone' => $phone,
                 'address' => $existing_local->local_ledger_person_address ?? $address,
                 'email' => $existing_local->local_ledger_person_email ?? '',
+                'tax_code' => $has_tax_code_column ? ($existing_local->local_ledger_person_tax_code ?? '') : '',
                 'note' => $has_note_column ? ($existing_local->local_ledger_person_note ?? '') : '',
                 'baby_birthdate' => $has_baby_birthdate_column ? ($existing_local->local_ledger_person_baby_birthdate ?? '') : '',
                 'existing' => true,
@@ -5195,6 +5218,97 @@ class TGS_POS_Ajax_Order
                 'query_result_count' => count($orders)
             ]
         ]);
+    }
+
+    public static function get_today_customers()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $person_table = $wpdb->prefix . 'local_ledger_person';
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
+        }
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") !== $person_table) {
+            wp_send_json_success([]);
+        }
+
+        self::ensure_person_optional_columns($person_table);
+
+        $has_tax_code_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $person_table LIKE %s",
+            'local_ledger_person_tax_code'
+        )) === 'local_ledger_person_tax_code';
+        $tax_code_select = $has_tax_code_column ? ', p.local_ledger_person_tax_code' : '';
+
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+        $customer_type = defined('TGS_PERSON_TYPE_CUSTOMER') ? TGS_PERSON_TYPE_CUSTOMER : 2;
+
+        $today_start = current_time('Y-m-d 00:00:00');
+        $tomorrow_start = gmdate('Y-m-d 00:00:00', current_time('timestamp') + DAY_IN_SECONDS);
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT
+                p.local_ledger_person_id,
+                p.local_ledger_person_name,
+                p.local_ledger_person_phone,
+                p.local_ledger_person_address,
+                p.local_ledger_person_email,
+                p.local_ledger_person_code
+                {$tax_code_select},
+                COUNT(l.local_ledger_id) AS order_count,
+                COALESCE(SUM(l.local_ledger_total_amount), 0) AS total_spent,
+                MAX(l.created_at) AS last_order_at
+             FROM $ledger_table l
+             INNER JOIN $person_table p ON p.local_ledger_person_id = l.local_ledger_person_id
+             WHERE l.local_ledger_type = %d
+               AND l.local_ledger_source = %d
+               AND l.created_at >= %s
+               AND l.created_at < %s
+               AND l.local_ledger_person_id > 0
+               AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+               AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+               AND p.local_ledger_person_type = %d
+             GROUP BY
+                p.local_ledger_person_id,
+                p.local_ledger_person_name,
+                p.local_ledger_person_phone,
+                p.local_ledger_person_address,
+                p.local_ledger_person_email,
+                p.local_ledger_person_code" . ($has_tax_code_column ? ",
+                p.local_ledger_person_tax_code" : "") . "
+             ORDER BY MAX(l.created_at) DESC, p.local_ledger_person_id DESC
+             LIMIT 200",
+            $type_sale_order,
+            $source_pos,
+            $today_start,
+            $tomorrow_start,
+            $customer_type
+        ), ARRAY_A);
+
+        $customers = [];
+        foreach ($rows ?: [] as $row) {
+            $customers[] = [
+                'id' => 'tgs_' . intval($row['local_ledger_person_id'] ?? 0),
+                'tgs_person_id' => intval($row['local_ledger_person_id'] ?? 0),
+                'name' => (string) ($row['local_ledger_person_name'] ?? 'Khách hàng'),
+                'phone' => (string) ($row['local_ledger_person_phone'] ?? ''),
+                'address' => (string) ($row['local_ledger_person_address'] ?? ''),
+                'email' => (string) ($row['local_ledger_person_email'] ?? ''),
+                'tax_code' => $has_tax_code_column ? (string) ($row['local_ledger_person_tax_code'] ?? '') : '',
+                'user_login' => (string) ($row['local_ledger_person_code'] ?? ''),
+                'order_count' => intval($row['order_count'] ?? 0),
+                'total_spent' => floatval($row['total_spent'] ?? 0),
+                'last_order_at' => (string) ($row['last_order_at'] ?? ''),
+            ];
+        }
+
+        wp_send_json_success($customers);
     }
 
     /**

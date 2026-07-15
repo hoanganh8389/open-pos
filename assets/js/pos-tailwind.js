@@ -432,6 +432,7 @@ function initPosApp() {
     isSearchingCustomer: false,
     showCustomerDropdown: false,
     showCustomerModal: false,
+    showTodayCustomersModal: false,
     isEditingCustomer: false,
     compactQtyEditKey: "",
     compactQtyDraft: "",
@@ -449,6 +450,8 @@ function initPosApp() {
     babyBirthdateError: "",
     isValidatingPhone: false,
     existingCustomerMatch: null,
+    todayCustomers: [],
+    isLoadingTodayCustomers: false,
 
     // Promotions / Discounts
     appliedPromotions: [],

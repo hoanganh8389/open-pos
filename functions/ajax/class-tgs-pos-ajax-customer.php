@@ -15,6 +15,24 @@ if (!defined('ABSPATH')) {
 
 class TGS_POS_Ajax_Customer
 {
+    private static function ensure_person_optional_columns($person_table)
+    {
+        global $wpdb;
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") !== $person_table) {
+            return;
+        }
+
+        $has_tax_code_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $person_table LIKE %s",
+            'local_ledger_person_tax_code'
+        )) === 'local_ledger_person_tax_code';
+
+        if (!$has_tax_code_column) {
+            $wpdb->query("ALTER TABLE `$person_table` ADD COLUMN `local_ledger_person_tax_code` varchar(191) NULL DEFAULT NULL");
+        }
+    }
+
     /**
      * Initialize hooks
      */
@@ -49,6 +67,7 @@ class TGS_POS_Ajax_Customer
         $results = [];
 
         if ($wpdb->get_var("SHOW TABLES LIKE '$person_table'") === $person_table) {
+            self::ensure_person_optional_columns($person_table);
             $persons = [];
 
             if ($get_all) {
@@ -197,8 +216,11 @@ class TGS_POS_Ajax_Customer
         }
 
         // 1. Check LOCAL: phone đã tồn tại chưa (type=0 customer)
+        self::ensure_person_optional_columns($person_table);
+
         $existing = $wpdb->get_row($wpdb->prepare(
-            "SELECT local_ledger_person_id, user_wp_id 
+            "SELECT local_ledger_person_id, user_wp_id, local_ledger_person_name,
+                    local_ledger_person_phone, local_ledger_person_email, local_ledger_person_tax_code 
              FROM $person_table 
              WHERE local_ledger_person_phone = %s 
                AND local_ledger_person_type = 0
@@ -210,6 +232,11 @@ class TGS_POS_Ajax_Customer
         if ($existing) {
             wp_send_json_success([
                 'id' => 'tgs_' . $existing->local_ledger_person_id,
+                'name' => $existing->local_ledger_person_name ?: $name,
+                'phone' => $existing->local_ledger_person_phone ?: $phone,
+                'email' => $existing->local_ledger_person_email ?? '',
+                'tax_code' => $existing->local_ledger_person_tax_code ?? '',
+                'existing' => true,
                 'message' => 'Khách hàng đã tồn tại'
             ]);
             return;
@@ -232,6 +259,11 @@ class TGS_POS_Ajax_Customer
                 if ($linked) {
                     wp_send_json_success([
                         'id' => 'tgs_' . $linked->local_ledger_person_id,
+                        'name' => $name,
+                        'phone' => $phone,
+                        'email' => $email,
+                        'tax_code' => $tax_code,
+                        'existing' => true,
                         'message' => 'Khách hàng đã được liên kết với tài khoản WordPress'
                     ]);
                     return;
