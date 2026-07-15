@@ -812,20 +812,33 @@ window.posOrderMethods = {
       });
   },
 
-  openOrderHistory() {
-    if (!this.hasIdentifiedCustomer()) {
+  openOrderHistory(customer = null) {
+    const targetCustomer = customer
+      ? this.normalizeCustomer(customer)
+      : this.selectedCustomer;
+    if (!customer && !this.hasIdentifiedCustomer()) {
       this.showToast("warning", "Chưa có khách hàng nào được chọn");
       return;
     }
 
     const customerId = parseInt(
-      this.selectedCustomer?.tgs_person_id || this.selectedCustomer?.id || 0,
+      targetCustomer?.tgs_person_id || targetCustomer?.id || 0,
       10,
     );
 
     if (!customerId) {
       this.showToast("warning", "Chưa có khách hàng nào được chọn");
       return;
+    }
+
+    if (customer) {
+      this.selectedCustomer = targetCustomer;
+      this.getCurrentTab().customer = targetCustomer;
+      this.customerSearch = targetCustomer.phone || "";
+      this.showCustomerDropdown = false;
+      this.existingCustomerMatch = null;
+      this.checkPromotions();
+      this.fetchCustomerPoints();
     }
 
     this.isLoadingOrders = true;

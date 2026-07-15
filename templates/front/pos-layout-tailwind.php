@@ -982,6 +982,10 @@ if (
         color: #5f3b00;
     }
 
+    .pos-continue-sell-btn.pos-compact-customer-action {
+        min-height: 24px !important;
+    }
+
     .pos-compact-customer-action:hover,
     .pos-compact-customer-action:focus-visible {
         background: linear-gradient(180deg, #fff8e6 0%, #ffd98f 100%);
@@ -1021,6 +1025,7 @@ if (
 
     .pos-compact-customer-search__input {
         padding-left: 30px !important;
+        height: 50px !important;
     }
 
     .pos-compact-customer-search__clear,
@@ -1655,8 +1660,7 @@ if (
                                             x-on:input.debounce.300ms="searchCustomer()"
                                             x-on:focus="showCustomerDropdown = customerSearch.length >= 2 || customerResults.length > 0"
                                             x-on:keydown.enter.prevent="handleCustomerSearchEnter()">
-                                        <div x-show="isSearchingCustomer"
-                                            class="pos-compact-customer-search__loading">
+                                        <div x-show="isSearchingCustomer" class="pos-compact-customer-search__loading">
                                             <div class="spinner"></div>
                                         </div>
                                         <button x-show="customerSearch.length > 0 && !isSearchingCustomer"
@@ -1673,8 +1677,7 @@ if (
                                             class="pos-compact-customer-dropdown">
                                             <div class="pos-compact-customer-dropdown__sticky">
                                                 <div class="pos-compact-customer-dropdown__actions">
-                                                    <button type="button"
-                                                        class="pos-compact-customer-dropdown__action"
+                                                    <button type="button" class="pos-compact-customer-dropdown__action"
                                                         x-on:click="selectGuestCustomer()">Khách lẻ</button>
                                                     <button type="button"
                                                         class="pos-compact-customer-dropdown__action pos-compact-customer-dropdown__action--primary"
@@ -1710,20 +1713,20 @@ if (
                                     </div>
                                 </div>
 
+                                <div class="pos-compact-customer__actions">
+                                    <button type="button"
+                                        class="pos-compact-menu__btn pos-compact-customer-action w-full"
+                                        x-on:click="openTodayCustomersModal()" style="margin-top: 4px">Khách mua hôm
+                                        nay</button>
+                                </div>
+                            </div>
+
+                            <div class="pos-compact-customer__details">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Tên KH</label>
                                     <input type="text" class="pos-compact-input"
                                         :value="getCompactCustomerField('name')" readonly>
                                 </div>
-
-                                <div class="pos-compact-customer__actions">
-                                    <button type="button"
-                                        class="pos-compact-menu__btn pos-compact-customer-action w-full"
-                                        x-on:click="openTodayCustomersModal()">Khách mua hôm nay</button>
-                                </div>
-                            </div>
-
-                            <div class="pos-compact-customer__details">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Địa chỉ</label>
                                     <input type="text" class="pos-compact-input"
@@ -1733,11 +1736,6 @@ if (
                                     <label class="pos-compact-field__label">MST</label>
                                     <input type="text" class="pos-compact-input"
                                         :value="getCompactCustomerField('tax_code')" readonly>
-                                </div>
-                                <div class="pos-compact-field">
-                                    <label class="pos-compact-field__label">Ngày sinh của bé</label>
-                                    <input type="text" class="pos-compact-input"
-                                        :value="getCompactCustomerField('baby_birthdate')" readonly>
                                 </div>
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Email</label>
@@ -1753,7 +1751,9 @@ if (
                                 </div>
                                 <div class="pos-compact-customer__actions">
                                     <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
-                                        x-on:click="openOrderHistory()">Lịch sử khách mua</button>
+                                        :class="!hasIdentifiedCustomer() ? 'opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200' : ''"
+                                        x-on:click="hasIdentifiedCustomer() ? openOrderHistory() : promptSelectCustomerSearch()"
+                                        x-text="hasIdentifiedCustomer() ? 'Lịch sử khách mua' : 'Chọn khách để xem'"></button>
                                     <button type="button"
                                         class="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
                                         title="Mục đổi trả sẽ làm sau">Hàng bán trả lại</button>
@@ -5436,6 +5436,22 @@ if (
         background: #fffbe6;
     }
 
+    .pos-compact-order-history__body {
+        max-height: 34vh;
+        overflow: auto;
+    }
+
+    .pos-compact-order-history__detail-body {
+        max-height: 26vh;
+        overflow: auto;
+    }
+
+    .pos-compact-input--attention {
+        border-color: #f59e0b !important;
+        box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.35) !important;
+        background: #fff7ed !important;
+    }
+
     .pos-compact-table--history tbody tr,
     .pos-compact-table--history-detail tbody tr {
         cursor: pointer;
@@ -5450,9 +5466,9 @@ if (
 
     .pos-compact-table--history th:nth-child(1),
     .pos-compact-table--history td:nth-child(1) {
-        width: 42px;
-        min-width: 42px;
-        max-width: 42px;
+        width: 78px;
+        min-width: 78px;
+        max-width: 78px;
         text-align: center;
     }
 
@@ -5584,7 +5600,7 @@ if (
                 <div>
                     <h3 class="text-base font-bold text-slate-800">Khách mua hôm nay</h3>
                     <p class="text-[11px] text-slate-500">
-                        Bấm hoặc nhấp đúp vào dòng để chọn nhanh khách hàng vào hóa đơn hiện tại.
+                        Bấm `Bán tiếp` để chọn nhanh khách, hoặc bấm 1 lần vào dòng để mở lịch sử mua của khách đó.
                     </p>
                 </div>
                 <button x-on:click="showTodayCustomersModal = false" class="text-gray-400 hover:text-gray-600">
@@ -5596,7 +5612,8 @@ if (
                 </button>
             </div>
             <div class="flex-1 min-h-0 p-4 bg-slate-50">
-                <section class="h-full rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
+                <section
+                    class="h-full rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
                     <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200">
                         Danh sách khách đã phát sinh mua hàng trong ngày
                     </div>
@@ -5608,10 +5625,12 @@ if (
                         class="flex-1 flex items-center justify-center text-sm text-slate-400">
                         Hôm nay chưa có khách hàng nào phát sinh mua hàng
                     </div>
-                    <div x-show="!isLoadingTodayCustomers && todayCustomers.length > 0" class="flex-1 min-h-0 overflow-auto">
+                    <div x-show="!isLoadingTodayCustomers && todayCustomers.length > 0"
+                        class="flex-1 min-h-0 overflow-auto">
                         <table class="pos-compact-table pos-compact-table--history">
                             <thead>
                                 <tr>
+                                    <th>Bán tiếp</th>
                                     <th>STT</th>
                                     <th>Tên KH</th>
                                     <th>SĐT</th>
@@ -5625,8 +5644,12 @@ if (
                             <tbody>
                                 <template x-for="(customer, index) in todayCustomers" :key="customer.id">
                                     <tr :class="(!isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id) ? 'is-selected' : ''"
-                                        x-on:click="chooseTodayCustomer(customer)"
-                                        x-on:dblclick="chooseTodayCustomer(customer)">
+                                        x-on:click="openOrderHistory(customer); showTodayCustomersModal = false">
+                                        <td>
+                                            <button type="button"
+                                                class="pos-compact-menu__btn pos-continue-sell-btn pos-compact-customer-action text-[10px] px-2 py-1 min-h-0"
+                                                x-on:click.stop="chooseTodayCustomer(customer)">Bán tiếp</button>
+                                        </td>
                                         <td x-text="index + 1"></td>
                                         <td class="text-left font-semibold" x-text="customer.name || ''"></td>
                                         <td class="text-left" x-text="customer.phone || ''"></td>
@@ -5640,7 +5663,7 @@ if (
                             </tbody>
                             <tfoot>
                                 <tr>
-                                    <td colspan="5" class="text-right font-semibold">Tổng hợp</td>
+                                    <td colspan="6" class="text-right font-semibold">Tổng hợp</td>
                                     <td class="text-right font-semibold"
                                         x-text="formatNumber(todayCustomers.reduce((sum, customer) => sum + Number(customer.order_count || 0), 0))">
                                     </td>
@@ -5666,7 +5689,7 @@ if (
                 <div>
                     <h3 class="text-base font-bold text-slate-800">Lịch sử khách mua</h3>
                     <p class="text-[11px] text-slate-500">
-                        Nhấp đúp vào một phiếu ở bảng trên để nạp chi tiết sản phẩm và quà tặng xuống bảng dưới.
+                        Bấm 1 lần vào một phiếu ở bảng trên để nạp chi tiết sản phẩm và quà tặng xuống bảng dưới.
                     </p>
                 </div>
                 <button x-on:click="showOrderHistoryModal = false" class="text-gray-400 hover:text-gray-600">
@@ -5692,7 +5715,8 @@ if (
                             class="flex-1 flex items-center justify-center text-sm text-slate-400">
                             Chưa có đơn nào
                         </div>
-                        <div x-show="!isLoadingOrders && orderHistory.length > 0" class="flex-1 min-h-0 overflow-auto">
+                        <div x-show="!isLoadingOrders && orderHistory.length > 0"
+                            class="pos-compact-order-history__body flex-1 min-h-0">
                             <table class="pos-compact-table pos-compact-table--history">
                                 <thead>
                                     <tr>
@@ -5710,7 +5734,7 @@ if (
                                 <tbody>
                                     <template x-for="(order, index) in orderHistory" :key="order.id">
                                         <tr :class="selectedOrderHistoryId === order.id ? 'is-selected' : ''"
-                                            x-on:dblclick="openOrderHistoryDetail(order)">
+                                            x-on:click="openOrderHistoryDetail(order)">
                                             <td x-text="index + 1"></td>
                                             <td class="text-left font-semibold" x-text="order.code"></td>
                                             <td class="text-left" x-text="order.created_at"></td>
@@ -5750,11 +5774,12 @@ if (
                             Đang tải chi tiết phiếu...
                         </div>
                         <div x-show="!isLoadingOrderHistoryDetail && orderHistoryDetailItems.length === 0"
+                            style="min-height: 50px;"
                             class="flex-1 flex items-center justify-center text-sm text-slate-400">
-                            Nhấp đúp vào một phiếu ở bảng trên để xem chi tiết
+                            Bấm 1 lần vào một phiếu ở bảng trên để xem chi tiết
                         </div>
                         <div x-show="!isLoadingOrderHistoryDetail && orderHistoryDetailItems.length > 0"
-                            class="flex-1 min-h-0 overflow-auto">
+                            class="pos-compact-order-history__detail-body flex-1 min-h-0">
                             <table class="pos-compact-table pos-compact-table--history-detail">
                                 <thead>
                                     <tr>

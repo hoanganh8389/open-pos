@@ -265,6 +265,37 @@ window.posCustomerMethods = {
     });
   },
 
+  promptSelectCustomerSearch() {
+    this.focusCustomerSearch();
+
+    this.$nextTick(() => {
+      const input =
+        this.$refs?.customerSearchInput ||
+        document.querySelector(".customer-search-container input");
+
+      if (!input) {
+        return;
+      }
+
+      const blinkClass = "pos-compact-input--attention";
+      input.classList.remove(blinkClass);
+
+      let toggleCount = 0;
+      const runBlink = () => {
+        input.classList.add(blinkClass);
+        window.setTimeout(() => {
+          input.classList.remove(blinkClass);
+          toggleCount += 1;
+          if (toggleCount < 2) {
+            window.setTimeout(runBlink, 120);
+          }
+        }, 220);
+      };
+
+      runBlink();
+    });
+  },
+
   clearCustomerSearch() {
     if (this.hasIdentifiedCustomer()) {
       this.selectGuestCustomer();
