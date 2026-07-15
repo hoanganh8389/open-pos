@@ -3,13 +3,10 @@
  * Cache-first cho static assets, network-first cho AJAX
  */
 const CACHE_NAME = "tgs-pos-v1";
-const STATIC_ASSETS = ["/pos/"];
+const STATIC_ASSETS = [];
 
-// Install: cache shell assets
+// Install: skip pre-caching (lazy cache on fetch instead)
 self.addEventListener("install", (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(STATIC_ASSETS)),
-  );
   self.skipWaiting();
 });
 
