@@ -95,6 +95,58 @@ window.posCartMethods = {
     return Math.round(numeric * 10000) / 10000;
   },
 
+  getFallbackBasePriceFromConfigs(configs = []) {
+    const pricedConfig = (Array.isArray(configs) ? configs : []).find((cfg) => {
+      const ratio = Number(cfg?.ratio || 0);
+      const unitPrice = Number(cfg?.unit_price);
+      return ratio > 0 && Number.isFinite(unitPrice) && unitPrice > 0;
+    });
+
+    if (!pricedConfig) {
+      return 0;
+    }
+
+    return this._roundUnitBasePrice(
+      Number(pricedConfig.unit_price || 0) / Number(pricedConfig.ratio || 1),
+    );
+  },
+
+  getBaseUnitPriceAfterTax(item) {
+    const directBase = Number(item?.baseUnitPriceAfterTax || 0);
+    if (Number.isFinite(directBase) && directBase > 0) {
+      return directBase;
+    }
+
+    const dbBase = Number(item?.db_price_after_tax || 0);
+    if (Number.isFinite(dbBase) && dbBase > 0) {
+      return dbBase;
+    }
+
+    const currentBase = Number(item?.price || 0);
+    if (Number.isFinite(currentBase) && currentBase > 0) {
+      return currentBase;
+    }
+
+    return this.getFallbackBasePriceFromConfigs(item?.saleUnitConfigs || []);
+  },
+
+  getBaseUnitPriceBeforeTax(item) {
+    const directBase = Number(item?.baseUnitPriceBeforeTax || 0);
+    if (Number.isFinite(directBase) && directBase > 0) {
+      return directBase;
+    }
+
+    const currentBase = Number(item?.priceBeforeTax || item?.price_before_tax || 0);
+    if (Number.isFinite(currentBase) && currentBase > 0) {
+      return currentBase;
+    }
+
+    const baseAfterTax = this.getBaseUnitPriceAfterTax(item);
+    const taxPct = Number(item?.tax || 0) || 0;
+    const divisor = 1 + taxPct / 100;
+    return baseAfterTax > 0 ? this._roundUnitBasePrice(baseAfterTax / divisor) : 0;
+  },
+
   applySaleUnitPricing(item, unitConfig = null) {
     if (!item || typeof item !== "object") {
       return item;
@@ -111,20 +163,31 @@ window.posCartMethods = {
 
     const ratio = Number(matchedConfig?.ratio || item.selectedSaleUnitRatio || 1) || 1;
     const directUnitPrice = Number(matchedConfig?.unit_price);
-    if (!(ratio > 0) || !Number.isFinite(directUnitPrice) || !(directUnitPrice > 0)) {
+    const taxPct = Number(item.tax || 0) || 0;
+    const divisor = 1 + taxPct / 100;
+    const basePriceWithTax =
+      ratio > 0 && Number.isFinite(directUnitPrice) && directUnitPrice > 0
+        ? this._roundUnitBasePrice(directUnitPrice / ratio)
+        : this.getBaseUnitPriceAfterTax(item);
+    const basePriceBeforeTax =
+      ratio > 0 && Number.isFinite(directUnitPrice) && directUnitPrice > 0
+        ? this._roundUnitBasePrice((taxPct > 0 ? (directUnitPrice / divisor) : directUnitPrice) / ratio)
+        : this.getBaseUnitPriceBeforeTax(item);
+
+    if (!(basePriceWithTax > 0) && !(basePriceBeforeTax > 0)) {
       return item;
     }
 
-    const taxPct = Number(item.tax || 0) || 0;
-    const divisor = 1 + taxPct / 100;
-    const basePriceWithTax = this._roundUnitBasePrice(directUnitPrice / ratio);
-    const unitPriceBeforeTax = taxPct > 0 ? (directUnitPrice / divisor) : directUnitPrice;
-    const basePriceBeforeTax = this._roundUnitBasePrice(unitPriceBeforeTax / ratio);
+    if (!item.baseUnitPriceAfterTax && basePriceWithTax > 0) {
+      item.baseUnitPriceAfterTax = basePriceWithTax;
+    }
+    if (!item.baseUnitPriceBeforeTax && basePriceBeforeTax > 0) {
+      item.baseUnitPriceBeforeTax = basePriceBeforeTax;
+    }
 
-    item.price = basePriceWithTax;
-    item.db_price_after_tax = basePriceWithTax;
-    item.priceBeforeTax = basePriceBeforeTax;
-    item.regularPrice = basePriceWithTax;
+    item.price = basePriceWithTax > 0 ? basePriceWithTax : item.price;
+    item.priceBeforeTax = basePriceBeforeTax > 0 ? basePriceBeforeTax : item.priceBeforeTax;
+    item.regularPrice = basePriceWithTax > 0 ? basePriceWithTax : item.regularPrice;
     return item;
   },
 
@@ -192,6 +255,10 @@ window.posCartMethods = {
 
     product.saleUnitConfigs = saleUnitConfigs;
     product.baseSaleUnit = baseCfg?.unit || fallbackBaseUnit;
+    product.baseUnitPriceAfterTax =
+      Number(product.baseUnitPriceAfterTax || product.db_price_after_tax || product.price || 0) || 0;
+    product.baseUnitPriceBeforeTax =
+      Number(product.baseUnitPriceBeforeTax || product.priceBeforeTax || product.price_before_tax || 0) || 0;
     product.selectedSaleUnit =
       product.selectedSaleUnit || preferredCfg?.unit || product.baseSaleUnit;
     product.selectedSaleUnitRatio =
@@ -329,7 +396,7 @@ window.posCartMethods = {
       return Math.round(configuredPrice);
     }
 
-    const basePrice = Number(item?.price || 0);
+    const basePrice = this.getBaseUnitPriceAfterTax(item);
     return Math.round(basePrice * this.getSelectedSaleUnitRatio(item));
   },
 
@@ -344,7 +411,7 @@ window.posCartMethods = {
       return Math.round(configuredPrice);
     }
 
-    const dbBasePrice = Number(item?.db_price_after_tax || 0);
+    const dbBasePrice = this.getBaseUnitPriceAfterTax(item);
     return Math.round(dbBasePrice * this.getSelectedSaleUnitRatio(item));
   },
 
@@ -1367,6 +1434,15 @@ window.posCartMethods = {
         existingItem.selectedSaleUnitRatio = Number(product.selectedSaleUnitRatio || 1) || 1;
       }
 
+      if (!(Number(existingItem.baseUnitPriceAfterTax || 0) > 0)) {
+        existingItem.baseUnitPriceAfterTax =
+          Number(product.baseUnitPriceAfterTax || product.db_price_after_tax || product.price || 0) || 0;
+      }
+      if (!(Number(existingItem.baseUnitPriceBeforeTax || 0) > 0)) {
+        existingItem.baseUnitPriceBeforeTax =
+          Number(product.baseUnitPriceBeforeTax || product.priceBeforeTax || product.price_before_tax || 0) || 0;
+      }
+
       if (lotBarcode && !existingItem.lotBarcodes.includes(lotBarcode)) {
         existingItem.lotBarcodes.push(lotBarcode);
         if (lotDetail) {
@@ -1397,8 +1473,12 @@ window.posCartMethods = {
         name: product.name,
         price: product.price,
         db_price_after_tax: product.price || null,
+        baseUnitPriceAfterTax:
+          Number(product.baseUnitPriceAfterTax || product.db_price_after_tax || product.price || 0) || 0,
         priceBeforeTax:
           product.priceBeforeTax || product.price_before_tax || product.price,
+        baseUnitPriceBeforeTax:
+          Number(product.baseUnitPriceBeforeTax || product.priceBeforeTax || product.price_before_tax || 0) || 0,
         tax: product.tax ?? 0,
         regularPrice: product.regularPrice || product.price,
         salePrice: product.salePrice,
