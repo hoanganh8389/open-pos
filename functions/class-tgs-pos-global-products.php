@@ -13,7 +13,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
      */
     final class TGS_POS_Global_Products
     {
-        private const SEARCH_ROWS_CACHE_TTL = 5;
+        private const SEARCH_ROWS_CACHE_TTL = 60; // Tăng từ 5s lên 60s
         private static $under24_cache = [];
         private static $table_exists_cache = [];
         private static $stock_context_cache = [];
@@ -156,8 +156,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
         public static function get_stock_for_skus(array $skus, $blog_id = null, array $args = [])
         {
-            global $wpdb;
-
             $blog_id = $blog_id ?: get_current_blog_id();
             $include_projected = array_key_exists('include_projected', $args) ? (bool) $args['include_projected'] : true;
             $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
@@ -173,6 +171,65 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 return $stock_map;
             }
 
+            // Sử dụng TGS_POS_Realtime_Inventory để lấy tồn kho từ wp_global_daily_rollup
+            if (class_exists('TGS_POS_Realtime_Inventory')) {
+                $all_inventory = TGS_POS_Realtime_Inventory::get_all_inventory($blog_id);
+
+                foreach ($skus as $sku) {
+                    if (isset($all_inventory[$sku])) {
+                        $stock_map[$sku]['actual_stock'] = max(0, (float) ($all_inventory[$sku]['qty'] ?? 0));
+                    }
+                }
+
+                // Nếu cần projected stock, vẫn phải query thêm
+                if ($include_projected) {
+                    global $wpdb;
+                    $context = self::get_stock_context($blog_id);
+
+                    if ($context) {
+                        $item_table = $context['item_table'];
+                        $ledger_table = $context['ledger_table'];
+                        $qty_col = $context['qty_col'];
+                        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+
+                        $projected_sql = "
+                            SELECT li.local_product_sku AS sku,
+                                   SUM(CASE
+                                        WHEN li.local_ledger_item_type = 1 THEN ABS({$qty_col})
+                                        WHEN li.local_ledger_item_type = 2 THEN -ABS({$qty_col})
+                                        ELSE COALESCE({$qty_col}, 0)
+                                   END) AS qty
+                            FROM {$item_table} li
+                            LEFT JOIN {$ledger_table} l ON l.local_ledger_id = li.local_ledger_id
+                            WHERE li.local_product_sku IN ({$placeholders})
+                              AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                              AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                            GROUP BY li.local_product_sku
+                        ";
+
+                        $projected_rows = $wpdb->get_results($wpdb->prepare($projected_sql, ...$skus), ARRAY_A) ?: [];
+
+                        foreach ($projected_rows as $row) {
+                            $sku = trim((string) ($row['sku'] ?? ''));
+                            if ($sku === '' || !isset($stock_map[$sku])) {
+                                continue;
+                            }
+                            $stock_map[$sku]['projected_stock'] = max(0, (float) ($row['qty'] ?? 0));
+                        }
+                    }
+                }
+
+                foreach ($stock_map as $sku => $stock) {
+                    $stock_map[$sku]['pending_stock_delta'] = $include_projected
+                        ? ($stock['projected_stock'] - $stock['actual_stock'])
+                        : 0;
+                }
+
+                return $stock_map;
+            }
+
+            // Fallback: query cũ nếu TGS_POS_Realtime_Inventory chưa có
+            global $wpdb;
             $context = self::get_stock_context($blog_id);
             if (!$context) {
                 return $stock_map;
@@ -286,16 +343,31 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 return [];
             }
 
+            // Ensure indexes exist (auto-create nếu chưa có)
+            if (class_exists('TGS_POS_Index_Helper')) {
+                TGS_POS_Index_Helper::ensure_search_indexes();
+            }
+
             $limit = max(1, min(100, (int) $limit));
             $query = trim((string) $query);
             $blog_id = (int) ($args['blog_id'] ?? get_current_blog_id());
             $parent_only = array_key_exists('parent_only', $args) ? (bool) $args['parent_only'] : true;
             $exclude_gift_z = array_key_exists('exclude_gift_z', $args) ? (bool) $args['exclude_gift_z'] : false;
+
+            // Cache key bao gồm blog_id để mỗi shop có cache riêng
             $cache_key = self::search_rows_cache_key($query, $limit, [
                 'parent_only' => $parent_only,
                 'exclude_gift_z' => $exclude_gift_z,
+                'blog_id' => $blog_id,
             ]);
             $rows = self::get_cached_search_rows($cache_key);
+
+            // Nếu có cache, skip query
+            if ($rows !== null) {
+                return self::normalize_rows_with_stock($rows, $blog_id, [
+                    'include_projected' => array_key_exists('include_projected_stock', $args) ? (bool) $args['include_projected_stock'] : true,
+                ]);
+            }
 
             $where = [
                 '(p.deleted_at IS NULL)',
@@ -316,6 +388,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 $phrase_like = '%' . $wpdb->esc_like($query) . '%';
 
                 if ($is_likely_code) {
+                    // Tìm kiếm theo mã: barcode hoặc SKU
                     $prefix_like = $wpdb->esc_like($query) . '%';
                     $contains_like = '%' . $wpdb->esc_like($query) . '%';
                     $where[] = '(
@@ -335,6 +408,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     $params[] = $contains_like;
                     $params[] = $phrase_like;
                 } else {
+                    // Tìm kiếm theo tên: tách từ khóa
                     $tokens = array_values(array_filter(preg_split('/\s+/u', $query) ?: [], static function ($token) {
                         return trim((string) $token) !== '';
                     }));
@@ -365,6 +439,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
             }
 
             $where_sql = implode(' AND ', $where);
+
+            // Query sản phẩm với ORDER BY tối ưu
             $sql = "SELECT p.* FROM {$table} p WHERE {$where_sql}
                 ORDER BY
                     CASE
@@ -390,10 +466,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $params[] = '%' . $wpdb->esc_like($query) . '%';
             $params[] = $limit;
 
-            if ($rows === null) {
-                $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
-                self::set_cached_search_rows($cache_key, $rows);
-            }
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
+
+            // Cache kết quả search (chỉ cache product info, chưa có stock)
+            self::set_cached_search_rows($cache_key, $rows);
 
             return self::normalize_rows_with_stock($rows, $blog_id, [
                 'include_projected' => array_key_exists('include_projected_stock', $args) ? (bool) $args['include_projected_stock'] : true,
