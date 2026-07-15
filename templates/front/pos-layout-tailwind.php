@@ -1426,7 +1426,7 @@ if (
                                                     </td>
                                                     <td :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
                                                         x-text="formatNumber(product.large_unit_ratio && product.large_unit_ratio > 1 ? Math.floor((product.stock_qty || 0) / product.large_unit_ratio) : (product.stock_qty || 0))"></td>
-                                                    <td x-text="formatNumber(product.large_unit_price || product.price || 0)"></td>
+                                                    <td class="text-right" x-text="formatNumber(product.large_unit_price || product.price || 0)"></td>
                                                 </tr>
                                             </template>
                                             <tr x-show="!isResolvingSearch && searchResults.length === 0">
