@@ -41,15 +41,23 @@ if (!defined('TMDPOS_POS_TABLE')) {
 if (!function_exists('tmdpos_run_installers')) {
     /**
      * Install POS pages on activation.
-     * Không tạo thêm bảng database riêng cho POS nữa.
+     * Tạo bảng POS Site Permissions để phân quyền theo site.
      */
     function tmdpos_run_installers()
     {
-        // Chỉ chuẩn bị các trang POS cần thiết, không đụng vào database.
+        // Chỉ chuẩn bị các trang POS cần thiết
         if (class_exists('Tmdpos_Init')) {
             $bootstrap = new Tmdpos_Init();
             if (method_exists($bootstrap, 'tmdpos_add_pos_screen')) {
                 $bootstrap->tmdpos_add_pos_screen();
+            }
+        }
+
+        // Tạo bảng POS Site Permissions
+        if (class_exists('TGS_POS_Site_Permission')) {
+            $perm = TGS_POS_Site_Permission::get_instance();
+            if (method_exists($perm, 'create_table')) {
+                $perm->create_table();
             }
         }
     }
@@ -74,6 +82,12 @@ if (file_exists($sync_integration_file)) {
 $permission_helper_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-permission.php';
 if (file_exists($permission_helper_file)) {
     require_once $permission_helper_file;
+}
+
+// Load POS Site Permission (phân quyền POS theo site)
+$site_permission_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-site-permission.php';
+if (file_exists($site_permission_file)) {
+    require_once $site_permission_file;
 }
 
 // Load Activity Logger (JSONL logging system)
