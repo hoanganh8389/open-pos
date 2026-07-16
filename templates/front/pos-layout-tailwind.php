@@ -227,22 +227,13 @@ if (
         height: 98vh;
     }
 
-    /* Prevent text selection on mobile */
-    .sidebar-panel,
-    .top-bar,
+    .sidebar-panel button,
+    .sidebar-panel [role="button"],
     .cart-panel button,
     .payment-method,
-    .payment-method-woo {
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        user-select: none;
+    .payment-method-woo,
+    .cart-drag-handle {
         -webkit-tap-highlight-color: transparent;
-    }
-
-    /* Prevent double-tap zoom */
-    * {
-        touch-action: manipulation;
     }
 
     /* Allow scrolling for specific areas */
@@ -346,6 +337,7 @@ if (
         --pos-compact-border-accent: #6f95bf;
         background: linear-gradient(180deg, #f6f8fb 0%, #eef3f8 100%);
         padding: 8px;
+        min-height: 0;
     }
 
     .pos-compact-shell__grid {
@@ -353,6 +345,7 @@ if (
         grid-template-rows: auto minmax(0, 1fr) auto;
         gap: 8px;
         height: 100%;
+        min-height: 0;
     }
 
     .pos-compact-panel {
@@ -381,6 +374,7 @@ if (
 
     .pos-compact-brand__logo-wrap {
         width: 100%;
+        min-width: 0;
     }
 
     .pos-compact-brand__logo {
@@ -487,6 +481,7 @@ if (
         gap: 10px;
         align-items: start;
         overflow: visible;
+        min-width: 0;
     }
 
     .pos-compact-field {
@@ -674,12 +669,14 @@ if (
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
         gap: 8px;
+        min-width: 0;
     }
 
     .pos-compact-panel--table {
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
         min-height: 0;
+        overflow: hidden;
     }
 
     .pos-compact-tabs {
@@ -809,7 +806,6 @@ if (
         width: 6px;
         height: 100%;
         cursor: col-resize;
-        user-select: none;
     }
 
     .pos-compact-row-remove {
@@ -944,6 +940,7 @@ if (
         grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.8fr);
         gap: 10px;
         padding: 10px;
+        min-height: 0;
     }
 
     .pos-compact-customer {
@@ -1253,40 +1250,390 @@ if (
         background: #d9e8fb;
     }
 
-    @media (max-width: 1280px) {
-
-        .pos-compact-panel--header,
-        .pos-compact-panel--footer,
-        .pos-compact-toolbar {
-            grid-template-columns: 1fr;
-        }
-
-        .pos-compact-meta-grid,
-        .pos-compact-customer__grid,
-        .pos-compact-summary {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-    }
-
-    @media (max-width: 768px) {
+    @media (max-width: 1279px) {
         .pos-compact-shell {
             padding: 6px;
         }
 
+        .pos-compact-shell__grid {
+            gap: 6px;
+        }
+
+        .pos-compact-panel {
+            border-radius: 12px;
+        }
+
+        .pos-compact-panel--header {
+            grid-template-columns: 100px minmax(0, 1fr);
+            gap: 8px;
+            padding: 8px;
+        }
+
+        .pos-compact-brand {
+            align-content: start;
+            gap: 6px;
+        }
+
+        .pos-compact-brand__logo-wrap {
+            max-width: 100px;
+            margin: 0 auto;
+        }
+
+        .pos-compact-brand__title {
+            font-size: 13px;
+        }
+
+        .pos-compact-header-main {
+            gap: 8px;
+        }
+
+        .pos-compact-menu {
+            gap: 4px;
+            padding: 3px 4px 4px;
+        }
+
+        .pos-compact-menu__btn {
+            font-size: 10px;
+            padding: 5px 7px;
+            gap: 5px;
+        }
+
+        .pos-compact-toolbar {
+            grid-template-columns: minmax(210px, 0.9fr) minmax(0, 1.1fr);
+            gap: 8px;
+        }
+
+        .pos-compact-searchbox__input {
+            min-height: 38px;
+            font-size: 14px;
+            padding: 6px 40px 6px 10px;
+        }
+
+        .pos-compact-searchbox__icon {
+            width: 28px;
+            height: 28px;
+        }
+
+        .pos-compact-meta-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+            gap: 6px;
+        }
+
+        .pos-compact-field__label {
+            margin-bottom: 5px;
+        }
+
+        .pos-compact-input,
+        .pos-compact-textarea,
+        .pos-compact-searchbox__input {
+            font-size: 11px;
+        }
+
+        .pos-compact-input,
+        .pos-compact-textarea {
+            min-height: 31px;
+            padding: 6px 8px;
+        }
+
+        .pos-compact-panel--footer {
+            grid-template-columns: minmax(0, 1fr) 280px;
+            gap: 8px;
+            padding: 8px;
+        }
+
+        .pos-compact-customer__grid {
+            grid-template-columns: minmax(200px, 1.1fr) minmax(0, 1fr) 210px;
+            gap: 6px;
+        }
+
+        .pos-compact-summary {
+            grid-template-columns: minmax(0, 1fr) 200px;
+            gap: 8px;
+        }
+
+        .pos-compact-textarea {
+            min-height: 92px;
+        }
+    }
+
+    @media (max-width: 1024px) {
+        .pos-compact-shell {
+            height: auto;
+            min-height: 100dvh;
+            padding: 5px;
+        }
+
+        .pos-compact-shell__grid {
+            grid-template-rows: auto minmax(320px, 1fr) auto;
+            gap: 5px;
+        }
+
+        .pos-compact-panel--header {
+            grid-template-columns: 84px minmax(0, 1fr);
+            gap: 6px;
+            padding: 6px;
+            align-items: start;
+        }
+
+        .pos-compact-brand__logo-wrap {
+            max-width: 84px;
+        }
+
+        .pos-compact-brand__title {
+            font-size: 12px;
+            line-height: 1.2;
+        }
+
+        .pos-compact-menu {
+            border-radius: 8px;
+        }
+
+        .pos-compact-menu__btn {
+            font-size: 9.5px;
+            padding: 7px 8px;
+            min-height: 32px;
+        }
+
+        .pos-compact-header-main {
+            gap: 6px;
+        }
+
+        .pos-compact-toolbar {
+            grid-template-columns: minmax(240px, 1.2fr) minmax(0, 1fr);
+            align-items: end;
+        }
+
+        .pos-compact-meta-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-items: end;
+        }
+
+        .pos-compact-customer__grid {
+            grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
+            grid-template-areas:
+                "main details"
+                "staff details";
+            align-items: start;
+        }
+
+        .pos-compact-customer__staff,
+        .pos-compact-customer__main,
+        .pos-compact-customer__details {
+            gap: 6px;
+        }
+
+        .pos-compact-panel--footer {
+            grid-template-columns: 1fr;
+            gap: 8px;
+            align-items: stretch;
+        }
+
+        .pos-compact-customer {
+            min-width: 0;
+        }
+
+        .pos-compact-customer__main {
+            grid-area: main;
+        }
+
+        .pos-compact-customer__details {
+            grid-area: details;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            align-content: start;
+        }
+
+        .pos-compact-customer__staff {
+            grid-area: staff;
+            align-content: start;
+        }
+
+        .pos-compact-summary {
+            grid-template-columns: minmax(0, 1fr) 220px;
+            gap: 8px;
+            align-content: start;
+            align-items: end;
+        }
+
+        .pos-compact-summary__totals {
+            gap: 6px;
+        }
+
+        .pos-compact-summary>.pos-compact-field {
+            min-width: 0;
+        }
+
+        .pos-compact-panel--table {
+            min-height: 320px;
+        }
+
+        .pos-compact-table-wrap {
+            padding: 4px 6px 0;
+        }
+
+        .pos-compact-table-footer-wrap {
+            padding: 0 6px 6px;
+        }
+
+        .pos-compact-customer-search__input {
+            height: 42px !important;
+        }
+
+        .pos-compact-customer-action,
+        .pos-compact-submit {
+            min-height: 36px;
+            padding-top: 7px;
+            padding-bottom: 7px;
+        }
+
+        .pos-compact-summary__line--grand {
+            min-height: 38px;
+            padding: 8px 10px;
+        }
+
+        .pos-compact-textarea {
+            min-height: 88px;
+        }
+    }
+
+    @media (max-width: 767px) {
+        .pos-compact-shell {
+            padding: 4px;
+            height: auto;
+            min-height: auto;
+        }
+
+        .pos-compact-shell__grid {
+            grid-template-rows: auto minmax(300px, 42vh) auto;
+            gap: 4px;
+            height: auto;
+        }
+
+        .pos-compact-panel {
+            border-radius: 10px;
+        }
+
         .pos-compact-panel--header,
         .pos-compact-panel--footer {
-            padding: 8px;
+            padding: 6px;
+        }
+
+        .pos-compact-panel--header {
+            grid-template-columns: 1fr;
+        }
+
+        .pos-compact-brand {
+            justify-items: center;
+        }
+
+        .pos-compact-brand__logo-wrap {
+            max-width: 180px;
+        }
+
+        .pos-compact-brand__title {
+            font-size: 14px;
+        }
+
+        .pos-compact-menu {
+            padding-bottom: 6px;
+        }
+
+        .pos-compact-searchbox__input {
+            min-height: 36px;
+            font-size: 13px;
+        }
+
+        .pos-compact-toolbar {
+            grid-template-columns: 1fr;
+        }
+
+        .pos-compact-toolbar>.pos-compact-field--search {
+            order: 2;
+        }
+
+        .pos-compact-toolbar>.pos-compact-meta-grid {
+            order: 1;
         }
 
         .pos-compact-meta-grid,
         .pos-compact-customer__grid,
         .pos-compact-summary {
             grid-template-columns: 1fr;
+        }
+
+        .pos-compact-meta-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .pos-compact-customer__details {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .pos-compact-customer__grid {
+            grid-template-areas:
+                "main"
+                "details"
+                "staff";
+        }
+
+        .pos-compact-panel--footer {
+            grid-template-columns: 1fr;
+            align-content: start;
+            min-height: fit-content;
         }
 
         .pos-compact-tabs {
             flex-direction: column;
             align-items: stretch;
+            gap: 6px;
+            padding: 6px 6px 0;
+        }
+
+        .pos-compact-tabs__actions {
+            display: flex;
+            justify-content: flex-end;
+        }
+
+        .pos-compact-customer-search__input {
+            height: 42px !important;
+        }
+
+        .pos-compact-summary__line--grand,
+        .pos-compact-submit,
+        .pos-compact-customer-action {
+            min-height: 40px;
+        }
+
+        .pos-compact-customer-action {
+            padding-top: 8px;
+            padding-bottom: 8px;
+        }
+    }
+
+    @media (max-width: 480px) {
+        .pos-compact-brand__logo-wrap {
+            max-width: 136px;
+        }
+
+        .pos-compact-menu__btn {
+            font-size: 9px;
+            padding: 4px 6px;
+        }
+
+        .pos-compact-menu__icon {
+            width: 12px;
+            height: 12px;
+            flex-basis: 12px;
+        }
+
+
+        .pos-compact-input,
+        .pos-compact-textarea {
+            min-height: 30px;
+            padding: 5px 7px;
+        }
+
+        .pos-compact-search-dropdown {
+            max-width: calc(100vw - 10px);
         }
     }
     </style>
@@ -1422,11 +1769,15 @@ if (
                                                     <td x-text="index + 1"></td>
                                                     <td x-text="product.sku || product.barcodeMain || '—'"></td>
                                                     <td class="text-left" x-text="product.name"></td>
-                                                    <td x-text="product.large_unit || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
+                                                    <td
+                                                        x-text="product.large_unit || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
                                                     </td>
                                                     <td :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
-                                                        x-text="formatNumber(product.large_unit_ratio && product.large_unit_ratio > 1 ? Math.floor((product.stock_qty || 0) / product.large_unit_ratio) : (product.stock_qty || 0))"></td>
-                                                    <td class="text-right" x-text="formatNumber(product.large_unit_price || product.price || 0)"></td>
+                                                        x-text="formatNumber(product.large_unit_ratio && product.large_unit_ratio > 1 ? Math.floor((product.stock_qty || 0) / product.large_unit_ratio) : (product.stock_qty || 0))">
+                                                    </td>
+                                                    <td class="text-right"
+                                                        x-text="formatNumber(product.large_unit_price || product.price || 0)">
+                                                    </td>
                                                 </tr>
                                             </template>
                                             <tr x-show="!isResolvingSearch && searchResults.length === 0">
@@ -1576,6 +1927,8 @@ if (
                                             <template x-if="isCompactQtyEditing(item)">
                                                 <input type="text" class="pos-compact-qty-input"
                                                     x-model="compactQtyDraft"
+                                                    x-on:keydown.arrow-up.prevent="stepCompactQtyDraft(1)"
+                                                    x-on:keydown.arrow-down.prevent="stepCompactQtyDraft(-1)"
                                                     x-on:keydown.enter.prevent="handleCompactQtyEditEnter(item, $event)"
                                                     x-on:keydown.escape.prevent="cancelCompactQtyEdit()"
                                                     x-on:blur="commitCompactQtyEdit(item)">
@@ -2096,7 +2449,8 @@ if (
                 </div>
 
                 <!-- Danh mục & sản phẩm khi không nhập keyword -->
-                <div x-show="!isLoadingProducts && keyword.length === 0" class="cate-pc relative flex gap-2.5 h-full min-h-96">
+                <div x-show="!isLoadingProducts && keyword.length === 0"
+                    class="cate-pc relative flex gap-2.5 h-full min-h-96">
                     <!-- Category list - Slide Navigation -->
                     <div class="w-64 2xl:w-72 bg-white rounded-xl p-2.5 cate-col border border-gray-200 flex-shrink-0 h-full shadow-sm flex flex-col"
                         x-show="showCategoryCol" x-transition:enter="transition ease-out duration-300"
@@ -2715,7 +3069,7 @@ if (
                                                                                     x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                                     <div class="mt-1 space-y-1">
                                                                                         <label
-                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer">
                                                                                             <input type="checkbox"
                                                                                                 :checked="isManualGiftEnabled(gift)"
                                                                                                 @change="toggleManualGift(gift)"
@@ -3926,7 +4280,7 @@ if (
                                                                                     x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                                     <div class="mt-1 space-y-1">
                                                                                         <label
-                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer">
                                                                                             <input type="checkbox"
                                                                                                 :checked="isManualGiftEnabled(gift)"
                                                                                                 @change="toggleManualGift(gift)"
@@ -4968,7 +5322,7 @@ if (
                                                                     x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                     <div class="mt-1 space-y-1">
                                                                         <label
-                                                                            class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                            class="inline-flex items-center gap-1.5 cursor-pointer">
                                                                             <input type="checkbox"
                                                                                 :checked="isManualGiftEnabled(gift)"
                                                                                 @change="toggleManualGift(gift)"
@@ -6692,7 +7046,7 @@ if (
                         <div class="bg-white shadow-lg border border-gray-400 relative overflow-hidden mx-auto"
                             style="max-width:860px;font-family:'Times New Roman',serif;">
                             <!-- Watermark -->
-                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none select-none"
+                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none"
                                 style="z-index:0;opacity:0.05;">
                                 <img src="<?php echo esc_url(content_url('plugins/tgs-viettel-invoice/logo-bg-tgs.png')); ?>"
                                     alt="" style="width:55%;max-width:380px;" onerror="this.style.display='none'">
@@ -9337,7 +9691,7 @@ if (
                 var visits = parseInt(localStorage.getItem(trainingKey) || '0', 10);
                 if (visits < 3) {
                     localStorage.setItem(trainingKey, String(visits + 1));
-                    setTimeout(function () {
+                    setTimeout(function() {
                         openModal(
                             'Đào tạo',
                             '<?php echo esc_url(home_url('pos-training')); ?>'
