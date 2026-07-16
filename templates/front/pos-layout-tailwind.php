@@ -514,8 +514,7 @@ if (
     }
 
     .pos-compact-field {
-        /* display: grid; */
-        gap: 4px;
+        margin-bottom: 3px
     }
 
     .pos-compact-field--search {
