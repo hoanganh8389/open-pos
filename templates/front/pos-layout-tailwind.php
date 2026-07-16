@@ -335,6 +335,8 @@ if (
         --pos-compact-border-mid: #9fb4cc;
         --pos-compact-border-soft: #afc2d8;
         --pos-compact-border-accent: #6f95bf;
+        --pos-compact-bg-accent: #2b5ba8;
+        --pos-compact-orange-accent: #f5a623;
         background: linear-gradient(180deg, #f6f8fb 0%, #eef3f8 100%);
         padding: 8px;
         min-height: 0;
@@ -435,13 +437,13 @@ if (
         align-items: center;
         gap: 6px;
         border: 1px solid var(--pos-compact-border-accent);
-        background: linear-gradient(180deg, #ffffff 0%, #e6f0ff 100%);
-        color: #000;
+        background: #2b5ba8;
+        color: #fff;
         border-radius: 6px;
         font-size: 10.5px;
         line-height: 1;
-        font-weight: 700;
-        padding: 6px 9px;
+        font-weight: 500;
+        padding: 8px;
         text-decoration: none;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(15, 23, 42, 0.08);
         transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
@@ -451,9 +453,9 @@ if (
 
     .pos-compact-menu__btn:hover,
     .pos-compact-menu__btn:focus-visible {
-        background: linear-gradient(180deg, #ffffff 0%, #d8e7ff 100%);
-        border-color: #5d82b1;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(43, 91, 168, 0.12);
+        background: linear-gradient(180deg, #3a72c7 0%, #2f66bb 100%);
+        border-color: #244e92;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px rgba(43, 91, 168, 0.18);
         transform: translateY(-1px);
         outline: none;
     }
@@ -464,9 +466,36 @@ if (
     }
 
     .pos-compact-menu__btn--muted {
+        color: #fff;
+        background: linear-gradient(180deg, #557db8 0%, #4169a1 100%);
+        border-color: #345786;
+    }
+
+    .pos-compact-menu__btn--danger {
+        color: #fff;
+        background: linear-gradient(180deg, #db4b4b 0%, #c23636 100%);
+        border-color: #9f2323;
+    }
+
+    .pos-compact-menu__btn--danger:hover,
+    .pos-compact-menu__btn--danger:focus-visible {
+        background: linear-gradient(180deg, #e35b5b 0%, #cf3f3f 100%);
+        border-color: #881c1c;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px rgba(194, 54, 54, 0.18);
+    }
+
+    .pos-compact-menu__btn--light {
         color: #111827;
-        background: linear-gradient(180deg, #ffffff 0%, #f2f5f9 100%);
+        background: linear-gradient(180deg, #ffffff 0%, #eef3f8 100%);
         border-color: var(--pos-compact-border-strong);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+
+    .pos-compact-menu__btn--light:hover,
+    .pos-compact-menu__btn--light:focus-visible {
+        background: linear-gradient(180deg, #ffffff 0%, #e6edf5 100%);
+        border-color: #7a93b1;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(122, 147, 177, 0.15);
     }
 
     .pos-compact-menu__icon {
@@ -520,7 +549,7 @@ if (
     }
 
     .pos-compact-input[readonly] {
-        background: #f7fafc;
+        background: #e9e9e9;
     }
 
     .pos-compact-searchbox {
@@ -640,13 +669,15 @@ if (
     }
 
     .pos-compact-searchbox__input {
-        min-height: 42px;
         padding-right: 44px;
-        font-size: 16px;
-        font-weight: 700;
-        background: linear-gradient(180deg, #ffffff 0%, #f3f8ff 100%);
-        border-color: var(--pos-compact-border-accent);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.85), 0 0 0 3px rgba(43, 91, 168, 0.08);
+        font-size: 14px;
+        font-weight: 500;
+        border-color: #000;
+        border-width: 2px;
+        color: #fff;
+        border-radius: 6px;
+        margin-top: -1px;
+        background: #fff;
     }
 
     .pos-compact-searchbox__icon {
@@ -654,8 +685,8 @@ if (
         top: 50%;
         right: 6px;
         transform: translateY(-50%);
-        width: 30px;
-        height: 30px;
+        width: 28px;
+        height: 26px;
         border-radius: 8px;
         border: 1px solid var(--pos-compact-border-mid);
         background: #ffffff;
@@ -971,6 +1002,11 @@ if (
         gap: 8px;
     }
 
+    .pos-compact-customer__actions--inline {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: stretch;
+    }
+
     .pos-compact-customer-action {
         min-height: 38px;
         justify-content: center;
@@ -1001,6 +1037,57 @@ if (
         background: linear-gradient(180deg, #eef6ff 0%, #cfe3ff 100%);
         border-color: #5f88bb;
         box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(95, 136, 187, 0.16);
+    }
+
+    .pos-compact-menu__btn:disabled,
+    .pos-compact-customer-action:disabled {
+        opacity: 0.55;
+        cursor: not-allowed;
+        transform: none !important;
+        box-shadow: none !important;
+    }
+
+    .pos-compact-staff-card {
+        display: grid;
+        grid-template-columns: 42px minmax(0, 1fr);
+        gap: 8px;
+        align-items: center;
+        padding: 8px 10px;
+        border: 1px solid #7ea0cd;
+        border-radius: 10px;
+        background: linear-gradient(135deg, #eef5ff 0%, #dce9fb 100%);
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+        margin: 20px 10px 0;
+    }
+
+    .pos-compact-staff-card__icon {
+        width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        background: linear-gradient(180deg, #2f66bb 0%, #2b5ba8 100%);
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        box-shadow: 0 6px 14px rgba(43, 91, 168, 0.18);
+    }
+
+    .pos-compact-staff-card__eyebrow {
+        font-size: 9px;
+        line-height: 1.1;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #345786;
+        margin-bottom: 3px;
+    }
+
+    .pos-compact-staff-card__name {
+        font-size: 15px;
+        line-height: 1.2;
+        font-weight: 700;
+        color: #0f172a;
+        word-break: break-word;
     }
 
     .pos-compact-customer-search {
@@ -1454,6 +1541,10 @@ if (
             align-items: end;
         }
 
+        .pos-compact-customer__actions--inline {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+
         .pos-compact-summary__totals {
             gap: 6px;
         }
@@ -1566,6 +1657,10 @@ if (
 
         .pos-compact-customer__details {
             grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .pos-compact-customer__actions--inline {
+            grid-template-columns: 1fr;
         }
 
         .pos-compact-customer__grid {
@@ -1848,7 +1943,8 @@ if (
                                 x-on:click="addNewTab()">+</button>
                         </div>
                         <div class="pos-compact-tabs__actions">
-                            <button type="button" class="pos-compact-menu__btn" x-on:click="clearCart()">Xóa
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--danger"
+                                x-on:click="clearCart()">Xóa
                                 giỏ</button>
                         </div>
                     </div>
@@ -1860,10 +1956,10 @@ if (
                                     <th data-column-key="stt">STT</th>
                                     <th data-column-key="sku">Mã hàng</th>
                                     <th data-column-key="name">Tên hàng</th>
-                                    <th data-column-key="unit">ĐVT</th>
-                                    <th data-column-key="stock">Tồn</th>
                                     <th data-column-key="qty">SL</th>
+                                    <th data-column-key="unit">ĐVT</th>
                                     <th data-column-key="price">Đơn giá</th>
+                                    <th data-column-key="stock">SL tồn</th>
                                     <th data-column-key="tax">Thuế(%)</th>
                                     <th data-column-key="discount_percent">CK(%)</th>
                                     <th data-column-key="discount_value">CK(VNĐ)</th>
@@ -1894,23 +1990,6 @@ if (
                                         <td data-cell-key="sku"
                                             x-text="item.sku || item.barcodeMain || item.productId || '—'"></td>
                                         <td data-cell-key="name" class="text-left" x-text="item.name"></td>
-                                        <td data-cell-key="unit" class="pos-compact-unit-cell">
-                                            <div class="pos-compact-unit-wrap">
-                                                <select class="pos-compact-editable-select"
-                                                    :disabled="!isCompactSaleUnitEditable(item)"
-                                                    :value="getSelectedSaleUnit(item)"
-                                                    x-on:change="changeSaleUnit(item, $event.target.value)">
-                                                    <template x-for="option in getCompactSaleUnitOptions(item)"
-                                                        :key="String(option.unit) + '_' + String(option.ratio)">
-                                                        <option :value="option.unit" x-text="option.unit"></option>
-                                                    </template>
-                                                </select>
-                                                <span x-show="isCompactSaleUnitEditable(item)"
-                                                    class="pos-compact-edit-cue" aria-hidden="true">▼</span>
-                                            </div>
-                                        </td>
-                                        <td data-cell-key="stock" x-text="formatNumber(getDisplayStockByUnit(item))">
-                                        </td>
                                         <td data-cell-key="qty" class="pos-compact-qty-cell">
                                             <template x-if="!isCompactQtyEditing(item)">
                                                 <div class="pos-compact-qty-control">
@@ -1927,14 +2006,31 @@ if (
                                             <template x-if="isCompactQtyEditing(item)">
                                                 <input type="text" class="pos-compact-qty-input"
                                                     x-model="compactQtyDraft"
-                                                    x-on:keydown.arrow-up.prevent="stepCompactQtyDraft(1)"
-                                                    x-on:keydown.arrow-down.prevent="stepCompactQtyDraft(-1)"
+                                                    x-on:keydown.arrow-up.prevent="navigateCompactQtyEdit(item, -1, $event)"
+                                                    x-on:keydown.arrow-down.prevent="navigateCompactQtyEdit(item, 1, $event)"
                                                     x-on:keydown.enter.prevent="handleCompactQtyEditEnter(item, $event)"
                                                     x-on:keydown.escape.prevent="cancelCompactQtyEdit()"
                                                     x-on:blur="commitCompactQtyEdit(item)">
                                             </template>
                                         </td>
+                                        <td data-cell-key="unit" class="pos-compact-unit-cell">
+                                            <div class="pos-compact-unit-wrap">
+                                                <select class="pos-compact-editable-select"
+                                                    :disabled="!isCompactSaleUnitEditable(item)"
+                                                    :value="getSelectedSaleUnit(item)"
+                                                    x-on:change="changeSaleUnit(item, $event.target.value)">
+                                                    <template x-for="option in getCompactSaleUnitOptions(item)"
+                                                        :key="String(option.unit) + '_' + String(option.ratio)">
+                                                        <option :value="option.unit" x-text="option.unit"></option>
+                                                    </template>
+                                                </select>
+                                                <span x-show="isCompactSaleUnitEditable(item)"
+                                                    class="pos-compact-edit-cue" aria-hidden="true">▼</span>
+                                            </div>
+                                        </td>
                                         <td data-cell-key="price" x-text="formatNumber(getDisplayPriceByUnit(item))">
+                                        </td>
+                                        <td data-cell-key="stock" x-text="formatNumber(getDisplayStockByUnit(item))">
                                         </td>
                                         <td data-cell-key="tax" x-text="item.tax || 0"></td>
                                         <td data-cell-key="discount_percent"
@@ -1972,13 +2068,13 @@ if (
                                         <span class="font-semibold">Mã hàng:</span>
                                         <span x-text="formatNumber(getCompactCartRowCount())"></span>
                                     </td>
-                                    <td data-footer-key="unit"></td>
-                                    <td data-footer-key="stock"></td>
                                     <td data-footer-key="qty">
                                         <span class="font-semibold"
                                             x-text="formatNumber(getCompactCartQtyTotal())"></span>
                                     </td>
+                                    <td data-footer-key="unit"></td>
                                     <td data-footer-key="price"></td>
+                                    <td data-footer-key="stock"></td>
                                     <td data-footer-key="tax"></td>
                                     <td data-footer-key="discount_percent"></td>
                                     <td data-footer-key="discount_value"></td>
@@ -2065,11 +2161,18 @@ if (
                                     </div>
                                 </div>
 
-                                <div class="pos-compact-customer__actions">
+                                <div class="pos-compact-customer__actions pos-compact-customer__actions--inline">
                                     <button type="button"
                                         class="pos-compact-menu__btn pos-compact-customer-action w-full"
-                                        x-on:click="openTodayCustomersModal()" style="margin-top: 4px">Khách mua hôm
+                                        x-on:click="openTodayCustomersModal()">Khách mua hôm
                                         nay</button>
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
+                                        :class="!hasIdentifiedCustomer() ? 'opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200' : ''"
+                                        x-on:click="hasIdentifiedCustomer() ? openOrderHistory() : promptSelectCustomerSearch()"
+                                        x-text="hasIdentifiedCustomer() ? 'Lịch sử khách mua' : 'Chọn khách để xem'"></button>
+                                    <button type="button"
+                                        class="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
+                                        title="Mục đổi trả sẽ làm sau" disabled>Hàng bán trả lại</button>
                                 </div>
                             </div>
 
@@ -2097,18 +2200,20 @@ if (
                             </div>
 
                             <div class="pos-compact-customer__staff">
-                                <div class="pos-compact-field">
-                                    <label class="pos-compact-field__label">Tên NV</label>
-                                    <input type="text" class="pos-compact-input" :value="cashierName" readonly>
-                                </div>
-                                <div class="pos-compact-customer__actions">
-                                    <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
-                                        :class="!hasIdentifiedCustomer() ? 'opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200' : ''"
-                                        x-on:click="hasIdentifiedCustomer() ? openOrderHistory() : promptSelectCustomerSearch()"
-                                        x-text="hasIdentifiedCustomer() ? 'Lịch sử khách mua' : 'Chọn khách để xem'"></button>
-                                    <button type="button"
-                                        class="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
-                                        title="Mục đổi trả sẽ làm sau">Hàng bán trả lại</button>
+                                <div class="pos-compact-staff-card">
+                                    <div class="pos-compact-staff-card__icon" aria-hidden="true">
+                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M15 19l-7-7 7-7" opacity="0" />
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
+                                        </svg>
+                                    </div>
+                                    <div>
+                                        <div class="pos-compact-staff-card__eyebrow">Nhân viên phụ trách</div>
+                                        <div class="pos-compact-staff-card__name" x-text="cashierName"></div>
+                                    </div>
                                 </div>
                             </div>
                         </div>
@@ -2134,7 +2239,7 @@ if (
                                 <span>Thành tiền</span>
                                 <strong x-text="formatNumber(getTotalWithTax())"></strong>
                             </div>
-                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--muted"
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
                                 :class="shouldFlashCompactPromotionButton() ? 'pos-compact-promo-trigger is-alert' : ''"
                                 x-on:click="openCompactPromotionModal()">
                                 <span>Khuyến mãi</span>
@@ -2200,8 +2305,6 @@ if (
                         <div class="text-sm font-semibold text-slate-800">Chọn quà tặng / giá khuyến mãi trước khi thanh
                             toán</div>
                     </div>
-                    <button type="button" class="pos-compact-menu__btn"
-                        x-on:click="closeCompactPromotionModal()">Đóng</button>
                 </div>
                 <div class="pos-compact-search-modal__body">
                     <div class="p-3 space-y-3">
@@ -2266,12 +2369,10 @@ if (
                     </div>
                 </div>
                 <div class="pos-compact-search-modal__footer">
-                    <span>Áp dụng khuyến mãi xong, bấm Thanh toán lần nữa để hoàn tất.</span>
+                    <span></span>
                     <div class="flex gap-2">
                         <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--muted"
                             x-on:click="closeCompactPromotionModal()">Đóng</button>
-                        <button type="button" class="pos-compact-menu__btn"
-                            x-on:click="applyCompactPromotionSelections()">Áp dụng</button>
                     </div>
                 </div>
             </div>

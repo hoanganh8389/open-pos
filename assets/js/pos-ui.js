@@ -821,18 +821,42 @@ window.posUiMethods = {
     if (event) {
       event.preventDefault();
     }
-    this.commitCompactQtyEdit(item);
+    this.navigateCompactQtyEdit(item, 1);
   },
 
-  stepCompactQtyDraft(step = 0) {
-    const delta = parseInt(step, 10) || 0;
-    if (!delta) {
+  async navigateCompactQtyEdit(item, direction = 0, event = null) {
+    if (event) {
+      event.preventDefault();
+    }
+
+    const delta = parseInt(direction, 10) || 0;
+    if (!delta || !item) {
       return;
     }
 
-    const currentValue = parseInt(this.compactQtyDraft, 10);
-    const normalizedValue = Number.isFinite(currentValue) ? currentValue : 1;
-    this.compactQtyDraft = Math.max(1, normalizedValue + delta);
+    const rows = Array.isArray(this.getCompactCartRows?.()) ? this.getCompactCartRows() : [];
+    const currentKey = this.getCompactCartEditKey(item);
+    const currentIndex = rows.findIndex(
+      (row) => this.getCompactCartEditKey(row) === currentKey,
+    );
+
+    await this.commitCompactQtyEdit(item);
+
+    if (currentIndex === -1) {
+      return;
+    }
+
+    const nextIndex = currentIndex + delta;
+    if (nextIndex < 0 || nextIndex >= rows.length) {
+      return;
+    }
+
+    const nextItem = rows[nextIndex];
+    if (!nextItem) {
+      return;
+    }
+
+    this.startCompactQtyEdit(nextItem);
   },
 
   initCompactExcelColumns() {
