@@ -824,6 +824,17 @@ window.posUiMethods = {
     this.commitCompactQtyEdit(item);
   },
 
+  stepCompactQtyDraft(step = 0) {
+    const delta = parseInt(step, 10) || 0;
+    if (!delta) {
+      return;
+    }
+
+    const currentValue = parseInt(this.compactQtyDraft, 10);
+    const normalizedValue = Number.isFinite(currentValue) ? currentValue : 1;
+    this.compactQtyDraft = Math.max(1, normalizedValue + delta);
+  },
+
   initCompactExcelColumns() {
     if (this._compactExcelInitialized) return;
     this._compactExcelInitialized = true;
