@@ -370,9 +370,9 @@ class TGS_POS_Site_Permission
         $per_page = isset($_POST['per_page']) ? min(200, max(1, intval($_POST['per_page']))) : 50;
         $site_id  = isset($_POST['site_id']) ? intval($_POST['site_id']) : get_current_blog_id();
 
-        // Lấy users thuộc site này
+        // Lấy TẤT CẢ users trong network (không phân biệt site)
         $args = [
-            'blog_id'     => $site_id,
+            'blog_id'     => 0,  // 0 = tất cả users trong network
             'number'      => $per_page,
             'paged'       => $page,
             'orderby'     => 'display_name',
