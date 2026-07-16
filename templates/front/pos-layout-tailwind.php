@@ -227,22 +227,13 @@ if (
         height: 98vh;
     }
 
-    /* Prevent text selection on mobile */
-    .sidebar-panel,
-    .top-bar,
+    .sidebar-panel button,
+    .sidebar-panel [role="button"],
     .cart-panel button,
     .payment-method,
-    .payment-method-woo {
-        -webkit-user-select: none;
-        -moz-user-select: none;
-        -ms-user-select: none;
-        user-select: none;
+    .payment-method-woo,
+    .cart-drag-handle {
         -webkit-tap-highlight-color: transparent;
-    }
-
-    /* Prevent double-tap zoom */
-    * {
-        touch-action: manipulation;
     }
 
     /* Allow scrolling for specific areas */
@@ -809,7 +800,6 @@ if (
         width: 6px;
         height: 100%;
         cursor: col-resize;
-        user-select: none;
     }
 
     .pos-compact-row-remove {
@@ -2715,7 +2705,7 @@ if (
                                                                                     x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                                     <div class="mt-1 space-y-1">
                                                                                         <label
-                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer">
                                                                                             <input type="checkbox"
                                                                                                 :checked="isManualGiftEnabled(gift)"
                                                                                                 @change="toggleManualGift(gift)"
@@ -3926,7 +3916,7 @@ if (
                                                                                     x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                                     <div class="mt-1 space-y-1">
                                                                                         <label
-                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                                            class="inline-flex items-center gap-1.5 cursor-pointer">
                                                                                             <input type="checkbox"
                                                                                                 :checked="isManualGiftEnabled(gift)"
                                                                                                 @change="toggleManualGift(gift)"
@@ -4968,7 +4958,7 @@ if (
                                                                     x-if="!checkIfGiftHasTracking(gift) && !gift.hasChildrenHsd">
                                                                     <div class="mt-1 space-y-1">
                                                                         <label
-                                                                            class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                                                                            class="inline-flex items-center gap-1.5 cursor-pointer">
                                                                             <input type="checkbox"
                                                                                 :checked="isManualGiftEnabled(gift)"
                                                                                 @change="toggleManualGift(gift)"
@@ -6692,7 +6682,7 @@ if (
                         <div class="bg-white shadow-lg border border-gray-400 relative overflow-hidden mx-auto"
                             style="max-width:860px;font-family:'Times New Roman',serif;">
                             <!-- Watermark -->
-                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none select-none"
+                            <div class="absolute inset-0 flex items-center justify-center pointer-events-none"
                                 style="z-index:0;opacity:0.05;">
                                 <img src="<?php echo esc_url(content_url('plugins/tgs-viettel-invoice/logo-bg-tgs.png')); ?>"
                                     alt="" style="width:55%;max-width:380px;" onerror="this.style.display='none'">

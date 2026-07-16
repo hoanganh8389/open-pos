@@ -660,6 +660,9 @@ function initPosApp() {
       if (typeof this.initKeyboardShortcuts === "function") {
         this.initKeyboardShortcuts();
       }
+      if (typeof this.initClipboardSupport === "function") {
+        this.initClipboardSupport();
+      }
       if (typeof this.initGlobalScannerListener === "function") {
         this.initGlobalScannerListener();
       }

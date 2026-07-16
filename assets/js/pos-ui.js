@@ -2,6 +2,87 @@
  * POS UI Module - Mobile UI, toast, responsive, formatting, theme, confirm modal
  */
 window.posUiMethods = {
+  initClipboardSupport() {
+    if (this._clipboardSupportInitialized) return;
+    this._clipboardSupportInitialized = true;
+
+    const getSelectedTextInPos = () => {
+      const selection = window.getSelection ? window.getSelection() : null;
+      if (!selection || selection.rangeCount === 0 || selection.isCollapsed) {
+        return "";
+      }
+
+      const text = String(selection).trim();
+      if (!text) {
+        return "";
+      }
+
+      const anchorNode = selection.anchorNode;
+      const focusNode = selection.focusNode;
+      const anchorElement =
+        anchorNode instanceof Element ? anchorNode : anchorNode?.parentElement;
+      const focusElement =
+        focusNode instanceof Element ? focusNode : focusNode?.parentElement;
+      const posRoot = document.getElementById("pos-tailwind-app");
+
+      if (!posRoot) {
+        return "";
+      }
+
+      if (
+        anchorElement &&
+        focusElement &&
+        posRoot.contains(anchorElement) &&
+        posRoot.contains(focusElement)
+      ) {
+        return text;
+      }
+
+      return "";
+    };
+
+    document.addEventListener(
+      "copy",
+      (event) => {
+        const selectedText = getSelectedTextInPos();
+        if (!selectedText) {
+          return;
+        }
+
+        event.preventDefault();
+        if (event.clipboardData) {
+          event.clipboardData.setData("text/plain", selectedText);
+        }
+      },
+      true,
+    );
+
+    document.addEventListener(
+      "keydown",
+      (event) => {
+        if (!(event.ctrlKey || event.metaKey)) {
+          return;
+        }
+
+        if (String(event.key || "").toLowerCase() !== "c") {
+          return;
+        }
+
+        const selectedText = getSelectedTextInPos();
+        if (!selectedText) {
+          return;
+        }
+
+        event.preventDefault();
+
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(selectedText).catch(() => {});
+        }
+      },
+      true,
+    );
+  },
+
   goToCheckoutStep2() {
     const tab = this.getCurrentTab();
     if (tab.cart.length === 0) return;
@@ -86,7 +167,29 @@ window.posUiMethods = {
 
   preventMobileRefresh() {
     let lastTouchY = 0;
+    const isSelectableTarget = (target) => {
+      if (!(target instanceof Element)) {
+        return false;
+      }
+
+      return Boolean(
+        target.closest(
+          "input, textarea, select, option, [contenteditable='true'], [contenteditable=''], .selectable-text, .receipt-content, .product-card, .cart-content-section, .cart-content-section-inner, .top-bar, .products-area, .overflow-y-auto",
+        ),
+      );
+    };
+
+    const hasActiveSelection = () => {
+      const selection = window.getSelection ? window.getSelection() : null;
+      return Boolean(selection && String(selection).length > 0);
+    };
+
     const preventPullToRefresh = (e) => {
+      if (isSelectableTarget(e.target) || hasActiveSelection()) {
+        lastTouchY = e.touches[0].clientY;
+        return;
+      }
+
       const scrollTop =
         document.documentElement.scrollTop || document.body.scrollTop;
       if (scrollTop === 0 && lastTouchY < e.touches[0].clientY) {
@@ -122,6 +225,10 @@ window.posUiMethods = {
     document.addEventListener(
       "touchmove",
       (e) => {
+        if (isSelectableTarget(e.target) || hasActiveSelection()) {
+          return;
+        }
+
         const touchMoveX = e.touches[0].clientX;
         const touchMoveY = e.touches[0].clientY;
         const diffX = touchMoveX - touchStartX;
