@@ -502,7 +502,10 @@ window.posCategoryMethods = {
    * Chọn sản phẩm từ kết quả tìm kiếm
    */
   async selectProductFromSearch(product, options = {}) {
-    const shouldRefocusProductSearchAfterAdd = options?.source === "search";
+    const shouldKeepProductSearchOpen = options?.keepSearchOpen === true;
+    const shouldAutoAddFromSearch = options?.source === "search";
+    const shouldRefocusProductSearchAfterAdd =
+      shouldAutoAddFromSearch && !shouldKeepProductSearchOpen;
 
     if (product.stock_qty <= 0) {
       this.showToast("warning", "Sản phẩm đã hết hàng");
@@ -521,15 +524,17 @@ window.posCategoryMethods = {
         await this.prepareHsdChildSelection({
           ...product,
           _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+          _keepProductSearchOpen: shouldKeepProductSearchOpen,
         });
         return;
       }
 
-      if (shouldRefocusProductSearchAfterAdd) {
+      if (shouldAutoAddFromSearch) {
         await this.addProductWithNearestLot({
           ...product,
           isTracking: false,
-          _refocusProductSearchAfterAdd: true,
+          _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+          _keepProductSearchOpen: shouldKeepProductSearchOpen,
         });
         return;
       }
@@ -544,6 +549,7 @@ window.posCategoryMethods = {
           ...product,
           isTracking: false,
           _refocusProductSearchAfterAdd: false,
+          _keepProductSearchOpen: shouldKeepProductSearchOpen,
         };
         this.quantityToAdd = 1;
         this.showQuantityModal = true;
@@ -558,6 +564,7 @@ window.posCategoryMethods = {
         ...product,
         isTracking: true,
         _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
+        _keepProductSearchOpen: shouldKeepProductSearchOpen,
       });
     }
   },
@@ -577,6 +584,7 @@ window.posCategoryMethods = {
 
     const shouldRefocusProductSearchAfterAdd =
       !!product?._refocusProductSearchAfterAdd;
+    const shouldKeepProductSearchOpen = !!product?._keepProductSearchOpen;
 
     if (typeof this.enrichProductWithSaleUnits === "function") {
       await this.enrichProductWithSaleUnits(product);
@@ -610,6 +618,14 @@ window.posCategoryMethods = {
       return;
     }
 
+    if (
+      shouldKeepProductSearchOpen &&
+      typeof this.keepCompactSearchOpenAfterAdd === "function"
+    ) {
+      this.keepCompactSearchOpenAfterAdd();
+      return;
+    }
+
     this.keyword = "";
     this.searchResults = [];
   },
@@ -634,6 +650,7 @@ window.posCategoryMethods = {
     const product = this.selectedProductForQty;
     const shouldRefocusProductSearchAfterAdd =
       !!product._refocusProductSearchAfterAdd;
+    const shouldKeepProductSearchOpen = !!product._keepProductSearchOpen;
     const quantity = parseInt(this.quantityToAdd) || 1;
     const tgs_product_id = product.tgs_product_id || product.id;
 
@@ -642,8 +659,11 @@ window.posCategoryMethods = {
     }
 
     this.showQuantityModal = false;
-    this.keyword = "";
-    this.searchResults = [];
+
+    if (!shouldKeepProductSearchOpen) {
+      this.keyword = "";
+      this.searchResults = [];
+    }
 
     product.tgsProductId = tgs_product_id;
     product.id = tgs_product_id;
@@ -680,6 +700,14 @@ window.posCategoryMethods = {
       typeof this.handleSuccessfulProductAdd === "function"
     ) {
       this.handleSuccessfulProductAdd();
+      return;
+    }
+
+    if (
+      shouldKeepProductSearchOpen &&
+      typeof this.keepCompactSearchOpenAfterAdd === "function"
+    ) {
+      this.keepCompactSearchOpenAfterAdd();
     }
   },
 };

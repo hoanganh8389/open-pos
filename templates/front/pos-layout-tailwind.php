@@ -674,7 +674,6 @@ if (
         font-weight: 500;
         border-color: #000;
         border-width: 2px;
-        color: #fff;
         border-radius: 6px;
         margin-top: -1px;
         background: #fff;
@@ -1860,7 +1859,7 @@ if (
                                                 <tr class="pos-search-modal-row" :data-search-index="index"
                                                     :class="highlightedSearchIndex === index ? 'is-active' : ''"
                                                     x-on:mouseenter="highlightedSearchIndex = index"
-                                                    x-on:click="selectProductFromSearch(product, { source: 'search' }); closeCompactSearchModal();">
+                                                    x-on:click="selectProductFromSearch(product, { source: 'search', keepSearchOpen: true })">
                                                     <td x-text="index + 1"></td>
                                                     <td x-text="product.sku || product.barcodeMain || '—'"></td>
                                                     <td class="text-left" x-text="product.name"></td>

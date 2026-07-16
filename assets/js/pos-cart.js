@@ -889,6 +889,7 @@ window.posCartMethods = {
       id: parentId,
       tgs_product_id: parentId,
       _refocusProductSearchAfterAdd: !!product._refocusProductSearchAfterAdd,
+      _keepProductSearchOpen: !!product._keepProductSearchOpen,
     };
     this.hsdChildren = [];
     this.hsdChildQuantities = {};
@@ -990,6 +991,7 @@ window.posCartMethods = {
     }
 
     const shouldRefocus = !!this.selectedHsdParent?._refocusProductSearchAfterAdd;
+    const shouldKeepProductSearchOpen = !!this.selectedHsdParent?._keepProductSearchOpen;
     const flashProductId = this.selectedHsdParent?.id;
 
     this.hsdChildren.forEach((child) => {
@@ -1030,8 +1032,11 @@ window.posCartMethods = {
     this.selectedHsdParent = null;
     this.hsdChildren = [];
     this.hsdChildQuantities = {};
-    this.keyword = "";
-    this.searchResults = [];
+
+    if (!shouldKeepProductSearchOpen) {
+      this.keyword = "";
+      this.searchResults = [];
+    }
 
     if (flashProductId && typeof this.showCartFlash === "function") {
       this.showCartFlash(flashProductId);
@@ -1041,6 +1046,14 @@ window.posCartMethods = {
 
     if (shouldRefocus && typeof this.handleSuccessfulProductAdd === "function") {
       this.handleSuccessfulProductAdd();
+      return;
+    }
+
+    if (
+      shouldKeepProductSearchOpen &&
+      typeof this.keepCompactSearchOpenAfterAdd === "function"
+    ) {
+      this.keepCompactSearchOpenAfterAdd();
     }
   },
 
@@ -1061,6 +1074,8 @@ window.posCartMethods = {
       is_tracking: true,
       stockQty: product?.stock_qty ?? product?.stockQty ?? 0,
       stock_qty: product?.stock_qty ?? product?.stockQty ?? 0,
+      _refocusProductSearchAfterAdd: !!product?._refocusProductSearchAfterAdd,
+      _keepProductSearchOpen: !!product?._keepProductSearchOpen,
     };
     this.selectedLots = [];
     this.selectedLotDetailsByBarcode = {};
@@ -1251,6 +1266,9 @@ window.posCartMethods = {
     const shouldRefocusProductSearchAfterAdd = !!this.selectedProductForLot
       ? !!this.selectedProductForLot._refocusProductSearchAfterAdd
       : false;
+    const shouldKeepProductSearchOpen = !!this.selectedProductForLot
+      ? !!this.selectedProductForLot._keepProductSearchOpen
+      : false;
     const flashProductId = this.selectedProductForLot?.id || this.selectedProductForLot?.tgs_product_id || null;
     const wasPromotionDetailsOpen = this.showPromotionDetails === true;
 
@@ -1266,8 +1284,11 @@ window.posCartMethods = {
     this.selectedLots = [];
     this.selectedLotDetailsByBarcode = {};
     this.availableLots = [];
-    this.keyword = "";
-    this.searchResults = [];
+
+    if (!shouldKeepProductSearchOpen) {
+      this.keyword = "";
+      this.searchResults = [];
+    }
 
     if (wasPromotionDetailsOpen && this.promotionPickerOpen) {
       this.togglePromotionDetails(true);
@@ -1282,6 +1303,14 @@ window.posCartMethods = {
       typeof this.handleSuccessfulProductAdd === "function"
     ) {
       this.handleSuccessfulProductAdd();
+      return;
+    }
+
+    if (
+      shouldKeepProductSearchOpen &&
+      typeof this.keepCompactSearchOpenAfterAdd === "function"
+    ) {
+      this.keepCompactSearchOpenAfterAdd();
     }
   },
 

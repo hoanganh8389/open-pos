@@ -112,6 +112,23 @@ window.posBarcodeMethods = {
     }, 180);
   },
 
+  keepCompactSearchOpenAfterAdd() {
+    const currentQuery = String(this.keyword || "").trim();
+    if (currentQuery.length < 2) {
+      return;
+    }
+
+    this.showCompactSearchModal = true;
+    clearTimeout(this._refocusProductSearchTimer);
+    this._refocusProductSearchTimer = setTimeout(() => {
+      if (typeof this.focusProductSearch === "function") {
+        this.focusProductSearch();
+      } else if (typeof this._focusProductSearch === "function") {
+        this._focusProductSearch();
+      }
+    }, 80);
+  },
+
   /**
    * Initialize barcode scanner modal
    */
@@ -583,10 +600,11 @@ window.posBarcodeMethods = {
       if (!product) return;
 
       Promise.resolve(
-        this.selectProductFromSearch(product, { source: "search" }),
-      ).finally(() => {
-        this.closeCompactSearchModal();
-      });
+        this.selectProductFromSearch(product, {
+          source: "search",
+          keepSearchOpen: true,
+        }),
+      );
     }
   },
 
