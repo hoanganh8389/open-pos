@@ -2091,8 +2091,8 @@ class TGS_POS_Ajax_Order
         }
 
         $summary['total_revenue'] = max(0, $summary['total_revenue'] - $summary['return_amount']);
-        $summary['cash_revenue'] = max(0, $summary['cash_revenue']);
-        $summary['transfer_revenue'] = max(0, $summary['transfer_revenue']);
+        $summary['cash_revenue'] = max(0, $summary['cash_revenue'] - floatval($return_summary['cash_amount'] ?? 0));
+        $summary['transfer_revenue'] = max(0, $summary['transfer_revenue'] - floatval($return_summary['transfer_amount'] ?? 0));
 
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
         foreach ($hourly_breakdown as $bucket) {
@@ -2325,6 +2325,8 @@ class TGS_POS_Ajax_Order
             return [
                 'return_orders' => 0,
                 'return_amount' => 0,
+                'cash_amount' => 0,
+                'transfer_amount' => 0,
             ];
         }
 
@@ -2341,10 +2343,61 @@ class TGS_POS_Ajax_Order
             $end
         ), ARRAY_A);
 
-        return [
+        $summary = [
             'return_orders' => intval($row['return_orders'] ?? 0),
             'return_amount' => floatval($row['return_amount'] ?? 0),
+            'cash_amount' => 0,
+            'transfer_amount' => 0,
         ];
+
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        if ($wpdb->get_var("SHOW TABLES LIKE '$meta_table'") !== $meta_table) {
+            return $summary;
+        }
+
+        $payment_type = defined('TGS_LEDGER_TYPE_PAYMENT') ? TGS_LEDGER_TYPE_PAYMENT : 8;
+        $payment_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT p.local_ledger_total_amount, m.local_ledger_meta_value
+             FROM $ledger_table p
+             INNER JOIN $ledger_table r
+                ON r.local_ledger_id = p.local_ledger_parent_id
+             LEFT JOIN $meta_table m
+                ON m.local_ledger_meta_id = p.local_ledger_meta_id
+             WHERE p.local_ledger_type = %d
+               AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+               AND r.local_ledger_type = %d
+               AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+               AND r.created_at >= %s
+               AND r.created_at < %s",
+            $payment_type,
+            $return_type,
+            $start,
+            $end
+        ), ARRAY_A);
+
+        foreach ($payment_rows as $payment_row) {
+            $amount = floatval($payment_row['local_ledger_total_amount'] ?? 0);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $meta = [];
+            if (!empty($payment_row['local_ledger_meta_value'])) {
+                $decoded = json_decode((string) $payment_row['local_ledger_meta_value'], true);
+                if (is_array($decoded)) {
+                    $meta = $decoded;
+                }
+            }
+
+            $method = self::normalize_list_order_payment_method($meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash');
+            if ($method === 'transfer') {
+                $summary['transfer_amount'] += $amount;
+            } elseif ($method === 'cash') {
+                $summary['cash_amount'] += $amount;
+            }
+        }
+
+        return $summary;
     }
 
     private static function resolve_global_product_for_ledger_item(array $row)
