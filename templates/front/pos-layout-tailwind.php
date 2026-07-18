@@ -2327,7 +2327,8 @@ if (
                                         <th>Mã hàng</th>
                                         <th>Tên hàng</th>
                                         <th>ĐVT</th>
-                                        <th>Số lượng</th>
+                                        <th>SL tặng</th>
+                                        <th>SL tồn</th>
                                         <th>Giá bán lẻ</th>
                                         <th>Giá KM</th>
                                         <th>Đã chọn</th>
@@ -2347,13 +2348,15 @@ if (
                                             <td class="text-left" x-text="row.productName"></td>
                                             <td class="text-left" x-text="row.unitName"></td>
                                             <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                            <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
+                                                x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''"></td>
                                             <td x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
                                             <td x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
                                             <td x-text="formatNumber(row.selectedQty || 0)"></td>
                                         </tr>
                                     </template>
                                     <tr x-show="promotionSelectionRows.length === 0">
-                                        <td colspan="8" class="pos-compact-table__empty">Không có lựa chọn khuyến mãi
+                                        <td colspan="9" class="pos-compact-table__empty">Không có lựa chọn khuyến mãi
                                             cần xác nhận.</td>
                                     </tr>
                                 </tbody>
@@ -2854,7 +2857,9 @@ if (
                                                 <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng
                                                 </th>
                                                 <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
-                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">SL tặng
+                                                </th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">SL tồn
                                                 </th>
                                                 <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán
                                                     lẻ</th>
@@ -2883,6 +2888,10 @@ if (
                                                         x-text="row.unitName"></td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
                                                         x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''">
+                                                    </td>
+                                                    <td class="px-2 py-1 text-right"
+                                                        :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : 'text-slate-700'"
+                                                        x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
                                                     </td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
                                                         x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''">
@@ -4054,7 +4063,8 @@ if (
                                                 <th class="border-b border-slate-200 px-2 py-1 text-left">Mã hàng</th>
                                                 <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng</th>
                                                 <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
-                                                <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">SL tặng</th>
+                                                <th class="border-b border-slate-200 px-2 py-1 text-right">SL tồn</th>
                                                 <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán lẻ
                                                 </th>
                                                 <th class="border-b border-slate-200 px-2 py-1 text-right">Giá khuyến
@@ -4081,6 +4091,9 @@ if (
                                                         x-text="row.unitName"></td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
                                                         x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                                    <td class="px-2 py-1 text-right"
+                                                        :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : 'text-slate-700'"
+                                                        x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''"></td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
                                                         x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''">
                                                     </td>
@@ -5128,7 +5141,8 @@ if (
                                         <th class="border-b border-slate-200 px-2 py-1 text-left">Mã hàng</th>
                                         <th class="border-b border-slate-200 px-2 py-1 text-left">Tên hàng</th>
                                         <th class="border-b border-slate-200 px-2 py-1 text-left">ĐVT</th>
-                                        <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-right">SL tặng</th>
+                                        <th class="border-b border-slate-200 px-2 py-1 text-right">SL tồn</th>
                                         <th class="border-b border-slate-200 px-2 py-1 text-right">Giá bán lẻ</th>
                                         <th class="border-b border-slate-200 px-2 py-1 text-right">Giá khuyến mãi</th>
                                         <th class="border-b border-slate-200 px-2 py-1 text-right">Số lượng được chọn
@@ -5153,6 +5167,9 @@ if (
                                                 x-text="row.unitName"></td>
                                             <td class="px-2 py-1 text-right text-slate-700"
                                                 x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                            <td class="px-2 py-1 text-right"
+                                                :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : 'text-slate-700'"
+                                                x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''"></td>
                                             <td class="px-2 py-1 text-right text-slate-700"
                                                 x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
                                             <td class="px-2 py-1 text-right text-cyan-700"

@@ -154,6 +154,96 @@ window.posPromotionMethods = {
     ].join("|");
   },
 
+  _getPromotionSelectionRowUnitRatio(row) {
+    const ratio = Number(row?.unitRatio || 1);
+    return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  },
+
+  getPromotionSelectionRowDisplayStock(row) {
+    const cachedDisplayStock = Number(row?.displayStock);
+    if (Number.isFinite(cachedDisplayStock)) {
+      return Math.max(0, cachedDisplayStock);
+    }
+
+    const stockQty = Number(row?.stockQty);
+    if (!Number.isFinite(stockQty)) {
+      return 0;
+    }
+
+    return Math.max(
+      0,
+      Math.floor(stockQty / this._getPromotionSelectionRowUnitRatio(row)),
+    );
+  },
+
+  sortPromotionSelectionRows(rows = []) {
+    const indexedRows = (Array.isArray(rows) ? rows : []).map((row, index) => {
+      const displayStock = this.getPromotionSelectionRowDisplayStock(row);
+      const promoOrder = Number(row?.promoOrder ?? index) || 0;
+      const promoType = String(row?.promoType || "");
+      const rowType = String(row?.rowType || "");
+      const isDiscount =
+        rowType === "discount" ||
+        promoType === "fixed_price" ||
+        promoType === "percent_discount" ||
+        promoType === "batch_price";
+      const isGift = rowType === "gift";
+      let bucket = 3;
+
+      if (isDiscount) {
+        bucket = 0;
+      } else if (isGift && displayStock > 0) {
+        bucket = 1;
+      } else if (isGift) {
+        bucket = 2;
+      }
+
+      return {
+        row,
+        index,
+        displayStock,
+        promoOrder,
+        bucket,
+        promoId: String(row?.promoId || ""),
+        groupIndex: Number(row?.groupIndex || 0),
+        optionIndex:
+          row?.optionIndex === null || row?.optionIndex === undefined
+            ? Number.MAX_SAFE_INTEGER
+            : Number(row.optionIndex),
+      };
+    });
+
+    indexedRows.sort((leftEntry, rightEntry) => {
+      if (leftEntry.bucket !== rightEntry.bucket) {
+        return leftEntry.bucket - rightEntry.bucket;
+      }
+
+      if (leftEntry.bucket !== 0 && leftEntry.displayStock !== rightEntry.displayStock) {
+        return rightEntry.displayStock - leftEntry.displayStock;
+      }
+
+      if (leftEntry.promoOrder !== rightEntry.promoOrder) {
+        return leftEntry.promoOrder - rightEntry.promoOrder;
+      }
+
+      if (leftEntry.promoId !== rightEntry.promoId) {
+        return leftEntry.promoId.localeCompare(rightEntry.promoId, "vi");
+      }
+
+      if (leftEntry.groupIndex !== rightEntry.groupIndex) {
+        return leftEntry.groupIndex - rightEntry.groupIndex;
+      }
+
+      if (leftEntry.optionIndex !== rightEntry.optionIndex) {
+        return leftEntry.optionIndex - rightEntry.optionIndex;
+      }
+
+      return leftEntry.index - rightEntry.index;
+    });
+
+    return indexedRows.map(({ row }) => row);
+  },
+
   _getDisplayProductUnitName(productId, sku = "") {
     const normalizedSku = String(sku || "").trim();
     const matchesProduct = (item) => {
@@ -508,6 +598,8 @@ window.posPromotionMethods = {
     const pushRow = (row) => {
       const normalizedRow = {
         promoId: row.promoId,
+        promoOrder: Number(row.promoOrder ?? rows.length) || 0,
+        promoType: row.promoType || "",
         promoCode: row.promoCode || "",
         promoName: row.promoName || "",
         allowStack: !!row.allowStack,
@@ -521,6 +613,7 @@ window.posPromotionMethods = {
         sku: row.sku || "",
         productName: row.productName || "",
         unitName: row.unitName || "",
+        unitRatio: Number(row.unitRatio || 1) || 1,
         giftQty: parseFloat(row.giftQty || 0) || 0,
         retailPrice: parseFloat(row.retailPrice || 0) || 0,
         promoPrice: row.promoPrice === "" || row.promoPrice === null || row.promoPrice === undefined
@@ -528,11 +621,20 @@ window.posPromotionMethods = {
           : (parseFloat(row.promoPrice) || 0),
         selectedQty: parseFloat(row.selectedQty || 0) || 0,
       };
+      normalizedRow.displayStock = Number.isFinite(normalizedRow.stockQty)
+        ? Math.max(
+          0,
+          Math.floor(
+            normalizedRow.stockQty /
+              this._getPromotionSelectionRowUnitRatio(normalizedRow),
+          ),
+        )
+        : 0;
       normalizedRow.rowKey = this._getPromotionSelectionRowKey(normalizedRow);
       rows.push(normalizedRow);
     };
 
-    sourcePromotions.forEach((promo) => {
+    sourcePromotions.forEach((promo, promoIndex) => {
       const result = promo?.calculated_result;
       if (!promo || !result || typeof result !== "object") {
         return;
@@ -554,6 +656,8 @@ window.posPromotionMethods = {
           );
           pushRow({
             promoId: promo.id,
+            promoOrder: promoIndex,
+            promoType: promo.type || "",
             promoCode,
             promoName: promo.name,
             allowStack: !!promo.allow_with_other_policies,
@@ -569,6 +673,7 @@ window.posPromotionMethods = {
             sku,
             productName: buildDisplayName(productName),
             unitName: resolvedUnitName,
+            unitRatio: Number(unitRatio || 1) || 1,
             giftQty: qty,
             stockQty: stockQty === null || stockQty === undefined || stockQty === ""
               ? NaN
@@ -689,6 +794,8 @@ window.posPromotionMethods = {
             : "";
           pushRow({
             promoId: promo.id,
+            promoOrder: promoIndex,
+            promoType: promo.type || "",
             promoCode,
             promoName: promo.name,
             allowStack: !!promo.allow_with_other_policies,
@@ -700,6 +807,7 @@ window.posPromotionMethods = {
             sku,
             productName: buildDisplayName(this._getDisplayProductName(0, sku)),
             unitName: resolvedUnitName,
+            unitRatio: Number(detailWithUnit?.unit_ratio || 1) || 1,
             giftQty: 0,
             retailPrice,
             promoPrice,
@@ -730,7 +838,7 @@ window.posPromotionMethods = {
       }
     });
 
-    return rows;
+    return this.sortPromotionSelectionRows(rows);
   },
 
   getPromotionSelectionRows() {
@@ -781,8 +889,7 @@ window.posPromotionMethods = {
       return false;
     }
 
-    const stockQty = Number(row.stockQty);
-    return Number.isFinite(stockQty) && stockQty <= 0;
+    return this.getPromotionSelectionRowDisplayStock(row) <= 0;
   },
 
   _getPromotionSelectionProductKey(row) {
