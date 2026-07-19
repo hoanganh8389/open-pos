@@ -759,6 +759,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
     function closeReturnModal() {
         document.getElementById('return-modal').classList.add('hidden');
         document.getElementById('return-modal').classList.remove('flex');
+        document.getElementById('return-modal-error').classList.add('hidden');
+        document.getElementById('return-modal-error').textContent = '';
         returnModalSaleLedgerId = null;
         returnModalItems = [];
     }
