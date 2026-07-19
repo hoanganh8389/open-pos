@@ -27,6 +27,22 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
 class TGS_POS_Ajax_Return
 {
+    private static function bootstrap_requested_blog_context()
+    {
+        if (!is_multisite()) {
+            return;
+        }
+
+        $requested_blog_id = intval($_REQUEST['blog_id'] ?? 0);
+        if ($requested_blog_id <= 0 || $requested_blog_id === get_current_blog_id()) {
+            return;
+        }
+
+        if (get_blog_details($requested_blog_id)) {
+            switch_to_blog($requested_blog_id);
+        }
+    }
+
     private static function current_user_can_access_pos()
     {
         if (class_exists('TGS_POS_Permission')) {
@@ -180,6 +196,7 @@ class TGS_POS_Ajax_Return
      */
     public static function prepare_return_order()
     {
+        self::bootstrap_requested_blog_context();
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         if (!self::current_user_can_access_pos()) {
@@ -260,6 +277,7 @@ class TGS_POS_Ajax_Return
      */
     public static function commit_return_order()
     {
+        self::bootstrap_requested_blog_context();
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         if (!self::current_user_can_access_pos()) {
@@ -372,6 +390,7 @@ class TGS_POS_Ajax_Return
 
     public static function list_return_orders()
     {
+        self::bootstrap_requested_blog_context();
         check_ajax_referer('tmd_pos_nonce', 'nonce');
         if (!self::current_user_can_access_pos()) {
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
@@ -452,6 +471,7 @@ class TGS_POS_Ajax_Return
 
     public static function get_return_detail()
     {
+        self::bootstrap_requested_blog_context();
         check_ajax_referer('tmd_pos_nonce', 'nonce');
         if (!self::current_user_can_access_pos()) {
             wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);

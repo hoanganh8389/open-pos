@@ -251,6 +251,9 @@ window.posPaymentMethods = {
    */
   applyPaidOrderResponse(payload) {
     if (!payload || typeof payload !== "object") return;
+    if (typeof this.ingestPrefetchedSaleCodes === "function") {
+      this.ingestPrefetchedSaleCodes(payload);
+    }
 
     const newSaleId = Number(payload.order_id || 0);
     const newSaleCode = payload.sale_code || "";
@@ -298,6 +301,9 @@ window.posPaymentMethods = {
       this.clearCart();
       this.clearCustomer();
       this.clearSelectedRewards();
+      if (typeof this.resetCurrentTabInvoiceMeta === "function") {
+        this.resetCurrentTabInvoiceMeta();
+      }
     }
   },
 
@@ -672,6 +678,7 @@ window.posPaymentMethods = {
       formData.append("sale_ledger_id", String(saleLedgerId));
       formData.append("limit", "20");
       formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("blog_id", String(window.posTailwindConfig?.blogId || ""));
 
       const response = await fetch(
         window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
@@ -745,6 +752,7 @@ window.posPaymentMethods = {
         formData.append("customer_override", JSON.stringify(customerOverride));
       }
       formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("blog_id", String(window.posTailwindConfig?.blogId || ""));
 
       const response = await fetch(
         window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",

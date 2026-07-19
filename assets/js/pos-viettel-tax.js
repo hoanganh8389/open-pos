@@ -144,6 +144,13 @@ function initViettelTaxPage() {
         ''
       );
     },
+    get blogId() {
+      return Number(
+        window.posTailwindConfig?.blogId ||
+        window.posCommonConfig?.blogId ||
+        0
+      );
+    },
 
     showToast(type, message) {
       this.toast = { show: true, type, message };
@@ -183,6 +190,7 @@ function initViettelTaxPage() {
         fd.append('date_to', this.statusPanel.dateTo || '');
         fd.append('limit', '500');
         fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
 
         const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
         const result = await res.json();
@@ -251,6 +259,7 @@ function initViettelTaxPage() {
         fd.append('action', 'tgs_viettel_pos_get_items_for_review');
         fd.append('sale_ledger_id', saleLedgerId);
         fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
 
         const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
         const result = await res.json();
@@ -333,6 +342,7 @@ function initViettelTaxPage() {
           fd.append('sale_ledger_id', saleLedgerId);
           fd.append('item_flags', JSON.stringify(flags));
           fd.append('nonce', this.nonce);
+          fd.append('blog_id', String(this.blogId || ''));
 
           const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
           const result = await res.json();
@@ -360,6 +370,7 @@ function initViettelTaxPage() {
         fd.append('sale_ledger_id', saleLedgerId);
         fd.append('excluded_item_ids', JSON.stringify(excludedItemIds || []));
         fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
 
         // Truyền thông tin khách hàng nếu có thay đổi
         const cf = this.itemReview?.customerForm || {};
@@ -432,6 +443,7 @@ function initViettelTaxPage() {
         fd.append('sale_ledger_id', String(saleLedgerId));
         fd.append('limit', '20');
         fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
 
         const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
         const result = await res.json();
@@ -470,6 +482,7 @@ function initViettelTaxPage() {
         fd.append('sale_ledger_id', String(saleLedgerId));
         fd.append('to_email', email);
         fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
 
         const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
         const rawText = await resp.text();
@@ -510,6 +523,7 @@ function initViettelTaxPage() {
         fd.append('action', 'tgs_viettel_pos_preview_invoice_pdf');
         fd.append('sale_ledger_id', String(saleLedgerId));
         fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
 
         const resp = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
         const rawText = await resp.text();

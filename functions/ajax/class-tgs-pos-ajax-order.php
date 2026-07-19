@@ -90,6 +90,7 @@ class TGS_POS_Ajax_Order
 
         // WooCommerce payment gateways
         add_action('wp_ajax_tgs_pos_get_payment_gateways', [__CLASS__, 'get_payment_gateways']);
+        add_action('wp_ajax_tgs_pos_get_next_sale_code', [__CLASS__, 'get_next_sale_code']);
         add_action('wp_ajax_tgs_pos_check_payment_status', [__CLASS__, 'check_payment_status']);
 
         // Promotion/Discount handlers
@@ -161,8 +162,10 @@ class TGS_POS_Ajax_Order
 
         // Chuẩn bị payload cho TGS hook
         $receipt_no_normalized = strtoupper(trim((string) $receipt_no));
-        $is_receipt_sale_code = (bool) preg_match('/^HD\d+_[A-Z0-9]+$/', $receipt_no_normalized);
-        $sale_code = $is_receipt_sale_code ? $receipt_no_normalized : self::generate_sale_code();
+        $sale_code = self::claim_or_issue_sale_code($receipt_no_normalized);
+        if ($sale_code === '') {
+            wp_send_json_error(['message' => 'Khong the cap ma hoa don']);
+        }
 
         // Lấy thông tin khách hàng từ TGS (ưu tiên) hoặc từ form gửi lên
         $person_table = $wpdb->prefix . 'local_ledger_person';
@@ -260,10 +263,12 @@ class TGS_POS_Ajax_Order
         if ($is_woo_gateway && $wc_order_id > 0) {
             update_post_meta($wc_order_id, '_tgs_pos_pending_payload', wp_slash(wp_json_encode($sale_args)));
             update_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', 'pending');
+            $next_sale_code = self::issue_reserved_sale_code();
 
             wp_send_json_success([
                 'order_id' => 0,
                 'sale_code' => $sale_code,
+                'next_sale_code' => $next_sale_code,
                 'wc_order_id' => $wc_order_id,
                 'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
                 'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
@@ -286,7 +291,38 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => $commit_result->get_error_message()]);
         }
 
+        $commit_result['next_sale_code'] = self::issue_reserved_sale_code();
         wp_send_json_success($commit_result);
+    }
+
+    public static function get_next_sale_code()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        $sale_code = self::issue_reserved_sale_code();
+        if ($sale_code === '') {
+            wp_send_json_error(['message' => 'Khong the cap ma hoa don moi']);
+        }
+
+        wp_send_json_success([
+            'sale_code' => $sale_code,
+        ]);
+    }
+
+    public static function reserve_prefetched_sale_codes($count = 1)
+    {
+        $count = max(1, min(20, intval($count)));
+        $codes = [];
+
+        for ($i = 0; $i < $count; $i++) {
+            $sale_code = self::issue_reserved_sale_code();
+            if ($sale_code === '') {
+                break;
+            }
+            $codes[] = $sale_code;
+        }
+
+        return $codes;
     }
 
     /**
@@ -382,6 +418,8 @@ class TGS_POS_Ajax_Order
         if (is_wp_error($result)) {
             return $result;
         }
+
+        self::release_reserved_sale_code($sale_code);
 
         // Format response
         return [
@@ -540,6 +578,132 @@ class TGS_POS_Ajax_Order
         }
 
         return 'HD' . $blog_id . '_' . $suffix;
+    }
+
+    private static function is_valid_sale_code($sale_code)
+    {
+        return (bool) preg_match('/^HD\d+_[A-Z0-9]+$/', strtoupper(trim((string) $sale_code)));
+    }
+
+    private static function get_sale_code_reservation_key($sale_code)
+    {
+        return 'tgs_pos_reserved_sale_code_' . md5(get_current_blog_id() . '|' . strtoupper(trim((string) $sale_code)));
+    }
+
+    private static function get_sale_code_reservation_ttl()
+    {
+        return 30 * MINUTE_IN_SECONDS;
+    }
+
+    private static function is_sale_code_already_used($sale_code)
+    {
+        global $wpdb;
+
+        $sale_code = strtoupper(trim((string) $sale_code));
+        if ($sale_code === '') {
+            return false;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $existing_id = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_id FROM $ledger_table
+             WHERE local_ledger_code = %s
+             AND (is_deleted = 0 OR is_deleted IS NULL)
+             LIMIT 1",
+            $sale_code
+        ));
+
+        return !empty($existing_id);
+    }
+
+    private static function get_sale_code_reservation($sale_code)
+    {
+        if (!self::is_valid_sale_code($sale_code)) {
+            return null;
+        }
+
+        $reservation = get_transient(self::get_sale_code_reservation_key($sale_code));
+        return is_array($reservation) ? $reservation : null;
+    }
+
+    private static function reserve_sale_code($sale_code, $user_id = 0)
+    {
+        $sale_code = strtoupper(trim((string) $sale_code));
+        if (!self::is_valid_sale_code($sale_code) || self::is_sale_code_already_used($sale_code)) {
+            return false;
+        }
+
+        $reservation = [
+            'sale_code' => $sale_code,
+            'user_id' => max(0, intval($user_id ?: get_current_user_id())),
+            'blog_id' => get_current_blog_id(),
+            'reserved_at' => time(),
+        ];
+
+        return set_transient(
+            self::get_sale_code_reservation_key($sale_code),
+            $reservation,
+            self::get_sale_code_reservation_ttl()
+        );
+    }
+
+    private static function release_reserved_sale_code($sale_code)
+    {
+        if (!self::is_valid_sale_code($sale_code)) {
+            return;
+        }
+
+        delete_transient(self::get_sale_code_reservation_key($sale_code));
+    }
+
+    private static function is_sale_code_reserved_for_current_user($sale_code)
+    {
+        $reservation = self::get_sale_code_reservation($sale_code);
+        if (!$reservation) {
+            return false;
+        }
+
+        return intval($reservation['blog_id'] ?? 0) === get_current_blog_id()
+            && intval($reservation['user_id'] ?? 0) === get_current_user_id();
+    }
+
+    private static function issue_reserved_sale_code()
+    {
+        $attempts = 0;
+
+        while ($attempts < 20) {
+            $attempts++;
+            $sale_code = strtoupper(trim((string) self::generate_sale_code()));
+            if (!self::is_valid_sale_code($sale_code)) {
+                continue;
+            }
+            if (self::is_sale_code_already_used($sale_code)) {
+                continue;
+            }
+            if (self::get_sale_code_reservation($sale_code)) {
+                continue;
+            }
+            if (self::reserve_sale_code($sale_code)) {
+                return $sale_code;
+            }
+        }
+
+        return '';
+    }
+
+    private static function claim_or_issue_sale_code($requested_sale_code = '')
+    {
+        $requested_sale_code = strtoupper(trim((string) $requested_sale_code));
+
+        if (
+            self::is_valid_sale_code($requested_sale_code)
+            && self::is_sale_code_reserved_for_current_user($requested_sale_code)
+            && !self::is_sale_code_already_used($requested_sale_code)
+        ) {
+            return $requested_sale_code;
+        }
+
+        return self::issue_reserved_sale_code();
     }
 
     /**
@@ -2427,6 +2591,15 @@ class TGS_POS_Ajax_Order
         return $product_id > 0 ? TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id()) : null;
     }
 
+    private static function is_dashboard_gift_item(array $row, array $item_meta = [])
+    {
+        $item_note = (string) ($row['local_ledger_item_note'] ?? '');
+
+        return !empty($item_meta['is_gift'])
+            || intval($row['local_ledger_item_gift_type'] ?? 0) === 1
+            || stripos($item_note, 'Quà tặng KM') !== false;
+    }
+
     private static function get_dashboard_all_sold_products_global($start, $end, $only_gift = false)
     {
         global $wpdb;
@@ -2444,9 +2617,10 @@ class TGS_POS_Ajax_Order
         $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
         $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
+        $type_customer_return = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
-        $rows = $wpdb->get_results($wpdb->prepare(
+        $sale_rows = $wpdb->get_results($wpdb->prepare(
             "SELECT
                 parent_l.local_ledger_id AS order_id,
                 li.local_product_name_id,
@@ -2486,29 +2660,75 @@ class TGS_POS_Ajax_Order
             $end
         ), ARRAY_A) ?: [];
 
-        $products = [];
-        foreach ($rows as $row) {
+        $return_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT
+                l.local_ledger_id AS return_ledger_id,
+                li.local_ledger_item_id,
+                li.local_product_name_id,
+                li.global_product_name_id,
+                li.local_product_sku,
+                li.local_ledger_item_meta,
+                li.local_ledger_item_gift_type,
+                li.local_ledger_item_note,
+                li.price AS item_price_snapshot,
+                li.local_ledger_item_price_after_discount AS item_price_after_discount,
+                li.local_ledger_item_tax_amount AS item_tax_amount,
+                {$item_qty_expression} AS item_qty
+             FROM {$ledger_table} l
+             INNER JOIN {$item_table} li ON li.local_ledger_id = l.local_ledger_id
+             WHERE l.local_ledger_type = %d
+               AND l.local_ledger_source = %d
+               AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+               AND l.created_at >= %s
+               AND l.created_at < %s
+               AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
+            $type_customer_return,
+            $source_pos,
+            $start,
+            $end
+        ), ARRAY_A) ?: [];
+
+        $source_item_ids = [];
+        foreach ($return_rows as $row) {
             $item_meta = [];
             if (!empty($row['local_ledger_item_meta'])) {
                 $item_meta = json_decode((string) $row['local_ledger_item_meta'], true) ?: [];
             }
 
-            $item_note = (string) ($row['local_ledger_item_note'] ?? '');
-            $is_gift = !empty($item_meta['is_gift'])
-                || intval($row['local_ledger_item_gift_type'] ?? 0) === 1
-                || stripos($item_note, 'Quà tặng KM') !== false;
-            if ($only_gift ? !$is_gift : $is_gift) {
-                continue;
+            $source_item_id = intval($item_meta['source_ledger_item_id'] ?? 0);
+            if ($source_item_id > 0) {
+                $source_item_ids[$source_item_id] = $source_item_id;
             }
+        }
 
-            $qty_sold = max(0, intval($row['item_qty'] ?? 0));
-            if ($qty_sold <= 0) {
-                continue;
+        $source_item_map = [];
+        if (!empty($source_item_ids)) {
+            $placeholders = implode(',', array_fill(0, count($source_item_ids), '%d'));
+            $source_rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT
+                        local_ledger_item_id,
+                        local_ledger_item_meta,
+                        local_ledger_item_gift_type,
+                        local_ledger_item_note
+                     FROM {$item_table}
+                     WHERE local_ledger_item_id IN ({$placeholders})
+                       AND (is_deleted = 0 OR is_deleted IS NULL)",
+                    ...array_values($source_item_ids)
+                ),
+                ARRAY_A
+            ) ?: [];
+
+            foreach ($source_rows as $source_row) {
+                $source_item_map[intval($source_row['local_ledger_item_id'] ?? 0)] = $source_row;
             }
+        }
 
+        $products = [];
+        $apply_product_delta = static function (array $row, int $qty_delta, float $revenue_delta) use (&$products) {
             $product = self::resolve_global_product_for_ledger_item($row);
             if (!$product) {
-                continue;
+                return;
             }
 
             $parent_sku = trim((string) ($product['global_product_parent_sku'] ?? ''));
@@ -2521,19 +2741,6 @@ class TGS_POS_Ajax_Order
 
             $pos = TGS_POS_Global_Products::product_to_pos($product);
             $product_key = !empty($pos['sku']) ? 'sku_' . md5((string) $pos['sku']) : 'product_' . intval($pos['id']);
-            $line_price_after_discount = floatval($row['item_price_after_discount'] ?? 0);
-            if ($line_price_after_discount <= 0) {
-                $line_price_after_discount = floatval(
-                    $item_meta['unit_price_after_tax']
-                    ?? $item_meta['price_after_tax']
-                    ?? 0
-                );
-            }
-            if ($line_price_after_discount <= 0) {
-                $line_price_after_discount = floatval($row['item_price_snapshot'] ?? 0);
-            }
-            $line_tax_amount = max(0, floatval($row['item_tax_amount'] ?? 0));
-            $line_revenue = max(0, ($line_price_after_discount * $qty_sold) + $line_tax_amount);
 
             if (!isset($products[$product_key])) {
                 $ending_stock = TGS_POS_Global_Products::get_current_stock((int) $pos['id'], 'id', get_current_blog_id());
@@ -2551,29 +2758,112 @@ class TGS_POS_Ajax_Order
                 ];
             }
 
-            $products[$product_key]['qty_sold'] += $qty_sold;
-            $products[$product_key]['revenue'] += $line_revenue;
+            $products[$product_key]['qty_sold'] += $qty_delta;
+            $products[$product_key]['revenue'] += $revenue_delta;
+        };
+
+        foreach ($sale_rows as $row) {
+            $item_meta = [];
+            if (!empty($row['local_ledger_item_meta'])) {
+                $item_meta = json_decode((string) $row['local_ledger_item_meta'], true) ?: [];
+            }
+
+            $is_gift = self::is_dashboard_gift_item($row, $item_meta);
+            if ($only_gift ? !$is_gift : $is_gift) {
+                continue;
+            }
+
+            $qty_sold = max(0, intval($row['item_qty'] ?? 0));
+            if ($qty_sold <= 0) {
+                continue;
+            }
+            $line_price_after_discount = floatval($row['item_price_after_discount'] ?? 0);
+            if ($line_price_after_discount <= 0) {
+                $line_price_after_discount = floatval(
+                    $item_meta['unit_price_after_tax']
+                    ?? $item_meta['price_after_tax']
+                    ?? 0
+                );
+            }
+            if ($line_price_after_discount <= 0) {
+                $line_price_after_discount = floatval($row['item_price_snapshot'] ?? 0);
+            }
+            $line_tax_amount = max(0, floatval($row['item_tax_amount'] ?? 0));
+            $line_revenue = max(0, ($line_price_after_discount * $qty_sold) + $line_tax_amount);
+            $apply_product_delta($row, $qty_sold, $line_revenue);
+        }
+
+        foreach ($return_rows as $row) {
+            $item_meta = [];
+            if (!empty($row['local_ledger_item_meta'])) {
+                $item_meta = json_decode((string) $row['local_ledger_item_meta'], true) ?: [];
+            }
+
+            $source_item_id = intval($item_meta['source_ledger_item_id'] ?? 0);
+            $source_row = $source_item_id > 0 ? ($source_item_map[$source_item_id] ?? null) : null;
+            $source_item_meta = [];
+            if (!empty($source_row['local_ledger_item_meta'])) {
+                $source_item_meta = json_decode((string) $source_row['local_ledger_item_meta'], true) ?: [];
+            }
+
+            $is_gift = $source_row
+                ? self::is_dashboard_gift_item($source_row, $source_item_meta)
+                : self::is_dashboard_gift_item($row, $item_meta);
+            if ($only_gift ? !$is_gift : $is_gift) {
+                continue;
+            }
+
+            $qty_returned = max(0, intval($row['item_qty'] ?? 0));
+            if ($qty_returned <= 0) {
+                continue;
+            }
+
+            $line_price_after_discount = floatval($row['item_price_after_discount'] ?? 0);
+            if ($line_price_after_discount <= 0) {
+                $line_price_after_discount = floatval(
+                    $item_meta['unit_price_after_tax']
+                    ?? $item_meta['price_after_tax']
+                    ?? 0
+                );
+            }
+            if ($line_price_after_discount <= 0) {
+                $line_price_after_discount = floatval($row['item_price_snapshot'] ?? 0);
+            }
+            $line_tax_amount = max(0, floatval($row['item_tax_amount'] ?? 0));
+            $line_revenue = max(0, ($line_price_after_discount * $qty_returned) + $line_tax_amount);
+
+            $apply_product_delta($row, -$qty_returned, -$line_revenue);
         }
 
         $products = array_values($products);
         foreach ($products as &$product) {
-            $ending_stock = max(0, intval($product['ending_inventory'] ?? 0));
+            $ending_stock = intval($product['ending_inventory'] ?? 0);
             $product['ending_inventory'] = $ending_stock;
             $product['beginning_inventory'] = $ending_stock + intval($product['qty_sold'] ?? 0);
             $product['revenue'] = floatval($product['revenue'] ?? 0);
         }
         unset($product);
 
+        $products = array_values(array_filter($products, static function ($product) {
+            return intval($product['qty_sold'] ?? 0) !== 0 || abs(floatval($product['revenue'] ?? 0)) > 0.0001;
+        }));
+
         usort($products, static function ($left, $right) {
-            if (intval($left['qty_sold']) === intval($right['qty_sold'])) {
-                if (floatval($left['revenue']) === floatval($right['revenue'])) {
+            $left_qty = abs(intval($left['qty_sold'] ?? 0));
+            $right_qty = abs(intval($right['qty_sold'] ?? 0));
+
+            if ($left_qty === $right_qty) {
+                $left_revenue = abs(floatval($left['revenue'] ?? 0));
+                $right_revenue = abs(floatval($right['revenue'] ?? 0));
+
+                if ($left_revenue === $right_revenue) {
                     return strcmp((string) $left['product_name'], (string) $right['product_name']);
                 }
 
-                return floatval($right['revenue']) <=> floatval($left['revenue']);
+                return $right_revenue <=> $left_revenue;
             }
 
-            return intval($right['qty_sold']) <=> intval($left['qty_sold']);
+            return $right_qty <=> $left_qty;
         });
 
         return $products;
@@ -4628,6 +4918,7 @@ class TGS_POS_Ajax_Order
                 update_post_meta($wc_order_id, '_tgs_pos_committed_sale_id', intval($commit_result['order_id'] ?? 0));
 
                 $response = array_merge($response, $commit_result);
+                $response['next_sale_code'] = self::issue_reserved_sale_code();
                 $response['payment_synced'] = true;
             } elseif ($sale_ledger_id > 0) {
                 // Đơn cũ: ledger đã được tạo từ trước, chỉ cần đồng bộ phiếu thu

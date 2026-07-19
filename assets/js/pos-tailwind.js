@@ -502,6 +502,11 @@ function initPosApp() {
     qrSaleLedgerId: null,
     qrCheckAttempts: 0,
     isVerifyingBankTransfer: false,
+    prefetchedSaleCodes: Array.isArray(window.posTailwindConfig?.prefetchedSaleCodes)
+      ? [...window.posTailwindConfig.prefetchedSaleCodes]
+      : [],
+    saleCodePrefetchPromise: null,
+    saleCodePrefetchTarget: 2,
 
     // Cash input modal
     showCashInputModal: false,
@@ -637,6 +642,7 @@ function initPosApp() {
       this.loadProducts();
       this.initProductDatabase();
       this.addNewTab();
+      this.ensureSaleCodePool();
       this.checkMobile();
       this.initBarcodeCaptureModal();
       this.applyThemeColor();
@@ -769,6 +775,7 @@ function initPosApp() {
 
       this.tabCounter++;
       const createdAt = new Date().toISOString();
+      const initialSaleCode = this.consumePrefetchedSaleCode();
       const newTab = {
         id: this.tabCounter,
         createdAt,
@@ -776,7 +783,7 @@ function initPosApp() {
         title: '',
         customer: this.createGuestCustomer(),
         customerSearchDraft: '',
-        meta: this.createInvoiceMeta(this.tabCounter, createdAt),
+        meta: this.createInvoiceMeta(this.tabCounter, createdAt, initialSaleCode),
         promotionState:
           typeof this.createPromotionState === "function"
             ? this.createPromotionState()
@@ -792,6 +799,9 @@ function initPosApp() {
       this.activeTabId = newTab.id;
       this.selectedCustomer = newTab.customer;
       this.paymentMethod = newTab.meta?.paymentMethod || "cash";
+      if (!initialSaleCode) {
+        this.syncTabInvoiceCodeFromBackend(newTab, { force: true });
+      }
       this.restoreCustomerSearchFromTab(newTab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(newTab);
@@ -929,35 +939,196 @@ function initPosApp() {
       return 'Hóa đơn ' + (index + 1);
     },
 
-    generateCompactSaleCode(tabId = 0, createdAt = null) {
-      const siteIdRaw =
-        window.posTailwindConfig?.blogId ||
-        window.posCommonConfig?.blogId ||
-        1;
-      const siteId = String(siteIdRaw).replace(/\D/g, "") || "1";
+    createInvoiceMeta(tabId = 0, createdAt = null, invoiceCode = "") {
       const baseDate = createdAt ? new Date(createdAt) : new Date();
       const validDate = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
-      const timePart = validDate.getTime().toString(36).toUpperCase();
-      const tabPart = Number(tabId || this.tabCounter || 1)
-        .toString(36)
-        .toUpperCase()
-        .padStart(2, "0");
-      const token = `${timePart}${tabPart}`.replace(/[^A-Z0-9]/g, "").slice(-5);
-
-      return `HD${siteId}_${token || "00001"}`;
-    },
-
-    createInvoiceMeta(tabId = 0, createdAt = null) {
-      const baseDate = createdAt ? new Date(createdAt) : new Date();
-      const validDate = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
+      const normalizedInvoiceCode = String(invoiceCode || "").trim();
 
       return {
-        invoiceCode: this.generateCompactSaleCode(tabId, validDate.toISOString()),
+        invoiceCode: normalizedInvoiceCode,
         exportDate: validDate.toISOString(),
         workShift: validDate.getHours() < 12 ? "Sáng" : "Chiều",
         paymentMethod: "cash",
         deliveryMethod: "Tại chỗ",
+        invoiceCodeSource: normalizedInvoiceCode ? "backend" : "loading",
       };
+    },
+
+    async requestBackendSaleCode() {
+      const prefetchedCode = this.consumePrefetchedSaleCode();
+      if (prefetchedCode) {
+        return prefetchedCode;
+      }
+
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_get_next_sale_code");
+      formData.append(
+        "nonce",
+        window.posTailwindConfig?.nonce || window.posTailwindConfig?.tgsNonce || "",
+      );
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      const result = await response.json();
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Không thể cấp mã hóa đơn");
+      }
+
+      return String(result.data?.sale_code || "").trim().toUpperCase();
+    },
+
+    consumePrefetchedSaleCode() {
+      const prefetchedCode =
+        Array.isArray(this.prefetchedSaleCodes) && this.prefetchedSaleCodes.length > 0
+          ? String(this.prefetchedSaleCodes.shift() || "").trim().toUpperCase()
+          : "";
+      if (prefetchedCode) {
+        this.ensureSaleCodePool();
+      }
+      return prefetchedCode;
+    },
+
+    ingestPrefetchedSaleCodes(payload = null) {
+      const nextCodes = [];
+
+      if (payload?.next_sale_code) {
+        nextCodes.push(String(payload.next_sale_code || "").trim().toUpperCase());
+      }
+
+      if (Array.isArray(payload?.prefetched_sale_codes)) {
+        payload.prefetched_sale_codes.forEach((code) => {
+          nextCodes.push(String(code || "").trim().toUpperCase());
+        });
+      }
+
+      if (!Array.isArray(this.prefetchedSaleCodes)) {
+        this.prefetchedSaleCodes = [];
+      }
+
+      nextCodes.forEach((code) => {
+        if (!code) return;
+        if (!this.prefetchedSaleCodes.includes(code)) {
+          this.prefetchedSaleCodes.push(code);
+        }
+      });
+    },
+
+    async ensureSaleCodePool(minCount = null) {
+      const targetCount = Math.max(
+        1,
+        Number(minCount || this.saleCodePrefetchTarget || 1),
+      );
+
+      if (
+        Array.isArray(this.prefetchedSaleCodes) &&
+        this.prefetchedSaleCodes.length >= targetCount
+      ) {
+        return this.prefetchedSaleCodes;
+      }
+
+      if (this.saleCodePrefetchPromise) {
+        return this.saleCodePrefetchPromise;
+      }
+
+      this.saleCodePrefetchPromise = (async () => {
+        const codes = Array.isArray(this.prefetchedSaleCodes)
+          ? [...this.prefetchedSaleCodes]
+          : [];
+
+        while (codes.length < targetCount) {
+          const formData = new FormData();
+          formData.append("action", "tgs_pos_get_next_sale_code");
+          formData.append(
+            "nonce",
+            window.posTailwindConfig?.nonce || window.posTailwindConfig?.tgsNonce || "",
+          );
+
+          const response = await fetch(
+            window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+            {
+              method: "POST",
+              body: formData,
+            },
+          );
+          const result = await response.json();
+          if (!result?.success) {
+            throw new Error(result?.data?.message || "Không thể prefetch mã hóa đơn");
+          }
+
+          const saleCode = String(result.data?.sale_code || "").trim().toUpperCase();
+          if (!saleCode) {
+            throw new Error("Mã hóa đơn prefetch rỗng");
+          }
+          if (!codes.includes(saleCode)) {
+            codes.push(saleCode);
+          }
+        }
+
+        this.prefetchedSaleCodes = codes;
+        return codes;
+      })();
+
+      try {
+        return await this.saleCodePrefetchPromise;
+      } catch (error) {
+        console.error("Failed to prefetch sale codes", error);
+        return this.prefetchedSaleCodes || [];
+      } finally {
+        this.saleCodePrefetchPromise = null;
+      }
+    },
+
+    async syncTabInvoiceCodeFromBackend(tab, options = {}) {
+      if (!tab) return "";
+
+      const force = options.force === true;
+      const currentCode = String(tab.meta?.invoiceCode || "").trim();
+      const currentSource = String(tab.meta?.invoiceCodeSource || "").trim();
+      if (!force && currentCode && currentSource === "backend") {
+        return currentCode;
+      }
+      if (tab._invoiceCodePromise) {
+        return tab._invoiceCodePromise;
+      }
+
+      tab._invoiceCodePromise = (async () => {
+        try {
+          const saleCode = await this.requestBackendSaleCode();
+          const nextMeta =
+            tab.meta && typeof tab.meta === "object"
+              ? tab.meta
+              : this.createInvoiceMeta(tab.id, tab.createdAt);
+
+          tab.meta = {
+            ...nextMeta,
+            invoiceCode: saleCode,
+            invoiceCodeSource: "backend",
+          };
+
+          if (typeof this.queueCartStateSave === "function") {
+            this.queueCartStateSave();
+          }
+
+          this.ensureSaleCodePool();
+
+          return saleCode;
+        } catch (error) {
+          console.error("Failed to sync backend sale code", error);
+          if (force) {
+            this.showToast?.("error", "Không thể cấp mã hóa đơn mới");
+          }
+          return "";
+        } finally {
+          delete tab._invoiceCodePromise;
+        }
+      })();
+
+      return tab._invoiceCodePromise;
     },
 
     ensureCompactMetaForTab(tab) {
@@ -987,13 +1158,10 @@ function initPosApp() {
         if (!String(currentMeta.deliveryMethod || "").trim()) {
           currentMeta.deliveryMethod = fallbackMeta.deliveryMethod;
         }
+        if (!String(currentMeta.invoiceCodeSource || "").trim()) {
+          currentMeta.invoiceCodeSource = fallbackMeta.invoiceCodeSource;
+        }
       }
-
-      const currentInvoiceCode = String(tab.meta?.invoiceCode || "").trim().toUpperCase();
-      const expectedPattern = new RegExp(`^HD\\d+_[A-Z0-9]{5}$`);
-      tab.meta.invoiceCode = expectedPattern.test(currentInvoiceCode)
-        ? currentInvoiceCode
-        : fallbackMeta.invoiceCode;
 
       return tab.meta;
     },
@@ -1012,11 +1180,51 @@ function initPosApp() {
       const activeTab = this.getCurrentTab();
       this.ensureCompactMetaForTab(activeTab);
       this.paymentMethod = activeTab.meta?.paymentMethod || this.paymentMethod || "cash";
+      this.orderTabs.forEach((tab) => {
+        this.syncTabInvoiceCodeFromBackend(tab);
+      });
     },
 
     getCurrentInvoiceMeta() {
       const currentTab = this.getCurrentTab();
       return this.ensureCompactMetaForTab(currentTab);
+    },
+
+    getCurrentInvoiceCodeDisplay() {
+      const meta = this.getCurrentInvoiceMeta();
+      const invoiceCode = String(meta?.invoiceCode || "").trim();
+      if (invoiceCode) return invoiceCode;
+      return "Đang cấp mã...";
+    },
+
+    resetCurrentTabInvoiceMeta() {
+      const currentTab = this.getCurrentTab();
+      if (!currentTab) return this.createInvoiceMeta(1);
+
+      const nextCreatedAt = new Date().toISOString();
+      const currentMeta =
+        currentTab.meta && typeof currentTab.meta === "object"
+          ? currentTab.meta
+          : {};
+      const nextSaleCode = this.consumePrefetchedSaleCode();
+      const nextMeta = this.createInvoiceMeta(currentTab.id, nextCreatedAt, nextSaleCode);
+
+      currentTab.createdAt = nextCreatedAt;
+      currentTab.meta = {
+        ...nextMeta,
+        deliveryMethod: currentMeta.deliveryMethod || nextMeta.deliveryMethod,
+      };
+      this.paymentMethod = currentTab.meta.paymentMethod || "cash";
+
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
+
+      if (!nextSaleCode) {
+        this.syncTabInvoiceCodeFromBackend(currentTab, { force: true });
+      }
+
+      return currentTab.meta;
     },
 
     updateCurrentInvoiceMeta(field, value) {

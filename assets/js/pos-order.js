@@ -102,6 +102,9 @@ window.posOrderMethods = {
           this.showToast("error", result?.message || "Lưu đơn thất bại");
           return;
         }
+        if (typeof this.ingestPrefetchedSaleCodes === "function") {
+          this.ingestPrefetchedSaleCodes(result.data || {});
+        }
 
         const isWooGateway = this.paymentMethod.startsWith("ttck_up_");
         const requiresQrPayment =
@@ -139,6 +142,9 @@ window.posOrderMethods = {
           this.clearCart();
           this.clearCustomer();
           this.clearSelectedRewards();
+          if (typeof this.resetCurrentTabInvoiceMeta === "function") {
+            this.resetCurrentTabInvoiceMeta();
+          }
         }
 
         if (result.data?.sale_code) {
@@ -532,6 +538,9 @@ window.posOrderMethods = {
         if (saveResult.data?.sale_code) {
           this.receiptNo = saveResult.data.sale_code;
         }
+        if (typeof this.ingestPrefetchedSaleCodes === "function") {
+          this.ingestPrefetchedSaleCodes(saveResult.data || {});
+        }
         this.lastOrderInfo = saveResult.data || {};
         this.lastOrderLoyaltyPoints = Number(
           this.lastOrderInfo?.points_earned ??
@@ -567,6 +576,9 @@ window.posOrderMethods = {
           };
           this.clearCart();
           this.clearCustomer();
+          if (typeof this.resetCurrentTabInvoiceMeta === "function") {
+            this.resetCurrentTabInvoiceMeta();
+          }
         }
       }
 

@@ -87,6 +87,10 @@ $bank_info = [
     'accountNo' => (string) get_option('tgs_bank_account_no', ''),
     'accountName' => (string) get_option('tgs_bank_account_name', ''),
 ];
+$prefetched_sale_codes = [];
+if (class_exists('TGS_POS_Ajax_Order') && method_exists('TGS_POS_Ajax_Order', 'reserve_prefetched_sale_codes')) {
+    $prefetched_sale_codes = TGS_POS_Ajax_Order::reserve_prefetched_sale_codes(10);
+}
 
 if (
     $bank_info['bankId'] === '' &&
@@ -135,7 +139,8 @@ if (
         cashierName: '<?php echo esc_js($current_user->display_name); ?>',
         bankInfo: <?php echo wp_json_encode($bank_info); ?>,
         selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>,
-        blogId: <?php echo intval(get_current_blog_id()); ?>
+        blogId: <?php echo intval(get_current_blog_id()); ?>,
+        prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>
     };
     </script>
 
@@ -1890,7 +1895,7 @@ if (
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Số phiếu xuất</label>
                                     <input type="text" class="pos-compact-input"
-                                        :value="getCurrentInvoiceMeta().invoiceCode" readonly>
+                                        :value="getCurrentInvoiceCodeDisplay()" readonly>
                                 </div>
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Ngày xuất</label>
