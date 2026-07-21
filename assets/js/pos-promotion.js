@@ -892,6 +892,36 @@ window.posPromotionMethods = {
     return this.getPromotionSelectionRowDisplayStock(row) <= 0;
   },
 
+  _isPromotionSelectionChoiceRow(row) {
+    return !!(
+      row &&
+      row.rowType === "gift" &&
+      row.optionIndex !== null &&
+      row.optionIndex !== undefined
+    );
+  },
+
+  _getPromotionSelectionChoiceGroupKey(row) {
+    if (!this._isPromotionSelectionChoiceRow(row)) {
+      return "";
+    }
+
+    return String(row.groupId || "");
+  },
+
+  _getPromotionSelectionRowGiftKey(row) {
+    if (!row || row.rowType !== "gift") {
+      return "";
+    }
+
+    const productId = String(row.productId || "noProduct");
+    if (this._isPromotionSelectionChoiceRow(row)) {
+      return `${String(row.groupId || "")}_opt${String(row.optionIndex)}_${productId}`;
+    }
+
+    return `${String(row.groupId || row.promoId || "")}_${productId}`;
+  },
+
   _getPromotionSelectionProductKey(row) {
     if (!row || typeof row !== "object") {
       return "";
@@ -971,6 +1001,7 @@ window.posPromotionMethods = {
       : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
     const sourceLookup = selectedLookup || this.selectedPromotionRowKeys || {};
     const normalized = {};
+    const selectedChoiceGroups = new Set();
 
     sourceRows.forEach((row) => {
       if (!row || !sourceLookup[row.rowKey]) {
@@ -981,8 +1012,16 @@ window.posPromotionMethods = {
         return;
       }
 
+      const choiceGroupKey = this._getPromotionSelectionChoiceGroupKey(row);
+      if (choiceGroupKey && selectedChoiceGroups.has(choiceGroupKey)) {
+        return;
+      }
+
       if (!this.isPromotionSelectionRowDisabled(row.rowKey, normalized, sourceRows)) {
         normalized[row.rowKey] = 1;
+        if (choiceGroupKey) {
+          selectedChoiceGroups.add(choiceGroupKey);
+        }
       }
     });
 
@@ -1498,13 +1537,11 @@ window.posPromotionMethods = {
     if (next[rowKey]) {
       delete next[rowKey];
     } else {
-      if (row?.rowType === "gift" && row?.optionIndex !== null && row?.optionIndex !== undefined) {
+      if (this._isPromotionSelectionChoiceRow(row)) {
         (this.promotionSelectionRows || []).forEach((candidate) => {
           if (
-            candidate?.rowType === "gift" &&
-            candidate?.groupId === row.groupId &&
-            candidate?.optionIndex !== null &&
-            candidate?.optionIndex !== undefined
+            this._isPromotionSelectionChoiceRow(candidate) &&
+            String(candidate?.groupId || "") === String(row.groupId || "")
           ) {
             delete next[candidate.rowKey];
           }
@@ -2690,7 +2727,7 @@ window.posPromotionMethods = {
     const nextSelections = { ...(this.selectedPromotionRowKeys || {}) };
     Object.keys(nextSelections).forEach((rowKey) => {
       const row = (this.promotionSelectionRows || []).find((candidate) => candidate.rowKey === rowKey);
-      if (row && row.rowType === "gift" && `${row.groupId}_${row.productId || "noProduct"}` === key) {
+      if (row && row.rowType === "gift" && this._getPromotionSelectionRowGiftKey(row) === key) {
         delete nextSelections[rowKey];
       }
     });

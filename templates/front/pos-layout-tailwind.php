@@ -2386,17 +2386,34 @@ if (
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="row in promotionSelectionRows"
+                                    <template x-for="row in getPromotionSelectionRows()"
                                         :key="'compact_promo_row_' + row.rowKey">
                                         <tr
                                             :class="row.outOfStock ? 'opacity-60 bg-red-50' : (row.disabled ? 'opacity-60 bg-slate-100' : '')">
                                             <td class="text-center">
                                                 <input type="checkbox" :checked="row.selected" :disabled="row.disabled"
-                                                    @change="togglePromotionSelectionRow(row.rowKey)"
+                                                    @click.prevent="togglePromotionSelectionRow(row.rowKey)"
                                                     class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
                                             </td>
                                             <td class="text-left" x-text="row.sku"></td>
-                                            <td class="text-left" x-text="row.productName"></td>
+                                            <td class="text-left">
+                                                <div x-text="row.productName"></div>
+                                                <div class="mt-1 text-[10px] leading-tight text-rose-700">
+                                                    <span x-text="'promoId=' + String(row.promoId || '')"></span>
+                                                    |
+                                                    <span x-text="'groupId=' + String(row.groupId || '')"></span>
+                                                    |
+                                                    <span x-text="'optionIndex=' + String(row.optionIndex ?? '')"></span>
+                                                    |
+                                                    <span x-text="'rowKey=' + String(row.rowKey || '')"></span>
+                                                    |
+                                                    <span x-text="'selected=' + String(!!row.selected)"></span>
+                                                    |
+                                                    <span x-text="'disabled=' + String(!!row.disabled)"></span>
+                                                    |
+                                                    <span x-text="'outOfStock=' + String(!!row.outOfStock)"></span>
+                                                </div>
+                                            </td>
                                             <td class="text-left" x-text="row.unitName"></td>
                                             <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
                                             <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
@@ -2928,7 +2945,7 @@ if (
                                                     <td class="px-2 py-1 text-center">
                                                         <input type="checkbox" :checked="row.selected"
                                                             :disabled="row.disabled"
-                                                            @change="togglePromotionSelectionRow(row.rowKey)"
+                                                            @click.prevent="togglePromotionSelectionRow(row.rowKey)"
                                                             class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
                                                     </td>
                                                     <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
@@ -4131,7 +4148,7 @@ if (
                                                     :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                                     <td class="px-2 py-1 text-center"><input type="checkbox"
                                                             :checked="row.selected" :disabled="row.disabled"
-                                                            @change="togglePromotionSelectionRow(row.rowKey)"
+                                                            @click.prevent="togglePromotionSelectionRow(row.rowKey)"
                                                             class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
                                                     </td>
                                                     <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
@@ -5207,7 +5224,7 @@ if (
                                             :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                             <td class="px-2 py-1 text-center"><input type="checkbox"
                                                     :checked="row.selected" :disabled="row.disabled"
-                                                    @change="togglePromotionSelectionRow(row.rowKey)"
+                                                    @click.prevent="togglePromotionSelectionRow(row.rowKey)"
                                                     class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
                                             </td>
                                             <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
@@ -6681,7 +6698,7 @@ if (
                 </div>
 
                 <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế -->
-                <div class="flex gap-2">
+                <div class="hidden flex gap-2">
                     <?php
                     // Hook để plugin tgs-viettel-invoice chèn nút gửi CQT.
                     do_action('tgs_pos_receipt_footer_buttons');

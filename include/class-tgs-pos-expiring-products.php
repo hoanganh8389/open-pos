@@ -13,6 +13,9 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
 class TGS_POS_Expiring_Products
 {
+    private const CACHE_GROUP = 'tgs_pos_expiring';
+    private const CACHE_TTL = 60;
+
     public static function init()
     {
         add_action('wp_ajax_tgs_pos_get_expiring_products', [__CLASS__, 'ajax_get_expiring_products']);
@@ -55,6 +58,14 @@ class TGS_POS_Expiring_Products
             return new WP_Error('missing_global_product_source', 'Nguồn sản phẩm global chưa sẵn sàng');
         }
 
+        $cache_key = self::get_payload_cache_key($days, $hsd_filter);
+        if (!$debug_enabled) {
+            $cached_payload = self::get_cached_payload($cache_key);
+            if (is_array($cached_payload)) {
+                return $cached_payload;
+            }
+        }
+
         $exp_date_limit = $days > 0 ? date('Y-m-d', strtotime("+{$days} days")) : null;
         $products = self::get_all_products($exp_date_limit, $hsd_filter);
 
@@ -67,6 +78,10 @@ class TGS_POS_Expiring_Products
 
         if ($debug_enabled) {
             $payload['debug'] = self::build_debug_payload($exp_date_limit, $products);
+        }
+
+        if (!$debug_enabled) {
+            self::set_cached_payload($cache_key, $payload);
         }
 
         return $payload;
@@ -119,8 +134,7 @@ class TGS_POS_Expiring_Products
                 WHERE " . implode(' AND ', $where) . "
                   AND i.local_product_sku IS NOT NULL AND TRIM(i.local_product_sku) <> ''
                 GROUP BY i.local_product_sku, i.exp_date
-                ORDER BY i.exp_date ASC
-                LIMIT 500";
+                ORDER BY i.exp_date ASC";
 
         $items = $wpdb->get_results(
             empty($params) ? $sql : $wpdb->prepare($sql, ...$params),
@@ -144,7 +158,21 @@ class TGS_POS_Expiring_Products
             global $wpdb;
             $table = TGS_POS_Global_Products::product_table();
             $placeholders = implode(',', array_fill(0, count($skus), '%s'));
-            $sql = "SELECT * FROM {$table} WHERE global_product_sku IN ({$placeholders}) AND (deleted_at IS NULL)";
+            $sql = "SELECT
+                        global_product_name_id,
+                        global_product_sku,
+                        global_product_name,
+                        global_product_parent_sku,
+                        global_product_hsd,
+                        global_product_price,
+                        global_product_price_after_tax,
+                        global_product_tax,
+                        global_product_unit,
+                        global_product_barcode_main,
+                        global_product_thumbnail,
+                        global_product_is_tracking
+                    FROM {$table}
+                    WHERE global_product_sku IN ({$placeholders}) AND (deleted_at IS NULL)";
             $rows = $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) ?: [];
 
             foreach ($rows as $row) {
@@ -156,7 +184,9 @@ class TGS_POS_Expiring_Products
         }
 
         // Lấy tồn kho thực tế cho tất cả SKU
-        $stock_map = TGS_POS_Global_Products::get_stock_for_skus($skus, $blog_id);
+        $stock_map = TGS_POS_Global_Products::get_stock_for_skus($skus, $blog_id, [
+            'include_projected' => false,
+        ]);
 
         // Lấy cấu hình tồn max theo SKU + blog hiện tại
         $max_qty_map = self::get_max_qty_for_skus($skus, $blog_id);
@@ -370,6 +400,33 @@ class TGS_POS_Expiring_Products
             'first_product' => $products[0]['product_name'] ?? '',
             'db_last_error' => self::get_db_last_error(),
         ];
+    }
+
+    private static function get_payload_cache_key($days, $hsd_filter)
+    {
+        return 'payload:' . get_current_blog_id() . ':' . (int) $days . ':' . sanitize_key((string) $hsd_filter);
+    }
+
+    private static function get_cached_payload($cache_key)
+    {
+        $cached = wp_cache_get($cache_key, self::CACHE_GROUP);
+        if ($cached !== false) {
+            return is_array($cached) ? $cached : null;
+        }
+
+        $cached = get_transient('tgs_pos_expiring_' . md5($cache_key));
+        if ($cached !== false) {
+            wp_cache_set($cache_key, $cached, self::CACHE_GROUP, self::CACHE_TTL);
+            return is_array($cached) ? $cached : null;
+        }
+
+        return null;
+    }
+
+    private static function set_cached_payload($cache_key, array $payload)
+    {
+        wp_cache_set($cache_key, $payload, self::CACHE_GROUP, self::CACHE_TTL);
+        set_transient('tgs_pos_expiring_' . md5($cache_key), $payload, self::CACHE_TTL);
     }
 }
 
