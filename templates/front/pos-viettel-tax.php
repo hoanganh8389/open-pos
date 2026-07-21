@@ -77,6 +77,10 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
 
     <!-- ── Global message / action result ────────────────────────────── -->
     <div x-show="statusPanel.message" class="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700" x-text="statusPanel.message" x-cloak></div>
+    <div x-show="statusPanel.debugInfo" class="mb-4 rounded-xl border border-amber-300 bg-amber-50" x-cloak>
+        <div class="border-b border-amber-200 px-4 py-2 text-xs font-semibold text-amber-800">Debug danh sách thuế POS</div>
+        <pre class="mb-0 max-h-80 overflow-auto px-4 py-3 text-[11px] leading-5 text-amber-900 whitespace-pre-wrap break-all" x-text="statusPanel.debugInfo"></pre>
+    </div>
     <div x-show="statusPanel.actionResult && !statusPanel.actionResult.saleLedgerId"
         class="mb-4 rounded-xl border px-4 py-3 text-sm"
         :class="statusPanel.actionResult?.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'" x-cloak>

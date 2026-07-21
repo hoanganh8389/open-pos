@@ -588,6 +588,30 @@ if (
         box-shadow: 0 18px 48px rgba(15, 23, 42, 0.18);
     }
 
+    .pos-compact-search-dropdown__overlay {
+        position: absolute;
+        inset: 0;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        padding: 12px;
+        background: rgba(255, 255, 255, 0.76);
+        backdrop-filter: blur(1.5px);
+        -webkit-backdrop-filter: blur(1.5px);
+        color: #334155;
+        font-size: 11px;
+        font-weight: 700;
+        pointer-events: auto;
+    }
+
+    .pos-compact-search-dropdown__overlay .spinner {
+        width: 18px;
+        height: 18px;
+        border-width: 2px;
+    }
+
     .pos-compact-table--search {
         width: var(--pos-search-table-width) !important;
         min-width: var(--pos-search-table-width) !important;
@@ -1838,6 +1862,11 @@ if (
                                 </div>
                                 <div x-show="shouldShowCompactSearchModal()" x-cloak
                                     class="pos-compact-search-dropdown">
+                                    <div x-show="isResolvingSearch" x-cloak
+                                        class="pos-compact-search-dropdown__overlay">
+                                        <div class="spinner" aria-hidden="true"></div>
+                                        <span>Đang tìm sản phẩm...</span>
+                                    </div>
                                     <table class="pos-compact-table pos-compact-table--search">
                                         <colgroup>
                                             <col class="col-stt">
@@ -1881,10 +1910,6 @@ if (
                                             <tr x-show="!isResolvingSearch && searchResults.length === 0">
                                                 <td colspan="6" class="pos-compact-table__empty">Không tìm thấy sản phẩm
                                                     phù hợp.</td>
-                                            </tr>
-                                            <tr x-show="isResolvingSearch">
-                                                <td colspan="6" class="pos-compact-table__empty">Đang tìm sản phẩm...
-                                                </td>
                                             </tr>
                                         </tbody>
                                     </table>

@@ -55,6 +55,7 @@ if (!function_exists('tgs_pos_layout_header')) {
                 window.posCommonConfig = {
                     ajaxUrl: '<?php echo esc_js(admin_url('admin-ajax.php')); ?>',
                     nonce: '<?php echo esc_js(wp_create_nonce('tmd_pos_nonce')); ?>',
+                    blogId: <?php echo (int) get_current_blog_id(); ?>,
                     dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',
                 };
 

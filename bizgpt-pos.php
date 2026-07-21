@@ -84,6 +84,11 @@ if (file_exists($permission_helper_file)) {
     require_once $permission_helper_file;
 }
 
+$viettel_invoice_bootstrap_file = WP_PLUGIN_DIR . '/tgs-viettel-invoice/tgs-viettel-invoice.php';
+if (!class_exists('TGS_Viettel_Invoice_Plugin') && file_exists($viettel_invoice_bootstrap_file)) {
+    require_once $viettel_invoice_bootstrap_file;
+}
+
 // Load POS Site Permission (phân quyền POS theo site)
 $site_permission_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-site-permission.php';
 if (file_exists($site_permission_file)) {

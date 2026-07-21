@@ -539,6 +539,25 @@ window.posUiMethods = {
     this.showCompactPromotionModal = true;
   },
 
+  shouldShowPromoReminderOnCheckout() {
+    return this.hasCompactPromotionRows() && !this.compactPromoAcknowledged;
+  },
+
+  openPromoReminderOnCheckout() {
+    if (!this.shouldShowPromoReminderOnCheckout()) {
+      return false;
+    }
+
+    this.compactPromoAcknowledged = true;
+    if (typeof this.syncPromotionStateToTab === "function") {
+      this.syncPromotionStateToTab();
+    }
+
+    this.openCompactPromotionModal();
+    this.showToast("info", "Kiểm tra khuyến mãi trước khi thanh toán");
+    return true;
+  },
+
   closeCompactPromotionModal() {
     this.showCompactPromotionModal = false;
   },

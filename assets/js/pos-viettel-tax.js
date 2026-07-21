@@ -13,6 +13,7 @@ function initViettelTaxPage() {
       ageCounts: { all: 0, under24: 0, over24: 0 },
       statusCounts: { all: 0, success: 0, failed: 0, pending: 0, unsent: 0 },
       message: '',
+      debugInfo: '',
       emailSendingSaleLedgerId: 0,
       actionResult: null,
     },
@@ -180,6 +181,7 @@ function initViettelTaxPage() {
     async fetchList() {
       this.statusPanel.isLoading = true;
       this.statusPanel.message = '';
+      this.statusPanel.debugInfo = '';
 
       try {
         const fd = new FormData();
@@ -192,21 +194,68 @@ function initViettelTaxPage() {
         fd.append('nonce', this.nonce);
         fd.append('blog_id', String(this.blogId || ''));
 
-        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
-        const result = await res.json();
+        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+        const rawText = await res.text();
+        let result = null;
+
+        try {
+          result = rawText ? JSON.parse(rawText) : null;
+        } catch (parseErr) {
+          const serverMessage = String(rawText || '')
+            .replace(/<[^>]*>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
+          throw new Error(serverMessage || ('Khong tai duoc danh sach. HTTP ' + (res.status || 0)));
+        }
 
         if (!result?.success) throw new Error(result?.data?.message || 'Không tải được danh sách.');
 
         this.statusPanel.items = Array.isArray(result.data.items) ? result.data.items : [];
         this.statusPanel.ageCounts = result.data.age_counts || { all: 0, under24: 0, over24: 0 };
         this.statusPanel.statusCounts = result.data.status_counts || { all: 0, success: 0, failed: 0, pending: 0, unsent: 0 };
+        this.statusPanel.debugInfo = '';
       } catch (err) {
         this.statusPanel.message = err.message || 'Không tải được danh sách.';
+        try {
+          const debugFd = new FormData();
+          debugFd.append('action', 'tgs_viettel_pos_debug_statuses_context');
+          debugFd.append('age_filter', this.statusPanel.ageFilter);
+          debugFd.append('status', this.statusPanel.filter);
+          debugFd.append('date_from', this.statusPanel.dateFrom || '');
+          debugFd.append('date_to', this.statusPanel.dateTo || '');
+          debugFd.append('nonce', this.nonce);
+          debugFd.append('blog_id', String(this.blogId || ''));
+          const debugRes = await fetch(this.ajaxUrl, { method: 'POST', body: debugFd, credentials: 'same-origin' });
+          const debugRawText = await debugRes.text();
+          let debugPayload = null;
+
+          try {
+            debugPayload = debugRawText ? JSON.parse(debugRawText) : null;
+          } catch (debugParseErr) {
+            debugPayload = {
+              parse_error: debugParseErr?.message || 'Cannot parse debug response',
+              raw: debugRawText || '',
+            };
+          }
+
+          this.statusPanel.debugInfo = JSON.stringify({
+            fetch_error: err.message || '',
+            ajax_url: this.ajaxUrl || '',
+            blog_id: this.blogId || 0,
+            nonce_present: !!this.nonce,
+            debug_raw_text: debugRawText || '',
+            debug_response: debugPayload,
+          }, null, 2);
+        } catch (debugErr) {
+          this.statusPanel.debugInfo = JSON.stringify({
+            fetch_error: err.message || '',
+            debug_fetch_error: debugErr?.message || 'Khong lay duoc debug context',
+          }, null, 2);
+        }
       } finally {
         this.statusPanel.isLoading = false;
       }
     },
-
     async setAgeFilter(ageFilter) {
       this.statusPanel.ageFilter = ageFilter;
       await this.fetchList();

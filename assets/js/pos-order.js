@@ -21,6 +21,9 @@ window.posOrderMethods = {
 
   submitOrder() {
     if (!this.canSubmit()) return;
+    if (typeof this.openPromoReminderOnCheckout === "function" && this.openPromoReminderOnCheckout()) {
+      return;
+    }
 
     // Với tiền mặt: mở modal nhập tiền khách đưa trước
     if (this.paymentMethod === 'cash' && !this.isSplitPayment) {
