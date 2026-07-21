@@ -125,6 +125,8 @@ class TGS_POS_Expiring_Products
         $qty_sum = "SUM(CASE
                         WHEN i.local_ledger_item_type = 1 THEN ABS({$qty_col})
                         WHEN i.local_ledger_item_type = 2 THEN -ABS({$qty_col})
+                        WHEN i.local_ledger_item_type = 3 THEN ABS({$qty_col})
+                        WHEN i.local_ledger_item_type = 21 THEN {$qty_col}
                         ELSE COALESCE({$qty_col}, 0)
                     END)";
 
