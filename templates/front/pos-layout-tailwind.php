@@ -2405,24 +2405,7 @@ if (
                                                 </button>
                                             </td>
                                             <td class="text-left" x-text="row.sku"></td>
-                                            <td class="text-left">
-                                                <div x-text="row.productName"></div>
-                                                <div class="mt-1 text-[10px] leading-tight text-rose-700">
-                                                    <span x-text="'promoId=' + String(row.promoId || '')"></span>
-                                                    |
-                                                    <span x-text="'groupId=' + String(row.groupId || '')"></span>
-                                                    |
-                                                    <span x-text="'optionIndex=' + String(row.optionIndex ?? '')"></span>
-                                                    |
-                                                    <span x-text="'rowKey=' + String(row.rowKey || '')"></span>
-                                                    |
-                                                    <span x-text="'selected=' + String(!!row.selected)"></span>
-                                                    |
-                                                    <span x-text="'disabled=' + String(!!row.disabled)"></span>
-                                                    |
-                                                    <span x-text="'outOfStock=' + String(!!row.outOfStock)"></span>
-                                                </div>
-                                            </td>
+                                            <td class="text-left" x-text="row.productName"></td>
                                             <td class="text-left" x-text="row.unitName"></td>
                                             <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
                                             <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
