@@ -536,6 +536,9 @@ window.posCategoryMethods = {
           _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
           _keepProductSearchOpen: shouldKeepProductSearchOpen,
         });
+        if (typeof this.notifyProductAdded === "function") {
+          this.notifyProductAdded(product, 1);
+        }
         return;
       }
 

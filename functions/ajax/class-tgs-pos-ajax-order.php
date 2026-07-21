@@ -2600,6 +2600,49 @@ class TGS_POS_Ajax_Order
             || stripos($item_note, 'Quà tặng KM') !== false;
     }
 
+    private static function get_dashboard_item_meta(array $row)
+    {
+        if (empty($row['local_ledger_item_meta'])) {
+            return [];
+        }
+
+        $decoded = json_decode((string) ($row['local_ledger_item_meta'] ?? ''), true);
+
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private static function get_dashboard_line_revenue(array $row, int $qty, array $item_meta = [])
+    {
+        $qty = max(0, $qty);
+        if ($qty <= 0) {
+            return 0.0;
+        }
+
+        $line_price_after_discount = floatval($row['item_price_after_discount'] ?? 0);
+        $using_after_tax_meta = false;
+
+        if ($line_price_after_discount <= 0) {
+            $line_price_after_discount = floatval(
+                $item_meta['unit_price_after_tax']
+                ?? $item_meta['price_after_tax']
+                ?? 0
+            );
+            $using_after_tax_meta = $line_price_after_discount > 0;
+        }
+
+        if ($line_price_after_discount <= 0) {
+            $line_price_after_discount = floatval($row['item_price_snapshot'] ?? 0);
+        }
+
+        $line_tax_amount = max(0, floatval($row['item_tax_amount'] ?? 0));
+
+        if ($using_after_tax_meta) {
+            return max(0, $line_price_after_discount * $qty);
+        }
+
+        return max(0, ($line_price_after_discount * $qty) + $line_tax_amount);
+    }
+
     private static function get_dashboard_all_sold_products_global($start, $end, $only_gift = false)
     {
         global $wpdb;
@@ -2690,10 +2733,7 @@ class TGS_POS_Ajax_Order
 
         $source_item_ids = [];
         foreach ($return_rows as $row) {
-            $item_meta = [];
-            if (!empty($row['local_ledger_item_meta'])) {
-                $item_meta = json_decode((string) $row['local_ledger_item_meta'], true) ?: [];
-            }
+            $item_meta = self::get_dashboard_item_meta($row);
 
             $source_item_id = intval($item_meta['source_ledger_item_id'] ?? 0);
             if ($source_item_id > 0) {
@@ -2708,6 +2748,9 @@ class TGS_POS_Ajax_Order
                 $wpdb->prepare(
                     "SELECT
                         local_ledger_item_id,
+                        price AS item_price_snapshot,
+                        local_ledger_item_price_after_discount AS item_price_after_discount,
+                        local_ledger_item_tax_amount AS item_tax_amount,
                         local_ledger_item_meta,
                         local_ledger_item_gift_type,
                         local_ledger_item_note
@@ -2763,10 +2806,7 @@ class TGS_POS_Ajax_Order
         };
 
         foreach ($sale_rows as $row) {
-            $item_meta = [];
-            if (!empty($row['local_ledger_item_meta'])) {
-                $item_meta = json_decode((string) $row['local_ledger_item_meta'], true) ?: [];
-            }
+            $item_meta = self::get_dashboard_item_meta($row);
 
             $is_gift = self::is_dashboard_gift_item($row, $item_meta);
             if ($only_gift ? !$is_gift : $is_gift) {
@@ -2777,34 +2817,16 @@ class TGS_POS_Ajax_Order
             if ($qty_sold <= 0) {
                 continue;
             }
-            $line_price_after_discount = floatval($row['item_price_after_discount'] ?? 0);
-            if ($line_price_after_discount <= 0) {
-                $line_price_after_discount = floatval(
-                    $item_meta['unit_price_after_tax']
-                    ?? $item_meta['price_after_tax']
-                    ?? 0
-                );
-            }
-            if ($line_price_after_discount <= 0) {
-                $line_price_after_discount = floatval($row['item_price_snapshot'] ?? 0);
-            }
-            $line_tax_amount = max(0, floatval($row['item_tax_amount'] ?? 0));
-            $line_revenue = max(0, ($line_price_after_discount * $qty_sold) + $line_tax_amount);
+            $line_revenue = self::get_dashboard_line_revenue($row, $qty_sold, $item_meta);
             $apply_product_delta($row, $qty_sold, $line_revenue);
         }
 
         foreach ($return_rows as $row) {
-            $item_meta = [];
-            if (!empty($row['local_ledger_item_meta'])) {
-                $item_meta = json_decode((string) $row['local_ledger_item_meta'], true) ?: [];
-            }
+            $item_meta = self::get_dashboard_item_meta($row);
 
             $source_item_id = intval($item_meta['source_ledger_item_id'] ?? 0);
             $source_row = $source_item_id > 0 ? ($source_item_map[$source_item_id] ?? null) : null;
-            $source_item_meta = [];
-            if (!empty($source_row['local_ledger_item_meta'])) {
-                $source_item_meta = json_decode((string) $source_row['local_ledger_item_meta'], true) ?: [];
-            }
+            $source_item_meta = is_array($source_row) ? self::get_dashboard_item_meta($source_row) : [];
 
             $is_gift = $source_row
                 ? self::is_dashboard_gift_item($source_row, $source_item_meta)
@@ -2818,19 +2840,9 @@ class TGS_POS_Ajax_Order
                 continue;
             }
 
-            $line_price_after_discount = floatval($row['item_price_after_discount'] ?? 0);
-            if ($line_price_after_discount <= 0) {
-                $line_price_after_discount = floatval(
-                    $item_meta['unit_price_after_tax']
-                    ?? $item_meta['price_after_tax']
-                    ?? 0
-                );
-            }
-            if ($line_price_after_discount <= 0) {
-                $line_price_after_discount = floatval($row['item_price_snapshot'] ?? 0);
-            }
-            $line_tax_amount = max(0, floatval($row['item_tax_amount'] ?? 0));
-            $line_revenue = max(0, ($line_price_after_discount * $qty_returned) + $line_tax_amount);
+            $revenue_row = is_array($source_row) ? $source_row : $row;
+            $revenue_meta = is_array($source_row) ? $source_item_meta : $item_meta;
+            $line_revenue = self::get_dashboard_line_revenue($revenue_row, $qty_returned, $revenue_meta);
 
             $apply_product_delta($row, -$qty_returned, -$line_revenue);
         }
@@ -2845,7 +2857,7 @@ class TGS_POS_Ajax_Order
         unset($product);
 
         $products = array_values(array_filter($products, static function ($product) {
-            return intval($product['qty_sold'] ?? 0) !== 0 || abs(floatval($product['revenue'] ?? 0)) > 0.0001;
+            return intval($product['qty_sold'] ?? 0) !== 0;
         }));
 
         usort($products, static function ($left, $right) {

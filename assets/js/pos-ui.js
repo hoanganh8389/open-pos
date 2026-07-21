@@ -492,10 +492,37 @@ window.posUiMethods = {
   },
 
   getCompactCartRowClass(item) {
+    const classes = [];
+
     if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
-      return "is-promo-gift";
+      classes.push("is-promo-gift");
     }
-    return "";
+
+    const itemProductId =
+      item?.productId || item?.tgsProductId || item?.id || item?.tgs_product_id || null;
+    if (
+      this.flashedProductId &&
+      itemProductId &&
+      String(this.flashedProductId) === String(itemProductId)
+    ) {
+      classes.push("pos-compact-cart-flash");
+    }
+
+    return classes.join(" ");
+  },
+
+  notifyProductAdded(product, quantity = 1) {
+    const productId =
+      product?.tgsProductId || product?.tgs_product_id || product?.productId || product?.id || null;
+    if (productId && typeof this.showCartFlash === "function") {
+      this.showCartFlash(productId);
+    }
+
+    if (typeof this.showToast === "function") {
+      const productName = String(product?.name || product?.product_name || "Sản phẩm").trim();
+      const suffix = quantity > 1 ? ` x${quantity}` : "";
+      this.showToast("success", `Đã thêm ${productName}${suffix}`);
+    }
   },
 
   removeCompactCartRow(item) {
@@ -534,7 +561,14 @@ window.posUiMethods = {
     return hasPending || (hasSelectableRows && selectedCount === 0);
   },
 
-  openCompactPromotionModal() {
+  openCompactPromotionModal(markAcknowledged = true) {
+    if (markAcknowledged) {
+      this.compactPromoAcknowledged = true;
+      if (typeof this.syncPromotionStateToTab === "function") {
+        this.syncPromotionStateToTab();
+      }
+    }
+
     this.showPromotionDetails = true;
     this.showCompactPromotionModal = true;
   },
@@ -553,7 +587,7 @@ window.posUiMethods = {
       this.syncPromotionStateToTab();
     }
 
-    this.openCompactPromotionModal();
+    this.openCompactPromotionModal(false);
     this.showToast("info", "Kiểm tra khuyến mãi trước khi thanh toán");
     return true;
   },

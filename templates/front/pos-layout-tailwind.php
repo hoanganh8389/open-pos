@@ -79,7 +79,7 @@ if (!function_exists('tgs_pos_normalize_current_site_logo_url')) {
 }
 
 $store_logo = tgs_pos_normalize_current_site_logo_url($store_logo);
-$layout_mode = get_option('tgs_pos_layout_mode', 'classic');
+$layout_mode = get_option('tgs_pos_layout_mode', 'compact');
 $is_compact_layout = $layout_mode !== 'classic';
 $is_compact_embed = isset($_GET['compact_embed']) && (string) $_GET['compact_embed'] === '1';
 $bank_info = [
@@ -826,6 +826,10 @@ if (
         background: #fff2cc;
     }
 
+    .pos-compact-table tbody tr.pos-compact-cart-flash td {
+        animation: pos-compact-cart-flash-anim 1.15s ease-out;
+    }
+
     .pos-compact-table thead th {
         position: sticky;
         top: 0;
@@ -1362,6 +1366,23 @@ if (
     .pos-search-modal-row.is-active td,
     .pos-search-modal-row:hover td {
         background: #d9e8fb;
+    }
+
+    @keyframes pos-compact-cart-flash-anim {
+        0% {
+            background: #d9fbe8;
+            box-shadow: inset 0 0 0 999px rgba(34, 197, 94, 0.12);
+        }
+
+        55% {
+            background: #c2f3d8;
+            box-shadow: inset 0 0 0 999px rgba(34, 197, 94, 0.18);
+        }
+
+        100% {
+            background: transparent;
+            box-shadow: inset 0 0 0 999px rgba(34, 197, 94, 0);
+        }
     }
 
     @media (max-width: 1279px) {

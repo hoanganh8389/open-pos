@@ -23,6 +23,8 @@ if (!defined('ABSPATH')) {
 
 class TGS_POS_Return_Service
 {
+    private static $ledger_item_column_cache = [];
+
     /**
      * Đăng ký hooks – gọi 1 lần khi plugin khởi động.
      */
@@ -102,6 +104,62 @@ class TGS_POS_Return_Service
         $random = str_pad((string) wp_rand(0, 99999999), 8, '0', STR_PAD_LEFT);
 
         return $prefix . '-' . $random;
+    }
+
+    private static function has_ledger_item_column($column_name)
+    {
+        global $wpdb;
+
+        $column_name = trim((string) $column_name);
+        if ($column_name === '') {
+            return false;
+        }
+
+        if (array_key_exists($column_name, self::$ledger_item_column_cache)) {
+            return self::$ledger_item_column_cache[$column_name];
+        }
+
+        $ledger_item_table = self::table_name('TGS_TABLE_LOCAL_LEDGER_ITEM', $wpdb->prefix . 'local_ledger_item');
+        $exists = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM {$ledger_item_table} LIKE %s",
+            $column_name
+        )) === $column_name;
+
+        self::$ledger_item_column_cache[$column_name] = $exists;
+
+        return $exists;
+    }
+
+    private static function resolve_source_sale_item_meta($row)
+    {
+        if (!is_object($row)) {
+            return [];
+        }
+
+        if (empty($row->local_ledger_item_meta)) {
+            return [];
+        }
+
+        $decoded = json_decode((string) $row->local_ledger_item_meta, true);
+        return is_array($decoded) ? $decoded : [];
+    }
+
+    private static function resolve_source_sale_item_unit_return_price($row, array $item_meta = [])
+    {
+        $qty = max(1.0, floatval($row->quantity ?? 0));
+        $unit_tax = max(0.0, floatval($row->local_ledger_item_tax_amount ?? 0)) / $qty;
+        $price_after_discount = floatval($row->local_ledger_item_price_after_discount ?? 0);
+
+        if ($price_after_discount > 0) {
+            return $price_after_discount + $unit_tax;
+        }
+
+        $unit_price_after_tax = floatval($item_meta['unit_price_after_tax'] ?? $item_meta['price_after_tax'] ?? 0);
+        if ($unit_price_after_tax > 0) {
+            return $unit_price_after_tax;
+        }
+
+        return floatval($row->price ?? 0) + $unit_tax;
     }
 
     // =========================================================================
@@ -194,11 +252,13 @@ class TGS_POS_Return_Service
                 li.local_product_name_id,
                 li.quantity,
                 li.price,
+                li.local_ledger_item_price_after_discount,
                 li.local_ledger_item_tax_amount,
                 li.list_product_lots,
                 li.exp_date,
                 li.is_tracking,
                 li.local_ledger_item_gift_type,
+                li.local_ledger_item_meta,
                 pn.global_product_name AS local_product_name,
                 pn.global_product_sku AS local_product_sku
              FROM {$ledger_item_table} li
@@ -274,9 +334,8 @@ class TGS_POS_Return_Service
                 }
             }
 
-            // Giá đơn vị trả khách = giá gốc + thuế/đơn vị (để total_return_amount khớp với local_ledger_total_amount của phiếu bán)
-            $unit_tax   = floatval($row->local_ledger_item_tax_amount ?? 0) / max(1.0, floatval($row->quantity));
-            $unit_price = floatval($row->price) + $unit_tax;
+            $item_meta = self::resolve_source_sale_item_meta($row);
+            $unit_price = self::resolve_source_sale_item_unit_return_price($row, $item_meta);
 
             $items_out[] = [
                 'source_item_id'        => $item_id,
@@ -476,7 +535,12 @@ class TGS_POS_Return_Service
 
         $id_placeholders = implode(',', array_fill(0, count($source_item_ids), '%d'));
         $original_items_rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT local_ledger_item_id, local_product_name_id, local_product_sku, global_product_name_id, quantity, is_tracking, list_product_lots
+            "SELECT local_ledger_item_id, local_product_name_id, local_product_sku, global_product_name_id, quantity, is_tracking, list_product_lots,
+               local_ledger_item_price_after_discount,
+               local_ledger_item_tax_percent,
+               local_ledger_item_tax_amount,
+               local_ledger_item_tax_amount_before_discount,
+               local_ledger_item_meta
                FROM {$ledger_item_table}
               WHERE local_ledger_item_id IN ($id_placeholders)
                 AND local_ledger_id = %d
@@ -599,6 +663,19 @@ class TGS_POS_Return_Service
                 $exp_date    = !empty($ri['exp_date'])             ? sanitize_text_field($ri['exp_date']) : null;
                 $orig_sku   = $original_map[$src_id]->local_product_sku ?? '';
                 $orig_global_pid = intval($original_map[$src_id]->global_product_name_id ?? 0);
+                $source_item_meta = self::resolve_source_sale_item_meta($original_map[$src_id] ?? null);
+                $source_qty = max(1.0, floatval($original_map[$src_id]->quantity ?? 0));
+                $source_line_tax = max(0.0, floatval($original_map[$src_id]->local_ledger_item_tax_amount ?? 0));
+                $source_unit_tax = $source_line_tax / $source_qty;
+                $source_unit_price_after_discount = floatval($original_map[$src_id]->local_ledger_item_price_after_discount ?? 0);
+                if ($source_unit_price_after_discount <= 0) {
+                    $source_unit_price_after_discount = max(0.0, $price - $source_unit_tax);
+                }
+                $return_line_tax = $source_unit_tax * $return_qty;
+                $return_tax_before_discount = max(
+                    0.0,
+                    (max(0.0, floatval($original_map[$src_id]->local_ledger_item_tax_amount_before_discount ?? 0)) / $source_qty) * $return_qty
+                );
 
                 // Meta đảm bảo truy vết về dòng gốc
                 $item_meta = [
@@ -608,6 +685,13 @@ class TGS_POS_Return_Service
                     'return_reason'           => $reason,
                     'return_type'             => 'pos_return',
                     'operator_id'             => $operator_id,
+                    'unit_price_after_tax'    => $price,
+                    'price_after_tax'         => $price,
+                    'source_unit_price_after_discount' => $source_unit_price_after_discount,
+                    'source_unit_tax'         => $source_unit_tax,
+                    'source_discount_type'    => $source_item_meta['discount_type'] ?? '',
+                    'source_discount_value'   => floatval($source_item_meta['discount_value'] ?? 0),
+                    'source_discount_amount'  => floatval($source_item_meta['discount_amount'] ?? 0),
                 ];
 
                 $item_insert_data = [
@@ -617,12 +701,12 @@ class TGS_POS_Return_Service
                     'local_product_sku'       => $orig_sku,
                     'quantity'                => $return_qty,
                     'price'                   => $price,
-                    // Không có chiết khấu/thuế trên phiếu hoàn – hoàn theo giá gốc
+                    // Giữ lại thông tin giá sau chiết khấu/tax để dashboard và báo cáo không lệch.
                     'local_ledger_item_discount'        => 0,
                     'local_ledger_item_discount_type'   => 'percent',
                     'local_ledger_item_discount_amount' => 0,
-                    'local_ledger_item_tax_percent'     => 0,
-                    'local_ledger_item_tax_amount'      => 0,
+                    'local_ledger_item_tax_percent'     => floatval($original_map[$src_id]->local_ledger_item_tax_percent ?? 0),
+                    'local_ledger_item_tax_amount'      => $return_line_tax,
                     'local_ledger_item_note'  => $reason,
                     'local_ledger_item_meta'  => json_encode($item_meta, JSON_UNESCAPED_UNICODE),
                     'local_ledger_item_type'  => self::ledger_type_return_item(),
@@ -634,6 +718,19 @@ class TGS_POS_Return_Service
                     'created_at'              => $now,
                     'updated_at'              => $now,
                 ];
+
+                if (self::has_ledger_item_column('local_ledger_item_price_after_discount')) {
+                    $item_insert_data['local_ledger_item_price_after_discount'] = $source_unit_price_after_discount;
+                }
+                if (self::has_ledger_item_column('local_ledger_item_tax_amount_before_discount')) {
+                    $item_insert_data['local_ledger_item_tax_amount_before_discount'] = $return_tax_before_discount;
+                }
+                if (self::has_ledger_item_column('local_ledger_item_discount_after_tax')) {
+                    $item_insert_data['local_ledger_item_discount_after_tax'] = 0;
+                }
+                if (self::has_ledger_item_column('local_ledger_item_discount_amount_after_tax')) {
+                    $item_insert_data['local_ledger_item_discount_amount_after_tax'] = 0;
+                }
 
                 $item_insert = $wpdb->insert($ledger_item_table, $item_insert_data);
                 if (!$item_insert) {

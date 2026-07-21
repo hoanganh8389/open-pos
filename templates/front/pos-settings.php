@@ -10,7 +10,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
 $current_theme_color = function_exists('tgs_pos_get_theme_accent') ? tgs_pos_get_theme_accent() : '#2B5BA8';
 $reset_theme_color = function_exists('tgs_pos_get_theme_accent_default') ? tgs_pos_get_theme_accent_default() : '#2B5BA8';
-$current_layout_mode = get_option('tgs_pos_layout_mode', 'classic');
+$current_layout_mode = get_option('tgs_pos_layout_mode', 'compact');
 
 tgs_pos_layout_header('POS Settings', 'settings');
 ?>
@@ -545,7 +545,7 @@ tgs_pos_layout_header('POS Settings', 'settings');
         const themeColor = colorInput.value || colorInput.dataset.defaultColor || '#2B5BA8';
     const previousThemeColor = localStorage.getItem('tgs_pos_theme_color') || colorInput.dataset.defaultColor || '#2B5BA8';
         const layoutModeInput = document.querySelector('input[name="pos-layout-mode"]:checked');
-        const layoutMode = layoutModeInput ? layoutModeInput.value : 'classic';
+        const layoutMode = layoutModeInput ? layoutModeInput.value : 'compact';
 
         localStorage.setItem('tgs_pos_camera_enabled', cameraInput.checked ? 'true' : 'false');
         applyColor(themeColor);
