@@ -2391,9 +2391,18 @@ if (
                                         <tr
                                             :class="row.outOfStock ? 'opacity-60 bg-red-50' : (row.disabled ? 'opacity-60 bg-slate-100' : '')">
                                             <td class="text-center">
-                                                <input type="checkbox" :checked="row.selected" :disabled="row.disabled"
-                                                    @click.prevent="togglePromotionSelectionRow(row.rowKey)"
-                                                    class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
+                                                <button type="button"
+                                                    :disabled="row.disabled"
+                                                    @click="togglePromotionSelectionRow(row.rowKey)"
+                                                    class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
+                                                    :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
+                                                        fill="currentColor" class="h-3.5 w-3.5">
+                                                        <path fill-rule="evenodd"
+                                                            d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3.2-3.2a1 1 0 111.414-1.42l2.493 2.494 6.493-6.494a1 1 0 011.415 0z"
+                                                            clip-rule="evenodd" />
+                                                    </svg>
+                                                </button>
                                             </td>
                                             <td class="text-left" x-text="row.sku"></td>
                                             <td class="text-left">
@@ -2943,10 +2952,18 @@ if (
                                                 <tr class="border-b border-slate-100 last:border-b-0"
                                                     :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                                     <td class="px-2 py-1 text-center">
-                                                        <input type="checkbox" :checked="row.selected"
+                                                        <button type="button"
                                                             :disabled="row.disabled"
-                                                            @click.prevent="togglePromotionSelectionRow(row.rowKey)"
-                                                            class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
+                                                            @click="togglePromotionSelectionRow(row.rowKey)"
+                                                            class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
+                                                            :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
+                                                                fill="currentColor" class="h-3.5 w-3.5">
+                                                                <path fill-rule="evenodd"
+                                                                    d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3.2-3.2a1 1 0 111.414-1.42l2.493 2.494 6.493-6.494a1 1 0 011.415 0z"
+                                                                    clip-rule="evenodd" />
+                                                            </svg>
+                                                        </button>
                                                     </td>
                                                     <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
                                                         x-text="row.sku"></td>
@@ -4146,10 +4163,19 @@ if (
                                                 :key="'mobile_promo_row_' + row.rowKey">
                                                 <tr class="border-b border-slate-100 last:border-b-0"
                                                     :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
-                                                    <td class="px-2 py-1 text-center"><input type="checkbox"
-                                                            :checked="row.selected" :disabled="row.disabled"
-                                                            @click.prevent="togglePromotionSelectionRow(row.rowKey)"
-                                                            class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
+                                                    <td class="px-2 py-1 text-center">
+                                                        <button type="button"
+                                                            :disabled="row.disabled"
+                                                            @click="togglePromotionSelectionRow(row.rowKey)"
+                                                            class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
+                                                            :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
+                                                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
+                                                                fill="currentColor" class="h-3.5 w-3.5">
+                                                                <path fill-rule="evenodd"
+                                                                    d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3.2-3.2a1 1 0 111.414-1.42l2.493 2.494 6.493-6.494a1 1 0 011.415 0z"
+                                                                    clip-rule="evenodd" />
+                                                            </svg>
+                                                        </button>
                                                     </td>
                                                     <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
                                                         x-text="row.sku"></td>
@@ -5222,10 +5248,19 @@ if (
                                         :key="'keyword_promo_row_' + row.rowKey">
                                         <tr class="border-b border-slate-100 last:border-b-0"
                                             :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
-                                            <td class="px-2 py-1 text-center"><input type="checkbox"
-                                                    :checked="row.selected" :disabled="row.disabled"
-                                                    @click.prevent="togglePromotionSelectionRow(row.rowKey)"
-                                                    class="h-3.5 w-3.5 accent-cyan-600 cursor-pointer disabled:cursor-not-allowed">
+                                            <td class="px-2 py-1 text-center">
+                                                <button type="button"
+                                                    :disabled="row.disabled"
+                                                    @click="togglePromotionSelectionRow(row.rowKey)"
+                                                    class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
+                                                    :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
+                                                        fill="currentColor" class="h-3.5 w-3.5">
+                                                        <path fill-rule="evenodd"
+                                                            d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3.2-3.2a1 1 0 111.414-1.42l2.493 2.494 6.493-6.494a1 1 0 011.415 0z"
+                                                            clip-rule="evenodd" />
+                                                    </svg>
+                                                </button>
                                             </td>
                                             <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
                                                 x-text="row.sku"></td>
