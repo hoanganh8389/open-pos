@@ -48,7 +48,7 @@ class TGS_POS_Realtime_Inventory {
         }
 
         // Tính tồn trực tiếp từ ledger items
-        // Type 1 = NHẬP (+), Type 2 = XUẤT (-), Type 21 = ĐIỀU CHỈNH (dấu theo quantity)
+        // Type 1 = NHẬP (+), Type 2 = XUẤT (-), Type 3 = HOÀN HÀNG (+), Type 21 = ĐIỀU CHỈNH (dấu theo quantity)
         $query = "
             SELECT
                 li.local_product_sku,
@@ -56,6 +56,7 @@ class TGS_POS_Realtime_Inventory {
                     CASE
                         WHEN li.local_ledger_item_type = 1 THEN li.quantity
                         WHEN li.local_ledger_item_type = 2 THEN -li.quantity
+                        WHEN li.local_ledger_item_type = 3 THEN li.quantity
                         WHEN li.local_ledger_item_type = 21 THEN li.quantity
                         ELSE 0
                     END
@@ -64,6 +65,7 @@ class TGS_POS_Realtime_Inventory {
                     CASE
                         WHEN li.local_ledger_item_type = 1 THEN (li.quantity * COALESCE(li.price, 0))
                         WHEN li.local_ledger_item_type = 2 THEN -(li.quantity * COALESCE(li.price, 0))
+                        WHEN li.local_ledger_item_type = 3 THEN (li.quantity * COALESCE(li.price, 0))
                         WHEN li.local_ledger_item_type = 21 THEN (li.quantity * COALESCE(li.price, 0))
                         ELSE 0
                     END
@@ -71,7 +73,7 @@ class TGS_POS_Realtime_Inventory {
             FROM {$item_table} li
             INNER JOIN {$ledger_table} l ON li.local_ledger_id = l.local_ledger_id
             WHERE l.local_ledger_approver_status = 1
-                AND li.local_ledger_item_type IN (1, 2, 21)
+                AND li.local_ledger_item_type IN (1, 2, 3, 21)
             GROUP BY li.local_product_sku
         ";
 
