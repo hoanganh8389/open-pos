@@ -366,7 +366,7 @@ if (
         display: grid;
         grid-template-columns: 150px minmax(0, 1fr);
         gap: 10px;
-        padding: 10px;
+        padding: 2px 10px;
         position: relative;
         overflow: visible;
         z-index: 15;
@@ -402,7 +402,7 @@ if (
 
     .pos-compact-header-main {
         display: grid;
-        gap: 10px;
+        gap: 5px;
         overflow: visible;
     }
 
@@ -415,9 +415,9 @@ if (
         overflow-x: auto;
         overflow-y: hidden;
         padding: 3px 4px 5px;
-        border: 1px solid var(--pos-compact-border-soft);
+        /* border: 1px solid var(--pos-compact-border-soft); */
         border-radius: 10px;
-        background: linear-gradient(180deg, #fdfefe 0%, #edf4fd 100%);
+        /* background: linear-gradient(180deg, #fdfefe 0%, #edf4fd 100%); */
         scrollbar-width: thin;
         scrollbar-color: #9fb4cc transparent;
     }
@@ -535,7 +535,7 @@ if (
         text-transform: uppercase;
         letter-spacing: 0.05em;
         color: #111827;
-        margin-bottom: 8px;
+        margin-bottom: 4px;
     }
 
     .pos-compact-input,
@@ -1001,7 +1001,7 @@ if (
         display: grid;
         grid-template-columns: minmax(0, 1.5fr) minmax(300px, 0.8fr);
         gap: 10px;
-        padding: 10px;
+        padding: 6px 10px;
         min-height: 0;
     }
 
@@ -1241,7 +1241,7 @@ if (
     .pos-compact-summary__totals {
         display: grid;
         align-content: start;
-        gap: 8px;
+        gap: 4px;
     }
 
     .pos-compact-summary__line {
@@ -1940,8 +1940,8 @@ if (
                             <div class="pos-compact-meta-grid">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Số phiếu xuất</label>
-                                    <input type="text" class="pos-compact-input"
-                                        :value="getCurrentInvoiceCodeDisplay()" readonly>
+                                    <input type="text" class="pos-compact-input" :value="getCurrentInvoiceCodeDisplay()"
+                                        readonly>
                                 </div>
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Ngày xuất</label>
@@ -2391,8 +2391,7 @@ if (
                                         <tr
                                             :class="row.outOfStock ? 'opacity-60 bg-red-50' : (row.disabled ? 'opacity-60 bg-slate-100' : '')">
                                             <td class="text-center">
-                                                <button type="button"
-                                                    :disabled="row.disabled"
+                                                <button type="button" :disabled="row.disabled"
                                                     @click="togglePromotionSelectionRow(row.rowKey)"
                                                     class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
                                                     :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
@@ -2409,7 +2408,8 @@ if (
                                             <td class="text-left" x-text="row.unitName"></td>
                                             <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
                                             <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
-                                                x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''"></td>
+                                                x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
+                                            </td>
                                             <td x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
                                             <td x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
                                             <td x-text="formatNumber(row.selectedQty || 0)"></td>
@@ -2935,8 +2935,7 @@ if (
                                                 <tr class="border-b border-slate-100 last:border-b-0"
                                                     :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                                     <td class="px-2 py-1 text-center">
-                                                        <button type="button"
-                                                            :disabled="row.disabled"
+                                                        <button type="button" :disabled="row.disabled"
                                                             @click="togglePromotionSelectionRow(row.rowKey)"
                                                             class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
                                                             :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
@@ -4147,8 +4146,7 @@ if (
                                                 <tr class="border-b border-slate-100 last:border-b-0"
                                                     :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                                     <td class="px-2 py-1 text-center">
-                                                        <button type="button"
-                                                            :disabled="row.disabled"
+                                                        <button type="button" :disabled="row.disabled"
                                                             @click="togglePromotionSelectionRow(row.rowKey)"
                                                             class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
                                                             :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
@@ -4170,7 +4168,8 @@ if (
                                                         x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
                                                     <td class="px-2 py-1 text-right"
                                                         :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : 'text-slate-700'"
-                                                        x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''"></td>
+                                                        x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
+                                                    </td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
                                                         x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''">
                                                     </td>
@@ -5232,8 +5231,7 @@ if (
                                         <tr class="border-b border-slate-100 last:border-b-0"
                                             :class="row.outOfStock ? 'opacity-60 bg-red-100' : (row.disabled ? 'opacity-55 bg-slate-200' : '')">
                                             <td class="px-2 py-1 text-center">
-                                                <button type="button"
-                                                    :disabled="row.disabled"
+                                                <button type="button" :disabled="row.disabled"
                                                     @click="togglePromotionSelectionRow(row.rowKey)"
                                                     class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
                                                     :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
@@ -5255,7 +5253,8 @@ if (
                                                 x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
                                             <td class="px-2 py-1 text-right"
                                                 :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : 'text-slate-700'"
-                                                x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''"></td>
+                                                x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
+                                            </td>
                                             <td class="px-2 py-1 text-right text-slate-700"
                                                 x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
                                             <td class="px-2 py-1 text-right text-cyan-700"
