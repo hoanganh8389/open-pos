@@ -36,6 +36,7 @@ window.posPersistenceMethods = {
           customer: tab.customer,
           customerSearchDraft: tab.customerSearchDraft || "",
           meta: tab.meta || null,
+          exchangeReturnDraft: tab.exchangeReturnDraft || null,
           promotionState:
             tab.id === this.activeTabId && currentPromotionState
               ? currentPromotionState
@@ -86,6 +87,10 @@ window.posPersistenceMethods = {
         title: tab.title || "",
         customerSearchDraft: tab.customerSearchDraft || "",
         meta: tab.meta || null,
+        exchangeReturnDraft:
+          tab.exchangeReturnDraft && typeof tab.exchangeReturnDraft === "object"
+            ? tab.exchangeReturnDraft
+            : null,
         customer: this.normalizeCustomer(tab.customer),
         promotionState:
           typeof this.clonePromotionState === "function"

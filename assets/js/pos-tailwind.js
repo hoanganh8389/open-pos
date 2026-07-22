@@ -325,6 +325,7 @@ function initPosApp() {
   const orderMethods = window.posOrderMethods || {};
   const uiMethods = window.posUiMethods || {};
   const htSoftImportMethods = window.posHtSoftImportMethods || {};
+  const exchangeReturnMethods = window.posExchangeReturnMethods || {};
 
   return {
     // Include all mixin modules
@@ -343,6 +344,7 @@ function initPosApp() {
     ...orderMethods,
     ...uiMethods,
     ...htSoftImportMethods,
+    ...exchangeReturnMethods,
 
     // ===== STATE =====
 
@@ -615,6 +617,7 @@ function initPosApp() {
     // UI / Modals
     showThemeModal: false,
     showOrderHistoryModal: false,
+    showExchangeReturnModal: false,
     showCompactPromotionModal: false,
     showCompactPageModal: false,
     compactPageModalTitle: "",
@@ -632,6 +635,25 @@ function initPosApp() {
     confirmModalMessage: "",
     confirmModalCallback: null,
     showSessionExpiredModal: false,
+    exchangeReturn: (typeof exchangeReturnMethods.createExchangeReturnState === "function")
+      ? exchangeReturnMethods.createExchangeReturnState()
+      : {
+          loadingOrders: false,
+          loadingSale: false,
+          submitting: false,
+          orders: [],
+          selectedSale: null,
+          selectedSaleId: 0,
+          selectedSaleCode: "",
+          exportLedgerId: 0,
+          saleItems: [],
+          reason: "",
+          replacementNote: "",
+          error: "",
+          orderPickerError: "",
+          orderPickerOpen: false,
+          lastResult: null,
+        },
     sessionExpiredTitle: "Phiên đăng nhập đã hết hạn",
     sessionExpiredMessage:
       "Phiên đăng nhập POS đã hết hạn. Vui lòng đăng nhập lại để tiếp tục bán hàng.",
