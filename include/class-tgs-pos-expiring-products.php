@@ -24,6 +24,7 @@ class TGS_POS_Expiring_Products
     public static function ajax_get_expiring_products()
     {
         check_ajax_referer('tgs_pos_nonce', 'nonce');
+        nocache_headers();
 
         $days = max(0, min(365, (int) ($_POST['days'] ?? 0)));
         $hsd_filter = sanitize_key($_POST['hsd_filter'] ?? 'all');
@@ -406,29 +407,17 @@ class TGS_POS_Expiring_Products
 
     private static function get_payload_cache_key($days, $hsd_filter)
     {
-        return 'payload:' . get_current_blog_id() . ':' . (int) $days . ':' . sanitize_key((string) $hsd_filter);
+        return 'payload:v2:' . get_current_blog_id() . ':' . (int) $days . ':' . sanitize_key((string) $hsd_filter);
     }
 
     private static function get_cached_payload($cache_key)
     {
-        $cached = wp_cache_get($cache_key, self::CACHE_GROUP);
-        if ($cached !== false) {
-            return is_array($cached) ? $cached : null;
-        }
-
-        $cached = get_transient('tgs_pos_expiring_' . md5($cache_key));
-        if ($cached !== false) {
-            wp_cache_set($cache_key, $cached, self::CACHE_GROUP, self::CACHE_TTL);
-            return is_array($cached) ? $cached : null;
-        }
-
         return null;
     }
 
     private static function set_cached_payload($cache_key, array $payload)
     {
-        wp_cache_set($cache_key, $payload, self::CACHE_GROUP, self::CACHE_TTL);
-        set_transient('tgs_pos_expiring_' . md5($cache_key), $payload, self::CACHE_TTL);
+        return;
     }
 }
 

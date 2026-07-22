@@ -289,6 +289,98 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         overflow-y: auto;
     }
 
+    .tgs-expiring-toolbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        flex-wrap: nowrap;
+        margin-top: 14px;
+    }
+
+    .tgs-expiring-summary {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        flex: 0 0 auto;
+        padding: 7px 12px;
+        border: 1px solid #dbe4ee;
+        border-radius: 999px;
+        background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+        color: #475569;
+        font-size: 12px;
+        line-height: 1.2;
+        box-shadow: 0 8px 20px rgba(15, 23, 42, 0.05);
+        white-space: nowrap;
+    }
+
+    .tgs-expiring-summary strong {
+        color: #0f172a;
+        font-weight: 700;
+    }
+
+    .tgs-expiring-toolbar-controls {
+        display: inline-flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 8px;
+        padding: 0;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
+        flex-wrap: nowrap;
+        flex: 0 0 auto;
+    }
+
+    .tgs-expiring-toolbar-label {
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: #64748b;
+        white-space: nowrap;
+        line-height: 1;
+    }
+
+    .tgs-expiring-page-size {
+        width: auto;
+        min-width: 118px;
+        height: 36px;
+        border-radius: 12px;
+        background: #f8fafc;
+        border-color: #dbe4ee;
+        padding-left: 10px;
+        padding-right: 36px;
+        font-size: 12px;
+        line-height: 1;
+    }
+
+    .tgs-expiring-nav-btn {
+        min-width: 74px;
+        height: 36px;
+        border-radius: 12px;
+        border: 1px solid #dbe4ee;
+        background: #fff;
+        color: #334155;
+        font-weight: 600;
+        font-size: 12px;
+        line-height: 1;
+        transition: all 0.2s ease;
+    }
+
+    .tgs-expiring-nav-btn:hover:not(:disabled) {
+        border-color: var(--pos-accent);
+        color: var(--pos-accent);
+        background: #f8fafc;
+    }
+
+    .tgs-expiring-nav-btn:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+
     .tgs-section-tone-nontracking {
         background: linear-gradient(135deg, #f0fdf4 0%, #f8fafc 100%);
     }
@@ -304,6 +396,26 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
         .tgs-entry-grid {
             grid-template-columns: 1fr;
+        }
+
+        .tgs-expiring-toolbar {
+            flex-wrap: wrap;
+            align-items: stretch;
+        }
+
+        .tgs-expiring-summary {
+            white-space: normal;
+        }
+
+        .tgs-expiring-toolbar-controls {
+            width: 100%;
+            justify-content: flex-start;
+            overflow-x: auto;
+        }
+
+        .tgs-expiring-page-size,
+        .tgs-expiring-nav-btn {
+            flex: 0 0 auto;
         }
     }
 </style>
@@ -772,18 +884,18 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             }
 
             meta.after(
-                '<div id="tgs-expiring-toolbar" class="mt-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">'
-                + '<div id="tgs-pagination-summary" class="text-sm text-slate-500"></div>'
-                + '<div class="flex items-center gap-2">'
-                + '<label for="tgs-page-size" class="text-sm text-slate-500">Hien thi</label>'
-                + '<select id="tgs-page-size" class="pos-filter-input !w-auto !min-w-[110px]">'
-                + '<option value="100" selected>100 dong</option>'
-                + '<option value="250">250 dong</option>'
-                + '<option value="500">500 dong</option>'
-                + '<option value="all">Tat ca</option>'
+                '<div id="tgs-expiring-toolbar" class="tgs-expiring-toolbar">'
+                + '<div id="tgs-pagination-summary" class="tgs-expiring-summary"></div>'
+                + '<div class="tgs-expiring-toolbar-controls">'
+                + '<label for="tgs-page-size" class="tgs-expiring-toolbar-label">Hiển thị</label>'
+                + '<select id="tgs-page-size" class="pos-filter-input tgs-expiring-page-size">'
+                + '<option value="100" selected>100 dòng</option>'
+                + '<option value="250">250 dòng</option>'
+                + '<option value="500">500 dòng</option>'
+                + '<option value="all">Tất cả</option>'
                 + '</select>'
-                + '<button type="button" id="tgs-page-prev" class="pos-btn pos-btn-secondary" disabled>Truoc</button>'
-                + '<button type="button" id="tgs-page-next" class="pos-btn pos-btn-secondary" disabled>Sau</button>'
+                + '<button type="button" id="tgs-page-prev" class="tgs-expiring-nav-btn" disabled>Trước</button>'
+                + '<button type="button" id="tgs-page-next" class="tgs-expiring-nav-btn" disabled>Sau</button>'
                 + '</div>'
                 + '</div>'
             );
@@ -800,7 +912,7 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
                 maxqty: normalizeSearchText(formatNumber(product.max_qty)),
                 expiry: normalizeSearchText([
                     product.earliest_exp_date_formatted || '',
-                    product.min_days_remaining === null || product.min_days_remaining === undefined ? '' : ('Con ' + product.min_days_remaining + ' ngay')
+                    product.min_days_remaining === null || product.min_days_remaining === undefined ? '' : ('Còn ' + product.min_days_remaining + ' ngày')
                 ].join(' '))
             };
 
@@ -874,10 +986,10 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
             var start = totalItems ? ((currentPage - 1) * effectivePageSize) + 1 : 0;
             var end = totalItems ? Math.min(start + effectivePageSize - 1, totalItems) : 0;
 
-            $('#tgs-pagination-summary').text(
+            $('#tgs-pagination-summary').html(
                 totalItems
-                    ? ('Showing ' + formatNumber(start) + ' - ' + formatNumber(end) + ' / ' + formatNumber(totalItems) + ' products')
-                    : 'No matching products'
+                    ? ('<strong>' + formatNumber(start) + ' - ' + formatNumber(end) + '</strong><span>/</span><span>' + formatNumber(totalItems) + ' sản phẩm</span>')
+                    : '<strong>0</strong><span>/</span><span>Không có sản phẩm phù hợp</span>'
             );
             $('#tgs-page-prev').prop('disabled', currentPage <= 1);
             $('#tgs-page-next').prop('disabled', currentPage >= totalPages || totalItems === 0);
