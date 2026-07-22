@@ -56,7 +56,7 @@ class TGS_POS_Expiring_Products
     private static function build_date_monitor_payload($days, $debug_enabled = false, $hsd_filter = 'all')
     {
         if (!class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::ensure_source()) {
-            return new WP_Error('missing_global_product_source', 'Nguồn sản phẩm global chưa sẵn sàng');
+            return new WP_Error('missing_global_product_source', 'Nguon san pham global chua san sang');
         }
 
         $cache_key = self::get_payload_cache_key($days, $hsd_filter);
@@ -100,18 +100,17 @@ class TGS_POS_Expiring_Products
             return [];
         }
 
-        // Query tất cả sản phẩm từ local_ledger_item, chỉ lấy phiếu đã duyệt
         $where = [
             '(i.is_deleted = 0 OR i.is_deleted IS NULL)',
             '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
-            'l.local_ledger_approver_status = 1'
+            'l.local_ledger_approver_status = 1',
         ];
         $params = [];
 
         if ($hsd_filter === 'has_hsd') {
             $where[] = "i.exp_date IS NOT NULL AND TRIM(i.exp_date) <> '' AND i.exp_date <> '0000-00-00'";
             if (!empty($exp_date_limit)) {
-                $where[] = "i.exp_date <= %s";
+                $where[] = 'i.exp_date <= %s';
                 $params[] = $exp_date_limit;
             }
         } else {
@@ -131,7 +130,7 @@ class TGS_POS_Expiring_Products
                         ELSE COALESCE({$qty_col}, 0)
                     END)";
 
-        $sql = "SELECT i.local_product_sku, i.exp_date, {$qty_sum} as total_qty, MAX(i.is_tracking) as is_tracking
+        $sql = "SELECT i.local_product_sku, i.exp_date, {$qty_sum} AS total_qty, MAX(i.is_tracking) AS is_tracking
                 FROM {$item_table} i
                 INNER JOIN {$ledger_table} l ON l.local_ledger_id = i.local_ledger_id
                 WHERE " . implode(' AND ', $where) . "
@@ -153,10 +152,11 @@ class TGS_POS_Expiring_Products
             return [];
         }
 
-        // Lấy thông tin sản phẩm từ global table
-        $skus = array_unique(array_column($items, 'local_product_sku'));
-        $product_map = [];
+        $skus = array_values(array_unique(array_filter(array_map(static function ($item) {
+            return trim((string) ($item['local_product_sku'] ?? ''));
+        }, $items))));
 
+        $product_map = [];
         if (!empty($skus)) {
             global $wpdb;
             $table = TGS_POS_Global_Products::product_table();
@@ -173,63 +173,80 @@ class TGS_POS_Expiring_Products
                         global_product_unit,
                         global_product_barcode_main,
                         global_product_thumbnail,
-                        global_product_is_tracking
+                        global_product_is_tracking,
+                        global_product_category_path,
+                        global_product_tag
                     FROM {$table}
                     WHERE global_product_sku IN ({$placeholders}) AND (deleted_at IS NULL)";
             $rows = $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) ?: [];
 
             foreach ($rows as $row) {
-                $sku = (string) ($row['global_product_sku'] ?? '');
+                $sku = trim((string) ($row['global_product_sku'] ?? ''));
                 if ($sku !== '') {
                     $product_map[$sku] = $row;
                 }
             }
         }
 
-        // Lấy tồn kho thực tế cho tất cả SKU
+        $strategic_map = self::get_strategic_mapping_for_skus($skus);
         $stock_map = TGS_POS_Global_Products::get_stock_for_skus($skus, $blog_id, [
             'include_projected' => false,
         ]);
-
-        // Lấy cấu hình tồn max theo SKU + blog hiện tại
         $max_qty_map = self::get_max_qty_for_skus($skus, $blog_id);
 
         $products = [];
         foreach ($items as $item) {
-            $sku = (string) $item['local_product_sku'];
+            $sku = trim((string) ($item['local_product_sku'] ?? ''));
             $global_product = $product_map[$sku] ?? null;
             if (!$global_product) {
                 continue;
             }
 
             $pos = TGS_POS_Global_Products::product_to_pos($global_product);
-            $product_id = (int) $pos['id'];
+            $product_id = (int) ($pos['id'] ?? 0);
+            if ($product_id <= 0) {
+                continue;
+            }
+
+            $strategic_info = $strategic_map[$sku] ?? self::empty_strategic_mapping();
+            $strategic_group_label = (string) ($strategic_info['group_label'] ?? '');
+            $strategic_groups = $strategic_group_label !== '' ? [$strategic_group_label] : [];
+
             $raw_exp_date = TGS_POS_Global_Products::normalize_empty_date($item['exp_date'] ?? '');
             $is_no_hsd = empty($raw_exp_date);
-
             if ($hsd_filter === 'has_hsd' && $is_no_hsd) {
                 continue;
             }
 
             $exp_key = $is_no_hsd ? '__NO_HSD__' : $raw_exp_date;
-            $exp_label = $is_no_hsd ? 'Không HSD' : self::format_date($raw_exp_date);
+            $exp_label = $is_no_hsd ? 'Khong HSD' : self::format_date($raw_exp_date);
             $days_remaining = $is_no_hsd ? null : self::calculate_days_remaining($raw_exp_date);
             $qty = (float) ($item['total_qty'] ?? 0);
             $is_tracking = (int) ($item['is_tracking'] ?? 1);
 
-            // Lấy tồn kho thực tế từ stock_map
             $stock = $stock_map[$sku] ?? ['actual_stock' => 0];
             $actual_stock = (float) ($stock['actual_stock'] ?? 0);
 
             if (!isset($products[$product_id])) {
                 $products[$product_id] = [
                     'product_id' => $product_id,
-                    'product_name' => (string) $pos['base_name'],
-                    'barcode_main' => (string) $pos['barcode_main'],
+                    'product_name' => (string) ($pos['base_name'] ?? ''),
+                    'barcode_main' => (string) ($pos['barcode_main'] ?? ''),
                     'sku' => $sku,
-                    'image' => (string) $pos['image'],
-                    'sale_price' => (float) $pos['price'],
+                    'image' => (string) ($pos['image'] ?? ''),
+                    'sale_price' => (float) ($pos['price'] ?? 0),
                     'is_tracking' => $is_tracking,
+                    'category_path' => (string) ($global_product['global_product_category_path'] ?? ''),
+                    'product_tag' => (int) ($global_product['global_product_tag'] ?? 0),
+                    'strategic_group_id' => (int) ($strategic_info['group_id'] ?? 0),
+                    'strategic_group_code' => (string) ($strategic_info['group_code'] ?? ''),
+                    'strategic_group_name' => (string) ($strategic_info['group_name'] ?? ''),
+                    'strategic_group_path' => (string) ($strategic_info['group_path'] ?? ''),
+                    'strategic_group_label' => $strategic_group_label,
+                    'strategic_sort_order' => (int) ($strategic_info['sort_order'] ?? PHP_INT_MAX),
+                    'strategic_groups' => $strategic_groups,
+                    'primary_strategic_group' => $strategic_group_label,
+                    'is_strategic_group' => !empty($strategic_groups),
                     'total_qty' => 0,
                     'actual_stock' => $actual_stock,
                     'max_qty' => (float) ($max_qty_map[$sku] ?? 0),
@@ -278,6 +295,7 @@ class TGS_POS_Expiring_Products
 
         $products = array_values($products);
         self::sort_products($products);
+
         return $products;
     }
 
@@ -307,7 +325,7 @@ class TGS_POS_Expiring_Products
 
         $map = [];
         foreach ($rows as $row) {
-            $sku = (string) ($row['product_sku'] ?? '');
+            $sku = trim((string) ($row['product_sku'] ?? ''));
             if ($sku !== '') {
                 $map[$sku] = (float) ($row['max_qty'] ?? 0);
             }
@@ -326,7 +344,7 @@ class TGS_POS_Expiring_Products
         foreach ($products as $product) {
             $total_qty += (float) ($product['total_qty'] ?? 0);
             $total_entries += (int) ($product['total_entries'] ?? 0);
-            if ($product['is_tracking']) {
+            if (!empty($product['is_tracking'])) {
                 $tracking_count++;
             } else {
                 $non_tracking_count++;
@@ -367,15 +385,154 @@ class TGS_POS_Expiring_Products
     private static function sort_products(array &$products)
     {
         usort($products, static function ($left, $right) {
-            $left_days = $left['min_days_remaining'] ?? PHP_INT_MAX;
-            $right_days = $right['min_days_remaining'] ?? PHP_INT_MAX;
-            $days_compare = (int) $left_days <=> (int) $right_days;
-            if ($days_compare !== 0) {
-                return $days_compare;
+            $left_strategic = !empty($left['is_strategic_group']) ? 0 : 1;
+            $right_strategic = !empty($right['is_strategic_group']) ? 0 : 1;
+            $strategic_compare = $left_strategic <=> $right_strategic;
+            if ($strategic_compare !== 0) {
+                return $strategic_compare;
+            }
+
+            $left_order = (int) ($left['strategic_sort_order'] ?? PHP_INT_MAX);
+            $right_order = (int) ($right['strategic_sort_order'] ?? PHP_INT_MAX);
+            if ($left_order !== $right_order) {
+                return $left_order <=> $right_order;
             }
 
             return strcasecmp((string) ($left['product_name'] ?? ''), (string) ($right['product_name'] ?? ''));
         });
+    }
+
+    private static function get_strategic_mapping_for_skus(array $skus)
+    {
+        global $wpdb;
+
+        $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+            return trim((string) $sku);
+        }, $skus))));
+
+        if (empty($skus)) {
+            return [];
+        }
+
+        $mapping_table = $wpdb->base_prefix . 'global_product_sci_mapping';
+        $hcl_table = $wpdb->base_prefix . 'global_sci';
+        if (!TGS_POS_Global_Products::table_exists($mapping_table) || !TGS_POS_Global_Products::table_exists($hcl_table)) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+        $sql = "SELECT
+                    m.sku,
+                    m.global_sci_id,
+                    s.sci_code,
+                    s.name,
+                    s.path
+                FROM {$mapping_table} m
+                INNER JOIN {$hcl_table} s ON s.id = m.global_sci_id
+                WHERE m.sku IN ({$placeholders})
+                  AND m.global_sci_id > 0
+                  AND (s.is_deleted = 0 OR s.is_deleted IS NULL)";
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) ?: [];
+
+        if (empty($rows)) {
+            return [];
+        }
+
+        $nodes = [];
+        foreach ($rows as $row) {
+            $group_id = (int) ($row['global_sci_id'] ?? 0);
+            if ($group_id <= 0 || isset($nodes[$group_id])) {
+                continue;
+            }
+
+            $group_path = trim((string) ($row['path'] ?? ''));
+            $nodes[$group_id] = [
+                'group_id' => $group_id,
+                'path_sort_key' => self::normalize_path_for_sort($group_path),
+            ];
+        }
+
+        uasort($nodes, static function ($left, $right) {
+            $path_compare = strcmp((string) ($left['path_sort_key'] ?? ''), (string) ($right['path_sort_key'] ?? ''));
+            if ($path_compare !== 0) {
+                return $path_compare;
+            }
+
+            return ((int) ($left['group_id'] ?? 0)) <=> ((int) ($right['group_id'] ?? 0));
+        });
+
+        $sort_order_map = [];
+        $sort_index = 0;
+        foreach ($nodes as $group_id => $node) {
+            $sort_order_map[(int) $group_id] = $sort_index++;
+        }
+
+        $mapping = [];
+        foreach ($rows as $row) {
+            $sku = trim((string) ($row['sku'] ?? ''));
+            $group_id = (int) ($row['global_sci_id'] ?? 0);
+            if ($sku === '' || $group_id <= 0 || isset($mapping[$sku])) {
+                continue;
+            }
+
+            $mapping[$sku] = [
+                'group_id' => $group_id,
+                'group_code' => trim((string) ($row['sci_code'] ?? '')),
+                'group_name' => trim((string) ($row['name'] ?? '')),
+                'group_path' => trim((string) ($row['path'] ?? '')),
+                'group_label' => self::build_strategic_group_label($row),
+                'sort_order' => (int) ($sort_order_map[$group_id] ?? PHP_INT_MAX),
+            ];
+        }
+
+        return $mapping;
+    }
+
+    private static function build_strategic_group_label(array $row)
+    {
+        $name = trim((string) ($row['name'] ?? ''));
+        $code = trim((string) ($row['sci_code'] ?? ''));
+
+        if ($name !== '' && $code !== '') {
+            return $code . ' - ' . $name;
+        }
+
+        if ($name !== '') {
+            return $name;
+        }
+
+        if ($code !== '') {
+            return $code;
+        }
+
+        return trim((string) ($row['path'] ?? ''));
+    }
+
+    private static function normalize_path_for_sort($path)
+    {
+        $normalized = str_replace('\\', '/', trim((string) $path));
+        $segments = array_values(array_filter(array_map('trim', explode('/', $normalized)), 'strlen'));
+        if (empty($segments)) {
+            return 'zzz';
+        }
+
+        $lowered = array_map(static function ($segment) {
+            return function_exists('mb_strtolower') ? mb_strtolower($segment, 'UTF-8') : strtolower($segment);
+        }, $segments);
+
+        return implode('/', $lowered);
+    }
+
+    private static function empty_strategic_mapping()
+    {
+        return [
+            'group_id' => 0,
+            'group_code' => '',
+            'group_name' => '',
+            'group_path' => '',
+            'group_label' => '',
+            'sort_order' => PHP_INT_MAX,
+        ];
     }
 
     private static function is_debug_requested()
@@ -393,6 +550,7 @@ class TGS_POS_Expiring_Products
     {
         global $wpdb;
         $item_table = $wpdb->prefix . 'local_ledger_item';
+
         return [
             'blog_id' => (int) get_current_blog_id(),
             'days_filter' => isset($_POST['days']) ? (int) $_POST['days'] : null,
