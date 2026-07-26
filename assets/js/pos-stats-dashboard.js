@@ -31,6 +31,8 @@
     rangeLabel: document.getElementById("dashboard-range-label"),
     cashRevenue: document.getElementById("dashboard-cash-revenue"),
     transferRevenue: document.getElementById("dashboard-transfer-revenue"),
+    refundAmount: document.getElementById("dashboard-refund-amount"),
+    netRevenue: document.getElementById("dashboard-net-revenue"),
     totalOrders: document.getElementById("dashboard-total-orders"),
     returnOrders: document.getElementById("dashboard-return-orders"),
     promoOrders: document.getElementById("dashboard-promo-orders"),
@@ -180,6 +182,19 @@
     }
     if (elements.transferRevenue) {
       elements.transferRevenue.textContent = formatCurrency(summary.transfer_revenue || 0);
+    }
+    if (elements.refundAmount) {
+      elements.refundAmount.textContent = formatCurrency(summary.refund_amount || 0);
+    }
+    if (elements.netRevenue) {
+      // Backend đã tính sẵn; fallback phòng khi bản cũ chưa trả net_revenue.
+      const netRevenue = summary.net_revenue != null
+        ? summary.net_revenue
+        : Math.max(
+            0,
+            (summary.cash_revenue || 0) + (summary.transfer_revenue || 0) - (summary.refund_amount || 0),
+          );
+      elements.netRevenue.textContent = formatCurrency(netRevenue);
     }
     elements.totalOrders.textContent = formatNumber(summary.total_orders || 0);
     if (elements.returnOrders) {

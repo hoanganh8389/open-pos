@@ -2210,6 +2210,7 @@ class TGS_POS_Ajax_Order
         $date_range = self::get_dashboard_date_range_from_request();
         $rows = self::get_dashboard_order_rows($date_range['start'], $date_range['end']);
         $return_summary = self::get_dashboard_return_summary($date_range['start'], $date_range['end']);
+        $refund_summary = self::get_dashboard_refund_summary($date_range['start'], $date_range['end']);
         $status_map = self::get_list_order_status_map();
         $orders = [];
 
@@ -2225,6 +2226,12 @@ class TGS_POS_Ajax_Order
             'promo_orders' => 0,
             'return_orders' => intval($return_summary['return_orders'] ?? 0),
             'return_amount' => floatval($return_summary['return_amount'] ?? 0),
+            // Phiếu chi hoàn tiền, tính theo ngày tạo phiếu chi.
+            'refund_count' => intval($refund_summary['refund_count'] ?? 0),
+            'refund_amount' => floatval($refund_summary['refund_amount'] ?? 0),
+            'refund_cash' => floatval($refund_summary['refund_cash'] ?? 0),
+            'refund_transfer' => floatval($refund_summary['refund_transfer'] ?? 0),
+            'net_revenue' => 0,
         ];
 
         $hourly_breakdown = [];
@@ -2261,8 +2268,15 @@ class TGS_POS_Ajax_Order
         }
 
         $summary['total_revenue'] = max(0, $summary['total_revenue'] - $summary['return_amount']);
-        $summary['cash_revenue'] = max(0, $summary['cash_revenue'] - floatval($return_summary['cash_amount'] ?? 0));
-        $summary['transfer_revenue'] = max(0, $summary['transfer_revenue'] - floatval($return_summary['transfer_amount'] ?? 0));
+
+        // Tiền mặt / chuyển khoản để NGUYÊN tổng phiếu thu (gross). Phần hoàn
+        // tiền được tách hẳn ra thẻ "Tổng phiếu chi" và chỉ trừ một lần duy
+        // nhất ở "Doanh thu cuối cùng" — trước đây trừ ngay tại đây nên nếu
+        // giữ lại sẽ thành trừ hai lần.
+        $summary['net_revenue'] = max(
+            0,
+            $summary['cash_revenue'] + $summary['transfer_revenue'] - $summary['refund_amount']
+        );
 
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
         foreach ($hourly_breakdown as $bucket) {
@@ -2482,6 +2496,95 @@ class TGS_POS_Ajax_Order
             $start,
             $end
         ]), ARRAY_A);
+    }
+
+    /**
+     * Tổng phiếu chi hoàn tiền cho khách trong kỳ.
+     *
+     * Khác get_dashboard_return_summary(): ở đây lọc theo created_at của CHÍNH
+     * phiếu chi (thời điểm bấm tạo phiếu, lưu vào DB), không phải ngày của
+     * phiếu hoàn cha. Hai mốc này lệch nhau khi phiếu hoàn được lập hôm trước
+     * mà tiền tới hôm sau mới chi.
+     */
+    private static function get_dashboard_refund_summary($start, $end)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $summary = [
+            'refund_count' => 0,
+            'refund_amount' => 0,
+            'refund_cash' => 0,
+            'refund_transfer' => 0,
+        ];
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            return $summary;
+        }
+
+        $payment_type = defined('TGS_LEDGER_TYPE_PAYMENT') ? TGS_LEDGER_TYPE_PAYMENT : 8;
+        $return_type = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $has_meta = $wpdb->get_var("SHOW TABLES LIKE '$meta_table'") === $meta_table;
+        $meta_select = $has_meta ? 'm.local_ledger_meta_value' : 'NULL AS local_ledger_meta_value';
+        $meta_join = $has_meta
+            ? "LEFT JOIN $meta_table m ON m.local_ledger_meta_id = p.local_ledger_meta_id"
+            : '';
+
+        // INNER JOIN sang phiếu hoàn để chỉ lấy phiếu chi sinh ra từ hoàn hàng,
+        // không dính các phiếu chi khác cùng type.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT p.local_ledger_total_amount, $meta_select
+             FROM $ledger_table p
+             INNER JOIN $ledger_table r
+                ON r.local_ledger_id = p.local_ledger_parent_id
+             $meta_join
+             WHERE p.local_ledger_type = %d
+               AND p.local_ledger_source = %d
+               AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+               AND r.local_ledger_type = %d
+               AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+               AND p.created_at >= %s
+               AND p.created_at < %s",
+            $payment_type,
+            $source_pos,
+            $return_type,
+            $start,
+            $end
+        ), ARRAY_A);
+
+        foreach ((array) $rows as $row) {
+            $amount = floatval($row['local_ledger_total_amount'] ?? 0);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $summary['refund_count']++;
+            $summary['refund_amount'] += $amount;
+
+            $meta = [];
+            if (!empty($row['local_ledger_meta_value'])) {
+                $decoded = json_decode((string) $row['local_ledger_meta_value'], true);
+                if (is_array($decoded)) {
+                    $meta = $decoded;
+                }
+            }
+
+            $method = self::normalize_list_order_payment_method(
+                $meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash'
+            );
+
+            if ($method === 'transfer') {
+                $summary['refund_transfer'] += $amount;
+            } else {
+                $summary['refund_cash'] += $amount;
+            }
+        }
+
+        return $summary;
     }
 
     private static function get_dashboard_return_summary($start, $end)
