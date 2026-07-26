@@ -515,6 +515,11 @@ function initPosApp() {
     cashInputValue: "",
     customerCashGiven: 0,
 
+    // Bổ sung ghi chú tổng cho đơn đã lên
+    showOrderNoteEditor: false,
+    orderNoteDraft: "",
+    isSavingOrderNote: false,
+
     // Receipt
     showReceiptModal: false,
     receiptNo: null,

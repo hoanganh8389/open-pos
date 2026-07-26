@@ -719,6 +719,124 @@ window.posOrderMethods = {
     }
   },
 
+  /**
+   * Ghi chú tổng của đơn vừa lên — NVBH hay quên nhập trước khi thanh toán,
+   * nên cho bổ sung ngay ở màn hình hóa đơn.
+   */
+  getLastOrderNote() {
+    return String(this.lastOrderInfo?.order_note ?? "");
+  },
+
+  /**
+   * Đọc ghi chú đang lưu của phiếu. Tùy luồng thanh toán, lastOrderInfo có thể
+   * chưa mang order_note — mở editor với chuỗi rỗng rồi bấm Lưu sẽ xóa nhầm
+   * ghi chú cũ, nên trường hợp chưa biết thì hỏi lại server.
+   */
+  async fetchLastOrderNote(ledgerId) {
+    if (typeof this.lastOrderInfo?.order_note === "string") {
+      return this.lastOrderInfo.order_note;
+    }
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_order_detail");
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+    formData.append("order_id", ledgerId);
+
+    const response = await fetch(
+      window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+      { method: "POST", body: formData },
+    );
+    const result = await response.json();
+    if (!result?.success) {
+      throw new Error(result?.data?.message || "Không đọc được ghi chú đơn hàng");
+    }
+
+    return String(result.data?.order_note ?? "");
+  },
+
+  async openOrderNoteEditor() {
+    const ledgerId = Number(this.lastOrderInfo?.order_id || 0);
+    if (ledgerId <= 0) {
+      this.showToast("warning", "Không tìm thấy phiếu để ghi chú");
+      return;
+    }
+
+    try {
+      const currentNote = await this.fetchLastOrderNote(ledgerId);
+      if (this.lastOrderInfo) {
+        this.lastOrderInfo.order_note = currentNote;
+      }
+      this.orderNoteDraft = currentNote;
+    } catch (error) {
+      console.error("Lỗi đọc ghi chú đơn hàng:", error);
+      this.showToast("error", "Không đọc được ghi chú hiện tại của đơn");
+      return;
+    }
+
+    this.showOrderNoteEditor = true;
+    this.$nextTick(() => {
+      const input = this.$refs?.orderNoteEditorField;
+      if (!input) return;
+      input.focus();
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    });
+  },
+
+  closeOrderNoteEditor() {
+    if (this.isSavingOrderNote) return;
+    this.showOrderNoteEditor = false;
+  },
+
+  async saveOrderNoteEdit() {
+    const ledgerId = Number(this.lastOrderInfo?.order_id || 0);
+    if (ledgerId <= 0) {
+      this.showToast("warning", "Không tìm thấy phiếu để ghi chú");
+      return;
+    }
+    if (this.isSavingOrderNote) return;
+
+    this.isSavingOrderNote = true;
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_update_order_note");
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("ledger_id", ledgerId);
+      formData.append("order_note", this.orderNoteDraft || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        this.showToast(
+          "error",
+          result?.data?.message || "Không lưu được ghi chú",
+        );
+        return;
+      }
+
+      const savedNote = String(result.data?.order_note ?? "");
+      if (this.lastOrderInfo) {
+        // Chỉ cập nhật đơn vừa lên. Không ghi vào this.orderNote, nếu không
+        // ghi chú sẽ dính sang hóa đơn kế tiếp.
+        this.lastOrderInfo.order_note = savedNote;
+      }
+      this.showOrderNoteEditor = false;
+      this.showToast(
+        "success",
+        savedNote ? "Đã lưu ghi chú đơn hàng" : "Đã xóa ghi chú đơn hàng",
+      );
+    } catch (error) {
+      console.error("Lỗi lưu ghi chú đơn hàng:", error);
+      this.showToast("error", "Lỗi kết nối khi lưu ghi chú");
+    } finally {
+      this.isSavingOrderNote = false;
+    }
+  },
+
   markPrinted() {
     this.receiptPrintStarted = true;
     if (!this.receiptPrintStarted) {

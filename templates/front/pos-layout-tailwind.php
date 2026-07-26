@@ -7369,6 +7369,21 @@ if (
                         in được</button>
                 </div>
 
+                <!-- Bổ sung ghi chú tổng cho đơn vừa lên -->
+                <button type="button" x-on:click="openOrderNoteEditor()"
+                    class="w-full py-2.5 mb-2 border border-dashed border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    <span x-text="getLastOrderNote().trim() ? 'Sửa ghi chú đơn hàng' : 'Bổ sung ghi chú đơn hàng'"></span>
+                </button>
+                <p x-show="getLastOrderNote().trim()" x-cloak
+                    class="text-xs text-slate-500 mb-2 whitespace-pre-line break-words text-left">
+                    Ghi chú: <span class="text-slate-700 font-medium" x-text="getLastOrderNote()"></span>
+                </p>
+
                 <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế -->
                 <div class="hidden flex gap-2">
                     <?php
@@ -7376,6 +7391,39 @@ if (
                     do_action('tgs_pos_receipt_footer_buttons');
                     ?>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bổ sung / sửa ghi chú tổng của đơn vừa lên -->
+    <div x-show="showOrderNoteEditor" class="fixed inset-0 pos-modal-layer flex items-center justify-center p-4"
+        x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeOrderNoteEditor()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-gray-900 mb-0">Ghi chú đơn hàng</h3>
+                <button type="button" x-on:click="closeOrderNoteEditor()"
+                    class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500 text-lg leading-none">×</button>
+            </div>
+            <div class="px-5 py-4">
+                <p class="text-xs text-gray-500 mb-2">
+                    Số HĐ: <span class="font-semibold text-gray-700"
+                        x-text="lastOrderInfo?.sale_code || receiptNo || '—'"></span>
+                </p>
+                <textarea x-ref="orderNoteEditorField" x-model="orderNoteDraft" rows="4"
+                    class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                    placeholder="Nhập ghi chú cho đơn này..."></textarea>
+                <p class="text-xs text-gray-400 mt-2 mb-0">Để trống rồi bấm Lưu nếu muốn xóa ghi chú.</p>
+            </div>
+            <div class="px-5 py-4 bg-gray-50 border-t flex gap-3">
+                <button type="button" x-on:click="closeOrderNoteEditor()" :disabled="isSavingOrderNote"
+                    class="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50">
+                    Hủy
+                </button>
+                <button type="button" x-on:click="saveOrderNoteEdit()" :disabled="isSavingOrderNote"
+                    class="flex-1 py-2.5 bg-cyan-500 rounded-xl text-sm font-bold text-white hover:bg-cyan-600 disabled:opacity-50"
+                    x-text="isSavingOrderNote ? 'Đang lưu...' : 'Lưu ghi chú'">
+                </button>
             </div>
         </div>
     </div>

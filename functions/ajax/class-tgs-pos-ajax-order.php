@@ -81,6 +81,9 @@ class TGS_POS_Ajax_Order
         // Chi tiết đơn hàng
         add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
 
+        // Bổ sung / sửa ghi chú tổng của phiếu bán đã lên đơn
+        add_action('wp_ajax_tgs_pos_update_order_note', [__CLASS__, 'update_order_note']);
+
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
         add_action('wp_ajax_tgs_pos_save_theme_color', [__CLASS__, 'save_theme_color']);
@@ -425,6 +428,9 @@ class TGS_POS_Ajax_Order
         return [
             'order_id' => $result['order_id'],
             'sale_code' => $result['sale_code'],
+            // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
+            // this.orderNote phía POS đã bị xóa cùng giỏ hàng ở bước này.
+            'order_note' => (string) ($args['order_note'] ?? ''),
             'wc_order_id' => $args['wc_order_id'] ?? 0,
             'payment_receipts' => [],
             'is_split_payment' => 0,
@@ -4411,8 +4417,137 @@ class TGS_POS_Ajax_Order
             'payment_receipts' => $payment_receipts,
             'customer_cash_given' => $customer_cash_given,
             'sale_ledger_id' => $items_ledger_id,
+            'order_note' => self::extract_order_note($order->local_ledger_note ?? ''),
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
+        ]);
+    }
+
+    /**
+     * Tách ghi chú của NVBH ra khỏi local_ledger_note.
+     *
+     * local_ledger_note được lưu dạng "Đơn POS {mã} | Ghi chú: {ghi chú}"
+     * (xem TGS_POS_Order_Handler::create_sale_ledger).
+     */
+    private static function extract_order_note($raw_ledger_note)
+    {
+        $raw = trim((string) $raw_ledger_note);
+        if ($raw === '') {
+            return '';
+        }
+
+        if (preg_match('/\|\s*Ghi chú:\s*(.+)$/us', $raw, $matches)) {
+            return trim((string) ($matches[1] ?? ''));
+        }
+
+        // Phiếu cũ không có tiền tố "Đơn POS" thì cả chuỗi chính là ghi chú.
+        if (strpos($raw, 'Đơn POS ') !== 0) {
+            return $raw;
+        }
+
+        return '';
+    }
+
+    /**
+     * Ghép lại local_ledger_note, giữ nguyên phần tiêu đề "Đơn POS {mã}"
+     * và chỉ thay phần "| Ghi chú: ...".
+     */
+    private static function build_ledger_note($raw_ledger_note, $sale_code, $order_note)
+    {
+        $raw = trim((string) $raw_ledger_note);
+        $order_note = trim((string) $order_note);
+        $prefix = '';
+
+        if ($raw !== '') {
+            if (preg_match('/^(.*?)\s*\|\s*Ghi chú:/us', $raw, $matches)) {
+                $prefix = trim((string) ($matches[1] ?? ''));
+            } elseif (strpos($raw, 'Đơn POS ') === 0) {
+                // Chưa từng có ghi chú: cả chuỗi là phần tiêu đề.
+                $prefix = $raw;
+            }
+        }
+
+        if ($prefix === '') {
+            $sale_code = trim((string) $sale_code);
+            $prefix = $sale_code !== '' ? 'Đơn POS ' . $sale_code : 'Đơn POS';
+        }
+
+        return $order_note !== '' ? $prefix . ' | Ghi chú: ' . $order_note : $prefix;
+    }
+
+    /**
+     * Bổ sung / sửa ghi chú tổng cho phiếu bán đã lên đơn.
+     *
+     * Chỉ ghi vào đúng cột local_ledger_note của phiếu đó, không đụng tới
+     * bất kỳ cột nào khác (tổng tiền, trạng thái, meta...).
+     */
+    public static function update_order_note()
+    {
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tmd_pos_nonce')) {
+            wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
+        }
+
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Phiên đăng nhập đã hết hạn'], 403);
+        }
+
+        global $wpdb;
+        $ledger_id = intval($_POST['ledger_id'] ?? 0);
+        if ($ledger_id <= 0) {
+            wp_send_json_error(['message' => 'Thiếu ledger_id']);
+        }
+
+        $order_note = sanitize_textarea_field(wp_unslash($_POST['order_note'] ?? ''));
+        $order_note = trim($order_note);
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+
+        $ledger = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_note, local_ledger_type
+             FROM $ledger_table
+             WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $ledger_id
+        ));
+
+        if (!$ledger) {
+            wp_send_json_error(['message' => 'Không tìm thấy phiếu bán']);
+        }
+
+        if (intval($ledger->local_ledger_type) !== $type_sale_order) {
+            wp_send_json_error(['message' => 'Phiếu này không phải phiếu bán hàng']);
+        }
+
+        $new_ledger_note = self::build_ledger_note(
+            $ledger->local_ledger_note,
+            $ledger->local_ledger_code,
+            $order_note
+        );
+
+        if ($new_ledger_note === trim((string) $ledger->local_ledger_note)) {
+            wp_send_json_success([
+                'ledger_id' => $ledger_id,
+                'order_note' => $order_note,
+                'unchanged' => true,
+            ]);
+        }
+
+        $updated = $wpdb->update(
+            $ledger_table,
+            ['local_ledger_note' => $new_ledger_note],
+            ['local_ledger_id' => $ledger_id],
+            ['%s'],
+            ['%d']
+        );
+
+        if ($updated === false) {
+            wp_send_json_error(['message' => 'Không lưu được ghi chú']);
+        }
+
+        wp_send_json_success([
+            'ledger_id' => $ledger_id,
+            'order_note' => self::extract_order_note($new_ledger_note),
         ]);
     }
 
