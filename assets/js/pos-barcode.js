@@ -243,15 +243,7 @@ window.posBarcodeMethods = {
       if (isManual) {
         if (trimmedKeyword.length >= 2) {
           this.showCompactSearchModal = true;
-          // Với chuỗi dạng mã định danh, ưu tiên lookup lot để không bỏ sót dữ liệu global_product_lots.
-          if (
-            trimmedKeyword.length >= 4 &&
-            this.isLikelyProductCode(trimmedKeyword)
-          ) {
-            this.processBarcodeInput(trimmedKeyword);
-          } else {
-            this.searchProducts();
-          }
+          this.searchProducts();
         } else {
           this.searchResults = [];
           this.isSearching = false;

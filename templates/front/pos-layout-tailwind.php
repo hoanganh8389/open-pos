@@ -570,7 +570,7 @@ if (
         --pos-search-col-name: 300px;
         --pos-search-col-unit: 60px;
         --pos-search-col-stock: 50px;
-        --pos-search-col-price: 80px;
+        --pos-search-col-price: 110px;
         --pos-search-table-width: calc(var(--pos-search-col-stt) + var(--pos-search-col-sku) + var(--pos-search-col-name) + var(--pos-search-col-unit) + var(--pos-search-col-stock) + var(--pos-search-col-price));
         position: absolute;
         top: calc(100% + 6px);
