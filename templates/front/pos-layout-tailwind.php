@@ -726,6 +726,69 @@ if (
         justify-content: center;
     }
 
+    .pos-compact-search-actions {
+        display: flex;
+        gap: 8px;
+        padding: 10px;
+        border-top: 1px solid var(--pos-compact-border-soft);
+        background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
+    }
+
+    .pos-compact-search-action-btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 12px;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 6px;
+        border: 1px solid;
+        transition: all 0.16s ease;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .pos-compact-search-action-btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+    }
+
+    .pos-compact-search-action-btn--primary {
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        border-color: #1d4ed8;
+        color: #fff;
+    }
+
+    .pos-compact-search-action-btn--primary:hover {
+        background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+
+    .pos-compact-search-action-btn--success {
+        background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+        border-color: #047857;
+        color: #fff;
+    }
+
+    .pos-compact-search-action-btn--success:hover {
+        background: linear-gradient(180deg, #059669 0%, #047857 100%);
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+
+    .pos-compact-search-action-btn--danger {
+        background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+        border-color: #b91c1c;
+        color: #fff;
+    }
+
+    .pos-compact-search-action-btn--danger:hover {
+        background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
+    }
+
     .pos-compact-meta-grid {
         display: grid;
         grid-template-columns: repeat(5, minmax(0, 1fr));
@@ -1874,7 +1937,8 @@ if (
                                     <input type="text" id="barcode-search-input" class="pos-compact-searchbox__input"
                                         placeholder="SKU / barcode / tên sản phẩm" x-model="keyword"
                                         x-on:keydown="handleBarcodeKeydown($event)"
-                                        x-on:input="handleSearchInput($event)">
+                                        x-on:input="handleSearchInput($event)"
+                                        x-on:focus="keyword = ''">
                                     <button type="button" class="pos-compact-searchbox__icon"
                                         x-on:click="openBarcodeCapture()" title="Quét barcode">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
@@ -1885,7 +1949,8 @@ if (
                                     </button>
                                 </div>
                                 <div x-show="shouldShowCompactSearchModal()" x-cloak
-                                    class="pos-compact-search-dropdown">
+                                    class="pos-compact-search-dropdown"
+                                    x-on:click.outside="keyword = ''">
                                     <div x-show="isResolvingSearch" x-cloak
                                         class="pos-compact-search-dropdown__overlay">
                                         <div class="spinner" aria-hidden="true"></div>
@@ -1916,7 +1981,7 @@ if (
                                                 <tr class="pos-search-modal-row" :data-search-index="index"
                                                     :class="highlightedSearchIndex === index ? 'is-active' : ''"
                                                     x-on:mouseenter="highlightedSearchIndex = index"
-                                                    x-on:click="selectProductFromSearch(product, { source: 'search', keepSearchOpen: true })">
+                                                    x-on:click.stop="highlightedSearchIndex = index">
                                                     <td x-text="index + 1"></td>
                                                     <td x-text="product.sku || product.barcodeMain || '—'"></td>
                                                     <td class="text-left" x-text="product.name"></td>
@@ -1937,6 +2002,40 @@ if (
                                             </tr>
                                         </tbody>
                                     </table>
+                                    <div class="pos-compact-search-actions" x-show="!isResolvingSearch && searchResults.length > 0">
+                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
+                                            x-on:click.stop="(async () => {
+                                                if (!searchResults[highlightedSearchIndex]) return;
+                                                const prod = searchResults[highlightedSearchIndex];
+
+                                                // Thêm trực tiếp vào giỏ, không qua selectProductFromSearch
+                                                const tgs_product_id = prod.tgs_product_id || prod.id;
+                                                const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+                                                addToCartWithLot(prod, dummyBarcode);
+
+                                                // Giữ dropdown mở - KHÔNG xóa gì cả
+                                                showToast('success', 'Đã thêm ' + prod.name);
+                                            })()">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            <span>Chọn</span>
+                                        </button>
+                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--success"
+                                            x-on:click.stop="if (searchResults[highlightedSearchIndex]) { selectProductFromSearch(searchResults[highlightedSearchIndex], { source: 'search', keepSearchOpen: false }); keyword = ''; searchResults = []; showCompactSearchModal = false; }">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                                            </svg>
+                                            <span>Chọn và thoát</span>
+                                        </button>
+                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--danger"
+                                            x-on:click.stop="keyword = ''; searchResults = []; showCompactSearchModal = false;">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                            <span>Thoát</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -2121,6 +2220,7 @@ if (
                                         <span x-text="formatNumber(getCompactCartRowCount())"></span>
                                     </td>
                                     <td data-footer-key="qty">
+                                        <span class="font-semibold">Tổng SL: </span>
                                         <span class="font-semibold"
                                             x-text="formatNumber(getCompactCartQtyTotal())"></span>
                                     </td>
