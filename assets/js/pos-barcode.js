@@ -471,17 +471,10 @@ window.posBarcodeMethods = {
         // Auto-add if only 1 result
         if (this.searchResults.length === 1) {
           const product = this.searchResults[0];
-          const tgs_product_id = product.tgs_product_id || product.id;
-          const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-          if (typeof this.addToCartWithLot === 'function') {
-            this.addToCartWithLot(product, dummyBarcode);
-          }
-          this.keyword = '';
-          this.searchResults = [];
-          this.showCompactSearchModal = false;
-          this.selectedSearchIndex = null;
-          if (typeof this.showToast === 'function') {
-            this.showToast('success', 'Đã thêm ' + product.name);
+          if (typeof this.selectProductFromSearch === "function") {
+            // selectProductFromSearch lo phần enrich ĐVT/quy đổi, check tồn,
+            // sp tracking và HSD con; đồng thời reset + focus lại ô tìm kiếm.
+            await this.selectProductFromSearch(product, { source: "search" });
           }
           return;
         }
@@ -542,17 +535,9 @@ window.posBarcodeMethods = {
         // Auto-add if only 1 result
         if (mappedProducts.length === 1) {
           const product = mappedProducts[0];
-          const tgs_product_id = product.tgs_product_id || product.id;
-          const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-          if (typeof this.addToCartWithLot === 'function') {
-            this.addToCartWithLot(product, dummyBarcode);
-          }
-          this.keyword = '';
-          this.searchResults = [];
-          this.showCompactSearchModal = false;
-          this.selectedSearchIndex = null;
-          if (typeof this.showToast === 'function') {
-            this.showToast('success', 'Đã thêm ' + product.name);
+          if (typeof this.selectProductFromSearch === "function") {
+            // Giữ nguyên luồng gốc: enrich ĐVT/quy đổi + check tồn + modal HSD/lot.
+            await this.selectProductFromSearch(product, { source: "search" });
           }
           return;
         }

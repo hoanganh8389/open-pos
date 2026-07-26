@@ -2015,14 +2015,11 @@ if (
                                         <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
                                             x-on:click.stop="(async () => {
                                                 if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
-                                                const prod = {...searchResults[selectedSearchIndex], _keepProductSearchOpen: true, _refocusProductSearchAfterAdd: false};
+                                                const prod = searchResults[selectedSearchIndex];
 
-                                                const tgs_product_id = prod.tgs_product_id || prod.id;
-                                                const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-                                                addToCartWithLot(prod, dummyBarcode);
-
-                                                selectedSearchIndex = null;
-                                                showToast('success', 'Đã thêm ' + prod.name);
+                                                // Đi qua selectProductFromSearch để nạp saleUnitConfigs (ĐVT / quy đổi),
+                                                // kiểm tra tồn, và xử lý sp tracking / có HSD con.
+                                                await selectProductFromSearch(prod, { source: 'search', keepSearchOpen: true });
                                             })()">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
@@ -2034,15 +2031,8 @@ if (
                                                 if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
                                                 const prod = searchResults[selectedSearchIndex];
 
-                                                const tgs_product_id = prod.tgs_product_id || prod.id;
-                                                const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-                                                addToCartWithLot(prod, dummyBarcode);
-
-                                                keyword = '';
-                                                searchResults = [];
-                                                showCompactSearchModal = false;
-                                                selectedSearchIndex = null;
-                                                showToast('success', 'Đã thêm ' + prod.name);
+                                                // keepSearchOpen = false => sau khi thêm sẽ reset ô tìm kiếm và focus lại.
+                                                await selectProductFromSearch(prod, { source: 'search' });
                                             })()">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
