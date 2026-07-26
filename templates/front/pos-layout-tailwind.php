@@ -942,6 +942,15 @@ if (
         font-weight: 600;
     }
 
+    .pos-compact-footer-summary {
+        white-space: nowrap;
+    }
+
+    .pos-compact-footer-sep {
+        margin: 0 6px;
+        color: #b45309;
+    }
+
     .pos-compact-table__empty {
         text-align: center !important;
         color: #111827;
@@ -2234,29 +2243,48 @@ if (
                     </div>
                     <div class="pos-compact-table-footer-wrap">
                         <table id="pos-compact-cart-footer-table" class="pos-compact-table pos-compact-table--footer">
+                            <!-- Colgroup giữ đúng bề rộng từng cột khi hàng tổng hợp có ô gộp:
+                                 table-layout fixed lấy bề rộng từ hàng đầu, mà hàng đầu ở đây
+                                 lại có colspan nên phải khai báo cột tường minh. -->
+                            <colgroup>
+                                <col data-footer-col="stt">
+                                <col data-footer-col="sku">
+                                <col data-footer-col="name">
+                                <col data-footer-col="qty">
+                                <col data-footer-col="unit">
+                                <col data-footer-col="price">
+                                <col data-footer-col="stock">
+                                <col data-footer-col="tax">
+                                <col data-footer-col="discount_percent">
+                                <col data-footer-col="discount_value">
+                                <col data-footer-col="total">
+                                <col data-footer-col="expiry">
+                                <col data-footer-col="note">
+                            </colgroup>
                             <tbody>
                                 <tr>
-                                    <td data-footer-key="stt" class="text-left font-semibold">Tổng hợp</td>
-                                    <td data-footer-key="sku"></td>
-                                    <td data-footer-key="name" class="text-left">
+                                    <!-- Gộp STT + Mã hàng -->
+                                    <td colspan="2" class="text-left font-semibold">Tổng hợp</td>
+                                    <!-- Gộp Tên hàng + SL + ĐVT: cột SL chỉ 52px nên "Tổng SL"
+                                         đứng riêng sẽ bị cắt chữ. -->
+                                    <td colspan="3" class="text-left pos-compact-footer-summary">
                                         <span class="font-semibold">Mã hàng:</span>
-                                        <span x-text="formatNumber(getCompactCartRowCount())"></span>
-                                    </td>
-                                    <td data-footer-key="qty">
-                                        <span class="font-semibold">Tổng SL: </span>
+                                        <span class="font-semibold"
+                                            x-text="formatNumber(getCompactCartRowCount())"></span>
+                                        <span class="pos-compact-footer-sep">•</span>
+                                        <span class="font-semibold">Tổng SL:</span>
                                         <span class="font-semibold"
                                             x-text="formatNumber(getCompactCartQtyTotal())"></span>
                                     </td>
-                                    <td data-footer-key="unit"></td>
-                                    <td data-footer-key="price"></td>
-                                    <td data-footer-key="stock"></td>
-                                    <td data-footer-key="tax"></td>
-                                    <td data-footer-key="discount_percent"></td>
-                                    <td data-footer-key="discount_value"></td>
-                                    <td data-footer-key="total" class="font-semibold"
-                                        x-text="formatNumber(getTotalWithTax())"></td>
-                                    <td data-footer-key="expiry"></td>
-                                    <td data-footer-key="note"></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <!-- Thành tiền vẫn nằm đúng dưới cột Thành tiền của bảng trên -->
+                                    <td class="font-semibold" x-text="formatNumber(getTotalWithTax())"></td>
+                                    <!-- Gộp HSD + Ghi chú -->
+                                    <td colspan="2"></td>
                                 </tr>
                             </tbody>
                         </table>

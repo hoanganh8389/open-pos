@@ -994,13 +994,13 @@ window.posUiMethods = {
       header.style.minWidth = `${safeWidth}px`;
     }
 
-    const footerCell = document.querySelector(
-      `#pos-compact-cart-footer-table [data-footer-key="${columnKey}"]`,
+    // Hàng tổng hợp có ô gộp nên không đặt bề rộng lên <td> được nữa —
+    // đặt lên <col> tương ứng, colspan vẫn cộng đúng bề rộng các cột nó phủ.
+    const footerCol = document.querySelector(
+      `#pos-compact-cart-footer-table col[data-footer-col="${columnKey}"]`,
     );
-    if (footerCell) {
-      footerCell.style.width = `${safeWidth}px`;
-      footerCell.style.minWidth = `${safeWidth}px`;
-      footerCell.style.maxWidth = `${safeWidth}px`;
+    if (footerCol) {
+      footerCol.style.width = `${safeWidth}px`;
     }
   },
 
