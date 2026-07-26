@@ -20,6 +20,7 @@ window.posBarcodeMethods = {
   _pendingSearchOperations: 0,
   showCompactSearchModal: false,
   highlightedSearchIndex: 0,
+  selectedSearchIndex: null,
 
   beginSearchLoading() {
     this._pendingSearchOperations = (this._pendingSearchOperations || 0) + 1;
@@ -97,6 +98,7 @@ window.posBarcodeMethods = {
     this._pendingSearchOperations = 0;
     this.showCompactSearchModal = false;
     this.highlightedSearchIndex = 0;
+    this.selectedSearchIndex = null;
   },
 
   handleSuccessfulProductAdd() {
@@ -241,15 +243,7 @@ window.posBarcodeMethods = {
       if (isManual) {
         if (trimmedKeyword.length >= 2) {
           this.showCompactSearchModal = true;
-          // Với chuỗi dạng mã định danh, ưu tiên lookup lot để không bỏ sót dữ liệu global_product_lots.
-          if (
-            trimmedKeyword.length >= 4 &&
-            this.isLikelyProductCode(trimmedKeyword)
-          ) {
-            this.processBarcodeInput(trimmedKeyword);
-          } else {
-            this.searchProducts();
-          }
+          this.searchProducts();
         } else {
           this.searchResults = [];
           this.isSearching = false;
@@ -437,6 +431,61 @@ window.posBarcodeMethods = {
   },
 
   /**
+   * Mã khuyến mãi / hàng tặng: SKU kết thúc bằng "Z" (vd Q00190162Z),
+   * tên thường bắt đầu bằng "(Z) KM ...".
+   */
+  isPromotionSearchItem(product) {
+    const sku = String(product?.sku || "").trim();
+    if (sku && /z$/i.test(sku)) {
+      return true;
+    }
+
+    return /^\(z\)/i.test(String(product?.name || "").trim());
+  },
+
+  /**
+   * Sắp xếp kết quả tìm kiếm theo thứ tự có ích cho NVBH:
+   *   1. Khớp chính xác SKU / barcode đang gõ (không bao giờ bị đẩy xuống)
+   *   2. Hàng còn tồn
+   *   3. Hàng bán thường (mã KM / hàng tặng xuống cuối)
+   * Trong cùng một bậc thì giữ nguyên thứ tự gốc của nguồn dữ liệu.
+   */
+  sortSearchResultsForSale(products, query = "") {
+    if (!Array.isArray(products) || products.length < 2) {
+      return Array.isArray(products) ? products : [];
+    }
+
+    const normalizedQuery = String(query || "")
+      .trim()
+      .toLowerCase();
+
+    const rank = (product) => {
+      const sku = String(product?.sku || "")
+        .trim()
+        .toLowerCase();
+      const barcode = String(product?.barcodeMain || product?.barcode_main || "")
+        .trim()
+        .toLowerCase();
+
+      if (normalizedQuery && (sku === normalizedQuery || barcode === normalizedQuery)) {
+        return 0;
+      }
+
+      const hasStock = Number(product?.stock_qty ?? product?.stockQty ?? 0) > 0;
+      const isPromo = this.isPromotionSearchItem(product);
+
+      if (hasStock) {
+        return isPromo ? 2 : 1;
+      }
+
+      return isPromo ? 4 : 3;
+    };
+
+    // Array.prototype.sort ổn định (ES2019) nên các mục cùng bậc giữ nguyên thứ tự.
+    return [...products].sort((a, b) => rank(a) - rank(b));
+  },
+
+  /**
    * Tìm kiếm sản phẩm theo barcode chính, tên, hoặc SKU
    * Ưu tiên tìm từ client-side product DB (localStorage) trước → instant!
    * Fallback AJAX nếu không tìm thấy
@@ -455,28 +504,44 @@ window.posBarcodeMethods = {
       const localResults = window.TGS_POS_ProductDB.search(currentQuery, 100);
       if (localResults && localResults.length > 0) {
         // HIỆN SP NGAY - không chờ tồn kho
-        this.searchResults = localResults.map((p) => ({
-          ...p,
-          id: p.tgs_product_id || p.id,
-          inStock: p.stock_qty > 0,
-          stockQty: p.stock_qty || 0,
-          stock_qty: p.stock_qty || 0,
-          barcodeMain: p.barcode_main || p.barcodeMain || "",
-          tax: p.tax || 0,
-          priceBeforeTax: p.price_before_tax || p.price || 0,
-          large_unit: p.large_unit || null,
-          large_unit_price: p.large_unit_price || null,
-          large_unit_ratio: p.large_unit_ratio || null,
-        }));
-        this.showCompactSearchModal = false; // DISABLED
+        this.searchResults = this.sortSearchResultsForSale(
+          localResults.map((p) => ({
+            ...p,
+            id: p.tgs_product_id || p.id,
+            inStock: p.stock_qty > 0,
+            stockQty: p.stock_qty || 0,
+            stock_qty: p.stock_qty || 0,
+            barcodeMain: p.barcode_main || p.barcodeMain || "",
+            tax: p.tax || 0,
+            priceBeforeTax: p.price_before_tax || p.price || 0,
+            large_unit: p.large_unit || null,
+            large_unit_price: p.large_unit_price || null,
+            large_unit_ratio: p.large_unit_ratio || null,
+          })),
+          currentQuery,
+        );
+        this.showCompactSearchModal = true; // Keep modal open when results found
         this.highlightedSearchIndex = 0;
+        this.selectedSearchIndex = 0; // Auto-select first result
         this.isSearching = false;
         this.isResolvingSearch = false;
 
-        const exactProductMatch = this.getExactProductSearchMatch(this.searchResults, currentQuery);
-        if (exactProductMatch) {
-          await this.autoHandleExactProductMatch(exactProductMatch);
+        // Auto-add if only 1 result
+        if (this.searchResults.length === 1) {
+          const product = this.searchResults[0];
+          if (typeof this.selectProductFromSearch === "function") {
+            // selectProductFromSearch lo phần enrich ĐVT/quy đổi, check tồn,
+            // sp tracking và HSD con; đồng thời reset + focus lại ô tìm kiếm.
+            await this.selectProductFromSearch(product, { source: "search" });
+          }
+          return;
         }
+
+        // Disable auto-handle exact match to keep dropdown open
+        // const exactProductMatch = this.getExactProductSearchMatch(this.searchResults, currentQuery);
+        // if (exactProductMatch) {
+        //   await this.autoHandleExactProductMatch(exactProductMatch);
+        // }
         return;
       }
     }
@@ -520,18 +585,35 @@ window.posBarcodeMethods = {
           large_unit_ratio: p.large_unit_ratio || null,
         }));
 
-        this.searchResults = mappedProducts;
-        this.showCompactSearchModal = true;
-        this.highlightedSearchIndex = 0;
-
-        const exactProductMatch = this.getExactProductSearchMatch(
+        const sortedProducts = this.sortSearchResultsForSale(
           mappedProducts,
           currentQuery,
         );
 
-        if (exactProductMatch) {
-          await this.autoHandleExactProductMatch(exactProductMatch);
+        this.searchResults = sortedProducts;
+        this.showCompactSearchModal = true;
+        this.highlightedSearchIndex = 0;
+        this.selectedSearchIndex = 0; // Auto-select first result
+
+        // Auto-add if only 1 result
+        if (sortedProducts.length === 1) {
+          const product = sortedProducts[0];
+          if (typeof this.selectProductFromSearch === "function") {
+            // Giữ nguyên luồng gốc: enrich ĐVT/quy đổi + check tồn + modal HSD/lot.
+            await this.selectProductFromSearch(product, { source: "search" });
+          }
+          return;
         }
+
+        // Disable auto-handle exact match to keep dropdown open
+        // const exactProductMatch = this.getExactProductSearchMatch(
+        //   mappedProducts,
+        //   currentQuery,
+        // );
+        //
+        // if (exactProductMatch) {
+        //   await this.autoHandleExactProductMatch(exactProductMatch);
+        // }
       } else {
         this.searchResults = [];
         this.showCompactSearchModal = false;

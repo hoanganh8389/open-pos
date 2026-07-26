@@ -81,6 +81,9 @@ class TGS_POS_Ajax_Order
         // Chi tiết đơn hàng
         add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'get_order_detail']);
 
+        // Bổ sung / sửa ghi chú tổng của phiếu bán đã lên đơn
+        add_action('wp_ajax_tgs_pos_update_order_note', [__CLASS__, 'update_order_note']);
+
         // Lưu cài đặt hóa đơn
         add_action('wp_ajax_tgs_pos_save_receipt_settings', [__CLASS__, 'save_receipt_settings']);
         add_action('wp_ajax_tgs_pos_save_theme_color', [__CLASS__, 'save_theme_color']);
@@ -425,6 +428,9 @@ class TGS_POS_Ajax_Order
         return [
             'order_id' => $result['order_id'],
             'sale_code' => $result['sale_code'],
+            // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
+            // this.orderNote phía POS đã bị xóa cùng giỏ hàng ở bước này.
+            'order_note' => (string) ($args['order_note'] ?? ''),
             'wc_order_id' => $args['wc_order_id'] ?? 0,
             'payment_receipts' => [],
             'is_split_payment' => 0,
@@ -2204,6 +2210,7 @@ class TGS_POS_Ajax_Order
         $date_range = self::get_dashboard_date_range_from_request();
         $rows = self::get_dashboard_order_rows($date_range['start'], $date_range['end']);
         $return_summary = self::get_dashboard_return_summary($date_range['start'], $date_range['end']);
+        $refund_summary = self::get_dashboard_refund_summary($date_range['start'], $date_range['end']);
         $status_map = self::get_list_order_status_map();
         $orders = [];
 
@@ -2219,6 +2226,12 @@ class TGS_POS_Ajax_Order
             'promo_orders' => 0,
             'return_orders' => intval($return_summary['return_orders'] ?? 0),
             'return_amount' => floatval($return_summary['return_amount'] ?? 0),
+            // Phiếu chi hoàn tiền, tính theo ngày tạo phiếu chi.
+            'refund_count' => intval($refund_summary['refund_count'] ?? 0),
+            'refund_amount' => floatval($refund_summary['refund_amount'] ?? 0),
+            'refund_cash' => floatval($refund_summary['refund_cash'] ?? 0),
+            'refund_transfer' => floatval($refund_summary['refund_transfer'] ?? 0),
+            'net_revenue' => 0,
         ];
 
         $hourly_breakdown = [];
@@ -2255,8 +2268,15 @@ class TGS_POS_Ajax_Order
         }
 
         $summary['total_revenue'] = max(0, $summary['total_revenue'] - $summary['return_amount']);
-        $summary['cash_revenue'] = max(0, $summary['cash_revenue'] - floatval($return_summary['cash_amount'] ?? 0));
-        $summary['transfer_revenue'] = max(0, $summary['transfer_revenue'] - floatval($return_summary['transfer_amount'] ?? 0));
+
+        // Tiền mặt / chuyển khoản để NGUYÊN tổng phiếu thu (gross). Phần hoàn
+        // tiền được tách hẳn ra thẻ "Tổng phiếu chi" và chỉ trừ một lần duy
+        // nhất ở "Doanh thu cuối cùng" — trước đây trừ ngay tại đây nên nếu
+        // giữ lại sẽ thành trừ hai lần.
+        $summary['net_revenue'] = max(
+            0,
+            $summary['cash_revenue'] + $summary['transfer_revenue'] - $summary['refund_amount']
+        );
 
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
         foreach ($hourly_breakdown as $bucket) {
@@ -2476,6 +2496,95 @@ class TGS_POS_Ajax_Order
             $start,
             $end
         ]), ARRAY_A);
+    }
+
+    /**
+     * Tổng phiếu chi hoàn tiền cho khách trong kỳ.
+     *
+     * Khác get_dashboard_return_summary(): ở đây lọc theo created_at của CHÍNH
+     * phiếu chi (thời điểm bấm tạo phiếu, lưu vào DB), không phải ngày của
+     * phiếu hoàn cha. Hai mốc này lệch nhau khi phiếu hoàn được lập hôm trước
+     * mà tiền tới hôm sau mới chi.
+     */
+    private static function get_dashboard_refund_summary($start, $end)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $summary = [
+            'refund_count' => 0,
+            'refund_amount' => 0,
+            'refund_cash' => 0,
+            'refund_transfer' => 0,
+        ];
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table) {
+            return $summary;
+        }
+
+        $payment_type = defined('TGS_LEDGER_TYPE_PAYMENT') ? TGS_LEDGER_TYPE_PAYMENT : 8;
+        $return_type = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $has_meta = $wpdb->get_var("SHOW TABLES LIKE '$meta_table'") === $meta_table;
+        $meta_select = $has_meta ? 'm.local_ledger_meta_value' : 'NULL AS local_ledger_meta_value';
+        $meta_join = $has_meta
+            ? "LEFT JOIN $meta_table m ON m.local_ledger_meta_id = p.local_ledger_meta_id"
+            : '';
+
+        // INNER JOIN sang phiếu hoàn để chỉ lấy phiếu chi sinh ra từ hoàn hàng,
+        // không dính các phiếu chi khác cùng type.
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT p.local_ledger_total_amount, $meta_select
+             FROM $ledger_table p
+             INNER JOIN $ledger_table r
+                ON r.local_ledger_id = p.local_ledger_parent_id
+             $meta_join
+             WHERE p.local_ledger_type = %d
+               AND p.local_ledger_source = %d
+               AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+               AND r.local_ledger_type = %d
+               AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+               AND p.created_at >= %s
+               AND p.created_at < %s",
+            $payment_type,
+            $source_pos,
+            $return_type,
+            $start,
+            $end
+        ), ARRAY_A);
+
+        foreach ((array) $rows as $row) {
+            $amount = floatval($row['local_ledger_total_amount'] ?? 0);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $summary['refund_count']++;
+            $summary['refund_amount'] += $amount;
+
+            $meta = [];
+            if (!empty($row['local_ledger_meta_value'])) {
+                $decoded = json_decode((string) $row['local_ledger_meta_value'], true);
+                if (is_array($decoded)) {
+                    $meta = $decoded;
+                }
+            }
+
+            $method = self::normalize_list_order_payment_method(
+                $meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash'
+            );
+
+            if ($method === 'transfer') {
+                $summary['refund_transfer'] += $amount;
+            } else {
+                $summary['refund_cash'] += $amount;
+            }
+        }
+
+        return $summary;
     }
 
     private static function get_dashboard_return_summary($start, $end)
@@ -4411,8 +4520,137 @@ class TGS_POS_Ajax_Order
             'payment_receipts' => $payment_receipts,
             'customer_cash_given' => $customer_cash_given,
             'sale_ledger_id' => $items_ledger_id,
+            'order_note' => self::extract_order_note($order->local_ledger_note ?? ''),
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
+        ]);
+    }
+
+    /**
+     * Tách ghi chú của NVBH ra khỏi local_ledger_note.
+     *
+     * local_ledger_note được lưu dạng "Đơn POS {mã} | Ghi chú: {ghi chú}"
+     * (xem TGS_POS_Order_Handler::create_sale_ledger).
+     */
+    private static function extract_order_note($raw_ledger_note)
+    {
+        $raw = trim((string) $raw_ledger_note);
+        if ($raw === '') {
+            return '';
+        }
+
+        if (preg_match('/\|\s*Ghi chú:\s*(.+)$/us', $raw, $matches)) {
+            return trim((string) ($matches[1] ?? ''));
+        }
+
+        // Phiếu cũ không có tiền tố "Đơn POS" thì cả chuỗi chính là ghi chú.
+        if (strpos($raw, 'Đơn POS ') !== 0) {
+            return $raw;
+        }
+
+        return '';
+    }
+
+    /**
+     * Ghép lại local_ledger_note, giữ nguyên phần tiêu đề "Đơn POS {mã}"
+     * và chỉ thay phần "| Ghi chú: ...".
+     */
+    private static function build_ledger_note($raw_ledger_note, $sale_code, $order_note)
+    {
+        $raw = trim((string) $raw_ledger_note);
+        $order_note = trim((string) $order_note);
+        $prefix = '';
+
+        if ($raw !== '') {
+            if (preg_match('/^(.*?)\s*\|\s*Ghi chú:/us', $raw, $matches)) {
+                $prefix = trim((string) ($matches[1] ?? ''));
+            } elseif (strpos($raw, 'Đơn POS ') === 0) {
+                // Chưa từng có ghi chú: cả chuỗi là phần tiêu đề.
+                $prefix = $raw;
+            }
+        }
+
+        if ($prefix === '') {
+            $sale_code = trim((string) $sale_code);
+            $prefix = $sale_code !== '' ? 'Đơn POS ' . $sale_code : 'Đơn POS';
+        }
+
+        return $order_note !== '' ? $prefix . ' | Ghi chú: ' . $order_note : $prefix;
+    }
+
+    /**
+     * Bổ sung / sửa ghi chú tổng cho phiếu bán đã lên đơn.
+     *
+     * Chỉ ghi vào đúng cột local_ledger_note của phiếu đó, không đụng tới
+     * bất kỳ cột nào khác (tổng tiền, trạng thái, meta...).
+     */
+    public static function update_order_note()
+    {
+        $nonce = $_POST['nonce'] ?? '';
+        if (!wp_verify_nonce($nonce, 'tmd_pos_nonce')) {
+            wp_send_json_error(['message' => 'Nonce không hợp lệ'], 403);
+        }
+
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Phiên đăng nhập đã hết hạn'], 403);
+        }
+
+        global $wpdb;
+        $ledger_id = intval($_POST['ledger_id'] ?? 0);
+        if ($ledger_id <= 0) {
+            wp_send_json_error(['message' => 'Thiếu ledger_id']);
+        }
+
+        $order_note = sanitize_textarea_field(wp_unslash($_POST['order_note'] ?? ''));
+        $order_note = trim($order_note);
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+
+        $ledger = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_note, local_ledger_type
+             FROM $ledger_table
+             WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $ledger_id
+        ));
+
+        if (!$ledger) {
+            wp_send_json_error(['message' => 'Không tìm thấy phiếu bán']);
+        }
+
+        if (intval($ledger->local_ledger_type) !== $type_sale_order) {
+            wp_send_json_error(['message' => 'Phiếu này không phải phiếu bán hàng']);
+        }
+
+        $new_ledger_note = self::build_ledger_note(
+            $ledger->local_ledger_note,
+            $ledger->local_ledger_code,
+            $order_note
+        );
+
+        if ($new_ledger_note === trim((string) $ledger->local_ledger_note)) {
+            wp_send_json_success([
+                'ledger_id' => $ledger_id,
+                'order_note' => $order_note,
+                'unchanged' => true,
+            ]);
+        }
+
+        $updated = $wpdb->update(
+            $ledger_table,
+            ['local_ledger_note' => $new_ledger_note],
+            ['local_ledger_id' => $ledger_id],
+            ['%s'],
+            ['%d']
+        );
+
+        if ($updated === false) {
+            wp_send_json_error(['message' => 'Không lưu được ghi chú']);
+        }
+
+        wp_send_json_success([
+            'ledger_id' => $ledger_id,
+            'order_note' => self::extract_order_note($new_ledger_note),
         ]);
     }
 

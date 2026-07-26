@@ -34,17 +34,32 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     ]);
     ?>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3 mb-5">
+    <!-- Hàng 1: dòng tiền — thu vào, chi ra, còn lại -->
+    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Tiền mặt</span>
             <strong id="dashboard-cash-revenue" class="dashboard-card__value">0d</strong>
-            <span class="dashboard-card__hint">Doanh thu thanh toán bằng tiền mặt</span>
+            <span class="dashboard-card__hint">Tổng phiếu thu tiền mặt</span>
         </div>
         <div class="dashboard-card">
             <span class="dashboard-card__label">Chuyển khoản</span>
             <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0d</strong>
-            <span class="dashboard-card__hint">Doanh thu thanh toán qua chuyển khoản</span>
+            <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản</span>
         </div>
+        <div class="dashboard-card dashboard-card--refund">
+            <span class="dashboard-card__label">Tổng phiếu chi</span>
+            <strong id="dashboard-refund-amount" class="dashboard-card__value">0d</strong>
+            <span class="dashboard-card__hint">Tiền hoàn thu lại của khách</span>
+        </div>
+        <div class="dashboard-card dashboard-card--net">
+            <span class="dashboard-card__label">Doanh thu cuối cùng</span>
+            <strong id="dashboard-net-revenue" class="dashboard-card__value">0d</strong>
+            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản − Phiếu chi</span>
+        </div>
+    </div>
+
+    <!-- Hàng 2: số lượng -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Số đơn</span>
             <strong id="dashboard-total-orders" class="dashboard-card__value">0</strong>
@@ -162,6 +177,26 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     .dashboard-card--soft {
         min-height: 5.9rem;
         background: #ffffff;
+    }
+
+    /* Tiền chi ra: đỏ để phân biệt ngay với các thẻ tiền thu vào. */
+    .dashboard-card--refund {
+        border-color: rgba(220, 38, 38, 0.25);
+        background: #fef2f2;
+    }
+
+    .dashboard-card--refund .dashboard-card__value {
+        color: #dc2626;
+    }
+
+    /* Con số chốt của kỳ. */
+    .dashboard-card--net {
+        border-color: rgba(5, 150, 105, 0.3);
+        background: #ecfdf5;
+    }
+
+    .dashboard-card--net .dashboard-card__value {
+        color: #047857;
     }
 
     .dashboard-card__label {

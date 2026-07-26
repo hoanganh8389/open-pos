@@ -92,6 +92,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 class="flex-1 py-3 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600 hidden">
                 Đánh dấu đã in
             </button>
+            <button onclick="openOrderNoteFromDetail()" id="detail-note-btn"
+                class="flex-1 py-3 bg-slate-500 rounded-xl text-sm font-medium text-white hover:bg-slate-600">
+                Ghi chú
+            </button>
             <button onclick="openReturnModalFromDetail()" id="detail-return-btn"
                 class="flex-1 py-3 bg-rose-500 rounded-xl text-sm font-medium text-white hover:bg-rose-600">
                 Hoàn hàng
@@ -158,7 +162,21 @@ tgs_pos_layout_header('POS Orders', 'orders');
             <button type="button" onclick="closeOrderNoteModal()" class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500 text-lg leading-none">×</button>
         </div>
         <div class="px-5 py-4">
-            <p id="order-note-modal-text" class="text-sm text-gray-700 whitespace-pre-line break-words mb-0"></p>
+            <p class="text-xs text-gray-500 mb-2">Số HĐ: <span id="order-note-modal-code" class="font-semibold text-gray-700">—</span></p>
+            <textarea id="order-note-modal-input" rows="4"
+                class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                placeholder="Nhập ghi chú cho đơn này..."></textarea>
+            <p class="text-xs text-gray-400 mt-2 mb-0">Để trống rồi bấm Lưu nếu muốn xóa ghi chú.</p>
+        </div>
+        <div class="px-5 py-4 bg-gray-50 border-t border-gray-100 flex gap-3">
+            <button type="button" onclick="closeOrderNoteModal()" id="order-note-cancel-btn"
+                class="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50">
+                Hủy
+            </button>
+            <button type="button" onclick="saveOrderNote()" id="order-note-save-btn"
+                class="flex-1 py-2.5 bg-cyan-500 rounded-xl text-sm font-bold text-white hover:bg-cyan-600 disabled:opacity-50">
+                Lưu ghi chú
+            </button>
         </div>
     </div>
 </div>
@@ -231,6 +249,34 @@ tgs_pos_layout_header('POS Orders', 'orders');
         overflow: hidden;
         text-overflow: ellipsis;
         white-space: nowrap;
+    }
+
+    .order-page-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 32px;
+        z-index: 90;
+        transform: translate(-50%, 16px);
+        max-width: min(90vw, 420px);
+        padding: 12px 20px;
+        border-radius: 12px;
+        background: #059669;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .order-page-toast.is-error {
+        background: #dc2626;
+    }
+
+    .order-page-toast.is-visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
     }
 
     .pos-table-scroll-frame {
@@ -446,21 +492,119 @@ tgs_pos_layout_header('POS Orders', 'orders');
         return '';
     }
 
-    function openOrderNoteModal(note) {
-        const modal = document.getElementById('order-note-modal');
-        const textEl = document.getElementById('order-note-modal-text');
-        if (!modal || !textEl) return;
+    let noteEditingOrderId = 0;
+    let isSavingOrderNote = false;
 
-        textEl.textContent = String(note || '').trim() || 'Không có ghi chú.';
+    function openOrderNoteModal(orderId, note) {
+        const modal = document.getElementById('order-note-modal');
+        const input = document.getElementById('order-note-modal-input');
+        const codeEl = document.getElementById('order-note-modal-code');
+        if (!modal || !input) return;
+
+        const id = Number(orderId || 0);
+        if (id <= 0) {
+            alert('Không tìm thấy phiếu để ghi chú');
+            return;
+        }
+
+        noteEditingOrderId = id;
+        input.value = String(note || '');
+        if (codeEl) {
+            const summary = orders.find((order) => Number(order.id || 0) === id);
+            codeEl.textContent = summary?.code || currentOrderDetail?.code || ('#' + id);
+        }
+
         modal.classList.remove('hidden');
         modal.classList.add('flex');
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
     }
 
-    function closeOrderNoteModal() {
+    // force = true dùng cho luồng lưu thành công: lúc đó cờ isSavingOrderNote
+    // vẫn đang bật (chỉ tắt ở finally) nên nếu không bỏ qua chốt chặn thì
+    // modal sẽ không bao giờ tự đóng.
+    function closeOrderNoteModal(force = false) {
+        if (isSavingOrderNote && !force) return;
         const modal = document.getElementById('order-note-modal');
         if (!modal) return;
+        noteEditingOrderId = 0;
         modal.classList.add('hidden');
         modal.classList.remove('flex');
+    }
+
+    let orderToastTimer = null;
+
+    function showOrderToast(message, type = 'success') {
+        let toast = document.getElementById('order-page-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'order-page-toast';
+            toast.className = 'order-page-toast';
+            document.body.appendChild(toast);
+        }
+
+        toast.textContent = message;
+        toast.classList.toggle('is-error', type === 'error');
+        toast.classList.add('is-visible');
+
+        clearTimeout(orderToastTimer);
+        orderToastTimer = setTimeout(() => {
+            toast.classList.remove('is-visible');
+        }, 2600);
+    }
+
+    function setOrderNoteSaving(saving) {
+        isSavingOrderNote = saving;
+        const saveBtn = document.getElementById('order-note-save-btn');
+        const cancelBtn = document.getElementById('order-note-cancel-btn');
+        if (saveBtn) {
+            saveBtn.disabled = saving;
+            saveBtn.textContent = saving ? 'Đang lưu...' : 'Lưu ghi chú';
+        }
+        if (cancelBtn) cancelBtn.disabled = saving;
+    }
+
+    async function saveOrderNote() {
+        const input = document.getElementById('order-note-modal-input');
+        const orderId = Number(noteEditingOrderId || 0);
+        if (!input || orderId <= 0 || isSavingOrderNote) return;
+
+        setOrderNoteSaving(true);
+        try {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_update_order_note');
+            fd.append('nonce', nonce);
+            fd.append('ledger_id', String(orderId));
+            fd.append('order_note', input.value || '');
+
+            const response = await fetch(ajaxUrl, { method: 'POST', body: fd });
+            const data = await response.json();
+
+            if (!data?.success) {
+                showOrderToast(data?.data?.message || 'Không lưu được ghi chú', 'error');
+                return;
+            }
+
+            const savedNote = String(data.data?.order_note ?? '');
+
+            // Đồng bộ lại các bản sao đang giữ trong trang để khỏi phải tải lại.
+            const summary = orders.find((order) => Number(order.id || 0) === orderId);
+            if (summary) summary.order_note = savedNote;
+            if (orderDetailCache[orderId]) orderDetailCache[orderId].order_note = savedNote;
+            if (currentOrderDetail && Number(currentOrderDetail.id || 0) === orderId) {
+                currentOrderDetail.order_note = savedNote;
+            }
+
+            applyColumnFilters();
+            renderOrdersTable();
+            closeOrderNoteModal(true);
+            showOrderToast(savedNote ? 'Đã lưu ghi chú đơn hàng' : 'Đã xóa ghi chú đơn hàng');
+        } catch (error) {
+            console.error('Lỗi lưu ghi chú đơn hàng:', error);
+            showOrderToast('Lỗi kết nối khi lưu ghi chú', 'error');
+        } finally {
+            setOrderNoteSaving(false);
+        }
     }
 
     function applyColumnFilters() {
@@ -507,23 +651,21 @@ tgs_pos_layout_header('POS Orders', 'orders');
                     <td class="py-1 px-1 text-right">${formatNumber(order.item_count || 0)}</td>
                     <td class="py-1 px-1">${escapeHtml(formatDateTime(order.created_at))}</td>
                     <td class="py-1 px-1">
-                        ${order.order_note
-                            ? `
-                                <div class="flex items-center gap-2 min-w-0">
-                                    <button
-                                        type="button"
-                                        class="order-note-btn inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 flex-shrink-0"
-                                        data-note="${escapeHtml(order.order_note || '')}"
-                                        title="Xem đầy đủ ghi chú"
-                                        aria-label="Xem đầy đủ ghi chú">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l4.35 4.35M10.5 16a5.5 5.5 0 100-11 5.5 5.5 0 000 11z" />
-                                        </svg>
-                                    </button>
-                                    <span class="order-note-cell block min-w-0" title="${escapeHtml(order.order_note || '')}">${escapeHtml(truncateText(order.order_note || ''))}</span>
-                                </div>
-                            `
-                            : '<span class="text-gray-300">-</span>'}
+                        <div class="flex items-center gap-2 min-w-0">
+                            <button
+                                type="button"
+                                class="order-note-btn inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 flex-shrink-0"
+                                data-note="${escapeHtml(order.order_note || '')}"
+                                title="${order.order_note ? 'Xem / sửa ghi chú' : 'Bổ sung ghi chú'}"
+                                aria-label="${order.order_note ? 'Xem / sửa ghi chú' : 'Bổ sung ghi chú'}">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                </svg>
+                            </button>
+                            ${order.order_note
+                                ? `<span class="order-note-cell block min-w-0" title="${escapeHtml(order.order_note || '')}">${escapeHtml(truncateText(order.order_note || ''))}</span>`
+                                : '<span class="text-gray-300">-</span>'}
+                        </div>
                     </td>
                 </tr>
             `;
@@ -647,6 +789,13 @@ tgs_pos_layout_header('POS Orders', 'orders');
             document.getElementById('order-detail-loading').classList.add('hidden');
             alert(err.message || 'Không tải được chi tiết đơn hàng');
         });
+    }
+
+    function openOrderNoteFromDetail() {
+        if (!currentOrderDetail) return;
+        const orderId = Number(currentOrderDetail.id || 0);
+        const summary = orders.find((order) => Number(order.id || 0) === orderId);
+        openOrderNoteModal(orderId, currentOrderDetail.order_note ?? summary?.order_note ?? '');
     }
 
     function closeOrderDetail() {
@@ -892,7 +1041,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
             if (noteBtn) {
                 event.preventDefault();
                 event.stopPropagation();
-                openOrderNoteModal(noteBtn.getAttribute('data-note') || '');
+                const noteRow = noteBtn.closest('tr[data-order-id]');
+                openOrderNoteModal(
+                    Number(noteRow?.getAttribute('data-order-id') || 0),
+                    noteBtn.getAttribute('data-note') || ''
+                );
                 return;
             }
 
@@ -905,10 +1058,16 @@ tgs_pos_layout_header('POS Orders', 'orders');
         });
 
         document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape') {
+            if (event.key !== 'Escape') return;
+
+            // Modal ghi chú nằm trên modal chi tiết: Esc chỉ đóng lớp trên cùng.
+            const noteModal = document.getElementById('order-note-modal');
+            if (noteModal && !noteModal.classList.contains('hidden')) {
                 closeOrderNoteModal();
-                closeOrderDetail();
+                return;
             }
+
+            closeOrderDetail();
         });
     }
 

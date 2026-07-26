@@ -515,6 +515,24 @@ function initPosApp() {
     cashInputValue: "",
     customerCashGiven: 0,
 
+    // Bổ sung ghi chú tổng cho đơn đã lên
+    showOrderNoteEditor: false,
+    orderNoteDraft: "",
+    isSavingOrderNote: false,
+
+    // Mở rộng ô ghi chú của hóa đơn đang bán
+    showCartNoteModal: false,
+    cartNoteDraft: "",
+
+    // Chế độ toàn cảnh: chỉ còn ô tìm hàng + giỏ hàng
+    isCartFocusMode: false,
+
+    // Thẻ thanh toán nổi: thu gọn / mở rộng (nhớ theo máy)
+    isPaymentCardMini: false,
+
+    // Lọc bảng trong modal Khuyến mãi (chỉ lọc hiển thị, không đụng lựa chọn)
+    promotionSearchKeyword: "",
+
     // Receipt
     showReceiptModal: false,
     receiptNo: null,

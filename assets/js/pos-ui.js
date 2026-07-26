@@ -362,12 +362,115 @@ window.posUiMethods = {
 
   // === CART FLASH ===
 
+  // ── Thẻ thanh toán nổi ────────────────────────────────────────────────
+  // Thẻ neo cố định nên có lúc che mất cột Thành tiền của bảng. Chỉ cho Thu
+  // gọn / Mở rộng, không cho đổi vị trí — càng ít lựa chọn NVBH càng đỡ phải
+  // nghĩ. Dù thu gọn thì Khuyến mãi và Thanh toán vẫn luôn hiện, đó là 2 thao
+  // tác không được phép giấu.
+
+  initPaymentCardPrefs() {
+    try {
+      this.isPaymentCardMini =
+        localStorage.getItem("tgs_pos_payment_card_mini") === "1";
+    } catch (e) {
+      // Trình duyệt chặn localStorage: dùng mặc định, không chặn bán hàng.
+    }
+  },
+
+  togglePaymentCardMini() {
+    this.isPaymentCardMini = !this.isPaymentCardMini;
+    try {
+      localStorage.setItem(
+        "tgs_pos_payment_card_mini",
+        this.isPaymentCardMini ? "1" : "0",
+      );
+    } catch (e) {
+      // Không lưu được thì lần sau về mặc định, không ảnh hưởng gì.
+    }
+  },
+
+  getPaymentCardClass() {
+    return this.isPaymentCardMini ? "is-mini" : "";
+  },
+
+  /**
+   * Class cho khung shell. Footer cần biết thẻ đang thu gọn hay không để chừa
+   * đúng khoảng trống bên phải, tránh thẻ đè lên ô nhập.
+   */
+  getPosShellClass() {
+    const classes = [];
+    if (this.isCartFocusMode) classes.push("is-focus-mode");
+    if (this.isPaymentCardMini) classes.push("is-pay-mini");
+    return classes.join(" ");
+  },
+
+  /**
+   * Chế độ toàn cảnh: ẩn logo, menu chức năng, 5 ô thông tin phiếu và cả dải
+   * khách hàng — chỉ chừa ô tìm hàng + giỏ hàng, để toàn bộ màn hình dành cho
+   * việc đối chiếu giỏ với hàng thật. Thẻ thanh toán vẫn nổi nên vẫn thấy
+   * tổng tiền và bấm thanh toán được, không phải thoát ra.
+   */
+  toggleCartFocusMode() {
+    this.isCartFocusMode = !this.isCartFocusMode;
+
+    // Vào chế độ này là để quét tiếp — trả con trỏ về ô tìm hàng.
+    if (this.isCartFocusMode && typeof this.focusProductSearch === "function") {
+      this.focusProductSearch();
+    }
+  },
+
   showCartFlash(productId) {
     if (this._flashTimer) clearTimeout(this._flashTimer);
     this.flashedProductId = productId;
+    this.scrollCartFlashIntoView();
     this._flashTimer = setTimeout(() => {
       this.flashedProductId = null;
     }, 900);
+  },
+
+  /**
+   * Kéo dòng vừa thêm vào tầm nhìn.
+   *
+   * Giỏ nhiều mã thì dòng mới rơi xuống dưới mép vùng cuộn — hiệu ứng nháy
+   * sáng cũng vô nghĩa vì nó nằm ngoài màn hình. NVBH không thấy hàng vừa
+   * quét đã vào giỏ chưa nên hay quét lại lần hai.
+   *
+   * Chỉ đặt scrollTop của đúng khung bảng, KHÔNG dùng scrollIntoView vì hàm
+   * đó cuộn lây cả .pos-compact-shell (cũng có overflow-y:auto) làm nhảy
+   * nguyên trang.
+   */
+  scrollCartFlashIntoView() {
+    this.$nextTick(() => {
+      const wrap = document.querySelector(".pos-compact-table-wrap");
+      const row = wrap?.querySelector("tr.pos-compact-cart-flash");
+      if (!wrap || !row) return;
+
+      const wrapRect = wrap.getBoundingClientRect();
+      const rowRect = row.getBoundingClientRect();
+
+      // Tiêu đề cột là sticky nên che mất phần trên của vùng cuộn
+      const head = wrap.querySelector("thead");
+      const headHeight = head ? head.getBoundingClientRect().height : 0;
+      const margin = 8;
+
+      let delta = 0;
+      if (rowRect.bottom > wrapRect.bottom) {
+        delta = rowRect.bottom - wrapRect.bottom + margin;
+      } else if (rowRect.top < wrapRect.top + headHeight) {
+        delta = rowRect.top - wrapRect.top - headHeight - margin;
+      }
+
+      if (delta === 0) return;
+
+      const reduceMotion = window.matchMedia?.(
+        "(prefers-reduced-motion: reduce)",
+      )?.matches;
+
+      wrap.scrollTo({
+        top: wrap.scrollTop + delta,
+        behavior: reduceMotion ? "auto" : "smooth",
+      });
+    });
   },
 
   // === CONFIRM MODAL ===
@@ -451,6 +554,17 @@ window.posUiMethods = {
 
   getCompactCartQtyTotal() {
     return this.getCompactCartRows().reduce((sum, item) => sum + Number(item?.qty || 0), 0);
+  },
+
+  /**
+   * Tổng chiết khấu của cả hóa đơn, cộng từ đúng các dòng đang hiển thị nên
+   * luôn khớp với cột CK(VNĐ) ở trên.
+   */
+  getCompactCartDiscountTotal() {
+    return this.getCompactCartRows().reduce(
+      (sum, item) => sum + this.getCompactCartDiscountValue(item),
+      0,
+    );
   },
 
   getCompactCartExpiry(item) {
@@ -539,6 +653,48 @@ window.posUiMethods = {
     return this.getPromotionSelectionRows().some((row) => !row.disabled);
   },
 
+  /**
+   * Bỏ dấu + thường hoá để gõ "sua chua" vẫn ra "Sữa chua".
+   */
+  normalizePromotionSearchText(value) {
+    return String(value || "")
+      .normalize("NFD")
+      .replace(/[̀-ͯ]/g, "")
+      .replace(/đ/gi, "d")
+      .toLowerCase()
+      .trim();
+  },
+
+  /**
+   * Lọc bảng khuyến mãi theo mã hàng / tên hàng.
+   *
+   * CHỈ lọc hiển thị. Lựa chọn được lưu theo row.rowKey trong
+   * selectedPromotionRowKeys nên dòng bị ẩn vẫn giữ nguyên trạng thái đã
+   * chọn, và mọi hàm tính toán vẫn đọc từ getPromotionSelectionRows() gốc.
+   */
+  getVisiblePromotionSelectionRows() {
+    if (typeof this.getPromotionSelectionRows !== "function") {
+      return [];
+    }
+
+    const rows = this.getPromotionSelectionRows();
+    const keyword = this.normalizePromotionSearchText(this.promotionSearchKeyword);
+    if (!keyword) {
+      return rows;
+    }
+
+    return rows.filter((row) => {
+      const haystack = this.normalizePromotionSearchText(
+        `${row?.sku || ""} ${row?.productName || ""} ${row?.unitName || ""}`,
+      );
+      return haystack.includes(keyword);
+    });
+  },
+
+  clearPromotionSearch() {
+    this.promotionSearchKeyword = "";
+  },
+
   hasCompactPromotionRows() {
     if (typeof this.getPromotionSelectionRows !== "function") {
       return false;
@@ -568,6 +724,10 @@ window.posUiMethods = {
         this.syncPromotionStateToTab();
       }
     }
+
+    // Mở lại là xem từ đầu: giữ từ khoá cũ thì lần sau mở ra thấy bảng lọc
+    // sẵn, dễ tưởng đơn không còn khuyến mãi nào.
+    this.promotionSearchKeyword = "";
 
     this.showPromotionDetails = true;
     this.showCompactPromotionModal = true;
@@ -920,20 +1080,38 @@ window.posUiMethods = {
       const table = document.getElementById("pos-compact-cart-table");
       if (!table) return;
 
+      // CỐ Ý không có "note" trong danh sách này.
+      //
+      // Bảng dùng table-layout:fixed + width:100%. Nếu MỌI cột đều có bề rộng
+      // cố định mà panel lại rộng hơn tổng đó, trình duyệt chia phần dư theo
+      // tỉ lệ cho tất cả các cột — kéo một cột thì cả bảng co giãn theo và
+      // gần như không thấy dịch chuyển.
+      //
+      // Nên đóng cứng 12 cột và chừa đúng một cột nuốt phần dư. Chọn "Ghi chú"
+      // (cột cuối, ít phải đọc chính xác nhất) thay vì "Tên hàng", để tên hàng
+      // giữ bề rộng vừa phải và ổn định khi mới vào trang.
       const defaultWidths = {
-        stt: 48,
-        sku: 96,
-        name: 250,
-        unit: 62,
-        stock: 54,
-        qty: 52,
-        price: 84,
-        tax: 54,
-        discount_percent: 58,
-        discount_value: 82,
-        total: 96,
-        expiry: 88,
-        note: 118,
+        // 44px không đủ: trừ padding 20px chỉ còn 24px, lại bị tay kéo giãn
+        // 10px đè lên mép phải nên tiêu đề "STT" bị cắt thành "S...".
+        stt: 58,
+        // Mã hàng phải hiện ĐỦ: mã dài như 2009810xxxxx hay Q00120144Z bị cắt
+        // là đối chiếu nhầm hàng.
+        sku: 132,
+        // Vừa phải, ổn định: tên dài vẫn cắt đuôi nhưng có tooltip và có thể
+        // kéo rộng khi cần.
+        name: 300,
+        qty: 92,
+        unit: 104,
+        // Đơn giá tới hàng triệu (1.250.000) cần ~100px chỉ riêng chữ số.
+        price: 118,
+        stock: 64,
+        // 4 cột tiền/chiết khấu: bề rộng cũ vừa đủ cho tiêu đề ("Thuế(%)" còn
+        // bị cắt thành "Thuế(...") nhưng không đủ cho số hàng triệu.
+        tax: 66,
+        discount_percent: 74,
+        discount_value: 118,
+        total: 134,
+        expiry: 80,
       };
 
       Object.entries(defaultWidths).forEach(([columnKey, width]) => {
@@ -962,12 +1140,17 @@ window.posUiMethods = {
         };
 
         const stopResize = () => {
+          resizer.classList.remove("is-dragging");
+          document.body.style.cursor = "";
           document.removeEventListener("mousemove", onMove);
           document.removeEventListener("mouseup", stopResize);
         };
 
         resizer.addEventListener("mousedown", (event) => {
           event.preventDefault();
+          event.stopPropagation();
+          resizer.classList.add("is-dragging");
+          document.body.style.cursor = "col-resize";
           startX = event.clientX;
           startWidth = header.getBoundingClientRect().width;
           document.addEventListener("mousemove", onMove);
@@ -976,9 +1159,17 @@ window.posUiMethods = {
 
         resizer.addEventListener("dblclick", (event) => {
           event.preventDefault();
+          event.stopPropagation();
           this.autoFitCompactColumn(header.dataset.columnKey);
         });
       });
+
+      // Bảng gợi ý tìm kiếm dùng cơ chế bề rộng khác nên có hàm riêng.
+      // Gọi kèm ở đây làm lớp dự phòng phòng khi x-init trên khối dropdown
+      // không chạy.
+      if (typeof this.initCompactSearchColumns === "function") {
+        this.initCompactSearchColumns();
+      }
     });
   },
 
@@ -994,13 +1185,13 @@ window.posUiMethods = {
       header.style.minWidth = `${safeWidth}px`;
     }
 
-    const footerCell = document.querySelector(
-      `#pos-compact-cart-footer-table [data-footer-key="${columnKey}"]`,
+    // Hàng tổng hợp có ô gộp nên không đặt bề rộng lên <td> được nữa —
+    // đặt lên <col> tương ứng, colspan vẫn cộng đúng bề rộng các cột nó phủ.
+    const footerCol = document.querySelector(
+      `#pos-compact-cart-footer-table col[data-footer-col="${columnKey}"]`,
     );
-    if (footerCell) {
-      footerCell.style.width = `${safeWidth}px`;
-      footerCell.style.minWidth = `${safeWidth}px`;
-      footerCell.style.maxWidth = `${safeWidth}px`;
+    if (footerCol) {
+      footerCol.style.width = `${safeWidth}px`;
     }
   },
 
@@ -1020,6 +1211,93 @@ window.posUiMethods = {
 
     const safeWidth = Math.min(Math.max(maxWidth, 40), 420);
     this.setCompactColumnWidth(columnKey, safeWidth);
+  },
+
+  /**
+   * Kéo giãn cột cho bảng gợi ý tìm kiếm, giống bảng giỏ hàng.
+   *
+   * Bề rộng cột ở đây do biến CSS --pos-search-col-* trên chính khối dropdown
+   * điều khiển, và --pos-search-table-width là calc() của 6 biến đó nên bảng
+   * tự nới theo. Vì vậy chỉ cần ghi đè biến, không đụng tới <col> hay <td>.
+   */
+  initCompactSearchColumns() {
+    if (this._compactSearchColumnsInitialized) return;
+    this._compactSearchColumnsInitialized = true;
+
+    this.$nextTick(() => {
+      const dropdown = document.querySelector(".pos-compact-search-dropdown");
+      const table = dropdown?.querySelector(".pos-compact-table--search");
+      if (!dropdown || !table) return;
+
+      const readColumnWidth = (columnKey, header) => {
+        const raw = getComputedStyle(dropdown)
+          .getPropertyValue(`--pos-search-col-${columnKey}`)
+          .trim();
+        const parsed = parseFloat(raw);
+        // Dropdown có thể đang ẩn (display:none) nên không đo được từ DOM,
+        // phải đọc từ biến CSS.
+        return Number.isFinite(parsed) && parsed > 0
+          ? parsed
+          : header.getBoundingClientRect().width || 80;
+      };
+
+      const applyColumnWidth = (columnKey, width) => {
+        const safeWidth = Math.min(Math.max(Math.round(width), 44), 720);
+        dropdown.style.setProperty(
+          `--pos-search-col-${columnKey}`,
+          `${safeWidth}px`,
+        );
+      };
+
+      table.querySelectorAll("thead th[data-search-key]").forEach((header) => {
+        if (header.querySelector(".pos-excel-resizer")) return;
+
+        const columnKey = header.dataset.searchKey;
+        const resizer = document.createElement("span");
+        resizer.className = "pos-excel-resizer";
+        resizer.title = "Kéo để đổi bề rộng · nhấp đúp để vừa nội dung";
+        header.appendChild(resizer);
+
+        let startX = 0;
+        let startWidth = 0;
+
+        const onMove = (event) => {
+          applyColumnWidth(columnKey, startWidth + (event.clientX - startX));
+        };
+
+        const stopResize = () => {
+          resizer.classList.remove("is-dragging");
+          document.body.style.cursor = "";
+          document.removeEventListener("mousemove", onMove);
+          document.removeEventListener("mouseup", stopResize);
+        };
+
+        resizer.addEventListener("mousedown", (event) => {
+          event.preventDefault();
+          // Chặn nổi bọt: khối dropdown có handler click riêng.
+          event.stopPropagation();
+          resizer.classList.add("is-dragging");
+          document.body.style.cursor = "col-resize";
+          startX = event.clientX;
+          startWidth = readColumnWidth(columnKey, header);
+          document.addEventListener("mousemove", onMove);
+          document.addEventListener("mouseup", stopResize);
+        });
+
+        resizer.addEventListener("dblclick", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+
+          let maxWidth = header.scrollWidth + 24;
+          table
+            .querySelectorAll(`tbody td[data-search-key="${columnKey}"]`)
+            .forEach((cell) => {
+              maxWidth = Math.max(maxWidth, cell.scrollWidth + 24);
+            });
+          applyColumnWidth(columnKey, maxWidth);
+        });
+      });
+    });
   },
 
   // === FORMATTING ===

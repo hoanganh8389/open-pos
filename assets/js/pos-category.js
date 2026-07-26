@@ -629,8 +629,11 @@ window.posCategoryMethods = {
       return;
     }
 
-    this.keyword = "";
-    this.searchResults = [];
+    // Chỉ xóa keyword và searchResults khi KHÔNG giữ mở search
+    if (!shouldKeepProductSearchOpen) {
+      this.keyword = "";
+      this.searchResults = [];
+    }
   },
 
   getMaxQuantityToAdd() {

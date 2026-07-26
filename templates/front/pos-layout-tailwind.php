@@ -152,7 +152,13 @@ if (
     <!-- TEMP DEBUG CACHE FIX END -->
 
     <!-- POS Module Scripts (load before main app) -->
-    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-split-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-order.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-promotion.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-gift-lots.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-exchange-return.js')); ?>
+    <?php
+    // Lấy mtime mới nhất của TẤT CẢ file js trong assets/js. Trước đây danh sách này
+    // liệt kê tay và thiếu pos-barcode.js / pos-category.js / pos-ui.js, nên sửa các
+    // file đó xong trình duyệt vẫn nạp bản cache cũ.
+    $pos_js_files = glob(TMDPOS_PLUGIN_PATH . 'assets/js/*.js') ?: [];
+    $pos_js_ver = $pos_js_files ? max(array_map('filemtime', $pos_js_files)) : filemtime(__FILE__);
+    ?>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -204,6 +210,11 @@ if (
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <?php tgs_pos_render_theme_accent_bootstrap(); ?>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+        rel="stylesheet">
     <style>
     .bg-cyan-500,
     .bg-cyan-600 {
@@ -338,20 +349,60 @@ if (
         }
     }
 
+    /* ── Palette POS: giữ đúng 6 màu chính, contrast cao cho ca dài ──
+       Đặt ở :root chứ KHÔNG scope trong .pos-compact-shell, vì các modal
+       (Tiện ích, Khuyến mãi…) render ngoài shell — scope trong shell thì
+       var() ở đó thành undefined và nút mất luôn nền. */
+    :root {
+        --pos-c-primary: #2563EB;
+        --pos-c-primary-dark: #1D4ED8;
+        --pos-c-success: #16A34A;
+        --pos-c-success-dark: #15803D;
+        --pos-c-danger: #DC2626;
+        --pos-c-bg: #F4F6F9;
+        --pos-c-card: #FFFFFF;
+        --pos-c-border: #D6DEE8;
+        --pos-c-text: #1F2937;
+        --pos-c-text-muted: #5B6777;
+        --pos-c-zebra: #F8FAFC;
+        --pos-c-hover: #E7F0FE;
+
+        /* Map biến cũ sang palette mới: toàn bộ rule sẵn có đổi màu theo mà
+           không phải sửa từng chỗ. */
+        --pos-compact-border-strong: var(--pos-c-border);
+        --pos-compact-border-mid: #E2E8F0;
+        --pos-compact-border-soft: #E8EDF3;
+        --pos-compact-border-accent: var(--pos-c-primary);
+        --pos-compact-bg-accent: var(--pos-c-primary);
+        --pos-compact-orange-accent: #F59E0B;
+    }
+
     .pos-compact-shell {
-        --pos-compact-border-strong: #8ea6c1;
-        --pos-compact-border-mid: #9fb4cc;
-        --pos-compact-border-soft: #afc2d8;
-        --pos-compact-border-accent: #6f95bf;
-        --pos-compact-bg-accent: #2b5ba8;
-        --pos-compact-orange-accent: #f5a623;
-        background: linear-gradient(180deg, #f6f8fb 0%, #eef3f8 100%);
-        padding: 8px;
+        background: var(--pos-c-bg);
+        color: var(--pos-c-text);
+        font-family: 'Be Vietnam Pro', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        font-size: 14px;
+        -webkit-font-smoothing: antialiased;
+        padding: 10px;
         min-height: 0;
+        /* Khung ngoài KHÔNG cuộn. Cuộn phải nằm trong vùng bảng hàng, nếu
+           không header và dải khách hàng sẽ trôi mất khi giỏ nhiều dòng. */
+        height: 100%;
+        overflow: hidden;
+    }
+
+    .pos-compact-shell input,
+    .pos-compact-shell select,
+    .pos-compact-shell textarea,
+    .pos-compact-shell button {
+        font-family: inherit;
     }
 
     .pos-compact-shell__grid {
         display: grid;
+        /* minmax(0, 1fr) + height xác định: vùng bảng luôn vừa đúng phần còn
+           lại của màn hình và tự cuộn bên trong. Nếu đặt sàn cứng (260px) thì
+           trên màn thấp grid sẽ tràn và cắt mất nút Thanh toán. */
         grid-template-rows: auto minmax(0, 1fr) auto;
         gap: 8px;
         height: 100%;
@@ -359,10 +410,10 @@ if (
     }
 
     .pos-compact-panel {
-        background: rgba(255, 255, 255, 0.96);
-        border: 1px solid var(--pos-compact-border-strong);
+        background: var(--pos-c-card);
+        border: 1px solid var(--pos-c-border);
         border-radius: 14px;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(15, 23, 42, 0.05);
     }
 
     .pos-compact-panel--header {
@@ -396,11 +447,12 @@ if (
 
     .pos-compact-brand__title {
         margin: 0;
-        font-size: 16px;
-        line-height: 1.1;
+        font-size: 17px;
+        line-height: 1.15;
         font-weight: 700;
-        color: #000;
+        color: var(--pos-c-text);
         text-align: center;
+        letter-spacing: -0.01em;
     }
 
     .pos-compact-header-main {
@@ -412,7 +464,8 @@ if (
     .pos-compact-menu {
         display: flex;
         flex-wrap: nowrap;
-        gap: 5px;
+        /* Khoảng cách đều 8px theo hệ spacing */
+        gap: 8px;
         justify-content: flex-start;
         align-items: center;
         overflow-x: auto;
@@ -443,28 +496,27 @@ if (
         -webkit-appearance: none;
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        border: 1px solid var(--pos-compact-border-accent);
-        background: #2b5ba8;
+        gap: 7px;
+        border: 1px solid var(--pos-c-primary);
+        background: var(--pos-c-primary);
         color: #fff;
-        border-radius: 6px;
-        font-size: 10.5px;
+        border-radius: 8px;
+        font-size: 12.5px;
         line-height: 1;
-        font-weight: 500;
-        padding: 8px;
+        font-weight: 600;
+        padding: 10px 12px;
         text-decoration: none;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(15, 23, 42, 0.08);
-        transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
+        transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease;
         flex: 0 0 auto;
         white-space: nowrap;
     }
 
     .pos-compact-menu__btn:hover,
     .pos-compact-menu__btn:focus-visible {
-        background: linear-gradient(180deg, #3a72c7 0%, #2f66bb 100%);
-        border-color: #244e92;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px rgba(43, 91, 168, 0.18);
-        transform: translateY(-1px);
+        background: var(--pos-c-primary-dark);
+        border-color: var(--pos-c-primary-dark);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
         outline: none;
     }
 
@@ -475,41 +527,48 @@ if (
 
     .pos-compact-menu__btn--muted {
         color: #fff;
-        background: linear-gradient(180deg, #557db8 0%, #4169a1 100%);
-        border-color: #345786;
+        background: #4B5F7A;
+        border-color: #4B5F7A;
     }
 
+    /* Hành động phá hoại (Xóa giỏ): mặc định trung tính, nhỏ hơn, chỉ chuyển
+       đỏ khi hover. Màu đỏ thường trực ở cạnh nút Thanh toán dễ gây bấm nhầm
+       và tạo lo lắng không cần thiết suốt ca làm. */
     .pos-compact-menu__btn--danger {
-        color: #fff;
-        background: linear-gradient(180deg, #db4b4b 0%, #c23636 100%);
-        border-color: #9f2323;
+        color: #6B7280;
+        background: #FFFFFF;
+        border-color: #E5E7EB;
+        font-size: 12px;
+        padding: 8px 12px;
+        box-shadow: none;
     }
 
     .pos-compact-menu__btn--danger:hover,
     .pos-compact-menu__btn--danger:focus-visible {
-        background: linear-gradient(180deg, #e35b5b 0%, #cf3f3f 100%);
-        border-color: #881c1c;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px rgba(194, 54, 54, 0.18);
+        color: #fff;
+        background: var(--pos-c-danger);
+        border-color: var(--pos-c-danger);
+        box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
     }
 
     .pos-compact-menu__btn--light {
-        color: #111827;
-        background: linear-gradient(180deg, #ffffff 0%, #eef3f8 100%);
-        border-color: var(--pos-compact-border-strong);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 2px rgba(15, 23, 42, 0.06);
+        color: var(--pos-c-text);
+        background: var(--pos-c-card);
+        border-color: var(--pos-c-border);
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
     }
 
     .pos-compact-menu__btn--light:hover,
     .pos-compact-menu__btn--light:focus-visible {
-        background: linear-gradient(180deg, #ffffff 0%, #e6edf5 100%);
-        border-color: #7a93b1;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(122, 147, 177, 0.15);
+        background: #F1F5F9;
+        border-color: #A9BACE;
+        box-shadow: 0 0 0 3px rgba(148, 163, 184, 0.18);
     }
 
     .pos-compact-menu__icon {
-        width: 14px;
-        height: 14px;
-        flex: 0 0 14px;
+        width: 15px;
+        height: 15px;
+        flex: 0 0 15px;
     }
 
     .pos-compact-toolbar {
@@ -532,31 +591,54 @@ if (
     }
 
     .pos-compact-field__label {
-        font-size: 10px;
+        font-size: 11px;
         line-height: 1.2;
         font-weight: 700;
         text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #111827;
-        margin-bottom: 4px;
+        letter-spacing: 0.06em;
+        color: var(--pos-c-text-muted);
+        margin-bottom: 5px;
     }
 
     .pos-compact-input,
     .pos-compact-textarea,
     .pos-compact-searchbox__input {
         width: 100%;
-        border: 1px solid var(--pos-compact-border-strong);
-        background: #fbfdff;
-        color: #000;
-        border-radius: 6px;
-        font-size: 12px;
+        border: 1px solid var(--pos-c-border);
+        background: var(--pos-c-card);
+        color: var(--pos-c-text);
+        border-radius: 10px;
+        font-size: 15px;
+        font-weight: 500;
         line-height: 1.3;
-        padding: 7px 10px;
-        min-height: 34px;
+        padding: 8px 12px;
+        /* 42px: chạm đủ lớn, đồng bộ chiều cao mọi ô nhập + dropdown ở toolbar */
+        min-height: 42px;
+        transition: border-color 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .pos-compact-input:focus,
+    .pos-compact-textarea:focus,
+    .pos-compact-searchbox__input:focus {
+        border-color: var(--pos-c-primary);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+        outline: none;
+    }
+
+    /* Dropdown gốc của trình duyệt: ép cùng chiều cao với input thường */
+    select.pos-compact-input {
+        appearance: none;
+        -webkit-appearance: none;
+        padding-right: 32px;
+        background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235B6777' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 10px center;
+        cursor: pointer;
     }
 
     .pos-compact-input[readonly] {
-        background: #e9e9e9;
+        background: #EEF1F5;
+        color: #47525F;
     }
 
     .pos-compact-searchbox {
@@ -565,12 +647,15 @@ if (
     }
 
     .pos-compact-search-dropdown {
-        --pos-search-col-stt: 40px;
-        --pos-search-col-sku: 90px;
-        --pos-search-col-name: 300px;
-        --pos-search-col-unit: 60px;
-        --pos-search-col-stock: 50px;
-        --pos-search-col-price: 80px;
+        /* Mã hàng và Tên SP là 2 mốc nhận diện chính khi chọn hàng nên được
+           chia phần lớn bề rộng. Mã dài (Q00120144Z, VTTB01008…) phải hiện đủ,
+           cắt đuôi mã hàng là chọn nhầm hàng. Kéo giãn được như Excel. */
+        --pos-search-col-stt: 46px;
+        --pos-search-col-sku: 150px;
+        --pos-search-col-name: 430px;
+        --pos-search-col-unit: 92px;
+        --pos-search-col-stock: 70px;
+        --pos-search-col-price: 130px;
         --pos-search-table-width: calc(var(--pos-search-col-stt) + var(--pos-search-col-sku) + var(--pos-search-col-name) + var(--pos-search-col-unit) + var(--pos-search-col-stock) + var(--pos-search-col-price));
         position: absolute;
         top: calc(100% + 6px);
@@ -620,7 +705,7 @@ if (
         min-width: var(--pos-search-table-width) !important;
         max-width: var(--pos-search-table-width) !important;
         table-layout: fixed !important;
-        font-size: 10px;
+        font-size: 12.5px;
     }
 
     .pos-compact-table--search col.col-stt {
@@ -649,7 +734,7 @@ if (
 
     .pos-compact-table--search th,
     .pos-compact-table--search td {
-        padding: 3px 5px;
+        padding: 7px 8px;
     }
 
     .pos-compact-table--search th:nth-child(1),
@@ -699,31 +784,151 @@ if (
         text-align: left;
     }
 
-    .pos-compact-searchbox__input {
-        padding-right: 44px;
-        font-size: 14px;
+    /* Mã hàng: chữ số đều cột, đậm vừa — đây là mốc đối chiếu chính */
+    .pos-compact-table--search td[data-search-key="sku"] {
+        text-align: left;
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: 0.01em;
+    }
+
+    .pos-compact-table--search td[data-search-key="name"] {
         font-weight: 500;
-        border-color: #000;
+    }
+
+    .pos-compact-table--search td[data-search-key="price"] {
+        font-weight: 600;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Nền phải đặt trên <td>, KHÔNG phải <tr>: ô td có nền riêng (zebra,
+       hover) và nó vẽ đè lên nền của tr, nên đặt ở tr thì dòng nào trúng
+       zebra sẽ không sáng lên. */
+    .pos-compact-table--search tbody tr.is-selected td {
+        background-color: #FEF3C7 !important;
+    }
+
+    .pos-compact-table--search tbody tr.is-selected td:first-child {
+        box-shadow: inset 3px 0 0 #F59E0B;
+    }
+
+    .pos-compact-table--search tbody tr.is-selected:hover td {
+        background-color: #FDE68A !important;
+    }
+
+    /* Ô search: điểm bắt đầu của mọi giao dịch → cao nhất, viền rõ nhất */
+    .pos-compact-searchbox__input {
+        padding-right: 54px;
+        min-height: 47px;
+        font-size: 16px;
+        font-weight: 600;
+        border-color: #94A9C2;
         border-width: 2px;
-        border-radius: 6px;
+        border-radius: 10px;
         margin-top: -1px;
         background: #fff;
+    }
+
+    .pos-compact-searchbox__input:focus {
+        border-color: var(--pos-c-primary);
+        box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22);
+    }
+
+    .pos-compact-searchbox__input::placeholder {
+        font-weight: 500;
+        color: #8C97A5;
     }
 
     .pos-compact-searchbox__icon {
         position: absolute;
         top: 50%;
-        right: 6px;
+        right: 7px;
         transform: translateY(-50%);
-        width: 28px;
-        height: 26px;
+        /* Vuông 34px: cân đối trong ô 47px và đủ lớn để bấm chính xác */
+        width: 34px;
+        height: 34px;
         border-radius: 8px;
-        border: 1px solid var(--pos-compact-border-mid);
-        background: #ffffff;
-        color: #2b5ba8;
+        border: 1px solid var(--pos-c-border);
+        background: #F5F8FC;
+        color: var(--pos-c-primary);
         display: flex;
         align-items: center;
         justify-content: center;
+        transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .pos-compact-searchbox__icon:hover {
+        background: #E4EDFB;
+        border-color: var(--pos-c-primary);
+    }
+
+    .pos-compact-search-actions {
+        /* Ghim đáy vùng cuộn của dropdown, nếu không hàng nút sẽ cuộn theo
+           bảng và bị cắt mất khi danh sách dài. */
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        display: flex;
+        gap: 8px;
+        padding: 10px;
+        border-top: 1px solid var(--pos-compact-border-soft);
+        background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
+        box-shadow: 0 -6px 12px -6px rgba(15, 23, 42, 0.22);
+    }
+
+    .pos-compact-search-action-btn {
+        flex: 1;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+        padding: 8px 12px;
+        font-size: 11px;
+        font-weight: 600;
+        border-radius: 6px;
+        border: 1px solid;
+        transition: all 0.16s ease;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .pos-compact-search-action-btn svg {
+        width: 14px;
+        height: 14px;
+        flex-shrink: 0;
+    }
+
+    .pos-compact-search-action-btn--primary {
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+        border-color: #1d4ed8;
+        color: #fff;
+    }
+
+    .pos-compact-search-action-btn--primary:hover {
+        background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
+        box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    }
+
+    .pos-compact-search-action-btn--success {
+        background: linear-gradient(180deg, #10b981 0%, #059669 100%);
+        border-color: #047857;
+        color: #fff;
+    }
+
+    .pos-compact-search-action-btn--success:hover {
+        background: linear-gradient(180deg, #059669 0%, #047857 100%);
+        box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.2);
+    }
+
+    .pos-compact-search-action-btn--danger {
+        background: linear-gradient(180deg, #ef4444 0%, #dc2626 100%);
+        border-color: #b91c1c;
+        color: #fff;
+    }
+
+    .pos-compact-search-action-btn--danger:hover {
+        background: linear-gradient(180deg, #dc2626 0%, #b91c1c 100%);
+        box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2);
     }
 
     .pos-compact-meta-grid {
@@ -733,11 +938,133 @@ if (
         min-width: 0;
     }
 
+    /* 3 con: thanh tab / vùng bảng cuộn / dòng Tổng hợp.
+       Khai báo đủ 3 hàng, chỉ hàng giữa co giãn và cuộn. */
     .pos-compact-panel--table {
         display: grid;
-        grid-template-rows: auto minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr) auto;
         min-height: 0;
         overflow: hidden;
+    }
+
+    /* ── Chế độ toàn cảnh ──
+       Chỉ chừa ô tìm hàng + giỏ hàng. Thẻ thanh toán là position:fixed nên
+       vẫn nổi, không cần thoát ra mới thanh toán được. */
+    .pos-compact-focus-btn {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 8px 12px;
+        /* Nền xanh nhạt + viền xanh: tách hẳn khỏi nút Xóa giỏ nền trắng
+           bên cạnh, để mắt bắt được ngay cả khi không nhìn thẳng. */
+        border: 1px solid #9CC0F5;
+        border-radius: 10px;
+        background: #EAF1FE;
+        color: var(--pos-c-primary-dark);
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    /* ── Vòng sáng thu hút ──
+       Nhịp 2.4s và chỉ nở quầng sáng, KHÔNG nhúc nhích nút. Nút Khuyến mãi
+       dùng nhịp 1s kèm dịch chuyển vì đó là cảnh báo nhất thời; nút này bật
+       suốt ca nên chuyển động nhanh sẽ gây mỏi mắt và làm khó bấm trúng. */
+    .pos-compact-focus-btn::before {
+        content: "";
+        position: absolute;
+        inset: -2px;
+        border-radius: 12px;
+        pointer-events: none;
+        animation: posCompactFocusRing 2.4s ease-out infinite;
+    }
+
+    /* Đã vào toàn cảnh thì thôi mời gọi nữa */
+    .pos-compact-focus-btn.is-on::before {
+        display: none;
+    }
+
+    @keyframes posCompactFocusRing {
+        0% {
+            box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.45);
+        }
+
+        70% {
+            box-shadow: 0 0 0 9px rgba(37, 99, 235, 0);
+        }
+
+        100% {
+            box-shadow: 0 0 0 0 rgba(37, 99, 235, 0);
+        }
+    }
+
+    /* Máy bật giảm chuyển động: giữ quầng tĩnh, vẫn nổi bật mà không nhấp nháy */
+    @media (prefers-reduced-motion: reduce) {
+        .pos-compact-focus-btn::before {
+            animation: none;
+            box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.22);
+        }
+    }
+
+    .pos-compact-focus-btn svg {
+        width: 15px;
+        height: 15px;
+        flex: 0 0 15px;
+    }
+
+    /* Giải thích vì sao nút đang sáng — bỏ nhãn này khi các chị đã quen */
+    .pos-compact-focus-btn__tag {
+        padding: 2px 5px;
+        border-radius: 999px;
+        background: var(--pos-c-primary);
+        color: #fff;
+        font-size: 9.5px;
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        line-height: 1.1;
+    }
+
+    .pos-compact-focus-btn:hover {
+        background: #DBE7FB;
+        border-color: var(--pos-c-primary);
+    }
+
+    .pos-compact-focus-btn.is-on {
+        background: var(--pos-c-primary);
+        border-color: var(--pos-c-primary);
+        color: #fff;
+    }
+
+    .pos-compact-focus-btn.is-on:hover {
+        background: var(--pos-c-primary-dark);
+        border-color: var(--pos-c-primary-dark);
+    }
+
+    .pos-compact-shell.is-focus-mode .pos-compact-brand,
+    .pos-compact-shell.is-focus-mode .pos-compact-menu,
+    .pos-compact-shell.is-focus-mode .pos-compact-meta-grid,
+    .pos-compact-shell.is-focus-mode .pos-compact-panel--footer {
+        display: none;
+    }
+
+    /* Header còn mỗi ô tìm hàng: cho nó chiếm hết bề ngang */
+    .pos-compact-shell.is-focus-mode .pos-compact-panel--header {
+        grid-template-columns: minmax(0, 1fr);
+        padding: 8px 14px;
+    }
+
+    .pos-compact-shell.is-focus-mode .pos-compact-toolbar {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Bỏ chỗ trống của dải footer đã ẩn */
+    .pos-compact-shell.is-focus-mode .pos-compact-shell__grid {
+        grid-template-rows: auto minmax(320px, 1fr);
     }
 
     .pos-compact-tabs {
@@ -759,20 +1086,21 @@ if (
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        border-radius: 6px;
-        border: 1px solid var(--pos-compact-border-strong);
-        background: #f8fbff;
-        color: #111827;
-        font-size: 12px;
+        border-radius: 9px;
+        border: 1px solid var(--pos-c-border);
+        background: var(--pos-c-card);
+        color: var(--pos-c-text);
+        font-size: 13.5px;
         font-weight: 600;
-        padding: 6px 10px;
+        padding: 9px 14px;
         white-space: nowrap;
     }
 
     .pos-compact-tab.is-active {
-        background: #2b5ba8;
-        border-color: #2b5ba8;
+        background: var(--pos-c-primary);
+        border-color: var(--pos-c-primary);
         color: #fff;
+        box-shadow: 0 2px 6px rgba(37, 99, 235, 0.25);
     }
 
     .pos-compact-tab--add {
@@ -788,7 +1116,7 @@ if (
     }
 
     .pos-compact-table-wrap {
-        flex: 1 1 auto;
+        /* Đây chính là vùng cuộn dọc của giỏ hàng */
         overflow: auto;
         padding: 6px 10px 0;
         min-height: 0;
@@ -800,25 +1128,73 @@ if (
 
     .pos-compact-table {
         width: 100%;
-        min-width: 1180px;
+        min-width: 1480px;
         border-collapse: collapse;
         table-layout: fixed;
-        font-size: 11px;
+        font-size: 15px;
     }
 
     .pos-compact-table th,
     .pos-compact-table td {
         position: relative;
-        border: 1px solid var(--pos-compact-border-strong);
-        padding: 4px 6px;
+        /* Viền nhẹ: lưới vẫn đọc được nhưng không cắt vụn mặt bảng.
+           Padding dọc 5px (giảm ~17%) để lọt thêm dòng; padding ngang giữ
+           10px vì đó là khoảng thở giữa các cột số. */
+        border: 1px solid #E5E7EB;
+        padding: 5px 10px;
         text-align: right;
+        color: var(--pos-c-text);
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
+    /* Zebra rất nhẹ: đủ để mắt dò ngang đúng dòng, không gây nhiễu.
+       Dùng nth-of-type chứ không phải nth-child: Alpine để lại thẻ
+       <template x-for> ngay trong tbody, nth-child tính cả nó nên parity
+       bị lệch một dòng. nth-of-type chỉ đếm <tr>. */
+    .pos-compact-table tbody tr:nth-of-type(even) td {
+        background: #FAFBFC;
+    }
+
+    /* Thành tiền là số cần đọc trong <0.5s → to và đậm nhất dòng */
+    .pos-compact-table td[data-cell-key="total"] {
+        font-weight: 700;
+        font-size: 16px;
+    }
+
+    .pos-compact-table td[data-cell-key="price"] {
+        font-weight: 600;
+    }
+
+    /* Ghi chú là cột CO GIÃN — không đặt width để nó nuốt phần dư của bảng
+       (xem initCompactExcelColumns), chỉ chặn sàn bằng min-width.
+       Bảng cần đúng MỘT cột như vậy: nếu cả 13 cột đều cố định mà panel rộng
+       hơn tổng đó, trình duyệt chia phần dư theo tỉ lệ cho tất cả và thao tác
+       kéo giãn cột trở nên vô nghĩa. Chọn Ghi chú vì đây là cột ít phải đọc
+       chính xác nhất, lại nằm cuối nên rộng ra cũng không cản việc đối chiếu. */
+    .pos-compact-table th[data-column-key="note"],
+    .pos-compact-table td[data-cell-key="note"] {
+        min-width: 140px;
+    }
+
+    .pos-compact-table td[data-cell-key="name"] {
+        text-align: left;
+        font-weight: 600;
+    }
+
+    .pos-compact-table td[data-cell-key="sku"] {
+        font-weight: 500;
+        color: #5B6777;
+    }
+
+    /* Hover rõ + thanh chỉ dòng bên trái: biết chắc đang thao tác dòng nào */
     .pos-compact-table tbody tr:not(.pos-compact-table__empty-row):hover td {
-        background: #eaf3ff;
+        background: #E8F1FE;
+    }
+
+    .pos-compact-table tbody tr:not(.pos-compact-table__empty-row):hover td:first-child {
+        box-shadow: inset 3px 0 0 var(--pos-c-primary);
     }
 
     .pos-compact-table tbody tr.is-promo-gift td {
@@ -833,14 +1209,20 @@ if (
         animation: pos-compact-cart-flash-anim 1.15s ease-out;
     }
 
+    /* Header nền sáng: bảng là nội dung chính, header chỉ để định vị cột */
     .pos-compact-table thead th {
         position: sticky;
         top: 0;
         z-index: 2;
-        background: linear-gradient(180deg, #f2f7fd 0%, #dde9f8 100%);
-        color: #000;
-        font-weight: 700;
+        background: #F7F9FC;
+        color: #5B6777;
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.01em;
         text-align: center;
+        border-bottom: 2px solid #D9E0E9;
+        padding-top: 8px;
+        padding-bottom: 8px;
     }
 
     .pos-compact-table-footer-wrap {
@@ -850,12 +1232,30 @@ if (
     }
 
     .pos-compact-table--footer {
-        min-width: 1180px;
+        min-width: 1480px;
     }
 
     .pos-compact-table--footer td {
-        background: #fffbe8;
-        font-weight: 600;
+        background: #FFFBEB;
+        font-weight: 700;
+        font-size: 15px;
+        border-top: 2px solid #EBD8A3;
+    }
+
+    .pos-compact-footer-summary {
+        white-space: nowrap;
+    }
+
+    /* Tổng chiết khấu ở hàng Tổng hợp: cùng màu đỏ với ý nghĩa "trừ đi",
+       nhạt hơn Thành tiền để không tranh chấp thị giác với con số chốt. */
+    .pos-compact-footer-discount {
+        font-weight: 700;
+        color: #B42318;
+    }
+
+    .pos-compact-footer-sep {
+        margin: 0 6px;
+        color: #b45309;
     }
 
     .pos-compact-table__empty {
@@ -864,13 +1264,39 @@ if (
         padding: 22px 10px !important;
     }
 
+    /* right: 0 chứ không phải -3px: ô th có overflow:hidden nên phần thò ra
+       ngoài bị cắt, vùng kéo thực tế chỉ còn 3px rất khó trúng.
+       Có vạch chỉ báo thấy được — vùng kéo trong suốt thì không ai biết là
+       kéo được. */
     .pos-excel-resizer {
         position: absolute;
         top: 0;
-        right: -3px;
-        width: 6px;
+        right: 0;
+        width: 10px;
         height: 100%;
         cursor: col-resize;
+        z-index: 3;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        touch-action: none;
+        user-select: none;
+    }
+
+    .pos-excel-resizer::after {
+        content: "";
+        width: 2px;
+        height: 60%;
+        border-radius: 2px;
+        background: #9AACC2;
+        transition: background 0.14s ease, height 0.14s ease;
+    }
+
+    .pos-excel-resizer:hover::after,
+    .pos-excel-resizer.is-dragging::after {
+        background: var(--pos-c-primary);
+        height: 100%;
+        width: 3px;
     }
 
     .pos-compact-row-remove {
@@ -892,29 +1318,42 @@ if (
         padding: 0 !important;
     }
 
+    /* Stepper số lượng: 3 vùng bấm bằng nhau, mỗi bên 34px ≥ ngưỡng chạm an toàn */
     .pos-compact-qty-control {
         display: grid;
-        grid-template-columns: 24px minmax(0, 1fr) 24px;
+        grid-template-columns: 34px minmax(0, 1fr) 34px;
         align-items: stretch;
-        min-height: 100%;
-        background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
+        /* Lấp đầy ô: min-height cố định để hở nền trắng dưới đáy dòng. */
+        height: 100%;
+        min-height: 40px;
+        background: #FFFFFF;
     }
 
     .pos-compact-qty-step {
         appearance: none;
         -webkit-appearance: none;
-        border: 0;
-        background: transparent;
-        color: #315b89;
-        font-size: 13px;
+        border: 1px solid #DCE3EC;
+        background: #F4F7FB;
+        color: var(--pos-c-primary);
+        font-size: 20px;
         font-weight: 700;
         line-height: 1;
         padding: 0;
         cursor: pointer;
+        transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .pos-compact-qty-step:hover:not(:disabled) {
+        background: #DCE9FC;
+        border-color: var(--pos-c-primary);
+    }
+
+    .pos-compact-qty-step:active:not(:disabled) {
+        background: #C7DBFA;
     }
 
     .pos-compact-qty-step:disabled {
-        opacity: 0.35;
+        opacity: 0.3;
         cursor: not-allowed;
     }
 
@@ -938,12 +1377,13 @@ if (
         min-width: 0;
         border: 0;
         border-radius: 0;
-        padding: 4px 16px 4px 6px;
-        font-size: 11px;
+        padding: 8px 18px 8px 10px;
+        font-size: 13px;
+        font-weight: 600;
         line-height: 1.2;
         text-align: left;
-        background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
-        color: #12395f;
+        background: #F1F5FA;
+        color: var(--pos-c-primary-dark);
         outline: none;
         appearance: none;
         -webkit-appearance: none;
@@ -951,7 +1391,8 @@ if (
     }
 
     .pos-compact-editable-select:disabled {
-        color: #1f2937;
+        color: var(--pos-c-text);
+        font-weight: 500;
         background: transparent;
         cursor: default;
     }
@@ -977,13 +1418,19 @@ if (
     }
 
     .pos-compact-qty-display {
-        display: block;
+        display: flex;
+        align-items: center;
+        justify-content: center;
         width: 100%;
-        padding: 4px 16px 4px 6px;
-        text-align: right;
+        padding: 4px;
+        /* Căn giữa: trước đây căn phải + padding-right 16px làm số lệch hẳn
+           khỏi cặp nút −/+ hai bên. */
+        text-align: center;
+        font-size: 16px;
+        font-weight: 700;
         cursor: text;
-        background: linear-gradient(180deg, #f8fbff 0%, #eef5ff 100%);
-        color: #12395f;
+        background: #FFFFFF;
+        color: var(--pos-c-text);
     }
 
     .pos-compact-qty-input {
@@ -992,31 +1439,52 @@ if (
         border: 0;
         border-radius: 0;
         padding: 4px 6px;
-        font-size: 11px;
+        font-size: 14px;
+        font-weight: 700;
         line-height: 1.2;
-        text-align: right;
-        background: #fffef0;
+        text-align: center;
+        background: #FFFBEB;
         outline: none;
-        box-shadow: inset 0 0 0 1px var(--pos-compact-border-accent);
+        box-shadow: inset 0 0 0 2px var(--pos-c-primary);
     }
 
+    /* ── Footer: một dải mỏng ──
+       Khối thanh toán được tách ra thành thẻ nổi cố định (xem
+       .pos-compact-summary__totals) nên footer chỉ còn thông tin khách + ghi
+       chú, xếp hết trên MỘT hàng. padding-right chừa chỗ cho thẻ nổi. */
     .pos-compact-panel--footer {
         display: grid;
-        grid-template-columns: minmax(0, 1.3fr) minmax(300px, 0.8fr);
-        gap: 10px;
-        padding: 6px 10px;
+        grid-template-columns: minmax(0, 1fr) minmax(180px, 220px);
+        gap: 14px;
+        padding: 10px 14px;
         min-height: 0;
+        /* stretch để ô ghi chú cao bằng cả dải footer, không hở đáy */
+        align-items: stretch;
+    }
+
+    /* Chừa chỗ cho thẻ thanh toán nổi ở góc dưới phải, để nó không đè lên ô
+       nhập. Thu gọn thì chừa ít lại. */
+    .pos-compact-panel--footer {
+        padding-right: 322px;
+    }
+
+    .pos-compact-shell.is-pay-mini .pos-compact-panel--footer {
+        padding-right: 262px;
     }
 
     .pos-compact-customer {
         display: grid;
-        gap: 10px;
+        min-width: 0;
     }
 
     .pos-compact-customer__grid {
         display: grid;
-        grid-template-columns: minmax(220px, 1.3fr) minmax(0, 1fr) minmax(190px, 0.8fr);
-        gap: 8px;
+        /* Ô tìm khách ≥260px để 3 nút bên dưới không vỡ chữ,
+           4 ô thông tin ≥420px (lưới 2×2), thẻ nhân viên ≥178px để nhãn
+           "Nhân viên phụ trách" không bị xuống dòng đè lên icon. */
+        grid-template-columns: minmax(260px, 1.1fr) minmax(420px, 1.9fr) minmax(178px, 0.55fr);
+        gap: 12px;
+        align-items: start;
     }
 
     .pos-compact-customer__main,
@@ -1025,8 +1493,20 @@ if (
         display: grid;
         gap: 8px;
         align-content: start;
+        min-width: 0;
     }
 
+    /* Ô tìm khách giữ nguyên một cột, 3 nút nằm dưới.
+       (Đã thử xếp cạnh nhau: ô tìm bị bóp còn ~160px và 3 nút vỡ thành 3
+       dòng chữ — hẹp hơn cả bản cũ.) */
+    .pos-compact-customer__main {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Giữ lưới 2×2 cho 4 ô thông tin khách.
+       Đã thử xếp 1 hàng 4 cột: mỗi ô chỉ còn ~140px, "Nguyễn Văn Thủy" bị
+       cắt thành "Nguyễn Văn Thí" — mà chiều cao chỉ tiết kiệm được 7px, vì
+       cột bên trái (ô tìm + 3 nút) vốn đã cao 103px rồi. Không đáng. */
     .pos-compact-customer__details {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
@@ -1042,11 +1522,21 @@ if (
     }
 
     .pos-compact-customer-action {
-        min-height: 38px;
+        min-height: 40px;
         justify-content: center;
-        background: linear-gradient(180deg, #fffaf0 0%, #ffe7b8 100%);
-        border-color: #d6a34a;
-        color: #5f3b00;
+        background: #FEF6E7;
+        border-color: #E3B761;
+        color: #7A4E00;
+        /* 3 nút chia đều một cột hẹp. Bỏ nowrap kế thừa từ .pos-compact-menu__btn
+           và cho chữ xuống dòng — đọc đủ chữ vẫn hơn là bị cắt đuôi. */
+        font-size: 11.5px;
+        font-weight: 600;
+        padding: 6px 6px;
+        min-width: 0;
+        white-space: normal;
+        line-height: 1.2;
+        text-align: center;
+        word-break: break-word;
     }
 
     .pos-continue-sell-btn.pos-compact-customer-action {
@@ -1055,9 +1545,9 @@ if (
 
     .pos-compact-customer-action:hover,
     .pos-compact-customer-action:focus-visible {
-        background: linear-gradient(180deg, #fff8e6 0%, #ffd98f 100%);
-        border-color: #b98321;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(214, 163, 74, 0.16);
+        background: #FCEBC8;
+        border-color: #C99524;
+        box-shadow: 0 0 0 3px rgba(227, 183, 97, 0.22);
     }
 
     .pos-compact-customer-action--muted {
@@ -1083,45 +1573,58 @@ if (
 
     .pos-compact-staff-card {
         display: grid;
-        grid-template-columns: 42px minmax(0, 1fr);
+        grid-template-columns: 32px minmax(0, 1fr);
         gap: 8px;
         align-items: center;
-        padding: 8px 10px;
-        border: 1px solid #7ea0cd;
+        padding: 7px 10px;
+        border: 1px solid #E5E7EB;
         border-radius: 10px;
-        background: linear-gradient(135deg, #eef5ff 0%, #dce9fb 100%);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
-        margin: 20px 10px 0;
+        background: #F7F9FC;
+        /* Không đẩy xuống nữa: footer giờ là một dải mỏng, mọi thứ căn đáy
+           cùng hàng với các ô nhập bên cạnh. */
+        margin: 0;
+        align-self: end;
     }
 
     .pos-compact-staff-card__icon {
-        width: 42px;
-        height: 42px;
-        border-radius: 12px;
-        background: linear-gradient(180deg, #2f66bb 0%, #2b5ba8 100%);
+        width: 32px;
+        height: 32px;
+        border-radius: 9px;
+        background: var(--pos-c-primary);
         color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 6px 14px rgba(43, 91, 168, 0.18);
     }
 
+    .pos-compact-staff-card__icon svg {
+        width: 17px;
+        height: 17px;
+    }
+
+    /* Nhãn không được xuống dòng: khi cột hẹp nó vỡ 2 dòng và đội thẻ cao
+       lên, đè lệch với icon bên trái. Thà cắt đuôi còn hơn vỡ thẻ. */
     .pos-compact-staff-card__eyebrow {
-        font-size: 9px;
+        font-size: 9.5px;
         line-height: 1.1;
         font-weight: 700;
-        letter-spacing: 0.08em;
+        letter-spacing: 0.06em;
         text-transform: uppercase;
-        color: #345786;
-        margin-bottom: 3px;
+        color: var(--pos-c-text-muted);
+        margin-bottom: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .pos-compact-staff-card__name {
-        font-size: 15px;
+        font-size: 14px;
         line-height: 1.2;
         font-weight: 700;
         color: #0f172a;
-        word-break: break-word;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
     }
 
     .pos-compact-customer-search {
@@ -1199,8 +1702,8 @@ if (
     }
 
     .pos-compact-customer-dropdown__action--primary {
-        background: #2b5ba8;
-        border-color: #2b5ba8;
+        background: var(--pos-c-primary);
+        border-color: var(--pos-c-primary);
         color: #fff;
     }
 
@@ -1230,21 +1733,171 @@ if (
         color: #6b7280;
     }
 
+    /* Khối tóm tắt đã ra khỏi luồng (fixed) nên đây chỉ còn ô ghi chú */
     .pos-compact-summary {
         display: grid;
-        grid-template-columns: minmax(0, 1fr) 250px;
-        gap: 10px;
+        grid-template-columns: minmax(0, 1fr);
+        min-width: 0;
+    }
+
+    .pos-compact-summary>.pos-compact-field {
+        display: grid;
+        grid-template-rows: auto minmax(0, 1fr);
+        min-height: 0;
+        margin-bottom: 0;
+    }
+
+    .pos-compact-note-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+    }
+
+    .pos-compact-note-head .pos-compact-field__label {
+        margin-bottom: 5px;
+    }
+
+    /* Ô ghi chú ở footer chỉ cao ~42px; nút này mở modal to để nhập dài */
+    .pos-compact-note-expand {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        margin-bottom: 5px;
+        padding: 3px 7px;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 7px;
+        background: #F1F5F9;
+        color: var(--pos-c-primary);
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .pos-compact-note-expand:hover {
+        background: #DCE9FC;
+        border-color: var(--pos-c-primary);
+    }
+
+    .pos-compact-note-expand svg {
+        width: 12px;
+        height: 12px;
+        flex: 0 0 12px;
     }
 
     .pos-compact-textarea {
-        min-height: 110px;
+        min-height: 42px;
+        /* Lấp đầy chiều cao dải footer thay vì cố định vài dòng */
+        height: 100%;
+        padding: 8px 12px;
+        border-color: #E5E7EB;
         resize: none;
     }
 
+    /* ── Thẻ thanh toán NỔI, ghim đáy phải màn hình ──
+       Tách hẳn khỏi luồng để footer không phải cao theo nó. Cho phép đè lên
+       góc phải bảng hàng — vùng đó là cột HSD / Ghi chú, không thao tác.
+       Thứ tự giữ nguyên: Tiền hàng → Chiết khấu → TỔNG → Khuyến mãi →
+       Thanh toán. */
+    .pos-pay-tools {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        margin-bottom: 2px;
+    }
+
+    .pos-pay-tool {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 7px;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 7px;
+        background: #F5F8FC;
+        color: var(--pos-c-text-muted);
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1;
+        cursor: pointer;
+        transition: background 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+    }
+
+    .pos-pay-tool:hover {
+        background: #E4EDFB;
+        border-color: var(--pos-c-primary);
+        color: var(--pos-c-primary-dark);
+    }
+
+    .pos-pay-tool svg {
+        width: 12px;
+        height: 12px;
+        flex: 0 0 12px;
+    }
+
+    .pos-pay-tool--icon {
+        padding: 3px 6px;
+    }
+
+    /* ── Thu nhỏ ──
+       Ẩn 2 dòng phụ (Tiền hàng, Chiết khấu) và bóp số tổng. Khuyến mãi và
+       Thanh toán KHÔNG BAO GIỜ bị ẩn — đó là 2 thao tác chốt đơn. */
+    .pos-compact-summary__totals.is-mini {
+        width: 232px;
+        gap: 5px;
+        padding: 8px;
+    }
+
+    .pos-compact-summary__totals.is-mini .pos-pay-detail {
+        display: none;
+    }
+
+    .pos-compact-summary__totals.is-mini .pos-compact-summary__line--grand {
+        flex-direction: row;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 0;
+        padding: 6px 10px;
+    }
+
+    .pos-compact-summary__totals.is-mini .pos-compact-summary__line--grand span {
+        font-size: 9.5px;
+        letter-spacing: 0.04em;
+    }
+
+    .pos-compact-summary__totals.is-mini .pos-compact-summary__line--grand strong {
+        font-size: 19px;
+    }
+
+    .pos-compact-summary__totals.is-mini .pos-compact-menu__btn {
+        min-height: 36px;
+        font-size: 13px;
+    }
+
+    .pos-compact-summary__totals.is-mini .pos-compact-submit {
+        min-height: 44px;
+        font-size: 15px;
+        border-radius: 10px;
+    }
+
     .pos-compact-summary__totals {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        width: 292px;
+        /* Dưới mọi modal (z-index ≥ 1150) nhưng trên các panel */
+        z-index: 40;
         display: grid;
         align-content: start;
-        gap: 4px;
+        gap: 6px;
+        background: var(--pos-c-card);
+        border: 1px solid #C9D5E4;
+        border-radius: 14px;
+        padding: 10px;
+        box-shadow: 0 10px 30px rgba(15, 23, 42, 0.16), 0 2px 6px rgba(15, 23, 42, 0.06);
     }
 
     .pos-compact-summary__line {
@@ -1252,30 +1905,92 @@ if (
         align-items: center;
         justify-content: space-between;
         gap: 8px;
-        font-size: 12px;
-        color: #000;
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--pos-c-text-muted);
     }
 
+    .pos-compact-summary__line strong {
+        font-size: 16px;
+        font-weight: 700;
+        color: var(--pos-c-text);
+    }
+
+    /* Vạch ngăn giữa nhóm số phụ và tổng thanh toán */
     .pos-compact-summary__line--grand {
-        background: linear-gradient(180deg, #2b5ba8 0%, #1d4f91 100%);
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        margin-top: 2px;
+        padding: 6px 12px 7px;
+        border-radius: 12px;
+        background: var(--pos-c-primary);
         color: #fff;
-        border-radius: 6px;
-        padding: 10px 12px;
+        box-shadow: 0 3px 10px rgba(37, 99, 235, 0.26);
+    }
+
+    .pos-compact-summary__line--grand span {
+        font-size: 11px;
+        line-height: 1.2;
+        font-weight: 700;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.88);
+    }
+
+    .pos-compact-summary__line--grand strong {
+        /* Vẫn đọc được từ 1m nhưng bớt chiếm chỗ trên màn nhỏ.
+           clamp để hóa đơn hàng chục triệu không tràn thẻ. */
+        font-size: clamp(23px, 1.95vw, 29px);
+        line-height: 1.05;
+        font-weight: 700;
+        color: #fff;
+        text-align: right;
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Khuyến mãi = secondary: cùng cỡ bấm nhưng không cạnh tranh thị giác
+       với nút Thanh toán. */
+    .pos-compact-summary__totals .pos-compact-menu__btn {
+        justify-content: center;
+        min-height: 42px;
         font-size: 14px;
+        font-weight: 600;
+        border-radius: 10px;
+        background: #F1F5F9;
+        border-color: #E5E7EB;
+        color: #384250;
+        box-shadow: none;
+    }
+
+    .pos-compact-summary__totals .pos-compact-menu__btn:hover {
+        background: #E4EAF1;
+        border-color: #C3CDD9;
+        box-shadow: none;
     }
 
     .pos-compact-submit {
         border: none;
-        border-radius: 6px;
-        background: linear-gradient(180deg, #3bb273 0%, #228b5b 100%);
+        border-radius: 12px;
+        background: var(--pos-c-success);
         color: #fff;
-        font-size: 14px;
+        font-size: 18px;
         font-weight: 700;
-        min-height: 42px;
+        letter-spacing: 0.01em;
+        /* CTA lớn nhất màn hình */
+        min-height: 58px;
+        box-shadow: 0 2px 6px rgba(22, 163, 74, 0.22);
+        transition: background 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .pos-compact-submit:hover:not(:disabled) {
+        background: var(--pos-c-success-dark);
+        box-shadow: 0 6px 18px rgba(22, 163, 74, 0.36);
     }
 
     .pos-compact-submit:disabled {
-        opacity: 0.5;
+        opacity: 0.45;
+        box-shadow: none;
     }
 
     .pos-compact-search-modal {
@@ -1284,6 +1999,228 @@ if (
 
     .pos-compact-promo-modal {
         z-index: 1160;
+    }
+
+    /* ── Bảng chọn khuyến mãi ──
+       Trước đây dùng chung class .pos-compact-table--search, nhưng class đó
+       khoá cứng bề rộng cho ĐÚNG 6 CỘT qua các biến --pos-search-col-* và ép
+       width: var(--pos-search-table-width). Bảng này có 9 cột nên 6 cột đầu
+       bị bó theo bề rộng của bảng tìm kiếm, 3 cột sau tràn ra — nhìn như bảng
+       chỉ chiếm nửa modal. Tách class riêng, cho cột tự co theo nội dung. */
+    .pos-promo-table-wrap {
+        overflow: auto;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 12px;
+        background: #fff;
+    }
+
+    .pos-compact-table--promo {
+        width: 100% !important;
+        min-width: 780px !important;
+        max-width: none !important;
+        table-layout: auto !important;
+        font-size: 13px;
+    }
+
+    .pos-compact-table--promo th,
+    .pos-compact-table--promo td {
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 8px 10px;
+        border-left: 0;
+        border-right: 0;
+        border-color: #EDF0F4;
+        white-space: nowrap;
+    }
+
+    .pos-compact-table--promo thead th {
+        background: #F3F7FD;
+        color: #44506180;
+        color: #445061;
+        font-size: 12px;
+        font-weight: 700;
+        border-bottom: 1px solid #DCE4EE;
+    }
+
+    .pos-compact-table--promo tbody tr:hover td {
+        background: #F4F8FE;
+    }
+
+    /* Tên hàng là mốc nhận diện chính: cho nó co giãn và không bó chiều ngang */
+    .pos-compact-table--promo td:nth-child(3) {
+        white-space: normal;
+        min-width: 220px !important;
+        font-weight: 600;
+    }
+
+    .pos-compact-table--promo td:nth-child(2) {
+        font-weight: 600;
+        color: var(--pos-c-text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .pos-compact-table--promo td:nth-child(7),
+    .pos-compact-table--promo td:nth-child(8),
+    .pos-compact-table--promo td:nth-child(9) {
+        font-variant-numeric: tabular-nums;
+    }
+
+    /* Giá KM là con số NVBH cần đối chiếu nhanh nhất trong bảng này */
+    .pos-compact-table--promo td:nth-child(8) {
+        font-weight: 700;
+        color: var(--pos-c-success-dark);
+    }
+
+    .pos-promo-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 5px 10px;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 999px;
+        background: #F7F9FC;
+        color: var(--pos-c-text-muted);
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .pos-promo-chip strong {
+        color: var(--pos-c-text);
+        font-weight: 700;
+    }
+
+    .pos-promo-chip--warn {
+        border-color: #F3D08A;
+        background: #FFF8E8;
+        color: #92400E;
+    }
+
+    .pos-promo-chip--warn strong {
+        color: #92400E;
+    }
+
+    .pos-promo-chip--filter {
+        border-color: #9CC0F5;
+        background: #EAF1FE;
+        color: var(--pos-c-primary-dark);
+    }
+
+    .pos-promo-chip--filter strong {
+        color: var(--pos-c-primary-dark);
+    }
+
+    .pos-promo-search {
+        position: relative;
+    }
+
+    .pos-promo-search__input {
+        width: 100%;
+        min-height: 42px;
+        padding: 9px 40px 9px 38px;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 10px;
+        background: #fff;
+        color: var(--pos-c-text);
+        font-size: 14px;
+        font-weight: 500;
+        transition: border-color 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .pos-promo-search__input:focus {
+        outline: none;
+        border-color: var(--pos-c-primary);
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.18);
+    }
+
+    .pos-promo-search__icon {
+        position: absolute;
+        top: 50%;
+        left: 12px;
+        transform: translateY(-50%);
+        color: #8C97A5;
+        pointer-events: none;
+        display: flex;
+    }
+
+    .pos-promo-search__icon svg {
+        width: 16px;
+        height: 16px;
+    }
+
+    .pos-promo-search__clear {
+        position: absolute;
+        top: 50%;
+        right: 8px;
+        transform: translateY(-50%);
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 7px;
+        background: #F1F5F9;
+        color: #5B6777;
+        font-size: 17px;
+        line-height: 1;
+        cursor: pointer;
+    }
+
+    .pos-promo-search__clear:hover {
+        background: #E2E8F0;
+        color: var(--pos-c-danger);
+    }
+
+    .pos-promo-clear-link {
+        margin-left: 6px;
+        border: 0;
+        background: none;
+        padding: 0;
+        color: var(--pos-c-primary);
+        font: inherit;
+        font-weight: 700;
+        text-decoration: underline;
+        cursor: pointer;
+    }
+
+    /* Ô tick 18px thay vì 16px: đây là thao tác chính của modal này */
+    .pos-promo-check {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 18px;
+        height: 18px;
+        border-radius: 5px;
+        border: 1.5px solid #A9B6C6;
+        background: #fff;
+        color: transparent;
+        cursor: pointer;
+        transition: background 0.14s ease, border-color 0.14s ease;
+    }
+
+    .pos-promo-check:hover:not(:disabled) {
+        border-color: var(--pos-c-primary);
+        background: #EAF1FE;
+    }
+
+    .pos-promo-check.is-checked {
+        border-color: var(--pos-c-primary);
+        background: var(--pos-c-primary);
+        color: #fff;
+    }
+
+    .pos-promo-check svg {
+        width: 13px;
+        height: 13px;
+    }
+
+    /* Trạng thái dòng: hết hàng (đỏ nhạt) vs không chọn được (xám) */
+    .pos-compact-table--promo tbody tr.is-promo-out td {
+        background: #FEF2F2;
+        color: #9B1C1C;
+    }
+
+    .pos-compact-table--promo tbody tr.is-promo-off td {
+        background: #F5F7FA;
+        color: #8A94A2;
     }
 
     .pos-compact-page-modal {
@@ -1306,9 +2243,32 @@ if (
         align-items: center;
         justify-content: space-between;
         gap: 8px;
+        padding: 14px 18px;
+        background: #F7F9FC;
+        border-bottom: 1px solid var(--pos-c-border);
+    }
+
+    .pos-compact-search-modal__header .pos-compact-brand__eyebrow {
+        color: var(--pos-c-primary);
+    }
+
+    .pos-promo-hint {
+        display: flex;
+        align-items: center;
+        gap: 8px;
         padding: 10px 12px;
-        background: #f8fbff;
-        border-bottom: 1px solid var(--pos-compact-border-soft);
+        border: 1px solid #F3D08A;
+        border-radius: 10px;
+        background: #FFF8E8;
+        color: #92400E;
+        font-size: 12.5px;
+        font-weight: 600;
+    }
+
+    .pos-promo-hint svg {
+        width: 16px;
+        height: 16px;
+        flex: 0 0 16px;
     }
 
     .pos-compact-search-modal__footer {
@@ -1473,6 +2433,8 @@ if (
             padding: 6px 8px;
         }
 
+        /* Dưới 1280px không đủ chỗ chừa cho thẻ nổi bên phải: trả nó về
+           luồng thường, footer quay lại 2 cột như cũ. */
         .pos-compact-panel--footer {
             grid-template-columns: minmax(0, 1fr) 280px;
             gap: 8px;
@@ -1480,13 +2442,29 @@ if (
         }
 
         .pos-compact-customer__grid {
-            grid-template-columns: minmax(200px, 1.1fr) minmax(0, 1fr) 210px;
-            gap: 6px;
+            grid-template-columns: minmax(180px, 1.1fr) minmax(0, 1.6fr) 170px;
+            gap: 8px;
+        }
+
+        .pos-compact-customer__main {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        .pos-compact-customer__details {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
         }
 
         .pos-compact-summary {
             grid-template-columns: minmax(0, 1fr) 200px;
             gap: 8px;
+        }
+
+        .pos-compact-summary__totals {
+            position: static;
+            width: auto;
+            padding: 8px;
+            box-shadow: none;
+            border-color: var(--pos-c-border);
         }
 
         .pos-compact-textarea {
@@ -1822,7 +2800,7 @@ if (
             x-transition:leave="transition-opacity ease-in duration-150"></div>
 
         <?php if ($is_compact_layout) : ?>
-        <div class="pos-compact-shell flex-1 min-w-0 h-full">
+        <div class="pos-compact-shell flex-1 min-w-0 h-full" :class="getPosShellClass()">
             <div class="pos-compact-shell__grid">
                 <section class="pos-compact-panel pos-compact-panel--header">
                     <div class="pos-compact-brand">
@@ -1874,7 +2852,8 @@ if (
                                     <input type="text" id="barcode-search-input" class="pos-compact-searchbox__input"
                                         placeholder="SKU / barcode / tên sản phẩm" x-model="keyword"
                                         x-on:keydown="handleBarcodeKeydown($event)"
-                                        x-on:input="handleSearchInput($event)">
+                                        x-on:input="handleSearchInput($event)"
+                                        x-on:focus="$event.target.select()">
                                     <button type="button" class="pos-compact-searchbox__icon"
                                         x-on:click="openBarcodeCapture()" title="Quét barcode">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
@@ -1885,7 +2864,9 @@ if (
                                     </button>
                                 </div>
                                 <div x-show="shouldShowCompactSearchModal()" x-cloak
-                                    class="pos-compact-search-dropdown">
+                                    class="pos-compact-search-dropdown"
+                                    x-init="initCompactSearchColumns()"
+                                    x-on:click.outside="keyword = ''">
                                     <div x-show="isResolvingSearch" x-cloak
                                         class="pos-compact-search-dropdown__overlay">
                                         <div class="spinner" aria-hidden="true"></div>
@@ -1902,31 +2883,34 @@ if (
                                         </colgroup>
                                         <thead>
                                             <tr>
-                                                <th>STT</th>
-                                                <th>SKU</th>
-                                                <th>Tên SP</th>
-                                                <th>Đơn vị</th>
-                                                <th>Tồn</th>
-                                                <th>Đơn giá</th>
+                                                <th data-search-key="stt">STT</th>
+                                                <th data-search-key="sku">Mã hàng</th>
+                                                <th data-search-key="name">Tên SP</th>
+                                                <th data-search-key="unit">Đơn vị</th>
+                                                <th data-search-key="stock">Tồn</th>
+                                                <th data-search-key="price">Đơn giá</th>
                                             </tr>
                                         </thead>
                                         <tbody>
                                             <template x-for="(product, index) in searchResults"
                                                 :key="product.id || index">
                                                 <tr class="pos-search-modal-row" :data-search-index="index"
-                                                    :class="highlightedSearchIndex === index ? 'is-active' : ''"
+                                                    :class="selectedSearchIndex === index ? 'is-selected' : ''"
                                                     x-on:mouseenter="highlightedSearchIndex = index"
-                                                    x-on:click="selectProductFromSearch(product, { source: 'search', keepSearchOpen: true })">
-                                                    <td x-text="index + 1"></td>
-                                                    <td x-text="product.sku || product.barcodeMain || '—'"></td>
-                                                    <td class="text-left" x-text="product.name"></td>
-                                                    <td
+                                                    x-on:click.stop="selectedSearchIndex = index">
+                                                    <td data-search-key="stt" x-text="index + 1"></td>
+                                                    <td data-search-key="sku"
+                                                        x-text="product.sku || product.barcodeMain || '—'"></td>
+                                                    <td data-search-key="name" class="text-left" x-text="product.name"
+                                                        :title="product.name"></td>
+                                                    <td data-search-key="unit"
                                                         x-text="product.large_unit || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
                                                     </td>
-                                                    <td :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
+                                                    <td data-search-key="stock"
+                                                        :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
                                                         x-text="formatNumber(product.large_unit_ratio && product.large_unit_ratio > 1 ? Math.floor((product.stock_qty || 0) / product.large_unit_ratio) : (product.stock_qty || 0))">
                                                     </td>
-                                                    <td class="text-right"
+                                                    <td data-search-key="price" class="text-right"
                                                         x-text="formatNumber(product.large_unit_price || product.price || 0)">
                                                     </td>
                                                 </tr>
@@ -1937,6 +2921,42 @@ if (
                                             </tr>
                                         </tbody>
                                     </table>
+                                    <div class="pos-compact-search-actions" x-show="!isResolvingSearch && searchResults.length > 0">
+                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
+                                            x-on:click.stop="(async () => {
+                                                if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
+                                                const prod = searchResults[selectedSearchIndex];
+
+                                                // Đi qua selectProductFromSearch để nạp saleUnitConfigs (ĐVT / quy đổi),
+                                                // kiểm tra tồn, và xử lý sp tracking / có HSD con.
+                                                await selectProductFromSearch(prod, { source: 'search', keepSearchOpen: true });
+                                            })()">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                            </svg>
+                                            <span>Chọn</span>
+                                        </button>
+                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--success"
+                                            x-on:click.stop="(async () => {
+                                                if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
+                                                const prod = searchResults[selectedSearchIndex];
+
+                                                // keepSearchOpen = false => sau khi thêm sẽ reset ô tìm kiếm và focus lại.
+                                                await selectProductFromSearch(prod, { source: 'search' });
+                                            })()">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                                            </svg>
+                                            <span>Chọn và thoát</span>
+                                        </button>
+                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--danger"
+                                            x-on:click.stop="keyword = ''; searchResults = []; showCompactSearchModal = false; selectedSearchIndex = null;">
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                            </svg>
+                                            <span>Thoát</span>
+                                        </button>
+                                    </div>
                                 </div>
                             </div>
 
@@ -1995,6 +3015,26 @@ if (
                                 x-on:click="addNewTab()">+</button>
                         </div>
                         <div class="pos-compact-tabs__actions">
+                            <button type="button" class="pos-compact-focus-btn"
+                                :class="isCartFocusMode ? 'is-on' : ''" x-on:click="toggleCartFocusMode()"
+                                :title="isCartFocusMode ? 'Thoát toàn cảnh' : 'Toàn cảnh: chỉ hiện ô tìm hàng và giỏ hàng'">
+                                <template x-if="!isCartFocusMode">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" />
+                                    </svg>
+                                </template>
+                                <template x-if="isCartFocusMode">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <path d="M4 8h4V4M20 8h-4V4M4 16h4v4M20 16h-4v4" />
+                                    </svg>
+                                </template>
+                                <span x-text="isCartFocusMode ? 'Thoát toàn cảnh' : 'Toàn cảnh'"></span>
+                                <span x-show="!isCartFocusMode" class="pos-compact-focus-btn__tag">Mới</span>
+                            </button>
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--danger"
                                 x-on:click="clearCart()">Xóa
                                 giỏ</button>
@@ -2112,28 +3152,51 @@ if (
                     </div>
                     <div class="pos-compact-table-footer-wrap">
                         <table id="pos-compact-cart-footer-table" class="pos-compact-table pos-compact-table--footer">
+                            <!-- Colgroup giữ đúng bề rộng từng cột khi hàng tổng hợp có ô gộp:
+                                 table-layout fixed lấy bề rộng từ hàng đầu, mà hàng đầu ở đây
+                                 lại có colspan nên phải khai báo cột tường minh. -->
+                            <colgroup>
+                                <col data-footer-col="stt">
+                                <col data-footer-col="sku">
+                                <col data-footer-col="name">
+                                <col data-footer-col="qty">
+                                <col data-footer-col="unit">
+                                <col data-footer-col="price">
+                                <col data-footer-col="stock">
+                                <col data-footer-col="tax">
+                                <col data-footer-col="discount_percent">
+                                <col data-footer-col="discount_value">
+                                <col data-footer-col="total">
+                                <col data-footer-col="expiry">
+                                <col data-footer-col="note">
+                            </colgroup>
                             <tbody>
                                 <tr>
-                                    <td data-footer-key="stt" class="text-left font-semibold">Tổng hợp</td>
-                                    <td data-footer-key="sku"></td>
-                                    <td data-footer-key="name" class="text-left">
+                                    <!-- Gộp STT + Mã hàng -->
+                                    <td colspan="2" class="text-left font-semibold">Tổng hợp</td>
+                                    <!-- Gộp Tên hàng + SL + ĐVT: cột SL chỉ 52px nên "Tổng SL"
+                                         đứng riêng sẽ bị cắt chữ. -->
+                                    <td colspan="3" class="text-left pos-compact-footer-summary">
                                         <span class="font-semibold">Mã hàng:</span>
-                                        <span x-text="formatNumber(getCompactCartRowCount())"></span>
-                                    </td>
-                                    <td data-footer-key="qty">
+                                        <span class="font-semibold"
+                                            x-text="formatNumber(getCompactCartRowCount())"></span>
+                                        <span class="pos-compact-footer-sep">•</span>
+                                        <span class="font-semibold">Tổng SL:</span>
                                         <span class="font-semibold"
                                             x-text="formatNumber(getCompactCartQtyTotal())"></span>
                                     </td>
-                                    <td data-footer-key="unit"></td>
-                                    <td data-footer-key="price"></td>
-                                    <td data-footer-key="stock"></td>
-                                    <td data-footer-key="tax"></td>
-                                    <td data-footer-key="discount_percent"></td>
-                                    <td data-footer-key="discount_value"></td>
-                                    <td data-footer-key="total" class="font-semibold"
-                                        x-text="formatNumber(getTotalWithTax())"></td>
-                                    <td data-footer-key="expiry"></td>
-                                    <td data-footer-key="note"></td>
+                                    <!-- Đơn giá / SL tồn / Thuế / CK(%) để trống -->
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <td></td>
+                                    <!-- Tổng chiết khấu, thẳng cột CK(VNĐ) ở trên -->
+                                    <td class="pos-compact-footer-discount"
+                                        x-text="formatNumber(getCompactCartDiscountTotal())"></td>
+                                    <!-- Thành tiền vẫn nằm đúng dưới cột Thành tiền của bảng trên -->
+                                    <td class="font-semibold" x-text="formatNumber(getTotalWithTax())"></td>
+                                    <!-- Gộp HSD + Ghi chú -->
+                                    <td colspan="2"></td>
                                 </tr>
                             </tbody>
                         </table>
@@ -2275,23 +3338,56 @@ if (
 
                     <div class="pos-compact-summary">
                         <div class="pos-compact-field">
-                            <label class="pos-compact-field__label">Ghi chú tổng</label>
-                            <textarea class="pos-compact-textarea" rows="4" x-model="orderNote"
+                            <div class="pos-compact-note-head">
+                                <label class="pos-compact-field__label">Ghi chú tổng</label>
+                                <button type="button" class="pos-compact-note-expand"
+                                    x-on:click="openCartNoteModal()" title="Mở rộng để nhập ghi chú dài">
+                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                        stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                        stroke-linejoin="round">
+                                        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                                    </svg>
+                                    <span>Mở rộng</span>
+                                </button>
+                            </div>
+                            <textarea class="pos-compact-textarea" x-model="orderNote"
+                                x-on:input="handleCartNoteInput($event)"
                                 placeholder="Ghi chú hóa đơn..."></textarea>
                         </div>
 
-                        <div class="pos-compact-summary__totals">
-                            <div class="pos-compact-summary__line">
+                        <div class="pos-compact-summary__totals" :class="getPaymentCardClass()"
+                            x-init="initPaymentCardPrefs()">
+                            <div class="pos-pay-tools">
+                                <button type="button" class="pos-pay-tool" x-on:click="togglePaymentCardMini()">
+                                    <template x-if="!isPaymentCardMini">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                            stroke-linejoin="round">
+                                            <path d="M4 14h6v6M20 10h-6V4M14 10l7-7M3 21l7-7" />
+                                        </svg>
+                                    </template>
+                                    <template x-if="isPaymentCardMini">
+                                        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                            stroke-linejoin="round">
+                                            <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7" />
+                                        </svg>
+                                    </template>
+                                    <span x-text="isPaymentCardMini ? 'Mở rộng' : 'Thu gọn'"></span>
+                                </button>
+                            </div>
+
+                            <div class="pos-compact-summary__line pos-pay-detail">
                                 <span>Tiền hàng</span>
                                 <strong x-text="formatNumber(getTotalPrice())"></strong>
                             </div>
-                            <div class="pos-compact-summary__line">
+                            <div class="pos-compact-summary__line pos-pay-detail">
                                 <span>Chiết khấu</span>
                                 <strong x-text="formatNumber(totalDiscount)"></strong>
                             </div>
                             <div class="pos-compact-summary__line pos-compact-summary__line--grand">
-                                <span>Thành tiền</span>
-                                <strong x-text="formatNumber(getTotalWithTax())"></strong>
+                                <span>Tổng thanh toán</span>
+                                <strong x-text="formatNumber(getTotalWithTax()) + ' đ'"></strong>
                             </div>
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
                                 :class="shouldFlashCompactPromotionButton() ? 'pos-compact-promo-trigger is-alert' : ''"
@@ -2362,27 +3458,48 @@ if (
                 </div>
                 <div class="pos-compact-search-modal__body">
                     <div class="p-3 space-y-3">
-                        <div class="flex flex-wrap gap-2 text-[11px]">
-                            <span class="rounded-full border border-slate-200 bg-white px-2 py-1">
-                                <span x-text="promotionSelectionRows.length"></span> dòng khuyến mãi
+                        <div class="flex flex-wrap gap-2">
+                            <span class="pos-promo-chip">
+                                <strong x-text="promotionSelectionRows.length"></strong> dòng khuyến mãi
                             </span>
-                            <span class="rounded-full border border-slate-200 bg-white px-2 py-1">
-                                <span x-text="Object.keys(selectedPromotionRowKeys || {}).length"></span> đã chọn
+                            <span class="pos-promo-chip">
+                                <strong
+                                    x-text="Object.keys(selectedPromotionRowKeys || {}).length"></strong> đã chọn
                             </span>
-                            <span x-show="hasPromotionPendingActions()"
-                                class="rounded-full border border-amber-200 bg-amber-50 px-2 py-1 text-amber-700">
-                                <span x-text="getPromotionPendingActionCount()"></span> mục chưa hoàn tất
+                            <span x-show="hasPromotionPendingActions()" class="pos-promo-chip pos-promo-chip--warn">
+                                <strong x-text="getPromotionPendingActionCount()"></strong> mục chưa hoàn tất
+                            </span>
+                            <span x-show="promotionSearchKeyword.trim() !== ''" x-cloak
+                                class="pos-promo-chip pos-promo-chip--filter">
+                                Đang lọc:
+                                <strong x-text="getVisiblePromotionSelectionRows().length"></strong> dòng
                             </span>
                         </div>
 
-                        <div class="overflow-auto rounded border border-slate-200">
-                            <table class="pos-compact-table pos-compact-table--search">
+                        <div class="pos-promo-search">
+                            <span class="pos-promo-search__icon" aria-hidden="true">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                    stroke-linejoin="round">
+                                    <circle cx="11" cy="11" r="7" />
+                                    <path d="M20 20l-3.5-3.5" />
+                                </svg>
+                            </span>
+                            <input type="text" class="pos-promo-search__input" x-model="promotionSearchKeyword"
+                                placeholder="Lọc theo mã hàng hoặc tên hàng...">
+                            <button type="button" x-show="promotionSearchKeyword !== ''" x-cloak
+                                class="pos-promo-search__clear" x-on:click="clearPromotionSearch()"
+                                title="Xóa bộ lọc">×</button>
+                        </div>
+
+                        <div class="pos-promo-table-wrap">
+                            <table class="pos-compact-table pos-compact-table--promo">
                                 <thead>
                                     <tr>
                                         <th>Chọn</th>
-                                        <th>Mã hàng</th>
-                                        <th>Tên hàng</th>
-                                        <th>ĐVT</th>
+                                        <th class="text-left">Mã hàng</th>
+                                        <th class="text-left">Tên hàng</th>
+                                        <th class="text-left">ĐVT</th>
                                         <th>SL tặng</th>
                                         <th>SL tồn</th>
                                         <th>Giá bán lẻ</th>
@@ -2391,15 +3508,15 @@ if (
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    <template x-for="row in getPromotionSelectionRows()"
+                                    <template x-for="row in getVisiblePromotionSelectionRows()"
                                         :key="'compact_promo_row_' + row.rowKey">
                                         <tr
-                                            :class="row.outOfStock ? 'opacity-60 bg-red-50' : (row.disabled ? 'opacity-60 bg-slate-100' : '')">
+                                            :class="row.outOfStock ? 'is-promo-out' : (row.disabled ? 'is-promo-off' : '')">
                                             <td class="text-center">
                                                 <button type="button" :disabled="row.disabled"
                                                     @click="togglePromotionSelectionRow(row.rowKey)"
-                                                    class="inline-flex h-4 w-4 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed"
-                                                    :class="row.selected ? 'border-cyan-600 bg-cyan-600 text-white' : 'border-slate-400 bg-white text-transparent'">
+                                                    class="pos-promo-check"
+                                                    :class="row.selected ? 'is-checked' : ''">
                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
                                                         fill="currentColor" class="h-3.5 w-3.5">
                                                         <path fill-rule="evenodd"
@@ -2424,20 +3541,35 @@ if (
                                         <td colspan="9" class="pos-compact-table__empty">Không có lựa chọn khuyến mãi
                                             cần xác nhận.</td>
                                     </tr>
+                                    <!-- Có khuyến mãi nhưng bộ lọc không khớp: phải báo khác hẳn
+                                         trường hợp trên, nếu không NVBH tưởng đơn hết khuyến mãi. -->
+                                    <tr x-show="promotionSelectionRows.length > 0 && getVisiblePromotionSelectionRows().length === 0"
+                                        x-cloak>
+                                        <td colspan="9" class="pos-compact-table__empty">
+                                            Không có dòng nào khớp
+                                            "<span class="font-semibold" x-text="promotionSearchKeyword"></span>".
+                                            <button type="button" class="pos-promo-clear-link"
+                                                x-on:click="clearPromotionSearch()">Xóa bộ lọc</button>
+                                        </td>
+                                    </tr>
                                 </tbody>
                             </table>
                         </div>
 
-                        <div x-show="hasPromotionPendingActions()"
-                            class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-800">
-                            Cần chọn đủ quà / HSD / mã định danh thì mới cho thanh toán.
+                        <div x-show="hasPromotionPendingActions()" class="pos-promo-hint">
+                            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="12" r="9" />
+                                <path d="M12 8v5M12 16.5h.01" />
+                            </svg>
+                            <span>Cần chọn đủ quà / HSD / mã định danh thì mới cho thanh toán.</span>
                         </div>
                     </div>
                 </div>
                 <div class="pos-compact-search-modal__footer">
                     <span></span>
                     <div class="flex gap-2">
-                        <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--muted"
+                        <button type="button" class="pos-compact-menu__btn"
                             x-on:click="closeCompactPromotionModal()">Đóng</button>
                     </div>
                 </div>
@@ -6814,7 +7946,7 @@ if (
             <h3 class="text-lg font-bold text-gray-800 mb-1">Khách đưa tiền mặt</h3>
             <p class="text-sm text-gray-500 mb-4">
                 Tổng cần thanh toán:
-                <span class="font-bold text-cyan-600" x-text="formatNumber(getTotalWithTax())"></span>
+                <span class="font-bold text-cyan-600" x-text="formatNumber(getCashDueAmount())"></span>
             </p>
 
             <!-- Ô nhập -->
@@ -6822,10 +7954,10 @@ if (
                 <label class="block text-xs text-gray-500 mb-1">Số tiền khách đưa</label>
                 <input type="text" inputmode="numeric"
                     class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="0" x-model="cashInputValue"
-                    x-on:input="cashInputValue = formatCashInputValue($event.target.value)"
-                    x-on:keydown.enter="confirmCashInput()" x-ref="cashInputField"
-                    x-effect="if (showCashInputModal) $nextTick(() => $refs.cashInputField && $refs.cashInputField.focus())" />
+                    placeholder="0" :value="cashInputValue"
+                    x-on:input="handleCashInputChange($event)"
+                    x-on:focus="$event.target.select()"
+                    x-on:keydown.enter="confirmCashInput()" x-ref="cashInputField" />
             </div>
 
             <!-- Phím tắt số tiền -->
@@ -6838,8 +7970,8 @@ if (
                 </template>
                 <button
                     class="py-2 text-sm rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 font-medium col-span-3"
-                    x-on:click="cashInputValue = formatCashInputValue(getTotalWithTax())">
-                    Đúng tiền (<span x-text="formatNumber(getTotalWithTax())"></span>)
+                    x-on:click="cashInputValue = formatCashInputValue(getCashDueAmount())">
+                    Đúng tiền (<span x-text="formatNumber(getCashDueAmount())"></span>)
                 </button>
             </div>
 
@@ -6847,25 +7979,25 @@ if (
             <div class="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 mb-5 space-y-1 text-sm">
                 <div class="flex justify-between">
                     <span class="text-gray-500">Tổng thanh toán</span>
-                    <span class="font-semibold" x-text="formatNumber(getTotalWithTax())"></span>
+                    <span class="font-semibold" x-text="formatNumber(getCashDueAmount())"></span>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-gray-500">Khách thanh toán</span>
                     <span class="font-semibold text-cyan-700"
                         x-text="cashInputValue ? formatNumber(parseCashInputValue(cashInputValue)) : '—'"></span>
                 </div>
-                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) >= getTotalWithTax()">
+                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) >= getCashDueAmount()">
                     <div class="flex justify-between text-green-700">
                         <span>Tiền trả lại khách</span>
                         <span class="font-bold"
-                            x-text="formatNumber(parseCashInputValue(cashInputValue) - getTotalWithTax())"></span>
+                            x-text="formatNumber(parseCashInputValue(cashInputValue) - getCashDueAmount())"></span>
                     </div>
                 </template>
-                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) < getTotalWithTax()">
+                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) < getCashDueAmount()">
                     <div class="flex justify-between text-red-600">
                         <span>Chưa thanh toán</span>
                         <span class="font-bold"
-                            x-text="formatNumber(getTotalWithTax() - parseCashInputValue(cashInputValue))"></span>
+                            x-text="formatNumber(getCashDueAmount() - parseCashInputValue(cashInputValue))"></span>
                     </div>
                 </template>
             </div>
@@ -7246,6 +8378,21 @@ if (
                         in được</button>
                 </div>
 
+                <!-- Bổ sung ghi chú tổng cho đơn vừa lên -->
+                <button type="button" x-on:click="openOrderNoteEditor()"
+                    class="w-full py-2.5 mb-2 border border-dashed border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                    </svg>
+                    <span x-text="getLastOrderNote().trim() ? 'Sửa ghi chú đơn hàng' : 'Bổ sung ghi chú đơn hàng'"></span>
+                </button>
+                <p x-show="getLastOrderNote().trim()" x-cloak
+                    class="text-xs text-slate-500 mb-2 whitespace-pre-line break-words text-left">
+                    Ghi chú: <span class="text-slate-700 font-medium" x-text="getLastOrderNote()"></span>
+                </p>
+
                 <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế -->
                 <div class="hidden flex gap-2">
                     <?php
@@ -7253,6 +8400,69 @@ if (
                     do_action('tgs_pos_receipt_footer_buttons');
                     ?>
                 </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Mở rộng ghi chú của hóa đơn đang bán -->
+    <div x-show="showCartNoteModal" class="fixed inset-0 pos-modal-layer flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCartNoteModal()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-gray-900 mb-0">Ghi chú hóa đơn</h3>
+                <button type="button" x-on:click="closeCartNoteModal()"
+                    class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500 text-lg leading-none">×</button>
+            </div>
+            <div class="px-5 py-4">
+                <textarea x-ref="cartNoteField" x-model="cartNoteDraft" rows="10"
+                    class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                    placeholder="Nhập ghi chú cho hóa đơn này..."></textarea>
+                <p class="text-xs text-gray-400 mt-2 mb-0">
+                    Ghi chú này đi kèm hóa đơn khi lên đơn, và vẫn sửa lại được ở màn hình Đơn hàng.
+                </p>
+            </div>
+            <div class="px-5 py-4 bg-gray-50 border-t flex gap-3">
+                <button type="button" x-on:click="closeCartNoteModal()"
+                    class="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
+                    Hủy
+                </button>
+                <button type="button" x-on:click="saveCartNoteModal()"
+                    class="flex-1 py-2.5 bg-cyan-500 rounded-xl text-sm font-bold text-white hover:bg-cyan-600">
+                    Lưu ghi chú
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bổ sung / sửa ghi chú tổng của đơn vừa lên -->
+    <div x-show="showOrderNoteEditor" class="fixed inset-0 pos-modal-layer flex items-center justify-center p-4"
+        x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeOrderNoteEditor()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-gray-900 mb-0">Ghi chú đơn hàng</h3>
+                <button type="button" x-on:click="closeOrderNoteEditor()"
+                    class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500 text-lg leading-none">×</button>
+            </div>
+            <div class="px-5 py-4">
+                <p class="text-xs text-gray-500 mb-2">
+                    Số HĐ: <span class="font-semibold text-gray-700"
+                        x-text="lastOrderInfo?.sale_code || receiptNo || '—'"></span>
+                </p>
+                <textarea x-ref="orderNoteEditorField" x-model="orderNoteDraft" rows="4"
+                    class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                    placeholder="Nhập ghi chú cho đơn này..."></textarea>
+                <p class="text-xs text-gray-400 mt-2 mb-0">Để trống rồi bấm Lưu nếu muốn xóa ghi chú.</p>
+            </div>
+            <div class="px-5 py-4 bg-gray-50 border-t flex gap-3">
+                <button type="button" x-on:click="closeOrderNoteEditor()" :disabled="isSavingOrderNote"
+                    class="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50">
+                    Hủy
+                </button>
+                <button type="button" x-on:click="saveOrderNoteEdit()" :disabled="isSavingOrderNote"
+                    class="flex-1 py-2.5 bg-cyan-500 rounded-xl text-sm font-bold text-white hover:bg-cyan-600 disabled:opacity-50"
+                    x-text="isSavingOrderNote ? 'Đang lưu...' : 'Lưu ghi chú'">
+                </button>
             </div>
         </div>
     </div>

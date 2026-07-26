@@ -27,9 +27,7 @@ window.posOrderMethods = {
 
     // Với tiền mặt: mở modal nhập tiền khách đưa trước
     if (this.paymentMethod === 'cash' && !this.isSplitPayment) {
-      this.cashInputValue = this.formatCashInputValue(this.getTotalWithTax());
-      this.customerCashGiven = 0;
-      this.showCashInputModal = true;
+      this.openCashInputModal();
       return;
     }
 
@@ -45,9 +43,89 @@ window.posOrderMethods = {
     this.showConfirm(title, message, () => this.processSubmitOrder());
   },
 
+  /**
+   * Số tiền phải thu, làm tròn về đồng — chỉ dùng cho modal tiền mặt.
+   * Không đụng vào getTotalWithTax(): công thức tính tiền của đơn giữ nguyên,
+   * ở đây chỉ chốt lại con số mà NVBH thu và trả lại cho khách.
+   */
+  getCashDueAmount() {
+    return Math.max(0, Math.round(this.getTotalWithTax() || 0));
+  },
+
+  openCashInputModal() {
+    this.cashInputValue = this.formatCashInputValue(this.getCashDueAmount());
+    this.customerCashGiven = 0;
+    this.showCashInputModal = true;
+    this.focusCashInputField();
+  },
+
+  focusCashInputField() {
+    this.$nextTick(() => {
+      const input = this.$refs?.cashInputField;
+      if (!input) return;
+
+      input.focus();
+      // Bôi đen sẵn số tiền gợi ý: NVBH gõ đè luôn số khách đưa, không phải
+      // xoá tay. Trước đây chỉ focus (con trỏ ở cuối) nên số gõ vào bị NỐI
+      // vào tổng tiền -> ra những số hàng tỷ.
+      input.select();
+    });
+  },
+
+  handleCashInputChange(event) {
+    const input = event?.target;
+    if (!input) return;
+
+    const rawValue = String(input.value || "");
+    const caretPos = input.selectionStart ?? rawValue.length;
+    // Đếm theo số chữ số đứng trước con trỏ, vì dấu phân cách hàng nghìn
+    // sẽ đổi vị trí sau khi format lại.
+    const digitsBeforeCaret = rawValue
+      .slice(0, caretPos)
+      .replace(/\D/g, "").length;
+
+    const formatted = this.formatCashInputValue(rawValue);
+    this.cashInputValue = formatted;
+
+    this.$nextTick(() => {
+      if (input.value !== formatted) {
+        input.value = formatted;
+      }
+
+      // Trả con trỏ về đúng chỗ đang gõ, nếu không nó nhảy về cuối chuỗi
+      // sau mỗi phím và NVBH sửa số ở giữa sẽ ra kết quả sai.
+      let nextCaret = 0;
+      let seenDigits = 0;
+      while (nextCaret < formatted.length && seenDigits < digitsBeforeCaret) {
+        if (/\d/.test(formatted[nextCaret])) {
+          seenDigits += 1;
+        }
+        nextCaret += 1;
+      }
+      input.setSelectionRange(nextCaret, nextCaret);
+    });
+  },
+
   confirmCashInput() {
-    this.showCashInputModal = false;
     const given = this.parseCashInputValue(this.cashInputValue);
+    const total = this.getCashDueAmount();
+
+    // Chặn sự cố gõ nhầm ra số khổng lồ: tiền thối quá lớn thì hỏi lại,
+    // vì số này được lưu vào đơn và in lên hoá đơn.
+    if (given - total >= 10000000) {
+      this.showConfirm(
+        "Số tiền khách đưa có đúng không?",
+        `Khách đưa ${this.formatNumber(given)}đ cho hoá đơn ${this.formatNumber(total)}đ, phải trả lại ${this.formatNumber(given - total)}đ. Bạn chắc chắn chứ?`,
+        () => this.finalizeCashInput(given),
+      );
+      return;
+    }
+
+    this.finalizeCashInput(given);
+  },
+
+  finalizeCashInput(given) {
+    this.showCashInputModal = false;
     this.customerCashGiven = given;
 
     const isGuestCheckout = !this.hasIdentifiedCustomer();
@@ -63,6 +141,15 @@ window.posOrderMethods = {
   },
 
   parseCashInputValue(value) {
+    // Số truyền vào từ code (tổng tiền hoá đơn) phải LÀM TRÒN, không được
+    // bóc chữ số. Tổng tiền hay lẻ thập phân do sai số dấu phẩy động
+    // (vd 277999.9998); nếu strip /\D/ thì "277999.9998" -> 2779999998,
+    // đúng con số hàng tỷ mà NVBH gặp.
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+    }
+
+    // Chuỗi do NVBH gõ vào ô: bỏ dấu phân cách hàng nghìn rồi lấy phần số.
     return parseInt(String(value ?? '').replace(/\D/g, ''), 10) || 0;
   },
 
@@ -629,6 +716,182 @@ window.posOrderMethods = {
       );
     } finally {
       this.isReceiptLoading = false;
+    }
+  },
+
+  /**
+   * Mở rộng ô ghi chú của hóa đơn ĐANG BÁN.
+   * Ô trong footer chỉ cao ~42px, không đủ cho ghi chú dài mà ghi chú lại là
+   * thông tin hay phải bàn giao giữa các ca.
+   */
+  /**
+   * Gõ tới lúc chữ tràn khỏi ô nhỏ thì tự bật modal rộng.
+   *
+   * Chỉ bật MỘT lần cho mỗi lượt ghi chú: nếu NVBH đóng modal rồi gõ tiếp,
+   * không được bật lại — hộp thoại tự nhảy ra liên tục còn khó chịu hơn ô
+   * chật. Cờ được nạp lại khi ghi chú trống (đơn mới / vừa xoá).
+   */
+  handleCartNoteInput(event) {
+    const input = event?.target;
+    if (!input) return;
+
+    const length = String(input.value || "").length;
+
+    // Nhớ ĐỘ DÀI lúc bật thay vì một cờ boolean: xoá giỏ bằng code không
+    // phát sinh sự kiện input nên cờ boolean sẽ kẹt ở trạng thái "đã bật"
+    // và đơn sau không bao giờ tự mở nữa. So theo độ dài thì tự nạp lại.
+    if (this._cartNoteExpandedAt && length < this._cartNoteExpandedAt) {
+      this._cartNoteExpandedAt = 0;
+    }
+
+    if (this.showCartNoteModal || this._cartNoteExpandedAt) return;
+    if (!length) return;
+
+    // +4px dung sai để không bật oan do làm tròn chiều cao dòng
+    if (input.scrollHeight > input.clientHeight + 4) {
+      this._cartNoteExpandedAt = length;
+      this.openCartNoteModal();
+    }
+  },
+
+  openCartNoteModal() {
+    this.cartNoteDraft = String(this.orderNote || "");
+    this.showCartNoteModal = true;
+    this.$nextTick(() => {
+      const input = this.$refs?.cartNoteField;
+      if (!input) return;
+      input.focus();
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    });
+  },
+
+  closeCartNoteModal() {
+    this.showCartNoteModal = false;
+  },
+
+  saveCartNoteModal() {
+    // orderNote là state phẳng (pos-notes.js), không nằm trong meta hóa đơn —
+    // gán thẳng đúng như khi gõ vào ô ở footer.
+    this.orderNote = String(this.cartNoteDraft || "");
+    this.showCartNoteModal = false;
+  },
+
+  /**
+   * Ghi chú tổng của đơn vừa lên — NVBH hay quên nhập trước khi thanh toán,
+   * nên cho bổ sung ngay ở màn hình hóa đơn.
+   */
+  getLastOrderNote() {
+    return String(this.lastOrderInfo?.order_note ?? "");
+  },
+
+  /**
+   * Đọc ghi chú đang lưu của phiếu. Tùy luồng thanh toán, lastOrderInfo có thể
+   * chưa mang order_note — mở editor với chuỗi rỗng rồi bấm Lưu sẽ xóa nhầm
+   * ghi chú cũ, nên trường hợp chưa biết thì hỏi lại server.
+   */
+  async fetchLastOrderNote(ledgerId) {
+    if (typeof this.lastOrderInfo?.order_note === "string") {
+      return this.lastOrderInfo.order_note;
+    }
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_order_detail");
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+    formData.append("order_id", ledgerId);
+
+    const response = await fetch(
+      window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+      { method: "POST", body: formData },
+    );
+    const result = await response.json();
+    if (!result?.success) {
+      throw new Error(result?.data?.message || "Không đọc được ghi chú đơn hàng");
+    }
+
+    return String(result.data?.order_note ?? "");
+  },
+
+  async openOrderNoteEditor() {
+    const ledgerId = Number(this.lastOrderInfo?.order_id || 0);
+    if (ledgerId <= 0) {
+      this.showToast("warning", "Không tìm thấy phiếu để ghi chú");
+      return;
+    }
+
+    try {
+      const currentNote = await this.fetchLastOrderNote(ledgerId);
+      if (this.lastOrderInfo) {
+        this.lastOrderInfo.order_note = currentNote;
+      }
+      this.orderNoteDraft = currentNote;
+    } catch (error) {
+      console.error("Lỗi đọc ghi chú đơn hàng:", error);
+      this.showToast("error", "Không đọc được ghi chú hiện tại của đơn");
+      return;
+    }
+
+    this.showOrderNoteEditor = true;
+    this.$nextTick(() => {
+      const input = this.$refs?.orderNoteEditorField;
+      if (!input) return;
+      input.focus();
+      const end = input.value.length;
+      input.setSelectionRange(end, end);
+    });
+  },
+
+  closeOrderNoteEditor() {
+    if (this.isSavingOrderNote) return;
+    this.showOrderNoteEditor = false;
+  },
+
+  async saveOrderNoteEdit() {
+    const ledgerId = Number(this.lastOrderInfo?.order_id || 0);
+    if (ledgerId <= 0) {
+      this.showToast("warning", "Không tìm thấy phiếu để ghi chú");
+      return;
+    }
+    if (this.isSavingOrderNote) return;
+
+    this.isSavingOrderNote = true;
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_update_order_note");
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("ledger_id", ledgerId);
+      formData.append("order_note", this.orderNoteDraft || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const result = await response.json();
+
+      if (!result?.success) {
+        this.showToast(
+          "error",
+          result?.data?.message || "Không lưu được ghi chú",
+        );
+        return;
+      }
+
+      const savedNote = String(result.data?.order_note ?? "");
+      if (this.lastOrderInfo) {
+        // Chỉ cập nhật đơn vừa lên. Không ghi vào this.orderNote, nếu không
+        // ghi chú sẽ dính sang hóa đơn kế tiếp.
+        this.lastOrderInfo.order_note = savedNote;
+      }
+      this.showOrderNoteEditor = false;
+      this.showToast(
+        "success",
+        savedNote ? "Đã lưu ghi chú đơn hàng" : "Đã xóa ghi chú đơn hàng",
+      );
+    } catch (error) {
+      console.error("Lỗi lưu ghi chú đơn hàng:", error);
+      this.showToast("error", "Lỗi kết nối khi lưu ghi chú");
+    } finally {
+      this.isSavingOrderNote = false;
     }
   },
 
