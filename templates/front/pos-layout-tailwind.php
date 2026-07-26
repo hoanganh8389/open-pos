@@ -1959,7 +1959,7 @@ if (
                                         placeholder="SKU / barcode / tên sản phẩm" x-model="keyword"
                                         x-on:keydown="handleBarcodeKeydown($event)"
                                         x-on:input="handleSearchInput($event)"
-                                        x-on:focus="keyword = ''">
+                                        x-on:focus="$event.target.select()">
                                     <button type="button" class="pos-compact-searchbox__icon"
                                         x-on:click="openBarcodeCapture()" title="Quét barcode">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
