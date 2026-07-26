@@ -152,7 +152,13 @@ if (
     <!-- TEMP DEBUG CACHE FIX END -->
 
     <!-- POS Module Scripts (load before main app) -->
-    <?php $pos_js_ver = max(filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-tailwind.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-cart.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-split-payment.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-order.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-htsoft-import.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-promotion.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-gift-lots.js'), filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-exchange-return.js')); ?>
+    <?php
+    // Lấy mtime mới nhất của TẤT CẢ file js trong assets/js. Trước đây danh sách này
+    // liệt kê tay và thiếu pos-barcode.js / pos-category.js / pos-ui.js, nên sửa các
+    // file đó xong trình duyệt vẫn nạp bản cache cũ.
+    $pos_js_files = glob(TMDPOS_PLUGIN_PATH . 'assets/js/*.js') ?: [];
+    $pos_js_ver = $pos_js_files ? max(array_map('filemtime', $pos_js_files)) : filemtime(__FILE__);
+    ?>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -736,11 +742,17 @@ if (
     }
 
     .pos-compact-search-actions {
+        /* Ghim đáy vùng cuộn của dropdown, nếu không hàng nút sẽ cuộn theo
+           bảng và bị cắt mất khi danh sách dài. */
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
         display: flex;
         gap: 8px;
         padding: 10px;
         border-top: 1px solid var(--pos-compact-border-soft);
         background: linear-gradient(180deg, #f9fafb 0%, #f3f4f6 100%);
+        box-shadow: 0 -6px 12px -6px rgba(15, 23, 42, 0.22);
     }
 
     .pos-compact-search-action-btn {
