@@ -20,6 +20,7 @@ window.posBarcodeMethods = {
   _pendingSearchOperations: 0,
   showCompactSearchModal: false,
   highlightedSearchIndex: 0,
+  selectedSearchIndex: null,
 
   beginSearchLoading() {
     this._pendingSearchOperations = (this._pendingSearchOperations || 0) + 1;
@@ -97,6 +98,7 @@ window.posBarcodeMethods = {
     this._pendingSearchOperations = 0;
     this.showCompactSearchModal = false;
     this.highlightedSearchIndex = 0;
+    this.selectedSearchIndex = null;
   },
 
   handleSuccessfulProductAdd() {
@@ -468,15 +470,16 @@ window.posBarcodeMethods = {
           large_unit_price: p.large_unit_price || null,
           large_unit_ratio: p.large_unit_ratio || null,
         }));
-        this.showCompactSearchModal = false; // DISABLED
+        this.showCompactSearchModal = true; // Keep modal open when results found
         this.highlightedSearchIndex = 0;
         this.isSearching = false;
         this.isResolvingSearch = false;
 
-        const exactProductMatch = this.getExactProductSearchMatch(this.searchResults, currentQuery);
-        if (exactProductMatch) {
-          await this.autoHandleExactProductMatch(exactProductMatch);
-        }
+        // Disable auto-handle exact match to keep dropdown open
+        // const exactProductMatch = this.getExactProductSearchMatch(this.searchResults, currentQuery);
+        // if (exactProductMatch) {
+        //   await this.autoHandleExactProductMatch(exactProductMatch);
+        // }
         return;
       }
     }
@@ -524,14 +527,15 @@ window.posBarcodeMethods = {
         this.showCompactSearchModal = true;
         this.highlightedSearchIndex = 0;
 
-        const exactProductMatch = this.getExactProductSearchMatch(
-          mappedProducts,
-          currentQuery,
-        );
-
-        if (exactProductMatch) {
-          await this.autoHandleExactProductMatch(exactProductMatch);
-        }
+        // Disable auto-handle exact match to keep dropdown open
+        // const exactProductMatch = this.getExactProductSearchMatch(
+        //   mappedProducts,
+        //   currentQuery,
+        // );
+        //
+        // if (exactProductMatch) {
+        //   await this.autoHandleExactProductMatch(exactProductMatch);
+        // }
       } else {
         this.searchResults = [];
         this.showCompactSearchModal = false;

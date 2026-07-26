@@ -699,6 +699,15 @@ if (
         text-align: left;
     }
 
+    .pos-compact-table--search tr.is-selected {
+        background-color: #fef3c7 !important;
+        border-color: #f59e0b !important;
+    }
+
+    .pos-compact-table--search tr.is-selected:hover {
+        background-color: #fde68a !important;
+    }
+
     .pos-compact-searchbox__input {
         padding-right: 44px;
         font-size: 14px;
@@ -1979,9 +1988,9 @@ if (
                                             <template x-for="(product, index) in searchResults"
                                                 :key="product.id || index">
                                                 <tr class="pos-search-modal-row" :data-search-index="index"
-                                                    :class="highlightedSearchIndex === index ? 'is-active' : ''"
+                                                    :class="selectedSearchIndex === index ? 'is-selected' : ''"
                                                     x-on:mouseenter="highlightedSearchIndex = index"
-                                                    x-on:click.stop="highlightedSearchIndex = index">
+                                                    x-on:click.stop="selectedSearchIndex = index">
                                                     <td x-text="index + 1"></td>
                                                     <td x-text="product.sku || product.barcodeMain || '—'"></td>
                                                     <td class="text-left" x-text="product.name"></td>
@@ -2005,15 +2014,14 @@ if (
                                     <div class="pos-compact-search-actions" x-show="!isResolvingSearch && searchResults.length > 0">
                                         <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
                                             x-on:click.stop="(async () => {
-                                                if (!searchResults[highlightedSearchIndex]) return;
-                                                const prod = searchResults[highlightedSearchIndex];
+                                                if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
+                                                const prod = {...searchResults[selectedSearchIndex], _keepProductSearchOpen: true, _refocusProductSearchAfterAdd: false};
 
-                                                // Thêm trực tiếp vào giỏ, không qua selectProductFromSearch
                                                 const tgs_product_id = prod.tgs_product_id || prod.id;
                                                 const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
                                                 addToCartWithLot(prod, dummyBarcode);
 
-                                                // Giữ dropdown mở - KHÔNG xóa gì cả
+                                                selectedSearchIndex = null;
                                                 showToast('success', 'Đã thêm ' + prod.name);
                                             })()">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -2022,14 +2030,27 @@ if (
                                             <span>Chọn</span>
                                         </button>
                                         <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--success"
-                                            x-on:click.stop="if (searchResults[highlightedSearchIndex]) { selectProductFromSearch(searchResults[highlightedSearchIndex], { source: 'search', keepSearchOpen: false }); keyword = ''; searchResults = []; showCompactSearchModal = false; }">
+                                            x-on:click.stop="(async () => {
+                                                if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
+                                                const prod = searchResults[selectedSearchIndex];
+
+                                                const tgs_product_id = prod.tgs_product_id || prod.id;
+                                                const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+                                                addToCartWithLot(prod, dummyBarcode);
+
+                                                keyword = '';
+                                                searchResults = [];
+                                                showCompactSearchModal = false;
+                                                selectedSearchIndex = null;
+                                                showToast('success', 'Đã thêm ' + prod.name);
+                                            })()">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
                                             </svg>
                                             <span>Chọn và thoát</span>
                                         </button>
                                         <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--danger"
-                                            x-on:click.stop="keyword = ''; searchResults = []; showCompactSearchModal = false;">
+                                            x-on:click.stop="keyword = ''; searchResults = []; showCompactSearchModal = false; selectedSearchIndex = null;">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
                                             </svg>
