@@ -251,6 +251,34 @@ tgs_pos_layout_header('POS Orders', 'orders');
         white-space: nowrap;
     }
 
+    .order-page-toast {
+        position: fixed;
+        left: 50%;
+        bottom: 32px;
+        z-index: 90;
+        transform: translate(-50%, 16px);
+        max-width: min(90vw, 420px);
+        padding: 12px 20px;
+        border-radius: 12px;
+        background: #059669;
+        color: #fff;
+        font-size: 14px;
+        font-weight: 600;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.24);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease, transform 0.18s ease;
+    }
+
+    .order-page-toast.is-error {
+        background: #dc2626;
+    }
+
+    .order-page-toast.is-visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
+    }
+
     .pos-table-scroll-frame {
         max-height: min(62vh, 700px);
         overflow: auto;
@@ -492,13 +520,37 @@ tgs_pos_layout_header('POS Orders', 'orders');
         input.setSelectionRange(input.value.length, input.value.length);
     }
 
-    function closeOrderNoteModal() {
-        if (isSavingOrderNote) return;
+    // force = true dùng cho luồng lưu thành công: lúc đó cờ isSavingOrderNote
+    // vẫn đang bật (chỉ tắt ở finally) nên nếu không bỏ qua chốt chặn thì
+    // modal sẽ không bao giờ tự đóng.
+    function closeOrderNoteModal(force = false) {
+        if (isSavingOrderNote && !force) return;
         const modal = document.getElementById('order-note-modal');
         if (!modal) return;
         noteEditingOrderId = 0;
         modal.classList.add('hidden');
         modal.classList.remove('flex');
+    }
+
+    let orderToastTimer = null;
+
+    function showOrderToast(message, type = 'success') {
+        let toast = document.getElementById('order-page-toast');
+        if (!toast) {
+            toast = document.createElement('div');
+            toast.id = 'order-page-toast';
+            toast.className = 'order-page-toast';
+            document.body.appendChild(toast);
+        }
+
+        toast.textContent = message;
+        toast.classList.toggle('is-error', type === 'error');
+        toast.classList.add('is-visible');
+
+        clearTimeout(orderToastTimer);
+        orderToastTimer = setTimeout(() => {
+            toast.classList.remove('is-visible');
+        }, 2600);
     }
 
     function setOrderNoteSaving(saving) {
@@ -529,7 +581,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             const data = await response.json();
 
             if (!data?.success) {
-                alert(data?.data?.message || 'Không lưu được ghi chú');
+                showOrderToast(data?.data?.message || 'Không lưu được ghi chú', 'error');
                 return;
             }
 
@@ -545,10 +597,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
             applyColumnFilters();
             renderOrdersTable();
-            closeOrderNoteModal();
+            closeOrderNoteModal(true);
+            showOrderToast(savedNote ? 'Đã lưu ghi chú đơn hàng' : 'Đã xóa ghi chú đơn hàng');
         } catch (error) {
             console.error('Lỗi lưu ghi chú đơn hàng:', error);
-            alert('Lỗi kết nối khi lưu ghi chú');
+            showOrderToast('Lỗi kết nối khi lưu ghi chú', 'error');
         } finally {
             setOrderNoteSaving(false);
         }
