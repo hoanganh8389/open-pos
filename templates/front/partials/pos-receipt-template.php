@@ -35,6 +35,18 @@ if (!defined('ABSPATH')) {
 
     <hr class="border-dashed border-gray-400 my-2">
 
+    <!-- Mã hóa đơn lặp lại ở ĐẦU bill.
+         Thực tế NVBH hay chụp ảnh phần trên của phiếu để gửi đi; nếu mã chỉ
+         nằm ở cuối thì ảnh chụp không tra được là hóa đơn nào.
+         Chỉ dùng các class đã có trong getPrintStyles() — cửa sổ in không nạp
+         Tailwind nên class lạ sẽ mất định dạng lúc in. -->
+    <div class="text-center mb-1">
+        <div class="text-base font-bold"><span x-text="receiptNo"></span></div>
+        <div class="text-xs text-gray-500" x-text="receiptDate"></div>
+    </div>
+
+    <hr class="border-dashed border-gray-400 my-2">
+
     <div x-show="getCustomerName() || getCustomerPhone()" class="text-xs mb-2">
         <div x-show="getCustomerName()" class="flex justify-start gap-2">
             <span class="font-bold">Khách hàng:</span>

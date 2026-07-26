@@ -363,6 +363,15 @@ window.TGSReceiptTemplate = {
 
         <hr class="border-dashed border-gray-400 my-2">
 
+        ${code ? `
+        <div class="text-center mb-1">
+          <div class="text-base font-bold">${code}</div>
+          ${receiptDate ? `<div class="text-xs text-gray-500">${receiptDate}</div>` : ""}
+        </div>
+
+        <hr class="border-dashed border-gray-400 my-2">
+        ` : ""}
+
         ${(customer_name && customer_name !== "Khách lẻ") || customer_phone ? `
           <div class="text-xs mb-2">
             ${customer_name && customer_name !== "Khách lẻ" ? `<div class="flex justify-start gap-2"><span class="font-bold">Khách hàng:</span><span>${customer_name}</span></div>` : ""}

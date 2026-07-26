@@ -337,7 +337,15 @@ tgs_pos_layout_header('POS Orders', 'orders');
     }
 </style>
 
-<script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>"></script>
+<?php
+// Bám filemtime: trước đây thẻ script này không có ?ver= nên sửa mẫu hóa đơn
+// xong trang Đơn hàng vẫn chạy bản cache cũ.
+$tgs_receipt_tpl_path = TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-template.js';
+$tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_receipt_tpl_path) : '1';
+?>
+<script
+    src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo esc_attr($tgs_receipt_tpl_ver); ?>">
+</script>
 <script>
     const ajaxUrl = '<?php echo admin_url('admin-ajax.php'); ?>';
     const nonce = '<?php echo esc_js($nonce); ?>';
