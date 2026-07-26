@@ -27,9 +27,7 @@ window.posOrderMethods = {
 
     // Với tiền mặt: mở modal nhập tiền khách đưa trước
     if (this.paymentMethod === 'cash' && !this.isSplitPayment) {
-      this.cashInputValue = this.formatCashInputValue(this.getTotalWithTax());
-      this.customerCashGiven = 0;
-      this.showCashInputModal = true;
+      this.openCashInputModal();
       return;
     }
 
@@ -45,9 +43,89 @@ window.posOrderMethods = {
     this.showConfirm(title, message, () => this.processSubmitOrder());
   },
 
+  /**
+   * Số tiền phải thu, làm tròn về đồng — chỉ dùng cho modal tiền mặt.
+   * Không đụng vào getTotalWithTax(): công thức tính tiền của đơn giữ nguyên,
+   * ở đây chỉ chốt lại con số mà NVBH thu và trả lại cho khách.
+   */
+  getCashDueAmount() {
+    return Math.max(0, Math.round(this.getTotalWithTax() || 0));
+  },
+
+  openCashInputModal() {
+    this.cashInputValue = this.formatCashInputValue(this.getCashDueAmount());
+    this.customerCashGiven = 0;
+    this.showCashInputModal = true;
+    this.focusCashInputField();
+  },
+
+  focusCashInputField() {
+    this.$nextTick(() => {
+      const input = this.$refs?.cashInputField;
+      if (!input) return;
+
+      input.focus();
+      // Bôi đen sẵn số tiền gợi ý: NVBH gõ đè luôn số khách đưa, không phải
+      // xoá tay. Trước đây chỉ focus (con trỏ ở cuối) nên số gõ vào bị NỐI
+      // vào tổng tiền -> ra những số hàng tỷ.
+      input.select();
+    });
+  },
+
+  handleCashInputChange(event) {
+    const input = event?.target;
+    if (!input) return;
+
+    const rawValue = String(input.value || "");
+    const caretPos = input.selectionStart ?? rawValue.length;
+    // Đếm theo số chữ số đứng trước con trỏ, vì dấu phân cách hàng nghìn
+    // sẽ đổi vị trí sau khi format lại.
+    const digitsBeforeCaret = rawValue
+      .slice(0, caretPos)
+      .replace(/\D/g, "").length;
+
+    const formatted = this.formatCashInputValue(rawValue);
+    this.cashInputValue = formatted;
+
+    this.$nextTick(() => {
+      if (input.value !== formatted) {
+        input.value = formatted;
+      }
+
+      // Trả con trỏ về đúng chỗ đang gõ, nếu không nó nhảy về cuối chuỗi
+      // sau mỗi phím và NVBH sửa số ở giữa sẽ ra kết quả sai.
+      let nextCaret = 0;
+      let seenDigits = 0;
+      while (nextCaret < formatted.length && seenDigits < digitsBeforeCaret) {
+        if (/\d/.test(formatted[nextCaret])) {
+          seenDigits += 1;
+        }
+        nextCaret += 1;
+      }
+      input.setSelectionRange(nextCaret, nextCaret);
+    });
+  },
+
   confirmCashInput() {
-    this.showCashInputModal = false;
     const given = this.parseCashInputValue(this.cashInputValue);
+    const total = this.getCashDueAmount();
+
+    // Chặn sự cố gõ nhầm ra số khổng lồ: tiền thối quá lớn thì hỏi lại,
+    // vì số này được lưu vào đơn và in lên hoá đơn.
+    if (given - total >= 10000000) {
+      this.showConfirm(
+        "Số tiền khách đưa có đúng không?",
+        `Khách đưa ${this.formatNumber(given)}đ cho hoá đơn ${this.formatNumber(total)}đ, phải trả lại ${this.formatNumber(given - total)}đ. Bạn chắc chắn chứ?`,
+        () => this.finalizeCashInput(given),
+      );
+      return;
+    }
+
+    this.finalizeCashInput(given);
+  },
+
+  finalizeCashInput(given) {
+    this.showCashInputModal = false;
     this.customerCashGiven = given;
 
     const isGuestCheckout = !this.hasIdentifiedCustomer();
@@ -63,6 +141,15 @@ window.posOrderMethods = {
   },
 
   parseCashInputValue(value) {
+    // Số truyền vào từ code (tổng tiền hoá đơn) phải LÀM TRÒN, không được
+    // bóc chữ số. Tổng tiền hay lẻ thập phân do sai số dấu phẩy động
+    // (vd 277999.9998); nếu strip /\D/ thì "277999.9998" -> 2779999998,
+    // đúng con số hàng tỷ mà NVBH gặp.
+    if (typeof value === 'number') {
+      return Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+    }
+
+    // Chuỗi do NVBH gõ vào ô: bỏ dấu phân cách hàng nghìn rồi lấy phần số.
     return parseInt(String(value ?? '').replace(/\D/g, ''), 10) || 0;
   },
 

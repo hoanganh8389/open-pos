@@ -6937,7 +6937,7 @@ if (
             <h3 class="text-lg font-bold text-gray-800 mb-1">Khách đưa tiền mặt</h3>
             <p class="text-sm text-gray-500 mb-4">
                 Tổng cần thanh toán:
-                <span class="font-bold text-cyan-600" x-text="formatNumber(getTotalWithTax())"></span>
+                <span class="font-bold text-cyan-600" x-text="formatNumber(getCashDueAmount())"></span>
             </p>
 
             <!-- Ô nhập -->
@@ -6945,10 +6945,10 @@ if (
                 <label class="block text-xs text-gray-500 mb-1">Số tiền khách đưa</label>
                 <input type="text" inputmode="numeric"
                     class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="0" x-model="cashInputValue"
-                    x-on:input="cashInputValue = formatCashInputValue($event.target.value)"
-                    x-on:keydown.enter="confirmCashInput()" x-ref="cashInputField"
-                    x-effect="if (showCashInputModal) $nextTick(() => $refs.cashInputField && $refs.cashInputField.focus())" />
+                    placeholder="0" :value="cashInputValue"
+                    x-on:input="handleCashInputChange($event)"
+                    x-on:focus="$event.target.select()"
+                    x-on:keydown.enter="confirmCashInput()" x-ref="cashInputField" />
             </div>
 
             <!-- Phím tắt số tiền -->
@@ -6961,8 +6961,8 @@ if (
                 </template>
                 <button
                     class="py-2 text-sm rounded-lg border border-cyan-300 bg-cyan-50 hover:bg-cyan-100 text-cyan-700 font-medium col-span-3"
-                    x-on:click="cashInputValue = formatCashInputValue(getTotalWithTax())">
-                    Đúng tiền (<span x-text="formatNumber(getTotalWithTax())"></span>)
+                    x-on:click="cashInputValue = formatCashInputValue(getCashDueAmount())">
+                    Đúng tiền (<span x-text="formatNumber(getCashDueAmount())"></span>)
                 </button>
             </div>
 
@@ -6970,25 +6970,25 @@ if (
             <div class="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 mb-5 space-y-1 text-sm">
                 <div class="flex justify-between">
                     <span class="text-gray-500">Tổng thanh toán</span>
-                    <span class="font-semibold" x-text="formatNumber(getTotalWithTax())"></span>
+                    <span class="font-semibold" x-text="formatNumber(getCashDueAmount())"></span>
                 </div>
                 <div class="flex justify-between">
                     <span class="text-gray-500">Khách thanh toán</span>
                     <span class="font-semibold text-cyan-700"
                         x-text="cashInputValue ? formatNumber(parseCashInputValue(cashInputValue)) : '—'"></span>
                 </div>
-                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) >= getTotalWithTax()">
+                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) >= getCashDueAmount()">
                     <div class="flex justify-between text-green-700">
                         <span>Tiền trả lại khách</span>
                         <span class="font-bold"
-                            x-text="formatNumber(parseCashInputValue(cashInputValue) - getTotalWithTax())"></span>
+                            x-text="formatNumber(parseCashInputValue(cashInputValue) - getCashDueAmount())"></span>
                     </div>
                 </template>
-                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) < getTotalWithTax()">
+                <template x-if="cashInputValue && parseCashInputValue(cashInputValue) < getCashDueAmount()">
                     <div class="flex justify-between text-red-600">
                         <span>Chưa thanh toán</span>
                         <span class="font-bold"
-                            x-text="formatNumber(getTotalWithTax() - parseCashInputValue(cashInputValue))"></span>
+                            x-text="formatNumber(getCashDueAmount() - parseCashInputValue(cashInputValue))"></span>
                     </div>
                 </template>
             </div>
