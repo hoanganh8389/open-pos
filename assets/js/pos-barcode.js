@@ -472,8 +472,27 @@ window.posBarcodeMethods = {
         }));
         this.showCompactSearchModal = true; // Keep modal open when results found
         this.highlightedSearchIndex = 0;
+        this.selectedSearchIndex = 0; // Auto-select first result
         this.isSearching = false;
         this.isResolvingSearch = false;
+
+        // Auto-add if only 1 result
+        if (this.searchResults.length === 1) {
+          const product = this.searchResults[0];
+          const tgs_product_id = product.tgs_product_id || product.id;
+          const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+          if (typeof this.addToCartWithLot === 'function') {
+            this.addToCartWithLot(product, dummyBarcode);
+          }
+          this.keyword = '';
+          this.searchResults = [];
+          this.showCompactSearchModal = false;
+          this.selectedSearchIndex = null;
+          if (typeof this.showToast === 'function') {
+            this.showToast('success', 'Đã thêm ' + product.name);
+          }
+          return;
+        }
 
         // Disable auto-handle exact match to keep dropdown open
         // const exactProductMatch = this.getExactProductSearchMatch(this.searchResults, currentQuery);
@@ -526,6 +545,25 @@ window.posBarcodeMethods = {
         this.searchResults = mappedProducts;
         this.showCompactSearchModal = true;
         this.highlightedSearchIndex = 0;
+        this.selectedSearchIndex = 0; // Auto-select first result
+
+        // Auto-add if only 1 result
+        if (mappedProducts.length === 1) {
+          const product = mappedProducts[0];
+          const tgs_product_id = product.tgs_product_id || product.id;
+          const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+          if (typeof this.addToCartWithLot === 'function') {
+            this.addToCartWithLot(product, dummyBarcode);
+          }
+          this.keyword = '';
+          this.searchResults = [];
+          this.showCompactSearchModal = false;
+          this.selectedSearchIndex = null;
+          if (typeof this.showToast === 'function') {
+            this.showToast('success', 'Đã thêm ' + product.name);
+          }
+          return;
+        }
 
         // Disable auto-handle exact match to keep dropdown open
         // const exactProductMatch = this.getExactProductSearchMatch(
