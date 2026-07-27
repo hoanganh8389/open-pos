@@ -125,17 +125,33 @@ window.posProductSimpleSearch = {
   },
 
   /**
-   * Lưu products vào localStorage
+   * Lưu products vào localStorage — bản GỌN (bỏ image/category_path để không vượt
+   * quota localStorage với 20k SP). Đủ field cho search + hiển thị bảng compact.
    */
   _saveToStorage(products) {
     try {
-      localStorage.setItem(this._cacheKey, JSON.stringify(products));
+      const slim = products.map((p) => ({
+        id: p.id,
+        sku: p.sku,
+        barcode_main: p.barcode_main,
+        name: p.name,
+        price: p.price,
+        is_tracking: p.is_tracking,
+        is_under_24m: p.is_under_24m,
+        unit: p.unit,
+        tax: p.tax,
+        stock_qty: p.stock_qty,
+        large_unit: p.large_unit,
+        large_unit_price: p.large_unit_price,
+        large_unit_ratio: p.large_unit_ratio,
+      }));
+      localStorage.setItem(this._cacheKey, JSON.stringify(slim));
       localStorage.setItem(
         this._cacheMetaKey,
-        JSON.stringify({ timestamp: Date.now(), count: products.length }),
+        JSON.stringify({ timestamp: Date.now(), count: slim.length }),
       );
     } catch (e) {
-      // localStorage đầy (20k SP có thể vượt quota) → xoá cache cũ, thôi không cache
+      // Vẫn vượt quota → xoá cache cũ, thôi không cache (search vẫn chạy từ memory)
       try {
         localStorage.removeItem(this._cacheKey);
         localStorage.removeItem(this._cacheMetaKey);
