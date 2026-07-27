@@ -11,18 +11,38 @@ window.posProductSimpleSearch = {
   allProducts: [],
   isProductsLoaded: false,
   isLoadingProducts: false,
+  _loadPromise: null,
   _refreshTimer: null,
 
   /**
    * Load tất cả sản phẩm một lần (gọi khi init POS)
    */
   async loadAllProducts(forceRefresh = false) {
-    if (!forceRefresh && (this.isProductsLoaded || this.isLoadingProducts)) {
+    // Nếu đang load, đợi promise cũ
+    if (this.isLoadingProducts && this._loadPromise) {
+      console.log('[POS Search] Already loading, waiting...');
+      return this._loadPromise;
+    }
+
+    // Nếu đã load xong và không force refresh
+    if (!forceRefresh && this.isProductsLoaded && this.allProducts.length > 0) {
+      console.log('[POS Search] Already loaded:', this.allProducts.length, 'products');
       return this.allProducts;
     }
 
     this.isLoadingProducts = true;
+    this._loadPromise = this._doLoad();
 
+    try {
+      const products = await this._loadPromise;
+      return products;
+    } finally {
+      this.isLoadingProducts = false;
+      this._loadPromise = null;
+    }
+  },
+
+  async _doLoad() {
     try {
       const formData = new FormData();
       formData.append('action', 'tgs_pos_get_all_products');
@@ -52,8 +72,6 @@ window.posProductSimpleSearch = {
     } catch (error) {
       console.error('[POS Search] Error loading products:', error);
       this.allProducts = [];
-    } finally {
-      this.isLoadingProducts = false;
     }
 
     return this.allProducts;
