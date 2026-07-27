@@ -1249,22 +1249,24 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $has_convert_table = self::table_exists($convert_table);
 
             if ($has_convert_table) {
+                $under24_table = self::milk_under24_table();
                 $sql = "SELECT
                             p.global_product_name_id AS id,
                             p.global_product_sku AS sku,
                             p.global_product_barcode_main AS barcode_main,
                             p.global_product_name AS name,
                             p.global_product_price AS price,
-                            p.global_product_image AS image,
+                            p.global_product_thumbnail AS image,
                             p.global_product_category_path AS category_path,
                             p.global_product_is_tracking AS is_tracking,
-                            COALESCE(p.is_under_24m, 0) AS is_under_24m,
+                            CASE WHEN u.global_product_sku IS NOT NULL THEN 1 ELSE 0 END AS is_under_24m,
                             p.global_product_unit AS unit,
                             p.global_product_tax AS tax,
                             c.convert_unit AS large_unit,
                             c.unit_price AS large_unit_price,
                             c.convert_to_htsoft AS large_unit_ratio
                         FROM {$table} p
+                        LEFT JOIN {$under24_table} u ON u.global_product_sku = p.global_product_sku
                         LEFT JOIN (
                             SELECT
                                 global_product_sku,
@@ -1282,22 +1284,24 @@ if (!class_exists('TGS_POS_Global_Products')) {
                           AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')
                         ORDER BY p.global_product_name ASC";
             } else {
+                $under24_table = self::milk_under24_table();
                 $sql = "SELECT
                             p.global_product_name_id AS id,
                             p.global_product_sku AS sku,
                             p.global_product_barcode_main AS barcode_main,
                             p.global_product_name AS name,
                             p.global_product_price AS price,
-                            p.global_product_image AS image,
+                            p.global_product_thumbnail AS image,
                             p.global_product_category_path AS category_path,
                             p.global_product_is_tracking AS is_tracking,
-                            COALESCE(p.is_under_24m, 0) AS is_under_24m,
+                            CASE WHEN u.global_product_sku IS NOT NULL THEN 1 ELSE 0 END AS is_under_24m,
                             p.global_product_unit AS unit,
                             p.global_product_tax AS tax,
                             NULL AS large_unit,
                             NULL AS large_unit_price,
                             NULL AS large_unit_ratio
                         FROM {$table} p
+                        LEFT JOIN {$under24_table} u ON u.global_product_sku = p.global_product_sku
                         WHERE (p.deleted_at IS NULL)
                           AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
                           AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')

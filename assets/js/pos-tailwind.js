@@ -681,6 +681,14 @@ function initPosApp() {
     init() {
       this.loadProducts();
       this.initProductDatabase();
+
+      // Load tất cả sản phẩm vào bộ nhớ (simple search - học từ trang đơn hàng)
+      if (window.posProductSimpleSearch) {
+        window.posProductSimpleSearch.loadAllProducts().catch(err => {
+          console.error('[POS Init] Failed to load products for simple search:', err);
+        });
+      }
+
       this.addNewTab();
       this.ensureSaleCodePool();
       this.checkMobile();

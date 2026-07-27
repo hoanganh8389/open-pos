@@ -1,0 +1,132 @@
+/**
+ * POS Product Search - SIMPLE VERSION (học từ trang đơn hàng)
+ *
+ * Cơ chế đơn giản:
+ * 1. Load TẤT CẢ sản phẩm một lần khi mở POS
+ * 2. Filter trong JavaScript (instant!)
+ * 3. Render ngay (no AJAX, no cache phức tạp)
+ */
+window.posProductSimpleSearch = {
+  allProducts: [],
+  isProductsLoaded: false,
+  isLoadingProducts: false,
+
+  /**
+   * Load tất cả sản phẩm một lần (gọi khi init POS)
+   */
+  async loadAllProducts() {
+    if (this.isProductsLoaded || this.isLoadingProducts) {
+      return this.allProducts;
+    }
+
+    this.isLoadingProducts = true;
+
+    try {
+      const formData = new FormData();
+      formData.append('action', 'tgs_pos_get_all_products');
+      formData.append('nonce', window.posTailwindConfig?.tgsNonce || '');
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+        {
+          method: 'POST',
+          body: formData,
+        }
+      );
+
+      const data = await response.json();
+
+      if (data.success && Array.isArray(data.data?.products)) {
+        this.allProducts = data.data.products;
+        this.isProductsLoaded = true;
+        console.log(`[POS Search] Loaded ${this.allProducts.length} products`);
+      } else {
+        console.error('[POS Search] Failed to load products:', data);
+        this.allProducts = [];
+      }
+    } catch (error) {
+      console.error('[POS Search] Error loading products:', error);
+      this.allProducts = [];
+    } finally {
+      this.isLoadingProducts = false;
+    }
+
+    return this.allProducts;
+  },
+
+  /**
+   * Normalize text để so sánh (giống trang đơn hàng)
+   */
+  normalizeText(text) {
+    return String(text || '').toLowerCase().trim();
+  },
+
+  /**
+   * Tìm kiếm sản phẩm - ĐƠN GIẢN, NHANH!
+   * @param {string} query - Từ khóa tìm kiếm
+   * @param {number} limit - Số kết quả tối đa (mặc định 10)
+   * @returns {Array} Danh sách sản phẩm tìm được
+   */
+  search(query, limit = 10) {
+    const q = this.normalizeText(query);
+
+    if (q.length < 2) {
+      return [];
+    }
+
+    // Filter đơn giản - INSTANT!
+    const filtered = this.allProducts.filter((product) => {
+      const name = this.normalizeText(product.name);
+      const sku = this.normalizeText(product.sku);
+      const barcode = this.normalizeText(product.barcode_main);
+
+      // Exact match có priority cao nhất
+      if (sku === q || barcode === q) {
+        product._matchScore = 100;
+        return true;
+      }
+
+      // Prefix match
+      if (sku.startsWith(q) || barcode.startsWith(q)) {
+        product._matchScore = 90;
+        return true;
+      }
+
+      if (name.startsWith(q)) {
+        product._matchScore = 80;
+        return true;
+      }
+
+      // Contains match
+      if (name.includes(q) || sku.includes(q) || barcode.includes(q)) {
+        product._matchScore = 50;
+        return true;
+      }
+
+      return false;
+    });
+
+    // Sort by score (exact/prefix matches trước)
+    filtered.sort((a, b) => (b._matchScore || 0) - (a._matchScore || 0));
+
+    // Trả về object với results và total count
+    return {
+      results: filtered.slice(0, limit),
+      total: filtered.length,
+    };
+  },
+
+  /**
+   * Get số lượng sản phẩm đã load
+   */
+  getCount() {
+    return this.allProducts.length;
+  },
+
+  /**
+   * Check xem đã load xong chưa
+   */
+  isReady() {
+    return this.isProductsLoaded && this.allProducts.length > 0;
+  },
+};
