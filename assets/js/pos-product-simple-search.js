@@ -5,17 +5,19 @@
  * 1. Load TẤT CẢ sản phẩm một lần khi mở POS
  * 2. Filter trong JavaScript (instant!)
  * 3. Render ngay (no AJAX, no cache phức tạp)
+ * 4. Background refresh mỗi 10 phút để update tên/giá sản phẩm
  */
 window.posProductSimpleSearch = {
   allProducts: [],
   isProductsLoaded: false,
   isLoadingProducts: false,
+  _refreshTimer: null,
 
   /**
    * Load tất cả sản phẩm một lần (gọi khi init POS)
    */
-  async loadAllProducts() {
-    if (this.isProductsLoaded || this.isLoadingProducts) {
+  async loadAllProducts(forceRefresh = false) {
+    if (!forceRefresh && (this.isProductsLoaded || this.isLoadingProducts)) {
       return this.allProducts;
     }
 
@@ -40,6 +42,9 @@ window.posProductSimpleSearch = {
         this.allProducts = data.data.products;
         this.isProductsLoaded = true;
         console.log(`[POS Search] Loaded ${this.allProducts.length} products`);
+
+        // Schedule background refresh mỗi 10 phút
+        this._scheduleBackgroundRefresh();
       } else {
         console.error('[POS Search] Failed to load products:', data);
         this.allProducts = [];
@@ -52,6 +57,25 @@ window.posProductSimpleSearch = {
     }
 
     return this.allProducts;
+  },
+
+  /**
+   * Refresh products in background (silent, không block UI)
+   */
+  _scheduleBackgroundRefresh() {
+    if (this._refreshTimer) {
+      clearTimeout(this._refreshTimer);
+    }
+
+    // Refresh mỗi 10 phút (600000ms)
+    this._refreshTimer = setTimeout(() => {
+      if (document.visibilityState === 'visible') {
+        console.log('[POS Search] Background refresh starting...');
+        this.loadAllProducts(true).catch((err) => {
+          console.warn('[POS Search] Background refresh failed:', err);
+        });
+      }
+    }, 600000); // 10 phút
   },
 
   /**
