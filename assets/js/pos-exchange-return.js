@@ -27,6 +27,59 @@ window.posExchangeReturnMethods = {
     return !!(typeof this.hasIdentifiedCustomer === "function" && this.hasIdentifiedCustomer());
   },
 
+  formatExchangeReturnDateTime(value) {
+    const source = String(value || "").trim();
+    if (!source) {
+      return "";
+    }
+
+    const normalized = source.replace(" ", "T");
+    const date = new Date(normalized);
+    if (!Number.isNaN(date.getTime())) {
+      const day = String(date.getDate()).padStart(2, "0");
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const year = String(date.getFullYear());
+      const hours = String(date.getHours()).padStart(2, "0");
+      const minutes = String(date.getMinutes()).padStart(2, "0");
+      return `${day}/${month}/${year} ${hours}:${minutes}`;
+    }
+
+    const match = source.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
+    if (!match) {
+      return source;
+    }
+
+    return `${match[3]}/${match[2]}/${match[1]} ${match[4] || "00"}:${match[5] || "00"}`;
+  },
+
+  formatExchangeReturnDate(value) {
+    const source = String(value || "").trim();
+    if (!source) {
+      return "--";
+    }
+
+    const isoMatch = source.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (isoMatch) {
+      return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+    }
+
+    const vnMatch = source.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+    if (vnMatch) {
+      return `${vnMatch[1]}/${vnMatch[2]}/${vnMatch[3]}`;
+    }
+
+    const normalized = source.replace(" ", "T");
+    const date = new Date(normalized);
+    if (!Number.isNaN(date.getTime())) {
+      const day = String(date.getDate()).padStart(2, "0");
+      const month = String(date.getMonth() + 1).padStart(2, "0");
+      const year = String(date.getFullYear());
+      return `${day}/${month}/${year}`;
+    }
+
+    return source.split(" ")[0] || source;
+  },
+
   getExchangeReturnDraftCustomerId() {
     return String(this.selectedCustomer?.id || this.selectedCustomer?.tgs_person_id || "").trim();
   },

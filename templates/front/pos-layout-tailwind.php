@@ -7371,6 +7371,14 @@ if (
         width: auto;
     }
 
+    .pos-exchange-table--orders tr.pos-exchange-order-row--expired td {
+        background: #fdf2f2 !important;
+    }
+
+    .pos-exchange-table--orders tr.pos-exchange-order-row--expired:hover td {
+        background: #fdf2f2 !important;
+    }
+
     .pos-exchange-order-select {
         padding: 0;
         border: 0;
@@ -8313,13 +8321,15 @@ if (
                                     <template x-for="order in exchangeReturn.orders" :key="order.id">
                                         <tr :class="Number(order.can_return || 0)
                                             ? (exchangeReturn.loadingSale ? 'cursor-wait' : 'cursor-pointer')
-                                            : 'bg-rose-50 cursor-not-allowed'"
+                                            : 'pos-exchange-order-row--expired cursor-not-allowed'"
                                             x-on:click="Number(order.can_return || 0) && !exchangeReturn.loadingSale ? chooseExchangeReturnSale(order) : null">
                                             <td class="text-left font-semibold" x-text="order.code"></td>
-                                            <td class="text-left" x-text="order.created_at || ''"></td>
-                                            <td class="text-right font-medium"
+                                            <td class="text-left"
+                                                x-text="formatExchangeReturnDateTime(order.created_at || '')"></td>
+                                            <td class="text-right font-semibold"
                                                 x-text="formatNumber(order.total || 0) + 'đ'"></td>
-                                            <td class="text-left" x-text="order.return_deadline_label || '--'"></td>
+                                            <td class="text-left"
+                                                x-text="formatExchangeReturnDate(order.return_deadline_label || '')"></td>
                                             <td class="text-left text-rose-700"
                                                 x-text="Number(order.can_return || 0) ? '' : (order.return_warning || 'Đơn đã quá hạn hoàn.')">
                                             </td>
