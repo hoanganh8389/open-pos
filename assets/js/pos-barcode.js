@@ -511,11 +511,11 @@ window.posBarcodeMethods = {
         await window.posProductSimpleSearch.loadAllProducts();
       }
 
-      // Search INSTANT - không async, không delay!
-      const searchResult = window.posProductSimpleSearch.search(currentQuery, 10);
+      // Search INSTANT - HIỂN THỊ TẤT CẢ KẾT QUẢ (không giới hạn)
+      const searchResult = window.posProductSimpleSearch.search(currentQuery, 9999);
 
       // Map results
-      this.searchResults = searchResult.results.map((p) => ({
+      const mappedResults = searchResult.results.map((p) => ({
         ...p,
         id: p.tgs_product_id || p.id,
         inStock: p.stock_qty > 0,
@@ -528,6 +528,9 @@ window.posBarcodeMethods = {
         large_unit_price: p.large_unit_price || null,
         large_unit_ratio: p.large_unit_ratio || null,
       }));
+
+      // Sort: Sản phẩm có tồn lên đầu, giữ nguyên thứ tự match score
+      this.searchResults = this.sortSearchResultsForSale(mappedResults);
 
       this.totalSearchCount = searchResult.total;
       this.isSearching = false;
