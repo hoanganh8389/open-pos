@@ -21,6 +21,115 @@ window.posBarcodeMethods = {
   showCompactSearchModal: false,
   highlightedSearchIndex: 0,
   selectedSearchIndex: null,
+  selectedSearchResultKeys: [],
+
+  getCompactSearchSelectionKey(product, index = -1) {
+    const key =
+      product?.id ||
+      product?.tgs_product_id ||
+      product?.sku ||
+      product?.barcodeMain ||
+      product?.barcode_main ||
+      index;
+    return String(key ?? "");
+  },
+
+  clearCompactSearchSelection() {
+    this.selectedSearchResultKeys = [];
+    this.selectedSearchIndex = null;
+  },
+
+  isCompactSearchRowSelected(index, product) {
+    const key = this.getCompactSearchSelectionKey(product, index);
+    return this.selectedSearchResultKeys.includes(key);
+  },
+
+  toggleCompactSearchRowSelection(index, product) {
+    const key = this.getCompactSearchSelectionKey(product, index);
+    const next = Array.isArray(this.selectedSearchResultKeys)
+      ? [...this.selectedSearchResultKeys]
+      : [];
+    const existingIndex = next.indexOf(key);
+
+    if (existingIndex >= 0) {
+      next.splice(existingIndex, 1);
+    } else {
+      next.push(key);
+    }
+
+    this.selectedSearchResultKeys = next;
+    this.selectedSearchIndex = index;
+    this.highlightedSearchIndex = index;
+  },
+
+  getSelectedCompactSearchProducts() {
+    const selectedKeys = Array.isArray(this.selectedSearchResultKeys)
+      ? this.selectedSearchResultKeys
+      : [];
+    const results = Array.isArray(this.searchResults) ? this.searchResults : [];
+
+    if (selectedKeys.length > 0) {
+      return results.filter((product, index) =>
+        selectedKeys.includes(this.getCompactSearchSelectionKey(product, index)),
+      );
+    }
+
+    if (
+      this.selectedSearchIndex !== null &&
+      this.selectedSearchIndex >= 0 &&
+      results[this.selectedSearchIndex]
+    ) {
+      return [results[this.selectedSearchIndex]];
+    }
+
+    if (results[this.highlightedSearchIndex]) {
+      return [results[this.highlightedSearchIndex]];
+    }
+
+    return [];
+  },
+
+  async addSelectedCompactSearchProducts(options = {}) {
+    const products = this.getSelectedCompactSearchProducts();
+    if (products.length === 0) {
+      return;
+    }
+
+    const keepSearchOpen = options?.keepSearchOpen === true;
+    const autoClosableProducts = [];
+    const skippedProducts = [];
+
+    products.forEach((product) => {
+      const requiresFollowup =
+        !!product?.is_tracking || !!product?.isTracking || !!product?.has_children_hsd;
+      if (requiresFollowup && products.length > 1) {
+        skippedProducts.push(product);
+        return;
+      }
+      autoClosableProducts.push(product);
+    });
+
+    for (let index = 0; index < autoClosableProducts.length; index += 1) {
+      const product = autoClosableProducts[index];
+      const isLastProduct = index === autoClosableProducts.length - 1;
+
+      await this.selectProductFromSearch(product, {
+        source: "search",
+        keepSearchOpen: keepSearchOpen || !isLastProduct,
+      });
+    }
+
+    if (skippedProducts.length > 0) {
+      this.showToast(
+        "warning",
+        "Đã bỏ qua sản phẩm cần chọn thêm HSD/lô khi thao tác chọn nhiều.",
+      );
+    }
+
+    if (keepSearchOpen) {
+      this.clearCompactSearchSelection();
+    }
+  },
 
   beginSearchLoading() {
     this._pendingSearchOperations = (this._pendingSearchOperations || 0) + 1;
@@ -98,7 +207,7 @@ window.posBarcodeMethods = {
     this._pendingSearchOperations = 0;
     this.showCompactSearchModal = false;
     this.highlightedSearchIndex = 0;
-    this.selectedSearchIndex = null;
+    this.clearCompactSearchSelection();
   },
 
   handleSuccessfulProductAdd() {
@@ -223,6 +332,7 @@ window.posBarcodeMethods = {
       this._pendingSearchOperations = 0;
       this.showCompactSearchModal = false;
       this.highlightedSearchIndex = 0;
+      this.clearCompactSearchSelection();
     }
 
     if (e.inputType === "insertText" && e.data) {
@@ -249,6 +359,7 @@ window.posBarcodeMethods = {
           this.isSearching = false;
           this.isResolvingSearch = false;
           this.showCompactSearchModal = false;
+          this.clearCompactSearchSelection();
         }
         return;
       }
@@ -268,6 +379,7 @@ window.posBarcodeMethods = {
         this.isSearching = false;
         this.isResolvingSearch = false;
         this.showCompactSearchModal = false;
+        this.clearCompactSearchSelection();
       }
     }, delay);
   },
@@ -522,7 +634,7 @@ window.posBarcodeMethods = {
         );
         this.showCompactSearchModal = true; // Keep modal open when results found
         this.highlightedSearchIndex = 0;
-        this.selectedSearchIndex = 0; // Auto-select first result
+        this.clearCompactSearchSelection();
         this.isSearching = false;
         this.isResolvingSearch = false;
 
@@ -593,7 +705,7 @@ window.posBarcodeMethods = {
         this.searchResults = sortedProducts;
         this.showCompactSearchModal = true;
         this.highlightedSearchIndex = 0;
-        this.selectedSearchIndex = 0; // Auto-select first result
+        this.clearCompactSearchSelection();
 
         // Auto-add if only 1 result
         if (sortedProducts.length === 1) {
@@ -617,12 +729,14 @@ window.posBarcodeMethods = {
       } else {
         this.searchResults = [];
         this.showCompactSearchModal = false;
+        this.clearCompactSearchSelection();
       }
     } catch (error) {
       if (error?.name !== "AbortError") {
         console.error("Error searching products:", error);
         this.searchResults = [];
         this.showCompactSearchModal = false;
+        this.clearCompactSearchSelection();
       }
     } finally {
       this.endSearchLoading();
@@ -643,6 +757,7 @@ window.posBarcodeMethods = {
   closeCompactSearchModal() {
     this.showCompactSearchModal = false;
     this.highlightedSearchIndex = 0;
+    this.clearCompactSearchSelection();
   },
 
   handleCompactSearchKeydown(e) {

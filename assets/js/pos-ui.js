@@ -553,7 +553,10 @@ window.posUiMethods = {
   },
 
   getCompactCartQtyTotal() {
-    return this.getCompactCartRows().reduce((sum, item) => sum + Number(item?.qty || 0), 0);
+    return this.getCompactCartRows().reduce(
+      (sum, item) => sum + Number(this.getDisplayQtyByUnit(item) || 0),
+      0,
+    );
   },
 
   /**

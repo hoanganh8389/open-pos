@@ -869,6 +869,9 @@ if (
         bottom: 0;
         z-index: 5;
         display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        flex-wrap: wrap;
         gap: 8px;
         padding: 10px;
         border-top: 1px solid var(--pos-compact-border-soft);
@@ -877,7 +880,7 @@ if (
     }
 
     .pos-compact-search-action-btn {
-        flex: 1;
+        flex: 0 0 auto;
         display: inline-flex;
         align-items: center;
         justify-content: center;
@@ -1214,7 +1217,7 @@ if (
         top: 0;
         z-index: 2;
         background: #F7F9FC;
-        color: #5B6777;
+        color: #000;
         font-size: 13px;
         font-weight: 600;
         letter-spacing: 0.01em;
@@ -2890,9 +2893,10 @@ if (
                                             <template x-for="(product, index) in searchResults"
                                                 :key="product.id || index">
                                                 <tr class="pos-search-modal-row" :data-search-index="index"
-                                                    :class="selectedSearchIndex === index ? 'is-selected' : ''"
+                                                    :class="isCompactSearchRowSelected(index, product) ? 'is-selected' : ''"
                                                     x-on:mouseenter="highlightedSearchIndex = index"
-                                                    x-on:click.stop="selectedSearchIndex = index">
+                                                    x-on:click.stop="if ($event.detail > 1) return; toggleCompactSearchRowSelection(index, product)"
+                                                    x-on:dblclick.stop="selectedSearchIndex = index; highlightedSearchIndex = index; await selectProductFromSearch(product, { source: 'search' })">
                                                     <td data-search-key="stt" x-text="index + 1"></td>
                                                     <td data-search-key="sku"
                                                         x-text="product.sku || product.barcodeMain || '—'"></td>
@@ -2920,14 +2924,7 @@ if (
                                         x-show="!isResolvingSearch && searchResults.length > 0">
                                         <button type="button"
                                             class="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
-                                            x-on:click.stop="(async () => {
-                                                if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
-                                                const prod = searchResults[selectedSearchIndex];
-
-                                                // Đi qua selectProductFromSearch để nạp saleUnitConfigs (ĐVT / quy đổi),
-                                                // kiểm tra tồn, và xử lý sp tracking / có HSD con.
-                                                await selectProductFromSearch(prod, { source: 'search', keepSearchOpen: true });
-                                            })()">
+                                            x-on:click.stop="await addSelectedCompactSearchProducts({ keepSearchOpen: true })">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                                 viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -2937,13 +2934,7 @@ if (
                                         </button>
                                         <button type="button"
                                             class="pos-compact-search-action-btn pos-compact-search-action-btn--success"
-                                            x-on:click.stop="(async () => {
-                                                if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
-                                                const prod = searchResults[selectedSearchIndex];
-
-                                                // keepSearchOpen = false => sau khi thêm sẽ reset ô tìm kiếm và focus lại.
-                                                await selectProductFromSearch(prod, { source: 'search' });
-                                            })()">
+                                            x-on:click.stop="await addSelectedCompactSearchProducts({ keepSearchOpen: false })">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                                 viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -2953,7 +2944,7 @@ if (
                                         </button>
                                         <button type="button"
                                             class="pos-compact-search-action-btn pos-compact-search-action-btn--danger"
-                                            x-on:click.stop="keyword = ''; searchResults = []; showCompactSearchModal = false; selectedSearchIndex = null;">
+                                            x-on:click.stop="keyword = ''; searchResults = []; showCompactSearchModal = false; clearCompactSearchSelection();">
                                             <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
                                                 viewBox="0 0 24 24" stroke="currentColor">
                                                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -3178,20 +3169,20 @@ if (
                             </colgroup>
                             <tbody>
                                 <tr>
-                                    <!-- Gộp STT + Mã hàng -->
-                                    <td colspan="2" class="text-left font-semibold">Tổng hợp</td>
-                                    <!-- Gộp Tên hàng + SL + ĐVT: cột SL chỉ 52px nên "Tổng SL"
-                                         đứng riêng sẽ bị cắt chữ. -->
-                                    <td colspan="3" class="text-left pos-compact-footer-summary">
+                                    <!-- Giữ STT trống, đưa Mã hàng và Tổng SL về đúng cột tương ứng -->
+                                    <td></td>
+                                    <td class="text-left pos-compact-footer-summary">
                                         <span class="font-semibold">Mã hàng:</span>
                                         <span class="font-semibold"
                                             x-text="formatNumber(getCompactCartRowCount())"></span>
-                                        <span class="pos-compact-footer-sep">•</span>
-                                        <span class="font-semibold">Tổng SL:</span>
-                                        <span class="font-semibold"
-                                            x-text="formatNumber(getCompactCartQtyTotal())"></span>
                                     </td>
-                                    <!-- Đơn giá / SL tồn / Thuế / CK(%) để trống -->
+                                    <td></td>
+                                    <td class="pos-compact-footer-summary">
+                                        <span class="font-semibold"
+                                            x-text="formatNumber(getCompactCartQtyTotal() || 0)"></span>
+                                    </td>
+                                    <!-- ĐVT / Đơn giá / SL tồn / Thuế / CK(%) để trống -->
+                                    <td></td>
                                     <td></td>
                                     <td></td>
                                     <td></td>
@@ -8329,7 +8320,8 @@ if (
                                             <td class="text-right font-semibold"
                                                 x-text="formatNumber(order.total || 0) + 'đ'"></td>
                                             <td class="text-left"
-                                                x-text="formatExchangeReturnDate(order.return_deadline_label || '')"></td>
+                                                x-text="formatExchangeReturnDate(order.return_deadline_label || '')">
+                                            </td>
                                             <td class="text-left text-rose-700"
                                                 x-text="Number(order.can_return || 0) ? '' : (order.return_warning || 'Đơn đã quá hạn hoàn.')">
                                             </td>

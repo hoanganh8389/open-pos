@@ -32,11 +32,22 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
             global $wpdb;
 
-            $policy_table = $wpdb->prefix . 'global_selling_policy';
+            $policy_table = class_exists('TGS_POS_Global_Products')
+                ? TGS_POS_Global_Products::policy_table()
+                : 'wp_global_selling_policy';
             $store_id = get_current_blog_id();
             $now_ts = time();
+            $debug = [
+                'policy_table' => $policy_table,
+                'store_id' => $store_id,
+                'now_ts' => $now_ts,
+                'now_utc' => gmdate('c', $now_ts),
+            ];
 
-            if (!$wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $policy_table))) {
+            $policy_table_exists = (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $policy_table)) === (string) $policy_table;
+            $debug['table_exists'] = $policy_table_exists;
+
+            if (!$policy_table_exists) {
                 wp_send_json_success([
                     'groups' => [
                         'not_direct' => [],
@@ -47,14 +58,41 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                         'total' => 0,
                         'store_id' => $store_id,
                     ],
+                    'debug' => $debug,
                 ]);
             }
 
-            $rows = $wpdb->get_results($wpdb->prepare(
+            $debug['counts'] = [
+                'all_rows' => intval($wpdb->get_var("SELECT COUNT(*) FROM {$policy_table}")),
+                'not_deleted' => intval($wpdb->get_var("SELECT COUNT(*) FROM {$policy_table} WHERE is_deleted = 0")),
+                'status_active' => intval($wpdb->get_var("SELECT COUNT(*) FROM {$policy_table} WHERE is_deleted = 0 AND selling_policy_status = 1")),
+                'date_active' => intval($wpdb->get_var($wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$policy_table}
+                     WHERE is_deleted = 0
+                       AND selling_policy_status = 1
+                       AND (selling_policy_start_date IS NULL OR selling_policy_start_date <= %d)
+                       AND (selling_policy_end_date IS NULL OR selling_policy_end_date >= %d)",
+                    $now_ts,
+                    $now_ts
+                ))),
+            ];
+
+            $debug['sample_rows'] = $wpdb->get_results(
+                "SELECT selling_policy_id, selling_policy_code, selling_policy_title,
+                        selling_policy_status, selling_policy_start_date, selling_policy_end_date,
+                        source_blog_id, apply_to_blog_ids, is_deleted
+                 FROM {$policy_table}
+                 WHERE is_deleted = 0
+                 ORDER BY selling_policy_id DESC
+                 LIMIT 5",
+                ARRAY_A
+            );
+
+            $rows_sql = $wpdb->prepare(
                 "SELECT selling_policy_id, selling_policy_code, selling_policy_title,
                         selling_policy_type, selling_policy_status, selling_policy_priority,
                         selling_policy_start_date, selling_policy_end_date,
-                        auto_apply, product_skus, apply_to_blog_ids, selling_rules
+                        auto_apply, apply_to_blog_ids, source_blog_id
                  FROM {$policy_table}
                  WHERE is_deleted = 0
                    AND selling_policy_status = 1
@@ -63,7 +101,43 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                  ORDER BY selling_policy_priority ASC, selling_policy_id DESC",
                 $now_ts,
                 $now_ts
-            ), ARRAY_A) ?: [];
+            );
+            $rows = $wpdb->get_results($rows_sql, ARRAY_A) ?: [];
+            $debug['rows_query'] = $rows_sql;
+            $debug['rows_query_error'] = $wpdb->last_error;
+            $debug['rows_query_count'] = count($rows);
+
+            if (!empty($rows)) {
+                $policy_ids = array_values(array_filter(array_map(static function ($row) {
+                    return intval($row['selling_policy_id'] ?? 0);
+                }, $rows)));
+
+                if (!empty($policy_ids)) {
+                    $placeholders = implode(',', array_fill(0, count($policy_ids), '%d'));
+                    $detail_sql = $wpdb->prepare(
+                        "SELECT selling_policy_id, selling_rules, product_skus
+                         FROM {$policy_table}
+                         WHERE selling_policy_id IN ($placeholders)",
+                        ...$policy_ids
+                    );
+                    $detail_rows = $wpdb->get_results($detail_sql, ARRAY_A) ?: [];
+                    $detail_map = [];
+                    foreach ($detail_rows as $detail_row) {
+                        $detail_map[intval($detail_row['selling_policy_id'] ?? 0)] = $detail_row;
+                    }
+
+                    foreach ($rows as &$row) {
+                        $policy_id = intval($row['selling_policy_id'] ?? 0);
+                        $detail = $detail_map[$policy_id] ?? [];
+                        $row['selling_rules'] = $detail['selling_rules'] ?? '[]';
+                        $row['product_skus'] = $detail['product_skus'] ?? '[]';
+                    }
+                    unset($row);
+
+                    $debug['detail_rows_count'] = count($detail_rows);
+                    $debug['detail_query_error'] = $wpdb->last_error;
+                }
+            }
 
             $all_skus = [];
             foreach ($rows as $row) {
@@ -138,6 +212,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     'store_id' => $store_id,
                     'store_name' => get_bloginfo('name'),
                 ],
+                'debug' => $debug,
             ]);
         }
 
@@ -205,7 +280,9 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             $type = sanitize_text_field(wp_unslash($_REQUEST['policy_type'] ?? ''));
             $status = sanitize_text_field(wp_unslash($_REQUEST['status'] ?? ''));
 
-            $policy_table = $wpdb->prefix . 'global_selling_policy';
+            $policy_table = class_exists('TGS_POS_Global_Products')
+                ? TGS_POS_Global_Products::policy_table()
+                : 'wp_global_selling_policy';
             $ledger_table = $wpdb->prefix . 'local_ledger';
 
             $policy_exists = (bool) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $policy_table));
@@ -588,18 +665,24 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             $map = [];
 
             if (class_exists('TGS_POS_Global_Products')) {
-                foreach ($skus as $sku) {
-                    $product = TGS_POS_Global_Products::get_product($sku, 'sku', $store_id ? intval($store_id) : get_current_blog_id());
-                    if (!is_array($product) || empty($product)) {
-                        continue;
+                $global_table = TGS_POS_Global_Products::product_table();
+                if ((string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $global_table)) === (string) $global_table) {
+                    $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+                    $global_sql = $wpdb->prepare(
+                        "SELECT global_product_sku, global_product_name
+                         FROM {$global_table}
+                         WHERE global_product_sku IN ($placeholders)
+                           AND (deleted_at IS NULL)",
+                        ...$skus
+                    );
+                    $global_rows = $wpdb->get_results($global_sql, ARRAY_A) ?: [];
+                    foreach ($global_rows as $row) {
+                        $sku = trim((string) ($row['global_product_sku'] ?? ''));
+                        if ($sku === '') {
+                            continue;
+                        }
+                        $map[$sku] = trim((string) ($row['global_product_name'] ?? ''));
                     }
-
-                    $resolved_sku = trim((string) ($product['global_product_sku'] ?? $sku));
-                    if ($resolved_sku === '') {
-                        continue;
-                    }
-
-                    $map[$resolved_sku] = trim((string) ($product['global_product_name'] ?? ''));
                 }
             }
 

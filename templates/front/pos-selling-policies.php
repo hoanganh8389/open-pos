@@ -60,6 +60,13 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         Không có chính sách phù hợp.
     </div>
 
+    <div id="pos-policy-debug" class="hidden pos-page-card mb-4 border border-amber-200 bg-amber-50/60">
+        <div class="flex items-center justify-between gap-3 mb-2">
+            <div class="text-sm font-semibold text-amber-900">Policy Debug</div>
+            <button id="pos-policy-debug-toggle" type="button" class="pos-btn pos-btn-sm pos-btn-secondary text-slate-700">Hide</button>
+        </div>
+        <pre id="pos-policy-debug-content" class="text-xs text-slate-700 whitespace-pre-wrap break-words overflow-auto max-h-80"></pre>
+    </div>
     <div class="space-y-5" id="pos-policy-groups">
         <section>
             <h2 class="pos-section-title text-base mb-3">Chưa áp dụng trực tiếp với cửa hàng</h2>
@@ -280,11 +287,39 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         renderFilteredGroups();
     }
 
+    function setDebug(label, data, reset) {
+        var panel = document.getElementById('pos-policy-debug');
+        var content = document.getElementById('pos-policy-debug-content');
+        if (!panel || !content) return;
+
+        var text = label;
+        if (typeof data !== 'undefined') {
+            try {
+                text += '\n' + JSON.stringify(data, null, 2);
+            } catch (err) {
+                text += '\n' + String(data);
+            }
+        }
+
+        if (reset) {
+            content.textContent = text;
+        } else {
+            content.textContent = content.textContent
+                ? (content.textContent + '\n\n-----\n' + text)
+                : text;
+        }
+        panel.classList.remove('hidden');
+    }
+
     function loadPolicies() {
         var loadingEl = document.getElementById('pos-policy-loading');
         var emptyEl = document.getElementById('pos-policy-empty');
         loadingEl.classList.remove('hidden');
         emptyEl.classList.add('hidden');
+        setDebug('Loading policies...', {
+            action: 'tgs_pos_get_selling_policies',
+            ajaxUrl: ajaxUrl
+        }, true);
 
         var body = new FormData();
         body.append('action', 'tgs_pos_get_selling_policies');
@@ -297,13 +332,31 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         }).then(function (res) {
             return res.json();
         }).then(function (payload) {
+            setDebug('AJAX payload', payload);
             if (!payload || !payload.success) {
                 throw new Error((payload && payload.data && payload.data.message) ? payload.data.message : 'Không tải được dữ liệu');
             }
             var data = payload.data || {};
             var groups = data.groups || {not_direct: [], global: [], product_specific: []};
+            setDebug('Parsed groups', {
+                summary: data.summary || {},
+                debug: data.debug || {},
+                counts: {
+                    not_direct: (groups.not_direct || []).length,
+                    global: (groups.global || []).length,
+                    product_specific: (groups.product_specific || []).length
+                },
+                sample: {
+                    not_direct: (groups.not_direct || []).slice(0, 1),
+                    global: (groups.global || []).slice(0, 1),
+                    product_specific: (groups.product_specific || []).slice(0, 1)
+                }
+            });
             setGroups(groups);
         }).catch(function (err) {
+            setDebug('AJAX error', {
+                message: err && err.message ? err.message : 'Unknown error'
+            });
             emptyEl.textContent = err && err.message ? err.message : 'Có lỗi khi tải danh sách chính sách.';
             emptyEl.classList.remove('hidden');
             renderGroup('pos-policy-group-not-direct', []);
@@ -328,6 +381,17 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         if (event.key === 'Enter') {
             event.preventDefault();
             renderFilteredGroups();
+        }
+    });
+    document.getElementById('pos-policy-debug-toggle').addEventListener('click', function () {
+        var content = document.getElementById('pos-policy-debug-content');
+        if (!content) return;
+        if (content.classList.contains('hidden')) {
+            content.classList.remove('hidden');
+            this.textContent = 'Hide';
+        } else {
+            content.classList.add('hidden');
+            this.textContent = 'Show';
         }
     });
 
