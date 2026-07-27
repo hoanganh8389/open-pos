@@ -1340,6 +1340,22 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 return $base;
             }, $rows);
 
+            // Merge tồn kho realtime
+            if (class_exists('TGS_POS_Realtime_Inventory')) {
+                $inventory = TGS_POS_Realtime_Inventory::get_all_inventory($blog_id);
+                foreach ($products as &$product) {
+                    $sku = $product['sku'];
+                    $product['stock_qty'] = isset($inventory[$sku]) ? (float) $inventory[$sku]['qty'] : 0;
+                }
+                unset($product);
+            } else {
+                // Fallback: không có tồn
+                foreach ($products as &$product) {
+                    $product['stock_qty'] = 0;
+                }
+                unset($product);
+            }
+
             // Cache 60s trong PHP memory
             wp_cache_set($cache_key, $products, 'tgs_pos', 60);
 
