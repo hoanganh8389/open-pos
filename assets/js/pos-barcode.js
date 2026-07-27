@@ -510,17 +510,13 @@ window.posBarcodeMethods = {
     if (window.posProductSimpleSearch) {
       // Đợi products load xong (chỉ lần đầu, ~1-2s)
       if (!window.posProductSimpleSearch.isReady()) {
-        console.log('[Search] Products not ready, loading...');
         this.isSearching = true;
         this.isResolvingSearch = true;
         await window.posProductSimpleSearch.loadAllProducts();
-        console.log('[Search] Products loaded:', window.posProductSimpleSearch.getCount());
       }
 
-      console.log('[Search] Searching for:', currentQuery);
       // Search INSTANT - HIỂN THỊ TẤT CẢ KẾT QUẢ (không giới hạn)
       const searchResult = window.posProductSimpleSearch.search(currentQuery, 9999);
-      console.log('[Search] Found:', searchResult.total, 'results');
 
       // Map results
       const mappedResults = searchResult.results.map((p) => ({

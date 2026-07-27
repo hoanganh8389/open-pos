@@ -20,13 +20,11 @@ window.posProductSimpleSearch = {
   async loadAllProducts(forceRefresh = false) {
     // Nếu đang load, đợi promise cũ
     if (this.isLoadingProducts && this._loadPromise) {
-      console.log('[POS Search] Already loading, waiting...');
       return this._loadPromise;
     }
 
     // Nếu đã load xong và không force refresh
     if (!forceRefresh && this.isProductsLoaded && this.allProducts.length > 0) {
-      console.log('[POS Search] Already loaded:', this.allProducts.length, 'products');
       return this.allProducts;
     }
 
@@ -61,7 +59,6 @@ window.posProductSimpleSearch = {
       if (data.success && Array.isArray(data.data?.products)) {
         this.allProducts = data.data.products;
         this.isProductsLoaded = true;
-        console.log(`[POS Search] Loaded ${this.allProducts.length} products`);
 
         // Schedule background refresh mỗi 10 phút
         this._scheduleBackgroundRefresh();
@@ -88,7 +85,6 @@ window.posProductSimpleSearch = {
     // Refresh mỗi 10 phút (600000ms)
     this._refreshTimer = setTimeout(() => {
       if (document.visibilityState === 'visible') {
-        console.log('[POS Search] Background refresh starting...');
         this.loadAllProducts(true).catch((err) => {
           console.warn('[POS Search] Background refresh failed:', err);
         });
