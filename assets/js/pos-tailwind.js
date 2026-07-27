@@ -414,7 +414,7 @@ function initPosApp() {
     productPageSize: 24,
     productFilterMode: "all",
     allProductsLoaded: false,
-    isLoadingProducts: true, // Loading products for client-side search DB
+    isLoadingProducts: false, // simple search tự quản lý trạng thái tải riêng
     showCategoryModal: false,
     showCategoryCol: false,
     flashedProductId: null,
@@ -680,9 +680,11 @@ function initPosApp() {
 
     init() {
       this.loadProducts();
-      this.initProductDatabase();
 
-      // Load tất cả sản phẩm vào bộ nhớ (simple search - học từ trang đơn hàng)
+      // Load tất cả sản phẩm vào bộ nhớ (simple search) — cơ chế DUY NHẤT.
+      // Đã bỏ initProductDatabase() vì nó tải SP trùng lần nữa + chờ TGS_POS_Inventory
+      // (không tồn tại ở layout này) đủ 10s timeout, gây nặng lúc mở POS.
+      this.isLoadingProducts = false;
       if (window.posProductSimpleSearch) {
         window.posProductSimpleSearch.loadAllProducts().catch(err => {
           console.error('[POS Init] Failed to load products for simple search:', err);
