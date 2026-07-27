@@ -134,6 +134,7 @@ class TGS_POS_Ajax_Order
         $customer_email = sanitize_email($_POST['customer_email'] ?? '');
         $customer_address = sanitize_text_field($_POST['customer_address'] ?? '');
         $tgs_person_id = intval($_POST['tgs_person_id'] ?? 0);
+        $delivery_method = sanitize_text_field($_POST['delivery_method'] ?? 'Tại chỗ');
 
         // Promotion/Discount data
         $discount = self::normalize_money_amount($_POST['discount'] ?? 0);
@@ -239,6 +240,7 @@ class TGS_POS_Ajax_Order
             'sale_code' => $sale_code,
             'receipt_no' => $receipt_no,
             'order_note' => $order_note,
+            'delivery_method' => $delivery_method,
             'customer_id' => $customer_id,
             'customer_name' => $customer_name,
             'customer_phone' => $customer_phone,
@@ -283,6 +285,7 @@ class TGS_POS_Ajax_Order
                 'pending_payment_receipts' => self::format_payment_receipts_for_response($payment_plan['pending_payment_receipts']),
                 'is_split_payment' => 0,
                 'payment_sync_status' => 'pending',
+                'delivery_method' => $delivery_method,
                 'message' => 'Chờ khách hàng thanh toán qua QR',
             ]);
         }
@@ -431,6 +434,7 @@ class TGS_POS_Ajax_Order
             // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
             // this.orderNote phía POS đã bị xóa cùng giỏ hàng ở bước này.
             'order_note' => (string) ($args['order_note'] ?? ''),
+            'delivery_method' => sanitize_text_field((string) ($args['delivery_method'] ?? 'Tại chỗ')),
             'wc_order_id' => $args['wc_order_id'] ?? 0,
             'payment_receipts' => [],
             'is_split_payment' => 0,
@@ -3461,6 +3465,7 @@ class TGS_POS_Ajax_Order
         $discount = 0;
         $points_used = 0;
         $loyalty_points_earned = 0;
+        $delivery_method = 'Tại chỗ';
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
@@ -3488,6 +3493,7 @@ class TGS_POS_Ajax_Order
                 $issued_vouchers = is_array($meta['issued_vouchers'] ?? null)
                     ? $meta['issued_vouchers']
                     : [];
+                $delivery_method = sanitize_text_field($meta['delivery_method'] ?? $delivery_method);
                 $payment_snapshot = self::get_payment_snapshot_from_meta($meta, 'cash');
                 $payment_method = $payment_snapshot['payment_method'];
                 $payment_method_label = $payment_snapshot['payment_method_label'];
@@ -3601,6 +3607,7 @@ class TGS_POS_Ajax_Order
             'customer_type' => !empty($row['user_wp_id']) ? 'member' : 'guest',
             'cashier_name' => $cashier_name,
             'order_note' => $order_note,
+            'delivery_method' => $delivery_method,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
             'payment_receipts' => $payment_receipts,
@@ -4396,6 +4403,7 @@ class TGS_POS_Ajax_Order
         $selected_rewards = [];
         $issued_vouchers = [];
         $loyalty_points_after = 0;
+        $delivery_method = 'Tại chỗ';
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
@@ -4418,6 +4426,7 @@ class TGS_POS_Ajax_Order
                     $issued_vouchers = is_array($meta_data['issued_vouchers'] ?? null)
                         ? $meta_data['issued_vouchers']
                         : [];
+                    $delivery_method = sanitize_text_field($meta_data['delivery_method'] ?? $delivery_method);
                     $loyalty_points_earned = intval($meta_data['points_earned'] ?? $loyalty_points_earned);
                     $loyalty_points_after = floatval($meta_data['loyalty_points_after'] ?? 0);
                     $payment_snapshot = self::get_payment_snapshot_from_meta($meta_data, 'cash');
@@ -4521,6 +4530,7 @@ class TGS_POS_Ajax_Order
             'customer_cash_given' => $customer_cash_given,
             'sale_ledger_id' => $items_ledger_id,
             'order_note' => self::extract_order_note($order->local_ledger_note ?? ''),
+            'delivery_method' => $delivery_method,
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
         ]);
@@ -5756,10 +5766,14 @@ class TGS_POS_Ajax_Order
 
         foreach ($orders as $order) {
             $printed = false;
+            $delivery_method = 'Tại chỗ';
             if (!empty($order['local_ledger_meta_value'])) {
                 $meta = json_decode($order['local_ledger_meta_value'], true);
-                if (is_array($meta) && !empty($meta['pos_printed'])) {
-                    $printed = true;
+                if (is_array($meta)) {
+                    if (!empty($meta['pos_printed'])) {
+                        $printed = true;
+                    }
+                    $delivery_method = sanitize_text_field($meta['delivery_method'] ?? $delivery_method);
                 }
             }
 
@@ -5789,6 +5803,7 @@ class TGS_POS_Ajax_Order
                 'customer_name' => (string) ($customer->local_ledger_person_name ?? ''),
                 'cashier_name' => $cashier_name,
                 'note' => $order_note,
+                'delivery_method' => $delivery_method,
                 'branch_name' => $branch_name,
                 'total' => floatval($order['local_ledger_total_amount']),
                 'created_at' => $order['created_at'],

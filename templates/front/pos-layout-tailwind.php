@@ -1855,8 +1855,7 @@ if (
     }
 
     .pos-compact-summary__totals.is-mini .pos-compact-summary__line--grand {
-        flex-direction: row;
-        align-items: baseline;
+        align-items: center;
         justify-content: space-between;
         gap: 8px;
         margin-top: 0;
@@ -1920,7 +1919,7 @@ if (
     .pos-compact-summary__line--grand {
         flex-direction: column;
         align-items: stretch;
-        gap: 0;
+        gap: 4px;
         margin-top: 2px;
         padding: 6px 12px 7px;
         border-radius: 12px;
@@ -2852,8 +2851,7 @@ if (
                                     <input type="text" id="barcode-search-input" class="pos-compact-searchbox__input"
                                         placeholder="SKU / barcode / tên sản phẩm" x-model="keyword"
                                         x-on:keydown="handleBarcodeKeydown($event)"
-                                        x-on:input="handleSearchInput($event)"
-                                        x-on:focus="$event.target.select()">
+                                        x-on:input="handleSearchInput($event)" x-on:focus="$event.target.select()">
                                     <button type="button" class="pos-compact-searchbox__icon"
                                         x-on:click="openBarcodeCapture()" title="Quét barcode">
                                         <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
@@ -2863,10 +2861,8 @@ if (
                                         </svg>
                                     </button>
                                 </div>
-                                <div x-show="shouldShowCompactSearchModal()" x-cloak
-                                    class="pos-compact-search-dropdown"
-                                    x-init="initCompactSearchColumns()"
-                                    x-on:click.outside="keyword = ''">
+                                <div x-show="shouldShowCompactSearchModal()" x-cloak class="pos-compact-search-dropdown"
+                                    x-init="initCompactSearchColumns()" x-on:click.outside="keyword = ''">
                                     <div x-show="isResolvingSearch" x-cloak
                                         class="pos-compact-search-dropdown__overlay">
                                         <div class="spinner" aria-hidden="true"></div>
@@ -2921,8 +2917,10 @@ if (
                                             </tr>
                                         </tbody>
                                     </table>
-                                    <div class="pos-compact-search-actions" x-show="!isResolvingSearch && searchResults.length > 0">
-                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
+                                    <div class="pos-compact-search-actions"
+                                        x-show="!isResolvingSearch && searchResults.length > 0">
+                                        <button type="button"
+                                            class="pos-compact-search-action-btn pos-compact-search-action-btn--primary"
                                             x-on:click.stop="(async () => {
                                                 if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
                                                 const prod = searchResults[selectedSearchIndex];
@@ -2931,12 +2929,15 @@ if (
                                                 // kiểm tra tồn, và xử lý sp tracking / có HSD con.
                                                 await selectProductFromSearch(prod, { source: 'search', keepSearchOpen: true });
                                             })()">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M5 13l4 4L19 7" />
                                             </svg>
                                             <span>Chọn</span>
                                         </button>
-                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--success"
+                                        <button type="button"
+                                            class="pos-compact-search-action-btn pos-compact-search-action-btn--success"
                                             x-on:click.stop="(async () => {
                                                 if (selectedSearchIndex === null || !searchResults[selectedSearchIndex]) return;
                                                 const prod = searchResults[selectedSearchIndex];
@@ -2944,15 +2945,20 @@ if (
                                                 // keepSearchOpen = false => sau khi thêm sẽ reset ô tìm kiếm và focus lại.
                                                 await selectProductFromSearch(prod, { source: 'search' });
                                             })()">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M12 4v16m8-8H4" />
                                             </svg>
                                             <span>Chọn và thoát</span>
                                         </button>
-                                        <button type="button" class="pos-compact-search-action-btn pos-compact-search-action-btn--danger"
+                                        <button type="button"
+                                            class="pos-compact-search-action-btn pos-compact-search-action-btn--danger"
                                             x-on:click.stop="keyword = ''; searchResults = []; showCompactSearchModal = false; selectedSearchIndex = null;">
-                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none"
+                                                viewBox="0 0 24 24" stroke="currentColor">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                                    d="M6 18L18 6M6 6l12 12" />
                                             </svg>
                                             <span>Thoát</span>
                                         </button>
@@ -3015,14 +3021,15 @@ if (
                                 x-on:click="addNewTab()">+</button>
                         </div>
                         <div class="pos-compact-tabs__actions">
-                            <button type="button" class="pos-compact-focus-btn"
-                                :class="isCartFocusMode ? 'is-on' : ''" x-on:click="toggleCartFocusMode()"
+                            <button type="button" class="pos-compact-focus-btn" :class="isCartFocusMode ? 'is-on' : ''"
+                                x-on:click="toggleCartFocusMode()"
                                 :title="isCartFocusMode ? 'Thoát toàn cảnh' : 'Toàn cảnh: chỉ hiện ô tìm hàng và giỏ hàng'">
                                 <template x-if="!isCartFocusMode">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                                         stroke="currentColor" stroke-width="2" stroke-linecap="round"
                                         stroke-linejoin="round">
-                                        <path d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" />
+                                        <path
+                                            d="M8 3H5a2 2 0 00-2 2v3M16 3h3a2 2 0 012 2v3M8 21H5a2 2 0 01-2-2v-3M16 21h3a2 2 0 002-2v-3" />
                                     </svg>
                                 </template>
                                 <template x-if="isCartFocusMode">
@@ -3340,8 +3347,8 @@ if (
                         <div class="pos-compact-field">
                             <div class="pos-compact-note-head">
                                 <label class="pos-compact-field__label">Ghi chú tổng</label>
-                                <button type="button" class="pos-compact-note-expand"
-                                    x-on:click="openCartNoteModal()" title="Mở rộng để nhập ghi chú dài">
+                                <button type="button" class="pos-compact-note-expand" x-on:click="openCartNoteModal()"
+                                    title="Mở rộng để nhập ghi chú dài">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                                         stroke="currentColor" stroke-width="2" stroke-linecap="round"
                                         stroke-linejoin="round">
@@ -3351,8 +3358,7 @@ if (
                                 </button>
                             </div>
                             <textarea class="pos-compact-textarea" x-model="orderNote"
-                                x-on:input="handleCartNoteInput($event)"
-                                placeholder="Ghi chú hóa đơn..."></textarea>
+                                x-on:input="handleCartNoteInput($event)" placeholder="Ghi chú hóa đơn..."></textarea>
                         </div>
 
                         <div class="pos-compact-summary__totals" :class="getPaymentCardClass()"
@@ -3463,8 +3469,7 @@ if (
                                 <strong x-text="promotionSelectionRows.length"></strong> dòng khuyến mãi
                             </span>
                             <span class="pos-promo-chip">
-                                <strong
-                                    x-text="Object.keys(selectedPromotionRowKeys || {}).length"></strong> đã chọn
+                                <strong x-text="Object.keys(selectedPromotionRowKeys || {}).length"></strong> đã chọn
                             </span>
                             <span x-show="hasPromotionPendingActions()" class="pos-promo-chip pos-promo-chip--warn">
                                 <strong x-text="getPromotionPendingActionCount()"></strong> mục chưa hoàn tất
@@ -3515,8 +3520,7 @@ if (
                                             <td class="text-center">
                                                 <button type="button" :disabled="row.disabled"
                                                     @click="togglePromotionSelectionRow(row.rowKey)"
-                                                    class="pos-promo-check"
-                                                    :class="row.selected ? 'is-checked' : ''">
+                                                    class="pos-promo-check" :class="row.selected ? 'is-checked' : ''">
                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
                                                         fill="currentColor" class="h-3.5 w-3.5">
                                                         <path fill-rule="evenodd"
@@ -7954,10 +7958,9 @@ if (
                 <label class="block text-xs text-gray-500 mb-1">Số tiền khách đưa</label>
                 <input type="text" inputmode="numeric"
                     class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="0" :value="cashInputValue"
-                    x-on:input="handleCashInputChange($event)"
-                    x-on:focus="$event.target.select()"
-                    x-on:keydown.enter="confirmCashInput()" x-ref="cashInputField" />
+                    placeholder="0" :value="cashInputValue" x-on:input="handleCashInputChange($event)"
+                    x-on:focus="$event.target.select()" x-on:keydown.enter="confirmCashInput()"
+                    x-ref="cashInputField" />
             </div>
 
             <!-- Phím tắt số tiền -->
@@ -8386,7 +8389,8 @@ if (
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                             d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                     </svg>
-                    <span x-text="getLastOrderNote().trim() ? 'Sửa ghi chú đơn hàng' : 'Bổ sung ghi chú đơn hàng'"></span>
+                    <span
+                        x-text="getLastOrderNote().trim() ? 'Sửa ghi chú đơn hàng' : 'Bổ sung ghi chú đơn hàng'"></span>
                 </button>
                 <p x-show="getLastOrderNote().trim()" x-cloak
                     class="text-xs text-slate-500 mb-2 whitespace-pre-line break-words text-left">
@@ -8408,12 +8412,12 @@ if (
     <div x-show="showCartNoteModal" class="fixed inset-0 pos-modal-layer flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCartNoteModal()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div class="px-3 py-4 border-b border-gray-100 flex items-center justify-between">
                 <h3 class="text-base font-bold text-gray-900 mb-0">Ghi chú hóa đơn</h3>
                 <button type="button" x-on:click="closeCartNoteModal()"
                     class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500 text-lg leading-none">×</button>
             </div>
-            <div class="px-5 py-4">
+            <div class="px-3 py-4">
                 <textarea x-ref="cartNoteField" x-model="cartNoteDraft" rows="10"
                     class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm leading-relaxed focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     placeholder="Nhập ghi chú cho hóa đơn này..."></textarea>
@@ -8421,7 +8425,7 @@ if (
                     Ghi chú này đi kèm hóa đơn khi lên đơn, và vẫn sửa lại được ở màn hình Đơn hàng.
                 </p>
             </div>
-            <div class="px-5 py-4 bg-gray-50 border-t flex gap-3">
+            <div class="px-3 py-4 bg-gray-50 border-t flex gap-3">
                 <button type="button" x-on:click="closeCartNoteModal()"
                     class="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
                     Hủy
@@ -8439,12 +8443,12 @@ if (
         x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeOrderNoteEditor()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-md shadow-xl overflow-hidden">
-            <div class="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
+            <div class="px-3 py-4 border-b border-gray-100 flex items-center justify-between">
                 <h3 class="text-base font-bold text-gray-900 mb-0">Ghi chú đơn hàng</h3>
                 <button type="button" x-on:click="closeOrderNoteEditor()"
                     class="w-8 h-8 rounded-full hover:bg-gray-100 text-gray-500 text-lg leading-none">×</button>
             </div>
-            <div class="px-5 py-4">
+            <div class="px-3 py-4">
                 <p class="text-xs text-gray-500 mb-2">
                     Số HĐ: <span class="font-semibold text-gray-700"
                         x-text="lastOrderInfo?.sale_code || receiptNo || '—'"></span>
@@ -8454,7 +8458,7 @@ if (
                     placeholder="Nhập ghi chú cho đơn này..."></textarea>
                 <p class="text-xs text-gray-400 mt-2 mb-0">Để trống rồi bấm Lưu nếu muốn xóa ghi chú.</p>
             </div>
-            <div class="px-5 py-4 bg-gray-50 border-t flex gap-3">
+            <div class="px-3 py-4 bg-gray-50 border-t flex gap-3">
                 <button type="button" x-on:click="closeOrderNoteEditor()" :disabled="isSavingOrderNote"
                     class="flex-1 py-2.5 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-50">
                     Hủy

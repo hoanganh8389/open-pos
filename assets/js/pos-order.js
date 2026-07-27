@@ -463,6 +463,10 @@ window.posOrderMethods = {
     formData.append("customer_address", orderCustomer?.address || "");
 
     formData.append("order_note", this.orderNote || "");
+    formData.append(
+      "delivery_method",
+      this.getCurrentInvoiceMeta?.()?.deliveryMethod || "Tại chỗ",
+    );
 
     if (this.isSplitPayment && this.splitPayments.length > 0) {
       formData.append("is_split_payment", "1");

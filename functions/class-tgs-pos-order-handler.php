@@ -42,6 +42,7 @@ class TGS_POS_Order_Handler
         $applied_promotions = $args['applied_promotions'] ?? [];
         $payment_plan = $args['payment_plan'] ?? [];
         $customer_cash_given = floatval($args['customer_cash_given'] ?? 0);
+        $delivery_method = sanitize_text_field($args['delivery_method'] ?? 'Tại chỗ');
         $source_type = intval($args['source_type'] ?? 1); // 1 = POS
         $employee_id = get_current_user_id();
 
@@ -63,7 +64,7 @@ class TGS_POS_Order_Handler
             $customer_id = $customer_result['customer_id'];
 
             // STEP 2: Tạo phiếu bán hàng (SALE_ORDER)
-            $sale_ledger_id = self::create_sale_ledger($sale_code, $order_note, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now);
+            $sale_ledger_id = self::create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now);
             if (!$sale_ledger_id) {
                 throw new Exception('Không thể tạo phiếu bán hàng');
             }
@@ -92,7 +93,7 @@ class TGS_POS_Order_Handler
             }
 
             // STEP 7: Đánh dấu đơn hàng đã đóng
-            self::close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given);
+            self::close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given, $delivery_method);
 
             // STEP 8: Auto-approve tất cả phiếu (POS)
             self::auto_approve_pos_order($sale_ledger_id, $export_ledger_id, $receipt_ids, $employee_id, $now);
@@ -246,7 +247,7 @@ class TGS_POS_Order_Handler
     /**
      * Tạo phiếu bán hàng (local_ledger - type SALE_ORDER)
      */
-    private static function create_sale_ledger($sale_code, $order_note, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now)
+    private static function create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now)
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -288,7 +289,8 @@ class TGS_POS_Order_Handler
             'is_closed' => true,
             'closed_reason' => 'Đơn POS đã hoàn thành',
             'closed_at' => $now,
-            'created_via' => 'pos'
+            'created_via' => 'pos',
+            'delivery_method' => sanitize_text_field($delivery_method ?: 'Tại chỗ')
         ];
 
         $wpdb->insert($meta_table, [
@@ -683,7 +685,7 @@ class TGS_POS_Order_Handler
     /**
      * Đánh dấu đơn hàng đã đóng
      */
-    private static function close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given = 0)
+    private static function close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given = 0, $delivery_method = 'Tại chỗ')
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -695,7 +697,23 @@ class TGS_POS_Order_Handler
             'closed_at' => $now,
             'created_via' => 'pos',
             'customer_cash_given' => floatval($customer_cash_given),
+            'delivery_method' => sanitize_text_field($delivery_method ?: 'Tại chỗ'),
         ];
+
+        $existing_meta_id = intval($wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM $ledger_table WHERE local_ledger_id = %d",
+            $sale_ledger_id
+        )));
+        if ($existing_meta_id > 0) {
+            $existing_meta_raw = $wpdb->get_var($wpdb->prepare(
+                "SELECT local_ledger_meta_value FROM $meta_table WHERE local_ledger_meta_id = %d",
+                $existing_meta_id
+            ));
+            $existing_meta = json_decode((string) $existing_meta_raw, true);
+            if (is_array($existing_meta)) {
+                $sale_meta_data = array_merge($existing_meta, $sale_meta_data);
+            }
+        }
 
         $wpdb->insert($meta_table, [
             'local_ledger_meta_value' => json_encode($sale_meta_data, JSON_UNESCAPED_UNICODE),
