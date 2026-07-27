@@ -604,16 +604,30 @@ window.posBarcodeMethods = {
 
   /**
    * Merge tồn realtime từ DB vào kết quả search đang hiển thị.
-   * Hiển thị kết quả instant trước, rồi patch con số tồn thật vào sau (không block UI).
-   * Chỉ patch nếu keyword chưa đổi (tránh ghi đè kết quả mới).
+   * Debounce 250ms + chỉ query tồn cho các SKU đang hiển thị (nhẹ, không tải cả 20k kho).
    */
-  async mergeRealtimeStockForResults(queryAtRequest) {
+  mergeRealtimeStockForResults(queryAtRequest) {
+    clearTimeout(this._mergeStockTimer);
+    this._mergeStockTimer = setTimeout(() => {
+      this._doMergeRealtimeStock(queryAtRequest);
+    }, 250);
+  },
+
+  async _doMergeRealtimeStock(queryAtRequest) {
     if (!Array.isArray(this.searchResults) || this.searchResults.length === 0) {
       return;
     }
+
+    // Chỉ lấy tồn cho các SKU đang hiển thị (tối đa 50 dòng)
+    const skus = this.searchResults
+      .map((item) => item.sku)
+      .filter(Boolean);
+    if (skus.length === 0) return;
+
     try {
       const formData = new FormData();
-      formData.append("action", "tgs_pos_get_realtime_inventory");
+      formData.append("action", "tgs_pos_get_stock_for_skus");
+      formData.append("skus", JSON.stringify(skus));
       formData.append(
         "nonce",
         window.posTailwindConfig?.tgsNonce || window.posTailwindConfig?.nonce || "",
@@ -631,7 +645,7 @@ window.posBarcodeMethods = {
         return;
       }
 
-      const inv = data.data.inventory; // { sku: { qty, value, avg_cost } }
+      const inv = data.data.inventory; // { sku: { qty } }
 
       // Đồng bộ vào kho search client-side để lần sau hiển thị đúng ngay
       if (window.posProductSimpleSearch && Array.isArray(window.posProductSimpleSearch.allProducts)) {
@@ -680,8 +694,8 @@ window.posBarcodeMethods = {
         await window.posProductSimpleSearch.loadAllProducts();
       }
 
-      // Search INSTANT - HIỂN THỊ TẤT CẢ KẾT QUẢ (không giới hạn)
-      const searchResult = window.posProductSimpleSearch.search(currentQuery, 9999);
+      // Search INSTANT - chỉ render tối đa 50 dòng để không giật (total vẫn đếm đủ)
+      const searchResult = window.posProductSimpleSearch.search(currentQuery, 50);
 
       // Map results
       const mappedResults = searchResult.results.map((p) => ({

@@ -16,7 +16,39 @@ class TGS_POS_Realtime_Inventory_Ajax {
     public static function init() {
         add_action('wp_ajax_tgs_pos_get_realtime_inventory', [__CLASS__, 'get_realtime_inventory']);
         add_action('wp_ajax_tgs_pos_get_sku_stock', [__CLASS__, 'get_sku_stock']);
+        add_action('wp_ajax_tgs_pos_get_stock_for_skus', [__CLASS__, 'get_stock_for_skus']);
         add_action('wp_ajax_tgs_pos_get_snapshot_info', [__CLASS__, 'get_snapshot_info']);
+    }
+
+    /**
+     * Lấy tồn realtime cho một danh sách SKU cụ thể (nhẹ hơn get_realtime_inventory
+     * vì chỉ trả các SKU đang hiển thị, không phải toàn bộ kho).
+     */
+    public static function get_stock_for_skus() {
+        check_ajax_referer('tgs_pos_nonce', 'nonce');
+
+        $raw = isset($_POST['skus']) ? wp_unslash($_POST['skus']) : '[]';
+        $skus = json_decode($raw, true);
+        if (!is_array($skus) || empty($skus)) {
+            wp_send_json_success(['inventory' => (object) []]);
+        }
+
+        // Giới hạn số lượng để tránh payload quá lớn
+        $skus = array_slice(array_values(array_unique(array_filter(array_map('sanitize_text_field', $skus)))), 0, 100);
+
+        $blog_id = get_current_blog_id();
+        $all_inventory = TGS_POS_Realtime_Inventory::get_all_inventory($blog_id);
+
+        $result = [];
+        foreach ($skus as $sku) {
+            if (isset($all_inventory[$sku])) {
+                $result[$sku] = ['qty' => round($all_inventory[$sku]['qty'], 2)];
+            } else {
+                $result[$sku] = ['qty' => 0];
+            }
+        }
+
+        wp_send_json_success(['inventory' => $result]);
     }
 
     /**
