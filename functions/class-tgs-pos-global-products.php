@@ -466,6 +466,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
                               AND unit_price IS NOT NULL
+                              AND convert_to_htsoft > 1
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE {$where_sql}
                         ORDER BY
@@ -1276,6 +1277,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
                               AND unit_price IS NOT NULL
+                              AND convert_to_htsoft > 1
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE (p.deleted_at IS NULL)
                           AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
