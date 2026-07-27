@@ -49,12 +49,12 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="dashboard-card dashboard-card--refund">
             <span class="dashboard-card__label">Tổng phiếu chi</span>
             <strong id="dashboard-refund-amount" class="dashboard-card__value">0d</strong>
-            <span class="dashboard-card__hint">Tiền hoàn thu lại của khách</span>
+            <span class="dashboard-card__hint">Tiền hoàn trả khách</span>
         </div>
         <div class="dashboard-card dashboard-card--net">
             <span class="dashboard-card__label">Doanh thu cuối cùng</span>
             <strong id="dashboard-net-revenue" class="dashboard-card__value">0d</strong>
-            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản − Phiếu chi</span>
+            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản − Tiền hoàn</span>
         </div>
     </div>
 
@@ -81,7 +81,8 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
             <div>
                 <h2 class="pos-section-title mb-1">Thống kê sản phẩm</h2>
-                <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
+                <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã
+                    chọn.</p>
             </div>
         </div>
         <?php
@@ -121,9 +122,12 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
             <div>
                 <h3 class="text-lg font-semibold text-gray-900 mb-1">Khung giờ đông khách</h3>
-                <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.</p>
+                <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.
+                </p>
             </div>
-            <button type="button" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100" data-hourly-close="1" aria-label="Đóng modal">
+            <button type="button"
+                class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                data-hourly-close="1" aria-label="Đóng modal">
                 ✕
             </button>
         </div>
@@ -132,7 +136,8 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <p class="text-xs text-gray-500 mb-1">Giờ cao điểm</p>
                 <p id="dashboard-modal-peak-hour" class="text-sm font-semibold text-gray-800 mb-0">Chưa có dữ liệu</p>
             </div>
-            <div id="dashboard-hourly-empty" class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
+            <div id="dashboard-hourly-empty"
+                class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
                 Chưa có đơn hàng trong khoảng thời gian đã chọn.
             </div>
             <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
@@ -143,186 +148,188 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <style>
-    .dashboard-products-tab {
-        border: 1px solid transparent;
-        background: transparent;
-        color: #475569;
-        border-radius: 0.75rem;
-        padding: 0.45rem 0.9rem;
-        font-size: 0.875rem;
-        font-weight: 600;
-        transition: all 0.18s ease;
-    }
+.dashboard-products-tab {
+    border: 1px solid transparent;
+    background: transparent;
+    color: #475569;
+    border-radius: 0.75rem;
+    padding: 0.45rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: all 0.18s ease;
+}
 
-    .dashboard-products-tab:hover,
-    .dashboard-products-tab.is-active {
-        background: #ffffff;
-        border-color: color-mix(in srgb, var(--pos-accent) 35%, transparent);
-        color: var(--pos-accent);
-        box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
-    }
+.dashboard-products-tab:hover,
+.dashboard-products-tab.is-active {
+    background: #ffffff;
+    border-color: color-mix(in srgb, var(--pos-accent) 35%, transparent);
+    color: var(--pos-accent);
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+}
 
-    .dashboard-card {
-        display: flex;
-        flex-direction: column;
-        gap: 0.2rem;
-        min-height: 5.9rem;
-        padding: 0.75rem 1rem;
-        border-radius: 1rem;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        background: #ffffff;
-        box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
-    }
+.dashboard-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+    min-height: 5.9rem;
+    padding: 0.75rem 1rem;
+    border-radius: 1rem;
+    border: 1px solid rgba(148, 163, 184, 0.18);
+    background: #ffffff;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
+}
 
-    .dashboard-card--soft {
-        min-height: 5.9rem;
-        background: #ffffff;
-    }
+.dashboard-card--soft {
+    min-height: 5.9rem;
+    background: #ffffff;
+}
 
-    /* Tiền chi ra: đỏ để phân biệt ngay với các thẻ tiền thu vào. */
-    .dashboard-card--refund {
-        border-color: rgba(220, 38, 38, 0.25);
-        background: #fef2f2;
-    }
+/* Tiền chi ra: đỏ để phân biệt ngay với các thẻ tiền thu vào. */
+.dashboard-card--refund {
+    border-color: rgba(220, 38, 38, 0.25);
+    background: #fef2f2;
+}
 
-    .dashboard-card--refund .dashboard-card__value {
-        color: #dc2626;
-    }
+.dashboard-card--refund .dashboard-card__value {
+    color: #dc2626;
+}
 
-    /* Con số chốt của kỳ. */
-    .dashboard-card--net {
-        border-color: rgba(5, 150, 105, 0.3);
-        background: #ecfdf5;
-    }
+/* Con số chốt của kỳ. */
+.dashboard-card--net {
+    border-color: rgba(5, 150, 105, 0.3);
+    background: #ecfdf5;
+}
 
-    .dashboard-card--net .dashboard-card__value {
-        color: #047857;
-    }
+.dashboard-card--net .dashboard-card__value {
+    color: #047857;
+}
 
-    .dashboard-card__label {
-        font-size: 0.75rem;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #64748b;
-    }
+.dashboard-card__label {
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #64748b;
+}
 
-    .dashboard-card__value {
-        font-size: clamp(1.1rem, 1.8vw, 1.9rem);
-        line-height: 1.1;
-        color: #0f172a;
-    }
+.dashboard-card__value {
+    font-size: clamp(1.1rem, 1.8vw, 1.9rem);
+    line-height: 1.1;
+    color: #0f172a;
+}
 
-    .dashboard-card__hint {
-        margin-top: auto;
-        font-size: 0.75rem;
-        color: #64748b;
-    }
+.dashboard-card__hint {
+    margin-top: auto;
+    font-size: 0.75rem;
+    color: #64748b;
+}
 
-    .dashboard-hourly-floating-btn {
-        position: fixed;
-        right: 20px;
-        bottom: 20px;
-        z-index: 45;
-        border: 1px solid color-mix(in srgb, var(--pos-accent) 35%, transparent);
-        background: var(--pos-accent);
-        color: #fff;
-        border-radius: 9999px;
-        padding: 12px 18px;
-        font-size: 13px;
-        font-weight: 700;
-        box-shadow: 0 14px 26px color-mix(in srgb, var(--pos-accent) 35%, transparent);
-    }
+.dashboard-hourly-floating-btn {
+    position: fixed;
+    right: 20px;
+    bottom: 20px;
+    z-index: 45;
+    border: 1px solid color-mix(in srgb, var(--pos-accent) 35%, transparent);
+    background: var(--pos-accent);
+    color: #fff;
+    border-radius: 9999px;
+    padding: 12px 18px;
+    font-size: 13px;
+    font-weight: 700;
+    box-shadow: 0 14px 26px color-mix(in srgb, var(--pos-accent) 35%, transparent);
+}
 
+.dashboard-hourly-chart {
+    display: grid;
+    grid-template-columns: repeat(24, minmax(0, 1fr));
+    gap: 0.5rem;
+    align-items: end;
+    min-height: 18rem;
+}
+
+.dashboard-hourly-bar {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.35rem;
+    min-width: 0;
+}
+
+.dashboard-hourly-bar__count {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #475569;
+    min-height: 1rem;
+}
+
+.dashboard-hourly-bar__track {
+    width: 100%;
+    height: 11rem;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, rgba(226, 232, 240, 0.55) 0%, rgba(226, 232, 240, 0.18) 100%);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+}
+
+.dashboard-hourly-bar__fill {
+    width: 100%;
+    min-height: 0.2rem;
+    border-radius: 9999px;
+    background: linear-gradient(180deg, color-mix(in srgb, var(--pos-accent) 72%, white) 0%, var(--pos-accent) 100%);
+    box-shadow: 0 12px 26px color-mix(in srgb, var(--pos-accent) 35%, transparent);
+}
+
+.dashboard-hourly-bar__label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #334155;
+}
+
+.dashboard-hourly-bar__revenue {
+    font-size: 0.65rem;
+    color: #64748b;
+    text-align: center;
+    line-height: 1.2;
+    word-break: break-word;
+}
+
+@media (max-width: 767px) {
     .dashboard-hourly-chart {
-        display: grid;
-        grid-template-columns: repeat(24, minmax(0, 1fr));
-        gap: 0.5rem;
-        align-items: end;
-        min-height: 18rem;
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+        overflow-x: auto;
+        padding-bottom: 0.5rem;
+        min-width: 48rem;
     }
-
-    .dashboard-hourly-bar {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 0.35rem;
-        min-width: 0;
-    }
-
-    .dashboard-hourly-bar__count {
-        font-size: 0.7rem;
-        font-weight: 700;
-        color: #475569;
-        min-height: 1rem;
-    }
-
-    .dashboard-hourly-bar__track {
-        width: 100%;
-        height: 11rem;
-        border-radius: 9999px;
-        background: linear-gradient(180deg, rgba(226, 232, 240, 0.55) 0%, rgba(226, 232, 240, 0.18) 100%);
-        display: flex;
-        align-items: flex-end;
-        overflow: hidden;
-    }
-
-    .dashboard-hourly-bar__fill {
-        width: 100%;
-        min-height: 0.2rem;
-        border-radius: 9999px;
-        background: linear-gradient(180deg, color-mix(in srgb, var(--pos-accent) 72%, white) 0%, var(--pos-accent) 100%);
-        box-shadow: 0 12px 26px color-mix(in srgb, var(--pos-accent) 35%, transparent);
-    }
-
-    .dashboard-hourly-bar__label {
-        font-size: 0.72rem;
-        font-weight: 700;
-        color: #334155;
-    }
-
-    .dashboard-hourly-bar__revenue {
-        font-size: 0.65rem;
-        color: #64748b;
-        text-align: center;
-        line-height: 1.2;
-        word-break: break-word;
-    }
-
-    @media (max-width: 767px) {
-        .dashboard-hourly-chart {
-            grid-template-columns: repeat(12, minmax(0, 1fr));
-            overflow-x: auto;
-            padding-bottom: 0.5rem;
-            min-width: 48rem;
-        }
-    }
+}
 </style>
 
-<script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
+<script
+    src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>">
+</script>
 
 <script>
-    function toggleMobileMenu() {
-        const sidebar = document.querySelector('.sidebar-panel');
-        const overlay = document.getElementById('mobile-menu-overlay');
-        if (!sidebar || !overlay) {
-            return;
-        }
-
-        sidebar.classList.toggle('open');
-        overlay.classList.toggle('active');
+function toggleMobileMenu() {
+    const sidebar = document.querySelector('.sidebar-panel');
+    const overlay = document.getElementById('mobile-menu-overlay');
+    if (!sidebar || !overlay) {
+        return;
     }
 
-    function closeMobileMenu() {
-        const sidebar = document.querySelector('.sidebar-panel');
-        const overlay = document.getElementById('mobile-menu-overlay');
-        if (!sidebar || !overlay) {
-            return;
-        }
+    sidebar.classList.toggle('open');
+    overlay.classList.toggle('active');
+}
 
-        sidebar.classList.remove('open');
-        overlay.classList.remove('active');
+function closeMobileMenu() {
+    const sidebar = document.querySelector('.sidebar-panel');
+    const overlay = document.getElementById('mobile-menu-overlay');
+    if (!sidebar || !overlay) {
+        return;
     }
+
+    sidebar.classList.remove('open');
+    overlay.classList.remove('active');
+}
 </script>
 
 <?php tgs_pos_layout_footer(); ?>

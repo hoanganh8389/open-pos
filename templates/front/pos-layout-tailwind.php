@@ -1128,7 +1128,6 @@ if (
 
     .pos-compact-table {
         width: 100%;
-        min-width: 1480px;
         border-collapse: collapse;
         table-layout: fixed;
         font-size: 15px;
@@ -7372,12 +7371,6 @@ if (
         width: auto;
     }
 
-    .pos-exchange-table--orders th:nth-child(6),
-    .pos-exchange-table--orders td:nth-child(6) {
-        width: 90px;
-        text-align: center;
-    }
-
     .pos-exchange-order-select {
         padding: 0;
         border: 0;
@@ -8314,12 +8307,14 @@ if (
                                         <th>Tổng đơn</th>
                                         <th>Hạn hoàn</th>
                                         <th>Cảnh báo</th>
-                                        <th>Chọn</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     <template x-for="order in exchangeReturn.orders" :key="order.id">
-                                        <tr :class="Number(order.can_return || 0) ? '' : 'bg-rose-50'">
+                                        <tr :class="Number(order.can_return || 0)
+                                            ? (exchangeReturn.loadingSale ? 'cursor-wait' : 'cursor-pointer')
+                                            : 'bg-rose-50 cursor-not-allowed'"
+                                            x-on:click="Number(order.can_return || 0) && !exchangeReturn.loadingSale ? chooseExchangeReturnSale(order) : null">
                                             <td class="text-left font-semibold" x-text="order.code"></td>
                                             <td class="text-left" x-text="order.created_at || ''"></td>
                                             <td class="text-right font-medium"
@@ -8327,14 +8322,6 @@ if (
                                             <td class="text-left" x-text="order.return_deadline_label || '--'"></td>
                                             <td class="text-left text-rose-700"
                                                 x-text="Number(order.can_return || 0) ? '' : (order.return_warning || 'Đơn đã quá hạn hoàn.')">
-                                            </td>
-                                            <td>
-                                                <button type="button" class="pos-exchange-order-select"
-                                                    :disabled="!Number(order.can_return || 0) || exchangeReturn.loadingSale"
-                                                    x-on:click="chooseExchangeReturnSale(order)">
-                                                    <span
-                                                        x-text="exchangeReturn.loadingSale && Number(exchangeReturn.selectedSaleId || 0) === Number(order.id || 0) ? 'Đang mở...' : 'Chọn'"></span>
-                                                </button>
                                             </td>
                                         </tr>
                                     </template>
