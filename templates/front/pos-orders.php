@@ -42,6 +42,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
             <table class="min-w-full text-sm" id="orders-table">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
+                        <th class="py-2 px-2 text-center">STT</th>
                         <th class="py-2 px-2">Mã đơn</th>
                         <th class="py-2 px-2">Khách hàng</th>
                         <th class="py-2 px-2">SĐT</th>
@@ -52,6 +53,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <th class="py-2 px-2">Ghi chú</th>
                     </tr>
                     <tr class="border-b">
+                        <th class="py-2 px-2"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="code" class="column-filter" placeholder="Lọc mã"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="customer" class="column-filter" placeholder="Lọc khách"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="phone" class="column-filter" placeholder="Lọc SĐT"></th>
@@ -64,7 +66,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </thead>
                 <tbody id="order-table-body">
                     <tr id="order-empty-row">
-                        <td colspan="8" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
+                        <td colspan="9" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
                     </tr>
                 </tbody>
             </table>
@@ -632,7 +634,7 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
         if (isOrdersLoading) {
             tbody.innerHTML = `
                 <tr id="order-loading">
-                    <td colspan="8" class="py-8">
+                    <td colspan="9" class="py-8">
                         <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
                             <div class="spinner"></div>
                             <span>Đang tải...</span>
@@ -644,13 +646,14 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
         }
 
         if (!filteredOrders.length) {
-            tbody.innerHTML = '<tr id="order-empty-row"><td colspan="8" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
+            tbody.innerHTML = '<tr id="order-empty-row"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
             return;
         }
 
-        tbody.innerHTML = filteredOrders.map((order) => {
+        tbody.innerHTML = filteredOrders.map((order, idx) => {
             return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-order-id="${Number(order.id || 0)}">
+                    <td class="py-1 px-1 text-center">${idx + 1}</td>
                     <td class="py-1 px-1">${escapeHtml(order.code || '')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
