@@ -465,7 +465,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
                                 ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                              AND convert_to_htsoft > 1
                               AND unit_price IS NOT NULL
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE {$where_sql}
@@ -1276,7 +1275,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
                                 ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                              AND convert_to_htsoft > 1
                               AND unit_price IS NOT NULL
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE (p.deleted_at IS NULL)
@@ -1326,11 +1324,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     'tax' => (float) ($row['tax'] ?? 0),
                 ];
 
-                // Thêm thông tin ĐVT lớn nếu có (ưu tiên có giá và > 1)
-                if (!empty($row['large_unit']) && !empty($row['large_unit_price']) && (float)($row['large_unit_ratio'] ?? 0) > 1) {
+                // Thêm thông tin ĐVT lớn nếu có giá từ bảng converter
+                if (!empty($row['large_unit']) && !empty($row['large_unit_price'])) {
                     $base['large_unit'] = (string) $row['large_unit'];
                     $base['large_unit_price'] = (float) $row['large_unit_price'];
-                    $base['large_unit_ratio'] = (float) $row['large_unit_ratio'];
+                    $base['large_unit_ratio'] = (float) ($row['large_unit_ratio'] ?? 1);
                 } else {
                     $base['large_unit'] = null;
                     $base['large_unit_price'] = null;
