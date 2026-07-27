@@ -965,6 +965,18 @@ class TGS_POS_Ajax_Product
             wp_send_json_error(['message' => 'Phiên làm việc không hợp lệ'], 403);
         }
 
+        // Bật gzip cho payload lớn (20k+ SP) — giảm ~5-6 lần dung lượng truyền,
+        // tải lần đầu nhanh hơn hẳn. Chỉ bật nếu client hỗ trợ và chưa có nén sẵn.
+        if (
+            !headers_sent()
+            && !ob_get_level()
+            && !ini_get('zlib.output_compression')
+            && isset($_SERVER['HTTP_ACCEPT_ENCODING'])
+            && strpos($_SERVER['HTTP_ACCEPT_ENCODING'], 'gzip') !== false
+        ) {
+            ob_start('ob_gzhandler');
+        }
+
         $products = TGS_POS_Global_Products::get_all_products_for_search(get_current_blog_id());
 
         wp_send_json_success([

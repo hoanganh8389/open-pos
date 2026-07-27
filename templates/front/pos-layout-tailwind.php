@@ -2871,7 +2871,7 @@ if (
                                     <div x-show="isResolvingSearch" x-cloak
                                         class="pos-compact-search-dropdown__overlay">
                                         <div class="spinner" aria-hidden="true"></div>
-                                        <span>Đang tìm sản phẩm...</span>
+                                        <span x-text="(window.posProductSimpleSearch && !window.posProductSimpleSearch.isProductsLoaded) ? 'Đang tải sản phẩm lần đầu, vui lòng đợi...' : 'Đang tìm sản phẩm...'"></span>
                                     </div>
                                     <table class="pos-compact-table pos-compact-table--search">
                                         <colgroup>
