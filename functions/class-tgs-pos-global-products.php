@@ -465,7 +465,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
                                 ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                              AND convert_to_htsoft > 1
                               AND unit_price IS NOT NULL
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE {$where_sql}
@@ -1249,22 +1248,24 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $has_convert_table = self::table_exists($convert_table);
 
             if ($has_convert_table) {
+                $under24_table = self::milk_under24_table();
                 $sql = "SELECT
                             p.global_product_name_id AS id,
                             p.global_product_sku AS sku,
                             p.global_product_barcode_main AS barcode_main,
                             p.global_product_name AS name,
                             p.global_product_price AS price,
-                            p.global_product_image AS image,
+                            p.global_product_thumbnail AS image,
                             p.global_product_category_path AS category_path,
                             p.global_product_is_tracking AS is_tracking,
-                            COALESCE(p.is_under_24m, 0) AS is_under_24m,
+                            CASE WHEN u.global_product_sku IS NOT NULL THEN 1 ELSE 0 END AS is_under_24m,
                             p.global_product_unit AS unit,
                             p.global_product_tax AS tax,
                             c.convert_unit AS large_unit,
                             c.unit_price AS large_unit_price,
                             c.convert_to_htsoft AS large_unit_ratio
                         FROM {$table} p
+                        LEFT JOIN {$under24_table} u ON u.global_product_sku = p.global_product_sku
                         LEFT JOIN (
                             SELECT
                                 global_product_sku,
@@ -1274,7 +1275,6 @@ if (!class_exists('TGS_POS_Global_Products')) {
                                 ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                              AND convert_to_htsoft > 1
                               AND unit_price IS NOT NULL
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE (p.deleted_at IS NULL)
@@ -1282,22 +1282,24 @@ if (!class_exists('TGS_POS_Global_Products')) {
                           AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')
                         ORDER BY p.global_product_name ASC";
             } else {
+                $under24_table = self::milk_under24_table();
                 $sql = "SELECT
                             p.global_product_name_id AS id,
                             p.global_product_sku AS sku,
                             p.global_product_barcode_main AS barcode_main,
                             p.global_product_name AS name,
                             p.global_product_price AS price,
-                            p.global_product_image AS image,
+                            p.global_product_thumbnail AS image,
                             p.global_product_category_path AS category_path,
                             p.global_product_is_tracking AS is_tracking,
-                            COALESCE(p.is_under_24m, 0) AS is_under_24m,
+                            CASE WHEN u.global_product_sku IS NOT NULL THEN 1 ELSE 0 END AS is_under_24m,
                             p.global_product_unit AS unit,
                             p.global_product_tax AS tax,
                             NULL AS large_unit,
                             NULL AS large_unit_price,
                             NULL AS large_unit_ratio
                         FROM {$table} p
+                        LEFT JOIN {$under24_table} u ON u.global_product_sku = p.global_product_sku
                         WHERE (p.deleted_at IS NULL)
                           AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
                           AND (p.global_product_parent_sku IS NULL OR p.global_product_parent_sku = '')
@@ -1322,11 +1324,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     'tax' => (float) ($row['tax'] ?? 0),
                 ];
 
-                // Thêm thông tin ĐVT lớn nếu có (ưu tiên có giá và > 1)
-                if (!empty($row['large_unit']) && !empty($row['large_unit_price']) && (float)($row['large_unit_ratio'] ?? 0) > 1) {
+                // Thêm thông tin ĐVT lớn nếu có giá từ bảng converter
+                if (!empty($row['large_unit']) && !empty($row['large_unit_price'])) {
                     $base['large_unit'] = (string) $row['large_unit'];
                     $base['large_unit_price'] = (float) $row['large_unit_price'];
-                    $base['large_unit_ratio'] = (float) $row['large_unit_ratio'];
+                    $base['large_unit_ratio'] = (float) ($row['large_unit_ratio'] ?? 1);
                 } else {
                     $base['large_unit'] = null;
                     $base['large_unit_price'] = null;
@@ -1335,6 +1337,22 @@ if (!class_exists('TGS_POS_Global_Products')) {
 
                 return $base;
             }, $rows);
+
+            // Merge tồn kho realtime
+            if (class_exists('TGS_POS_Realtime_Inventory')) {
+                $inventory = TGS_POS_Realtime_Inventory::get_all_inventory($blog_id);
+                foreach ($products as &$product) {
+                    $sku = $product['sku'];
+                    $product['stock_qty'] = isset($inventory[$sku]) ? (float) $inventory[$sku]['qty'] : 0;
+                }
+                unset($product);
+            } else {
+                // Fallback: không có tồn
+                foreach ($products as &$product) {
+                    $product['stock_qty'] = 0;
+                }
+                unset($product);
+            }
 
             // Cache 60s trong PHP memory
             wp_cache_set($cache_key, $products, 'tgs_pos', 60);

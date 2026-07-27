@@ -176,6 +176,9 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!-- Simple Search - học từ trang Đơn hàng (load TRƯỚC pos-barcode.js) -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-product-simple-search.js'); ?>?ver=<?php echo time(); ?>">
+    </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-barcode.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <script
@@ -3691,7 +3694,12 @@ if (
                     <div class="flex items-center justify-between text-sm text-gray-600 pb-1 border-b border-gray-100"
                         x-show="keyword.length > 0">
                         <span>Đang tìm: "<span class="font-semibold" x-text="keyword"></span>"</span>
-                        <span x-text="isResolvingSearch ? 'Đang tìm...' : (searchResults.length + ' kết quả')"></span>
+                        <span x-text="isResolvingSearch ? 'Đang tìm...' : (totalSearchCount > searchResults.length ? searchResults.length + ' trong ' + totalSearchCount + ' kết quả' : searchResults.length + ' kết quả')"></span>
+                    </div>
+                    <!-- Hint: Gõ thêm để thu hẹp -->
+                    <div x-show="totalSearchCount > searchResults.length && !isResolvingSearch"
+                        class="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
+                        💡 Hiển thị <span x-text="searchResults.length"></span> kết quả đầu tiên trong <span x-text="totalSearchCount"></span> kết quả. Gõ thêm để thu hẹp kết quả nhanh hơn.
                     </div>
                     <div x-show="isResolvingSearch"
                         class="flex items-center justify-center gap-3 h-52 bg-white border border-gray-200 rounded-xl text-gray-500">
