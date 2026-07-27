@@ -491,6 +491,59 @@ window.posBarcodeMethods = {
   },
 
   /**
+   * Merge tồn realtime từ DB vào kết quả search đang hiển thị.
+   * Hiển thị kết quả instant trước, rồi patch con số tồn thật vào sau (không block UI).
+   * Chỉ patch nếu keyword chưa đổi (tránh ghi đè kết quả mới).
+   */
+  async mergeRealtimeStockForResults(queryAtRequest) {
+    if (!Array.isArray(this.searchResults) || this.searchResults.length === 0) {
+      return;
+    }
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_get_realtime_inventory");
+      formData.append(
+        "nonce",
+        window.posTailwindConfig?.tgsNonce || window.posTailwindConfig?.nonce || "",
+      );
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const data = await response.json();
+      if (!data?.success || !data.data?.inventory) return;
+
+      // Keyword đã đổi trong lúc chờ → bỏ qua để không ghi đè kết quả mới
+      if (String(this.keyword || "").trim() !== String(queryAtRequest || "").trim()) {
+        return;
+      }
+
+      const inv = data.data.inventory; // { sku: { qty, value, avg_cost } }
+
+      // Đồng bộ vào kho search client-side để lần sau hiển thị đúng ngay
+      if (window.posProductSimpleSearch && Array.isArray(window.posProductSimpleSearch.allProducts)) {
+        for (const p of window.posProductSimpleSearch.allProducts) {
+          if (p.sku in inv) {
+            p.stock_qty = Number(inv[p.sku].qty || 0);
+          }
+        }
+      }
+
+      // Patch con số tồn thật vào danh sách đang hiển thị
+      this.searchResults = this.searchResults.map((item) => {
+        if (item.sku in inv) {
+          const qty = Number(inv[item.sku].qty || 0);
+          return { ...item, stock_qty: qty, stockQty: qty, inStock: qty > 0 };
+        }
+        return item;
+      });
+    } catch (error) {
+      // Silent — polling 30s vẫn sẽ đồng bộ lại
+    }
+  },
+
+  /**
    * Tìm kiếm sản phẩm theo barcode chính, tên, hoặc SKU
    * Ưu tiên tìm từ client-side product DB (localStorage) trước → instant!
    * Fallback AJAX nếu không tìm thấy
@@ -542,6 +595,11 @@ window.posBarcodeMethods = {
       this.showCompactSearchModal = true;
       this.highlightedSearchIndex = 0;
       this.selectedSearchIndex = 0;
+
+      // Merge tồn realtime từ DB cho các SKU đang hiển thị (không block UI)
+      if (typeof this.mergeRealtimeStockForResults === "function") {
+        this.mergeRealtimeStockForResults(currentQuery);
+      }
 
       // Auto-add nếu chỉ có 1 kết quả
       if (this.searchResults.length === 1) {

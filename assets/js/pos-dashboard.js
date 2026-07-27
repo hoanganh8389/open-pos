@@ -64,6 +64,11 @@ window.posDashboardMethods = {
             product.stock_qty = stockMap[productId];
           }
         });
+
+        // Đồng bộ tồn vào kho tìm kiếm client-side (simple search)
+        if (window.posProductSimpleSearch) {
+          window.posProductSimpleSearch.syncStockById(stockMap);
+        }
       }
     } catch (error) {
       // Silent refresh.

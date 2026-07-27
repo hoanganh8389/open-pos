@@ -167,4 +167,19 @@ window.posProductSimpleSearch = {
   isReady() {
     return this.isProductsLoaded && this.allProducts.length > 0;
   },
+
+  /**
+   * Cập nhật tồn kho theo id (dùng bởi stock polling định kỳ 30s — tồn thật từ DB)
+   * @param {Object} stockMap - { productId: stock_qty }
+   */
+  syncStockById(stockMap) {
+    if (!stockMap || !this.allProducts) return;
+
+    for (const p of this.allProducts) {
+      const id = p.id || p.tgs_product_id;
+      if (id != null && id in stockMap) {
+        p.stock_qty = stockMap[id];
+      }
+    }
+  },
 };
