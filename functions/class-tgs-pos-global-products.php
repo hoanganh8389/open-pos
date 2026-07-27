@@ -462,11 +462,14 @@ if (!class_exists('TGS_POS_Global_Products')) {
                                 convert_unit,
                                 unit_price,
                                 convert_to_htsoft,
-                                ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
+                                -- Ưu tiên: ĐVT lớn (ratio>1) nhỏ nhất trước, nếu không có thì ĐVT cơ bản (ratio=1)
+                                ROW_NUMBER() OVER (
+                                    PARTITION BY global_product_sku
+                                    ORDER BY CASE WHEN convert_to_htsoft > 1 THEN 0 ELSE 1 END ASC, convert_to_htsoft ASC
+                                ) AS rn
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
                               AND unit_price IS NOT NULL
-                              AND convert_to_htsoft > 1
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE {$where_sql}
                         ORDER BY
@@ -1273,11 +1276,14 @@ if (!class_exists('TGS_POS_Global_Products')) {
                                 convert_unit,
                                 unit_price,
                                 convert_to_htsoft,
-                                ROW_NUMBER() OVER (PARTITION BY global_product_sku ORDER BY convert_to_htsoft ASC) AS rn
+                                -- Ưu tiên: ĐVT lớn (ratio>1) nhỏ nhất trước, nếu không có thì ĐVT cơ bản (ratio=1)
+                                ROW_NUMBER() OVER (
+                                    PARTITION BY global_product_sku
+                                    ORDER BY CASE WHEN convert_to_htsoft > 1 THEN 0 ELSE 1 END ASC, convert_to_htsoft ASC
+                                ) AS rn
                             FROM {$convert_table}
                             WHERE (is_deleted = 0 OR is_deleted IS NULL)
                               AND unit_price IS NOT NULL
-                              AND convert_to_htsoft > 1
                         ) c ON c.global_product_sku = p.global_product_sku AND c.rn = 1
                         WHERE (p.deleted_at IS NULL)
                           AND p.global_product_sku IS NOT NULL AND TRIM(p.global_product_sku) <> ''
