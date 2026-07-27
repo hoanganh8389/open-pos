@@ -2,53 +2,28 @@
  * POS Product Search - SIMPLE VERSION (học từ trang đơn hàng)
  *
  * Cơ chế:
- * 1. Load TẤT CẢ sản phẩm 1 lần, lưu localStorage (lần sau đọc từ máy → instant)
- * 2. Filter trong JavaScript
- * 3. Background refresh nếu cache cũ (không chặn UI)
+ * 1. Mỗi lần MỞ/RELOAD trang → tải MỚI toàn bộ SP từ server (data luôn tươi).
+ * 2. Giữ trong RAM (in-memory) → search trong phiên là instant, không gọi lại server.
+ * 3. KHÔNG dùng localStorage → tránh cache cũ, nhẹ RAM (máy 4GB), sửa data reload thấy ngay.
  */
 window.posProductSimpleSearch = {
   allProducts: [],
   isProductsLoaded: false,
   isLoadingProducts: false,
   _loadPromise: null,
-  _refreshTimer: null,
-
-  // Cache localStorage — cache theo blog để không lẫn cửa hàng
-  get _cacheKey() {
-    const blogId = window.posTailwindConfig?.blogId || 0;
-    return "tgs_pos_all_products_" + blogId;
-  },
-  get _cacheMetaKey() {
-    return this._cacheKey + "_meta";
-  },
-  _cacheTTL: 600000, // 10 phút
 
   /**
-   * Load tất cả sản phẩm một lần (gọi khi init POS)
+   * Load tất cả sản phẩm (gọi khi init POS). Mỗi lần reload trang là 1 lần tải mới.
    */
   async loadAllProducts(forceRefresh = false) {
-    // Nếu đang load, đợi promise cũ
+    // Đang tải → đợi promise cũ (tránh gọi trùng)
     if (this.isLoadingProducts && this._loadPromise) {
       return this._loadPromise;
     }
 
-    // Đã có sẵn trong memory
+    // Đã tải xong trong phiên này → dùng lại RAM, không gọi server nữa
     if (!forceRefresh && this.isProductsLoaded && this.allProducts.length > 0) {
       return this.allProducts;
-    }
-
-    // Thử đọc từ localStorage trước (instant, không chờ server)
-    if (!forceRefresh) {
-      const cached = this._loadFromStorage();
-      if (cached && cached.length > 0) {
-        this.allProducts = cached;
-        this.isProductsLoaded = true;
-        // Nếu cache cũ → refresh nền, không chặn UI
-        if (this._isCacheStale()) {
-          this._scheduleImmediateRefresh();
-        }
-        return this.allProducts;
-      }
     }
 
     this.isLoadingProducts = true;
@@ -82,10 +57,6 @@ window.posProductSimpleSearch = {
       if (data.success && Array.isArray(data.data?.products)) {
         this.allProducts = data.data.products;
         this.isProductsLoaded = true;
-        this._saveToStorage(this.allProducts);
-
-        // Schedule background refresh mỗi 10 phút
-        this._scheduleBackgroundRefresh();
       } else {
         console.error('[POS Search] Failed to load products:', data);
         if (this.allProducts.length === 0) this.allProducts = [];
@@ -96,94 +67,6 @@ window.posProductSimpleSearch = {
     }
 
     return this.allProducts;
-  },
-
-  /**
-   * Đọc products từ localStorage (kể cả cache cũ vẫn dùng tạm)
-   */
-  _loadFromStorage() {
-    try {
-      const raw = localStorage.getItem(this._cacheKey);
-      if (!raw) return null;
-      const products = JSON.parse(raw);
-      return Array.isArray(products) ? products : null;
-    } catch (e) {
-      return null;
-    }
-  },
-
-  /**
-   * Cache còn hạn không (dưới 10 phút)?
-   */
-  _isCacheStale() {
-    try {
-      const meta = JSON.parse(localStorage.getItem(this._cacheMetaKey) || "{}");
-      return Date.now() - (meta.timestamp || 0) > this._cacheTTL;
-    } catch (e) {
-      return true;
-    }
-  },
-
-  /**
-   * Lưu products vào localStorage — bản GỌN (bỏ image/category_path để không vượt
-   * quota localStorage với 20k SP). Đủ field cho search + hiển thị bảng compact.
-   */
-  _saveToStorage(products) {
-    try {
-      const slim = products.map((p) => ({
-        id: p.id,
-        sku: p.sku,
-        barcode_main: p.barcode_main,
-        name: p.name,
-        price: p.price,
-        is_tracking: p.is_tracking,
-        is_under_24m: p.is_under_24m,
-        unit: p.unit,
-        tax: p.tax,
-        stock_qty: p.stock_qty,
-        large_unit: p.large_unit,
-        large_unit_price: p.large_unit_price,
-        large_unit_ratio: p.large_unit_ratio,
-      }));
-      localStorage.setItem(this._cacheKey, JSON.stringify(slim));
-      localStorage.setItem(
-        this._cacheMetaKey,
-        JSON.stringify({ timestamp: Date.now(), count: slim.length }),
-      );
-    } catch (e) {
-      // Vẫn vượt quota → xoá cache cũ, thôi không cache (search vẫn chạy từ memory)
-      try {
-        localStorage.removeItem(this._cacheKey);
-        localStorage.removeItem(this._cacheMetaKey);
-      } catch (e2) {}
-    }
-  },
-
-  /**
-   * Refresh nền ngay (dùng khi cache cũ) — không chặn UI
-   */
-  _scheduleImmediateRefresh() {
-    setTimeout(() => {
-      this._doLoad().catch(() => {});
-    }, 100);
-  },
-
-  /**
-   * Refresh products in background (silent, không block UI)
-   */
-  _scheduleBackgroundRefresh() {
-    if (this._refreshTimer) {
-      clearTimeout(this._refreshTimer);
-    }
-
-    // Refresh mỗi 10 phút (600000ms)
-    this._refreshTimer = setTimeout(() => {
-      if (document.visibilityState === 'visible') {
-        this.loadAllProducts(true).catch((err) => {
-          console.warn('[POS Search] Background refresh failed:', err);
-        });
-      }
-    }, 600000); // 10 phút
   },
 
   /**
@@ -267,3 +150,11 @@ window.posProductSimpleSearch = {
     }
   },
 };
+
+// Dọn cache localStorage cũ (từ phiên bản trước có cache) để giải phóng dung lượng
+// trên máy các chị. Giờ không dùng localStorage nữa.
+try {
+  const blogId = window.posTailwindConfig?.blogId || 0;
+  localStorage.removeItem("tgs_pos_all_products_" + blogId);
+  localStorage.removeItem("tgs_pos_all_products_" + blogId + "_meta");
+} catch (e) {}
