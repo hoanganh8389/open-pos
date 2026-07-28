@@ -2779,15 +2779,104 @@ if (
 <body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()">
 
     <div id="pos-startup-splash" role="status" aria-live="polite" aria-label="Đang tải hệ thống POS">
-        <div class="pos-startup-splash__panel">
-            <img class="pos-startup-splash__logo" src="<?php echo esc_url($startup_logo); ?>" alt="Logo cửa hàng">
-            <div class="pos-startup-splash__progress-row">
-                <div class="pos-startup-splash__progress-track">
-                    <div id="pos-startup-progress-bar" class="pos-startup-splash__progress-bar"></div>
-                </div>
-                <span id="pos-startup-progress-label" class="pos-startup-splash__percent">0%</span>
+        <!-- Khối tròn trang trí nền -->
+        <div class="pos-splash__decor pos-splash__decor--1"></div>
+        <div class="pos-splash__decor pos-splash__decor--2"></div>
+        <div class="pos-splash__decor pos-splash__decor--3"></div>
+
+        <div class="pos-splash__panel">
+            <!-- Logo + tiêu đề -->
+            <div class="pos-splash__brand">
+                <img class="pos-splash__logo" src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo cửa hàng">
             </div>
-            <p id="pos-startup-progress-text" class="pos-startup-splash__hint">Đang chuẩn bị dữ liệu bán hàng...</p>
+            <h1 class="pos-splash__title">POS Bán Hàng</h1>
+            <p class="pos-splash__subtitle">Đang chuẩn bị mọi thứ cho bạn...</p>
+            <p class="pos-splash__subtitle-sm">Hệ thống sẽ sẵn sàng trong giây lát 💙</p>
+
+            <!-- 4 thẻ trạng thái -->
+            <div class="pos-splash__cards">
+                <div class="pos-splash__card" data-splash-card="products">
+                    <div class="pos-splash__card-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </div>
+                    <div class="pos-splash__card-text">
+                        <span class="pos-splash__card-title">Đang tải sản phẩm</span>
+                        <span class="pos-splash__card-sub" data-splash-count>Đang chuẩn bị...</span>
+                    </div>
+                </div>
+
+                <div class="pos-splash__card" data-splash-card="stock">
+                    <div class="pos-splash__card-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-4V3H8v4H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/></svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </div>
+                    <div class="pos-splash__card-text">
+                        <span class="pos-splash__card-title">Kiểm tra tồn kho</span>
+                        <span class="pos-splash__card-sub">Đồng bộ dữ liệu</span>
+                    </div>
+                </div>
+
+                <div class="pos-splash__card" data-splash-card="price">
+                    <div class="pos-splash__card-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </div>
+                    <div class="pos-splash__card-text">
+                        <span class="pos-splash__card-title">Đang cập nhật giá</span>
+                        <span class="pos-splash__card-sub" data-splash-count-price>Đang chuẩn bị...</span>
+                    </div>
+                </div>
+
+                <div class="pos-splash__card" data-splash-card="optimize">
+                    <div class="pos-splash__card-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                    </div>
+                    <div class="pos-splash__card-text">
+                        <span class="pos-splash__card-title">Đang tối ưu hệ thống</span>
+                        <span class="pos-splash__card-sub" data-splash-optimize>Sắp hoàn tất</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Thanh tiến trình -->
+            <div class="pos-splash__progress-row">
+                <span id="pos-startup-progress-text" class="pos-splash__progress-hint">Đang tải dữ liệu...</span>
+                <span id="pos-startup-progress-label" class="pos-splash__percent">0%</span>
+            </div>
+            <div class="pos-splash__progress-track">
+                <div id="pos-startup-progress-bar" class="pos-splash__progress-bar"></div>
+            </div>
+
+            <!-- Lời cảm ơn -->
+            <div class="pos-splash__thanks">
+                <span class="pos-splash__thanks-emoji">👋</span>
+                <div class="pos-splash__thanks-text">
+                    <strong>Cảm ơn bạn đã kiên nhẫn chờ đợi!</strong>
+                    <span>Chúng tôi đang chuẩn bị trải nghiệm tốt nhất cho bạn.</span>
+                </div>
+            </div>
+
+            <!-- Footer 4 mục -->
+            <div class="pos-splash__footer">
+                <div class="pos-splash__foot-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <div><strong>Bảo mật tuyệt đối</strong><span>Dữ liệu luôn được bảo vệ</span></div>
+                </div>
+                <div class="pos-splash__foot-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+                    <div><strong>Đồng bộ realtime</strong><span>Cập nhật tức thì</span></div>
+                </div>
+                <div class="pos-splash__foot-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <div><strong>Hiệu suất vượt trội</strong><span>Nhanh chóng & ổn định</span></div>
+                </div>
+                <div class="pos-splash__foot-item">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                    <div><strong>Hỗ trợ 24/7</strong><span>Luôn sẵn sàng đồng hành</span></div>
+                </div>
+            </div>
         </div>
     </div>
 
@@ -11378,8 +11467,9 @@ if (
         align-items: center;
         justify-content: center;
         padding: 1.5rem;
-        background: radial-gradient(circle at 20% 20%, #f6fbff 0%, #eef5ff 45%, #eaf2ff 100%);
-        transition: opacity 320ms ease, visibility 320ms ease;
+        overflow: hidden;
+        background: radial-gradient(circle at 50% 40%, #ffffff 0%, #f0f6ff 55%, #e8f1ff 100%);
+        transition: opacity 400ms ease, visibility 400ms ease;
     }
 
     #pos-startup-splash.pos-startup-splash--hidden {
@@ -11387,80 +11477,208 @@ if (
         visibility: hidden;
     }
 
-    .pos-startup-splash__panel {
-        width: min(26rem, 100%);
+    /* Khối tròn trang trí nền, xoay chậm */
+    .pos-splash__decor {
+        position: absolute;
+        border-radius: 50%;
+        border: 1.5px dashed rgba(59, 130, 246, 0.14);
+        pointer-events: none;
+    }
+    .pos-splash__decor--1 { width: 46rem; height: 46rem; animation: pos-splash-spin 60s linear infinite; }
+    .pos-splash__decor--2 { width: 32rem; height: 32rem; border-style: solid; border-color: rgba(59,130,246,0.08); animation: pos-splash-spin 45s linear infinite reverse; }
+    .pos-splash__decor--3 { width: 20rem; height: 20rem; animation: pos-splash-spin 30s linear infinite; }
+    @keyframes pos-splash-spin { to { transform: rotate(360deg); } }
+
+    .pos-splash__panel {
+        position: relative;
+        z-index: 2;
+        width: min(60rem, 100%);
         text-align: center;
-        background: rgba(255, 255, 255, 0.88);
-        border: 1px solid rgba(148, 163, 184, 0.32);
-        border-radius: 1.1rem;
-        padding: 1.35rem 1.2rem 1rem;
-        box-shadow: 0 24px 62px rgba(15, 23, 42, 0.14);
-        backdrop-filter: blur(8px);
+        padding: 1rem;
+        animation: pos-splash-fadein 500ms ease both;
+    }
+    @keyframes pos-splash-fadein {
+        from { opacity: 0; transform: translateY(12px); }
+        to   { opacity: 1; transform: translateY(0); }
     }
 
-    .pos-startup-splash__logo {
-        width: min(11.5rem, 62vw);
-        max-width: 100%;
+    .pos-splash__brand { margin-bottom: 0.5rem; }
+    .pos-splash__logo {
+        width: min(13rem, 60vw);
         height: auto;
         display: block;
-        margin: 0 auto 1rem;
+        margin: 0 auto;
         object-fit: contain;
     }
-
-    .pos-startup-splash__progress-row {
-        display: flex;
-        align-items: center;
-        gap: 0.45rem;
-        margin-bottom: 0.5rem;
+    .pos-splash__title {
+        margin: 0.2rem 0 0.35rem;
+        font-size: clamp(1.5rem, 3vw, 2.1rem);
+        font-weight: 800;
+        color: #1e3a8a;
+        letter-spacing: -0.01em;
+    }
+    .pos-splash__subtitle {
+        margin: 0;
+        font-size: clamp(0.95rem, 1.6vw, 1.15rem);
+        font-weight: 700;
+        color: #2563eb;
+    }
+    .pos-splash__subtitle-sm {
+        margin: 0.15rem 0 1.4rem;
+        font-size: 0.85rem;
+        color: #64748b;
     }
 
-    .pos-startup-splash__progress-track {
+    /* Lưới 4 thẻ trạng thái */
+    .pos-splash__cards {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0.75rem;
+        max-width: 40rem;
+        margin: 0 auto 1.5rem;
+    }
+    .pos-splash__card {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        text-align: left;
+        background: rgba(255, 255, 255, 0.85);
+        border: 1px solid rgba(191, 214, 255, 0.7);
+        border-radius: 0.9rem;
+        padding: 0.7rem 0.9rem;
+        box-shadow: 0 8px 24px rgba(37, 99, 235, 0.06);
+        opacity: 0.55;
+        transition: opacity 350ms ease, box-shadow 350ms ease, transform 350ms ease;
+    }
+    .pos-splash__card.is-active {
+        opacity: 1;
+        box-shadow: 0 12px 30px rgba(37, 99, 235, 0.14);
+    }
+    .pos-splash__card.is-done { opacity: 1; }
+    .pos-splash__card-icon {
         position: relative;
-        flex: 1;
-        height: 0.5rem;
+        flex-shrink: 0;
+        width: 2.6rem;
+        height: 2.6rem;
+        border-radius: 0.7rem;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(135deg, #dbeafe, #eff6ff);
+        color: #2563eb;
+    }
+    .pos-splash__card-icon svg { width: 1.35rem; height: 1.35rem; }
+    .pos-splash__card.is-active .pos-splash__card-icon { animation: pos-splash-pulse 1.3s ease-in-out infinite; }
+    @keyframes pos-splash-pulse {
+        0%,100% { transform: scale(1); }
+        50%     { transform: scale(1.08); }
+    }
+    /* Dấu tick góc, hiện khi xong */
+    .pos-splash__card-check {
+        position: absolute;
+        right: -0.3rem;
+        bottom: -0.3rem;
+        width: 1.15rem;
+        height: 1.15rem;
+        border-radius: 50%;
+        background: #22c55e;
+        color: #fff;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        transform: scale(0);
+        transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        box-shadow: 0 2px 6px rgba(34, 197, 94, 0.4);
+    }
+    .pos-splash__card-check svg { width: 0.7rem; height: 0.7rem; }
+    .pos-splash__card.is-done .pos-splash__card-check { transform: scale(1); }
+    .pos-splash__card-text { display: flex; flex-direction: column; min-width: 0; }
+    .pos-splash__card-title { font-size: 0.86rem; font-weight: 700; color: #1e293b; }
+    .pos-splash__card-sub { font-size: 0.74rem; color: #64748b; }
+
+    /* Thanh tiến trình */
+    .pos-splash__progress-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        max-width: 40rem;
+        margin: 0 auto 0.4rem;
+    }
+    .pos-splash__progress-hint { font-size: 0.82rem; color: #475569; font-weight: 600; }
+    .pos-splash__percent { font-size: 0.85rem; font-weight: 800; color: #1e3a8a; }
+    .pos-splash__progress-track {
+        position: relative;
+        max-width: 40rem;
+        margin: 0 auto 1.5rem;
+        height: 0.6rem;
         border-radius: 999px;
         background: #dbeafe;
         overflow: hidden;
     }
-
-    .pos-startup-splash__progress-bar {
+    .pos-splash__progress-bar {
         width: 0;
         height: 100%;
         border-radius: inherit;
-        background: linear-gradient(90deg, #0ea5e9 0%, #0284c7 100%);
-        transition: width 180ms ease;
+        background: linear-gradient(90deg, #3b82f6 0%, #2563eb 100%);
+        transition: width 250ms ease;
+        position: relative;
     }
+    /* Vệt sáng chạy trên thanh (shimmer) */
+    .pos-splash__progress-bar::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+        transform: translateX(-100%);
+        animation: pos-splash-shimmer 1.4s linear infinite;
+    }
+    @keyframes pos-splash-shimmer { to { transform: translateX(100%); } }
 
-    .pos-startup-splash__amp {
-        font-size: 1rem;
-        font-weight: 700;
-        color: #0369a1;
-        line-height: 1;
+    /* Lời cảm ơn */
+    .pos-splash__thanks {
+        display: flex;
+        align-items: center;
+        gap: 0.7rem;
+        max-width: 34rem;
+        margin: 0 auto 1.5rem;
+        padding: 0.8rem 1.1rem;
+        background: rgba(239, 246, 255, 0.7);
+        border: 1px solid rgba(191, 214, 255, 0.6);
+        border-radius: 0.9rem;
+        text-align: left;
     }
+    .pos-splash__thanks-emoji { font-size: 1.5rem; animation: pos-splash-wave 2s ease-in-out infinite; transform-origin: 70% 70%; }
+    @keyframes pos-splash-wave {
+        0%,60%,100% { transform: rotate(0deg); }
+        10%,30% { transform: rotate(14deg); }
+        20% { transform: rotate(-8deg); }
+        40% { transform: rotate(-4deg); }
+    }
+    .pos-splash__thanks-text { display: flex; flex-direction: column; }
+    .pos-splash__thanks-text strong { font-size: 0.9rem; color: #1e40af; }
+    .pos-splash__thanks-text span { font-size: 0.8rem; color: #64748b; }
 
-    .pos-startup-splash__percent {
-        min-width: 2.5rem;
-        text-align: right;
-        font-size: 0.74rem;
-        font-weight: 700;
-        color: #0f172a;
+    /* Footer 4 mục */
+    .pos-splash__footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 1.75rem;
+        padding-top: 1.1rem;
+        border-top: 1px solid rgba(191, 214, 255, 0.5);
+        max-width: 46rem;
+        margin: 0 auto;
     }
-
-    .pos-startup-splash__hint {
-        margin: 0;
-        font-size: 0.69rem;
-        color: #64748b;
-        letter-spacing: 0.01em;
-    }
+    .pos-splash__foot-item { display: flex; align-items: center; gap: 0.5rem; text-align: left; }
+    .pos-splash__foot-item svg { width: 1.35rem; height: 1.35rem; color: #3b82f6; flex-shrink: 0; }
+    .pos-splash__foot-item strong { display: block; font-size: 0.8rem; color: #1e293b; }
+    .pos-splash__foot-item span { font-size: 0.72rem; color: #94a3b8; }
 
     @media (max-width: 640px) {
-        .pos-startup-splash__panel {
-            width: min(22rem, 100%);
-        }
-
-        .pos-startup-splash__logo {
-            width: min(10rem, 62vw);
-        }
+        .pos-splash__cards { grid-template-columns: 1fr; max-width: 22rem; }
+        .pos-splash__footer { gap: 1rem 1.25rem; }
+        .pos-splash__foot-item { flex-basis: 45%; }
+        .pos-splash__title { font-size: 1.4rem; }
     }
     </style>
 
@@ -11476,122 +11694,137 @@ if (
             return;
         }
 
+        // Các thẻ trạng thái + nơi hiện số lượng SP
+        var cards = {
+            products: splash.querySelector('[data-splash-card="products"]'),
+            price: splash.querySelector('[data-splash-card="price"]'),
+            stock: splash.querySelector('[data-splash-card="stock"]'),
+            optimize: splash.querySelector('[data-splash-card="optimize"]')
+        };
+        var countEl = splash.querySelector('[data-splash-count]');
+        var countPriceEl = splash.querySelector('[data-splash-count-price]');
+        var optimizeEl = splash.querySelector('[data-splash-optimize]');
+
+        function setCard(name, state) {
+            var el = cards[name];
+            if (!el) return;
+            el.classList.remove('is-active', 'is-done');
+            if (state) el.classList.add(state);
+        }
+        function fmt(n) {
+            return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+        }
+
         var progress = 4;
         var isPageLoaded = false;
+        var isProductsReady = false;
         var isFinished = false;
+        var productCount = 0;
         var startedAt = Date.now();
+
+        // Trạng thái ban đầu: thẻ "sản phẩm" đang chạy
+        setCard('products', 'is-active');
 
         function renderState(message) {
             var safeProgress = Math.max(0, Math.min(100, Math.round(progress)));
             bar.style.width = safeProgress + '%';
             percent.textContent = safeProgress + '%';
-            if (message) {
-                hint.textContent = message;
-            }
+            if (message) hint.textContent = message;
         }
 
         function closeSplash() {
-            if (isFinished) {
-                return;
-            }
+            if (isFinished) return;
             isFinished = true;
             clearInterval(progressTimer);
 
-            var minimumVisibleMs = 900;
+            // Tick nốt tất cả thẻ khi hoàn tất
+            setCard('products', 'is-done');
+            setCard('price', 'is-done');
+            setCard('stock', 'is-done');
+            setCard('optimize', 'is-done');
+            if (optimizeEl) optimizeEl.textContent = 'Hoàn tất';
+
+            var minimumVisibleMs = 1100;
             var delay = Math.max(0, minimumVisibleMs - (Date.now() - startedAt));
             setTimeout(function() {
                 splash.classList.add('pos-startup-splash--hidden');
                 body.classList.remove('pos-splash-active');
                 setTimeout(function() {
-                    if (splash.parentNode) {
-                        splash.parentNode.removeChild(splash);
-                    }
-                }, 360);
+                    if (splash.parentNode) splash.parentNode.removeChild(splash);
+                }, 420);
             }, delay);
         }
 
-        // 2 điều kiện để splash đóng: trang load xong VÀ sản phẩm tải xong.
-        var isProductsReady = false;
+        function markLoaded() { isPageLoaded = true; }
 
-        function markLoaded() {
-            isPageLoaded = true;
-        }
-
-        function markProductsReady() {
+        function markProductsReady(count) {
+            if (isProductsReady) return;
             isProductsReady = true;
+            productCount = count || 0;
+
+            var label = productCount > 0 ? fmt(productCount) + ' sản phẩm' : 'Đã tải xong';
+            if (countEl) countEl.textContent = label;
+            if (countPriceEl) countPriceEl.textContent = label;
+
+            // Sản phẩm + giá coi như xong
+            setCard('products', 'is-done');
+            setCard('price', 'is-done');
+            // Tồn kho + tối ưu chuyển sang "đang chạy" nốt
+            setCard('stock', 'is-active');
+            setCard('optimize', 'is-active');
         }
 
-        // Splash chỉ đóng khi cả trang + sản phẩm đều sẵn sàng
-        function isEverythingReady() {
-            return isPageLoaded && isProductsReady;
-        }
+        function isEverythingReady() { return isPageLoaded && isProductsReady; }
 
         var progressTimer = setInterval(function() {
-            if (isFinished) {
-                return;
-            }
+            if (isFinished) return;
 
             if (!isEverythingReady()) {
-                // Bò dần tới 92%, không nhảy 100% khi chưa thật sự xong
-                if (progress < 52) {
-                    progress += 3;
-                } else if (progress < 80) {
-                    progress += 2;
-                } else if (progress < 92) {
-                    progress += 1;
-                }
+                if (progress < 52) progress += 3;
+                else if (progress < 80) progress += 2;
+                else if (progress < 92) progress += 1;
 
-                // Hiển thị đúng bước đang chờ
-                if (!isProductsReady) {
-                    renderState('Đang tải danh sách sản phẩm...');
-                } else {
-                    renderState('Đang hoàn tất khởi tạo giao diện...');
-                }
+                renderState(!isProductsReady
+                    ? 'Đang tải danh sách sản phẩm...'
+                    : 'Đang hoàn tất khởi tạo giao diện...');
                 return;
             }
 
-            // Mọi thứ sẵn sàng → chạy nốt tới 100% rồi đóng
             progress = Math.min(100, progress + (progress < 98 ? 3 : 2));
             renderState('Sẵn sàng phục vụ bán hàng.');
-
-            if (progress >= 100) {
-                closeSplash();
-            }
+            if (progress >= 100) closeSplash();
         }, 90);
 
         // Trang tải xong (HTML/CSS/JS)
         window.addEventListener('load', markLoaded, { once: true });
-        if (document.readyState === 'complete') {
-            markLoaded();
-        }
+        if (document.readyState === 'complete') markLoaded();
 
-        // Sản phẩm tải xong (event từ posProductSimpleSearch)
-        document.addEventListener('pos:products-ready', markProductsReady, { once: true });
+        // Sản phẩm tải xong (event từ posProductSimpleSearch, kèm số lượng)
+        document.addEventListener('pos:products-ready', function(e) {
+            markProductsReady(e && e.detail ? e.detail.count : 0);
+        }, { once: true });
 
-        // Nếu SP đã sẵn sàng trước khi splash chạy (hiếm), hoặc module tìm kiếm
-        // không tồn tại (không thể đợi event) → đánh dấu ready luôn để không kẹt.
+        // Fallback: SP đã sẵn trước khi splash chạy, hoặc module không tồn tại
         setTimeout(function() {
-            if (
-                window.posProductSimpleSearch &&
+            if (isProductsReady) return;
+            if (window.posProductSimpleSearch &&
                 typeof window.posProductSimpleSearch.isReady === 'function' &&
-                window.posProductSimpleSearch.isReady()
-            ) {
-                markProductsReady();
+                window.posProductSimpleSearch.isReady()) {
+                markProductsReady(window.posProductSimpleSearch.getCount ? window.posProductSimpleSearch.getCount() : 0);
             } else if (!window.posProductSimpleSearch) {
-                markProductsReady();
+                markProductsReady(0);
             }
         }, 300);
 
-        // TIMEOUT AN TOÀN 20s: dù SP chưa tải xong (mạng lỗi...) vẫn cho vào,
-        // không để nhân viên chờ vô hạn.
+        // TIMEOUT AN TOÀN 20s: dù SP chưa xong (mạng lỗi...) vẫn cho vào
         setTimeout(function() {
             if (!isFinished) {
                 markLoaded();
-                markProductsReady();
+                markProductsReady(productCount);
             }
         }, 20000);
 
-        renderState('Đang chuẩn bị dữ liệu bán hàng...');
+        renderState('Đang tải dữ liệu...');
     })();
     </script>
 
