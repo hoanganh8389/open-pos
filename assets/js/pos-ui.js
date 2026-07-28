@@ -1083,43 +1083,23 @@ window.posUiMethods = {
       const table = document.getElementById("pos-compact-cart-table");
       if (!table) return;
 
-      // CỐ Ý không có "note" trong danh sách này.
-      //
-      // Bảng dùng table-layout:fixed + width:100%. Nếu MỌI cột đều có bề rộng
-      // cố định mà panel lại rộng hơn tổng đó, trình duyệt chia phần dư theo
-      // tỉ lệ cho tất cả các cột — kéo một cột thì cả bảng co giãn theo và
-      // gần như không thấy dịch chuyển.
-      //
-      // Nên đóng cứng 12 cột và chừa đúng một cột nuốt phần dư. Chọn "Ghi chú"
-      // (cột cuối, ít phải đọc chính xác nhất) thay vì "Tên hàng", để tên hàng
-      // giữ bề rộng vừa phải và ổn định khi mới vào trang.
       const defaultWidths = {
-        // 44px không đủ: trừ padding 20px chỉ còn 24px, lại bị tay kéo giãn
-        // 10px đè lên mép phải nên tiêu đề "STT" bị cắt thành "S...".
-        stt: 58,
-        // Mã hàng phải hiện ĐỦ: mã dài như 2009810xxxxx hay Q00120144Z bị cắt
-        // là đối chiếu nhầm hàng.
-        sku: 132,
-        // Vừa phải, ổn định: tên dài vẫn cắt đuôi nhưng có tooltip và có thể
-        // kéo rộng khi cần.
-        name: 300,
-        qty: 92,
-        unit: 104,
-        // Đơn giá tới hàng triệu (1.250.000) cần ~100px chỉ riêng chữ số.
-        price: 118,
-        stock: 64,
-        // 4 cột tiền/chiết khấu: bề rộng cũ vừa đủ cho tiêu đề ("Thuế(%)" còn
-        // bị cắt thành "Thuế(...") nhưng không đủ cho số hàng triệu.
-        tax: 66,
-        discount_percent: 74,
-        discount_value: 118,
-        total: 134,
-        expiry: 80,
+        stt: 48,
+        sku: 108,
+        name: 248,
+        qty: 86,
+        unit: 84,
+        price: 110,
+        stock: 76,
+        tax: 58,
+        discount_percent: 66,
+        discount_value: 94,
+        total: 118,
+        expiry: 74,
+        note: 88,
       };
 
-      Object.entries(defaultWidths).forEach(([columnKey, width]) => {
-        this.setCompactColumnWidth(columnKey, width);
-      });
+      this.fitCompactColumnsToViewport(defaultWidths);
 
       const headers = table.querySelectorAll("th[data-column-key]");
       headers.forEach((header) => {
@@ -1167,6 +1147,13 @@ window.posUiMethods = {
         });
       });
 
+      if (!this._compactColumnsResizeBound) {
+        this._compactColumnsResizeBound = true;
+        window.addEventListener("resize", () => {
+          this.fitCompactColumnsToViewport(defaultWidths);
+        });
+      }
+
       // Bảng gợi ý tìm kiếm dùng cơ chế bề rộng khác nên có hàm riêng.
       // Gọi kèm ở đây làm lớp dự phòng phòng khi x-init trên khối dropdown
       // không chạy.
@@ -1179,13 +1166,13 @@ window.posUiMethods = {
   setCompactColumnWidth(columnKey = "", width = 0) {
     if (!columnKey || !width) return;
 
-    const safeWidth = Math.max(40, Math.round(width));
+    const safeWidth = Math.max(28, Math.round(width));
     const header = document.querySelector(
       `#pos-compact-cart-table th[data-column-key="${columnKey}"]`,
     );
     if (header) {
       header.style.width = `${safeWidth}px`;
-      header.style.minWidth = `${safeWidth}px`;
+      header.style.maxWidth = `${safeWidth}px`;
     }
 
     // Hàng tổng hợp có ô gộp nên không đặt bề rộng lên <td> được nữa —
@@ -1196,6 +1183,88 @@ window.posUiMethods = {
     if (footerCol) {
       footerCol.style.width = `${safeWidth}px`;
     }
+  },
+
+  fitCompactColumnsToViewport(baseWidths = {}) {
+    const wrap = document.querySelector(".pos-compact-table-wrap");
+    if (!wrap || !baseWidths || Object.keys(baseWidths).length === 0) {
+      return;
+    }
+
+    const availableWidth = Math.max(320, Math.floor(wrap.clientWidth - 4));
+    const keys = Object.keys(baseWidths);
+    const totalBaseWidth = keys.reduce(
+      (sum, key) => sum + Math.max(0, Number(baseWidths[key] || 0)),
+      0,
+    );
+
+    if (!(totalBaseWidth > 0)) {
+      return;
+    }
+
+    const minWidths = {
+      stt: 28,
+      sku: 64,
+      name: 150,
+      qty: 60,
+      unit: 56,
+      price: 78,
+      stock: 54,
+      tax: 44,
+      discount_percent: 48,
+      discount_value: 66,
+      total: 84,
+      expiry: 54,
+      note: 54,
+    };
+
+    const scale = Math.min(1, availableWidth / totalBaseWidth);
+    const widths = {};
+
+    keys.forEach((key) => {
+      const scaled = Math.round(Number(baseWidths[key] || 0) * scale);
+      widths[key] = Math.max(minWidths[key] || 28, scaled);
+    });
+
+    let currentTotal = keys.reduce((sum, key) => sum + widths[key], 0);
+    if (currentTotal > availableWidth) {
+      const shrinkPriority = [
+        "note",
+        "expiry",
+        "discount_value",
+        "discount_percent",
+        "tax",
+        "stock",
+        "unit",
+        "qty",
+        "sku",
+        "price",
+        "total",
+        "name",
+        "stt",
+      ];
+
+      for (const key of shrinkPriority) {
+        if (currentTotal <= availableWidth) {
+          break;
+        }
+
+        const floor = minWidths[key] || 28;
+        const spare = widths[key] - floor;
+        if (spare <= 0) {
+          continue;
+        }
+
+        const need = currentTotal - availableWidth;
+        const reduceBy = Math.min(spare, need);
+        widths[key] -= reduceBy;
+        currentTotal -= reduceBy;
+      }
+    }
+
+    keys.forEach((key) => {
+      this.setCompactColumnWidth(key, widths[key]);
+    });
   },
 
   autoFitCompactColumn(columnKey = "") {

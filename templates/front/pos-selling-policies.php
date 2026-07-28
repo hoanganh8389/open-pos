@@ -60,13 +60,6 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         Không có chính sách phù hợp.
     </div>
 
-    <div id="pos-policy-debug" class="hidden pos-page-card mb-4 border border-amber-200 bg-amber-50/60">
-        <div class="flex items-center justify-between gap-3 mb-2">
-            <div class="text-sm font-semibold text-amber-900">Policy Debug</div>
-            <button id="pos-policy-debug-toggle" type="button" class="pos-btn pos-btn-sm pos-btn-secondary text-slate-700">Hide</button>
-        </div>
-        <pre id="pos-policy-debug-content" class="text-xs text-slate-700 whitespace-pre-wrap break-words overflow-auto max-h-80"></pre>
-    </div>
     <div class="space-y-5" id="pos-policy-groups">
         <section>
             <h2 class="pos-section-title text-base mb-3">Chưa áp dụng trực tiếp với cửa hàng</h2>
@@ -105,7 +98,6 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
 </div>
 
 <div id="pos-policy-orders-panel" class="fixed top-0 right-0 h-full w-full max-w-md bg-white shadow-2xl z-50 hidden flex-col" style="transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1)">
-    <!-- Panel header -->
     <div class="flex items-center justify-between px-5 py-4 border-b border-slate-200 shrink-0">
         <div class="min-w-0">
             <div id="pos-policy-orders-code" class="text-xs font-semibold text-indigo-600 mb-0.5 truncate"></div>
@@ -113,7 +105,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         </div>
         <button id="pos-policy-orders-close" class="ml-3 shrink-0 w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-100 text-slate-500 text-lg leading-none">&times;</button>
     </div>
-    <!-- Date range filter -->
+
     <div class="px-5 py-3 border-b border-slate-100 flex flex-wrap items-end gap-3 shrink-0">
         <div class="flex items-center gap-2 text-xs text-slate-600">
             <label class="shrink-0">Từ:</label>
@@ -123,11 +115,9 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         </div>
         <button id="pos-policy-orders-filter-btn" class="pos-btn pos-btn-sm pos-btn-primary">Lọc</button>
     </div>
-    <!-- Summary KPIs -->
+
     <div id="pos-policy-orders-summary" class="px-5 py-3 grid grid-cols-3 gap-2 border-b border-slate-100 shrink-0 bg-slate-50"></div>
-    <!-- Loading indicator -->
     <div id="pos-policy-orders-loading" class="hidden px-5 py-4 text-sm text-slate-500 text-center">Đang tải dữ liệu...</div>
-    <!-- Orders list -->
     <div id="pos-policy-orders-list" class="flex-1 overflow-y-auto"></div>
 </div>
 
@@ -212,7 +202,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         return '' +
             '<article class="pos-page-card flex flex-col">' +
                 code +
-                '<h3 class="text-sm font-semibold text-slate-900 mb-1">' + esc(item.title || ('Chinh sach #' + item.id)) + '</h3>' +
+                '<h3 class="text-sm font-semibold text-slate-900 mb-1">' + esc(item.title || ('Chính sách #' + item.id)) + '</h3>' +
                 '<div class="grid grid-cols-2 gap-2 text-xs text-slate-600">' +
                     '<div><span class="text-slate-400">Từ ngày:</span> <strong>' + esc(formatTs(item.start_date)) + '</strong></div>' +
                     '<div><span class="text-slate-400">Đến ngày:</span> <strong>' + esc(formatTs(item.end_date)) + '</strong></div>' +
@@ -287,39 +277,11 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         renderFilteredGroups();
     }
 
-    function setDebug(label, data, reset) {
-        var panel = document.getElementById('pos-policy-debug');
-        var content = document.getElementById('pos-policy-debug-content');
-        if (!panel || !content) return;
-
-        var text = label;
-        if (typeof data !== 'undefined') {
-            try {
-                text += '\n' + JSON.stringify(data, null, 2);
-            } catch (err) {
-                text += '\n' + String(data);
-            }
-        }
-
-        if (reset) {
-            content.textContent = text;
-        } else {
-            content.textContent = content.textContent
-                ? (content.textContent + '\n\n-----\n' + text)
-                : text;
-        }
-        panel.classList.remove('hidden');
-    }
-
     function loadPolicies() {
         var loadingEl = document.getElementById('pos-policy-loading');
         var emptyEl = document.getElementById('pos-policy-empty');
         loadingEl.classList.remove('hidden');
         emptyEl.classList.add('hidden');
-        setDebug('Loading policies...', {
-            action: 'tgs_pos_get_selling_policies',
-            ajaxUrl: ajaxUrl
-        }, true);
 
         var body = new FormData();
         body.append('action', 'tgs_pos_get_selling_policies');
@@ -332,31 +294,13 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         }).then(function (res) {
             return res.json();
         }).then(function (payload) {
-            setDebug('AJAX payload', payload);
             if (!payload || !payload.success) {
                 throw new Error((payload && payload.data && payload.data.message) ? payload.data.message : 'Không tải được dữ liệu');
             }
             var data = payload.data || {};
             var groups = data.groups || {not_direct: [], global: [], product_specific: []};
-            setDebug('Parsed groups', {
-                summary: data.summary || {},
-                debug: data.debug || {},
-                counts: {
-                    not_direct: (groups.not_direct || []).length,
-                    global: (groups.global || []).length,
-                    product_specific: (groups.product_specific || []).length
-                },
-                sample: {
-                    not_direct: (groups.not_direct || []).slice(0, 1),
-                    global: (groups.global || []).slice(0, 1),
-                    product_specific: (groups.product_specific || []).slice(0, 1)
-                }
-            });
             setGroups(groups);
         }).catch(function (err) {
-            setDebug('AJAX error', {
-                message: err && err.message ? err.message : 'Unknown error'
-            });
             emptyEl.textContent = err && err.message ? err.message : 'Có lỗi khi tải danh sách chính sách.';
             emptyEl.classList.remove('hidden');
             renderGroup('pos-policy-group-not-direct', []);
@@ -383,19 +327,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
             renderFilteredGroups();
         }
     });
-    document.getElementById('pos-policy-debug-toggle').addEventListener('click', function () {
-        var content = document.getElementById('pos-policy-debug-content');
-        if (!content) return;
-        if (content.classList.contains('hidden')) {
-            content.classList.remove('hidden');
-            this.textContent = 'Hide';
-        } else {
-            content.classList.add('hidden');
-            this.textContent = 'Show';
-        }
-    });
 
-    // ---- Policy Orders Modal ----
     var currentPolicyOrdersId = 0;
 
     function formatMoney(v) {
@@ -453,7 +385,6 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
     function closePolicyOrdersModal() {
         var ordersPanel = document.getElementById('pos-policy-orders-panel');
         ordersPanel.style.transform = 'translateX(100%)';
-        // Also close quick view if open
         closeOrderQV();
         setTimeout(function () {
             ordersPanel.classList.add('hidden');
@@ -564,21 +495,18 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         if (btn) openPolicyOrdersModal(btn);
     });
 
-    // ---- Order Quick View ----
     var activeOrderRow = null;
     var qvOrderCache = {};
 
     function intval(v) { return parseInt(v || 0, 10); }
 
     function openOrderQV(row, ledgerId) {
-        // Deactivate previous row
         if (activeOrderRow && activeOrderRow !== row) {
             activeOrderRow.classList.remove('bg-indigo-50', 'border-l-2', 'border-indigo-500');
             var prevDot = activeOrderRow.querySelector('.pos-policy-order-indicator');
             if (prevDot) prevDot.classList.replace('bg-indigo-500', 'bg-transparent');
         }
 
-        // Activate current row
         activeOrderRow = row;
         row.classList.add('bg-indigo-50', 'border-l-2', 'border-indigo-500');
         var dot = row.querySelector('.pos-policy-order-indicator');
@@ -587,7 +515,6 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
             dot.classList.add('bg-indigo-500');
         }
 
-        // Slide in QV panel to the left of orders panel
         var qvPanel = document.getElementById('pos-policy-qv-panel');
         qvPanel.classList.remove('hidden');
         requestAnimationFrame(function () {
@@ -606,7 +533,10 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         if (activeOrderRow) {
             activeOrderRow.classList.remove('bg-indigo-50', 'border-l-2', 'border-indigo-500');
             var dot = activeOrderRow.querySelector('.pos-policy-order-indicator');
-            if (dot) { dot.classList.remove('bg-indigo-500'); dot.classList.add('bg-transparent'); }
+            if (dot) {
+                dot.classList.remove('bg-indigo-500');
+                dot.classList.add('bg-transparent');
+            }
             activeOrderRow = null;
         }
     }
@@ -753,7 +683,6 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         if (!row) return;
         var ledgerId = intval(row.getAttribute('data-ledger-id'));
         if (!ledgerId) return;
-        // Toggle: click same row again closes QV
         if (activeOrderRow === row) {
             closeOrderQV();
             return;

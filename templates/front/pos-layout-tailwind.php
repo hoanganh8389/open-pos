@@ -1172,15 +1172,11 @@ if (
         font-weight: 600;
     }
 
-    /* Ghi chú là cột CO GIÃN — không đặt width để nó nuốt phần dư của bảng
-       (xem initCompactExcelColumns), chỉ chặn sàn bằng min-width.
-       Bảng cần đúng MỘT cột như vậy: nếu cả 13 cột đều cố định mà panel rộng
-       hơn tổng đó, trình duyệt chia phần dư theo tỉ lệ cho tất cả và thao tác
-       kéo giãn cột trở nên vô nghĩa. Chọn Ghi chú vì đây là cột ít phải đọc
-       chính xác nhất, lại nằm cuối nên rộng ra cũng không cản việc đối chiếu. */
+    /* Ghi chú vẫn là cột cuối và có thể bị cắt chữ, nhưng không được phép
+       khóa min-width vì chính nó là cột biến mất đầu tiên khi panel hẹp. */
     .pos-compact-table th[data-column-key="note"],
     .pos-compact-table td[data-cell-key="note"] {
-        min-width: 140px;
+        text-align: left;
     }
 
     .pos-compact-table td[data-cell-key="name"] {
@@ -1237,7 +1233,8 @@ if (
     }
 
     .pos-compact-table--footer {
-        min-width: 1480px;
+        width: 100%;
+        min-width: 0;
     }
 
     .pos-compact-table--footer td {
