@@ -77,42 +77,89 @@ window.posProductSimpleSearch = {
   },
 
   /**
-   * Tìm kiếm sản phẩm - ĐƠN GIẢN, NHANH!
+   * Tìm kiếm sản phẩm — hỗ trợ nhiều từ khóa rời (vd "bim 1" ra "bimbosan 1 400g").
+   *
+   * Quy tắc:
+   * - Tách query thành nhiều token, MỖI token đều phải khớp (AND) ở tên/SKU/barcode.
+   * - Chấm điểm để "khớp gần nhất" lên đầu: khớp cả cụm > khớp đầu chuỗi > khớp từng từ.
+   * - Ưu tiên còn tồn (cộng điểm) — kết hợp với sort theo tồn ở lớp ngoài.
+   *
    * @param {string} query - Từ khóa tìm kiếm
-   * @param {number} limit - Số kết quả tối đa (mặc định 10)
-   * @returns {Array} Danh sách sản phẩm tìm được
+   * @param {number} limit - Số kết quả tối đa
+   * @returns {{results: Array, total: number}}
    */
   search(query, limit = 50) {
     const q = this.normalizeText(query);
-
     if (q.length < 2) {
       return { results: [], total: 0 };
     }
 
-    // Filter + tính điểm (không mutate object gốc trong cache)
+    // Tách thành các token rời. Ngoài khoảng trắng, còn tách chỗ CHỮ dính SỐ
+    // ("bim1" → "bim" + "1") để gõ liền không dấu cách vẫn ra.
+    const tokens = q
+      .replace(/([a-zà-ỹ])(\d)/gi, "$1 $2") // chữ + số  → chèn dấu cách
+      .replace(/(\d)([a-zà-ỹ])/gi, "$1 $2") // số + chữ  → chèn dấu cách
+      .split(/\s+/)
+      .filter(Boolean);
+
     const scored = [];
     for (const product of this.allProducts) {
       const name = this.normalizeText(product.name);
       const sku = this.normalizeText(product.sku);
       const barcode = this.normalizeText(product.barcode_main);
 
+      // ĐIỀU KIỆN LỌC: mọi token đều phải khớp (AND).
+      // - Token ngắn (1-2 ký tự) như "1", "2": chỉ match trong TÊN (tránh dính SKU
+      //   chứa số → "bim 1" không lôi nhầm Bimbosan 2 vì SKU có số 1).
+      // - Token dài (>=3): match cả tên/SKU/barcode.
+      let allMatch = true;
+      for (const t of tokens) {
+        const hit =
+          t.length >= 3
+            ? (name.includes(t) || sku.includes(t) || barcode.includes(t))
+            : name.includes(t);
+        if (!hit) {
+          allMatch = false;
+          break;
+        }
+      }
+      if (!allMatch) continue;
+
+      // CHẤM ĐIỂM — khớp gần nhất lên đầu
       let score = 0;
+
       if (sku === q || barcode === q) {
-        score = 100; // exact
+        score = 1000; // trùng chính xác mã
       } else if (sku.startsWith(q) || barcode.startsWith(q)) {
-        score = 90; // prefix mã
+        score = 900; // mã bắt đầu bằng query
+      } else if (name === q) {
+        score = 850; // trùng chính xác tên
       } else if (name.startsWith(q)) {
-        score = 80; // prefix tên
-      } else if (name.includes(q) || sku.includes(q) || barcode.includes(q)) {
-        score = 50; // contains
+        score = 800; // tên bắt đầu bằng cả cụm query
+      } else if (name.includes(q)) {
+        score = 700; // tên chứa cả cụm query liền mạch
+      } else {
+        // Khớp rời từng token: điểm cao nếu token khớp ở ĐẦU một từ trong tên
+        // (vd "bim" khớp đầu "bimbosan" tốt hơn khớp giữa chuỗi)
+        const nameWords = name.split(/\s+/);
+        let wordStartHits = 0;
+        for (const t of tokens) {
+          if (nameWords.some((w) => w.startsWith(t))) {
+            wordStartHits += 1;
+          }
+        }
+        // Càng nhiều token khớp đầu-từ càng cao; base 400 cho khớp rời
+        score = 400 + wordStartHits * 30;
       }
 
-      if (score > 0) {
-        scored.push({ product, score });
-      }
+      // Lưu ý: KHÔNG cộng điểm theo tồn ở đây — việc ưu tiên hàng còn tồn
+      // do lớp ngoài sortSearchResultsForSale() xử lý (gom nhóm theo tồn,
+      // giữ nguyên thứ tự khớp trong mỗi nhóm).
+
+      scored.push({ product, score });
     }
 
-    // Sort theo điểm (exact/prefix trước)
+    // Sort giảm dần theo điểm
     scored.sort((a, b) => b.score - a.score);
 
     return {
