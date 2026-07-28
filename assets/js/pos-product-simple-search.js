@@ -66,6 +66,15 @@ window.posProductSimpleSearch = {
       if (this.allProducts.length === 0) this.allProducts = [];
     }
 
+    // Báo cho màn hình chờ (splash) biết SP đã tải xong để đóng splash.
+    try {
+      document.dispatchEvent(
+        new CustomEvent('pos:products-ready', {
+          detail: { count: this.allProducts.length },
+        }),
+      );
+    } catch (e) {}
+
     return this.allProducts;
   },
 

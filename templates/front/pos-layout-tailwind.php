@@ -11510,12 +11510,20 @@ if (
             }, delay);
         }
 
+        // 2 điều kiện để splash đóng: trang load xong VÀ sản phẩm tải xong.
+        var isProductsReady = false;
+
         function markLoaded() {
             isPageLoaded = true;
-            if (progress < 94) {
-                progress = 94;
-            }
-            renderState('Đang hoàn tất khởi tạo giao diện...');
+        }
+
+        function markProductsReady() {
+            isProductsReady = true;
+        }
+
+        // Splash chỉ đóng khi cả trang + sản phẩm đều sẵn sàng
+        function isEverythingReady() {
+            return isPageLoaded && isProductsReady;
         }
 
         var progressTimer = setInterval(function() {
@@ -11523,7 +11531,8 @@ if (
                 return;
             }
 
-            if (!isPageLoaded) {
+            if (!isEverythingReady()) {
+                // Bò dần tới 92%, không nhảy 100% khi chưa thật sự xong
                 if (progress < 52) {
                     progress += 3;
                 } else if (progress < 80) {
@@ -11531,11 +11540,18 @@ if (
                 } else if (progress < 92) {
                     progress += 1;
                 }
-                renderState('Đang tải dữ liệu sản phẩm và cấu hình...');
+
+                // Hiển thị đúng bước đang chờ
+                if (!isProductsReady) {
+                    renderState('Đang tải danh sách sản phẩm...');
+                } else {
+                    renderState('Đang hoàn tất khởi tạo giao diện...');
+                }
                 return;
             }
 
-            progress = Math.min(100, progress + (progress < 98 ? 2 : 1));
+            // Mọi thứ sẵn sàng → chạy nốt tới 100% rồi đóng
+            progress = Math.min(100, progress + (progress < 98 ? 3 : 2));
             renderState('Sẵn sàng phục vụ bán hàng.');
 
             if (progress >= 100) {
@@ -11543,19 +11559,37 @@ if (
             }
         }, 90);
 
-        window.addEventListener('load', markLoaded, {
-            once: true
-        });
-
+        // Trang tải xong (HTML/CSS/JS)
+        window.addEventListener('load', markLoaded, { once: true });
         if (document.readyState === 'complete') {
             markLoaded();
         }
 
+        // Sản phẩm tải xong (event từ posProductSimpleSearch)
+        document.addEventListener('pos:products-ready', markProductsReady, { once: true });
+
+        // Nếu SP đã sẵn sàng trước khi splash chạy (hiếm), hoặc module tìm kiếm
+        // không tồn tại (không thể đợi event) → đánh dấu ready luôn để không kẹt.
         setTimeout(function() {
-            if (!isPageLoaded) {
-                markLoaded();
+            if (
+                window.posProductSimpleSearch &&
+                typeof window.posProductSimpleSearch.isReady === 'function' &&
+                window.posProductSimpleSearch.isReady()
+            ) {
+                markProductsReady();
+            } else if (!window.posProductSimpleSearch) {
+                markProductsReady();
             }
-        }, 6500);
+        }, 300);
+
+        // TIMEOUT AN TOÀN 20s: dù SP chưa tải xong (mạng lỗi...) vẫn cho vào,
+        // không để nhân viên chờ vô hạn.
+        setTimeout(function() {
+            if (!isFinished) {
+                markLoaded();
+                markProductsReady();
+            }
+        }, 20000);
 
         renderState('Đang chuẩn bị dữ liệu bán hàng...');
     })();
