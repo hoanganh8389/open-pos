@@ -270,13 +270,12 @@ window.posBarcodeMethods = {
     if (!barcode) return;
     this.isProcessingScannedBarcode = true;
     this.keyword = barcode;
-    this.isSearching = true;
-    this.isResolvingSearch = true;
     const barcodeInput = document.getElementById("barcode-search-input");
     if (barcodeInput) {
       barcodeInput.value = barcode;
     }
-    await this.processBarcodeInput(barcode);
+    // Quét camera: tìm LOCAL + tự thêm vào giỏ (không gọi server)
+    this.addFirstLocalMatchToCart(barcode);
     this.isProcessingScannedBarcode = false;
   },
 
@@ -298,8 +297,12 @@ window.posBarcodeMethods = {
 
     if (e.key === "Enter") {
       e.preventDefault();
-      if (this.keyword.trim()) {
-        this.processBarcodeInput(this.keyword.trim());
+      // Máy quét kết thúc bằng Enter nhưng modal search chưa kịp mở:
+      // tìm LOCAL theo mã vừa quét rồi tự thêm sản phẩm khớp vào giỏ.
+      const scanned = String(e?.target?.value || this.keyword || "").trim();
+      if (scanned) {
+        this.keyword = scanned;
+        this.addFirstLocalMatchToCart(scanned);
       }
       this.barcodeBuffer = "";
       this.isBarcodeScan = false;
@@ -313,6 +316,41 @@ window.posBarcodeMethods = {
   },
 
   /**
+   * Máy quét: tìm local theo mã, tự thêm vào giỏ nếu khớp đúng 1 sản phẩm.
+   * Không gọi server. Nếu ra nhiều kết quả thì mở danh sách để nhân viên chọn.
+   */
+  addFirstLocalMatchToCart(query) {
+    if (!window.posProductSimpleSearch) return;
+    const res = window.posProductSimpleSearch.search(query, 50);
+    const results = (res && res.results) || [];
+
+    if (results.length === 0) {
+      this.showToast("warning", "Không tìm thấy sản phẩm: " + query);
+      this.searchResults = [];
+      this.showCompactSearchModal = false;
+      return;
+    }
+
+    // Ưu tiên khớp CHÍNH XÁC theo barcode/SKU (quét thì phải đúng mã)
+    const q = String(query || "").trim().toLowerCase();
+    const exact = results.find((p) => {
+      const sku = String(p.sku || "").toLowerCase();
+      const bc = String(p.barcode_main || p.barcodeMain || "").toLowerCase();
+      return sku === q || bc === q;
+    });
+
+    const chosen = exact || (results.length === 1 ? results[0] : null);
+    if (chosen && typeof this.selectProductFromSearch === "function") {
+      // Quét trúng 1 mã → vào giỏ luôn
+      this.selectProductFromSearch(chosen, { source: "search" });
+      return;
+    }
+
+    // Nhiều kết quả, không có mã trùng chính xác → mở danh sách để chọn
+    this.searchProducts();
+  },
+
+  /**
    * Handle search input changes
    */
   handleSearchInput(e) {
@@ -323,11 +361,7 @@ window.posBarcodeMethods = {
     const nextValue = String(e?.target?.value || "");
     const trimmedNextValue = nextValue.trim();
 
-    if (trimmedNextValue.length > 0) {
-      this.isSearching = true;
-      this.isResolvingSearch = true;
-      this.showCompactSearchModal = true;
-    } else {
+    if (trimmedNextValue.length === 0) {
       this.isSearching = false;
       this.isResolvingSearch = false;
       this._pendingSearchOperations = 0;
@@ -336,54 +370,15 @@ window.posBarcodeMethods = {
       this.clearCompactSearchSelection();
     }
 
-    if (e.inputType === "insertText" && e.data) {
-      this.barcodeBuffer += e.data;
-    } else if (e.inputType === "insertFromPaste") {
-      // Paste text: Force manual mode
-      this.barcodeBuffer = "";
-      this.isBarcodeScan = false;
-    } else {
-      this.barcodeBuffer = "";
-      this.isBarcodeScan = false;
-    }
-
+    // Máy quét barcode gửi cả chuỗi rất nhanh rồi kết thúc bằng Enter.
+    // Ta KHÔNG gọi server nữa — mọi input (gõ tay hay quét) đều tìm LOCAL
+    // trong mảng 20k SP (đã có sẵn tên/SKU/barcode). Nhanh, không truy vấn DB.
     clearTimeout(this.searchTimeout);
-    const delay = this.isBarcodeScan ? 80 : 0; // 0ms cho manual typing - INSTANT!
+    const delay = this.isBarcodeScan ? 60 : 0;
     this.searchTimeout = setTimeout(() => {
       this.keyword = e.target.value;
       const trimmedKeyword = this.keyword.trim();
 
-      // Chuỗi CHẮC CHẮN là gõ tay (máy quét barcode không tạo được):
-      // có dấu cách, có chữ tiếng Việt có dấu, hoặc có chữ thường.
-      // → không bao giờ đi barcode lookup lên server cho các chuỗi này.
-      const looksHumanTyped = /[\s]/.test(trimmedKeyword) ||
-        /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i.test(trimmedKeyword) ||
-        /[a-z]/.test(trimmedKeyword); // barcode/SKU thường là SỐ hoặc CHỮ HOA
-
-      const isManual = !this.isBarcodeScan || looksHumanTyped;
-
-      // Nhập thủ công: tìm kiếm local ngay (KHÔNG gọi barcode lookup lên server)
-      if (isManual) {
-        if (trimmedKeyword.length >= 2) {
-          this.showCompactSearchModal = true;
-          this.searchProducts();
-        } else {
-          this.searchResults = [];
-          this.isSearching = false;
-          this.isResolvingSearch = false;
-          this.showCompactSearchModal = false;
-          this.clearCompactSearchSelection();
-        }
-        return;
-      }
-
-      // Scanner tự động (HID): dùng barcode lookup nếu đủ dài
-      if (trimmedKeyword.length >= 4) {
-        this.processBarcodeInput(trimmedKeyword);
-        this.barcodeBuffer = "";
-        this.isBarcodeScan = false;
-        return;
-      }
       if (trimmedKeyword.length >= 2) {
         this.showCompactSearchModal = true;
         this.searchProducts();
@@ -964,9 +959,8 @@ window.posBarcodeMethods = {
         if (code.length >= 4) {
           e.preventDefault();
           this.keyword = code;
-          this.isSearching = true;
-          this.isResolvingSearch = true;
-          this.processBarcodeInput(code);
+          // Tìm LOCAL + tự thêm vào giỏ (không gọi server)
+          this.addFirstLocalMatchToCart(code);
         }
         return;
       }
@@ -983,9 +977,8 @@ window.posBarcodeMethods = {
         globalBuffer = '';
         if (code.length >= 4) {
           this.keyword = code;
-          this.isSearching = true;
-          this.isResolvingSearch = true;
-          this.processBarcodeInput(code);
+          // Tìm LOCAL + tự thêm vào giỏ (không gọi server)
+          this.addFirstLocalMatchToCart(code);
         }
       }, 150);
     }, true); // capture phase to intercept before other handlers
