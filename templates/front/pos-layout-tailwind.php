@@ -2336,25 +2336,27 @@ if (
         cursor: pointer;
     }
 
-    .pos-search-modal-row.is-active td,
-    .pos-search-modal-row:hover td {
-        background: #d9e8fb;
+    /* Hover: thắng zebra stripe (nth-of-type even) trên mọi dòng */
+    .pos-compact-table--search tbody tr.pos-search-modal-row.is-active td,
+    .pos-compact-table--search tbody tr.pos-search-modal-row:hover td {
+        background: #d9e8fb !important;
     }
 
-    /* Dòng đang chọn bằng phím mũi tên ↑↓ — nổi bật để dễ theo dõi khi lướt nhanh */
-    .pos-search-modal-row.is-highlighted td {
-        background: #bfdbfe;
+    /* Dòng đang chọn bằng phím mũi tên ↑↓ — nổi bật để dễ theo dõi khi lướt nhanh.
+       Dùng .pos-compact-table--search để thắng zebra stripe (nth-of-type even). */
+    .pos-compact-table--search tbody tr.pos-search-modal-row.is-highlighted td {
+        background: #bfdbfe !important;
         box-shadow: inset 3px 0 0 0 #2563eb;
     }
-    .pos-search-modal-row.is-highlighted td:first-child {
+    .pos-compact-table--search tbody tr.pos-search-modal-row.is-highlighted td:first-child {
         font-weight: 700;
     }
     /* Dòng đã tick chọn (chọn nhiều) — giữ ưu tiên hiển thị */
-    .pos-search-modal-row.is-selected td {
-        background: #dbeafe;
+    .pos-compact-table--search tbody tr.pos-search-modal-row.is-selected td {
+        background: #dbeafe !important;
     }
-    .pos-search-modal-row.is-selected.is-highlighted td {
-        background: #bfdbfe;
+    .pos-compact-table--search tbody tr.pos-search-modal-row.is-selected.is-highlighted td {
+        background: #bfdbfe !important;
     }
 
     @keyframes pos-compact-cart-flash-anim {

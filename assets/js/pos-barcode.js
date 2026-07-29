@@ -927,7 +927,18 @@ window.posBarcodeMethods = {
           source: "search",
           keepSearchOpen: true,
         }),
-      );
+      ).then((ok) => {
+        // Chọn thành công (có tồn, đã thêm/đã mở modal số lượng) → đóng danh sách
+        // + xoá ô tìm kiếm để sẵn sàng gõ mã mới.
+        // Hết tồn / không chọn được (ok === false) → giữ danh sách để chọn mã khác.
+        if (ok === false) return;
+        this.keyword = "";
+        this.searchResults = [];
+        this.totalSearchCount = 0;
+        if (typeof this.closeCompactSearchModal === "function") {
+          this.closeCompactSearchModal();
+        }
+      });
     }
   },
 

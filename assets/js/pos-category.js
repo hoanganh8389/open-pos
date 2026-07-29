@@ -509,7 +509,7 @@ window.posCategoryMethods = {
 
     if (product.stock_qty <= 0) {
       this.showToast("warning", "Sản phẩm đã hết hàng");
-      return;
+      return false; // không chọn được → để caller giữ modal search mở
     }
 
     if (!product.is_tracking) {
@@ -526,7 +526,7 @@ window.posCategoryMethods = {
           _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
           _keepProductSearchOpen: shouldKeepProductSearchOpen,
         });
-        return;
+        return true;
       }
 
       if (shouldAutoAddFromSearch) {
@@ -539,7 +539,7 @@ window.posCategoryMethods = {
         if (typeof this.notifyProductAdded === "function") {
           this.notifyProductAdded(product, 1);
         }
-        return;
+        return true;
       }
 
       this.isPreparingQuantityModal = true;
@@ -559,6 +559,7 @@ window.posCategoryMethods = {
       } finally {
         this.isPreparingQuantityModal = false;
       }
+      return true;
     } else {
       if (typeof this.enrichProductWithSaleUnits === "function") {
         await this.enrichProductWithSaleUnits(product);
@@ -569,6 +570,7 @@ window.posCategoryMethods = {
         _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
         _keepProductSearchOpen: shouldKeepProductSearchOpen,
       });
+      return true;
     }
   },
 
