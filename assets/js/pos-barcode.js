@@ -348,13 +348,21 @@ window.posBarcodeMethods = {
     }
 
     clearTimeout(this.searchTimeout);
-    const isManual = !this.isBarcodeScan;
     const delay = this.isBarcodeScan ? 80 : 0; // 0ms cho manual typing - INSTANT!
     this.searchTimeout = setTimeout(() => {
       this.keyword = e.target.value;
       const trimmedKeyword = this.keyword.trim();
 
-      // Nhập thủ công: tìm kiếm like ngay (không cần qua barcode lookup)
+      // Chuỗi CHẮC CHẮN là gõ tay (máy quét barcode không tạo được):
+      // có dấu cách, có chữ tiếng Việt có dấu, hoặc có chữ thường.
+      // → không bao giờ đi barcode lookup lên server cho các chuỗi này.
+      const looksHumanTyped = /[\s]/.test(trimmedKeyword) ||
+        /[àáảãạăắằẳẵặâấầẩẫậèéẻẽẹêếềểễệìíỉĩịòóỏõọôốồổỗộơớờởỡợùúủũụưứừửữựỳýỷỹỵđ]/i.test(trimmedKeyword) ||
+        /[a-z]/.test(trimmedKeyword); // barcode/SKU thường là SỐ hoặc CHỮ HOA
+
+      const isManual = !this.isBarcodeScan || looksHumanTyped;
+
+      // Nhập thủ công: tìm kiếm local ngay (KHÔNG gọi barcode lookup lên server)
       if (isManual) {
         if (trimmedKeyword.length >= 2) {
           this.showCompactSearchModal = true;
