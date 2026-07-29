@@ -103,13 +103,18 @@ window.posProductSimpleSearch = {
       return { results: [], total: 0 };
     }
 
-    // Tách thành các token rời. Ngoài khoảng trắng, còn tách chỗ CHỮ dính SỐ
-    // ("bim1" → "bim" + "1") để gõ liền không dấu cách vẫn ra.
-    const tokens = q
-      .replace(/([a-zà-ỹ])(\d)/gi, "$1 $2") // chữ + số  → chèn dấu cách
-      .replace(/(\d)([a-zà-ỹ])/gi, "$1 $2") // số + chữ  → chèn dấu cách
-      .split(/\s+/)
-      .filter(Boolean);
+    // Query BẮT ĐẦU BẰNG SỐ = mã hàng/barcode (vd "130051058M") → KHÔNG tách,
+    // match nguyên cụm để không lôi nhầm SP khác.
+    // Query bắt đầu bằng CHỮ = tên viết tắt (vd "bim1") → tách chữ dính số
+    // ("bim1" → "bim" + "1") để gõ liền vẫn ra.
+    const startsWithDigit = /^\d/.test(q);
+    const tokens = startsWithDigit
+      ? [q]
+      : q
+          .replace(/([a-zà-ỹ])(\d)/gi, "$1 $2") // chữ + số → chèn dấu cách
+          .replace(/(\d)([a-zà-ỹ])/gi, "$1 $2") // số + chữ → chèn dấu cách
+          .split(/\s+/)
+          .filter(Boolean);
 
     const scored = [];
     for (const product of this.allProducts) {
