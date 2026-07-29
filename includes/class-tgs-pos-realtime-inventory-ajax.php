@@ -43,8 +43,8 @@ class TGS_POS_Realtime_Inventory_Ajax {
 
         $blog_id = get_current_blog_id();
 
-        // 1) Tồn realtime
-        $all_inventory = TGS_POS_Realtime_Inventory::get_all_inventory($blog_id);
+        // 1) Tồn realtime — CHỈ query cho các SKU này (nhẹ, không tính cả 20k kho)
+        $inv = TGS_POS_Realtime_Inventory::get_inventory_for_skus($skus, $blog_id);
 
         // 2) Giá + ĐVT từ bảng quy đổi (chỉ cho các SKU này)
         $price_map = self::get_price_unit_map($skus);
@@ -52,7 +52,7 @@ class TGS_POS_Realtime_Inventory_Ajax {
         $result = [];
         foreach ($skus as $sku) {
             $row = [
-                'qty' => isset($all_inventory[$sku]) ? round($all_inventory[$sku]['qty'], 2) : 0,
+                'qty' => isset($inv[$sku]) ? round($inv[$sku]['qty'], 2) : 0,
             ];
             if (isset($price_map[$sku])) {
                 $row['large_unit'] = $price_map[$sku]['large_unit'];

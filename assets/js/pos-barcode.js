@@ -607,14 +607,16 @@ window.posBarcodeMethods = {
 
   /**
    * Merge TỒN + GIÁ + ĐVT realtime từ DB vào kết quả search đang hiển thị.
-   * Chạy SONG SONG (debounce 250ms), không ảnh hưởng tốc độ search (search vẫn 0s).
-   * Chỉ query cho ~50 SKU đang hiển thị nên nhẹ.
+   * Chạy SONG SONG, không ảnh hưởng tốc độ search (search vẫn 0s).
+   * - Debounce 350ms: chỉ gọi khi NGƯNG gõ (không phải mỗi phím).
+   * - Hủy request cũ (AbortController) khi có request mới → không xếp hàng chồng chất.
+   * - Chỉ query cho ~50 SKU đang hiển thị.
    */
   mergeRealtimeStockForResults(queryAtRequest) {
     clearTimeout(this._mergeStockTimer);
     this._mergeStockTimer = setTimeout(() => {
       this._doMergeRealtimeStock(queryAtRequest);
-    }, 250);
+    }, 350);
   },
 
   async _doMergeRealtimeStock(queryAtRequest) {
@@ -628,6 +630,12 @@ window.posBarcodeMethods = {
       .filter(Boolean);
     if (skus.length === 0) return;
 
+    // Hủy request tồn/giá đang chạy (nếu có) — tránh xếp hàng chồng chất khi gõ nhanh
+    if (this._mergeStockAbort) {
+      this._mergeStockAbort.abort();
+    }
+    this._mergeStockAbort = new AbortController();
+
     try {
       const formData = new FormData();
       formData.append("action", "tgs_pos_get_stock_for_skus");
@@ -639,7 +647,7 @@ window.posBarcodeMethods = {
 
       const response = await fetch(
         window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-        { method: "POST", body: formData },
+        { method: "POST", body: formData, signal: this._mergeStockAbort.signal },
       );
       const data = await response.json();
       if (!data?.success || !data.data?.inventory) return;

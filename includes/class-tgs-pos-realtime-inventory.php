@@ -117,8 +117,84 @@ class TGS_POS_Realtime_Inventory {
             $blog_id = get_current_blog_id();
         }
 
-        $all_inventory = self::get_all_inventory($blog_id);
-        return $all_inventory[$sku] ?? ['qty' => 0, 'value' => 0, 'avg_cost' => 0];
+        $map = self::get_inventory_for_skus([$sku], $blog_id);
+        return $map[$sku] ?? ['qty' => 0, 'value' => 0, 'avg_cost' => 0];
+    }
+
+    /**
+     * Lấy tồn realtime CHỈ cho một danh sách SKU (WHERE IN) — NHẸ hơn nhiều
+     * so với get_all_inventory() (tính cả 20k SKU). Dùng cho tìm kiếm.
+     *
+     * @param string[] $skus
+     * @param int $blog_id
+     * @return array [sku => ['qty'=>..,'value'=>..,'avg_cost'=>..]]
+     */
+    public static function get_inventory_for_skus(array $skus, int $blog_id = 0): array {
+        global $wpdb;
+
+        if ($blog_id <= 0) {
+            $blog_id = get_current_blog_id();
+        }
+
+        $skus = array_values(array_unique(array_filter(array_map(static function ($s) {
+            return trim((string) $s);
+        }, $skus))));
+        if (empty($skus)) {
+            return [];
+        }
+
+        $prefix = $wpdb->get_blog_prefix($blog_id);
+        $item_table = $prefix . 'local_ledger_item';
+        $ledger_table = $prefix . 'local_ledger';
+
+        if ($wpdb->get_var("SHOW TABLES LIKE '{$item_table}'") !== $item_table) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+        $query = "
+            SELECT
+                li.local_product_sku,
+                SUM(CASE
+                        WHEN li.local_ledger_item_type = 1 THEN li.quantity
+                        WHEN li.local_ledger_item_type = 2 THEN -li.quantity
+                        WHEN li.local_ledger_item_type = 3 THEN li.quantity
+                        WHEN li.local_ledger_item_type = 21 THEN li.quantity
+                        ELSE 0
+                    END) as total_qty,
+                SUM(CASE
+                        WHEN li.local_ledger_item_type = 1 THEN (li.quantity * COALESCE(li.price, 0))
+                        WHEN li.local_ledger_item_type = 2 THEN -(li.quantity * COALESCE(li.price, 0))
+                        WHEN li.local_ledger_item_type = 3 THEN (li.quantity * COALESCE(li.price, 0))
+                        WHEN li.local_ledger_item_type = 21 THEN (li.quantity * COALESCE(li.price, 0))
+                        ELSE 0
+                    END) as total_value
+            FROM {$item_table} li
+            INNER JOIN {$ledger_table} l ON li.local_ledger_id = l.local_ledger_id
+            WHERE l.local_ledger_approver_status = 1
+                AND li.local_ledger_item_type IN (1, 2, 3, 21)
+                AND li.local_product_sku IN ({$placeholders})
+            GROUP BY li.local_product_sku
+        ";
+
+        $results = $wpdb->get_results($wpdb->prepare($query, ...$skus));
+
+        $inventory = [];
+        foreach ($results as $row) {
+            $sku = trim($row->local_product_sku ?? '');
+            if ($sku === '') {
+                continue;
+            }
+            $qty = floatval($row->total_qty);
+            $value = floatval($row->total_value);
+            $inventory[$sku] = [
+                'qty' => $qty,
+                'value' => $value,
+                'avg_cost' => ($qty > 0 && $value > 0) ? $value / $qty : 0,
+            ];
+        }
+
+        return $inventory;
     }
 
     /**
