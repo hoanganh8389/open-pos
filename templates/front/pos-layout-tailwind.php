@@ -655,9 +655,9 @@ if (
            cắt đuôi mã hàng là chọn nhầm hàng. Kéo giãn được như Excel. */
         --pos-search-col-stt: 46px;
         --pos-search-col-sku: 150px;
-        --pos-search-col-name: 430px;
+        --pos-search-col-name: 400px;
         --pos-search-col-unit: 92px;
-        --pos-search-col-stock: 70px;
+        --pos-search-col-stock: 130px;
         --pos-search-col-price: 130px;
         --pos-search-table-width: calc(var(--pos-search-col-stt) + var(--pos-search-col-sku) + var(--pos-search-col-name) + var(--pos-search-col-unit) + var(--pos-search-col-stock) + var(--pos-search-col-price));
         position: absolute;
@@ -740,6 +740,14 @@ if (
         padding: 7px 8px;
     }
 
+    /* Phần tồn lẻ theo ĐVT cơ bản (vd "(+1 hộp)") — cam nhạt cho dễ thấy */
+    .pos-stock-remainder {
+        color: #ea580c;
+        font-weight: 600;
+        font-size: 0.85em;
+        white-space: nowrap;
+    }
+
     .pos-compact-table--search th:nth-child(1),
     .pos-compact-table--search td:nth-child(1) {
         width: var(--pos-search-col-stt) !important;
@@ -773,6 +781,7 @@ if (
         width: var(--pos-search-col-stock) !important;
         min-width: var(--pos-search-col-stock) !important;
         max-width: var(--pos-search-col-stock) !important;
+        white-space: nowrap;
     }
 
     .pos-compact-table--search th:nth-child(6),
@@ -2996,7 +3005,7 @@ if (
                                                     </td>
                                                     <td data-search-key="stock"
                                                         :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
-                                                        x-text="formatNumber(product.large_unit_ratio && product.large_unit_ratio > 1 ? Math.floor((product.stock_qty || 0) / product.large_unit_ratio) : (product.stock_qty || 0))">
+                                                        x-html="formatSearchStock(product)">
                                                     </td>
                                                     <td data-search-key="price" class="text-right"
                                                         x-text="formatNumber(product.large_unit_price || product.price || 0)">
