@@ -606,8 +606,9 @@ window.posBarcodeMethods = {
   },
 
   /**
-   * Merge tồn realtime từ DB vào kết quả search đang hiển thị.
-   * Debounce 250ms + chỉ query tồn cho các SKU đang hiển thị (nhẹ, không tải cả 20k kho).
+   * Merge TỒN + GIÁ + ĐVT realtime từ DB vào kết quả search đang hiển thị.
+   * Chạy SONG SONG (debounce 250ms), không ảnh hưởng tốc độ search (search vẫn 0s).
+   * Chỉ query cho ~50 SKU đang hiển thị nên nhẹ.
    */
   mergeRealtimeStockForResults(queryAtRequest) {
     clearTimeout(this._mergeStockTimer);
@@ -621,7 +622,7 @@ window.posBarcodeMethods = {
       return;
     }
 
-    // Chỉ lấy tồn cho các SKU đang hiển thị (tối đa 50 dòng)
+    // Chỉ lấy cho các SKU đang hiển thị (tối đa 50 dòng)
     const skus = this.searchResults
       .map((item) => item.sku)
       .filter(Boolean);
@@ -648,25 +649,42 @@ window.posBarcodeMethods = {
         return;
       }
 
-      const inv = data.data.inventory; // { sku: { qty } }
+      const inv = data.data.inventory; // { sku: { qty, large_unit, large_unit_price, large_unit_ratio, price } }
 
       // Đồng bộ vào kho search client-side để lần sau hiển thị đúng ngay
       if (window.posProductSimpleSearch && Array.isArray(window.posProductSimpleSearch.allProducts)) {
         for (const p of window.posProductSimpleSearch.allProducts) {
-          if (p.sku in inv) {
-            p.stock_qty = Number(inv[p.sku].qty || 0);
+          const d = inv[p.sku];
+          if (!d) continue;
+          p.stock_qty = Number(d.qty || 0);
+          if ("large_unit" in d) {
+            p.large_unit = d.large_unit || null;
+            p.large_unit_price = d.large_unit_price || null;
+            p.large_unit_ratio = d.large_unit_ratio || null;
+            if (d.price) p.price = d.price;
           }
         }
       }
 
-      // Patch con số tồn thật vào danh sách đang hiển thị
-      this.searchResults = this.searchResults.map((item) => {
-        if (item.sku in inv) {
-          const qty = Number(inv[item.sku].qty || 0);
-          return { ...item, stock_qty: qty, stockQty: qty, inStock: qty > 0 };
+      // Patch TẠI CHỖ (không tạo mảng mới) → Alpine chỉ cập nhật ô đổi, không render lại bảng.
+      // Template đọc thẳng: stock_qty, large_unit, large_unit_ratio, large_unit_price, price.
+      for (const item of this.searchResults) {
+        const d = inv[item.sku];
+        if (!d) continue;
+
+        const qty = Number(d.qty || 0);
+        item.stock_qty = qty;
+        item.stockQty = qty;
+        item.inStock = qty > 0;
+
+        // Cập nhật giá/ĐVT theo bảng quy đổi (nếu server trả về)
+        if ("large_unit" in d) {
+          item.large_unit = d.large_unit || null;
+          item.large_unit_price = d.large_unit_price || null;
+          item.large_unit_ratio = d.large_unit_ratio || null;
+          if (d.price) item.price = d.price;
         }
-        return item;
-      });
+      }
     } catch (error) {
       // Silent — polling 30s vẫn sẽ đồng bộ lại
     }
@@ -725,7 +743,7 @@ window.posBarcodeMethods = {
       this.highlightedSearchIndex = 0;
       this.clearCompactSearchSelection();
 
-      // Merge tồn realtime từ DB cho các SKU đang hiển thị (không block UI)
+      // Merge TỒN + GIÁ + ĐVT realtime từ DB cho SKU đang hiển thị (song song, không block UI)
       if (typeof this.mergeRealtimeStockForResults === "function") {
         this.mergeRealtimeStockForResults(currentQuery);
       }
