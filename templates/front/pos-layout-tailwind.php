@@ -2341,6 +2341,22 @@ if (
         background: #d9e8fb;
     }
 
+    /* Dòng đang chọn bằng phím mũi tên ↑↓ — nổi bật để dễ theo dõi khi lướt nhanh */
+    .pos-search-modal-row.is-highlighted td {
+        background: #bfdbfe;
+        box-shadow: inset 3px 0 0 0 #2563eb;
+    }
+    .pos-search-modal-row.is-highlighted td:first-child {
+        font-weight: 700;
+    }
+    /* Dòng đã tick chọn (chọn nhiều) — giữ ưu tiên hiển thị */
+    .pos-search-modal-row.is-selected td {
+        background: #dbeafe;
+    }
+    .pos-search-modal-row.is-selected.is-highlighted td {
+        background: #bfdbfe;
+    }
+
     @keyframes pos-compact-cart-flash-anim {
         0% {
             background: #d9fbe8;
@@ -2950,6 +2966,8 @@ if (
                                 <div class="pos-compact-searchbox">
                                     <input type="text" id="barcode-search-input" class="pos-compact-searchbox__input"
                                         placeholder="SKU / barcode / tên sản phẩm" x-model="keyword"
+                                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                                        name="tgs-pos-search-<?php echo esc_attr(wp_generate_password(6, false)); ?>"
                                         x-on:keydown="handleBarcodeKeydown($event)"
                                         x-on:input="handleSearchInput($event)" x-on:focus="$event.target.select()">
                                     <button type="button" class="pos-compact-searchbox__icon"
@@ -2991,7 +3009,10 @@ if (
                                             <template x-for="(product, index) in searchResults"
                                                 :key="product.id || index">
                                                 <tr class="pos-search-modal-row" :data-search-index="index"
-                                                    :class="isCompactSearchRowSelected(index, product) ? 'is-selected' : ''"
+                                                    :class="{
+                                                        'is-selected': isCompactSearchRowSelected(index, product),
+                                                        'is-highlighted': highlightedSearchIndex === index
+                                                    }"
                                                     x-on:mouseenter="highlightedSearchIndex = index"
                                                     x-on:click.stop="if ($event.detail > 1) return; toggleCompactSearchRowSelection(index, product)"
                                                     x-on:dblclick.stop="selectedSearchIndex = index; highlightedSearchIndex = index; await selectProductFromSearch(product, { source: 'search' })">
@@ -3710,6 +3731,8 @@ if (
                     <input type="text" id="barcode-search-input"
                         class="w-full bg-gray-100 rounded-lg text-sm h-9 pl-9 pr-9 focus:outline-none focus:ring-2 focus:ring-cyan-400"
                         placeholder="Tìm sản phẩm hoặc quét barcode..." x-model="keyword"
+                        autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                        name="tgs-pos-search-<?php echo esc_attr(wp_generate_password(6, false)); ?>"
                         x-on:keydown="handleBarcodeKeydown($event)" x-on:input="handleSearchInput($event)" />
                     <!-- Barcode camera scanner button -->
                     <button type="button"
