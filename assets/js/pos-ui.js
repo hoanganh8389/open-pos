@@ -1383,6 +1383,46 @@ window.posUiMethods = {
     return this.formatNumber(number) + "đ";
   },
 
+  /**
+   * Hiển thị tồn ở bảng tìm kiếm, có tính phần LẺ theo ĐVT cơ bản.
+   * Ví dụ tồn 1 hộp, ĐVT lớn Lốc_4 (ratio 4):
+   *   → "0 (+1 hộp)"  (0 lốc nguyên + 1 hộp lẻ)
+   * SP không có ĐVT lớn → hiện tồn nguyên.
+   */
+  formatSearchStock(product) {
+    const stock = Number(product?.stock_qty || 0);
+    const ratio = Number(product?.large_unit_ratio || 0);
+    const baseUnit = String(product?.unit || "").trim(); // đơn vị cơ bản (Hộp, Lon...)
+
+    // Không có ĐVT lớn → hiện tồn nguyên
+    if (!ratio || ratio <= 1) {
+      return this.formatNumber(stock);
+    }
+
+    const bigQty = Math.floor(stock / ratio); // số ĐVT lớn nguyên
+    const remainder = stock - bigQty * ratio; // phần lẻ (theo ĐVT cơ bản)
+
+    if (remainder <= 0) {
+      return this.formatNumber(bigQty);
+    }
+
+    // Có lẻ → hiện thêm "(+N hộp)" màu cam nhạt cho dễ thấy
+    const unitLabel = baseUnit ? " " + this._escapeHtmlLite(baseUnit) : "";
+    return (
+      this.formatNumber(bigQty) +
+      ' <span class="pos-stock-remainder">(+' +
+      this.formatNumber(remainder) +
+      unitLabel +
+      ")</span>"
+    );
+  },
+
+  _escapeHtmlLite(s) {
+    return String(s).replace(/[&<>"']/g, (c) => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[c]));
+  },
+
   formatDate(date) {
     const d = date.getDate().toString().padStart(2, "0");
     const m = (date.getMonth() + 1).toString().padStart(2, "0");

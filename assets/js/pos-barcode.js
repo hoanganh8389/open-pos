@@ -270,13 +270,12 @@ window.posBarcodeMethods = {
     if (!barcode) return;
     this.isProcessingScannedBarcode = true;
     this.keyword = barcode;
-    this.isSearching = true;
-    this.isResolvingSearch = true;
     const barcodeInput = document.getElementById("barcode-search-input");
     if (barcodeInput) {
       barcodeInput.value = barcode;
     }
-    await this.processBarcodeInput(barcode);
+    // Quét camera: tìm LOCAL + tự thêm vào giỏ (không gọi server)
+    this.addFirstLocalMatchToCart(barcode);
     this.isProcessingScannedBarcode = false;
   },
 
@@ -298,8 +297,12 @@ window.posBarcodeMethods = {
 
     if (e.key === "Enter") {
       e.preventDefault();
-      if (this.keyword.trim()) {
-        this.processBarcodeInput(this.keyword.trim());
+      // Máy quét kết thúc bằng Enter nhưng modal search chưa kịp mở:
+      // tìm LOCAL theo mã vừa quét rồi tự thêm sản phẩm khớp vào giỏ.
+      const scanned = String(e?.target?.value || this.keyword || "").trim();
+      if (scanned) {
+        this.keyword = scanned;
+        this.addFirstLocalMatchToCart(scanned);
       }
       this.barcodeBuffer = "";
       this.isBarcodeScan = false;
@@ -313,6 +316,41 @@ window.posBarcodeMethods = {
   },
 
   /**
+   * Máy quét: tìm local theo mã, tự thêm vào giỏ nếu khớp đúng 1 sản phẩm.
+   * Không gọi server. Nếu ra nhiều kết quả thì mở danh sách để nhân viên chọn.
+   */
+  addFirstLocalMatchToCart(query) {
+    if (!window.posProductSimpleSearch) return;
+    const res = window.posProductSimpleSearch.search(query, 50);
+    const results = (res && res.results) || [];
+
+    if (results.length === 0) {
+      this.showToast("warning", "Không tìm thấy sản phẩm: " + query);
+      this.searchResults = [];
+      this.showCompactSearchModal = false;
+      return;
+    }
+
+    // Ưu tiên khớp CHÍNH XÁC theo barcode/SKU (quét thì phải đúng mã)
+    const q = String(query || "").trim().toLowerCase();
+    const exact = results.find((p) => {
+      const sku = String(p.sku || "").toLowerCase();
+      const bc = String(p.barcode_main || p.barcodeMain || "").toLowerCase();
+      return sku === q || bc === q;
+    });
+
+    const chosen = exact || (results.length === 1 ? results[0] : null);
+    if (chosen && typeof this.selectProductFromSearch === "function") {
+      // Quét trúng 1 mã → vào giỏ luôn
+      this.selectProductFromSearch(chosen, { source: "search" });
+      return;
+    }
+
+    // Nhiều kết quả, không có mã trùng chính xác → mở danh sách để chọn
+    this.searchProducts();
+  },
+
+  /**
    * Handle search input changes
    */
   handleSearchInput(e) {
@@ -323,11 +361,7 @@ window.posBarcodeMethods = {
     const nextValue = String(e?.target?.value || "");
     const trimmedNextValue = nextValue.trim();
 
-    if (trimmedNextValue.length > 0) {
-      this.isSearching = true;
-      this.isResolvingSearch = true;
-      this.showCompactSearchModal = true;
-    } else {
+    if (trimmedNextValue.length === 0) {
       this.isSearching = false;
       this.isResolvingSearch = false;
       this._pendingSearchOperations = 0;
@@ -336,46 +370,15 @@ window.posBarcodeMethods = {
       this.clearCompactSearchSelection();
     }
 
-    if (e.inputType === "insertText" && e.data) {
-      this.barcodeBuffer += e.data;
-    } else if (e.inputType === "insertFromPaste") {
-      // Paste text: Force manual mode
-      this.barcodeBuffer = "";
-      this.isBarcodeScan = false;
-    } else {
-      this.barcodeBuffer = "";
-      this.isBarcodeScan = false;
-    }
-
+    // Máy quét barcode gửi cả chuỗi rất nhanh rồi kết thúc bằng Enter.
+    // Ta KHÔNG gọi server nữa — mọi input (gõ tay hay quét) đều tìm LOCAL
+    // trong mảng 20k SP (đã có sẵn tên/SKU/barcode). Nhanh, không truy vấn DB.
     clearTimeout(this.searchTimeout);
-    const isManual = !this.isBarcodeScan;
-    const delay = this.isBarcodeScan ? 80 : 0; // 0ms cho manual typing - INSTANT!
+    const delay = this.isBarcodeScan ? 60 : 0;
     this.searchTimeout = setTimeout(() => {
       this.keyword = e.target.value;
       const trimmedKeyword = this.keyword.trim();
 
-      // Nhập thủ công: tìm kiếm like ngay (không cần qua barcode lookup)
-      if (isManual) {
-        if (trimmedKeyword.length >= 2) {
-          this.showCompactSearchModal = true;
-          this.searchProducts();
-        } else {
-          this.searchResults = [];
-          this.isSearching = false;
-          this.isResolvingSearch = false;
-          this.showCompactSearchModal = false;
-          this.clearCompactSearchSelection();
-        }
-        return;
-      }
-
-      // Scanner tự động (HID): dùng barcode lookup nếu đủ dài
-      if (trimmedKeyword.length >= 4) {
-        this.processBarcodeInput(trimmedKeyword);
-        this.barcodeBuffer = "";
-        this.isBarcodeScan = false;
-        return;
-      }
       if (trimmedKeyword.length >= 2) {
         this.showCompactSearchModal = true;
         this.searchProducts();
@@ -603,8 +606,9 @@ window.posBarcodeMethods = {
   },
 
   /**
-   * Merge tồn realtime từ DB vào kết quả search đang hiển thị.
-   * Debounce 250ms + chỉ query tồn cho các SKU đang hiển thị (nhẹ, không tải cả 20k kho).
+   * Merge TỒN + GIÁ + ĐVT realtime từ DB vào kết quả search đang hiển thị.
+   * Chạy SONG SONG (debounce 250ms), không ảnh hưởng tốc độ search (search vẫn 0s).
+   * Chỉ query cho ~50 SKU đang hiển thị nên nhẹ.
    */
   mergeRealtimeStockForResults(queryAtRequest) {
     clearTimeout(this._mergeStockTimer);
@@ -618,7 +622,7 @@ window.posBarcodeMethods = {
       return;
     }
 
-    // Chỉ lấy tồn cho các SKU đang hiển thị (tối đa 50 dòng)
+    // Chỉ lấy cho các SKU đang hiển thị (tối đa 50 dòng)
     const skus = this.searchResults
       .map((item) => item.sku)
       .filter(Boolean);
@@ -645,25 +649,42 @@ window.posBarcodeMethods = {
         return;
       }
 
-      const inv = data.data.inventory; // { sku: { qty } }
+      const inv = data.data.inventory; // { sku: { qty, large_unit, large_unit_price, large_unit_ratio, price } }
 
       // Đồng bộ vào kho search client-side để lần sau hiển thị đúng ngay
       if (window.posProductSimpleSearch && Array.isArray(window.posProductSimpleSearch.allProducts)) {
         for (const p of window.posProductSimpleSearch.allProducts) {
-          if (p.sku in inv) {
-            p.stock_qty = Number(inv[p.sku].qty || 0);
+          const d = inv[p.sku];
+          if (!d) continue;
+          p.stock_qty = Number(d.qty || 0);
+          if ("large_unit" in d) {
+            p.large_unit = d.large_unit || null;
+            p.large_unit_price = d.large_unit_price || null;
+            p.large_unit_ratio = d.large_unit_ratio || null;
+            if (d.price) p.price = d.price;
           }
         }
       }
 
-      // Patch con số tồn thật vào danh sách đang hiển thị
-      this.searchResults = this.searchResults.map((item) => {
-        if (item.sku in inv) {
-          const qty = Number(inv[item.sku].qty || 0);
-          return { ...item, stock_qty: qty, stockQty: qty, inStock: qty > 0 };
+      // Patch TẠI CHỖ (không tạo mảng mới) → Alpine chỉ cập nhật ô đổi, không render lại bảng.
+      // Template đọc thẳng: stock_qty, large_unit, large_unit_ratio, large_unit_price, price.
+      for (const item of this.searchResults) {
+        const d = inv[item.sku];
+        if (!d) continue;
+
+        const qty = Number(d.qty || 0);
+        item.stock_qty = qty;
+        item.stockQty = qty;
+        item.inStock = qty > 0;
+
+        // Cập nhật giá/ĐVT theo bảng quy đổi (nếu server trả về)
+        if ("large_unit" in d) {
+          item.large_unit = d.large_unit || null;
+          item.large_unit_price = d.large_unit_price || null;
+          item.large_unit_ratio = d.large_unit_ratio || null;
+          if (d.price) item.price = d.price;
         }
-        return item;
-      });
+      }
     } catch (error) {
       // Silent — polling 30s vẫn sẽ đồng bộ lại
     }
@@ -722,7 +743,7 @@ window.posBarcodeMethods = {
       this.highlightedSearchIndex = 0;
       this.clearCompactSearchSelection();
 
-      // Merge tồn realtime từ DB cho các SKU đang hiển thị (không block UI)
+      // Merge TỒN + GIÁ + ĐVT realtime từ DB cho SKU đang hiển thị (song song, không block UI)
       if (typeof this.mergeRealtimeStockForResults === "function") {
         this.mergeRealtimeStockForResults(currentQuery);
       }
@@ -956,9 +977,8 @@ window.posBarcodeMethods = {
         if (code.length >= 4) {
           e.preventDefault();
           this.keyword = code;
-          this.isSearching = true;
-          this.isResolvingSearch = true;
-          this.processBarcodeInput(code);
+          // Tìm LOCAL + tự thêm vào giỏ (không gọi server)
+          this.addFirstLocalMatchToCart(code);
         }
         return;
       }
@@ -975,9 +995,8 @@ window.posBarcodeMethods = {
         globalBuffer = '';
         if (code.length >= 4) {
           this.keyword = code;
-          this.isSearching = true;
-          this.isResolvingSearch = true;
-          this.processBarcodeInput(code);
+          // Tìm LOCAL + tự thêm vào giỏ (không gọi server)
+          this.addFirstLocalMatchToCart(code);
         }
       }, 150);
     }, true); // capture phase to intercept before other handlers
