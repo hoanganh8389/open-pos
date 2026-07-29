@@ -1,4 +1,4 @@
-﻿(function () {
+(function () {
   const page = document.getElementById("tgs-pos-dashboard-page");
   if (!page) {
     return;
@@ -11,6 +11,7 @@
     endDate: formatDateInput(today),
     productsTab: "all",
     isLoading: false,
+    selectedStrategicGroups: [],
     productFilters: {
       index: "",
       name: "",
@@ -47,6 +48,8 @@
     allProducts: document.getElementById("dashboard-all-products"),
     columnFilters: Array.from(document.querySelectorAll(".dashboard-column-filter")),
     productsTabs: Array.from(document.querySelectorAll(".dashboard-products-tab")),
+    strategicGroups: document.getElementById("dashboard-strategic-groups"),
+    strategicSummary: document.getElementById("dashboard-strategic-summary"),
   };
 
   let dashboardProductsData = {
@@ -60,30 +63,38 @@
   loadDashboard();
 
   function bindEvents() {
-    elements.applyButton.addEventListener("click", () => {
-      state.startDate = getDateValueFromInput(elements.startDate, state.startDate);
-      state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
-      syncDateInputsFromState();
-      loadDashboard();
-    });
+    if (elements.applyButton) {
+      elements.applyButton.addEventListener("click", () => {
+        state.startDate = getDateValueFromInput(elements.startDate, state.startDate);
+        state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
+        syncDateInputsFromState();
+        loadDashboard();
+      });
+    }
 
-    elements.resetDateButton.addEventListener("click", () => {
-      const now = formatDateInput(new Date());
-      state.startDate = now;
-      state.endDate = now;
-      syncDateInputsFromState();
-      loadDashboard();
-    });
+    if (elements.resetDateButton) {
+      elements.resetDateButton.addEventListener("click", () => {
+        const now = formatDateInput(new Date());
+        state.startDate = now;
+        state.endDate = now;
+        syncDateInputsFromState();
+        loadDashboard();
+      });
+    }
 
-    elements.startDate.addEventListener("change", () => {
-      state.startDate = getDateValueFromInput(elements.startDate, state.startDate);
-      syncDateInputsFromState();
-    });
+    if (elements.startDate) {
+      elements.startDate.addEventListener("change", () => {
+        state.startDate = getDateValueFromInput(elements.startDate, state.startDate);
+        syncDateInputsFromState();
+      });
+    }
 
-    elements.endDate.addEventListener("change", () => {
-      state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
-      syncDateInputsFromState();
-    });
+    if (elements.endDate) {
+      elements.endDate.addEventListener("change", () => {
+        state.endDate = getDateValueFromInput(elements.endDate, state.endDate);
+        syncDateInputsFromState();
+      });
+    }
 
     elements.productsTabs.forEach((button) => {
       button.addEventListener("click", () => {
@@ -93,6 +104,7 @@
         }
 
         state.productsTab = tab;
+        state.selectedStrategicGroups = [];
         syncProductsTabs();
         renderProductsByActiveTab();
       });
@@ -104,10 +116,33 @@
         if (!key || !Object.prototype.hasOwnProperty.call(state.productFilters, key)) {
           return;
         }
-        state.productFilters[key] = String(input.value || "").trim().toLowerCase();
+        state.productFilters[key] = normalizeSearchText(input.value || "");
         renderProductsByActiveTab();
       });
     });
+
+    if (elements.strategicGroups) {
+      elements.strategicGroups.addEventListener("click", (event) => {
+        const button = event.target.closest(".dashboard-strategic-chip");
+        if (!button) {
+          return;
+        }
+
+        const groupName = String(button.dataset.groupName || "");
+        if (!groupName) {
+          return;
+        }
+
+        const currentIndex = state.selectedStrategicGroups.indexOf(groupName);
+        if (currentIndex === -1) {
+          state.selectedStrategicGroups.push(groupName);
+        } else {
+          state.selectedStrategicGroups.splice(currentIndex, 1);
+        }
+
+        renderProductsByActiveTab();
+      });
+    }
 
     const openHourlyModal = () => {
       if (!elements.hourlyModal) return;
@@ -138,8 +173,11 @@
     }
 
     state.isLoading = true;
-    elements.loading.classList.remove("hidden");
-    elements.loading.classList.add("flex");
+    state.selectedStrategicGroups = [];
+    if (elements.loading) {
+      elements.loading.classList.remove("hidden");
+      elements.loading.classList.add("flex");
+    }
 
     try {
       const formData = new FormData();
@@ -162,11 +200,15 @@
       renderDashboard(json.data || {});
     } catch (error) {
       renderDashboard({});
-      elements.rangeLabel.textContent = error.message || "Không thể tải thống kê.";
+      if (elements.rangeLabel) {
+        elements.rangeLabel.textContent = error.message || "Không thể tải thống kê.";
+      }
     } finally {
       state.isLoading = false;
-      elements.loading.classList.add("hidden");
-      elements.loading.classList.remove("flex");
+      if (elements.loading) {
+        elements.loading.classList.add("hidden");
+        elements.loading.classList.remove("flex");
+      }
     }
   }
 
@@ -176,7 +218,10 @@
     const soldProducts = Array.isArray(data.top_products) ? data.top_products : [];
     const giftProducts = Array.isArray(data.gift_products) ? data.gift_products : [];
 
-    elements.rangeLabel.textContent = data.range_label || buildFallbackRangeLabel(state.startDate, state.endDate);
+    if (elements.rangeLabel) {
+      elements.rangeLabel.textContent =
+        data.range_label || buildFallbackRangeLabel(state.startDate, state.endDate);
+    }
     if (elements.cashRevenue) {
       elements.cashRevenue.textContent = formatCurrency(summary.cash_revenue || 0);
     }
@@ -187,20 +232,26 @@
       elements.refundAmount.textContent = formatCurrency(summary.refund_amount || 0);
     }
     if (elements.netRevenue) {
-      // Backend đã tính sẵn; fallback phòng khi bản cũ chưa trả net_revenue.
-      const netRevenue = summary.net_revenue != null
-        ? summary.net_revenue
-        : Math.max(
-            0,
-            (summary.cash_revenue || 0) + (summary.transfer_revenue || 0) - (summary.refund_amount || 0),
-          );
+      const netRevenue =
+        summary.net_revenue != null
+          ? summary.net_revenue
+          : Math.max(
+              0,
+              (summary.cash_revenue || 0) +
+                (summary.transfer_revenue || 0) -
+                (summary.refund_amount || 0),
+            );
       elements.netRevenue.textContent = formatCurrency(netRevenue);
     }
-    elements.totalOrders.textContent = formatNumber(summary.total_orders || 0);
+    if (elements.totalOrders) {
+      elements.totalOrders.textContent = formatNumber(summary.total_orders || 0);
+    }
     if (elements.returnOrders) {
       elements.returnOrders.textContent = formatNumber(summary.return_orders || 0);
     }
-    elements.promoOrders.textContent = formatNumber(summary.promo_orders || 0);
+    if (elements.promoOrders) {
+      elements.promoOrders.textContent = formatNumber(summary.promo_orders || 0);
+    }
 
     renderHourly(hourlyBreakdown, data.peak_hour || null);
     storeProductsForExport(soldProducts, giftProducts);
@@ -209,25 +260,193 @@
   }
 
   function renderProductsByActiveTab() {
-    const rawItems = state.productsTab === "gift"
-      ? dashboardProductsData.gift
-      : state.productsTab === "sold"
-        ? dashboardProductsData.sold
-        : dashboardProductsData.all;
+    const rawItems = getRawProductsByActiveTab();
+    renderStrategicGroupFilters(rawItems);
+
     const items = applyProductFilters(rawItems);
-    const emptyMessage = state.productsTab === "gift"
-      ? "Chưa có dữ liệu hàng tặng trong khoảng thời gian đã chọn."
-      : state.productsTab === "sold"
-        ? "Chưa có dữ liệu hàng bán trong khoảng thời gian đã chọn."
-        : "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.";
+    const emptyMessage =
+      state.productsTab === "gift"
+        ? "Chưa có dữ liệu hàng tặng trong khoảng thời gian đã chọn."
+        : state.productsTab === "sold"
+          ? "Chưa có dữ liệu hàng bán trong khoảng thời gian đã chọn."
+          : "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.";
+
+    renderStrategicSummary(items);
     renderTopProducts(items, emptyMessage);
   }
 
+  function getRawProductsByActiveTab() {
+    if (state.productsTab === "gift") {
+      return dashboardProductsData.gift;
+    }
+    if (state.productsTab === "sold") {
+      return dashboardProductsData.sold;
+    }
+    return dashboardProductsData.all;
+  }
+
+  function renderStrategicGroupFilters(products) {
+    if (!elements.strategicGroups) {
+      return;
+    }
+
+    const options = getStrategicGroupOptions(products);
+    state.selectedStrategicGroups = state.selectedStrategicGroups.filter((groupName) =>
+      options.some((option) => option.name === groupName),
+    );
+
+    if (!options.length) {
+      elements.strategicGroups.innerHTML = "";
+      return;
+    }
+
+    elements.strategicGroups.innerHTML = options
+      .map((option) => {
+        const isActive = state.selectedStrategicGroups.indexOf(option.name) !== -1;
+        return `
+          <button type="button" class="dashboard-strategic-chip${isActive ? " active" : ""}" data-group-name="${escapeHtml(option.name)}">
+            <span>${escapeHtml(option.name)}</span>
+            <span class="dashboard-strategic-chip-count">${escapeHtml(formatNumber(option.count))}</span>
+          </button>
+        `;
+      })
+      .join("");
+  }
+
+  function getStrategicGroupOptions(products) {
+    const counts = {};
+    const orders = {};
+
+    (Array.isArray(products) ? products : []).forEach((product) => {
+      const groups = Array.isArray(product?.strategic_groups) ? product.strategic_groups : [];
+      groups.forEach((groupName) => {
+        if (!groupName) {
+          return;
+        }
+
+        counts[groupName] = (counts[groupName] || 0) + 1;
+        const sortOrder = toFiniteNumber(product?.strategic_sort_order, Number.MAX_SAFE_INTEGER);
+        if (orders[groupName] === undefined) {
+          orders[groupName] = sortOrder;
+        } else {
+          orders[groupName] = Math.min(orders[groupName], sortOrder);
+        }
+      });
+    });
+
+    return Object.keys(counts)
+      .sort((left, right) => {
+        const leftOrder = toFiniteNumber(orders[left], Number.MAX_SAFE_INTEGER);
+        const rightOrder = toFiniteNumber(orders[right], Number.MAX_SAFE_INTEGER);
+        if (leftOrder !== rightOrder) {
+          return leftOrder - rightOrder;
+        }
+        return left.localeCompare(right, "vi");
+      })
+      .map((groupName) => ({
+        name: groupName,
+        count: counts[groupName],
+      }));
+  }
+
+  function renderStrategicSummary(items) {
+    if (!elements.strategicSummary) {
+      return;
+    }
+
+    const summaryItems = buildStrategicSummary(items);
+    const totalQty = summaryItems.reduce((sum, item) => sum + Number(item.qty_sold || 0), 0);
+    const totalRevenue = summaryItems.reduce((sum, item) => sum + Number(item.revenue || 0), 0);
+
+    const cards = [
+      {
+        label: "Tổng nhóm HCL",
+        value: formatNumber(summaryItems.length),
+        hint: "Số nhóm có phát sinh trong bộ lọc hiện tại",
+      },
+      {
+        label: "Tổng số lượng",
+        value: formatNumber(totalQty),
+        hint: "Tổng SL đã bán/tặng trong danh sách đang xem",
+      },
+      {
+        label: "Tổng doanh thu",
+        value: formatCurrency(totalRevenue),
+        hint: "Doanh thu quy đổi từ các nhóm HCL đang hiển thị",
+      },
+    ];
+
+    summaryItems.slice(0, 6).forEach((item) => {
+      cards.push({
+        label: item.group_label,
+        value: `${formatNumber(item.qty_sold)} SP`,
+        hint: formatCurrency(item.revenue),
+      });
+    });
+
+    elements.strategicSummary.innerHTML = cards
+      .map(
+        (card) => `
+          <div class="dashboard-strategic-card">
+            <span class="dashboard-strategic-card__label">${escapeHtml(card.label)}</span>
+            <span class="dashboard-strategic-card__value">${escapeHtml(card.value)}</span>
+            <span class="dashboard-strategic-card__hint">${escapeHtml(card.hint)}</span>
+          </div>
+        `,
+      )
+      .join("");
+  }
+
+  function buildStrategicSummary(items) {
+    const grouped = new Map();
+
+    (Array.isArray(items) ? items : []).forEach((item) => {
+      if (!item?.is_strategic_group) {
+        return;
+      }
+
+      const groupLabel = String(item?.strategic_group_label || item?.primary_strategic_group || "");
+      if (!groupLabel) {
+        return;
+      }
+
+      if (!grouped.has(groupLabel)) {
+        grouped.set(groupLabel, {
+          group_label: groupLabel,
+          sort_order: toFiniteNumber(item?.strategic_sort_order, Number.MAX_SAFE_INTEGER),
+          qty_sold: 0,
+          revenue: 0,
+        });
+      }
+
+      const current = grouped.get(groupLabel);
+      current.qty_sold += Number(item?.qty_sold || 0);
+      current.revenue += Number(item?.revenue || 0);
+      current.sort_order = Math.min(
+        current.sort_order,
+        toFiniteNumber(item?.strategic_sort_order, Number.MAX_SAFE_INTEGER),
+      );
+    });
+
+    return Array.from(grouped.values()).sort((left, right) => {
+      if (left.sort_order !== right.sort_order) {
+        return left.sort_order - right.sort_order;
+      }
+      return String(left.group_label || "").localeCompare(String(right.group_label || ""), "vi");
+    });
+  }
+
   function renderHourly(items, peakHour) {
+    if (!elements.hourlyChart) {
+      return;
+    }
+
     elements.hourlyChart.innerHTML = "";
 
     if (!items.length || items.every((item) => Number(item.orders || 0) === 0)) {
-      elements.hourlyEmpty.classList.remove("hidden");
+      if (elements.hourlyEmpty) {
+        elements.hourlyEmpty.classList.remove("hidden");
+      }
       if (elements.peakHour) {
         elements.peakHour.textContent = "Chưa có dữ liệu";
       }
@@ -237,7 +456,9 @@
       return;
     }
 
-    elements.hourlyEmpty.classList.add("hidden");
+    if (elements.hourlyEmpty) {
+      elements.hourlyEmpty.classList.add("hidden");
+    }
     const maxOrders = Math.max(...items.map((item) => Number(item.orders || 0)), 1);
 
     items.forEach((item) => {
@@ -257,9 +478,10 @@
       elements.hourlyChart.appendChild(bar);
     });
 
-    const peakText = peakHour && Number(peakHour.orders || 0) > 0
-      ? `${peakHour.hour_label} • ${formatNumber(peakHour.orders)} đơn • ${formatCurrency(peakHour.revenue || 0)}`
-      : "Chưa có dữ liệu";
+    const peakText =
+      peakHour && Number(peakHour.orders || 0) > 0
+        ? `${peakHour.hour_label} • ${formatNumber(peakHour.orders)} đơn • ${formatCurrency(peakHour.revenue || 0)}`
+        : "Chưa có dữ liệu";
 
     if (elements.peakHour) {
       elements.peakHour.textContent = peakText;
@@ -270,31 +492,52 @@
   }
 
   function renderTopProducts(items, emptyMessage) {
+    if (!elements.allProducts) {
+      return;
+    }
+
     if (!items.length) {
       elements.allProducts.innerHTML = `<tr><td colspan="7" class="px-3 py-8 text-center text-sm text-gray-400">${escapeHtml(emptyMessage || "Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.")}</td></tr>`;
       return;
     }
 
-    elements.allProducts.innerHTML = items.map((item, index) => {
-      const sku = item.product_sku ? escapeHtml(item.product_sku) : '<span class="text-gray-300">-</span>';
-      const beginningInv = formatNumber(item.beginning_inventory || 0);
-      const endingInv = formatNumber(item.ending_inventory || 0);
-      const qtySold = formatNumber(item.qty_sold || 0);
-      const revenue = formatCurrency(item.revenue || 0);
-      return `
-        <tr class="border-b border-gray-100 last:border-b-0">
-          <td class="px-1 py-1 font-semibold text-gray-600">${index + 1}</td>
-          <td class="px-1 py-1">
-            <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
-          </td>
-          <td class="px-1 py-1 text-gray-500">${sku}</td>
-          <td class="px-1 py-1 text-right font-semibold text-gray-700">${beginningInv}</td>
-          <td class="px-1 py-1 text-right font-semibold text-gray-700">${qtySold}</td>
-          <td class="px-1 py-1 text-right font-semibold text-gray-700">${escapeHtml(revenue)}</td>
-          <td class="px-1 py-1 text-right font-semibold text-gray-700">${endingInv}</td>
-        </tr>
-      `;
-    }).join("");
+    let previousGroupLabel = null;
+
+    elements.allProducts.innerHTML = items
+      .map((item, index) => {
+        const sku = item.product_sku
+          ? escapeHtml(item.product_sku)
+          : '<span class="text-gray-300">-</span>';
+        const beginningInv = formatNumber(item.beginning_inventory || 0);
+        const endingInv = formatNumber(item.ending_inventory || 0);
+        const qtySold = formatNumber(item.qty_sold || 0);
+        const revenue = formatCurrency(item.revenue || 0);
+        const groupLabel = String(item.strategic_group_label || "").trim() || "Không thuộc nhóm hàng";
+        const shouldRenderGroupHeader = groupLabel !== previousGroupLabel;
+        previousGroupLabel = groupLabel;
+
+        return `
+          ${shouldRenderGroupHeader ? `
+            <tr class="dashboard-group-row">
+              <td colspan="7" class="px-1 py-2 text-xs font-bold uppercase tracking-[0.08em] text-red-600">
+                ${escapeHtml(groupLabel)}
+              </td>
+            </tr>
+          ` : ""}
+          <tr class="border-b border-gray-100 last:border-b-0">
+            <td class="px-1 py-1 font-semibold text-gray-600">${index + 1}</td>
+            <td class="px-1 py-1">
+              <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
+            </td>
+            <td class="px-1 py-1 text-gray-500">${sku}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700">${beginningInv}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700">${qtySold}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700">${escapeHtml(revenue)}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700">${endingInv}</td>
+          </tr>
+        `;
+      })
+      .join("");
   }
 
   function syncProductsTabs() {
@@ -304,8 +547,12 @@
   }
 
   function syncDateInputsFromState() {
-    elements.startDate.value = state.startDate;
-    elements.endDate.value = state.endDate;
+    if (elements.startDate) {
+      elements.startDate.value = state.startDate;
+    }
+    if (elements.endDate) {
+      elements.endDate.value = state.endDate;
+    }
   }
 
   function getDateValueFromInput(input, fallback) {
@@ -337,20 +584,32 @@
   function applyProductFilters(items) {
     const list = Array.isArray(items) ? items : [];
     return list.filter((item, idx) => {
+      const groups = Array.isArray(item?.strategic_groups) ? item.strategic_groups : [];
+      if (state.selectedStrategicGroups.length) {
+        const matched = groups.some((groupName) =>
+          state.selectedStrategicGroups.indexOf(groupName) !== -1,
+        );
+        if (!matched) {
+          return false;
+        }
+      }
+
       const checks = {
-        index: String(idx + 1),
-        name: String(item?.product_name || ""),
-        sku: String(item?.product_sku || ""),
-        beginning: formatNumber(item?.beginning_inventory || 0),
-        sold: formatNumber(item?.qty_sold || 0),
-        revenue: formatCurrency(item?.revenue || 0),
-        ending: formatNumber(item?.ending_inventory || 0),
+        index: normalizeSearchText(String(idx + 1)),
+        name: normalizeSearchText(item?.product_name || ""),
+        sku: normalizeSearchText(item?.product_sku || ""),
+        beginning: normalizeSearchText(formatNumber(item?.beginning_inventory || 0)),
+        sold: normalizeSearchText(formatNumber(item?.qty_sold || 0)),
+        revenue: normalizeSearchText(formatCurrency(item?.revenue || 0)),
+        ending: normalizeSearchText(formatNumber(item?.ending_inventory || 0)),
       };
 
       return Object.keys(state.productFilters).every((key) => {
         const keyword = state.productFilters[key];
-        if (!keyword) return true;
-        return String(checks[key] || "").toLowerCase().includes(keyword);
+        if (!keyword) {
+          return true;
+        }
+        return String(checks[key] || "").includes(keyword);
       });
     });
   }
@@ -388,6 +647,15 @@
       .replace(/'/g, "&#39;");
   }
 
+  function normalizeSearchText(value) {
+    return String(value || "").trim().toLowerCase();
+  }
+
+  function toFiniteNumber(value, fallback) {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : fallback;
+  }
+
   function storeProductsForExport(soldItems, giftItems) {
     const sold = Array.isArray(soldItems) ? soldItems : [];
     const gift = Array.isArray(giftItems) ? giftItems : [];
@@ -406,7 +674,15 @@
     const merged = new Map();
 
     const appendItem = (item) => {
-      const key = String(item?.product_id || item?.wp_product_id || item?.product_sku || item?.barcode_main || item?.product_name || "");
+      const key = String(
+        item?.product_id ||
+          item?.wp_product_id ||
+          item?.product_sku ||
+          item?.barcode_main ||
+          item?.product_name ||
+          "",
+      );
+
       if (!merged.has(key)) {
         merged.set(key, {
           ...item,
@@ -421,18 +697,55 @@
       const current = merged.get(key);
       current.qty_sold += Number(item?.qty_sold || 0);
       current.revenue += Number(item?.revenue || 0);
-      current.beginning_inventory = Math.max(Number(current.beginning_inventory || 0), Number(item?.beginning_inventory || 0));
-      current.ending_inventory = Math.max(Number(current.ending_inventory || 0), Number(item?.ending_inventory || 0));
+      current.beginning_inventory = Math.max(
+        Number(current.beginning_inventory || 0),
+        Number(item?.beginning_inventory || 0),
+      );
+      current.ending_inventory = Math.max(
+        Number(current.ending_inventory || 0),
+        Number(item?.ending_inventory || 0),
+      );
+
+      if (!current.is_strategic_group && item?.is_strategic_group) {
+        current.is_strategic_group = true;
+        current.strategic_group_id = item?.strategic_group_id || 0;
+        current.strategic_group_code = item?.strategic_group_code || "";
+        current.strategic_group_name = item?.strategic_group_name || "";
+        current.strategic_group_path = item?.strategic_group_path || "";
+        current.strategic_group_label = item?.strategic_group_label || "";
+        current.strategic_sort_order = item?.strategic_sort_order;
+        current.strategic_groups = Array.isArray(item?.strategic_groups)
+          ? item.strategic_groups.slice()
+          : [];
+        current.primary_strategic_group = item?.primary_strategic_group || "";
+      }
     };
 
     soldItems.forEach(appendItem);
     giftItems.forEach(appendItem);
 
-    return Array.from(merged.values()).sort((left, right) => {
-      if (Number(left.qty_sold || 0) === Number(right.qty_sold || 0)) {
-        return String(left.product_name || "").localeCompare(String(right.product_name || ""), "vi");
-      }
-      return Number(right.qty_sold || 0) - Number(left.qty_sold || 0);
-    });
+    return Array.from(merged.values()).sort(compareProductsForDisplay);
+  }
+
+  function compareProductsForDisplay(left, right) {
+    const leftStrategic = left?.is_strategic_group ? 0 : 1;
+    const rightStrategic = right?.is_strategic_group ? 0 : 1;
+    if (leftStrategic !== rightStrategic) {
+      return leftStrategic - rightStrategic;
+    }
+
+    const leftOrder = toFiniteNumber(left?.strategic_sort_order, Number.MAX_SAFE_INTEGER);
+    const rightOrder = toFiniteNumber(right?.strategic_sort_order, Number.MAX_SAFE_INTEGER);
+    if (leftOrder !== rightOrder) {
+      return leftOrder - rightOrder;
+    }
+
+    const leftQty = Math.abs(Number(left?.qty_sold || 0));
+    const rightQty = Math.abs(Number(right?.qty_sold || 0));
+    if (leftQty !== rightQty) {
+      return rightQty - leftQty;
+    }
+
+    return String(left?.product_name || "").localeCompare(String(right?.product_name || ""), "vi");
   }
 })();

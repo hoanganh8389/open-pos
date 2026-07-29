@@ -2960,12 +2960,27 @@ class TGS_POS_Ajax_Order
             $apply_product_delta($row, -$qty_returned, -$line_revenue);
         }
 
+        $strategic_map = self::get_dashboard_strategic_mapping_for_skus(array_values(array_filter(array_map(static function ($product) {
+            return trim((string) ($product['product_sku'] ?? ''));
+        }, $products))));
+
         $products = array_values($products);
         foreach ($products as &$product) {
             $ending_stock = intval($product['ending_inventory'] ?? 0);
             $product['ending_inventory'] = $ending_stock;
             $product['beginning_inventory'] = $ending_stock + intval($product['qty_sold'] ?? 0);
             $product['revenue'] = floatval($product['revenue'] ?? 0);
+            $strategic_info = $strategic_map[trim((string) ($product['product_sku'] ?? ''))] ?? self::get_empty_dashboard_strategic_mapping();
+            $strategic_group_label = (string) ($strategic_info['group_label'] ?? '');
+            $product['strategic_group_id'] = (int) ($strategic_info['group_id'] ?? 0);
+            $product['strategic_group_code'] = (string) ($strategic_info['group_code'] ?? '');
+            $product['strategic_group_name'] = (string) ($strategic_info['group_name'] ?? '');
+            $product['strategic_group_path'] = (string) ($strategic_info['group_path'] ?? '');
+            $product['strategic_group_label'] = $strategic_group_label;
+            $product['strategic_sort_order'] = (int) ($strategic_info['sort_order'] ?? PHP_INT_MAX);
+            $product['strategic_groups'] = $strategic_group_label !== '' ? [$strategic_group_label] : [];
+            $product['primary_strategic_group'] = $strategic_group_label;
+            $product['is_strategic_group'] = !empty($product['strategic_groups']);
         }
         unset($product);
 
@@ -2974,6 +2989,18 @@ class TGS_POS_Ajax_Order
         }));
 
         usort($products, static function ($left, $right) {
+            $left_strategic = !empty($left['is_strategic_group']) ? 0 : 1;
+            $right_strategic = !empty($right['is_strategic_group']) ? 0 : 1;
+            if ($left_strategic !== $right_strategic) {
+                return $left_strategic <=> $right_strategic;
+            }
+
+            $left_order = (int) ($left['strategic_sort_order'] ?? PHP_INT_MAX);
+            $right_order = (int) ($right['strategic_sort_order'] ?? PHP_INT_MAX);
+            if ($left_order !== $right_order) {
+                return $left_order <=> $right_order;
+            }
+
             $left_qty = abs(intval($left['qty_sold'] ?? 0));
             $right_qty = abs(intval($right['qty_sold'] ?? 0));
 
@@ -2992,6 +3019,140 @@ class TGS_POS_Ajax_Order
         });
 
         return $products;
+    }
+
+    private static function get_dashboard_strategic_mapping_for_skus(array $skus)
+    {
+        global $wpdb;
+
+        $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+            return trim((string) $sku);
+        }, $skus))));
+        if (empty($skus)) {
+            return [];
+        }
+
+        $mapping_table = $wpdb->base_prefix . 'global_product_sci_mapping';
+        $hcl_table = $wpdb->base_prefix . 'global_sci';
+        if (
+            $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $mapping_table)) !== $mapping_table ||
+            $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $hcl_table)) !== $hcl_table
+        ) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+        $sql = "SELECT
+                    m.sku,
+                    m.global_sci_id,
+                    s.sci_code,
+                    s.name,
+                    s.path
+                FROM {$mapping_table} m
+                INNER JOIN {$hcl_table} s ON s.id = m.global_sci_id
+                WHERE m.sku IN ({$placeholders})
+                  AND m.global_sci_id > 0
+                  AND (s.is_deleted = 0 OR s.is_deleted IS NULL)";
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) ?: [];
+
+        if (empty($rows)) {
+            return [];
+        }
+
+        $nodes = [];
+        foreach ($rows as $row) {
+            $group_id = (int) ($row['global_sci_id'] ?? 0);
+            if ($group_id <= 0 || isset($nodes[$group_id])) {
+                continue;
+            }
+
+            $nodes[$group_id] = [
+                'group_id' => $group_id,
+                'path_sort_key' => self::normalize_dashboard_strategic_path($row['path'] ?? ''),
+            ];
+        }
+
+        uasort($nodes, static function ($left, $right) {
+            $path_compare = strcmp((string) ($left['path_sort_key'] ?? ''), (string) ($right['path_sort_key'] ?? ''));
+            if ($path_compare !== 0) {
+                return $path_compare;
+            }
+
+            return ((int) ($left['group_id'] ?? 0)) <=> ((int) ($right['group_id'] ?? 0));
+        });
+
+        $sort_order_map = [];
+        $sort_index = 0;
+        foreach ($nodes as $group_id => $node) {
+            $sort_order_map[(int) $group_id] = $sort_index++;
+        }
+
+        $mapping = [];
+        foreach ($rows as $row) {
+            $sku = trim((string) ($row['sku'] ?? ''));
+            $group_id = (int) ($row['global_sci_id'] ?? 0);
+            if ($sku === '' || $group_id <= 0 || isset($mapping[$sku])) {
+                continue;
+            }
+
+            $mapping[$sku] = [
+                'group_id' => $group_id,
+                'group_code' => trim((string) ($row['sci_code'] ?? '')),
+                'group_name' => trim((string) ($row['name'] ?? '')),
+                'group_path' => trim((string) ($row['path'] ?? '')),
+                'group_label' => self::build_dashboard_strategic_group_label($row),
+                'sort_order' => (int) ($sort_order_map[$group_id] ?? PHP_INT_MAX),
+            ];
+        }
+
+        return $mapping;
+    }
+
+    private static function build_dashboard_strategic_group_label(array $row)
+    {
+        $name = trim((string) ($row['name'] ?? ''));
+        $code = trim((string) ($row['sci_code'] ?? ''));
+
+        if ($name !== '' && $code !== '') {
+            return $code . ' - ' . $name;
+        }
+
+        if ($name !== '') {
+            return $name;
+        }
+
+        if ($code !== '') {
+            return $code;
+        }
+
+        return trim((string) ($row['path'] ?? ''));
+    }
+
+    private static function normalize_dashboard_strategic_path($path)
+    {
+        $normalized = str_replace('\\', '/', trim((string) $path));
+        $segments = array_values(array_filter(array_map('trim', explode('/', $normalized)), 'strlen'));
+        if (empty($segments)) {
+            return 'zzz';
+        }
+
+        $lowered = array_map(static function ($segment) {
+            return function_exists('mb_strtolower') ? mb_strtolower($segment, 'UTF-8') : strtolower($segment);
+        }, $segments);
+
+        return implode('/', $lowered);
+    }
+
+    private static function get_empty_dashboard_strategic_mapping()
+    {
+        return [
+            'group_id' => 0,
+            'group_code' => '',
+            'group_name' => '',
+            'group_path' => '',
+            'group_label' => '',
+            'sort_order' => PHP_INT_MAX,
+        ];
     }
 
     private static function get_dashboard_all_sold_products($start, $end, $only_gift = false)

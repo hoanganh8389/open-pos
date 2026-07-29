@@ -1513,6 +1513,40 @@ if (
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
+    .pos-compact-field__input-wrap {
+        position: relative;
+    }
+
+    .pos-compact-input--inline-edit {
+        padding-right: 56px;
+    }
+
+    .pos-compact-field__edit-btn {
+        position: absolute;
+        top: 50%;
+        right: 6px;
+        transform: translateY(-50%);
+        min-width: 42px;
+        height: 24px;
+        padding: 0 8px;
+        border-radius: 7px;
+        border: 1px solid #9BB8E5;
+        background: #F2F7FF;
+        color: #18488A;
+        font-size: 10.5px;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    .pos-compact-field__edit-btn:hover {
+        background: #E4EEFC;
+    }
+
+    .pos-compact-field__edit-btn:disabled {
+        opacity: 0.6;
+        cursor: wait;
+    }
+
     .pos-compact-customer__actions {
         display: grid;
         gap: 8px;
@@ -3382,23 +3416,75 @@ if (
                             <div class="pos-compact-customer__details">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Tên KH</label>
-                                    <input type="text" class="pos-compact-input"
-                                        :value="getCompactCustomerField('name')" readonly>
+                                    <div class="pos-compact-field__input-wrap">
+                                        <input type="text" class="pos-compact-input pos-compact-input--inline-edit"
+                                            data-compact-customer-field="name"
+                                            :value="isCompactCustomerFieldEditing('name') ? compactCustomerDrafts.name : getCompactCustomerField('name')"
+                                            x-on:input="compactCustomerDrafts.name = $event.target.value"
+                                            x-on:blur="saveCompactCustomerField('name')"
+                                            x-on:keydown.enter.prevent="saveCompactCustomerField('name')"
+                                            x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('name')"
+                                            :readonly="!isCompactCustomerFieldEditing('name')">
+                                        <button type="button" class="pos-compact-field__edit-btn"
+                                            x-on:mousedown.prevent="null"
+                                            x-on:click="isCompactCustomerFieldEditing('name') ? saveCompactCustomerField('name') : startCompactCustomerFieldEdit('name')"
+                                            :disabled="compactCustomerSavingField === 'name'"
+                                            x-text="compactCustomerSavingField === 'name' ? '...' : (isCompactCustomerFieldEditing('name') ? 'Lưu' : 'Sửa')"></button>
+                                    </div>
                                 </div>
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Địa chỉ</label>
-                                    <input type="text" class="pos-compact-input"
-                                        :value="getCompactCustomerField('address')" readonly>
+                                    <div class="pos-compact-field__input-wrap">
+                                        <input type="text" class="pos-compact-input pos-compact-input--inline-edit"
+                                            data-compact-customer-field="address"
+                                            :value="isCompactCustomerFieldEditing('address') ? compactCustomerDrafts.address : getCompactCustomerField('address')"
+                                            x-on:input="compactCustomerDrafts.address = $event.target.value"
+                                            x-on:blur="saveCompactCustomerField('address')"
+                                            x-on:keydown.enter.prevent="saveCompactCustomerField('address')"
+                                            x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('address')"
+                                            :readonly="!isCompactCustomerFieldEditing('address')">
+                                        <button type="button" class="pos-compact-field__edit-btn"
+                                            x-on:mousedown.prevent="null"
+                                            x-on:click="isCompactCustomerFieldEditing('address') ? saveCompactCustomerField('address') : startCompactCustomerFieldEdit('address')"
+                                            :disabled="compactCustomerSavingField === 'address'"
+                                            x-text="compactCustomerSavingField === 'address' ? '...' : (isCompactCustomerFieldEditing('address') ? 'Lưu' : 'Sửa')"></button>
+                                    </div>
                                 </div>
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">MST</label>
-                                    <input type="text" class="pos-compact-input"
-                                        :value="getCompactCustomerField('tax_code')" readonly>
+                                    <div class="pos-compact-field__input-wrap">
+                                        <input type="text" class="pos-compact-input pos-compact-input--inline-edit"
+                                            data-compact-customer-field="tax_code"
+                                            :value="isCompactCustomerFieldEditing('tax_code') ? compactCustomerDrafts.tax_code : getCompactCustomerField('tax_code')"
+                                            x-on:input="compactCustomerDrafts.tax_code = $event.target.value"
+                                            x-on:blur="saveCompactCustomerField('tax_code')"
+                                            x-on:keydown.enter.prevent="saveCompactCustomerField('tax_code')"
+                                            x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('tax_code')"
+                                            :readonly="!isCompactCustomerFieldEditing('tax_code')">
+                                        <button type="button" class="pos-compact-field__edit-btn"
+                                            x-on:mousedown.prevent="null"
+                                            x-on:click="isCompactCustomerFieldEditing('tax_code') ? saveCompactCustomerField('tax_code') : startCompactCustomerFieldEdit('tax_code')"
+                                            :disabled="compactCustomerSavingField === 'tax_code'"
+                                            x-text="compactCustomerSavingField === 'tax_code' ? '...' : (isCompactCustomerFieldEditing('tax_code') ? 'Lưu' : 'Sửa')"></button>
+                                    </div>
                                 </div>
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Email</label>
-                                    <input type="text" class="pos-compact-input"
-                                        :value="getCompactCustomerField('email')" readonly>
+                                    <div class="pos-compact-field__input-wrap">
+                                        <input type="text" class="pos-compact-input pos-compact-input--inline-edit"
+                                            data-compact-customer-field="email"
+                                            :value="isCompactCustomerFieldEditing('email') ? compactCustomerDrafts.email : getCompactCustomerField('email')"
+                                            x-on:input="compactCustomerDrafts.email = $event.target.value"
+                                            x-on:blur="saveCompactCustomerField('email')"
+                                            x-on:keydown.enter.prevent="saveCompactCustomerField('email')"
+                                            x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('email')"
+                                            :readonly="!isCompactCustomerFieldEditing('email')">
+                                        <button type="button" class="pos-compact-field__edit-btn"
+                                            x-on:mousedown.prevent="null"
+                                            x-on:click="isCompactCustomerFieldEditing('email') ? saveCompactCustomerField('email') : startCompactCustomerFieldEdit('email')"
+                                            :disabled="compactCustomerSavingField === 'email'"
+                                            x-text="compactCustomerSavingField === 'email' ? '...' : (isCompactCustomerFieldEditing('email') ? 'Lưu' : 'Sửa')"></button>
+                                    </div>
                                 </div>
                             </div>
 

@@ -34,31 +34,29 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     ]);
     ?>
 
-    <!-- Hàng 1: dòng tiền — thu vào, chi ra, còn lại -->
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Tiền mặt</span>
-            <strong id="dashboard-cash-revenue" class="dashboard-card__value">0d</strong>
+            <strong id="dashboard-cash-revenue" class="dashboard-card__value">0đ</strong>
             <span class="dashboard-card__hint">Tổng phiếu thu tiền mặt</span>
         </div>
         <div class="dashboard-card">
             <span class="dashboard-card__label">Chuyển khoản</span>
-            <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0d</strong>
+            <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
             <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản</span>
         </div>
         <div class="dashboard-card dashboard-card--refund">
             <span class="dashboard-card__label">Tổng phiếu chi</span>
-            <strong id="dashboard-refund-amount" class="dashboard-card__value">0d</strong>
+            <strong id="dashboard-refund-amount" class="dashboard-card__value">0đ</strong>
             <span class="dashboard-card__hint">Tiền hoàn trả khách</span>
         </div>
         <div class="dashboard-card dashboard-card--net">
             <span class="dashboard-card__label">Doanh thu cuối cùng</span>
-            <strong id="dashboard-net-revenue" class="dashboard-card__value">0d</strong>
-            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản − Tiền hoàn</span>
+            <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
+            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản - Tiền hoàn</span>
         </div>
     </div>
 
-    <!-- Hàng 2: số lượng -->
     <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Số đơn</span>
@@ -81,8 +79,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
             <div>
                 <h2 class="pos-section-title mb-1">Thống kê sản phẩm</h2>
-                <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã
-                    chọn.</p>
+                <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
             </div>
         </div>
         <?php
@@ -102,7 +99,9 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             ],
             'tbody_id' => 'dashboard-all-products',
             'render_empty_row' => false,
-            'before_table_html' => '<div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">'
+            'before_table_html' => '<div id="dashboard-strategic-summary" class="dashboard-strategic-summary"></div>'
+                . '<div id="dashboard-strategic-groups" class="dashboard-strategic-groups"></div>'
+                . '<div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">'
                 . '<button type="button" id="dashboard-products-tab-all" data-tab="all" class="dashboard-products-tab is-active">Tất cả</button>'
                 . '<button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab">Hàng bán</button>'
                 . '<button type="button" id="dashboard-products-tab-gift" data-tab="gift" class="dashboard-products-tab">Hàng tặng</button>'
@@ -122,13 +121,10 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
             <div>
                 <h3 class="text-lg font-semibold text-gray-900 mb-1">Khung giờ đông khách</h3>
-                <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.
-                </p>
+                <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.</p>
             </div>
-            <button type="button"
-                class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100"
-                data-hourly-close="1" aria-label="Đóng modal">
-                ✕
+            <button type="button" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100" data-hourly-close="1" aria-label="Đóng modal">
+                ×
             </button>
         </div>
         <div class="p-6 overflow-y-auto">
@@ -136,8 +132,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <p class="text-xs text-gray-500 mb-1">Giờ cao điểm</p>
                 <p id="dashboard-modal-peak-hour" class="text-sm font-semibold text-gray-800 mb-0">Chưa có dữ liệu</p>
             </div>
-            <div id="dashboard-hourly-empty"
-                class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
+            <div id="dashboard-hourly-empty" class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
                 Chưa có đơn hàng trong khoảng thời gian đã chọn.
             </div>
             <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
@@ -184,7 +179,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     background: #ffffff;
 }
 
-/* Tiền chi ra: đỏ để phân biệt ngay với các thẻ tiền thu vào. */
 .dashboard-card--refund {
     border-color: rgba(220, 38, 38, 0.25);
     background: #fef2f2;
@@ -194,7 +188,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     color: #dc2626;
 }
 
-/* Con số chốt của kỳ. */
 .dashboard-card--net {
     border-color: rgba(5, 150, 105, 0.3);
     background: #ecfdf5;
@@ -222,6 +215,100 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     margin-top: auto;
     font-size: 0.75rem;
     color: #64748b;
+}
+
+.dashboard-strategic-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+}
+
+.dashboard-strategic-card {
+    border: 1px solid rgba(148, 163, 184, 0.2);
+    border-radius: 1rem;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+    padding: 0.85rem 1rem;
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
+}
+
+.dashboard-strategic-card__label {
+    display: block;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin-bottom: 0.35rem;
+}
+
+.dashboard-strategic-card__value {
+    display: block;
+    font-size: 1.1rem;
+    font-weight: 800;
+    color: #0f172a;
+    line-height: 1.2;
+}
+
+.dashboard-strategic-card__hint {
+    display: block;
+    margin-top: 0.25rem;
+    font-size: 0.78rem;
+    color: #64748b;
+}
+
+.dashboard-strategic-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-bottom: 1rem;
+}
+
+.dashboard-strategic-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 9999px;
+    background: #fff;
+    color: #475569;
+    padding: 0.52rem 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 700;
+    line-height: 1;
+    transition: all 0.18s ease;
+}
+
+.dashboard-strategic-chip:hover,
+.dashboard-strategic-chip.active {
+    border-color: color-mix(in srgb, var(--pos-accent) 35%, transparent);
+    color: var(--pos-accent);
+    box-shadow: 0 8px 18px rgba(15, 23, 42, 0.08);
+}
+
+.dashboard-strategic-chip.active {
+    background: var(--pos-accent);
+    border-color: var(--pos-accent);
+    color: #fff;
+}
+
+.dashboard-strategic-chip-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.35rem;
+    border-radius: 9999px;
+    background: #e2e8f0;
+    color: #475569;
+    font-size: 0.7rem;
+    font-weight: 800;
+}
+
+.dashboard-strategic-chip.active .dashboard-strategic-chip-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: #fff;
 }
 
 .dashboard-hourly-floating-btn {
@@ -304,9 +391,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 }
 </style>
 
-<script
-    src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>">
-</script>
+<script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
 
 <script>
 function toggleMobileMenu() {
