@@ -438,6 +438,14 @@ function initPosApp() {
     isEditingCustomer: false,
     compactQtyEditKey: "",
     compactQtyDraft: "",
+    compactCustomerEditField: "",
+    compactCustomerSavingField: "",
+    compactCustomerDrafts: {
+      name: "",
+      address: "",
+      tax_code: "",
+      email: "",
+    },
     newCustomer: {
       id: "",
       name: "",

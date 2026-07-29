@@ -240,6 +240,185 @@ window.posCustomerMethods = {
     activeTab.customer = normalizedCustomer;
     this.selectedCustomer = normalizedCustomer;
     this.customerSearch = "";
+    this.resetCompactCustomerInlineEdit();
+  },
+
+  resetCompactCustomerInlineEdit() {
+    this.compactCustomerEditField = "";
+    this.compactCustomerSavingField = "";
+    this.compactCustomerDrafts = {
+      name: this.getCompactCustomerField("name"),
+      address: this.getCompactCustomerField("address"),
+      tax_code: this.getCompactCustomerField("tax_code"),
+      email: this.getCompactCustomerField("email"),
+    };
+  },
+
+  isCompactCustomerFieldEditing(field) {
+    return this.compactCustomerEditField === field;
+  },
+
+  canEditCompactCustomerField() {
+    return this.hasIdentifiedCustomer();
+  },
+
+  validateCompactCustomerInlineField(field, value) {
+    const normalizedValue = String(value || "").trim();
+
+    if (field === "name" && !normalizedValue) {
+      return "Tên khách hàng không được để trống";
+    }
+
+    if (
+      field === "email" &&
+      normalizedValue &&
+      !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedValue)
+    ) {
+      return "Email không hợp lệ";
+    }
+
+    return "";
+  },
+
+  startCompactCustomerFieldEdit(field) {
+    if (!this.canEditCompactCustomerField()) {
+      this.promptSelectCustomerSearch();
+      return;
+    }
+
+    if (this.compactCustomerEditField && this.compactCustomerEditField !== field) {
+      this.cancelCompactCustomerFieldEdit(this.compactCustomerEditField);
+    }
+
+    this.compactCustomerEditField = field;
+    this.compactCustomerDrafts = {
+      ...this.compactCustomerDrafts,
+      [field]: this.getCompactCustomerField(field),
+    };
+
+    this.$nextTick(() => {
+      const input = document.querySelector(
+        `[data-compact-customer-field="${field}"]`,
+      );
+      if (input && typeof input.focus === "function") {
+        input.focus();
+        if (typeof input.select === "function") {
+          input.select();
+        }
+      }
+    });
+  },
+
+  cancelCompactCustomerFieldEdit(field = "") {
+    const targetField = field || this.compactCustomerEditField;
+    if (!targetField) {
+      return;
+    }
+
+    this.compactCustomerDrafts = {
+      ...this.compactCustomerDrafts,
+      [targetField]: this.getCompactCustomerField(targetField),
+    };
+
+    if (!field || this.compactCustomerEditField === field) {
+      this.compactCustomerEditField = "";
+    }
+  },
+
+  async saveCompactCustomerField(field) {
+    if (
+      !field ||
+      this.compactCustomerSavingField === field ||
+      !this.canEditCompactCustomerField()
+    ) {
+      return;
+    }
+
+    const customer = this.normalizeCustomer(this.selectedCustomer);
+    if (this.isGuestCustomer(customer)) {
+      this.promptSelectCustomerSearch();
+      return;
+    }
+
+    if (!String(customer.phone || "").trim()) {
+      this.showToast("warning", "Khách hàng này chưa có SĐT để cập nhật nhanh");
+      this.compactCustomerEditField = "";
+      return;
+    }
+
+    const draftValue = String(this.compactCustomerDrafts?.[field] || "").trim();
+    const currentValue = String(customer?.[field] || "").trim();
+
+    const fieldError = this.validateCompactCustomerInlineField(field, draftValue);
+    if (fieldError) {
+      this.showToast("warning", fieldError);
+      this.startCompactCustomerFieldEdit(field);
+      return;
+    }
+
+    if (draftValue === currentValue) {
+      this.compactCustomerEditField = "";
+      return;
+    }
+
+    this.compactCustomerSavingField = field;
+
+    const payload = {
+      id: String(customer.tgs_person_id || customer.id || "").replace(/^tgs_/, ""),
+      name: field === "name" ? draftValue : customer.name || "",
+      phone: customer.phone || "",
+      address: field === "address" ? draftValue : customer.address || "",
+      email: field === "email" ? draftValue : customer.email || "",
+      tax_code: field === "tax_code" ? draftValue : customer.tax_code || "",
+      note: customer.note || "",
+      baby_birthdate: customer.baby_birthdate || "",
+    };
+
+    const babyParsed = this.parseBabyBirthdateForBackend(payload.baby_birthdate);
+    if (babyParsed.error) {
+      this.compactCustomerSavingField = "";
+      this.showToast("warning", babyParsed.error);
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_save_customer");
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+    formData.append("customer_id", payload.id);
+    formData.append("name", payload.name);
+    formData.append("phone", payload.phone);
+    formData.append("address", payload.address);
+    formData.append("email", payload.email);
+    formData.append("tax_code", payload.tax_code);
+    formData.append("note", payload.note);
+    formData.append("baby_birthdate", babyParsed.value);
+
+    try {
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        {
+          method: "POST",
+          body: formData,
+        },
+      );
+      const data = await response.json();
+
+      if (!data.success) {
+        this.showToast("error", data?.data?.message || "Không lưu được khách hàng");
+        return;
+      }
+
+      this.selectCustomer(data.data);
+      this.resetCompactCustomerInlineEdit();
+      this.showToast("success", "Đã cập nhật khách hàng");
+    } catch (error) {
+      this.showToast("error", "Không lưu được khách hàng");
+    } finally {
+      this.compactCustomerSavingField = "";
+      if (this.compactCustomerEditField === field) {
+        this.compactCustomerEditField = "";
+      }
+    }
   },
 
   focusCustomerSearch() {
@@ -460,6 +639,7 @@ window.posCustomerMethods = {
     this.getCurrentTab().customer = normalizedCustomer;
     this.showCustomerDropdown = false;
     this.existingCustomerMatch = null;
+    this.resetCompactCustomerInlineEdit();
     this.checkPromotions();
     this.fetchCustomerPoints();
 
@@ -479,6 +659,7 @@ window.posCustomerMethods = {
     this.showCustomerDropdown = false;
     this.existingCustomerMatch = null;
     this.getCurrentTab().customer = guestCustomer;
+    this.resetCompactCustomerInlineEdit();
     this.customerPoints = 0;
     this.availableRewards = [];
     this.selectedRewards = [];
@@ -544,6 +725,7 @@ window.posCustomerMethods = {
     this.babyBirthdateError = "";
     this.existingCustomerMatch = null;
     this.isValidatingPhone = false;
+    this.resetCompactCustomerInlineEdit();
     this.newCustomer = {
       id: "",
       name: "",

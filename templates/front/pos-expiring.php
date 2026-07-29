@@ -464,8 +464,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
     .tgs-strategic-chip.active {
         border-color: var(--pos-accent);
-        background: color-mix(in srgb, var(--pos-accent) 10%, #ffffff);
-        color: #0f172a;
+        background: var(--pos-accent);
+        color: #ffffff;
     }
 
     .tgs-strategic-chip-count {
@@ -483,8 +483,8 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     }
 
     .tgs-strategic-chip.active .tgs-strategic-chip-count {
-        background: #ffffff;
-        color: var(--pos-accent);
+        background: rgba(255, 255, 255, 0.22);
+        color: #ffffff;
     }
 
 .tgs-section-tone-nontracking {
