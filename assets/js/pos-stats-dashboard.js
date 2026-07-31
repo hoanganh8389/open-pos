@@ -548,10 +548,21 @@
 
   function syncDateInputsFromState() {
     if (elements.startDate) {
-      elements.startDate.value = state.startDate;
+      if (window.posSetDateInputValue) {
+        window.posSetDateInputValue(elements.startDate, state.startDate);
+      } else {
+        elements.startDate.value = state.startDate;
+      }
     }
     if (elements.endDate) {
-      elements.endDate.value = state.endDate;
+      if (window.posSetDateInputValue) {
+        window.posSetDateInputValue(elements.endDate, state.endDate);
+      } else {
+        elements.endDate.value = state.endDate;
+      }
+    }
+    if (window.posRefreshTodayButtons) {
+      window.posRefreshTodayButtons();
     }
   }
 

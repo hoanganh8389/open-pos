@@ -151,6 +151,53 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
     background: #f9fafb;
 }
 
+.pos-today-btn {
+    position: relative;
+    isolation: isolate;
+}
+
+.pos-today-btn::before {
+    content: "";
+    position: absolute;
+    inset: -2px;
+    border-radius: inherit;
+    background: linear-gradient(120deg, #60a5fa, var(--pos-accent), #34d399, #f59e0b, #60a5fa);
+    background-size: 220% 220%;
+    opacity: 0;
+    z-index: -1;
+    transition: opacity 0.2s ease;
+    animation: pos-today-ring 2.8s linear infinite;
+}
+
+.pos-today-btn::after {
+    content: "";
+    position: absolute;
+    inset: 1px;
+    border-radius: calc(0.5rem - 1px);
+    background: #fff;
+    z-index: -1;
+}
+
+.pos-today-btn.is-active {
+    color: var(--pos-accent);
+    border-color: color-mix(in srgb, var(--pos-accent) 45%, #dbeafe);
+    box-shadow: 0 10px 24px rgba(37, 99, 235, 0.14);
+}
+
+.pos-today-btn.is-active::before {
+    opacity: 1;
+}
+
+@keyframes pos-today-ring {
+    0% {
+        background-position: 0% 50%;
+    }
+
+    100% {
+        background-position: 200% 50%;
+    }
+}
+
 .pos-chip-btn {
     padding: 0.5rem 1rem;
     font-size: 0.875rem;
@@ -353,7 +400,9 @@ if (!function_exists('tgs_pos_render_date_filter_card')) {
         $reset_text = isset($config['reset_text']) ? $config['reset_text'] : 'Hôm nay';
         $extra_html = isset($config['extra_html']) ? $config['extra_html'] : '';
 ?>
-<div class="pos-page-card mb-4">
+<div class="pos-page-card mb-4" data-pos-date-filter-card="1"
+    data-start-id="<?php echo esc_attr($start_id); ?>" data-end-id="<?php echo esc_attr($end_id); ?>"
+    data-reset-id="<?php echo esc_attr($reset_id); ?>">
     <div class="pos-filter-grid">
         <label class="pos-filter-label">
             <span class="pos-filter-label-text">Từ ngày</span>
@@ -368,7 +417,7 @@ if (!function_exists('tgs_pos_render_date_filter_card')) {
         <button type="button" id="<?php echo esc_attr($apply_id); ?>" class="pos-btn pos-btn-primary">
             <?php echo esc_html($apply_text); ?>
         </button>
-        <button type="button" id="<?php echo esc_attr($reset_id); ?>" class="pos-btn pos-btn-secondary">
+        <button type="button" id="<?php echo esc_attr($reset_id); ?>" class="pos-btn pos-btn-secondary pos-today-btn">
             <?php echo esc_html($reset_text); ?>
         </button>
     </div>

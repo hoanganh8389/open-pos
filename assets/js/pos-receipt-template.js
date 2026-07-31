@@ -86,6 +86,9 @@ window.TGSReceiptTemplate = {
           item?.product_id ||
           item?.barcode_main ||
           item?.barcodeMain ||
+          item?.unit_name ||
+          item?.selectedSaleUnit ||
+          item?.unit ||
           item?.name ||
           index,
       );
@@ -124,6 +127,63 @@ window.TGSReceiptTemplate = {
     });
 
     return groupedItems;
+  },
+
+  getReceiptItemUnitRatio: function (item) {
+    const ratio = Number(
+      item?.unit_ratio ?? item?.selectedSaleUnitRatio ?? 1,
+    );
+    return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
+  },
+
+  getReceiptItemQty: function (item) {
+    const explicitQty = Number(item?.unit_quantity);
+    if (Number.isFinite(explicitQty) && explicitQty > 0) {
+      return explicitQty;
+    }
+
+    const baseQty = Number(
+      item?.qty ||
+        item?.quantity ||
+        item?.lot_barcodes?.length ||
+        item?.lotBarcodes?.length ||
+        0,
+    );
+    const ratio = this.getReceiptItemUnitRatio(item);
+
+    if (!(baseQty > 0)) {
+      return 0;
+    }
+
+    if (ratio <= 1) {
+      return baseQty;
+    }
+
+    return baseQty / ratio;
+  },
+
+  getReceiptItemUnitName: function (item) {
+    return String(
+      item?.unit_name || item?.selectedSaleUnit || item?.unit || "",
+    ).trim();
+  },
+
+  getReceiptItemPriceAfterTax: function (item) {
+    const explicitPrice = Number(
+      item?.display_price_after_tax ??
+        item?.unit_price_after_tax ??
+        item?.sale_price_after_tax ??
+        0,
+    );
+    if (Number.isFinite(explicitPrice) && explicitPrice > 0) {
+      return explicitPrice;
+    }
+
+    const ratio = this.getReceiptItemUnitRatio(item);
+    const basePrice = Number(item?.price || 0);
+    return Number.isFinite(basePrice) && basePrice > 0
+      ? Math.round(basePrice * ratio)
+      : 0;
   },
 
   generateLotDetailsHtml: function (lotDetails, lotBarcodes, borderClass = "border-gray-300") {
@@ -205,14 +265,9 @@ window.TGSReceiptTemplate = {
 
     const itemsHtml = this.groupItemsByProduct(items)
       .map((item) => {
-        const qty = Number(
-          item.qty ||
-            item.quantity ||
-            item.lot_barcodes?.length ||
-            item.lotBarcodes?.length ||
-            0,
-        );
-        const price = Number(item.price || 0);
+        const qty = Number(this.getReceiptItemQty(item) || 0);
+        const price = Number(this.getReceiptItemPriceAfterTax(item) || 0);
+        const unitName = this.getReceiptItemUnitName(item);
         const tax = Number(item.tax || 0);
         const discountPercent = Number(item.htsoft_discount || 0);
         const itemTotal =
@@ -240,7 +295,7 @@ window.TGSReceiptTemplate = {
               <span>${item.sku || item.product_sku || "—"}</span>
             </div>
             <div class="flex">
-              <span class="w-1/3">×${qty}</span>
+              <span class="w-1/3">×${this.formatNumber(qty)}</span>
               <div class="w-1/3 text-center">
                 <div>${this.formatNumber(price)}</div>
                 ${tax > 0 ? `<div class="text-gray-500">VAT ${tax}%</div>` : ""}

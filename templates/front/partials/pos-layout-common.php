@@ -59,6 +59,53 @@ if (!function_exists('tgs_pos_layout_header')) {
                     dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',
                 };
 
+                window.posFormatLocalDate = function(date) {
+                    var target = date instanceof Date ? date : new Date();
+                    var year = target.getFullYear();
+                    var month = String(target.getMonth() + 1).padStart(2, '0');
+                    var day = String(target.getDate()).padStart(2, '0');
+                    return year + '-' + month + '-' + day;
+                };
+
+                window.posGetTodayIso = function() {
+                    return window.posFormatLocalDate(new Date());
+                };
+
+                window.posSetDateInputValue = function(inputOrId, value) {
+                    var input = typeof inputOrId === 'string' ? document.getElementById(inputOrId) : inputOrId;
+                    if (!input) {
+                        return;
+                    }
+
+                    var normalizedValue = String(value || '').trim();
+                    if (!/^\d{4}-\d{2}-\d{2}$/.test(normalizedValue)) {
+                        normalizedValue = window.posGetTodayIso();
+                    }
+
+                    if (input._flatpickr) {
+                        input._flatpickr.setDate(normalizedValue, false, 'Y-m-d');
+                    } else {
+                        input.value = normalizedValue;
+                    }
+                };
+
+                window.posRefreshTodayButtons = function(scope) {
+                    var root = scope && scope.nodeType === 1 ? scope : document;
+                    var today = window.posGetTodayIso();
+                    root.querySelectorAll('[data-pos-date-filter-card="1"]').forEach(function(card) {
+                        var startInput = document.getElementById(card.dataset.startId || '');
+                        var endInput = document.getElementById(card.dataset.endId || '');
+                        var resetButton = document.getElementById(card.dataset.resetId || '');
+                        if (!startInput || !endInput || !resetButton) {
+                            return;
+                        }
+
+                        var isTodayRange = startInput.value === today && endInput.value === today;
+                        resetButton.classList.toggle('is-active', isTodayRange);
+                        resetButton.setAttribute('aria-pressed', isTodayRange ? 'true' : 'false');
+                    });
+                };
+
                 // Keep native date pickers in Vietnamese where browser supports it.
                 document.documentElement.setAttribute('lang', 'vi');
                 document.addEventListener('DOMContentLoaded', function() {
@@ -67,30 +114,49 @@ if (!function_exists('tgs_pos_layout_header')) {
                         input.setAttribute('data-date-locale', 'vi');
                     });
 
-                    if (!window.flatpickr) {
-                        return;
+                    if (window.flatpickr) {
+                        var viLocale = (window.flatpickr.l10ns && (window.flatpickr.l10ns.vn || window.flatpickr.l10ns.vi))
+                            ? (window.flatpickr.l10ns.vn || window.flatpickr.l10ns.vi)
+                            : 'vn';
+
+                        document.querySelectorAll('input[data-date-locale="vi"]').forEach(function(input) {
+                            if (input.dataset.fpBound === '1') {
+                                return;
+                            }
+
+                            window.flatpickr(input, {
+                                locale: viLocale,
+                                dateFormat: 'Y-m-d',
+                                altInput: true,
+                                altFormat: 'd/m/Y',
+                                allowInput: false,
+                                disableMobile: true,
+                                onChange: function() {
+                                    window.posRefreshTodayButtons();
+                                },
+                            });
+
+                            input.dataset.fpBound = '1';
+                        });
                     }
 
-                    var viLocale = (window.flatpickr.l10ns && (window.flatpickr.l10ns.vn || window.flatpickr.l10ns.vi))
-                        ? (window.flatpickr.l10ns.vn || window.flatpickr.l10ns.vi)
-                        : 'vn';
+                    document.querySelectorAll('[data-pos-date-filter-card="1"]').forEach(function(card) {
+                        var startInput = document.getElementById(card.dataset.startId || '');
+                        var endInput = document.getElementById(card.dataset.endId || '');
+                        [startInput, endInput].forEach(function(input) {
+                            if (!input) {
+                                return;
+                            }
 
-                    document.querySelectorAll('input[data-date-locale="vi"]').forEach(function(input) {
-                        if (input.dataset.fpBound === '1') {
-                            return;
-                        }
-
-                        window.flatpickr(input, {
-                            locale: viLocale,
-                            dateFormat: 'Y-m-d',
-                            altInput: true,
-                            altFormat: 'd/m/Y',
-                            allowInput: false,
-                            disableMobile: true,
+                            ['change', 'input'].forEach(function(eventName) {
+                                input.addEventListener(eventName, function() {
+                                    window.posRefreshTodayButtons(card);
+                                });
+                            });
                         });
-
-                        input.dataset.fpBound = '1';
                     });
+
+                    window.posRefreshTodayButtons();
                 });
             </script>
         </head>

@@ -88,14 +88,14 @@ if (!defined('ABSPATH')) {
                 </div>
 
                 <div class="flex">
-                    <span class="w-1/3" x-text="'×' + item.qty"></span>
+                    <span class="w-1/3" x-text="'×' + formatNumber(getReceiptDisplayQty(item))"></span>
                     <div class="w-1/3 text-center">
-                        <div x-text="formatNumber(item.price)"></div>
+                        <div x-text="formatNumber(getReceiptDisplayUnitPrice(item))"></div>
                         <div x-show="item.tax > 0" class="text-gray-500">VAT <span x-text="item.tax"></span>%</div>
                     </div>
                     <span
                         class="w-1/3 text-right font-medium"
-                        x-text="formatNumber(item.htsoft_discount != null ? Math.round(item.qty * item.price * (1 - (item.htsoft_discount || 0) / 100)) : item.qty * item.price)"></span>
+                        x-text="formatNumber(getReceiptDisplayLineTotal(item))"></span>
                 </div>
 
                 <div x-show="item.htsoft_discount != null && item.htsoft_discount > 0" class="flex justify-end text-gray-500">
