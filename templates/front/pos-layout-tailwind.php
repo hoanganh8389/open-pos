@@ -177,7 +177,8 @@ if (
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <!-- Simple Search - học từ trang Đơn hàng (load TRƯỚC pos-barcode.js) -->
-    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-product-simple-search.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-product-simple-search.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-barcode.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -2827,7 +2828,8 @@ if (
         <div class="pos-splash__panel">
             <!-- Logo + tiêu đề -->
             <div class="pos-splash__brand">
-                <img class="pos-splash__logo" src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo cửa hàng">
+                <img class="pos-splash__logo" src="<?php echo esc_url($store_logo ?: $startup_logo); ?>"
+                    alt="Logo cửa hàng">
             </div>
             <h1 class="pos-splash__title">POS Bán Hàng</h1>
             <p class="pos-splash__subtitle">Đang chuẩn bị mọi thứ cho bạn...</p>
@@ -2837,8 +2839,16 @@ if (
             <div class="pos-splash__cards">
                 <div class="pos-splash__card" data-splash-card="products">
                     <div class="pos-splash__card-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><polyline points="3.27 6.96 12 12.01 20.73 6.96"/><line x1="12" y1="22.08" x2="12" y2="12"/></svg>
-                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path
+                                d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z" />
+                            <polyline points="3.27 6.96 12 12.01 20.73 6.96" />
+                            <line x1="12" y1="22.08" x2="12" y2="12" />
+                        </svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="3">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg></span>
                     </div>
                     <div class="pos-splash__card-text">
                         <span class="pos-splash__card-title">Đang tải sản phẩm</span>
@@ -2848,8 +2858,14 @@ if (
 
                 <div class="pos-splash__card" data-splash-card="stock">
                     <div class="pos-splash__card-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7h-4V3H8v4H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z"/></svg>
-                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path
+                                d="M20 7h-4V3H8v4H4a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1z" />
+                        </svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="3">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg></span>
                     </div>
                     <div class="pos-splash__card-text">
                         <span class="pos-splash__card-title">Kiểm tra tồn kho</span>
@@ -2859,8 +2875,14 @@ if (
 
                 <div class="pos-splash__card" data-splash-card="price">
                     <div class="pos-splash__card-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
-                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z" />
+                            <line x1="7" y1="7" x2="7.01" y2="7" />
+                        </svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="3">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg></span>
                     </div>
                     <div class="pos-splash__card-text">
                         <span class="pos-splash__card-title">Đang cập nhật giá</span>
@@ -2870,8 +2892,15 @@ if (
 
                 <div class="pos-splash__card" data-splash-card="optimize">
                     <div class="pos-splash__card-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg></span>
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="3" />
+                            <path
+                                d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                        </svg>
+                        <span class="pos-splash__card-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                stroke-width="3">
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg></span>
                     </div>
                     <div class="pos-splash__card-text">
                         <span class="pos-splash__card-title">Đang tối ưu hệ thống</span>
@@ -2901,19 +2930,30 @@ if (
             <!-- Footer 4 mục -->
             <div class="pos-splash__footer">
                 <div class="pos-splash__foot-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    </svg>
                     <div><strong>Bảo mật tuyệt đối</strong><span>Dữ liệu luôn được bảo vệ</span></div>
                 </div>
                 <div class="pos-splash__foot-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z" />
+                    </svg>
                     <div><strong>Đồng bộ realtime</strong><span>Cập nhật tức thì</span></div>
                 </div>
                 <div class="pos-splash__foot-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <circle cx="12" cy="12" r="10" />
+                        <polyline points="12 6 12 12 16 14" />
+                    </svg>
                     <div><strong>Hiệu suất vượt trội</strong><span>Nhanh chóng & ổn định</span></div>
                 </div>
                 <div class="pos-splash__foot-item">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/></svg>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                        <path
+                            d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+                    </svg>
                     <div><strong>Hỗ trợ 24/7</strong><span>Luôn sẵn sàng đồng hành</span></div>
                 </div>
             </div>
@@ -3000,7 +3040,8 @@ if (
                                     <div x-show="isResolvingSearch" x-cloak
                                         class="pos-compact-search-dropdown__overlay">
                                         <div class="spinner" aria-hidden="true"></div>
-                                        <span x-text="(window.posProductSimpleSearch && !window.posProductSimpleSearch.isProductsLoaded) ? 'Đang tải sản phẩm lần đầu, vui lòng đợi...' : 'Đang tìm sản phẩm...'"></span>
+                                        <span
+                                            x-text="(window.posProductSimpleSearch && !window.posProductSimpleSearch.isProductsLoaded) ? 'Đang tải sản phẩm lần đầu, vui lòng đợi...' : 'Đang tìm sản phẩm...'"></span>
                                     </div>
                                     <table class="pos-compact-table pos-compact-table--search">
                                         <colgroup>
@@ -3875,12 +3916,14 @@ if (
                     <div class="flex items-center justify-between text-sm text-gray-600 pb-1 border-b border-gray-100"
                         x-show="keyword.length > 0">
                         <span>Đang tìm: "<span class="font-semibold" x-text="keyword"></span>"</span>
-                        <span x-text="isResolvingSearch ? 'Đang tìm...' : (totalSearchCount > searchResults.length ? searchResults.length + ' trong ' + totalSearchCount + ' kết quả' : searchResults.length + ' kết quả')"></span>
+                        <span
+                            x-text="isResolvingSearch ? 'Đang tìm...' : (totalSearchCount > searchResults.length ? searchResults.length + ' trong ' + totalSearchCount + ' kết quả' : searchResults.length + ' kết quả')"></span>
                     </div>
                     <!-- Hint: Gõ thêm để thu hẹp -->
                     <div x-show="totalSearchCount > searchResults.length && !isResolvingSearch"
                         class="bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 text-xs text-amber-800">
-                        💡 Hiển thị <span x-text="searchResults.length"></span> kết quả đầu tiên trong <span x-text="totalSearchCount"></span> kết quả. Gõ thêm để thu hẹp kết quả nhanh hơn.
+                        💡 Hiển thị <span x-text="searchResults.length"></span> kết quả đầu tiên trong <span
+                            x-text="totalSearchCount"></span> kết quả. Gõ thêm để thu hẹp kết quả nhanh hơn.
                     </div>
                     <div x-show="isResolvingSearch"
                         class="flex items-center justify-center gap-3 h-52 bg-white border border-gray-200 rounded-xl text-gray-500">
@@ -11576,10 +11619,32 @@ if (
         border: 1.5px dashed rgba(59, 130, 246, 0.14);
         pointer-events: none;
     }
-    .pos-splash__decor--1 { width: 46rem; height: 46rem; animation: pos-splash-spin 60s linear infinite; }
-    .pos-splash__decor--2 { width: 32rem; height: 32rem; border-style: solid; border-color: rgba(59,130,246,0.08); animation: pos-splash-spin 45s linear infinite reverse; }
-    .pos-splash__decor--3 { width: 20rem; height: 20rem; animation: pos-splash-spin 30s linear infinite; }
-    @keyframes pos-splash-spin { to { transform: rotate(360deg); } }
+
+    .pos-splash__decor--1 {
+        width: 46rem;
+        height: 46rem;
+        animation: pos-splash-spin 60s linear infinite;
+    }
+
+    .pos-splash__decor--2 {
+        width: 32rem;
+        height: 32rem;
+        border-style: solid;
+        border-color: rgba(59, 130, 246, 0.08);
+        animation: pos-splash-spin 45s linear infinite reverse;
+    }
+
+    .pos-splash__decor--3 {
+        width: 20rem;
+        height: 20rem;
+        animation: pos-splash-spin 30s linear infinite;
+    }
+
+    @keyframes pos-splash-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
 
     .pos-splash__panel {
         position: relative;
@@ -11589,12 +11654,23 @@ if (
         padding: 1rem;
         animation: pos-splash-fadein 500ms ease both;
     }
+
     @keyframes pos-splash-fadein {
-        from { opacity: 0; transform: translateY(12px); }
-        to   { opacity: 1; transform: translateY(0); }
+        from {
+            opacity: 0;
+            transform: translateY(12px);
+        }
+
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
     }
 
-    .pos-splash__brand { margin-bottom: 0.5rem; }
+    .pos-splash__brand {
+        margin-bottom: 0.5rem;
+    }
+
     .pos-splash__logo {
         width: min(13rem, 60vw);
         height: auto;
@@ -11602,6 +11678,7 @@ if (
         margin: 0 auto;
         object-fit: contain;
     }
+
     .pos-splash__title {
         margin: 0.2rem 0 0.35rem;
         font-size: clamp(1.5rem, 3vw, 2.1rem);
@@ -11609,12 +11686,14 @@ if (
         color: #1e3a8a;
         letter-spacing: -0.01em;
     }
+
     .pos-splash__subtitle {
         margin: 0;
         font-size: clamp(0.95rem, 1.6vw, 1.15rem);
         font-weight: 700;
         color: #2563eb;
     }
+
     .pos-splash__subtitle-sm {
         margin: 0.15rem 0 1.4rem;
         font-size: 0.85rem;
@@ -11629,6 +11708,7 @@ if (
         max-width: 40rem;
         margin: 0 auto 1.5rem;
     }
+
     .pos-splash__card {
         display: flex;
         align-items: center;
@@ -11642,11 +11722,16 @@ if (
         opacity: 0.55;
         transition: opacity 350ms ease, box-shadow 350ms ease, transform 350ms ease;
     }
+
     .pos-splash__card.is-active {
         opacity: 1;
         box-shadow: 0 12px 30px rgba(37, 99, 235, 0.14);
     }
-    .pos-splash__card.is-done { opacity: 1; }
+
+    .pos-splash__card.is-done {
+        opacity: 1;
+    }
+
     .pos-splash__card-icon {
         position: relative;
         flex-shrink: 0;
@@ -11659,12 +11744,28 @@ if (
         background: linear-gradient(135deg, #dbeafe, #eff6ff);
         color: #2563eb;
     }
-    .pos-splash__card-icon svg { width: 1.35rem; height: 1.35rem; }
-    .pos-splash__card.is-active .pos-splash__card-icon { animation: pos-splash-pulse 1.3s ease-in-out infinite; }
-    @keyframes pos-splash-pulse {
-        0%,100% { transform: scale(1); }
-        50%     { transform: scale(1.08); }
+
+    .pos-splash__card-icon svg {
+        width: 1.35rem;
+        height: 1.35rem;
     }
+
+    .pos-splash__card.is-active .pos-splash__card-icon {
+        animation: pos-splash-pulse 1.3s ease-in-out infinite;
+    }
+
+    @keyframes pos-splash-pulse {
+
+        0%,
+        100% {
+            transform: scale(1);
+        }
+
+        50% {
+            transform: scale(1.08);
+        }
+    }
+
     /* Dấu tick góc, hiện khi xong */
     .pos-splash__card-check {
         position: absolute;
@@ -11682,11 +11783,32 @@ if (
         transition: transform 300ms cubic-bezier(0.34, 1.56, 0.64, 1);
         box-shadow: 0 2px 6px rgba(34, 197, 94, 0.4);
     }
-    .pos-splash__card-check svg { width: 0.7rem; height: 0.7rem; }
-    .pos-splash__card.is-done .pos-splash__card-check { transform: scale(1); }
-    .pos-splash__card-text { display: flex; flex-direction: column; min-width: 0; }
-    .pos-splash__card-title { font-size: 0.86rem; font-weight: 700; color: #1e293b; }
-    .pos-splash__card-sub { font-size: 0.74rem; color: #64748b; }
+
+    .pos-splash__card-check svg {
+        width: 0.7rem;
+        height: 0.7rem;
+    }
+
+    .pos-splash__card.is-done .pos-splash__card-check {
+        transform: scale(1);
+    }
+
+    .pos-splash__card-text {
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+    }
+
+    .pos-splash__card-title {
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: #1e293b;
+    }
+
+    .pos-splash__card-sub {
+        font-size: 0.74rem;
+        color: #64748b;
+    }
 
     /* Thanh tiến trình */
     .pos-splash__progress-row {
@@ -11696,8 +11818,19 @@ if (
         max-width: 40rem;
         margin: 0 auto 0.4rem;
     }
-    .pos-splash__progress-hint { font-size: 0.82rem; color: #475569; font-weight: 600; }
-    .pos-splash__percent { font-size: 0.85rem; font-weight: 800; color: #1e3a8a; }
+
+    .pos-splash__progress-hint {
+        font-size: 0.82rem;
+        color: #475569;
+        font-weight: 600;
+    }
+
+    .pos-splash__percent {
+        font-size: 0.85rem;
+        font-weight: 800;
+        color: #1e3a8a;
+    }
+
     .pos-splash__progress-track {
         position: relative;
         max-width: 40rem;
@@ -11707,6 +11840,7 @@ if (
         background: #dbeafe;
         overflow: hidden;
     }
+
     .pos-splash__progress-bar {
         width: 0;
         height: 100%;
@@ -11715,16 +11849,22 @@ if (
         transition: width 250ms ease;
         position: relative;
     }
+
     /* Vệt sáng chạy trên thanh (shimmer) */
     .pos-splash__progress-bar::after {
         content: "";
         position: absolute;
         inset: 0;
-        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
         transform: translateX(-100%);
         animation: pos-splash-shimmer 1.4s linear infinite;
     }
-    @keyframes pos-splash-shimmer { to { transform: translateX(100%); } }
+
+    @keyframes pos-splash-shimmer {
+        to {
+            transform: translateX(100%);
+        }
+    }
 
     /* Lời cảm ơn */
     .pos-splash__thanks {
@@ -11739,16 +11879,49 @@ if (
         border-radius: 0.9rem;
         text-align: left;
     }
-    .pos-splash__thanks-emoji { font-size: 1.5rem; animation: pos-splash-wave 2s ease-in-out infinite; transform-origin: 70% 70%; }
-    @keyframes pos-splash-wave {
-        0%,60%,100% { transform: rotate(0deg); }
-        10%,30% { transform: rotate(14deg); }
-        20% { transform: rotate(-8deg); }
-        40% { transform: rotate(-4deg); }
+
+    .pos-splash__thanks-emoji {
+        font-size: 1.5rem;
+        animation: pos-splash-wave 2s ease-in-out infinite;
+        transform-origin: 70% 70%;
     }
-    .pos-splash__thanks-text { display: flex; flex-direction: column; }
-    .pos-splash__thanks-text strong { font-size: 0.9rem; color: #1e40af; }
-    .pos-splash__thanks-text span { font-size: 0.8rem; color: #64748b; }
+
+    @keyframes pos-splash-wave {
+
+        0%,
+        60%,
+        100% {
+            transform: rotate(0deg);
+        }
+
+        10%,
+        30% {
+            transform: rotate(14deg);
+        }
+
+        20% {
+            transform: rotate(-8deg);
+        }
+
+        40% {
+            transform: rotate(-4deg);
+        }
+    }
+
+    .pos-splash__thanks-text {
+        display: flex;
+        flex-direction: column;
+    }
+
+    .pos-splash__thanks-text strong {
+        font-size: 0.9rem;
+        color: #1e40af;
+    }
+
+    .pos-splash__thanks-text span {
+        font-size: 0.8rem;
+        color: #64748b;
+    }
 
     /* Footer 4 mục */
     .pos-splash__footer {
@@ -11761,16 +11934,49 @@ if (
         max-width: 46rem;
         margin: 0 auto;
     }
-    .pos-splash__foot-item { display: flex; align-items: center; gap: 0.5rem; text-align: left; }
-    .pos-splash__foot-item svg { width: 1.35rem; height: 1.35rem; color: #3b82f6; flex-shrink: 0; }
-    .pos-splash__foot-item strong { display: block; font-size: 0.8rem; color: #1e293b; }
-    .pos-splash__foot-item span { font-size: 0.72rem; color: #94a3b8; }
+
+    .pos-splash__foot-item {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        text-align: left;
+    }
+
+    .pos-splash__foot-item svg {
+        width: 1.35rem;
+        height: 1.35rem;
+        color: #3b82f6;
+        flex-shrink: 0;
+    }
+
+    .pos-splash__foot-item strong {
+        display: block;
+        font-size: 0.8rem;
+        color: #1e293b;
+    }
+
+    .pos-splash__foot-item span {
+        font-size: 0.72rem;
+        color: #94a3b8;
+    }
 
     @media (max-width: 640px) {
-        .pos-splash__cards { grid-template-columns: 1fr; max-width: 22rem; }
-        .pos-splash__footer { gap: 1rem 1.25rem; }
-        .pos-splash__foot-item { flex-basis: 45%; }
-        .pos-splash__title { font-size: 1.4rem; }
+        .pos-splash__cards {
+            grid-template-columns: 1fr;
+            max-width: 22rem;
+        }
+
+        .pos-splash__footer {
+            gap: 1rem 1.25rem;
+        }
+
+        .pos-splash__foot-item {
+            flex-basis: 45%;
+        }
+
+        .pos-splash__title {
+            font-size: 1.4rem;
+        }
     }
     </style>
 
@@ -11803,6 +12009,7 @@ if (
             el.classList.remove('is-active', 'is-done');
             if (state) el.classList.add(state);
         }
+
         function fmt(n) {
             return String(n || 0).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
         }
@@ -11847,7 +12054,9 @@ if (
             }, delay);
         }
 
-        function markLoaded() { isPageLoaded = true; }
+        function markLoaded() {
+            isPageLoaded = true;
+        }
 
         function markProductsReady(count) {
             if (isProductsReady) return;
@@ -11866,7 +12075,9 @@ if (
             setCard('optimize', 'is-active');
         }
 
-        function isEverythingReady() { return isPageLoaded && isProductsReady; }
+        function isEverythingReady() {
+            return isPageLoaded && isProductsReady;
+        }
 
         var progressTimer = setInterval(function() {
             if (isFinished) return;
@@ -11876,9 +12087,9 @@ if (
                 else if (progress < 80) progress += 2;
                 else if (progress < 92) progress += 1;
 
-                renderState(!isProductsReady
-                    ? 'Đang tải danh sách sản phẩm...'
-                    : 'Đang hoàn tất khởi tạo giao diện...');
+                renderState(!isProductsReady ?
+                    'Đang tải danh sách sản phẩm...' :
+                    'Đang hoàn tất khởi tạo giao diện...');
                 return;
             }
 
@@ -11888,13 +12099,17 @@ if (
         }, 90);
 
         // Trang tải xong (HTML/CSS/JS)
-        window.addEventListener('load', markLoaded, { once: true });
+        window.addEventListener('load', markLoaded, {
+            once: true
+        });
         if (document.readyState === 'complete') markLoaded();
 
         // Sản phẩm tải xong (event từ posProductSimpleSearch, kèm số lượng)
         document.addEventListener('pos:products-ready', function(e) {
             markProductsReady(e && e.detail ? e.detail.count : 0);
-        }, { once: true });
+        }, {
+            once: true
+        });
 
         // Fallback: SP đã sẵn trước khi splash chạy, hoặc module không tồn tại
         setTimeout(function() {
@@ -11902,7 +12117,8 @@ if (
             if (window.posProductSimpleSearch &&
                 typeof window.posProductSimpleSearch.isReady === 'function' &&
                 window.posProductSimpleSearch.isReady()) {
-                markProductsReady(window.posProductSimpleSearch.getCount ? window.posProductSimpleSearch.getCount() : 0);
+                markProductsReady(window.posProductSimpleSearch.getCount ? window.posProductSimpleSearch
+                    .getCount() : 0);
             } else if (!window.posProductSimpleSearch) {
                 markProductsReady(0);
             }
