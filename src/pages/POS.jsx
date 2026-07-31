@@ -1,26 +1,68 @@
 import React, { useState, useEffect } from 'react';
 import TopMenu from '../components/TopMenu';
-import { Search } from 'lucide-react';
+import AdminPageModal from '../components/modals/AdminPageModal';
+import ProductSearchDropdown from '../components/dropdowns/ProductSearchDropdown';
+import CustomerSearchDropdown from '../components/dropdowns/CustomerSearchDropdown';
+import BarcodeScannerModal from '../components/modals/BarcodeScannerModal';
+import PromotionModal from '../components/modals/PromotionModal';
+import CheckoutModal from '../components/modals/CheckoutModal';
+import ReturnExchangeModal from '../components/modals/ReturnExchangeModal';
+import PurchaseHistoryModal from '../components/modals/PurchaseHistoryModal';
+import CreateCustomerModal from '../components/modals/CreateCustomerModal';
+import { useCartStore } from '../store/useCartStore';
+import { useUIStore } from '../store/useUIStore';
+import { Search, Trash2, Loader2, ScanLine, X } from 'lucide-react';
+import { evaluatePromotions } from '../utils/promotions';
 
 export default function POS() {
   const [currentDate, setCurrentDate] = useState('');
+  const [workShift, setWorkShift] = useState('Sáng');
+  const [receiptNumber, setReceiptNumber] = useState('');
+  const [searchKeyword, setSearchKeyword] = useState('');
+  const [customerKeyword, setCustomerKeyword] = useState('');
+  const [isSearchingCustomer, setIsSearchingCustomer] = useState(false);
+  const { 
+    cartItems, totals, selectedCustomer, updateQuantity, removeFromCart, appliedPromotions, clearCart,
+    tabs, activeTabId, addTab, switchTab, removeTab
+  } = useCartStore();
+
+  const { openBarcodeScanner, openPromotionModal, openCheckoutModal, openReturnExchangeModal, openHistoryModal } = useUIStore();
+  
+  const eligiblePromotions = evaluatePromotions(cartItems);
+
+  const [receiptNumbers, setReceiptNumbers] = useState({});
+
+  useEffect(() => {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let randomPart = '';
+    for (let i = 0; i < 5; i++) {
+      randomPart += chars.charAt(Math.floor(Math.random() * chars.length));
+    }
+    
+    setReceiptNumbers(prev => {
+      if (!prev[activeTabId]) {
+        return { ...prev, [activeTabId]: `HD1_${randomPart}` };
+      }
+      return prev;
+    });
+  }, [activeTabId]);
 
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
       const formatted = now.toLocaleString('en-GB', {
-        timeZone: 'Asia/Ho_Chi_Minh',
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit'
+        day: '2-digit', month: '2-digit', year: 'numeric',
+        hour: '2-digit', minute: '2-digit'
       }).replace(',', '');
       setCurrentDate(formatted);
+      
+      const hour = now.getHours();
+      setWorkShift(hour < 12 ? 'Sáng' : hour < 18 ? 'Chiều' : 'Tối');
     };
+    
     updateTime();
-    const interval = setInterval(updateTime, 60000);
-    return () => clearInterval(interval);
+    const timer = setInterval(updateTime, 60000);
+    return () => clearInterval(timer);
   }, []);
 
   return (
@@ -45,22 +87,34 @@ export default function POS() {
               <div className="pos-compact-toolbar">
                 <div className="pos-compact-field pos-compact-field--search">
                   <label className="pos-compact-field__label">TÌM SẢN PHẨM</label>
-                  <div className="pos-compact-searchbox">
+                  <div className="pos-compact-searchbox relative">
                     <input 
                       type="text" 
-                      className="pos-compact-searchbox__input"
+                      className="pos-compact-searchbox__input pr-16"
                       placeholder="SKU / barcode / tên sản phẩm" 
+                      value={searchKeyword}
+                      onChange={(e) => setSearchKeyword(e.target.value)}
                     />
-                    <button className="pos-compact-searchbox__icon">
-                      <Search size={16} />
-                    </button>
+                    <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                      <button className="p-1.5 text-gray-500 hover:bg-gray-100 rounded">
+                        <Search size={16} />
+                      </button>
+                      <button 
+                        className="p-1.5 text-blue-600 hover:bg-blue-50 rounded"
+                        title="Quét barcode"
+                        onClick={openBarcodeScanner}
+                      >
+                        <ScanLine size={16} />
+                      </button>
+                    </div>
+                    <ProductSearchDropdown keyword={searchKeyword} setKeyword={setSearchKeyword} />
                   </div>
                 </div>
 
                 <div className="pos-compact-meta-grid">
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">SỐ PHIẾU XUẤT</label>
-                    <input type="text" className="pos-compact-input" value="HD1_YH3VI" readOnly />
+                    <input type="text" className="pos-compact-input" value={receiptNumbers[activeTabId] || ''} readOnly />
                   </div>
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">NGÀY XUẤT</label>
@@ -68,7 +122,7 @@ export default function POS() {
                   </div>
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">CA LÀM VIỆC</label>
-                    <input type="text" className="pos-compact-input" value="Chiều" readOnly />
+                    <input type="text" className="pos-compact-input" value={workShift} readOnly />
                   </div>
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">HÌNH THỨC TT</label>
@@ -80,8 +134,10 @@ export default function POS() {
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">HÌNH THỨC GH</label>
                     <select className="pos-compact-input">
-                      <option>Tại chỗ</option>
-                      <option>Giao hàng</option>
+                      <option value="Tại chỗ">Tại chỗ</option>
+                      <option value="Giao nội bộ">Giao nội bộ</option>
+                      <option value="Giao đối tác">Giao đối tác</option>
+                      <option value="Khách tự lấy">Khách tự lấy</option>
                     </select>
                   </div>
                 </div>
@@ -92,14 +148,28 @@ export default function POS() {
           {/* TABLE SECTION */}
           <section className="pos-compact-panel pos-compact-panel--table">
             <div className="pos-compact-tabs">
-              <div className="pos-compact-tabs__list">
-                <button type="button" className="pos-compact-tab is-active">
-                  <span>Hóa đơn 1</span>
-                </button>
-                <button type="button" className="pos-compact-tab pos-compact-tab--add">+</button>
+              <div className="pos-compact-tabs__list flex gap-1">
+                {tabs.map((tabId, index) => (
+                  <div key={tabId} className={`pos-compact-tab flex items-center gap-2 ${activeTabId === tabId ? 'is-active bg-blue-600 text-white' : 'bg-slate-200 hover:bg-slate-300'}`}>
+                    <button type="button" onClick={() => switchTab(tabId)}>
+                      <span>Hóa đơn {index + 1}</span>
+                    </button>
+                    {tabs.length > 1 && (
+                      <button 
+                        type="button" 
+                        onClick={(e) => { e.stopPropagation(); removeTab(tabId); }}
+                        className={`rounded-full p-0.5 ${activeTabId === tabId ? 'hover:bg-blue-700' : 'hover:bg-slate-400 text-slate-500 hover:text-slate-700'}`}
+                        title="Xóa hóa đơn"
+                      >
+                        <X size={14} />
+                      </button>
+                    )}
+                  </div>
+                ))}
+                <button type="button" className="pos-compact-tab pos-compact-tab--add bg-white border border-slate-300 hover:bg-slate-50 text-slate-600 font-bold px-3 ml-1" onClick={addTab}>+</button>
               </div>
               <div className="pos-compact-tabs__actions">
-                <button type="button" className="pos-compact-menu__btn pos-compact-menu__btn--danger">Xóa giỏ</button>
+                <button type="button" className="pos-compact-menu__btn pos-compact-menu__btn--danger" onClick={clearCart}>Xóa giỏ</button>
               </div>
             </div>
 
@@ -109,7 +179,7 @@ export default function POS() {
                   <tr>
                     <th>STT</th>
                     <th>Mã hàng</th>
-                    <th>Tên hàng</th>
+                    <th className="w-[30%]">Tên hàng</th>
                     <th>SL</th>
                     <th>ĐVT</th>
                     <th>Đơn giá</th>
@@ -123,9 +193,50 @@ export default function POS() {
                   </tr>
                 </thead>
                 <tbody>
-                  <tr className="pos-compact-table__empty-row">
-                    <td colSpan="13" className="pos-compact-table__empty">Chưa có sản phẩm trong hóa đơn.</td>
-                  </tr>
+                  {cartItems.length > 0 ? (
+                    cartItems.map((item, index) => (
+                      <tr key={item.sku} className="pos-compact-table__row text-[13px] hover:bg-slate-50 transition-colors">
+                        <td className="text-center font-medium text-slate-500 border-b border-[#e2e8f0] py-2">{index + 1}</td>
+                        <td className="text-left font-semibold text-slate-700 border-b border-[#e2e8f0] py-2">{item.sku}</td>
+                        <td className="text-left border-b border-[#e2e8f0] py-2">{item.name}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-2">
+                          <div className="flex items-center justify-center border border-slate-300 rounded w-[80px] mx-auto overflow-hidden bg-white">
+                            <button 
+                              type="button" 
+                              className="w-7 h-7 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 border-r border-slate-300 font-semibold"
+                              onClick={() => updateQuantity(item.sku, Math.max(1, item.quantity - 1))}
+                            >−</button>
+                            <span className="flex-1 text-center font-semibold text-slate-800 text-[13px]">{item.quantity}</span>
+                            <button 
+                              type="button" 
+                              className="w-7 h-7 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 border-l border-slate-300 font-semibold"
+                              onClick={() => updateQuantity(item.sku, item.quantity + 1)}
+                            >+</button>
+                          </div>
+                        </td>
+                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.unitName}</td>
+                        <td className="text-right border-b border-[#e2e8f0] py-2">{item.retailPrice.toLocaleString('vi-VN')}</td>
+                        <td className={`text-center font-semibold border-b border-[#e2e8f0] py-2 ${(!item.stock || item.stock <= 0) ? 'text-red-500' : 'text-slate-600'}`}>{item.stock || 0}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.tax || 0}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.discountPercent || 0}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.discountAmount || 0}</td>
+                        <td className="text-right font-bold text-cyan-700 border-b border-[#e2e8f0] py-2">{(item.retailPrice * item.quantity).toLocaleString('vi-VN')}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-2">—</td>
+                        <td className="text-left border-b border-[#e2e8f0] py-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="truncate text-slate-400">Ghi chú...</span>
+                            <button onClick={() => removeFromCart(item.sku)} className="w-6 h-6 rounded-full flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200 transition-colors" title="Xóa dòng">
+                              <span className="text-lg leading-none font-bold block -mt-[2px]">×</span>
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  ) : (
+                    <tr className="pos-compact-table__empty-row">
+                      <td colSpan="13" className="pos-compact-table__empty">Chưa có sản phẩm trong hóa đơn.</td>
+                    </tr>
+                  )}
                 </tbody>
               </table>
             </div>
@@ -138,16 +249,16 @@ export default function POS() {
                     <td></td>
                     <td className="text-left">
                       <span className="font-semibold">Mã hàng: </span>
-                      <span>0</span>
+                      <span>{cartItems.length}</span>
                     </td>
-                    <td><span className="font-semibold">0</span></td>
+                    <td><span className="font-semibold">{cartItems.reduce((acc, item) => acc + item.quantity, 0)}</span></td>
                     <td></td>
                     <td></td>
                     <td></td>
                     <td></td>
                     <td></td>
                     <td></td>
-                    <td className="font-semibold">0</td>
+                    <td className="font-semibold text-right">{totals.subTotal.toLocaleString('vi-VN')}</td>
                     <td></td>
                     <td></td>
                   </tr>
@@ -164,7 +275,7 @@ export default function POS() {
                 <div className="pos-compact-customer__main">
                   <div className="pos-compact-field customer-search-container">
                     <label className="pos-compact-field__label">Khách hàng</label>
-                    <div className="pos-compact-customer-search">
+                    <div className="pos-compact-customer-search relative">
                       <span className="pos-compact-customer-search__icon">
                         <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
@@ -174,7 +285,23 @@ export default function POS() {
                         type="text" 
                         className="pos-compact-input pos-compact-customer-search__input" 
                         placeholder="Gõ tên hoặc SĐT khách hàng..." 
+                        value={customerKeyword}
+                        onChange={(e) => {
+                          setCustomerKeyword(e.target.value);
+                          if (e.target.value.length >= 2) {
+                            setIsSearchingCustomer(true);
+                            setTimeout(() => setIsSearchingCustomer(false), 400); // Simulate network latency
+                          } else {
+                            setIsSearchingCustomer(false);
+                          }
+                        }}
                       />
+                      {isSearchingCustomer && (
+                        <div className="pos-compact-customer-search__loading absolute right-2 top-1/2 -translate-y-1/2">
+                          <Loader2 className="animate-spin text-blue-500" size={16} />
+                        </div>
+                      )}
+                      <CustomerSearchDropdown keyword={customerKeyword} setKeyword={setCustomerKeyword} isLoading={isSearchingCustomer} />
                     </div>
                   </div>
                   
@@ -182,31 +309,53 @@ export default function POS() {
                     <button type="button" className="pos-compact-menu__btn pos-compact-customer-action w-full">
                       Khách mua hôm nay
                     </button>
-                    <button type="button" className="pos-compact-menu__btn pos-compact-customer-action opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200">
-                      Chọn khách để xem
-                    </button>
-                    <button type="button" className="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200">
-                      Chọn khách để hoàn
-                    </button>
+                    
+                    {selectedCustomer && selectedCustomer.id !== 1 ? (
+                      <>
+                        <button 
+                          type="button" 
+                          className="pos-compact-menu__btn pos-compact-customer-action"
+                          onClick={openHistoryModal}
+                        >
+                          Lịch sử khách mua
+                        </button>
+                        <button 
+                          type="button" 
+                          className="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
+                          onClick={openReturnExchangeModal}
+                        >
+                          Hàng bán trả lại
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" className="pos-compact-menu__btn pos-compact-customer-action opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200">
+                          Chọn khách để xem
+                        </button>
+                        <button type="button" className="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200">
+                          Chọn khách để hoàn
+                        </button>
+                      </>
+                    )}
                   </div>
                 </div>
 
                 <div className="pos-compact-customer__details">
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">Tên KH</label>
-                    <input type="text" className="pos-compact-input" value="Khách lẻ" readOnly />
+                    <input type="text" className="pos-compact-input" value={selectedCustomer?.name || ''} readOnly />
                   </div>
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">Địa chỉ</label>
-                    <input type="text" className="pos-compact-input" value="" readOnly />
+                    <input type="text" className="pos-compact-input" value={selectedCustomer?.address || ''} readOnly />
                   </div>
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">MST</label>
-                    <input type="text" className="pos-compact-input" value="" readOnly />
+                    <input type="text" className="pos-compact-input" value={selectedCustomer?.mst || ''} readOnly />
                   </div>
                   <div className="pos-compact-field">
                     <label className="pos-compact-field__label">Email</label>
-                    <input type="text" className="pos-compact-input" value="" readOnly />
+                    <input type="text" className="pos-compact-input" value={selectedCustomer?.email || ''} readOnly />
                   </div>
                 </div>
 
@@ -234,22 +383,34 @@ export default function POS() {
               </div>
 
               <div className="pos-compact-summary__totals">
-                <div className="pos-compact-summary__line">
+                <div className="pos-compact-summary__line text-[#334155]">
                   <span>Tiền hàng</span>
-                  <strong>0</strong>
+                  <strong>{totals.subTotal.toLocaleString('vi-VN')}</strong>
                 </div>
-                <div className="pos-compact-summary__line">
+                <div className="pos-compact-summary__line text-[#334155] mt-1">
                   <span>Chiết khấu</span>
-                  <strong>0</strong>
+                  <strong>{totals.discount.toLocaleString('vi-VN')}</strong>
                 </div>
-                <div className="pos-compact-summary__line pos-compact-summary__line--grand">
+                <div className="pos-compact-summary__line pos-compact-summary__line--grand bg-gradient-to-b from-[#2b5ba8] to-[#1d4f91] text-white rounded-md px-3 py-2.5 text-[14px] mt-2 shadow-sm border border-[#1e3a8a]/20">
                   <span>Thành tiền</span>
-                  <strong>0</strong>
+                  <strong>{totals.grandTotal.toLocaleString('vi-VN')}</strong>
                 </div>
-                <button type="button" className="pos-compact-menu__btn pos-compact-menu__btn--light">
+                <button 
+                  type="button" 
+                  className={`pos-compact-menu__btn pos-compact-menu__btn--light relative w-full mt-2.5 min-h-[38px] flex items-center justify-center bg-white border border-slate-200 rounded-md font-medium transition-colors shadow-sm ${eligiblePromotions.length > 0 ? 'text-blue-600 border-blue-300 bg-blue-50 hover:bg-blue-100' : 'text-slate-700 hover:bg-slate-50'}`}
+                  onClick={openPromotionModal}
+                >
                   <span>Khuyến mãi</span>
+                  <span className="absolute -top-2 -right-2 bg-[#ef4444] text-white text-[11px] font-bold h-[18px] min-w-[18px] flex items-center justify-center rounded-full shadow-sm leading-none border-[1.5px] border-white">
+                    {appliedPromotions.length > 0 ? appliedPromotions.length : eligiblePromotions.length}
+                  </span>
                 </button>
-                <button type="button" className="pos-compact-submit">
+                <button 
+                  type="button" 
+                  className={`pos-compact-submit relative w-full mt-2.5 border-none rounded-md bg-gradient-to-b from-[#3bb273] to-[#228b5b] text-white text-[15px] font-bold min-h-[42px] flex items-center justify-center shadow-sm transition-all duration-200 ${cartItems.length === 0 ? 'opacity-50 cursor-not-allowed grayscale-[20%]' : 'hover:brightness-110 active:scale-[0.98]'}`}
+                  disabled={cartItems.length === 0}
+                  onClick={openCheckoutModal}
+                >
                   <span>Thanh toán</span>
                 </button>
               </div>
@@ -258,6 +419,15 @@ export default function POS() {
 
         </div>
       </div>
+
+      {/* Modals */}
+      <BarcodeScannerModal />
+      <PromotionModal />
+      <CheckoutModal />
+      <ReturnExchangeModal />
+      <PurchaseHistoryModal />
+      <CreateCustomerModal />
+      <AdminPageModal />
     </div>
   );
 }
