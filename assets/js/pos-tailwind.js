@@ -440,6 +440,9 @@ function initPosApp() {
     compactQtyDraft: "",
     compactCustomerEditField: "",
     compactCustomerSavingField: "",
+    compactCustomerSuccessField: "",
+    compactCustomerSuccessTimer: null,
+    compactCustomerPendingSuccessField: "",
     compactCustomerDrafts: {
       name: "",
       address: "",

@@ -1544,7 +1544,7 @@ if (
         background: #F2F7FF;
         color: #18488A;
         font-size: 10.5px;
-        font-weight: 700;
+        font-weight: 500;
         line-height: 1;
     }
 
@@ -1552,9 +1552,40 @@ if (
         background: #E4EEFC;
     }
 
+    .pos-compact-field__edit-btn:not(:disabled) {
+        box-shadow: 0 0 0 1px rgba(43, 91, 168, 0.05);
+    }
+
+    .pos-compact-field__edit-btn.is-saved {
+        border-color: #86EFAC;
+        background: #F0FDF4;
+        color: #15803D;
+        box-shadow: 0 0 0 1px rgba(34, 197, 94, 0.08);
+    }
+
     .pos-compact-field__edit-btn:disabled {
-        opacity: 0.6;
-        cursor: wait;
+        opacity: 1;
+        border-color: #D4DBE6;
+        background: #F3F4F6;
+        color: #9CA3AF;
+        box-shadow: none;
+        cursor: not-allowed;
+    }
+
+    .pos-compact-field__edit-btn-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 14px;
+        border-radius: 999px;
+        background: currentColor;
+        color: #fff;
+    }
+
+    .pos-compact-field__edit-btn-icon svg {
+        width: 10px;
+        height: 10px;
     }
 
     .pos-compact-customer__actions {
@@ -3499,10 +3530,25 @@ if (
                                             x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('name')"
                                             :readonly="!isCompactCustomerFieldEditing('name')">
                                         <button type="button" class="pos-compact-field__edit-btn"
+                                            :class="isCompactCustomerFieldSaved('name') ? 'is-saved' : ''"
                                             x-on:mousedown.prevent="null"
                                             x-on:click="isCompactCustomerFieldEditing('name') ? saveCompactCustomerField('name') : startCompactCustomerFieldEdit('name')"
-                                            :disabled="compactCustomerSavingField === 'name'"
-                                            x-text="compactCustomerSavingField === 'name' ? '...' : (isCompactCustomerFieldEditing('name') ? 'Lưu' : 'Sửa')"></button>
+                                            :disabled="!canEditCompactCustomerField() || compactCustomerSavingField === 'name'"
+                                            >
+                                            <template x-if="compactCustomerSavingField === 'name'">
+                                                <span>...</span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'name' && isCompactCustomerFieldSaved('name')">
+                                                <span class="pos-compact-field__edit-btn-icon" aria-label="Đã lưu">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3-3a1 1 0 111.415-1.42l2.293 2.294 6.493-6.494a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                                    </svg>
+                                                </span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'name' && !isCompactCustomerFieldSaved('name')">
+                                                <span x-text="isCompactCustomerFieldEditing('name') ? 'Lưu' : 'Sửa'"></span>
+                                            </template>
+                                        </button>
                                     </div>
                                 </div>
                                 <div class="pos-compact-field">
@@ -3517,10 +3563,25 @@ if (
                                             x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('address')"
                                             :readonly="!isCompactCustomerFieldEditing('address')">
                                         <button type="button" class="pos-compact-field__edit-btn"
+                                            :class="isCompactCustomerFieldSaved('address') ? 'is-saved' : ''"
                                             x-on:mousedown.prevent="null"
                                             x-on:click="isCompactCustomerFieldEditing('address') ? saveCompactCustomerField('address') : startCompactCustomerFieldEdit('address')"
-                                            :disabled="compactCustomerSavingField === 'address'"
-                                            x-text="compactCustomerSavingField === 'address' ? '...' : (isCompactCustomerFieldEditing('address') ? 'Lưu' : 'Sửa')"></button>
+                                            :disabled="!canEditCompactCustomerField() || compactCustomerSavingField === 'address'"
+                                            >
+                                            <template x-if="compactCustomerSavingField === 'address'">
+                                                <span>...</span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'address' && isCompactCustomerFieldSaved('address')">
+                                                <span class="pos-compact-field__edit-btn-icon" aria-label="Đã lưu">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3-3a1 1 0 111.415-1.42l2.293 2.294 6.493-6.494a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                                    </svg>
+                                                </span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'address' && !isCompactCustomerFieldSaved('address')">
+                                                <span x-text="isCompactCustomerFieldEditing('address') ? 'Lưu' : 'Sửa'"></span>
+                                            </template>
+                                        </button>
                                     </div>
                                 </div>
                                 <div class="pos-compact-field">
@@ -3535,10 +3596,25 @@ if (
                                             x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('tax_code')"
                                             :readonly="!isCompactCustomerFieldEditing('tax_code')">
                                         <button type="button" class="pos-compact-field__edit-btn"
+                                            :class="isCompactCustomerFieldSaved('tax_code') ? 'is-saved' : ''"
                                             x-on:mousedown.prevent="null"
                                             x-on:click="isCompactCustomerFieldEditing('tax_code') ? saveCompactCustomerField('tax_code') : startCompactCustomerFieldEdit('tax_code')"
-                                            :disabled="compactCustomerSavingField === 'tax_code'"
-                                            x-text="compactCustomerSavingField === 'tax_code' ? '...' : (isCompactCustomerFieldEditing('tax_code') ? 'Lưu' : 'Sửa')"></button>
+                                            :disabled="!canEditCompactCustomerField() || compactCustomerSavingField === 'tax_code'"
+                                            >
+                                            <template x-if="compactCustomerSavingField === 'tax_code'">
+                                                <span>...</span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'tax_code' && isCompactCustomerFieldSaved('tax_code')">
+                                                <span class="pos-compact-field__edit-btn-icon" aria-label="Đã lưu">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3-3a1 1 0 111.415-1.42l2.293 2.294 6.493-6.494a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                                    </svg>
+                                                </span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'tax_code' && !isCompactCustomerFieldSaved('tax_code')">
+                                                <span x-text="isCompactCustomerFieldEditing('tax_code') ? 'Lưu' : 'Sửa'"></span>
+                                            </template>
+                                        </button>
                                     </div>
                                 </div>
                                 <div class="pos-compact-field">
@@ -3553,10 +3629,25 @@ if (
                                             x-on:keydown.escape.prevent="cancelCompactCustomerFieldEdit('email')"
                                             :readonly="!isCompactCustomerFieldEditing('email')">
                                         <button type="button" class="pos-compact-field__edit-btn"
+                                            :class="isCompactCustomerFieldSaved('email') ? 'is-saved' : ''"
                                             x-on:mousedown.prevent="null"
                                             x-on:click="isCompactCustomerFieldEditing('email') ? saveCompactCustomerField('email') : startCompactCustomerFieldEdit('email')"
-                                            :disabled="compactCustomerSavingField === 'email'"
-                                            x-text="compactCustomerSavingField === 'email' ? '...' : (isCompactCustomerFieldEditing('email') ? 'Lưu' : 'Sửa')"></button>
+                                            :disabled="!canEditCompactCustomerField() || compactCustomerSavingField === 'email'"
+                                            >
+                                            <template x-if="compactCustomerSavingField === 'email'">
+                                                <span>...</span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'email' && isCompactCustomerFieldSaved('email')">
+                                                <span class="pos-compact-field__edit-btn-icon" aria-label="Đã lưu">
+                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                                        <path fill-rule="evenodd" d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3-3a1 1 0 111.415-1.42l2.293 2.294 6.493-6.494a1 1 0 011.414 0z" clip-rule="evenodd" />
+                                                    </svg>
+                                                </span>
+                                            </template>
+                                            <template x-if="compactCustomerSavingField !== 'email' && !isCompactCustomerFieldSaved('email')">
+                                                <span x-text="isCompactCustomerFieldEditing('email') ? 'Lưu' : 'Sửa'"></span>
+                                            </template>
+                                        </button>
                                     </div>
                                 </div>
                             </div>

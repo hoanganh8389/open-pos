@@ -246,12 +246,37 @@ window.posCustomerMethods = {
   resetCompactCustomerInlineEdit() {
     this.compactCustomerEditField = "";
     this.compactCustomerSavingField = "";
+    this.compactCustomerSuccessField = "";
+    this.compactCustomerPendingSuccessField = "";
+    if (this.compactCustomerSuccessTimer) {
+      window.clearTimeout(this.compactCustomerSuccessTimer);
+      this.compactCustomerSuccessTimer = null;
+    }
     this.compactCustomerDrafts = {
       name: this.getCompactCustomerField("name"),
       address: this.getCompactCustomerField("address"),
       tax_code: this.getCompactCustomerField("tax_code"),
       email: this.getCompactCustomerField("email"),
     };
+  },
+
+  isCompactCustomerFieldSaved(field) {
+    return this.compactCustomerSuccessField === field;
+  },
+
+  markCompactCustomerFieldSaved(field) {
+    if (this.compactCustomerSuccessTimer) {
+      window.clearTimeout(this.compactCustomerSuccessTimer);
+      this.compactCustomerSuccessTimer = null;
+    }
+
+    this.compactCustomerSuccessField = field;
+    this.compactCustomerSuccessTimer = window.setTimeout(() => {
+      if (this.compactCustomerSuccessField === field) {
+        this.compactCustomerSuccessField = "";
+      }
+      this.compactCustomerSuccessTimer = null;
+    }, 2600);
   },
 
   isCompactCustomerFieldEditing(field) {
@@ -336,6 +361,7 @@ window.posCustomerMethods = {
 
     const customer = this.normalizeCustomer(this.selectedCustomer);
     if (this.isGuestCustomer(customer)) {
+      this.compactCustomerPendingSuccessField = "";
       this.promptSelectCustomerSearch();
       return;
     }
@@ -357,10 +383,14 @@ window.posCustomerMethods = {
     }
 
     if (draftValue === currentValue) {
+      this.compactCustomerSuccessField = "";
+      this.compactCustomerPendingSuccessField = "";
       this.compactCustomerEditField = "";
       return;
     }
 
+    this.compactCustomerSuccessField = "";
+    this.compactCustomerPendingSuccessField = field;
     this.compactCustomerSavingField = field;
 
     const payload = {
@@ -415,6 +445,9 @@ window.posCustomerMethods = {
       this.showToast("error", "Không lưu được khách hàng");
     } finally {
       this.compactCustomerSavingField = "";
+      if (this.compactCustomerSuccessField !== field) {
+        this.compactCustomerPendingSuccessField = "";
+      }
       if (this.compactCustomerEditField === field) {
         this.compactCustomerEditField = "";
       }
@@ -632,6 +665,7 @@ window.posCustomerMethods = {
 
   selectCustomer(customer) {
     const normalizedCustomer = this.normalizeCustomer(customer);
+    const savedField = this.compactCustomerPendingSuccessField || "";
 
     this.selectedCustomer = normalizedCustomer;
     this.customerSearch = normalizedCustomer.phone || "";
@@ -640,6 +674,9 @@ window.posCustomerMethods = {
     this.showCustomerDropdown = false;
     this.existingCustomerMatch = null;
     this.resetCompactCustomerInlineEdit();
+    if (savedField) {
+      this.markCompactCustomerFieldSaved(savedField);
+    }
     this.checkPromotions();
     this.fetchCustomerPoints();
 
