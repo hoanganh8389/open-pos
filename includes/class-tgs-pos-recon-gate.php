@@ -411,17 +411,11 @@ class TGS_POS_Recon_Gate
                 return self::$evaluation = $result;
             }
 
-            $cache_key = 'tgs_pos_recon_' . md5($snapshot['snapshot_code']);
-            if (!$force) {
-                $cached = get_transient($cache_key);
-                if (is_array($cached)) {
-                    $result['lines'] = $cached;
-                    $result['blocked'] = !empty($cached);
-                    $result['reason'] = $result['blocked'] ? 'diff' : 'matched';
-                    return self::$evaluation = $result;
-                }
-            }
-
+            // KHÔNG cache kết quả: shop vừa duyệt phiếu nhập bên quản trị rồi F5
+            // là phải thấy tồn đổi ngay. Trước đây cache 60 giây khiến số đứng im
+            // vài lần tải trang rồi mới nhảy, gây mất tin tưởng vào con số.
+            // Query đã có index idx_local_product_sku, và đường đi nặng này chỉ
+            // xảy ra khi shop đang bị chặn — cân xong là chỉ còn 1 truy vấn.
             $skus = array();
             foreach ($items as $item) {
                 if (!empty($item['sku'])) {
@@ -459,8 +453,6 @@ class TGS_POS_Recon_Gate
             usort($lines, function ($a, $b) {
                 return abs($b['diff']) <=> abs($a['diff']);
             });
-
-            set_transient($cache_key, $lines, 60);
 
             $result['lines'] = $lines;
             $result['blocked'] = !empty($lines);
@@ -525,7 +517,6 @@ class TGS_POS_Recon_Gate
             'cleared_at'          => current_time('mysql'),
         ));
 
-        delete_transient('tgs_pos_recon_' . md5($snapshot['snapshot_code']));
         self::$evaluation = null;
     }
 
