@@ -1041,9 +1041,10 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
         });
 
         document.getElementById('order-reset-date').addEventListener('click', () => {
-            const today = getTodayIso();
-            document.getElementById('order-start-date').value = today;
-            document.getElementById('order-end-date').value = today;
+            const today = window.posGetTodayIso ? window.posGetTodayIso() : getTodayIso();
+            window.posSetDateInputValue ? window.posSetDateInputValue('order-start-date', today) : (document.getElementById('order-start-date').value = today);
+            window.posSetDateInputValue ? window.posSetDateInputValue('order-end-date', today) : (document.getElementById('order-end-date').value = today);
+            if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
             loadOrders();
         });
 
@@ -1133,10 +1134,24 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
     }
 
     (function () {
+        var today = window.posGetTodayIso ? window.posGetTodayIso() : getTodayIso();
         var el = document.getElementById('order-start-date');
-        if (el) el.value = getTodayIso();
+        if (el) {
+            if (window.posSetDateInputValue) {
+                window.posSetDateInputValue(el, today);
+            } else {
+                el.value = today;
+            }
+        }
         el = document.getElementById('order-end-date');
-        if (el) el.value = getTodayIso();
+        if (el) {
+            if (window.posSetDateInputValue) {
+                window.posSetDateInputValue(el, today);
+            } else {
+                el.value = today;
+            }
+        }
+        if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
     })();
 
     document.addEventListener('DOMContentLoaded', () => {

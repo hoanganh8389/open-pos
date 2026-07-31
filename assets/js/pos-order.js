@@ -1306,6 +1306,81 @@ window.posOrderMethods = {
     return mergedItems;
   },
 
+  getReceiptDisplayQty(item) {
+    const explicitQty = Number(item?.unit_quantity || 0);
+    if (Number.isFinite(explicitQty) && explicitQty > 0) {
+      return explicitQty;
+    }
+
+    if (typeof this.getDisplayQtyByUnit === "function") {
+      const displayQty = Number(this.getDisplayQtyByUnit(item) || 0);
+      if (Number.isFinite(displayQty) && displayQty > 0) {
+        return displayQty;
+      }
+    }
+
+    return Number(item?.qty || item?.quantity || item?.lotBarcodes?.length || 0);
+  },
+
+  getReceiptDisplayUnitName(item) {
+    return String(
+      item?.unit_name ||
+      item?.selectedSaleUnit ||
+      item?.baseSaleUnit ||
+      item?.unit ||
+      "",
+    ).trim();
+  },
+
+  getReceiptDisplayUnitPrice(item) {
+    const explicitPrice = Number(
+      item?.display_price_after_tax ??
+      item?.unit_price_after_tax ??
+      item?.sale_price_after_tax ??
+      0,
+    );
+    if (Number.isFinite(explicitPrice) && explicitPrice > 0) {
+      return explicitPrice;
+    }
+
+    if (typeof this.getCartItemFinalUnitPrice === "function") {
+      const cartUnitPrice = Number(this.getCartItemFinalUnitPrice(item) || 0);
+      if (Number.isFinite(cartUnitPrice) && cartUnitPrice > 0) {
+        return cartUnitPrice;
+      }
+    }
+
+    if (typeof this.getDisplayPriceByUnit === "function") {
+      const displayPrice = Number(this.getDisplayPriceByUnit(item) || 0);
+      if (Number.isFinite(displayPrice) && displayPrice > 0) {
+        return displayPrice;
+      }
+    }
+
+    return Number(item?.price || 0);
+  },
+
+  getReceiptDisplayLineTotal(item) {
+    const explicitLineTotal = Number(item?.display_line_total || 0);
+    if (Number.isFinite(explicitLineTotal) && explicitLineTotal > 0) {
+      return explicitLineTotal;
+    }
+
+    if (typeof this.getCartItemFinalLineTotal === "function") {
+      const cartLineTotal = Number(this.getCartItemFinalLineTotal(item) || 0);
+      if (Number.isFinite(cartLineTotal) && cartLineTotal >= 0) {
+        return cartLineTotal;
+      }
+    }
+
+    const qty = this.getReceiptDisplayQty(item);
+    const unitPrice = this.getReceiptDisplayUnitPrice(item);
+    const discountPercent = Number(item?.htsoft_discount || 0);
+    return discountPercent > 0
+      ? Math.round(qty * unitPrice * (1 - discountPercent / 100))
+      : Math.round(qty * unitPrice);
+  },
+
   getReceiptPromotionSource() {
     const list = (Array.isArray(this.lastOrderInfo?.applied_promotions) && this.lastOrderInfo.applied_promotions.length > 0)
       ? this.lastOrderInfo.applied_promotions
@@ -1389,15 +1464,9 @@ window.posOrderMethods = {
   },
 
   getReceiptTotalPrice() {
-    const list = this.getReceiptItems();
+    const list = this.getDisplayReceiptItems();
     return list.reduce((total, item) => {
-      const qty = item.lotBarcodes?.length || item.qty || 0;
-      const price = parseFloat(item.price || 0);
-      const ck = item.htsoft_discount != null ? parseFloat(item.htsoft_discount || 0) : 0;
-      const itemTotal = ck > 0
-        ? Math.round(qty * price * (1 - ck / 100))
-        : qty * price;
-      return total + itemTotal;
+      return total + this.getReceiptDisplayLineTotal(item);
     }, 0);
   },
 
@@ -1419,16 +1488,15 @@ window.posOrderMethods = {
   getReceiptTotalItemCount() {
     const list = this.getDisplayReceiptItems();
     return list.reduce((total, item) => {
-      const qty = item.lotBarcodes?.length || item.qty || 0;
-      return total + qty;
+      return total + this.getReceiptDisplayQty(item);
     }, 0);
   },
 
   getReceiptTax() {
-    const list = this.getReceiptItems();
+    const list = this.getDisplayReceiptItems();
     return list.reduce((total, item) => {
-      const qty = item.lotBarcodes?.length || item.qty || 0;
-      const priceWithTax = parseFloat(item.price || 0);
+      const qty = this.getReceiptDisplayQty(item);
+      const priceWithTax = this.getReceiptDisplayUnitPrice(item);
       const ck = item.htsoft_discount != null ? parseFloat(item.htsoft_discount || 0) : 0;
       // Tính thuế trên giá sau CK
       const priceAfterCk = ck > 0 ? priceWithTax * (1 - ck / 100) : priceWithTax;

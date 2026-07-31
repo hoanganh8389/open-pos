@@ -1195,11 +1195,17 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         const resetButton = document.getElementById('return-reset-date');
         if (resetButton) {
             resetButton.addEventListener('click', function () {
-                const today = returnGetTodayIso();
-                const startInput = document.getElementById('return-start-date');
-                const endInput = document.getElementById('return-end-date');
-                if (startInput) startInput.value = today;
-                if (endInput) endInput.value = today;
+                const today = window.posGetTodayIso ? window.posGetTodayIso() : returnGetTodayIso();
+                if (window.posSetDateInputValue) {
+                    window.posSetDateInputValue('return-start-date', today);
+                    window.posSetDateInputValue('return-end-date', today);
+                } else {
+                    const startInput = document.getElementById('return-start-date');
+                    const endInput = document.getElementById('return-end-date');
+                    if (startInput) startInput.value = today;
+                    if (endInput) endInput.value = today;
+                }
+                if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
                 returnApplyFilters();
                 returnUpdateSummary();
                 returnUpdateRangeLabel();
@@ -1251,11 +1257,24 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     }
 
     (function seedReturnDateInputs() {
-        const today = returnGetTodayIso();
+        const today = window.posGetTodayIso ? window.posGetTodayIso() : returnGetTodayIso();
         const startInput = document.getElementById('return-start-date');
         const endInput = document.getElementById('return-end-date');
-        if (startInput && !startInput.value) startInput.value = today;
-        if (endInput && !endInput.value) endInput.value = today;
+        if (startInput && !startInput.value) {
+            if (window.posSetDateInputValue) {
+                window.posSetDateInputValue(startInput, today);
+            } else {
+                startInput.value = today;
+            }
+        }
+        if (endInput && !endInput.value) {
+            if (window.posSetDateInputValue) {
+                window.posSetDateInputValue(endInput, today);
+            } else {
+                endInput.value = today;
+            }
+        }
+        if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
         returnUpdateRangeLabel();
     })();
 

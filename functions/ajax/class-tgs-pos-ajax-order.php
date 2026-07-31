@@ -4451,12 +4451,25 @@ class TGS_POS_Ajax_Order
                 ?? ''
             );
             $barcode_main = (string) ($product_pos['barcode_main'] ?? '');
-            $price_before_tax = floatval($product_pos['price_before_tax'] ?? $item['price'] ?? 0);
-            $price_after_tax = floatval($product_pos['price'] ?? $item['local_ledger_item_price_after_discount'] ?? $price_before_tax);
-            if ($price_after_tax <= 0) {
-                $price_after_tax = $price_before_tax;
+            $tax = floatval($item['local_ledger_item_tax_percent'] ?? ($product_pos['tax'] ?? 0));
+            $base_price_before_tax = floatval($item['price'] ?? 0);
+            if ($base_price_before_tax <= 0) {
+                $base_price_before_tax = floatval($item_meta['unit_price_effective'] ?? ($product_pos['price_before_tax'] ?? 0));
             }
-            $tax = floatval($product_pos['tax'] ?? 0);
+            $base_price_after_discount_before_tax = floatval($item['local_ledger_item_price_after_discount'] ?? 0);
+            if ($base_price_after_discount_before_tax <= 0) {
+                $base_price_after_discount_before_tax = $base_price_before_tax;
+            }
+            $unit_ratio = floatval($item['local_ledger_item_unit_ratio'] ?? ($item_meta['unit_ratio'] ?? 1));
+            if ($unit_ratio <= 0) {
+                $unit_ratio = 1;
+            }
+            $unit_quantity = floatval($item['local_ledger_item_unit_quantity'] ?? ($item_meta['unit_quantity'] ?? 0));
+            $selected_unit_name = (string) ($item['local_ledger_item_unit_name'] ?? ($item_meta['unit_name'] ?? $item_meta['unit'] ?? ''));
+            $price_before_tax = round($base_price_after_discount_before_tax * $unit_ratio);
+            $price_after_tax = $tax > 0
+                ? round($price_before_tax * (1 + ($tax / 100)))
+                : $price_before_tax;
 
             // Lấy thông tin lot từ list_product_lots (chứa JSON array các lot_id)
             // LƯU Ý: lot_id có thể là global_product_lot_id
@@ -4509,30 +4522,47 @@ class TGS_POS_Ajax_Order
                 $is_gift = true;
             }
 
-            $item_qty = intval($item['local_ledger_item_qty'] ?? $item['quantity'] ?? 1);
+            $item_qty = floatval($item['local_ledger_item_qty'] ?? $item['quantity'] ?? 1);
 
             if ($is_gift) {
                 // Thêm vào gift_products
                 $gift_products[] = [
                     'productName' => $product_name ?: 'Sản phẩm tặng',
                     'productId' => $item['local_product_name_id'] ?? 0,
-                    'quantity' => $item_qty,
+                    'quantity' => $unit_quantity > 0 ? $unit_quantity : $item_qty,
+                    'unit' => $selected_unit_name,
+                    'unit_name' => $selected_unit_name,
+                    'unit_ratio' => $unit_ratio,
+                    'display_price_after_tax' => 0,
+                    'display_line_total' => 0,
                     'lotDetails' => $lot_details,
                     'note' => $item_note,
                 ];
             } else {
                 // Sản phẩm thường
+                $display_qty = $unit_quantity > 0 ? $unit_quantity : $item_qty;
+                $display_line_total = $item_discount_percent > 0
+                    ? round($display_qty * $price_after_tax * (1 - ($item_discount_percent / 100)))
+                    : round($display_qty * $price_after_tax);
                 $result_items[] = [
                     'name' => $product_name ?: 'Sản phẩm',
                     'qty' => $item_qty,
-                    'price' => $price_after_tax, // Giá sau thuế (từ local_product_price_after_tax)
+                    'unit_quantity' => $display_qty,
+                    'unit_ratio' => $unit_ratio,
+                    'unit_name' => $selected_unit_name,
+                    'selectedSaleUnit' => $selected_unit_name,
+                    'selectedSaleUnitRatio' => $unit_ratio,
+                    'price' => $price_after_tax, // Giá sau thuế theo ĐVT đã bán
+                    'display_price_after_tax' => $price_after_tax,
+                    'unit_price_after_tax' => $price_after_tax,
+                    'display_line_total' => $display_line_total,
                     'price_before_tax' => $price_before_tax, // Giá trước thuế (từ local_product_price)
                     'tax' => $tax,
                     'barcode_main' => $barcode_main,
                     'lot_barcodes' => $lot_barcodes,
                     'lot_details' => $lot_details,
                     'sku' => $product_sku,
-                    'unit' => $item_meta['unit'] ?? '',
+                    'unit' => $selected_unit_name ?: ($item_meta['unit'] ?? ''),
                 ];
             }
         }
