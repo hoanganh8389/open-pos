@@ -3,6 +3,44 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/**
+ * Link trang "Báo cáo so sánh HTSOFT" của chính shop đang đăng nhập.
+ *
+ * Truyền sẵn mã shop để trang tự lọc đúng shop đó; phiên quét thì để trống,
+ * trang sẽ tự mở phiên gần nhất. Trang nằm ở wp-admin của chính site này nên
+ * admin_url() đã trỏ đúng, không cần biết domain shop.
+ */
+if (!function_exists('tgs_pos_get_recon_report_url')) {
+    function tgs_pos_get_recon_report_url()
+    {
+        global $wpdb;
+
+        $url = admin_url('admin.php?page=tgs-shop-management&view=htsoft-compare-report');
+
+        static $site_code = null;
+        if ($site_code === null) {
+            $site_code = '';
+            if (is_multisite()) {
+                $has_column = $wpdb->get_var(
+                    $wpdb->prepare("SHOW COLUMNS FROM `{$wpdb->blogs}` LIKE %s", 'tgs_site_code')
+                );
+                if ($has_column) {
+                    $site_code = (string) $wpdb->get_var($wpdb->prepare(
+                        "SELECT tgs_site_code FROM {$wpdb->blogs} WHERE blog_id = %d",
+                        get_current_blog_id()
+                    ));
+                }
+            }
+        }
+
+        if ($site_code !== '') {
+            $url = add_query_arg('shop', rawurlencode($site_code), $url);
+        }
+
+        return $url;
+    }
+}
+
 if (!function_exists('tgs_pos_get_sidebar_items')) {
     function tgs_pos_get_sidebar_items()
     {
@@ -12,6 +50,16 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'items' => [
                     ['key' => 'pos', 'label' => 'Bán hàng', 'url' => home_url('pos'), 'icon' => 'shopping-bag'],
                     ['key' => 'dashboard', 'label' => 'Tổng quan', 'url' => home_url('pos-dashboard'), 'icon' => 'chart'],
+                    // Mở tab mới thay vì modal: shop cần vừa xem chênh lệch vừa
+                    // tra cứu trên POS, đóng modal là mất chỗ đang đọc dở.
+                    [
+                        'key' => 'htsoft_recon',
+                        'label' => 'Giải trình chênh lệch',
+                        'url' => tgs_pos_get_recon_report_url(),
+                        'icon' => 'git-compare',
+                        'external' => true,
+                        'highlight' => true,
+                    ],
                     ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                     ['key' => 'orders', 'label' => 'Đơn hàng', 'url' => home_url('pos-orders'), 'icon' => 'receipt'],
                     ['key' => 'customers', 'label' => 'Khách hàng', 'url' => home_url('pos-customers'), 'icon' => 'users'],
@@ -72,6 +120,8 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m4.75 11.5 13.5-5.5-3.75 12-3.25-4-4 .75 2-3.25-4.5-1Z" />';
             case 'settings':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5Zm7 3.75-.96.56a1.2 1.2 0 0 0-.56 1.36l.2 1.08-1.9 1.1-.78-.8a1.2 1.2 0 0 0-1.34-.26l-1.04.42a1.2 1.2 0 0 0-.76 1.13V18h-2v-1.41a1.2 1.2 0 0 0-.76-1.13l-1.04-.42a1.2 1.2 0 0 0-1.34.26l-.78.8-1.9-1.1.2-1.08a1.2 1.2 0 0 0-.56-1.36L5 12l.96-.56a1.2 1.2 0 0 0 .56-1.36l-.2-1.08 1.9-1.1.78.8a1.2 1.2 0 0 0 1.34.26l1.04-.42a1.2 1.2 0 0 0 .76-1.13V6h2v1.41a1.2 1.2 0 0 0 .76 1.13l1.04.42a1.2 1.2 0 0 0 1.34-.26l.78-.8 1.9 1.1-.2 1.08a1.2 1.2 0 0 0 .56 1.36L19 12Z" />';
+            case 'git-compare':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6.5 8.75a2 2 0 1 0 0-4 2 2 0 0 0 0 4Zm0 0v10.5m11-1a2 2 0 1 0 0 4 2 2 0 0 0 0-4Zm0 0V8.5a2.5 2.5 0 0 0-2.5-2.5h-2.75m0 0 2-2m-2 2 2 2" />';
             case 'book-open':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.75v12m0-12c-1.5-1.5-3.5-2-5.5-2s-4 .5-5.5 2v12c1.5-1.5 3.5-2 5.5-2s4 .5 5.5 2m0-12c1.5-1.5 3.5-2 5.5-2s4 .5 5.5 2v12c-1.5-1.5-3.5-2-5.5-2s-4 .5-5.5 2" />';
             default:
@@ -142,6 +192,35 @@ if (!function_exists('tgs_pos_render_sidebar')) {
     background: color-mix(in srgb, var(--pos-accent, #2B5BA8) 10%, white);
     color: #0f172a;
     box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--pos-accent, #2B5BA8) 32%, #dbeafe);
+}
+
+/* Menu cần shop chú ý (giải trình chênh lệch). Nhấp nháy nhẹ bằng viền + nền
+   ấm, không đổi chữ, để nhân viên nhìn màn hình cả ca không bị mỏi mắt. */
+.sidebar-menu-link.is-blinking {
+    background: #FFF7ED;
+    box-shadow: inset 0 0 0 1px #FDBA74;
+    animation: tgsPosBlink 1.8s ease-in-out infinite;
+}
+
+.sidebar-menu-link.is-blinking .sidebar-menu-icon {
+    color: #EA580C;
+}
+
+@keyframes tgsPosBlink {
+    0%, 100% {
+        background: #FFF7ED;
+        box-shadow: inset 0 0 0 1px #FDBA74;
+    }
+    50% {
+        background: #FFEDD5;
+        box-shadow: inset 0 0 0 1px #F97316, 0 0 0 3px rgba(249, 115, 22, 0.18);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar-menu-link.is-blinking {
+        animation: none;
+    }
 }
 
 .sidebar-section-title {
@@ -218,9 +297,15 @@ if (!function_exists('tgs_pos_render_sidebar')) {
             <p class="sidebar-section-title"><?php echo esc_html($group['section']); ?></p>
             <div class="space-y-1">
                 <?php foreach ($group['items'] as $item) : ?>
-                <?php $is_active = $active_menu === $item['key']; ?>
-                <a class="sidebar-menu-link <?php echo $is_active ? 'is-active' : ''; ?>"
-                    href="<?php echo esc_url($item['url']); ?>">
+                <?php
+                $is_active = $active_menu === $item['key'];
+                $is_external = !empty($item['external']);
+                $classes = 'sidebar-menu-link';
+                $classes .= $is_active ? ' is-active' : '';
+                $classes .= !empty($item['highlight']) ? ' is-blinking' : '';
+                ?>
+                <a class="<?php echo esc_attr($classes); ?>" href="<?php echo esc_url($item['url']); ?>"
+                    <?php echo $is_external ? 'target="_blank" rel="noopener"' : ''; ?>>
                     <svg class="sidebar-menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor" aria-hidden="true">
                         <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
