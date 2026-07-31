@@ -488,12 +488,52 @@ if (!class_exists('Tmdpos_Init')) {
             ]);
         }
 
+        /**
+         * Look up a POS page by title, cached for the rest of the request.
+         *
+         * 'post_status' => 'any' is essential: WP_Query defaults to 'publish'
+         * only, so a page that another plugin forced to 'draft' was invisible
+         * here and got re-created on every single request - which in turn kept
+         * tripping the anti-spam rate limiter.
+         *
+         * Negative results are deliberately not cached, so a page created later
+         * in the same request is still found.
+         */
+        private static function tmdpos_find_page($title)
+        {
+            static $cache = array();
+            $key = (string) $title;
+            if (!empty($cache[$key])) {
+                return $cache[$key];
+            }
+            $query = new WP_Query(array(
+                'post_type'           => 'page',
+                'title'               => $key,
+                'post_status'         => 'any',
+                'posts_per_page'      => 1,
+                'no_found_rows'       => true,
+                'ignore_sticky_posts' => true,
+            ));
+            $page = !empty($query->post) ? $query->post : null;
+            if ($page) {
+                $cache[$key] = $page;
+            }
+            return $page;
+        }
+
         /*tmd pos screen*/
         public function tmdpos_add_pos_screen()
         {
+            // Hook này chạy trên admin_init, tức là MỌI request admin. Trước đây
+            // nó chạy 15 WP_Query (+ có thể 15 wp_insert_post) mỗi lần. Kiểm tra
+            // lại định kỳ là đủ. Transient theo từng site (multisite).
+            if (get_transient('tmdpos_pages_checked')) {
+                return;
+            }
+            set_transient('tmdpos_pages_checked', 1, HOUR_IN_SECONDS);
+
             // Tạo page "Pos" với slug "pos" nếu chưa có
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -506,8 +546,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Tạo page "Pos Expiring" nếu cần
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Expiring'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Expiring');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -520,8 +559,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Customers"
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Customers'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Customers');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -534,8 +572,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Orders"
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Orders'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Orders');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -548,8 +585,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Selling Policies"
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Selling Policies'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Selling Policies');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -562,8 +598,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Dashboard"
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Dashboard'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Dashboard');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -576,8 +611,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Settings"
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Settings'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Settings');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -590,8 +624,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Viettel Tax" [TGS-VIETTEL-INVOICE::POS-INTEGRATION]
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Viettel Tax'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Viettel Tax');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -604,8 +637,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Transfer Request" (phiếu đề nghị điều chuyển)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Transfer Request');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -618,8 +650,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Transfer Request Create" (tạo phiếu điều chuyển)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request Create'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Transfer Request Create');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -631,8 +662,7 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Internal Transfers'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Internal Transfers');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -645,8 +675,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Return History" (lịch sử hoàn hàng)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Return History'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Return History');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -659,8 +688,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Stock Max Existing" (đăng ký max cho sản phẩm đã có mã hàng)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max Existing'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Stock Max Existing');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -673,8 +701,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Stock Max New" (đăng ký max cho sản phẩm mới chưa có mã hàng)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max New'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Stock Max New');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -687,8 +714,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Page "Pos Training" (đào tạo nhân viên)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Training'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Training');
             if (!$page) {
                 wp_insert_post(array(
                     'post_type' => 'page',
@@ -710,8 +736,7 @@ if (!class_exists('Tmdpos_Init')) {
             $is_pos_page = false;
 
             foreach ($pos_pages as $page_title) {
-                $query = new WP_Query(array('post_type' => 'page', 'title' => $page_title));
-                $page = !empty($query->post) ? $query->post : null;
+                $page = self::tmdpos_find_page($page_title);
                 if ($page && $page->ID == $current_page_id) {
                     $is_pos_page = true;
                     break;
@@ -726,104 +751,89 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             // Pos page
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-layout-tailwind.php';
             }
 
             // Pos Expiring page (nếu có)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Expiring'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Expiring');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-expiring.php';
             }
 
             // Pos Customers
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Customers'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Customers');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-customers.php';
             }
 
             // Pos Orders
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Orders'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Orders');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-orders.php';
             }
 
             // Pos Selling Policies
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Selling Policies'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Selling Policies');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-selling-policies.php';
             }
             // Pos Dashboard
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Dashboard'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Dashboard');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-dashboard.php';
             }
 
             // Pos Settings
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Settings'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Settings');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-settings.php';
             }
 
             // Pos Viettel Tax [TGS-VIETTEL-INVOICE::POS-INTEGRATION]
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Viettel Tax'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Viettel Tax');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-viettel-tax.php';
             }
 
             // Pos Transfer Request
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Transfer Request');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request-list.php';
             }
 
             // Pos Transfer Request Create
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Transfer Request Create'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Transfer Request Create');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request.php';
             }
 
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Internal Transfers'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Internal Transfers');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
             }
 
             // Pos Return History (lịch sử hoàn hàng)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Return History'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Return History');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-return-history.php';
             }
 
             // Pos Stock Max Existing (đăng ký max cho sản phẩm đã có mã hàng)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max Existing'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Stock Max Existing');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-existing.php';
             }
 
             // Pos Stock Max New (đăng ký max cho sản phẩm mới chưa có mã hàng)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Stock Max New'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Stock Max New');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-max-new.php';
             }
 
             // Pos Training (đào tạo nhân viên)
-            $query = new WP_Query(array('post_type' => 'page', 'title' => 'Pos Training'));
-            $page = !empty($query->post) ? $query->post : null;
+            $page = self::tmdpos_find_page('Pos Training');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-training.php';
             }
