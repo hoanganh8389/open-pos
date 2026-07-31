@@ -1445,6 +1445,14 @@ if (
         color: var(--pos-c-text);
     }
 
+    .pos-compact-table td.text-red-600 {
+        color: rgb(220 38 38);
+    }
+
+    .pos-compact-table td.text-green-600 {
+        color: rgb(22 163 74);
+    }
+
     .pos-compact-qty-input {
         width: 100%;
         min-width: 0;
