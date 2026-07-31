@@ -171,13 +171,13 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 return $stock_map;
             }
 
-            // Sử dụng TGS_POS_Realtime_Inventory để lấy tồn kho từ wp_global_daily_rollup
+            // Lấy tồn realtime CHỈ cho các SKU cần (nhẹ, không tính cả 20k kho)
             if (class_exists('TGS_POS_Realtime_Inventory')) {
-                $all_inventory = TGS_POS_Realtime_Inventory::get_all_inventory($blog_id);
+                $inv = TGS_POS_Realtime_Inventory::get_inventory_for_skus($skus, $blog_id);
 
                 foreach ($skus as $sku) {
-                    if (isset($all_inventory[$sku])) {
-                        $stock_map[$sku]['actual_stock'] = max(0, (float) ($all_inventory[$sku]['qty'] ?? 0));
+                    if (isset($inv[$sku])) {
+                        $stock_map[$sku]['actual_stock'] = max(0, (float) ($inv[$sku]['qty'] ?? 0));
                     }
                 }
 

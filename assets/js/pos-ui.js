@@ -1394,6 +1394,17 @@ window.posUiMethods = {
     const ratio = Number(product?.large_unit_ratio || 0);
     const baseUnit = String(product?.unit || "").trim(); // đơn vị cơ bản (Hộp, Lon...)
 
+    // Tồn <= 0 (hết hàng / âm do bán quá / lỗi dữ liệu) → hiện thẳng con số,
+    // KHÔNG tính lốc + lẻ (tránh "-1 (+1 hộp)" vô lý).
+    if (stock <= 0) {
+      // Nếu ĐVT hiển thị là ĐVT lớn (Lốc...) nhưng số này là đơn vị cơ bản (hộp),
+      // ghi rõ đơn vị để không nhầm "-3 lốc". Chỉ ghi khi âm và có ĐVT lớn.
+      if (stock < 0 && ratio > 1 && baseUnit) {
+        return this.formatNumber(stock) + " " + this._escapeHtmlLite(baseUnit);
+      }
+      return this.formatNumber(stock);
+    }
+
     // Không có ĐVT lớn → hiện tồn nguyên
     if (!ratio || ratio <= 1) {
       return this.formatNumber(stock);
