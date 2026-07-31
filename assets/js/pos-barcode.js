@@ -9,6 +9,10 @@ window.posBarcodeMethods = {
   decodedBarcode: "",
   isDecodingBarcode: false,
   isProcessingScannedBarcode: false,
+  _pendingScanCode: "",
+  _pendingScanAt: 0,
+  _lastHandledScanCode: "",
+  _lastHandledScanAt: 0,
   _searchAbortController: null,
   _barcodeAbortController: null,
 
@@ -154,6 +158,67 @@ window.posBarcodeMethods = {
     return String(value || "").trim().toLowerCase();
   },
 
+  markPendingScan(query = "") {
+    this._pendingScanCode = this.normalizeSearchCode(query);
+    this._pendingScanAt = Date.now();
+  },
+
+  clearPendingScan(query = "") {
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (!normalizedQuery || this._pendingScanCode === normalizedQuery) {
+      this._pendingScanCode = "";
+      this._pendingScanAt = 0;
+    }
+  },
+
+  hasRecentHandledScan(query = "", ttlMs = 800) {
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (!normalizedQuery || !this._lastHandledScanCode) {
+      return false;
+    }
+
+    return (
+      normalizedQuery === this._lastHandledScanCode &&
+      Date.now() - Number(this._lastHandledScanAt || 0) < ttlMs
+    );
+  },
+
+  hasPendingScan(query = "", ttlMs = 1200) {
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (!normalizedQuery || !this._pendingScanCode) {
+      return false;
+    }
+
+    return (
+      normalizedQuery === this._pendingScanCode &&
+      Date.now() - Number(this._pendingScanAt || 0) < ttlMs
+    );
+  },
+
+  shouldSkipAutoSelectForQuery(query = "") {
+    return this.hasRecentHandledScan(query);
+  },
+
+  async autoSelectSingleSearchResult(product, query = "") {
+    if (!product || typeof this.selectProductFromSearch !== "function") {
+      return false;
+    }
+
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (this.hasRecentHandledScan(normalizedQuery)) {
+      return false;
+    }
+
+    if (this.isProcessingScannedBarcode || this.hasPendingScan(normalizedQuery)) {
+      this._lastHandledScanCode = normalizedQuery;
+      this._lastHandledScanAt = Date.now();
+      this.clearPendingScan(normalizedQuery);
+    }
+
+    await this.selectProductFromSearch(product, { source: "search" });
+    return true;
+  },
+
   isLikelyProductCode(query = "") {
     return /^[a-z0-9._-]{4,}$/i.test(String(query || "").trim());
   },
@@ -201,6 +266,7 @@ window.posBarcodeMethods = {
   resetBarcodeSearchState() {
     this.barcodeBuffer = "";
     this.isBarcodeScan = false;
+    this.clearPendingScan();
     this.keyword = "";
     this.searchResults = [];
     this.isSearching = false;
@@ -269,13 +335,14 @@ window.posBarcodeMethods = {
   async handleScannedBarcode(barcode) {
     if (!barcode) return;
     this.isProcessingScannedBarcode = true;
+    this.markPendingScan(barcode);
     this.keyword = barcode;
     const barcodeInput = document.getElementById("barcode-search-input");
     if (barcodeInput) {
       barcodeInput.value = barcode;
     }
     // Quét camera: tìm LOCAL + tự thêm vào giỏ (không gọi server)
-    this.addFirstLocalMatchToCart(barcode);
+    await this.addFirstLocalMatchToCart(barcode);
     this.isProcessingScannedBarcode = false;
   },
 
@@ -302,6 +369,7 @@ window.posBarcodeMethods = {
       const scanned = String(e?.target?.value || this.keyword || "").trim();
       if (scanned) {
         this.keyword = scanned;
+        this.markPendingScan(scanned);
         this.addFirstLocalMatchToCart(scanned);
       }
       this.barcodeBuffer = "";
@@ -319,7 +387,12 @@ window.posBarcodeMethods = {
    * Máy quét: tìm local theo mã, tự thêm vào giỏ nếu khớp đúng 1 sản phẩm.
    * Không gọi server. Nếu ra nhiều kết quả thì mở danh sách để nhân viên chọn.
    */
-  addFirstLocalMatchToCart(query) {
+  async addFirstLocalMatchToCart(query) {
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (!normalizedQuery || this.hasRecentHandledScan(normalizedQuery)) {
+      return;
+    }
+
     if (!window.posProductSimpleSearch) return;
     const res = window.posProductSimpleSearch.search(query, 50);
     const results = (res && res.results) || [];
@@ -341,8 +414,11 @@ window.posBarcodeMethods = {
 
     const chosen = exact || (results.length === 1 ? results[0] : null);
     if (chosen && typeof this.selectProductFromSearch === "function") {
+      this._lastHandledScanCode = normalizedQuery;
+      this._lastHandledScanAt = Date.now();
+      this.clearPendingScan(normalizedQuery);
       // Quét trúng 1 mã → vào giỏ luôn
-      this.selectProductFromSearch(chosen, { source: "search" });
+      await this.selectProductFromSearch(chosen, { source: "search" });
       return;
     }
 
@@ -380,6 +456,9 @@ window.posBarcodeMethods = {
       const trimmedKeyword = this.keyword.trim();
 
       if (trimmedKeyword.length >= 2) {
+        if (this.isBarcodeScan) {
+          this.markPendingScan(trimmedKeyword);
+        }
         this.showCompactSearchModal = true;
         this.searchProducts();
       } else {
@@ -757,11 +836,12 @@ window.posBarcodeMethods = {
       }
 
       // Auto-add nếu chỉ có 1 kết quả
-      if (this.searchResults.length === 1) {
+      if (
+        this.searchResults.length === 1 &&
+        !this.shouldSkipAutoSelectForQuery(currentQuery)
+      ) {
         const product = this.searchResults[0];
-        if (typeof this.selectProductFromSearch === "function") {
-          await this.selectProductFromSearch(product, { source: "search" });
-        }
+        await this.autoSelectSingleSearchResult(product, currentQuery);
       }
 
       return;
@@ -793,11 +873,12 @@ window.posBarcodeMethods = {
         this.isSearching = false;
         this.isResolvingSearch = false;
 
-        if (this.searchResults.length === 1) {
+        if (
+          this.searchResults.length === 1 &&
+          !this.shouldSkipAutoSelectForQuery(currentQuery)
+        ) {
           const product = this.searchResults[0];
-          if (typeof this.selectProductFromSearch === "function") {
-            await this.selectProductFromSearch(product, { source: "search" });
-          }
+          await this.autoSelectSingleSearchResult(product, currentQuery);
           return;
         }
         return;
@@ -853,11 +934,12 @@ window.posBarcodeMethods = {
         this.highlightedSearchIndex = 0;
         this.clearCompactSearchSelection();
 
-        if (sortedProducts.length === 1) {
+        if (
+          sortedProducts.length === 1 &&
+          !this.shouldSkipAutoSelectForQuery(currentQuery)
+        ) {
           const product = sortedProducts[0];
-          if (typeof this.selectProductFromSearch === "function") {
-            await this.selectProductFromSearch(product, { source: "search" });
-          }
+          await this.autoSelectSingleSearchResult(product, currentQuery);
           return;
         }
       } else {
@@ -996,6 +1078,7 @@ window.posBarcodeMethods = {
         if (code.length >= 4) {
           e.preventDefault();
           this.keyword = code;
+          this.markPendingScan(code);
           // Tìm LOCAL + tự thêm vào giỏ (không gọi server)
           this.addFirstLocalMatchToCart(code);
         }
@@ -1014,6 +1097,7 @@ window.posBarcodeMethods = {
         globalBuffer = '';
         if (code.length >= 4) {
           this.keyword = code;
+          this.markPendingScan(code);
           // Tìm LOCAL + tự thêm vào giỏ (không gọi server)
           this.addFirstLocalMatchToCart(code);
         }
