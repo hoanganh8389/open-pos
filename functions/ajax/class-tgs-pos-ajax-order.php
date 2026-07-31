@@ -2216,10 +2216,13 @@ class TGS_POS_Ajax_Order
         $return_summary = self::get_dashboard_return_summary($date_range['start'], $date_range['end']);
         $refund_summary = self::get_dashboard_refund_summary($date_range['start'], $date_range['end']);
         $status_map = self::get_list_order_status_map();
+        $receipt_payment_snapshots = self::get_payment_snapshots_from_receipts_by_order_ids(array_map(static function ($row) {
+            return intval($row['local_ledger_id'] ?? 0);
+        }, $rows));
         $orders = [];
 
         foreach ($rows as $row) {
-            $orders[] = self::format_list_order_row($row, $status_map);
+            $orders[] = self::format_list_order_row($row, $status_map, $receipt_payment_snapshots);
         }
 
         $summary = [
@@ -2881,6 +2884,7 @@ class TGS_POS_Ajax_Order
         }
 
         $products = [];
+        $stock_delta_totals = [];
         $apply_product_delta = static function (array $row, int $qty_delta, float $revenue_delta) use (&$products) {
             $product = self::resolve_global_product_for_ledger_item($row);
             if (!$product) {
@@ -2907,6 +2911,7 @@ class TGS_POS_Ajax_Order
                     'product_sku' => (string) $pos['sku'],
                     'product_name' => (string) ($pos['base_name'] ?: $pos['name']),
                     'barcode_main' => (string) $pos['barcode_main'],
+                    '_dashboard_key' => $product_key,
                     'qty_sold' => 0,
                     'revenue' => 0.0,
                     'beginning_inventory' => 0,
@@ -2917,17 +2922,37 @@ class TGS_POS_Ajax_Order
             $products[$product_key]['qty_sold'] += $qty_delta;
             $products[$product_key]['revenue'] += $revenue_delta;
         };
+        $accumulate_stock_delta = static function (array $row, int $qty_delta) use (&$stock_delta_totals) {
+            $product = self::resolve_global_product_for_ledger_item($row);
+            if (!$product) {
+                return;
+            }
+
+            $parent_sku = trim((string) ($product['global_product_parent_sku'] ?? ''));
+            if ($parent_sku !== '') {
+                $parent_product = TGS_POS_Global_Products::get_product($parent_sku, 'sku', get_current_blog_id());
+                if ($parent_product) {
+                    $product = $parent_product;
+                }
+            }
+
+            $pos = TGS_POS_Global_Products::product_to_pos($product);
+            $product_key = !empty($pos['sku']) ? 'sku_' . md5((string) $pos['sku']) : 'product_' . intval($pos['id']);
+            $stock_delta_totals[$product_key] = intval($stock_delta_totals[$product_key] ?? 0) + $qty_delta;
+        };
 
         foreach ($sale_rows as $row) {
             $item_meta = self::get_dashboard_item_meta($row);
 
-            $is_gift = self::is_dashboard_gift_item($row, $item_meta);
-            if ($only_gift ? !$is_gift : $is_gift) {
+            $qty_sold = max(0, intval($row['item_qty'] ?? 0));
+            if ($qty_sold <= 0) {
                 continue;
             }
 
-            $qty_sold = max(0, intval($row['item_qty'] ?? 0));
-            if ($qty_sold <= 0) {
+            $accumulate_stock_delta($row, $qty_sold);
+
+            $is_gift = self::is_dashboard_gift_item($row, $item_meta);
+            if ($only_gift ? !$is_gift : $is_gift) {
                 continue;
             }
             $line_revenue = self::get_dashboard_line_revenue($row, $qty_sold, $item_meta);
@@ -2941,15 +2966,18 @@ class TGS_POS_Ajax_Order
             $source_row = $source_item_id > 0 ? ($source_item_map[$source_item_id] ?? null) : null;
             $source_item_meta = is_array($source_row) ? self::get_dashboard_item_meta($source_row) : [];
 
+            $qty_returned = max(0, intval($row['item_qty'] ?? 0));
+            if ($qty_returned <= 0) {
+                continue;
+            }
+
+            $stock_row = is_array($source_row) ? $source_row : $row;
+            $accumulate_stock_delta($stock_row, -$qty_returned);
+
             $is_gift = $source_row
                 ? self::is_dashboard_gift_item($source_row, $source_item_meta)
                 : self::is_dashboard_gift_item($row, $item_meta);
             if ($only_gift ? !$is_gift : $is_gift) {
-                continue;
-            }
-
-            $qty_returned = max(0, intval($row['item_qty'] ?? 0));
-            if ($qty_returned <= 0) {
                 continue;
             }
 
@@ -2967,8 +2995,9 @@ class TGS_POS_Ajax_Order
         $products = array_values($products);
         foreach ($products as &$product) {
             $ending_stock = intval($product['ending_inventory'] ?? 0);
+            $product_key = (string) ($product['_dashboard_key'] ?? '');
             $product['ending_inventory'] = $ending_stock;
-            $product['beginning_inventory'] = $ending_stock + intval($product['qty_sold'] ?? 0);
+            $product['beginning_inventory'] = $ending_stock + intval($stock_delta_totals[$product_key] ?? 0);
             $product['revenue'] = floatval($product['revenue'] ?? 0);
             $strategic_info = $strategic_map[trim((string) ($product['product_sku'] ?? ''))] ?? self::get_empty_dashboard_strategic_mapping();
             $strategic_group_label = (string) ($strategic_info['group_label'] ?? '');
@@ -2981,6 +3010,7 @@ class TGS_POS_Ajax_Order
             $product['strategic_groups'] = $strategic_group_label !== '' ? [$strategic_group_label] : [];
             $product['primary_strategic_group'] = $strategic_group_label;
             $product['is_strategic_group'] = !empty($product['strategic_groups']);
+            unset($product['_dashboard_key']);
         }
         unset($product);
 

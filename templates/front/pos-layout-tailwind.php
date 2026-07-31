@@ -1316,12 +1316,12 @@ if (
         height: 18px;
         border: 1px solid #f0b7b7;
         border-radius: 999px;
-        background: #fff5f5;
+        background: #fff;
         color: #b42318;
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        font-size: 12px;
+        font-size: 18px;
         line-height: 1;
         flex-shrink: 0;
     }
@@ -1333,11 +1333,10 @@ if (
     /* Stepper số lượng: 3 vùng bấm bằng nhau, mỗi bên 34px ≥ ngưỡng chạm an toàn */
     .pos-compact-qty-control {
         display: grid;
-        grid-template-columns: 34px minmax(0, 1fr) 34px;
+        grid-template-columns: 20px minmax(0, 1fr) 20px;
         align-items: stretch;
         /* Lấp đầy ô: min-height cố định để hở nền trắng dưới đáy dòng. */
         height: 100%;
-        min-height: 40px;
         background: #FFFFFF;
     }
 

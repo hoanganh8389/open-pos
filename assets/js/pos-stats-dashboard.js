@@ -708,14 +708,11 @@
       const current = merged.get(key);
       current.qty_sold += Number(item?.qty_sold || 0);
       current.revenue += Number(item?.revenue || 0);
-      current.beginning_inventory = Math.max(
-        Number(current.beginning_inventory || 0),
-        Number(item?.beginning_inventory || 0),
-      );
       current.ending_inventory = Math.max(
         Number(current.ending_inventory || 0),
         Number(item?.ending_inventory || 0),
       );
+      current.beginning_inventory = current.ending_inventory + current.qty_sold;
 
       if (!current.is_strategic_group && item?.is_strategic_group) {
         current.is_strategic_group = true;
@@ -735,7 +732,13 @@
     soldItems.forEach(appendItem);
     giftItems.forEach(appendItem);
 
-    return Array.from(merged.values()).sort(compareProductsForDisplay);
+    return Array.from(merged.values())
+      .map((item) => ({
+        ...item,
+        ending_inventory: Number(item?.ending_inventory || 0),
+        beginning_inventory: Number(item?.ending_inventory || 0) + Number(item?.qty_sold || 0),
+      }))
+      .sort(compareProductsForDisplay);
   }
 
   function compareProductsForDisplay(left, right) {
