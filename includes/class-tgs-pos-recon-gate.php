@@ -322,13 +322,21 @@ class TGS_POS_Recon_Gate
         foreach (array_chunk($skus, 400) as $chunk) {
             $placeholders = implode(',', array_fill(0, count($chunk), '%s'));
 
+            // Công thức phải TRÙNG KHỚP TGS_Inventory_Helper của tgs_shop_management,
+            // nếu không gate sẽ báo lệch mà trang tồn kho của shop lại không thấy:
+            //   - Chỉ 4 loại dòng ảnh hưởng tồn: nhập(1) xuất(2) hoàn(3) điều chỉnh(21).
+            //     Loại 9 (phiếu mua) và 10 (phiếu bán) chỉ là đơn đặt, chúng sinh ra
+            //     phiếu nhập/xuất ngầm — tính thêm là đếm gấp đôi.
+            //   - ABS cho 1/2/3 vì đây là các loại luôn mang nghĩa một chiều; chỉ
+            //     phiếu điều chỉnh mới lấy nguyên dấu để cộng/trừ được.
+            //   - Bỏ phiếu và dòng đã xoá mềm.
             $sql = "
                 SELECT li.local_product_sku AS sku,
                        SUM(
                            CASE
-                               WHEN li.local_ledger_item_type = 1  THEN li.quantity
-                               WHEN li.local_ledger_item_type = 2  THEN -li.quantity
-                               WHEN li.local_ledger_item_type = 3  THEN li.quantity
+                               WHEN li.local_ledger_item_type = 1  THEN ABS(li.quantity)
+                               WHEN li.local_ledger_item_type = 2  THEN -ABS(li.quantity)
+                               WHEN li.local_ledger_item_type = 3  THEN ABS(li.quantity)
                                WHEN li.local_ledger_item_type = 21 THEN li.quantity
                                ELSE 0
                            END
@@ -338,6 +346,8 @@ class TGS_POS_Recon_Gate
                 WHERE li.local_product_sku IN ({$placeholders})
                   AND l.local_ledger_approver_status = 1
                   AND li.local_ledger_item_type IN (1, 2, 3, 21)
+                  AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                  AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                 GROUP BY li.local_product_sku
             ";
 
