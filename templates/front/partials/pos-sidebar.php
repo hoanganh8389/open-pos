@@ -16,25 +16,29 @@ if (!function_exists('tgs_pos_get_recon_report_url')) {
         global $wpdb;
 
         $url = admin_url('admin.php?page=tgs-shop-management&view=htsoft-compare-report');
+        $blog_id = get_current_blog_id();
 
-        static $site_code = null;
-        if ($site_code === null) {
-            $site_code = '';
+        // Cache theo blog_id: nếu có luồng nào switch_to_blog rồi gọi lại, cache
+        // dùng chung sẽ gắn nhầm mã shop khác vào link.
+        static $codes = array();
+
+        if (!array_key_exists($blog_id, $codes)) {
+            $codes[$blog_id] = '';
             if (is_multisite()) {
                 $has_column = $wpdb->get_var(
                     $wpdb->prepare("SHOW COLUMNS FROM `{$wpdb->blogs}` LIKE %s", 'tgs_site_code')
                 );
                 if ($has_column) {
-                    $site_code = (string) $wpdb->get_var($wpdb->prepare(
+                    $codes[$blog_id] = (string) $wpdb->get_var($wpdb->prepare(
                         "SELECT tgs_site_code FROM {$wpdb->blogs} WHERE blog_id = %d",
-                        get_current_blog_id()
+                        $blog_id
                     ));
                 }
             }
         }
 
-        if ($site_code !== '') {
-            $url = add_query_arg('shop', rawurlencode($site_code), $url);
+        if ($codes[$blog_id] !== '') {
+            $url = add_query_arg('shop', rawurlencode($codes[$blog_id]), $url);
         }
 
         return $url;
