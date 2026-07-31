@@ -363,8 +363,6 @@ if (
         --pos-c-success: #16A34A;
         --pos-c-success-dark: #15803D;
         --pos-c-danger: #DC2626;
-        --pos-c-warning: #F59E0B;
-        --pos-c-warning-dark: #D97706;
         --pos-c-bg: #F4F6F9;
         --pos-c-card: #FFFFFF;
         --pos-c-border: #D6DEE8;
@@ -535,39 +533,6 @@ if (
         color: #fff;
         background: #4B5F7A;
         border-color: #4B5F7A;
-    }
-
-    /* Menu cần shop để ý (Giải trình chênh lệch). Cam nổi bật giữa dãy nút xanh,
-       nhấp nháy bằng quầng sáng chứ không tắt/hiện chữ — nhân viên nhìn màn hình
-       cả ca, chớp chữ gây mỏi mắt và khó bấm trúng. */
-    .pos-compact-menu__btn--blink {
-        background: var(--pos-c-warning);
-        border-color: var(--pos-c-warning);
-        color: #fff;
-        animation: tgsPosMenuBlink 1.8s ease-in-out infinite;
-    }
-
-    .pos-compact-menu__btn--blink:hover,
-    .pos-compact-menu__btn--blink:focus-visible {
-        background: var(--pos-c-warning-dark);
-        border-color: var(--pos-c-warning-dark);
-        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
-        animation: none;
-    }
-
-    @keyframes tgsPosMenuBlink {
-        0%, 100% {
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
-        }
-        50% {
-            box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.35);
-        }
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-        .pos-compact-menu__btn--blink {
-            animation: none;
-        }
     }
 
     /* Hành động phá hoại (Xóa giỏ): mặc định trung tính, nhỏ hơn, chỉ chuyển
@@ -3087,27 +3052,8 @@ if (
                                     if (($item['key'] ?? '') === 'pos') {
                                         continue;
                                     }
-
-                                    $btn_class = 'pos-compact-menu__btn';
-                                    if (!empty($item['highlight'])) {
-                                        $btn_class .= ' pos-compact-menu__btn--blink';
-                                    }
-
-                                    // Mục 'external' mở hẳn tab mới thay vì modal
-                                    // trong POS, để không chiếm màn hình bán hàng.
-                                    if (!empty($item['external'])) :
                             ?>
-                            <a class="<?php echo esc_attr($btn_class); ?>"
-                                href="<?php echo esc_url($item['url'] ?? '#'); ?>" target="_blank" rel="noopener">
-                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                    <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
-                                </svg>
-                                <span><?php echo esc_html($item['label'] ?? ''); ?></span>
-                            </a>
-                            <?php else : ?>
-                            <button type="button" class="<?php echo esc_attr($btn_class); ?>"
-                                data-compact-page-trigger="1"
+                            <button type="button" class="pos-compact-menu__btn" data-compact-page-trigger="1"
                                 data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
                                 data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
                                 <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -3117,7 +3063,6 @@ if (
                                 <span><?php echo esc_html($item['label'] ?? ''); ?></span>
                             </button>
                             <?php
-                                    endif;
                                 endforeach;
                             endforeach;
                             ?>
