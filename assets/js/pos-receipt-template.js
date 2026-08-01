@@ -294,8 +294,15 @@ window.TGSReceiptTemplate = {
     let taxAmount = 0;
     const taxRates = new Set();
 
-    // Bảng hàng có khung, cột: Tên/Mã hàng | SL | Đơn giá | CK | Thành tiền.
-    const itemsHtml = this.groupItemsByProduct(items)
+    // Danh sách hàng, cột: Tên hàng | SL | Đơn giá | CK | Thành tiền.
+    const groupedItems = this.groupItemsByProduct(items);
+
+    // Bill trên 8 mặt hàng thì bật kiểu "dài": có vạch ngăn mảnh giữa các dòng
+    // và khoảng cách dọc siết lại. Từ 8 trở xuống giữ nguyên như hiện tại.
+    const itemsTableClass =
+      groupedItems.length > 8 ? "r-items r-items--long" : "r-items";
+
+    const itemsHtml = groupedItems
       .map((item) => {
         const qty = Number(this.getReceiptItemQty(item) || 0);
         const price = Number(this.getReceiptItemPriceAfterTax(item) || 0);
@@ -517,7 +524,7 @@ window.TGSReceiptTemplate = {
 
         <div class="r-div"></div>
 
-        <table class="r-items">
+        <table class="${itemsTableClass}">
           <thead>
             <tr>
               <th class="r-col-name">Tên hàng</th>
@@ -769,7 +776,12 @@ window.TGSReceiptTemplate = {
             #receipt-content .r-col-name { width: 35%; text-align: left; }
             #receipt-content .r-col-qty { width: 6%; text-align: center; }
             #receipt-content .r-col-price { width: 20%; text-align: right; }
-            #receipt-content .r-col-ck { width: 15%; text-align: right; }
+            /* CK căn giữa, không căn phải. "CK" chỉ 2 ký tự — căn phải là nó
+               nằm sát mép, dính vào "THÀNH TIỀN" bên cạnh trong khi phía
+               "ĐƠN GIÁ" hở một khoảng rộng, nhìn ra lệch cột.
+               Giá trị cột này phần lớn là 0 hoặc số ngắn nên căn giữa vẫn đều;
+               hai cột tiền chính (Đơn giá, Thành tiền) vẫn căn phải tuyệt đối. */
+            #receipt-content .r-col-ck { width: 15%; text-align: center; }
             #receipt-content .r-col-total { width: 24%; text-align: right; }
 
             #receipt-content .r-items th,
@@ -788,15 +800,36 @@ window.TGSReceiptTemplate = {
                 font-size: 11.5px;
             }
 
-            /* Tên hàng để cùng kiểu với mã hàng: không đậm, không to hơn.
-               Cả khối hàng thành một mảng chữ đều, điểm nhấn duy nhất của bill
-               vẫn là dòng tổng thanh toán. */
             #receipt-content .r-name,
             #receipt-content .r-sub,
             #receipt-content .r-lot {
                 font-size: 10.5px;
                 font-weight: 400;
                 line-height: 1.3;
+            }
+
+            /* Tên hàng in đậm để dò nhanh khi bill dài.
+               KHÔNG thụt đầu dòng treo: từng thử cho các dòng gãy lùi vào 7px,
+               nhưng dòng mã hàng ngay dưới vẫn ở mép nên mép trái thành zíc
+               zắc 0 -> 7 -> 7 -> 0, nhìn ra lệch. Để tất cả thẳng một đường
+               thì khối tên hàng có mép trái sạch; phân biệt mặt hàng mới đã có
+               chữ đậm, và vạch ngăn khi bill dài. */
+            #receipt-content .r-name {
+                font-weight: 700;
+            }
+
+            /* ---- Hóa đơn dài (trên 8 mặt hàng) ----
+               Chỉ khi đó mới kẻ vạch ngăn giữa các dòng: bill ít hàng thì
+               khoảng trắng là đủ, thêm vạch chỉ làm rối. Đồng thời siết
+               khoảng cách dọc lại vì đã có vạch làm ranh giới — đỡ tốn giấy
+               khi khách mua 30-50 món. */
+            #receipt-content .r-items--long tbody td {
+                padding-top: 1.5mm;
+                padding-bottom: 1.5mm;
+            }
+
+            #receipt-content .r-items--long tbody tr + tr td {
+                border-top: 1px dashed #000;
             }
 
             /* ---------- Tổng thanh toán: điểm nhấn duy nhất ---------- */

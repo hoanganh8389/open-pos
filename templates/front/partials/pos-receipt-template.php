@@ -70,7 +70,10 @@ if (!defined('ABSPATH')) {
 
     <div class="r-div"></div>
 
-    <table class="r-items">
+    <!-- Bill trên 8 mặt hàng thì bật kiểu "dài" (r-items--long): có vạch ngăn
+         mảnh giữa các dòng và khoảng cách dọc siết lại cho đỡ tốn giấy.
+         Từ 8 mặt hàng trở xuống giữ nguyên giao diện hiện tại. -->
+    <table class="r-items" :class="getDisplayReceiptItems().length > 8 ? 'r-items--long' : ''">
         <thead>
             <tr>
                 <th class="r-col-name">Tên hàng</th>
