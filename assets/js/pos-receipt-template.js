@@ -278,6 +278,7 @@ window.TGSReceiptTemplate = {
 
     let totalQty = 0;
     let subtotalAmount = 0;
+    let grossAmount = 0;
     let taxAmount = 0;
     const taxRates = new Set();
 
@@ -288,15 +289,28 @@ window.TGSReceiptTemplate = {
         const price = Number(this.getReceiptItemPriceAfterTax(item) || 0);
         const tax = Number(item.tax || 0);
         const discountPercent = Number(item.htsoft_discount || 0);
-        const grossTotal = Math.round(qty * price);
+
+        // Ưu tiên con số máy chủ đọc thẳng từ phiếu đã lưu — bill in lại thì
+        // dữ liệu trong DB mới là bản gốc, không nên tính lại trên trình duyệt.
+        // Chỉ tự tính khi thiếu (đơn cũ, hoặc nguồn khác không có các trường
+        // display_*).
+        const serverGross = Number(item.display_gross_line_total || 0);
+        const serverDiscount = Number(item.display_discount_amount || 0);
+        const serverNet = Number(item.display_line_total || 0);
+
+        const grossTotal = serverGross > 0 ? serverGross : Math.round(qty * price);
         const discountAmount =
-          item.htsoft_discount != null && discountPercent > 0
-            ? Math.round(qty * price * (discountPercent / 100))
-            : 0;
-        const itemTotal = Math.max(0, grossTotal - discountAmount);
+          serverGross > 0
+            ? Math.max(0, serverDiscount)
+            : item.htsoft_discount != null && discountPercent > 0
+              ? Math.round(qty * price * (discountPercent / 100))
+              : 0;
+        const itemTotal =
+          serverNet > 0 ? serverNet : Math.max(0, grossTotal - discountAmount);
 
         totalQty += qty;
         subtotalAmount += itemTotal;
+        grossAmount += grossTotal;
 
         // Giá đã bao gồm VAT nên phần thuế được bóc ngược ra từ thành tiền,
         // không cộng thêm vào tổng.
@@ -434,11 +448,26 @@ window.TGSReceiptTemplate = {
       (sum, line) => sum + Number(line?.amount || 0),
       0,
     );
+    // Chỉ đơn có thu tiền mặt mới in "Khách thanh toán / Tiền trả lại khách".
+    // Đơn chuyển khoản, quét mã thì khách trả đúng số tiền — bill 141.000 mà
+    // ghi "khách thanh toán 500.000, trả lại 359.000" là vô nghĩa.
+    const isCashPayment = paymentLines.some((line) => {
+      const method = String(line?.method || "").toLowerCase();
+      const label = String(line?.label || "").toUpperCase();
+      return method === "cash" || label.includes("TIỀN MẶT");
+    });
+
     const customerPaidAmount = Number(customer_cash_given || 0) > 0
       ? Number(customer_cash_given || 0)
       : (fallbackPaid > 0 ? fallbackPaid : finalTotal);
     const changeToCustomer = Math.max(customerPaidAmount - finalTotal, 0);
     const remainingUnpaid = Math.max(finalTotal - customerPaidAmount, 0);
+
+    // Tiền hàng gốc trừ đi tiền phải thu = tổng giảm giá. Dựng ngược như vậy
+    // thì ba dòng trên bill luôn cộng trừ khớp nhau, kể cả khi khoản giảm nằm
+    // rải ở từng dòng (cột CK) lẫn giảm theo cả đơn.
+    const grossSubtotal = grossAmount > 0 ? grossAmount : subtotalAmount;
+    const discountShown = Math.max(0, grossSubtotal - finalTotal);
 
     return `
       <div id="receipt-content">
@@ -478,8 +507,8 @@ window.TGSReceiptTemplate = {
 
         <div class="r-box">
           <div class="r-row"><span>Số lượng mặt hàng:</span><span>${this.formatNumber(totalQty)}</span></div>
-          <div class="r-row"><span>Tổng tiền hàng:</span><span>${this.formatNumber(subtotalAmount)}</span></div>
-          ${Number(discount || 0) > 0 ? `<div class="r-row"><span>Tổng giảm giá:</span><span>-${this.formatNumber(discount)}</span></div>` : ""}
+          <div class="r-row"><span>Tổng tiền hàng:</span><span>${this.formatNumber(grossSubtotal)}</span></div>
+          ${discountShown > 0 ? `<div class="r-row"><span>Tổng giảm giá:</span><span>-${this.formatNumber(discountShown)}</span></div>` : ""}
           ${taxAmount > 0 ? `<div class="r-row"><span>Trong đó thuế GTGT${taxRateLabel}:</span><span>${this.formatNumber(taxAmount)}</span></div>` : ""}
 
           <div class="r-sep"></div>
@@ -494,9 +523,11 @@ window.TGSReceiptTemplate = {
             )
             .join("")}
 
-          <div class="r-row"><span>Khách thanh toán:</span><span>${this.formatNumber(customerPaidAmount)}</span></div>
-          <div class="r-row"><span>Tiền trả lại khách:</span><span>${this.formatNumber(changeToCustomer)}</span></div>
-          <div class="r-row"><span>Chưa thanh toán:</span><span>${this.formatNumber(remainingUnpaid)}</span></div>
+          ${isCashPayment ? `
+            <div class="r-row"><span>Khách thanh toán:</span><span>${this.formatNumber(customerPaidAmount)}</span></div>
+            <div class="r-row"><span>Tiền trả lại khách:</span><span>${this.formatNumber(changeToCustomer)}</span></div>
+          ` : ""}
+          ${remainingUnpaid > 0 ? `<div class="r-row"><span>Chưa thanh toán:</span><span>${this.formatNumber(remainingUnpaid)}</span></div>` : ""}
 
           ${Number(points_used || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm đã dùng:</span><span>-${this.formatNumber(points_used)} điểm</span></div></div>` : ""}
           ${this.showLoyaltySections && Number(loyalty_points_earned || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm tích lũy:</span><span>+${this.formatNumber(loyalty_points_earned)} điểm</span></div></div>` : ""}

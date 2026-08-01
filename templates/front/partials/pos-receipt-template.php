@@ -144,13 +144,16 @@ if (!defined('ABSPATH')) {
             <span>Số lượng mặt hàng:</span>
             <span x-text="formatNumber(getReceiptTotalItemCount())"></span>
         </div>
+        <!-- Tiền hàng GỐC (trước giảm giá), rồi trừ tổng giảm giá ra tiền phải
+             thu. Cột CK từng dòng cộng lại nằm trong con số "Tổng giảm giá"
+             này, nên không có khoản nào bị trừ hai lần. -->
         <div class="r-row">
             <span>Tổng tiền hàng:</span>
-            <span x-text="formatNumber(getReceiptTotalPrice())"></span>
+            <span x-text="formatNumber(getReceiptGrossTotal())"></span>
         </div>
-        <div class="r-row" x-show="getReceiptDiscount() > 0">
+        <div class="r-row" x-show="getReceiptDiscountShown() > 0">
             <span>Tổng giảm giá:</span>
-            <span>-<span x-text="formatNumber(getReceiptDiscount())"></span></span>
+            <span>-<span x-text="formatNumber(getReceiptDiscountShown())"></span></span>
         </div>
         <div class="r-row" x-show="getReceiptVatBreakdown().amount > 0">
             <span>Trong đó thuế GTGT<span x-text="getReceiptVatBreakdown().label"></span>:</span>
@@ -171,15 +174,21 @@ if (!defined('ABSPATH')) {
             </div>
         </template>
 
-        <div class="r-row">
-            <span>Khách thanh toán:</span>
-            <span x-text="formatNumber(getReceiptCustomerPaidAmount())"></span>
-        </div>
-        <div class="r-row">
-            <span>Tiền trả lại khách:</span>
-            <span x-text="formatNumber(getReceiptChangeAmount())"></span>
-        </div>
-        <div class="r-row">
+        <!-- Chỉ đơn tiền mặt mới có "khách đưa" và "thối lại". -->
+        <template x-if="isReceiptCashPayment()">
+            <div>
+                <div class="r-row">
+                    <span>Khách thanh toán:</span>
+                    <span x-text="formatNumber(getReceiptCustomerPaidAmount())"></span>
+                </div>
+                <div class="r-row">
+                    <span>Tiền trả lại khách:</span>
+                    <span x-text="formatNumber(getReceiptChangeAmount())"></span>
+                </div>
+            </div>
+        </template>
+
+        <div class="r-row" x-show="getReceiptRemainingAmount() > 0">
             <span>Chưa thanh toán:</span>
             <span x-text="formatNumber(getReceiptRemainingAmount())"></span>
         </div>

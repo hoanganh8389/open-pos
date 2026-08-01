@@ -483,11 +483,25 @@ window.posCartMethods = {
     }, {});
   },
 
-  getPromotionDiscountMapBySku() {
-    const effectivePromotions =
-      typeof this.getEffectiveAppliedPromotions === "function"
+  /**
+   * Chia tổng chiết khấu của các chương trình khuyến mãi về từng mã hàng.
+   *
+   * @param {Array|null} promotions Danh sách chương trình. Bỏ trống = lấy của
+   *   giỏ hàng đang bán. Bill in SAU khi bán xong bắt buộc phải truyền bản
+   *   chụp (lastOrderPromotions) vào đây, vì lúc đó giỏ hàng đã bị xóa và
+   *   appliedPromotions đã rỗng — để trống thì cột CK ra 0 hết.
+   * @param {Array|null} cartItems Danh sách dòng hàng dùng để chia theo tỉ
+   *   trọng tiền. Bỏ trống = giỏ hàng đang bán.
+   */
+  getPromotionDiscountMapBySku(promotions = null, cartItems = null) {
+    const effectivePromotions = Array.isArray(promotions)
+      ? promotions
+      : typeof this.getEffectiveAppliedPromotions === "function"
         ? this.getEffectiveAppliedPromotions()
         : this.appliedPromotions || [];
+    const sourceItems = Array.isArray(cartItems)
+      ? cartItems
+      : this.getDisplayCartItems() || [];
     const combined = {};
 
     for (const promo of effectivePromotions) {
@@ -495,9 +509,14 @@ window.posCartMethods = {
         continue;
       }
 
+      // Math.round chứ không phải Math.floor: cắt sàn ở đây làm mất tới 1đ
+      // mỗi chương trình, và số lẻ đó rơi thẳng vào tổng phải thu.
+      // Phải khớp với calculatePromotionDiscountTotal() trong pos-promotion.js
+      // — hai chỗ này cùng chia một khoản tiền, lệch cách làm tròn là cột
+      // CK(VNĐ) không cộng ra bằng dòng "Chiết khấu".
       const promoDiscount = Math.max(
         0,
-        Math.floor(Number(promo?.calculated_result?.discount_amount || 0)),
+        Math.round(Number(promo?.calculated_result?.discount_amount || 0)),
       );
       if (!(promoDiscount > 0)) {
         continue;
@@ -527,7 +546,7 @@ window.posCartMethods = {
           continue;
         }
 
-        const scopedItems = (this.getDisplayCartItems() || []).filter((cartItem) => {
+        const scopedItems = sourceItems.filter((cartItem) => {
           if (!cartItem || this.isPromotionGiftCartItem(cartItem)) {
             return false;
           }
@@ -655,7 +674,12 @@ window.posCartMethods = {
     return label;
   },
 
-  getCartItemPromotionDiscount(item) {
+  /**
+   * Chiết khấu khuyến mãi rơi vào MỘT dòng hàng.
+   * Xem chú thích của getPromotionDiscountMapBySku() về hai tham số sau —
+   * bill in sau khi bán xong phải truyền bản chụp vào.
+   */
+  getCartItemPromotionDiscount(item, promotions = null, cartItems = null) {
     if (!item || this.isPromotionGiftCartItem(item)) {
       return 0;
     }
@@ -672,13 +696,17 @@ window.posCartMethods = {
 
     const skuDiscountTotal = Math.max(
       0,
-      Number(this.getPromotionDiscountMapBySku()?.[sku] || 0),
+      Number(this.getPromotionDiscountMapBySku(promotions, cartItems)?.[sku] || 0),
     );
     if (!(skuDiscountTotal > 0)) {
       return 0;
     }
 
-    const sameSkuItems = (this.getDisplayCartItems() || []).filter((cartItem) => {
+    const sourceItems = Array.isArray(cartItems)
+      ? cartItems
+      : this.getDisplayCartItems() || [];
+
+    const sameSkuItems = sourceItems.filter((cartItem) => {
       if (!cartItem || this.isPromotionGiftCartItem(cartItem)) {
         return false;
       }

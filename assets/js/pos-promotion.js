@@ -1207,12 +1207,18 @@ window.posPromotionMethods = {
 
       const result = promo.calculated_result;
       if (result?.discount_amount) {
-        total += parseFloat(result.discount_amount);
+        // Làm tròn TỪNG chương trình, đúng bằng cách getPromotionDiscountMapBySku()
+        // chia tiền về từng dòng hàng. Nhờ vậy "Chiết khấu" ở khối tổng luôn
+        // bằng đúng tổng cột CK(VNĐ), không bao giờ lệch.
+        //
+        // Trước đây dùng Math.floor cho cả tổng: chiết khấu 19.999,98 bị cắt
+        // thành 19.999, tổng phải thu thành 200.001đ — lẻ 1đ không thu được
+        // bằng tiền mặt, và đúng là lỗi các chị ở shop báo lên.
+        total += Math.round(parseFloat(result.discount_amount) || 0);
       }
     }
 
-    // Làm tròn tổng 1 lần cuối, không làm tròn từng dòng
-    return Math.floor(total);
+    return Math.max(0, total);
   },
 
   getCouponDiscountTotal(promotions = []) {

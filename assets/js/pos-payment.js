@@ -231,13 +231,18 @@ window.posPaymentMethods = {
             ? this.getCurrentInvoiceCodeDisplay()
             : this.receiptNo || "");
 
+    const safeMemo = String(memo || "").replace(
+      /[<>&"]/g,
+      (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[char]),
+    );
+
     const content = `
-      <section style="width:100%;max-width:360px;margin:0 auto;padding:20px 0 12px;color:#111827;box-sizing:border-box;text-align:center;">
-        <h1 style="margin:0 0 14px;font-size:28px;line-height:1.15;font-weight:700;">${title}</h1>
-        <p style="margin:0 0 8px;font-size:14px;">Số tiền: <strong>${this.formatPrice(amount)}</strong></p>
-        <p style="margin:0 0 12px;font-size:12px;">Nội dung: <strong>${String(memo || "").replace(/[<>&"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[char]))}</strong></p>
-        <img src="${this.qrImageUrl}" alt="QR Code" style="width:320px !important;height:320px !important;max-width:320px !important;max-height:320px !important;object-fit:contain;display:block;margin:0 auto 18px;" />
-        <p style="margin:0;font-size:12px;color:#4b5563;">Quý khách vui lòng quét mã để thanh toán.</p>
+      <section class="qr-slip">
+        <div class="qr-title">${title}</div>
+        <div class="qr-amount">${this.formatPrice(amount)}</div>
+        <img class="qr-code" src="${this.qrImageUrl}" alt="QR Code" />
+        <div class="qr-memo">Nội dung: <strong>${safeMemo}</strong></div>
+        <div class="qr-note">Quý khách vui lòng quét mã để thanh toán</div>
       </section>
     `;
 
@@ -255,9 +260,18 @@ window.posPaymentMethods = {
         <meta charset="utf-8">
         <title>${title}</title>
         <style>
+          /* Phiếu QR in trên máy in nhiệt 80mm. Cùng nguyên tắc với bill:
+             đầu in chỉ đốt đen hoặc để trắng, nên chữ phải #000 và nét dày,
+             mọi màu xám đều ra mờ. */
+          * {
+            box-sizing: border-box;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+
           @page {
             margin: 0;
-            size: auto;
+            size: 80mm auto;
           }
 
           html,
@@ -265,49 +279,122 @@ window.posPaymentMethods = {
             margin: 0;
             padding: 0;
             background: #fff;
-            min-height: 100%;
+            width: 80mm;
           }
 
           body {
-            font-family: "Courier New", "Liberation Mono", monospace;
-            color: #111827;
+            font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+            color: #000;
+            -webkit-font-smoothing: none;
           }
 
-          .qr-print-page {
-            width: 100%;
-            min-height: 100vh;
-            display: flex;
-            justify-content: center;
-            align-items: flex-start;
-            padding: 12px 0;
-            box-sizing: border-box;
+          /* 72mm là vùng in thực của máy 80mm — rộng hơn là bị cắt mép. */
+          .qr-slip {
+            width: 72mm;
+            margin: 0 auto;
+            padding: 4mm 0 6mm;
+            text-align: center;
           }
 
-          .qr-print-page section {
-            margin-left: auto !important;
-            margin-right: auto !important;
+          .qr-title {
+            font-size: 15px;
+            font-weight: 700;
+            text-transform: uppercase;
+            line-height: 1.2;
+            margin-bottom: 2mm;
           }
 
-          .qr-print-page img {
+          .qr-amount {
+            font-size: 22px;
+            font-weight: 700;
+            margin-bottom: 3mm;
+          }
+
+          /* QR phải to và sắc nét mới quét được từ điện thoại. 52mm ở 203dpi
+             tương đương ~415 chấm, thừa sức cho mã VietQR.
+             image-rendering: pixelated giữ cạnh ô vuông sắc, không cho trình
+             duyệt làm mượt thành xám -> máy in nhiệt khỏi rải chấm lem. */
+          .qr-code {
             display: block;
-            margin-left: auto !important;
-            margin-right: auto !important;
+            width: 52mm;
+            height: 52mm;
+            margin: 0 auto 3mm;
+            object-fit: contain;
+            image-rendering: pixelated;
+            image-rendering: crisp-edges;
           }
 
-          @media print {
-            .qr-print-page {
-              min-height: auto;
-            }
+          .qr-memo {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 2mm;
+          }
+
+          .qr-note {
+            font-size: 12px;
+            font-weight: 700;
+            line-height: 1.2;
           }
         </style>
       </head>
-      <body><div class="qr-print-page">${content}</div></body>
+      <body>${content}</body>
       </html>
     `);
     printWindow.document.close();
+
+    // Ảnh QR tải từ img.vietqr.io. Trước đây gọi print() ngay sau
+    // document.close() nên hộp thoại in chụp trang lúc ảnh CHƯA tải xong —
+    // phiếu ra chỉ có chữ, mất đúng cái mã QR cần in.
+    const qrLoaded = await this.waitForQrImageReady(printWindow);
+    if (!qrLoaded) {
+      if (!printWindow.closed) {
+        printWindow.close();
+      }
+      // Thà không in còn hơn đưa khách tờ phiếu trống không quét được.
+      this.showToast(
+        "error",
+        "Chưa tải được ảnh QR nên không in. Kiểm tra mạng rồi bấm in lại.",
+      );
+      return false;
+    }
+
     printWindow.focus();
     printWindow.print();
     return true;
+  },
+
+  /**
+   * Đợi ảnh QR tải xong trong cửa sổ in.
+   * Trả về false nếu quá hạn hoặc ảnh lỗi — khi đó KHÔNG in, vì phiếu thiếu
+   * mã QR thì khách không thanh toán được.
+   */
+  waitForQrImageReady(printWindow, timeoutMs = 8000) {
+    return new Promise((resolve) => {
+      const startedAt = Date.now();
+
+      const check = () => {
+        if (!printWindow || printWindow.closed) {
+          resolve(false);
+          return;
+        }
+
+        const image = printWindow.document.querySelector("img.qr-code");
+        if (image && image.complete) {
+          // naturalWidth = 0 nghĩa là tải lỗi (mất mạng, chặn domain...).
+          resolve(image.naturalWidth > 0);
+          return;
+        }
+
+        if (Date.now() - startedAt > timeoutMs) {
+          resolve(false);
+          return;
+        }
+
+        printWindow.setTimeout(check, 80);
+      };
+
+      check();
+    });
   },
 
   openSplitGatewayQr(row) {

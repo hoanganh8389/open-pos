@@ -8103,8 +8103,10 @@ if (
     <!-- QR Payment Modal (Enhanced) -->
     <div x-show="showQRModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-lg overflow-hidden">
-            <div class="p-6 text-center">
+        <!-- max-h + flex col: modal cao hơn màn hình thì phần giữa tự cuộn,
+             KHÔNG tràn ra ngoài làm mất tiêu đề như trước. -->
+        <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
+            <div class="p-6 text-center flex-1 min-h-0 overflow-y-auto">
                 <!-- Header with gateway name -->
                 <h3 class="text-lg font-bold text-gray-800 mb-2">
                     <span
@@ -8179,23 +8181,28 @@ if (
                 </template>
             </div>
 
-            <!-- Actions -->
-            <div class="p-4 bg-gray-50 border-t flex gap-3">
-                <button x-on:click="closeQRModal()"
-                    class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
-                <button x-on:click="printCurrentQrCode()"
-                    class="flex-1 py-3 border border-cyan-300 rounded-xl text-sm font-medium text-cyan-700 bg-white hover:bg-cyan-50">In mã QR</button>
-                <button x-show="qrModalMode !== 'split_preview'" x-on:click="confirmBankTransfer()"
-                    :disabled="isVerifyingBankTransfer"
-                    :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
-                    class="flex-1 py-3 rounded-xl text-sm font-medium text-white">
-                    <span x-show="!isVerifyingBankTransfer">Đã thanh toán</span>
-                    <span x-show="isVerifyingBankTransfer">Đang kiỒm tra...</span>
-                </button>
-            </div>
+            <!-- Actions: shrink-0 nên luôn nằm ngoài vùng cuộn. Dù màn hình
+                 thấp cỡ nào, dù nội dung dài ra, ba nút này không bao giờ bị
+                 đẩy khuất — thu ngân luôn tắt hoặc xác nhận được.
+                 min-w-0 để nút co lại được trên máy màn nhỏ thay vì tràn hàng. -->
+            <div class="shrink-0 bg-gray-50 border-t">
+                <div class="p-4 flex gap-3">
+                    <button x-on:click="closeQRModal()"
+                        class="flex-1 min-w-0 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                    <button x-on:click="printCurrentQrCode()"
+                        class="flex-1 min-w-0 py-3 border border-cyan-300 rounded-xl text-sm font-medium text-cyan-700 bg-white hover:bg-cyan-50">In mã QR</button>
+                    <button x-show="qrModalMode !== 'split_preview'" x-on:click="confirmBankTransfer()"
+                        :disabled="isVerifyingBankTransfer"
+                        :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
+                        class="flex-1 min-w-0 py-3 rounded-xl text-sm font-medium text-white">
+                        <span x-show="!isVerifyingBankTransfer">Đã thanh toán</span>
+                        <span x-show="isVerifyingBankTransfer">Đang kiểm tra...</span>
+                    </button>
+                </div>
 
-            <!-- Warning -->
-            <p class="text-xs text-center text-red-500 pb-3">QR code có hiệu lực trong 2 phút</p>
+                <!-- Warning -->
+                <p class="text-xs text-center text-red-500 pb-3">QR code có hiệu lực trong 2 phút</p>
+            </div>
         </div>
     </div>
 

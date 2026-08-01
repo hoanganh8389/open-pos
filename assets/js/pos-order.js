@@ -1402,19 +1402,15 @@ window.posOrderMethods = {
       return explicitLineTotal;
     }
 
-    if (typeof this.getCartItemFinalLineTotal === "function") {
-      const cartLineTotal = Number(this.getCartItemFinalLineTotal(item) || 0);
-      if (Number.isFinite(cartLineTotal) && cartLineTotal >= 0) {
-        return cartLineTotal;
-      }
-    }
+    // Thành tiền = tiền hàng của dòng − đúng con số ở cột CK, để hai cột trên
+    // bill luôn tự kiểm tra được nhau. Trước đây dùng getCartItemFinalLineTotal
+    // (chỉ trừ khuyến mãi, bỏ qua CK% hóa đơn nhập) nên hàng HTSoft có CK mà
+    // thành tiền vẫn là giá gốc.
+    const gross = Math.round(
+      this.getReceiptDisplayQty(item) * this.getReceiptDisplayUnitPrice(item),
+    );
 
-    const qty = this.getReceiptDisplayQty(item);
-    const unitPrice = this.getReceiptDisplayUnitPrice(item);
-    const discountPercent = Number(item?.htsoft_discount || 0);
-    return discountPercent > 0
-      ? Math.round(qty * unitPrice * (1 - discountPercent / 100))
-      : Math.round(qty * unitPrice);
+    return Math.max(0, gross - this.getReceiptItemDiscountAmount(item));
   },
 
   getReceiptPromotionSource() {
@@ -1499,6 +1495,12 @@ window.posOrderMethods = {
     return customer?.user_login || customer?.local_ledger_person_code || "";
   },
 
+  /**
+   * Tổng cột "Thành tiền" — tức tiền hàng ĐÃ trừ chiết khấu từng dòng.
+   * ĐỪNG dùng để dựng dòng "Tổng tiền hàng" hay tính tiền phải thu: lấy số này
+   * rồi trừ tiếp tổng khuyến mãi là trừ hai lần. Dùng getReceiptGrossTotal()
+   * và getReceiptDiscountShown().
+   */
   getReceiptTotalPrice() {
     const list = this.getDisplayReceiptItems();
     return list.reduce((total, item) => {
@@ -1555,10 +1557,19 @@ window.posOrderMethods = {
     }, 0);
   },
 
+  /**
+   * Tiền phải thu = tiền hàng gốc − tổng giảm giá.
+   *
+   * Trước đây lấy (tổng "Thành tiền" từng dòng) − (tổng khuyến mãi). Mà
+   * "Thành tiền" đã trừ khuyến mãi của dòng rồi, nên đơn nào có khuyến mãi
+   * chia được về dòng là bị trừ hai lần: combo 2 vỉ pudding thu 200.000 mà
+   * bill in ra 180.000.
+   */
   getReceiptTotalWithTax() {
-    const subtotal = this.getReceiptTotalPrice();
-    const discount = this.getReceiptDiscount();
-    return Math.max(0, subtotal - discount);
+    return Math.max(
+      0,
+      this.getReceiptGrossTotal() - this.getReceiptDiscountShown(),
+    );
   },
 
   /**
@@ -1596,15 +1607,98 @@ window.posOrderMethods = {
     };
   },
 
+  /**
+   * Chiết khấu của MỘT dòng hàng = CK% của hóa đơn nhập (HTSoft) + phần
+   * khuyến mãi chia được về dòng đó.
+   *
+   * Trước đây chỉ tính CK% HTSoft, nên hàng giảm giá theo chương trình khuyến
+   * mãi in ra cột CK = 0 và cả khoản giảm bị dồn xuống dòng "Tổng giảm giá"
+   * cuối bill — khách nhìn không biết món nào được giảm.
+   */
   getReceiptItemDiscountAmount(item) {
     const ck = Number(item?.htsoft_discount || 0);
-    if (!(ck > 0)) return 0;
+    const htsoftAmount =
+      ck > 0
+        ? Math.round(
+            this.getReceiptDisplayQty(item) *
+              this.getReceiptDisplayUnitPrice(item) *
+              (ck / 100),
+          )
+        : 0;
 
-    return Math.round(
-      this.getReceiptDisplayQty(item) *
-        this.getReceiptDisplayUnitPrice(item) *
-        (ck / 100),
+    return htsoftAmount + this.getReceiptItemPromotionDiscount(item);
+  },
+
+  /**
+   * Danh sách chương trình khuyến mãi để dựng bill.
+   *
+   * Bán xong là giỏ hàng bị xóa và appliedPromotions rỗng, nên bill KHÔNG được
+   * đọc trạng thái đang bán — phải đọc bản chụp lúc chốt đơn. Đây chính là lý
+   * do cột CK trên bill trước giờ luôn bằng 0 dù đơn có khuyến mãi.
+   */
+  getReceiptPromotions() {
+    if (Array.isArray(this.lastOrderPromotions) && this.lastOrderPromotions.length > 0) {
+      return this.lastOrderPromotions;
+    }
+
+    return typeof this.getEffectiveAppliedPromotions === "function"
+      ? this.getEffectiveAppliedPromotions()
+      : this.appliedPromotions || [];
+  },
+
+  /** Phần khuyến mãi chia được về đúng dòng hàng này (0 nếu giảm theo cả đơn). */
+  getReceiptItemPromotionDiscount(item) {
+    if (typeof this.getCartItemPromotionDiscount !== "function") {
+      return 0;
+    }
+
+    return Math.max(
+      0,
+      Math.round(
+        this.getCartItemPromotionDiscount(
+          item,
+          this.getReceiptPromotions(),
+          this.getDisplayReceiptItems(),
+        ) || 0,
+      ),
     );
+  },
+
+  /** Tiền hàng trước mọi khoản giảm. */
+  getReceiptGrossTotal() {
+    return this.getDisplayReceiptItems().reduce((total, item) => {
+      return (
+        total +
+        Math.round(
+          this.getReceiptDisplayQty(item) * this.getReceiptDisplayUnitPrice(item),
+        )
+      );
+    }, 0);
+  },
+
+  /** Tổng cột CK — luôn bằng đúng tổng các dòng đang in. */
+  getReceiptLineDiscountTotal() {
+    return this.getDisplayReceiptItems().reduce((total, item) => {
+      return total + this.getReceiptItemDiscountAmount(item);
+    }, 0);
+  },
+
+  /**
+   * Khuyến mãi KHÔNG chia được về dòng nào (giảm theo cả đơn, phiếu giảm giá).
+   * Phải tách ra khỏi phần đã chia về dòng, nếu không sẽ trừ hai lần: một lần
+   * trong "Thành tiền" từng dòng, một lần nữa ở "Tổng giảm giá".
+   */
+  getReceiptUnallocatedDiscount() {
+    const allocated = this.getDisplayReceiptItems().reduce((total, item) => {
+      return total + this.getReceiptItemPromotionDiscount(item);
+    }, 0);
+
+    return Math.max(0, Number(this.getReceiptDiscount() || 0) - allocated);
+  },
+
+  /** Con số in ở dòng "Tổng giảm giá" = tiền hàng gốc − tiền phải thu. */
+  getReceiptDiscountShown() {
+    return this.getReceiptLineDiscountTotal() + this.getReceiptUnallocatedDiscount();
   },
 
   /** Dòng nhỏ dưới tên hàng: "SKU - VAT 8% - CK 5%". */
@@ -1650,6 +1744,32 @@ window.posOrderMethods = {
       }));
     }
     return [{ label: this.getPaymentMethodText(), amount: this.getReceiptTotalWithTax() }];
+  },
+
+  /**
+   * Đơn này có thu tiền mặt không.
+   * Chỉ đơn tiền mặt mới in "Khách thanh toán / Tiền trả lại khách" — chuyển
+   * khoản hay quét mã thì khách trả đúng số tiền, không có chuyện đưa dư rồi
+   * thối lại. Bill chuyển khoản 141.000 mà ghi "Khách thanh toán 500.000 -
+   * trả lại 359.000" là vô nghĩa và làm khách hoang mang.
+   */
+  isReceiptCashPayment() {
+    const lines =
+      typeof this.getReceiptPaymentLines === "function"
+        ? this.getReceiptPaymentLines()
+        : [];
+
+    if (Array.isArray(lines) && lines.length > 0) {
+      return lines.some((line) => {
+        const method = String(line?.method || "").toLowerCase();
+        const label = String(line?.label || "").toUpperCase();
+        return method === "cash" || label.includes("TIỀN MẶT");
+      });
+    }
+
+    const method =
+      this.lastOrderPayment?.paymentMethod || this.paymentMethod || "";
+    return String(method).toLowerCase() === "cash";
   },
 
   getReceiptCustomerPaidAmount() {

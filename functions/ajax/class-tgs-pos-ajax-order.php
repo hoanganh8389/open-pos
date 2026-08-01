@@ -4615,11 +4615,36 @@ class TGS_POS_Ajax_Order
                     ? $stored_line_total
                     : round($display_qty * $price_after_tax);
 
-                // Đơn giá hiển thị suy ra từ thành tiền để hai con số trên
-                // bill luôn khớp nhau: đơn giá x SL = thành tiền.
+                // Tiền hàng của dòng TRƯỚC chiết khấu, để suy ra CK từng dòng.
+                // DB có lưu chiết khấu theo dòng (local_ledger_item_discount*)
+                // nhưng chỉ lưu phần trước thuế, còn bill làm việc bằng tiền
+                // sau thuế — nên lấy hiệu của hai con số tiền cho chắc.
+                $gross_before_tax = $base_price_before_tax * $item_qty;
+                $tax_before_discount_raw = $item['local_ledger_item_tax_amount_before_discount'] ?? null;
+                $gross_line_total = ($tax_before_discount_raw !== null && $tax_before_discount_raw !== '')
+                    ? round($gross_before_tax + floatval($tax_before_discount_raw))
+                    : round($gross_before_tax * (1 + ($tax / 100)));
+
+                // Tiền đã thu là con số chốt: tiền hàng gốc không bao giờ được
+                // thấp hơn nó. Chặn ở đây để những đơn cũ lưu sai phần tách
+                // thuế không kéo đơn giá tụt xuống (vd đơn thu 980.000 từng
+                // dựng ra 760.000).
+                $gross_line_total = max($gross_line_total, $display_line_total);
+
+                // Đơn giá in trên bill là giá GỐC (trước CK) để đọc được:
+                // đơn giá x SL - CK = thành tiền.
                 $display_unit_price = $display_qty > 0
-                    ? round($display_line_total / $display_qty)
+                    ? round($gross_line_total / $display_qty)
                     : $price_after_tax;
+
+                // Chốt lại tiền hàng của dòng theo ĐƠN GIÁ ĐÃ LÀM TRÒN, rồi
+                // mới suy ra CK. Nếu không, khách nhân đơn giá với số lượng
+                // trên giấy sẽ lệch 1đ so với dòng thành tiền — phần lẻ do làm
+                // tròn được dồn vào CK cho kín.
+                $gross_line_total = $display_qty > 0
+                    ? max((float) round($display_unit_price * $display_qty), (float) $display_line_total)
+                    : $gross_line_total;
+                $line_discount_amount = max(0, $gross_line_total - $display_line_total);
 
                 $result_items[] = [
                     'name' => $product_name ?: 'Sản phẩm',
@@ -4633,6 +4658,8 @@ class TGS_POS_Ajax_Order
                     'display_price_after_tax' => $display_unit_price,
                     'unit_price_after_tax' => $display_unit_price,
                     'display_line_total' => $display_line_total,
+                    'display_gross_line_total' => $gross_line_total,
+                    'display_discount_amount' => $line_discount_amount,
                     'price_before_tax' => $price_before_tax, // Giá trước thuế (từ local_product_price)
                     'tax' => $tax,
                     'barcode_main' => $barcode_main,
