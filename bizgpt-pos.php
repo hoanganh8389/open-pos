@@ -95,6 +95,13 @@ if (file_exists($site_permission_file)) {
     require_once $site_permission_file;
 }
 
+// Load Recon Gate (chặn bán hàng khi shop chưa giải trình chênh lệch tồn kho)
+$recon_gate_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-recon-gate.php';
+if (file_exists($recon_gate_file)) {
+    require_once $recon_gate_file;
+    TGS_POS_Recon_Gate::init();
+}
+
 // Load Activity Logger (JSONL logging system)
 $activity_logger_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-logger.php';
 if (file_exists($activity_logger_file)) {
