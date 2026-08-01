@@ -234,6 +234,10 @@ window.posOrderMethods = {
           change: this.change,
           customerCashGiven: this.customerCashGiven || 0,
           paymentMethod: this.paymentMethod,
+          // Tên cổng thanh toán ("QR Vietinbank"...) phải chụp lại ngay đây.
+          // Bán xong là giỏ bị xóa và selectedGateway về null, lúc dựng bill
+          // không còn chỗ nào tra ra tên nữa.
+          paymentLabel: this.getCurrentPaymentGatewayLabel(),
           isSplitPayment: this.isSplitPayment || false,
           splitPayments: this.isSplitPayment
             ? JSON.parse(JSON.stringify(this.splitPayments))
@@ -699,6 +703,7 @@ window.posOrderMethods = {
             cash: this.cash,
             change: this.change,
             paymentMethod: this.paymentMethod,
+            paymentLabel: this.getCurrentPaymentGatewayLabel(),
             isSplitPayment: this.isSplitPayment || false,
             splitPayments: this.isSplitPayment
               ? JSON.parse(JSON.stringify(this.splitPayments))
@@ -1727,8 +1732,30 @@ window.posOrderMethods = {
    * ("Khách thanh toán", "Tiền trả lại khách"). Nhãn của cổng thanh toán thì
    * giữ nguyên như đã cấu hình (vd "Quét Mã Vietinbank").
    */
+  /** Tên cổng thanh toán đang chọn, vd "QR Vietinbank". Rỗng nếu tiền mặt. */
+  getCurrentPaymentGatewayLabel() {
+    const gateway = (this.wooGateways || []).find(
+      (item) => item?.id === this.paymentMethod,
+    );
+
+    return String(
+      gateway?.title || gateway?.method_title || this.selectedGateway?.title || "",
+    );
+  },
+
   getPaymentMethodText(method) {
-    const m = method || this.lastOrderPayment?.method || this.paymentMethod;
+    // Đọc BẢN CHỤP lúc chốt đơn (khóa paymentMethod), không đọc this.paymentMethod.
+    //
+    // Bán xong là resetCurrentTabInvoiceMeta() đưa hình thức thanh toán về mặc
+    // định, nên this.paymentMethod lúc dựng bill luôn là "cash" — đơn quét mã
+    // in ra vẫn ghi "Tiền mặt". Trước đây đọc lastOrderPayment?.method, mà khóa
+    // đó chưa bao giờ tồn tại (lúc lưu ghi là paymentMethod), nên luôn rơi
+    // xuống this.paymentMethod.
+    const m =
+      method ||
+      this.lastOrderPayment?.paymentMethod ||
+      this.lastOrderPayment?.method ||
+      this.paymentMethod;
     switch (m) {
       case "cash":
         return "Tiền mặt";
@@ -1757,7 +1784,16 @@ window.posOrderMethods = {
         amount: pr.amount || 0,
       }));
     }
-    return [{ label: this.getPaymentMethodText(), amount: this.getReceiptTotalWithTax() }];
+    // Cổng quét mã có tên riêng ("QR Vietinbank") — dùng tên đã chụp lúc chốt
+    // đơn. Không có thì mới rơi về nhãn theo mã hình thức.
+    const gatewayLabel = String(payment?.paymentLabel || "").trim();
+
+    return [
+      {
+        label: gatewayLabel || this.getPaymentMethodText(),
+        amount: this.getReceiptTotalWithTax(),
+      },
+    ];
   },
 
   /**
