@@ -4596,9 +4596,31 @@ class TGS_POS_Ajax_Order
             } else {
                 // Sản phẩm thường
                 $display_qty = $unit_quantity > 0 ? $unit_quantity : $item_qty;
-                $display_line_total = $item_discount_percent > 0
-                    ? round($display_qty * $price_after_tax * (1 - ($item_discount_percent / 100)))
+
+                // Tiền của dòng lấy từ SỐ TIỀN ĐÃ LƯU, không dựng lại bằng
+                // công thức giá x thuế.
+                //
+                // Lý do: tiền hàng sau CK (trước thuế) + tiền thuế = đúng số
+                // đã thu của khách, luôn đúng kể cả với những đơn cũ bị lưu
+                // sai phần tách thuế/giá (xem chú thích ở pos-order.js). Còn
+                // dựng lại bằng price_after_discount x (1 + thuế%) thì đơn cũ
+                // ra sai — ví dụ đơn thu 980.000 in lại thành 760.000, lệch
+                // hẳn tổng tiền của chính hóa đơn đó.
+                $stored_line_tax = floatval($item['local_ledger_item_tax_amount'] ?? 0);
+                $stored_line_total = round(
+                    ($base_price_after_discount_before_tax * $item_qty) + $stored_line_tax
+                );
+
+                $display_line_total = $stored_line_total > 0
+                    ? $stored_line_total
                     : round($display_qty * $price_after_tax);
+
+                // Đơn giá hiển thị suy ra từ thành tiền để hai con số trên
+                // bill luôn khớp nhau: đơn giá x SL = thành tiền.
+                $display_unit_price = $display_qty > 0
+                    ? round($display_line_total / $display_qty)
+                    : $price_after_tax;
+
                 $result_items[] = [
                     'name' => $product_name ?: 'Sản phẩm',
                     'qty' => $item_qty,
@@ -4607,9 +4629,9 @@ class TGS_POS_Ajax_Order
                     'unit_name' => $selected_unit_name,
                     'selectedSaleUnit' => $selected_unit_name,
                     'selectedSaleUnitRatio' => $unit_ratio,
-                    'price' => $price_after_tax, // Giá sau thuế theo ĐVT đã bán
-                    'display_price_after_tax' => $price_after_tax,
-                    'unit_price_after_tax' => $price_after_tax,
+                    'price' => $display_unit_price, // Giá sau thuế theo ĐVT đã bán
+                    'display_price_after_tax' => $display_unit_price,
+                    'unit_price_after_tax' => $display_unit_price,
                     'display_line_total' => $display_line_total,
                     'price_before_tax' => $price_before_tax, // Giá trước thuế (từ local_product_price)
                     'tax' => $tax,

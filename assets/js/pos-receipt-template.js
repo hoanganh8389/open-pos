@@ -7,6 +7,21 @@
  */
 
 window.TGSReceiptTemplate = {
+  /**
+   * CÔNG TẮC: in hay không in các khối điểm thưởng trên bill.
+   *   false = ẩn "Điểm tích lũy", "Điểm còn lại sau đơn",
+   *           "Quà/Voucher đã đổi điểm", "Voucher đã phát".
+   *   true  = hiện lại.
+   *
+   * Đang tạm ẩn theo yêu cầu (01/08/2026). Một cờ này điều khiển CẢ hai bill:
+   * bill in lúc bán (partials/pos-receipt-template.php đọc qua window) và bill
+   * in lại ở trang Đơn hàng. Đổi đúng dòng dưới là xong, không phải sửa 2 nơi.
+   *
+   * Dòng "Điểm đã dùng" KHÔNG nằm trong nhóm này — vẫn in bình thường, vì đó
+   * là khoản khách đã trừ vào đơn, cần thể hiện trên chứng từ.
+   */
+  showLoyaltySections: false,
+
   hasDisplayValue: function (value) {
     const normalized = String(value ?? "")
       .replace(/\u00A0/g, " ")
@@ -186,13 +201,13 @@ window.TGSReceiptTemplate = {
       : 0;
   },
 
-  generateLotDetailsHtml: function (lotDetails, lotBarcodes, borderClass = "border-gray-300") {
+  generateLotDetailsHtml: function (lotDetails, lotBarcodes) {
     const details = Array.isArray(lotDetails) ? lotDetails : [];
     const barcodes = Array.isArray(lotBarcodes) ? lotBarcodes : [];
 
     if (details.length > 0) {
       return `
-        <div class="mt-1 pl-2 border-l ${borderClass}">
+        <div>
           ${details
             .map((lot) => {
               const barcodeText = lot?.barcode || lot?.lot_code || "";
@@ -205,7 +220,7 @@ window.TGSReceiptTemplate = {
               const lotExpDateText = this.hasDisplayValue(lot?.exp_date)
                 ? ` - HSD: ${lot.exp_date}`
                 : "";
-              return `<div class="text-xs text-gray-500 font-mono">${barcodeText}${lotCodeText}${lotExpDateText}</div>`;
+              return `<div class="r-lot">${barcodeText}${lotCodeText}${lotExpDateText}</div>`;
             })
             .join("")}
         </div>
@@ -214,9 +229,9 @@ window.TGSReceiptTemplate = {
 
     if (barcodes.length > 0) {
       return `
-        <div class="mt-1 pl-2 border-l ${borderClass}">
+        <div>
           ${barcodes
-            .map((barcode) => `<div class="text-xs text-gray-500 font-mono">${barcode}</div>`)
+            .map((barcode) => `<div class="r-lot">${barcode}</div>`)
             .join("")}
         </div>
       `;
@@ -251,6 +266,7 @@ window.TGSReceiptTemplate = {
       name: storeName = "",
       phone: storePhone = "",
       website: storeWebsite = "",
+      address: storeAddress = "",
       hours: storeHours = "",
       logo: storeLogo = "",
       defaultLogo = "",
@@ -262,52 +278,60 @@ window.TGSReceiptTemplate = {
 
     let totalQty = 0;
     let subtotalAmount = 0;
+    let taxAmount = 0;
+    const taxRates = new Set();
 
+    // Bảng hàng có khung, cột: Tên/Mã hàng | SL | Đơn giá | CK | Thành tiền.
     const itemsHtml = this.groupItemsByProduct(items)
       .map((item) => {
         const qty = Number(this.getReceiptItemQty(item) || 0);
         const price = Number(this.getReceiptItemPriceAfterTax(item) || 0);
-        const unitName = this.getReceiptItemUnitName(item);
         const tax = Number(item.tax || 0);
         const discountPercent = Number(item.htsoft_discount || 0);
-        const itemTotal =
-          item.htsoft_discount != null
-            ? Math.round(qty * price * (1 - discountPercent / 100))
-            : qty * price;
+        const grossTotal = Math.round(qty * price);
+        const discountAmount =
+          item.htsoft_discount != null && discountPercent > 0
+            ? Math.round(qty * price * (discountPercent / 100))
+            : 0;
+        const itemTotal = Math.max(0, grossTotal - discountAmount);
 
         totalQty += qty;
         subtotalAmount += itemTotal;
 
-        const discountHtml =
-          item.htsoft_discount != null && discountPercent > 0
-            ? `<div class="flex justify-end text-gray-500"><span>CK ${item.htsoft_discount}% (−${this.formatNumber(Math.round(qty * price * (discountPercent / 100)))})</span></div>`
-            : "";
+        // Giá đã bao gồm VAT nên phần thuế được bóc ngược ra từ thành tiền,
+        // không cộng thêm vào tổng.
+        if (tax > 0) {
+          taxRates.add(tax);
+          taxAmount += itemTotal - Math.round(itemTotal / (1 + tax / 100));
+        }
 
         const lotDetailsHtml = this.generateLotDetailsHtml(
           item.lot_details || item.lotDetails,
           item.lot_barcodes || item.lotBarcodes,
         );
 
+        const subParts = [item.sku || item.product_sku || "—"];
+        if (tax > 0) subParts.push(`VAT ${tax}%`);
+        if (discountPercent > 0) subParts.push(`CK ${item.htsoft_discount}%`);
+
         return `
-          <div class="text-xs">
-            <div class="font-medium uppercase">${item.name || ""}</div>
-            <div class="flex text-gray-600">
-              <span>${item.sku || item.product_sku || "—"}</span>
-            </div>
-            <div class="flex">
-              <span class="w-1/3">×${this.formatNumber(qty)}</span>
-              <div class="w-1/3 text-center">
-                <div>${this.formatNumber(price)}</div>
-                ${tax > 0 ? `<div class="text-gray-500">VAT ${tax}%</div>` : ""}
-              </div>
-              <span class="w-1/3 text-right font-medium">${this.formatNumber(itemTotal)}</span>
-            </div>
-            ${discountHtml}
-            ${lotDetailsHtml}
-          </div>
+          <tr>
+            <td class="r-col-name">
+              <div class="r-name">${item.name || ""}</div>
+              <div class="r-sub">${subParts.join(" - ")}</div>
+              ${lotDetailsHtml}
+            </td>
+            <td class="r-col-qty">${this.formatNumber(qty)}</td>
+            <td class="r-col-price">${this.formatNumber(price)}</td>
+            <td class="r-col-ck">${discountAmount > 0 ? this.formatNumber(discountAmount) : "0"}</td>
+            <td class="r-col-total">${this.formatNumber(itemTotal)}</td>
+          </tr>
         `;
       })
       .join("");
+
+    const taxRateLabel =
+      taxRates.size === 1 ? ` (${[...taxRates][0]}%)` : "";
 
     const normalizedGiftProducts = Array.isArray(gift_products)
       ? gift_products.filter(
@@ -322,18 +346,17 @@ window.TGSReceiptTemplate = {
     const giftProductsHtml =
       normalizedGiftProducts.length > 0
         ? `
-          <div class="text-xs mb-2">
-            <div class="font-bold mb-1">Quà tặng kèm:</div>
+          <div class="r-box">
+            <div class="r-box-title">Quà tặng kèm:</div>
             ${normalizedGiftProducts
               .map((gift) => {
                 const lotDetailsHtml = this.generateLotDetailsHtml(
                   gift.lotDetails || gift.lot_details,
                   [],
-                  "border-purple-300",
                 );
                 return `
                   <div>
-                    <div class="flex justify-between">
+                    <div class="r-row">
                       <span>${gift.productName || gift.product_name || ""} ×${gift.quantity || 1}</span>
                       <span>Tặng</span>
                     </div>
@@ -350,14 +373,14 @@ window.TGSReceiptTemplate = {
       ? selected_rewards.filter((reward) => !!reward)
       : [];
     const redeemedRewardsHtml =
-      redeemedRewards.length > 0
+      this.showLoyaltySections && redeemedRewards.length > 0
         ? `
-          <div class="text-xs mb-2">
-            <div class="font-bold mb-1">Quà/Voucher đã đổi điểm:</div>
+          <div class="r-box">
+            <div class="r-box-title">Quà/Voucher đã đổi điểm:</div>
             ${redeemedRewards
               .map(
                 (reward) => `
-                  <div class="flex justify-between gap-2">
+                  <div class="r-row">
                     <span>${reward.product_name || reward.name || "Quà đổi điểm"}${reward.reward_type === "voucher" ? " (Voucher)" : ""}</span>
                     <span>${this.formatNumber(reward.points || 0)} điểm</span>
                   </div>
@@ -369,16 +392,18 @@ window.TGSReceiptTemplate = {
         : "";
 
     const issuedVouchersHtml =
-      Array.isArray(issued_vouchers) && issued_vouchers.length > 0
+      this.showLoyaltySections &&
+      Array.isArray(issued_vouchers) &&
+      issued_vouchers.length > 0
         ? `
-          <div class="text-xs mb-2 p-2 border border-dashed border-cyan-400 bg-cyan-50 rounded">
-            <div class="font-bold text-cyan-700 mb-1">Voucher đã phát:</div>
+          <div class="r-box">
+            <div class="r-box-title">Voucher đã phát:</div>
             ${issued_vouchers
               .map(
                 (voucher) => `
-                  <div class="flex justify-between gap-2">
+                  <div class="r-row">
                     <span>${voucher.reward_name || "Voucher đổi điểm"}</span>
-                    <span class="font-bold">${voucher.code || ""}</span>
+                    <span class="r-bold">${voucher.code || ""}</span>
                   </div>
                 `,
               )
@@ -389,6 +414,12 @@ window.TGSReceiptTemplate = {
 
     const computedTotal = Math.max(0, subtotalAmount - Number(discount || 0));
     const finalTotal = Number(total || 0) > 0 ? Number(total) : computedTotal;
+
+    // Thuế bóc từ tiền hàng, nhưng phải quy về số tiền khách thực trả: có
+    // giảm giá toàn đơn thì phần thuế tương ứng cũng giảm theo.
+    if (taxAmount > 0 && subtotalAmount > 0 && finalTotal !== subtotalAmount) {
+      taxAmount = Math.round((taxAmount * finalTotal) / subtotalAmount);
+    }
     const paymentLines =
       Array.isArray(payment_receipts) && payment_receipts.length > 0
         ? payment_receipts
@@ -410,146 +441,257 @@ window.TGSReceiptTemplate = {
     const remainingUnpaid = Math.max(finalTotal - customerPaidAmount, 0);
 
     return `
-      <div id="receipt-content" class="p-6 text-sm">
-        ${normalizedStoreLogo ? `<div class="text-center mb-2"><img src="${normalizedStoreLogo}" alt="Logo" class="mx-auto h-12 mb-2" style="object-fit: contain" onerror="this.style.display='none'" /></div>` : ""}
-        ${storeName ? `<div class="text-center"><h2 class="text-xl font-bold uppercase mb-0">${storeName}</h2></div>` : ""}
-        ${this.hasDisplayValue(storePhone) || this.hasDisplayValue(storeWebsite) ? `<div class="text-center text-xs mb-1"><p class="mb-1">${this.hasDisplayValue(storePhone) ? storePhone : ""}${this.hasDisplayValue(storePhone) && this.hasDisplayValue(storeWebsite) ? " - " : ""}${this.hasDisplayValue(storeWebsite) ? storeWebsite : ""}</p></div>` : ""}
-        ${this.hasDisplayValue(storeHours) ? `<div class="text-center text-xs mb-3"><p>Giờ mở cửa: ${storeHours}</p></div>` : ""}
+      <div id="receipt-content">
+        ${normalizedStoreLogo ? `<div class="receipt-logo"><img src="${normalizedStoreLogo}" alt="Logo" onerror="this.style.display='none'" /></div>` : ""}
+        ${storeName ? `<div class="r-store">${storeName}</div>` : ""}
+        ${this.hasDisplayValue(storePhone) || this.hasDisplayValue(storeWebsite) ? `<div class="r-center r-small">${this.hasDisplayValue(storePhone) ? storePhone : ""}${this.hasDisplayValue(storePhone) && this.hasDisplayValue(storeWebsite) ? " - " : ""}${this.hasDisplayValue(storeWebsite) ? storeWebsite : ""}</div>` : ""}
+        ${this.hasDisplayValue(storeAddress) ? `<div class="r-center r-small">${storeAddress}</div>` : ""}
+        ${this.hasDisplayValue(storeHours) ? `<div class="r-center r-small">Giờ mở cửa: ${storeHours}</div>` : ""}
 
-        <hr class="border-dashed border-gray-400 my-2">
+        <div class="r-title">PHIẾU BÁN HÀNG / INVOICE</div>
+        <div class="r-center r-small r-mb">Số: ${code}${receiptDate ? ` - Ngày: ${receiptDate}` : ""}</div>
 
-        ${code ? `
-        <div class="text-center mb-1">
-          <div class="text-base font-bold">${code}</div>
-          ${receiptDate ? `<div class="text-xs text-gray-500">${receiptDate}</div>` : ""}
+        <div class="r-meta">
+          ${cashier_name ? `<div class="r-row"><span>NVBH: ${cashier_name}</span></div>` : ""}
+          ${(customer_name && customer_name !== "Khách lẻ") || customer_phone ? `
+            <div class="r-row">
+              <span>KH: ${customer_name && customer_name !== "Khách lẻ" ? customer_name : "Khách lẻ"}</span>
+              ${customer_phone ? `<span>SĐT: ${maskedCustomerPhone}</span>` : ""}
+            </div>
+          ` : ""}
         </div>
 
-        <hr class="border-dashed border-gray-400 my-2">
-        ` : ""}
+        <table class="r-table">
+          <thead>
+            <tr>
+              <th class="r-col-name">Tên/ Mã hàng</th>
+              <th class="r-col-qty">SL</th>
+              <th class="r-col-price">Đơn giá</th>
+              <th class="r-col-ck">CK</th>
+              <th class="r-col-total">Thành tiền</th>
+            </tr>
+          </thead>
+          <tbody>${itemsHtml}</tbody>
+        </table>
 
-        ${(customer_name && customer_name !== "Khách lẻ") || customer_phone ? `
-          <div class="text-xs mb-2">
-            ${customer_name && customer_name !== "Khách lẻ" ? `<div class="flex justify-start gap-2"><span class="font-bold">Khách hàng:</span><span>${customer_name}</span></div>` : ""}
-            ${customer_phone ? `<div class="flex justify-start gap-2"><span class="font-bold">SĐT:</span><span>${maskedCustomerPhone}</span></div>` : ""}
-          </div>
-          <hr class="border-dashed border-gray-400 my-2">
-        ` : ""}
+        ${giftProductsHtml}
 
-        <div class="text-xs mb-1">
-          <div class="flex">
-            <span class="w-1/3">Sản phẩm</span>
-          </div>
-          <div class="flex">
-            <span class="w-1/3">Mã hàng</span>
-          </div>
-          <div class="flex">
-            <span class="w-1/3">Số lượng</span>
-            <span class="w-1/3 text-center">Đơn giá sau thuế</span>
-            <span class="w-1/3 text-right">Thành tiền</span>
-          </div>
-        </div>
+        <div class="r-box">
+          <div class="r-row"><span>Số lượng mặt hàng:</span><span>${this.formatNumber(totalQty)}</span></div>
+          <div class="r-row"><span>Tổng tiền hàng:</span><span>${this.formatNumber(subtotalAmount)}</span></div>
+          ${Number(discount || 0) > 0 ? `<div class="r-row"><span>Tổng giảm giá:</span><span>-${this.formatNumber(discount)}</span></div>` : ""}
+          ${taxAmount > 0 ? `<div class="r-row"><span>Trong đó thuế GTGT${taxRateLabel}:</span><span>${this.formatNumber(taxAmount)}</span></div>` : ""}
 
-        <hr class="border-double border-gray-600 my-1">
+          <div class="r-sep"></div>
 
-        <div class="space-y-2 mb-2">${itemsHtml}</div>
+          <div class="r-row r-grand"><span>TỔNG THANH TOÁN:</span><span>${this.formatNumber(finalTotal)}</span></div>
 
-        ${giftProductsHtml ? `<hr class="border-dashed border-gray-400 my-2">${giftProductsHtml}` : ""}
-
-        <hr class="border-dashed border-gray-400 my-2">
-
-        <div class="flex justify-between text-xs mb-1">
-          <span class="font-bold">Số lượng mặt hàng:</span>
-          <span class="font-bold">${totalQty}</span>
-        </div>
-
-        ${Number(discount || 0) > 0 ? `
-          <div class="flex justify-between text-xs mb-1">
-            <span class="font-bold">Tạm tính:</span>
-            <span class="font-bold">${this.formatNumber(subtotalAmount)}</span>
-          </div>
-          <hr class="border-dashed border-gray-400 my-2">
-          <div class="flex justify-between text-xs mb-1">
-            <span class="font-bold">Tổng giảm giá:</span>
-            <span class="font-bold">-${this.formatNumber(discount)}</span>
-          </div>
-        ` : ""}
-
-        <div class="text-xs mb-1">
-          <div class="font-bold">Phương thức thanh toán:</div>
           ${paymentLines
             .map(
               (line) => `
-                <div class="flex justify-between">
-                  <span>${this.getPaymentMethodText(line.method, line.label)}</span>
-                  <span>${this.formatNumber(line.amount || 0)}</span>
-                </div>
+                <div class="r-row"><span>${this.getPaymentMethodText(line.method, line.label)}:</span><span>${this.formatNumber(line.amount || 0)}</span></div>
               `,
             )
             .join("")}
-        </div>
 
-        ${Number(points_used || 0) > 0 ? `<div class="text-xs mb-2 p-2 border border-dashed border-orange-400 bg-orange-50 rounded"><div class="flex justify-between items-center"><span class="font-bold text-orange-700">Điểm đã dùng:</span><span class="font-bold text-orange-600">-${this.formatNumber(points_used)} điểm</span></div></div>` : ""}
+          <div class="r-row"><span>Khách thanh toán:</span><span>${this.formatNumber(customerPaidAmount)}</span></div>
+          <div class="r-row"><span>Tiền trả lại khách:</span><span>${this.formatNumber(changeToCustomer)}</span></div>
+          <div class="r-row"><span>Chưa thanh toán:</span><span>${this.formatNumber(remainingUnpaid)}</span></div>
+
+          ${Number(points_used || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm đã dùng:</span><span>-${this.formatNumber(points_used)} điểm</span></div></div>` : ""}
+          ${this.showLoyaltySections && Number(loyalty_points_earned || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm tích lũy:</span><span>+${this.formatNumber(loyalty_points_earned)} điểm</span></div></div>` : ""}
+          ${this.showLoyaltySections && Number(loyalty_points_after || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm còn lại sau đơn:</span><span>${this.formatNumber(loyalty_points_after)} điểm</span></div></div>` : ""}
+        </div>
 
         ${redeemedRewardsHtml}
         ${issuedVouchersHtml}
 
-        <hr class="border-dashed border-gray-400 my-2">
-
-        <div class="flex justify-between text-sm font-bold mb-1">
-          <span>Tổng thanh toán:</span>
-          <span>${this.formatNumber(finalTotal)}</span>
-        </div>
-
-        <div>
-          <div class="flex justify-between text-xs mb-1">
-            <span>Khách thanh toán:</span>
-            <span>${this.formatNumber(customerPaidAmount)}</span>
-          </div>
-          <div class="flex justify-between text-xs mb-1">
-            <span>Tiền trả lại khách:</span>
-            <span class="font-medium">${this.formatNumber(changeToCustomer)}</span>
-          </div>
-          <div class="flex justify-between text-xs mb-1">
-            <span>Chưa thanh toán:</span>
-            <span class="font-medium">${this.formatNumber(remainingUnpaid)}</span>
-          </div>
-        </div>
-
-        ${Number(loyalty_points_earned || 0) > 0 ? `<div class="text-xs mb-2 p-2 border border-dashed border-yellow-400 bg-yellow-50 rounded"><div class="flex justify-between items-center"><span class="font-bold text-yellow-700">Điểm tích lũy:</span><span class="font-bold text-yellow-600">+${this.formatNumber(loyalty_points_earned)} điểm</span></div></div>` : ""}
-        ${Number(loyalty_points_after || 0) > 0 ? `<div class="text-xs mb-2 p-2 border border-dashed border-emerald-400 bg-emerald-50 rounded"><div class="flex justify-between items-center"><span class="font-bold text-emerald-700">Điểm còn lại sau đơn:</span><span class="font-bold text-emerald-600">${this.formatNumber(loyalty_points_after)} điểm</span></div></div>` : ""}
-
-        <hr class="border-dashed border-gray-400 my-2">
-
-        <div class="text-xs text-center font-bold mb-2 font-mono">
-          GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
-        </div>
-
-        <hr class="border-dashed border-gray-400 my-2">
-
-        ${cashier_name ? `<div class="text-xs mb-1"><span class="font-bold">Thu ngân:</span> <span>${cashier_name}</span></div>` : ""}
-
-        <div class="text-xs mb-2">
-          <span class="font-bold">Số HĐ:</span> <span>${code}</span>
-          <span class="ml-4" style="float: right;">${receiptDate}</span>
-        </div>
-
-        <hr class="border-dashed border-gray-400 my-2">
-
-        <div class="text-xs text-center mb-3 leading-tight font-mono">
+        <div class="r-center r-small r-mt">GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT</div>
+        <div class="r-center r-small r-tight">
           VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
         </div>
 
-        <hr class="border-dashed border-gray-400 my-2">
+        <div class="r-dash"></div>
 
-        <div class="text-center text-sm font-bold font-mono">
-          Cảm ơn Quý Khách!
-        </div>
+        <div class="r-center r-thanks">Cảm ơn Quý Khách!</div>
       </div>
     `;
   },
 
+  /**
+   * "Da" của bill: typography, bảng hàng, khối tổng kết.
+   * Dùng chung cho CẢ xem trên màn hình lẫn in ra giấy, để bản xem trước
+   * không bao giờ khác bản in. Mọi rule đều bọc trong #receipt-content nên
+   * không đụng gì tới giao diện POS xung quanh.
+   */
+  getSkinStyles: function () {
+    return `
+            /* =================================================================
+               MẪU BILL 80mm
+
+               ĐỔI NHANH SAU KHI IN THỬ (chỉ sửa 3 dòng --receipt-* bên dưới):
+                 - In ra NHẠT quá   -> --receipt-weight: 700
+                 - In ra NHÒE, dính -> --receipt-weight: 400 và giảm size
+                 - Muốn font vuông  -> --receipt-font: Arial, sans-serif
+
+               Máy in nhiệt chỉ đốt đen hoặc để trắng, không có mức xám: mọi
+               màu xám sẽ bị dither thành lưới chấm thưa và nhìn ra chữ mờ.
+               Vì vậy cả bill dùng #000, không dùng chữ xám để phân cấp.
+               ================================================================= */
+            #receipt-content {
+                --receipt-font: "Times New Roman", Times, "Liberation Serif", serif;
+                --receipt-weight: 400;
+                --receipt-size: 13px;
+
+                font-family: var(--receipt-font);
+                font-size: var(--receipt-size);
+                font-weight: var(--receipt-weight);
+                line-height: 1.25;
+                color: #000;
+                background: #fff;
+                word-break: break-word;
+                padding: 14px;
+                /* Xem trên màn hình bó đúng bề ngang tờ giấy 80mm, để bản
+                   xem trước phản ánh đúng cái sẽ ra máy in. Khi in thì
+                   getPrintStyles() ghi đè thành 72mm (vùng in thực). */
+                max-width: 302px;
+                margin: 0 auto;
+            }
+
+            #receipt-content * {
+                box-sizing: border-box;
+            }
+
+            #receipt-content .r-center { text-align: center; }
+            #receipt-content .r-bold { font-weight: 700; }
+            #receipt-content .r-small { font-size: 12px; }
+            #receipt-content .r-tight { line-height: 1.15; }
+            #receipt-content .r-mb { margin-bottom: 4px; }
+            #receipt-content .r-mt { margin-top: 4px; }
+
+            #receipt-content .r-store {
+                text-align: center;
+                font-size: 17px;
+                font-weight: 700;
+                text-transform: uppercase;
+                line-height: 1.15;
+            }
+
+            #receipt-content .r-title {
+                text-align: center;
+                font-size: 15px;
+                font-weight: 700;
+                text-transform: uppercase;
+                margin: 5px 0 1px;
+            }
+
+            #receipt-content .r-meta {
+                margin: 4px 0;
+                font-size: 12px;
+            }
+
+            #receipt-content .r-row {
+                display: flex;
+                justify-content: space-between;
+                gap: 6px;
+            }
+
+            /* Bảng hàng có khung như phiếu bán hàng giấy: mắt dò theo cột
+               nhanh hơn hẳn so với các dòng trôi tự do. */
+            #receipt-content .r-table {
+                width: 100%;
+                border-collapse: collapse;
+                table-layout: fixed;
+                margin-bottom: 5px;
+            }
+
+            #receipt-content .r-table th,
+            #receipt-content .r-table td {
+                border: 1px solid #000;
+                padding: 2px 3px;
+                vertical-align: top;
+                font-size: 12px;
+            }
+
+            #receipt-content .r-table th {
+                text-align: center;
+                font-weight: 700;
+            }
+
+            /* Tổng đúng 100%. Cột tiền đủ rộng cho giá 7 chữ số (1.200.000),
+               phần còn lại dồn cho tên hàng vì tên sữa thường rất dài. */
+            #receipt-content .r-col-name { width: 38%; }
+            #receipt-content .r-col-qty { width: 8%; text-align: center; }
+            #receipt-content .r-col-price { width: 20%; text-align: right; }
+            #receipt-content .r-col-ck { width: 13%; text-align: right; }
+            #receipt-content .r-col-total { width: 21%; text-align: right; }
+
+            #receipt-content .r-name {
+                font-weight: 700;
+            }
+
+            #receipt-content .r-sub,
+            #receipt-content .r-lot {
+                font-size: 11px;
+            }
+
+            #receipt-content .r-box {
+                border: 1px solid #000;
+                padding: 3px 5px;
+                margin-bottom: 5px;
+            }
+
+            #receipt-content .r-box-title {
+                font-weight: 700;
+                margin-bottom: 2px;
+            }
+
+            #receipt-content .r-sep {
+                border-top: 1px solid #000;
+                margin: 3px 0;
+            }
+
+            #receipt-content .r-grand {
+                font-size: 15px;
+                font-weight: 700;
+            }
+
+            #receipt-content .r-note {
+                border: 1px solid #000;
+                padding: 2px 4px;
+                margin-top: 3px;
+            }
+
+            #receipt-content .r-dash {
+                border-top: 1px dashed #000;
+                margin: 5px 0;
+            }
+
+            #receipt-content .r-thanks {
+                font-size: 14px;
+                font-weight: 700;
+            }
+
+            #receipt-content .receipt-logo {
+                text-align: center;
+                margin-bottom: 4px;
+            }
+
+            #receipt-content .receipt-logo img {
+                display: block;
+                margin: 0 auto;
+                max-width: 104px;
+                max-height: 44px;
+                height: auto;
+                object-fit: contain;
+            }
+        `;
+  },
+
   getPrintStyles: function () {
     return `
+            ${this.getSkinStyles()}
+
             * {
                 box-sizing: border-box;
                 -webkit-print-color-adjust: exact;
@@ -570,156 +712,42 @@ window.TGSReceiptTemplate = {
                 background: #fff !important;
             }
 
-            body {
-                color: #111827;
-                font-size: 12px;
-                font-family: "Courier New", "Liberation Mono", monospace;
-                overflow: visible !important;
-            }
-
             body > * {
                 width: 100%;
             }
 
-            .receipt-print-root,
-            #receipt-content {
+            .receipt-print-root {
                 width: 80mm !important;
                 max-width: 80mm !important;
+            }
+
+            /* Giấy 80mm nhưng vùng in thực của hầu hết máy chỉ 72mm. Để nội
+               dung đúng 72mm và căn giữa thì không máy nào cắt mất mép chữ. */
+            #receipt-content {
+                width: 72mm !important;
+                max-width: 72mm !important;
                 margin: 0 auto !important;
-                padding: 10px 8px !important;
-                background: #fff !important;
-                line-height: 1.35;
+                padding: 3mm 0 6mm !important;
                 overflow: visible !important;
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
+                -webkit-font-smoothing: none;
+                text-rendering: geometricPrecision;
             }
 
-            p,
-            h1,
-            h2,
-            h3,
-            h4,
-            h5,
-            h6 {
-                margin: 0;
+            /* Logo in nhiệt ra một mảng chấm xám nhòe, không đọc được thương
+               hiệu mà còn tốn ~15mm giấy. Bill giấy dùng tên cửa hàng chữ to
+               thay cho logo; logo vẫn hiện bình thường trên màn hình.
+               Muốn in cả logo: xóa khối này. */
+            #receipt-content .receipt-logo {
+                display: none !important;
             }
 
-            .font-mono {
-                font-family: "Courier New", "Liberation Mono", monospace !important;
-            }
-
-            .p-2 { padding: 8px !important; }
-            .p-4 { padding: 16px !important; }
-            .p-6 { padding: 24px !important; }
-            .text-xs { font-size: 10px !important; }
-            .text-sm { font-size: 12px !important; }
-            .text-base { font-size: 14px !important; }
-            .text-lg { font-size: 16px !important; }
-            .text-xl { font-size: 18px !important; }
-
-            .text-center { text-align: center !important; }
-            .text-right { text-align: right !important; }
-            .text-left { text-align: left !important; }
-            .font-bold { font-weight: 700 !important; }
-            .font-medium { font-weight: 500 !important; }
-            .uppercase { text-transform: uppercase !important; }
-            .leading-tight { line-height: 1.25 !important; }
-
-            .text-gray-600,
-            .text-gray-500,
-            .text-gray-400,
-            .text-orange-700,
-            .text-orange-600,
-            .text-yellow-700,
-            .text-yellow-600,
-            .text-emerald-700,
-            .text-emerald-600,
-            .text-cyan-700,
-            .text-cyan-600 {
-                color: #111827 !important;
-            }
-
-            .mb-0 { margin-bottom: 0 !important; }
-            .mb-1 { margin-bottom: 4px !important; }
-            .mb-2 { margin-bottom: 8px !important; }
-            .mb-3 { margin-bottom: 12px !important; }
-            .my-1 { margin-top: 4px !important; margin-bottom: 4px !important; }
-            .my-2 { margin-top: 8px !important; margin-bottom: 8px !important; }
-            .mt-1 { margin-top: 4px !important; }
-            .ml-1 { margin-left: 4px !important; }
-            .ml-4 { margin-left: 16px !important; }
-            .pl-2 { padding-left: 8px !important; }
-
-            .flex {
-                display: flex !important;
-                width: 100%;
-            }
-            .items-center { align-items: center !important; }
-            .justify-start { justify-content: flex-start !important; }
-            .justify-between { justify-content: space-between !important; }
-            .justify-end { justify-content: flex-end !important; }
-            .gap-2 { gap: 8px !important; }
-            .gap-3 { gap: 12px !important; }
-            .w-1\\/3 {
-                width: 33.333333% !important;
-                flex: 0 0 33.333333% !important;
-                display: inline-block;
-            }
-
-            .space-y-2 > * + * { margin-top: 8px !important; }
-
-            hr {
-                border: none;
-                border-top: 1px dashed #9ca3af;
-                margin: 8px 0;
-            }
-            hr.border-double {
-                border-top-style: solid;
-            }
-
-            .border {
-                border: 1px dashed #9ca3af !important;
-            }
-            .border-l {
-                border-left: 1px solid #9ca3af !important;
-            }
-            .border-dashed,
-            .border-double,
-            .border-orange-400,
-            .border-yellow-400,
-            .border-emerald-400,
-            .border-cyan-400,
-            .border-gray-300,
-            .border-gray-400,
-            .border-gray-600,
-            .border-purple-300 {
-                border-color: #9ca3af !important;
-            }
-
-            .rounded {
-                border-radius: 6px !important;
-            }
-
-            .bg-orange-50,
-            .bg-yellow-50,
-            .bg-emerald-50,
-            .bg-cyan-50 {
-                background: #fff !important;
-            }
-
-            img {
-                display: block;
-                margin: 0 auto;
-                width: auto;
-                max-width: 104px;
-                max-height: 48px;
-                height: auto;
-                object-fit: contain;
+            /* Không để bảng hàng bị ngắt giữa chừng khi cuộn giấy sang trang. */
+            #receipt-content tr {
                 page-break-inside: avoid;
                 break-inside: avoid;
             }
-            .h-12 { height: 48px !important; }
-            .mx-auto { margin-left: auto !important; margin-right: auto !important; }
 
             @media print {
                 html,
@@ -728,12 +756,25 @@ window.TGSReceiptTemplate = {
                     max-width: 80mm !important;
                 }
 
-                .receipt-print-root,
                 #receipt-content {
                     min-height: auto !important;
                 }
             }
         `;
+  },
+
+  /**
+   * Nạp "da" bill vào trang đang mở, để modal xem hóa đơn trên POS và trang
+   * Đơn hàng hiển thị đúng như lúc in. Chỉ nạp một lần cho mỗi trang.
+   */
+  ensureScreenStyles: function () {
+    if (typeof document === "undefined") return;
+    if (document.getElementById("tgs-receipt-skin")) return;
+
+    const style = document.createElement("style");
+    style.id = "tgs-receipt-skin";
+    style.textContent = this.getSkinStyles();
+    document.head.appendChild(style);
   },
 
   openPrintWindow: function (title = "Hóa đơn") {
@@ -881,3 +922,17 @@ window.TGSReceiptTemplate = {
     return true;
   },
 };
+
+// Bill xem trên màn hình và bill in ra giấy dùng chung một bộ style, nạp ngay
+// khi script chạy để modal hóa đơn không bị "trần" mất định dạng.
+if (typeof document !== "undefined") {
+  if (document.readyState === "loading") {
+    document.addEventListener(
+      "DOMContentLoaded",
+      () => window.TGSReceiptTemplate.ensureScreenStyles(),
+      { once: true },
+    );
+  } else {
+    window.TGSReceiptTemplate.ensureScreenStyles();
+  }
+}

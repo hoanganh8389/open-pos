@@ -5,152 +5,130 @@
  * Used by: pos-layout-tailwind.php (Receipt Modal) and pos-orders.php (Order Detail)
  *
  * This template uses Alpine.js bindings for dynamic data
+ *
+ * LƯU Ý KHI SỬA: bố cục ở đây phải khớp với window.TGSReceiptTemplate.generate()
+ * trong assets/js/pos-receipt-template.js — đó là bill in lại từ trang Đơn hàng.
+ * Sửa một bên mà quên bên kia thì hai đường in ra hai kiểu khác nhau.
+ *
+ * Toàn bộ định dạng nằm ở getSkinStyles() của module đó (các class r-*), dùng
+ * chung cho cả xem trên màn hình lẫn in ra giấy nên không được đặt class lạ.
  */
 if (!defined('ABSPATH')) {
     exit;
 }
 ?>
 
-<div id="receipt-content" class="p-6 text-sm">
-    <div class="text-center mb-2">
+<div id="receipt-content">
+    <!-- receipt-logo: hiện trên màn hình, ẩn khi in. Máy in nhiệt chỉ có chấm
+         đen/trắng nên ảnh logo ra một mảng xám nhòe, không đọc được. -->
+    <div class="receipt-logo">
         <img :src="storeLogo || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>'" alt="Logo"
-            class="mx-auto h-12 mb-2" onerror="this.style.display='none'" style="object-fit: contain" />
+            onerror="this.style.display='none'" />
     </div>
 
-    <div class="text-center">
-        <h2 class="text-xl font-bold uppercase mb-0" x-text="storeName"></h2>
+    <div class="r-store" x-text="storeName"></div>
+
+    <div class="r-center r-small" x-show="hasDisplayValue(storePhone) || hasDisplayValue(storeWebsite)">
+        <span x-show="hasDisplayValue(storePhone)" x-text="storePhone"></span>
+        <span x-show="hasDisplayValue(storePhone) && hasDisplayValue(storeWebsite)"> - </span>
+        <span x-show="hasDisplayValue(storeWebsite)" x-text="storeWebsite"></span>
     </div>
 
-    <div class="text-center text-xs mb-1" x-show="hasDisplayValue(storePhone) || hasDisplayValue(storeWebsite)">
-        <p class="mb-1">
-            <span x-show="hasDisplayValue(storePhone)" x-text="storePhone"></span>
-            <span x-show="hasDisplayValue(storePhone) && hasDisplayValue(storeWebsite)"> - </span>
-            <span x-show="hasDisplayValue(storeWebsite)" x-text="storeWebsite"></span>
-        </p>
+    <div class="r-center r-small" x-show="hasDisplayValue(storeAddress)" x-text="storeAddress"></div>
+
+    <div class="r-center r-small" x-show="hasDisplayValue(storeHours)">
+        Giờ mở cửa: <span x-text="storeHours"></span>
     </div>
 
-    <div class="text-center text-xs mb-3" x-show="hasDisplayValue(storeHours)">
-        <p>Giờ mở cửa: <span x-text="storeHours"></span></p>
+    <div class="r-title">PHIẾU BÁN HÀNG / INVOICE</div>
+    <div class="r-center r-small r-mb">
+        Số: <span x-text="receiptNo"></span> - Ngày: <span x-text="receiptDate"></span>
     </div>
 
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <!-- Mã hóa đơn lặp lại ở ĐẦU bill.
-         Thực tế NVBH hay chụp ảnh phần trên của phiếu để gửi đi; nếu mã chỉ
-         nằm ở cuối thì ảnh chụp không tra được là hóa đơn nào.
-         Chỉ dùng các class đã có trong getPrintStyles() — cửa sổ in không nạp
-         Tailwind nên class lạ sẽ mất định dạng lúc in. -->
-    <div class="text-center mb-1">
-        <div class="text-base font-bold"><span x-text="receiptNo"></span></div>
-        <div class="text-xs text-gray-500" x-text="receiptDate"></div>
-    </div>
-
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <div x-show="getCustomerName() || getCustomerPhone()" class="text-xs mb-2">
-        <div x-show="getCustomerName()" class="flex justify-start gap-2">
-            <span class="font-bold">Khách hàng:</span>
-            <span x-text="getCustomerName()"></span>
+    <div class="r-meta">
+        <div class="r-row" x-show="hasDisplayValue(cashierName)">
+            <span>NVBH: <span x-text="cashierName"></span></span>
         </div>
-        <div x-show="getCustomerPhone()" class="flex justify-start gap-2">
-            <span class="font-bold">SĐT:</span>
-            <span x-text="getMaskedCustomerPhone()"></span>
+        <div class="r-row" x-show="getCustomerName() || getCustomerPhone()">
+            <span>KH: <span x-text="getCustomerName() || 'Khách lẻ'"></span></span>
+            <span x-show="getCustomerPhone()">SĐT: <span x-text="getMaskedCustomerPhone()"></span></span>
         </div>
     </div>
 
-    <hr x-show="getCustomerName() || getCustomerPhone()" class="border-dashed border-gray-400 my-2">
+    <table class="r-table">
+        <thead>
+            <tr>
+                <th class="r-col-name">Tên/ Mã hàng</th>
+                <th class="r-col-qty">SL</th>
+                <th class="r-col-price">Đơn giá</th>
+                <th class="r-col-ck">CK</th>
+                <th class="r-col-total">Thành tiền</th>
+            </tr>
+        </thead>
+        <tbody>
+            <template
+                x-for="item in getDisplayReceiptItems()"
+                :key="item.displayKey || item.cartKey || ((item.productId || item.product_id || 'item') + '_' + (item.barcodeMain || item.barcode_main || ''))">
+                <tr>
+                    <td class="r-col-name">
+                        <div class="r-name" x-text="item.name"></div>
+                        <div class="r-sub" x-text="getReceiptItemSubline(item)"></div>
 
-    <div class="text-xs mb-1">
-        <div class="flex">
-            <span class="w-1/3">Sản phẩm</span>
-        </div>
-        <div class="flex">
-            <span class="w-1/3">Mã hàng</span>
-        </div>
-        <div class="flex">
-            <span class="w-1/3">Số lượng</span>
-            <span class="w-1/3 text-center">Đơn giá sau thuế</span>
-            <span class="w-1/3 text-right">Thành tiền</span>
-        </div>
-    </div>
-
-    <hr class="border-double border-gray-600 my-1">
-
-    <div class="space-y-2 mb-2">
-        <template
-            x-for="item in getDisplayReceiptItems()"
-            :key="item.displayKey || item.cartKey || ((item.productId || item.product_id || 'item') + '_' + (item.barcodeMain || item.barcode_main || ''))">
-            <div class="text-xs">
-                <div class="font-medium uppercase" x-text="item.name"></div>
-
-                <div class="flex text-gray-600">
-                    <span x-text="item.sku || '—'"></span>
-                </div>
-
-                <div class="flex">
-                    <span class="w-1/3" x-text="'×' + formatNumber(getReceiptDisplayQty(item))"></span>
-                    <div class="w-1/3 text-center">
-                        <div x-text="formatNumber(getReceiptDisplayUnitPrice(item))"></div>
-                        <div x-show="item.tax > 0" class="text-gray-500">VAT <span x-text="item.tax"></span>%</div>
-                    </div>
-                    <span
-                        class="w-1/3 text-right font-medium"
-                        x-text="formatNumber(getReceiptDisplayLineTotal(item))"></span>
-                </div>
-
-                <div x-show="item.htsoft_discount != null && item.htsoft_discount > 0" class="flex justify-end text-gray-500">
-                    <span>CK <span x-text="item.htsoft_discount"></span>% (−<span
-                            x-text="formatNumber(Math.round(item.qty * item.price * (item.htsoft_discount || 0) / 100))"></span>)</span>
-                </div>
-
-                <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">
-                    <div class="mt-1 pl-2 border-l border-gray-300">
-                        <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
-                            <div class="text-xs text-gray-500">
-                                <span x-text="lot.barcode"></span>
-                                <span x-show="lot.lot_code && lot.lot_code !== lot.barcode" class="ml-1">- Lô: <span
-                                        x-text="lot.lot_code"></span></span>
-                                <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1">- HSD: <span
-                                        x-text="lot.exp_date"></span></span>
+                        <template x-if="item.isTracking && item.lotDetails && item.lotDetails.length > 0">
+                            <div>
+                                <template x-for="(lot, idx) in item.lotDetails" :key="lot.barcode + '_' + idx">
+                                    <div class="r-lot">
+                                        <span x-text="lot.barcode"></span>
+                                        <span x-show="lot.lot_code && lot.lot_code !== lot.barcode"> - Lô: <span
+                                                x-text="lot.lot_code"></span></span>
+                                        <span x-show="hasDisplayValue(lot.exp_date)"> - HSD: <span
+                                                x-text="lot.exp_date"></span></span>
+                                    </div>
+                                </template>
                             </div>
                         </template>
-                    </div>
-                </template>
 
-                <template
-                    x-if="item.isTracking && (!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
-                    <div class="mt-1 pl-2 border-l border-gray-300">
-                        <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
-                            <div class="text-xs text-gray-500" x-text="code"></div>
+                        <template
+                            x-if="item.isTracking && (!item.lotDetails || item.lotDetails.length === 0) && item.lotBarcodes && item.lotBarcodes.length > 0">
+                            <div>
+                                <template x-for="(code, idx) in item.lotBarcodes" :key="code + '_' + idx">
+                                    <div class="r-lot" x-text="code"></div>
+                                </template>
+                            </div>
                         </template>
-                    </div>
-                </template>
-            </div>
-        </template>
-    </div>
+                    </td>
+                    <td class="r-col-qty" x-text="formatNumber(getReceiptDisplayQty(item))"></td>
+                    <td class="r-col-price" x-text="formatNumber(getReceiptDisplayUnitPrice(item))"></td>
+                    <td class="r-col-ck" x-text="formatNumber(getReceiptItemDiscountAmount(item))"></td>
+                    <td class="r-col-total" x-text="formatNumber(getReceiptDisplayLineTotal(item))"></td>
+                </tr>
+            </template>
+        </tbody>
+    </table>
 
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <template x-if="false && getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
-        <div class="text-xs mb-2">
-            <div class="font-bold mb-1">Quà tặng kèm:</div>
+    <!-- Quà tặng kèm. Trước đây khối này bị chặn cứng bằng "false &&" nên bill
+         in lúc bán không hiện quà, trong khi bill in lại ở trang Đơn hàng vẫn
+         hiện -> cùng một đơn ra hai kiểu bill. Đã mở lại cho khớp. -->
+    <template x-if="getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
+        <div class="r-box">
+            <div class="r-box-title">Quà tặng kèm:</div>
             <template x-for="gift in getReceiptGiftProducts()" :key="gift.productId + '_' + gift.promoId">
                 <div>
-                    <div class="flex justify-between">
+                    <div class="r-row">
                         <span x-text="gift.productName + ' ×' + gift.quantity"></span>
                         <span>Tặng</span>
                     </div>
 
                     <template x-if="gift.isTracking && gift.lotDetails && gift.lotDetails.length > 0">
-                        <div class="mt-1 pl-2 border-l border-purple-300">
+                        <div>
                             <template
                                 x-for="(lot, idx) in gift.lotDetails"
                                 :key="(lot.barcode || lot.lot_code || idx) + '_gift_' + idx">
-                                <div class="text-xs text-gray-500">
+                                <div class="r-lot">
                                     <span x-text="lot.barcode || lot.lot_code"></span>
-                                    <span x-show="lot.lot_code && lot.barcode && lot.lot_code !== lot.barcode" class="ml-1">- Lô: <span
-                                            x-text="lot.lot_code"></span></span>
-                                    <span x-show="hasDisplayValue(lot.exp_date)" class="ml-1">- HSD: <span
+                                    <span x-show="lot.lot_code && lot.barcode && lot.lot_code !== lot.barcode"> - Lô:
+                                        <span x-text="lot.lot_code"></span></span>
+                                    <span x-show="hasDisplayValue(lot.exp_date)"> - HSD: <span
                                             x-text="lot.exp_date"></span></span>
                                 </div>
                             </template>
@@ -161,50 +139,70 @@ if (!defined('ABSPATH')) {
         </div>
     </template>
 
-    <hr x-show="false" class="border-dashed border-gray-400 my-2">
+    <div class="r-box">
+        <div class="r-row">
+            <span>Số lượng mặt hàng:</span>
+            <span x-text="formatNumber(getReceiptTotalItemCount())"></span>
+        </div>
+        <div class="r-row">
+            <span>Tổng tiền hàng:</span>
+            <span x-text="formatNumber(getReceiptTotalPrice())"></span>
+        </div>
+        <div class="r-row" x-show="getReceiptDiscount() > 0">
+            <span>Tổng giảm giá:</span>
+            <span>-<span x-text="formatNumber(getReceiptDiscount())"></span></span>
+        </div>
+        <div class="r-row" x-show="getReceiptVatBreakdown().amount > 0">
+            <span>Trong đó thuế GTGT<span x-text="getReceiptVatBreakdown().label"></span>:</span>
+            <span x-text="formatNumber(getReceiptVatBreakdown().amount)"></span>
+        </div>
 
-    <div class="flex justify-between text-xs mb-1">
-        <span class="font-bold">Số lượng mặt hàng:</span>
-        <span class="font-bold" x-text="getReceiptTotalItemCount()"></span>
-    </div>
+        <div class="r-sep"></div>
 
-    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1">
-        <span class="font-bold">Tạm tính:</span>
-        <span class="font-bold" x-text="formatNumber(getReceiptTotalPrice())"></span>
-    </div>
+        <div class="r-row r-grand">
+            <span>TỔNG THANH TOÁN:</span>
+            <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+        </div>
 
-    <hr x-show="getReceiptDiscount() > 0" class="border-dashed border-gray-400 my-2">
-
-    <div x-show="getReceiptDiscount() > 0" class="flex justify-between text-xs mb-1">
-        <span class="font-bold">Tổng giảm giá:</span>
-        <span class="font-bold">-<span x-text="formatNumber(getReceiptDiscount())"></span></span>
-    </div>
-
-    <div class="text-xs mb-1">
-        <div class="font-bold">Phương thức thanh toán:</div>
         <template x-for="line in getReceiptPaymentLines()" :key="line.label">
-            <div class="flex justify-between">
-                <span x-text="line.label"></span>
+            <div class="r-row">
+                <span x-text="line.label + ':'"></span>
                 <span x-text="formatNumber(line.amount)"></span>
+            </div>
+        </template>
+
+        <div class="r-row">
+            <span>Khách thanh toán:</span>
+            <span x-text="formatNumber(getReceiptCustomerPaidAmount())"></span>
+        </div>
+        <div class="r-row">
+            <span>Tiền trả lại khách:</span>
+            <span x-text="formatNumber(getReceiptChangeAmount())"></span>
+        </div>
+        <div class="r-row">
+            <span>Chưa thanh toán:</span>
+            <span x-text="formatNumber(getReceiptRemainingAmount())"></span>
+        </div>
+
+        <template x-if="getReceiptPointsUsed() > 0">
+            <div class="r-note">
+                <div class="r-row">
+                    <span>Điểm đã dùng:</span>
+                    <span>-<span x-text="formatNumber(getReceiptPointsUsed())"></span> điểm</span>
+                </div>
             </div>
         </template>
     </div>
 
-    <template x-if="getReceiptPointsUsed() > 0">
-        <div class="text-xs mb-2 p-2 border border-dashed border-orange-400 bg-orange-50 rounded">
-            <div class="flex justify-between items-center">
-                <span class="font-bold text-orange-700">Điểm đã dùng:</span>
-                <span class="font-bold text-orange-600">-<span x-text="formatNumber(getReceiptPointsUsed())"></span>
-                    điểm</span>
-            </div>
-        </div>
-    </template>
-
-    <template x-if="getReceiptSelectedRewards() && getReceiptSelectedRewards().length > 0">
-        <div class="text-xs mb-2">
-            <div class="font-bold mb-1">Quà/Voucher đã đổi điểm:</div>
+    <!-- Các khối điểm thưởng đang tạm ẩn. Công tắc nằm ở showLoyaltySections
+         trong assets/js/pos-receipt-template.js — đổi một chỗ đó là cả bill in
+         lúc bán lẫn bill in lại đều hiện/ẩn theo. -->
+    <template
+        x-if="window.TGSReceiptTemplate?.showLoyaltySections && getReceiptSelectedRewards() && getReceiptSelectedRewards().length > 0">
+        <div class="r-box">
+            <div class="r-box-title">Quà/Voucher đã đổi điểm:</div>
             <template x-for="reward in getReceiptSelectedRewards()" :key="reward.index || reward.reward_code">
-                <div class="flex justify-between gap-2">
+                <div class="r-row">
                     <span>
                         <span x-text="reward.product_name || reward.name || 'Quà đổi điểm'"></span>
                         <span x-show="reward.reward_type === 'voucher'">(Voucher)</span>
@@ -215,67 +213,25 @@ if (!defined('ABSPATH')) {
         </div>
     </template>
 
-    <template x-if="getReceiptIssuedVouchers() && getReceiptIssuedVouchers().length > 0">
-        <div class="text-xs mb-2 p-2 border border-dashed border-cyan-400 bg-cyan-50 rounded">
-            <div class="font-bold text-cyan-700 mb-1">Voucher đã phát:</div>
+    <template
+        x-if="window.TGSReceiptTemplate?.showLoyaltySections && getReceiptIssuedVouchers() && getReceiptIssuedVouchers().length > 0">
+        <div class="r-box">
+            <div class="r-box-title">Voucher đã phát:</div>
             <template x-for="voucher in getReceiptIssuedVouchers()" :key="voucher.code">
-                <div class="flex justify-between gap-2">
+                <div class="r-row">
                     <span x-text="voucher.reward_name || 'Voucher đổi điểm'"></span>
-                    <span class="font-bold" x-text="voucher.code"></span>
+                    <span class="r-bold" x-text="voucher.code"></span>
                 </div>
             </template>
         </div>
     </template>
 
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <div class="flex justify-between text-sm font-bold mb-1">
-        <span>Tổng thanh toán:</span>
-        <span x-text="formatNumber(getReceiptTotalWithTax())"></span>
+    <div class="r-center r-small r-mt">GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT</div>
+    <div class="r-center r-small r-tight">
+        VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
     </div>
 
-    <div>
-        <div class="flex justify-between text-xs mb-1">
-            <span>Khách thanh toán:</span>
-            <span x-text="formatNumber(getReceiptCustomerPaidAmount())"></span>
-        </div>
-        <div class="flex justify-between text-xs mb-1">
-            <span>Tiền trả lại khách:</span>
-            <span class="font-medium" x-text="formatNumber(getReceiptChangeAmount())"></span>
-        </div>
-        <div class="flex justify-between text-xs mb-1">
-            <span>Chưa thanh toán:</span>
-            <span class="font-medium" x-text="formatNumber(getReceiptRemainingAmount())"></span>
-        </div>
-    </div>
+    <div class="r-dash"></div>
 
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <div class="text-xs text-center font-bold mb-2 font-mono">
-        GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT
-    </div>
-
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <div class="text-xs mb-1">
-        <span class="font-bold">Thu ngân:</span> <span x-text="cashierName"></span>
-    </div>
-
-    <div class="text-xs mb-2">
-        <span class="font-bold">Số HĐ:</span> <span x-text="receiptNo"></span>
-        <span class="ml-4" style="float: right;" x-text="receiptDate"></span>
-    </div>
-
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <div class="text-xs text-center mb-3 leading-tight font-mono">
-        VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH
-        VỤ KHÁCH HÀNG
-    </div>
-
-    <hr class="border-dashed border-gray-400 my-2">
-
-    <div class="text-center text-sm font-bold font-mono">
-        Cảm ơn Quý Khách!
-    </div>
+    <div class="r-center r-thanks">Cảm ơn Quý Khách!</div>
 </div>

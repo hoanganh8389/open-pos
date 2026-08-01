@@ -31,6 +31,13 @@ window.posOrderMethods = {
       return;
     }
 
+    // Đơn không thu tiền mặt thì không có "tiền khách đưa". Phải xoá số của
+    // đơn tiền mặt liền trước, vì customerCashGiven không tự reset sau khi
+    // bán xong: bill chuyển khoản 52.000 từng in ra "Khách thanh toán
+    // 520.000 - Tiền trả lại khách 468.000" lấy từ đơn tiền mặt trước đó,
+    // và con số sai này còn được lưu lên server.
+    this.customerCashGiven = 0;
+
     const isGuestCheckout = !this.hasIdentifiedCustomer();
     const title = isGuestCheckout
       ? "Thanh toán cho khách lẻ?"
@@ -394,10 +401,25 @@ window.posOrderMethods = {
         );
         const finalLineTotalWithTax = Math.max(0, lineTotalWithTax - lineDiscountWithTax);
 
-        // Prefer DB pre-tax unit price if present to keep totals stable for multi-qty orders.
+        // Ưu tiên giá trước thuế lấy từ DB để tổng tiền không bị lệch do làm
+        // tròn khi bán nhiều SL — NHƯNG chỉ khi nó dựng lại đúng giá đang bán.
+        //
+        // Giá trong DB có thể cũ hơn giá bán trên POS. Khi đó dòng
+        // Math.min() bên dưới kẹp tiền trước thuế về theo giá DB cũ, còn
+        // tiền thuế nuốt trọn phần chênh. Ví dụ có thật: bán 980.000 (VAT 8%)
+        // nhưng DB còn giá 760.000 -> lưu vào phiếu 703.704 trước thuế +
+        // 276.296 tiền thuế (đúng ra là 907.407 + 72.593). Tổng thu vẫn đúng
+        // 980.000 nên không ai thấy, cho tới khi mở lại đơn: bill in lại dựng
+        // giá từ 703.704 x 1,08 và ra 760.000, lệch hẳn tổng tiền của chính
+        // hóa đơn đó. Tiền thuế sai còn đi vào dữ liệu kê khai.
+        const derivedPriceBeforeTax =
+          taxPct > 0 ? Math.round(priceWithTax / divisor) : priceWithTax;
         let priceBeforeTax = parseFloat(item.priceBeforeTax || item.price_before_tax || 0);
-        if (!(priceBeforeTax > 0)) {
-          priceBeforeTax = taxPct > 0 ? Math.round(priceWithTax / divisor) : priceWithTax;
+        const dbPriceMatchesSellingPrice =
+          priceBeforeTax > 0 &&
+          Math.abs(Math.round(priceBeforeTax * divisor) - Math.round(priceWithTax)) <= 2;
+        if (!dbPriceMatchesSellingPrice) {
+          priceBeforeTax = derivedPriceBeforeTax;
         }
 
         const subtotalNoVatBeforeDiscount = Math.round(priceBeforeTax * qty);
@@ -1501,9 +1523,22 @@ window.posOrderMethods = {
 
   getReceiptTotalItemCount() {
     const list = this.getDisplayReceiptItems();
-    return list.reduce((total, item) => {
+    const soldQty = list.reduce((total, item) => {
       return total + this.getReceiptDisplayQty(item);
     }, 0);
+
+    // Cộng cả quà tặng kèm: đây là số món khách thực sự cầm về, nhân viên
+    // đối chiếu với túi hàng. Bill in lại ở trang Đơn hàng cũng đếm như vậy.
+    const gifts =
+      typeof this.getReceiptGiftProducts === "function"
+        ? this.getReceiptGiftProducts()
+        : [];
+    const giftQty = (Array.isArray(gifts) ? gifts : []).reduce(
+      (total, gift) => total + Number(gift?.quantity || gift?.qty || 0),
+      0,
+    );
+
+    return soldQty + giftQty;
   },
 
   getReceiptTax() {
@@ -1524,6 +1559,64 @@ window.posOrderMethods = {
     const subtotal = this.getReceiptTotalPrice();
     const discount = this.getReceiptDiscount();
     return Math.max(0, subtotal - discount);
+  },
+
+  /**
+   * Tiền thuế GTGT in trên bill.
+   * Giá bán đã bao gồm VAT nên thuế được BÓC NGƯỢC từ thành tiền, không cộng
+   * thêm. Tính thẳng từ thành tiền từng dòng (chứ không lấy giá trước thuế
+   * trong DB) để con số luôn khớp với tổng tiền của chính hóa đơn đó.
+   */
+  getReceiptVatBreakdown() {
+    const items = this.getDisplayReceiptItems();
+    const rates = new Set();
+    let tax = 0;
+    let subtotal = 0;
+
+    items.forEach((item) => {
+      const lineTotal = Number(this.getReceiptDisplayLineTotal(item) || 0);
+      const rate = parseFloat(item?.tax || 0);
+      subtotal += lineTotal;
+
+      if (rate > 0) {
+        rates.add(rate);
+        tax += lineTotal - Math.round(lineTotal / (1 + rate / 100));
+      }
+    });
+
+    // Giảm giá toàn đơn thì phần thuế tương ứng cũng giảm theo.
+    const finalTotal = this.getReceiptTotalWithTax();
+    if (tax > 0 && subtotal > 0 && finalTotal !== subtotal) {
+      tax = Math.round((tax * finalTotal) / subtotal);
+    }
+
+    return {
+      amount: tax,
+      label: rates.size === 1 ? ` (${[...rates][0]}%)` : "",
+    };
+  },
+
+  getReceiptItemDiscountAmount(item) {
+    const ck = Number(item?.htsoft_discount || 0);
+    if (!(ck > 0)) return 0;
+
+    return Math.round(
+      this.getReceiptDisplayQty(item) *
+        this.getReceiptDisplayUnitPrice(item) *
+        (ck / 100),
+    );
+  },
+
+  /** Dòng nhỏ dưới tên hàng: "SKU - VAT 8% - CK 5%". */
+  getReceiptItemSubline(item) {
+    const parts = [item?.sku || "—"];
+    const tax = Number(item?.tax || 0);
+    const ck = Number(item?.htsoft_discount || 0);
+
+    if (tax > 0) parts.push(`VAT ${tax}%`);
+    if (ck > 0) parts.push(`CK ${ck}%`);
+
+    return parts.join(" - ");
   },
 
   getPaymentMethodText(method) {

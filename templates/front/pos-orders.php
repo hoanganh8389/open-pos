@@ -357,6 +357,7 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
         defaultLogo: '<?php echo esc_js(TMDPOS_PLUGIN_URL . 'assets/images/logo.webp'); ?>',
         phone: '<?php echo esc_js(get_option('tgs_shop_phone', '1900636605')); ?>',
         website: '<?php echo esc_js(get_option('tgs_shop_website', 'www.thegioisua.com')); ?>',
+        address: '<?php echo esc_js(get_option('tgs_shop_address', '')); ?>',
         hours: '<?php echo esc_js(get_option('tgs_shop_hours', '7h - 21h30')); ?>'
     };
 
