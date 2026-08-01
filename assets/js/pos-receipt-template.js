@@ -650,11 +650,17 @@ window.TGSReceiptTemplate = {
                 background: #fff;
                 word-break: break-word;
                 padding: 14px;
-                /* Xem trên màn hình bó đúng bề ngang tờ giấy 80mm để bản xem
-                   trước phản ánh đúng cái sẽ ra máy in. Khi in thì
-                   getPrintStyles() ghi đè thành 72mm (vùng in thực). */
+                /* Bề ngang bó đúng khổ giấy 80mm (302px ở 96dpi) để chỗ gãy
+                   dòng trên màn hình y hệt trên giấy. Khi in thì
+                   getPrintStyles() ghi đè thành 72mm (vùng in thực).
+
+                   zoom PHÓNG TO cả tờ chứ không nới rộng: nới rộng thì tên
+                   hàng dài sẽ nằm gọn một dòng trên màn hình nhưng ra giấy lại
+                   gãy làm ba — xem một đằng in một nẻo. Phóng to thì mọi tỉ lệ
+                   giữ nguyên, chỉ là nhìn rõ hơn. */
                 max-width: 302px;
                 margin: 0 auto;
+                zoom: 1.5;
             }
 
             #receipt-content * {
@@ -967,6 +973,9 @@ window.TGSReceiptTemplate = {
                 max-width: 72mm !important;
                 margin: 0 auto !important;
                 padding: 3mm 0 6mm !important;
+                /* Tắt phóng to của bản xem trên màn hình — ra giấy phải đúng
+                   kích thước thật, không nhân thêm hệ số nào. */
+                zoom: 1 !important;
                 overflow: visible !important;
                 page-break-inside: avoid !important;
                 break-inside: avoid !important;
