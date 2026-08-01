@@ -1695,8 +1695,20 @@ window.posOrderMethods = {
     return this.getReceiptLineDiscountTotal() + this.getReceiptUnallocatedDiscount();
   },
 
-  /** Dòng nhỏ dưới tên hàng: "SKU - VAT 8% - CK 5%". */
+  /** Dòng nhỏ dưới tên hàng: "SKU • VAT 8% • CK 5%", hoặc "Quà tặng". */
   getReceiptItemSubline(item) {
+    // Quà khuyến mãi nằm trong giỏ dưới dạng dòng giá 0, có cờ
+    // promotionGiftShadow / gift_type. Ghi rõ "Quà tặng" thay vì mã hàng để
+    // khách biết món đó được tặng — bill in lại ở trang Đơn hàng cũng ghi vậy.
+    const isGift =
+      (typeof this.isPromotionGiftCartItem === "function" &&
+        this.isPromotionGiftCartItem(item)) ||
+      Number(item?.gift_type || 0) === 1;
+
+    if (isGift) {
+      return "Quà tặng";
+    }
+
     const parts = [item?.sku || "—"];
     const tax = Number(item?.tax || 0);
     const ck = Number(item?.htsoft_discount || 0);
