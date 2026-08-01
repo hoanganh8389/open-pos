@@ -650,12 +650,22 @@ window.TGSReceiptTemplate = {
             }
 
             /* Tổng đúng 100%. Cột tiền đủ rộng cho giá 7 chữ số (1.200.000),
-               phần còn lại dồn cho tên hàng vì tên sữa thường rất dài. */
-            #receipt-content .r-col-name { width: 38%; }
+               phần còn lại dồn cho tên hàng vì tên sữa thường rất dài.
+               nowrap: số tiền TUYỆT ĐỐI không được xuống dòng — "20.000" mà
+               gãy thành "20.00" / "0" thì khách đọc ra số khác hẳn. */
+            #receipt-content .r-col-name { width: 32%; }
             #receipt-content .r-col-qty { width: 8%; text-align: center; }
-            #receipt-content .r-col-price { width: 20%; text-align: right; }
-            #receipt-content .r-col-ck { width: 13%; text-align: right; }
-            #receipt-content .r-col-total { width: 21%; text-align: right; }
+            #receipt-content .r-col-price { width: 21%; text-align: right; }
+            #receipt-content .r-col-ck { width: 16%; text-align: right; }
+            #receipt-content .r-col-total { width: 23%; text-align: right; }
+
+            #receipt-content .r-col-qty,
+            #receipt-content .r-col-price,
+            #receipt-content .r-col-ck,
+            #receipt-content .r-col-total {
+                white-space: nowrap;
+                font-size: 11.5px;
+            }
 
             #receipt-content .r-name {
                 font-weight: 700;
