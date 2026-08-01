@@ -102,9 +102,6 @@ window.posPaymentMethods = {
 
       if (data.success) {
         this.wooGateways = data.data || [];
-        if (typeof this.applyCompactPaymentMethodDefaults === "function") {
-          this.applyCompactPaymentMethodDefaults();
-        }
       }
     } catch (error) {
       console.error("Error loading payment gateways:", error);

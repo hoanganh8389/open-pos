@@ -1003,66 +1003,10 @@ function initPosApp() {
       return 'Hóa đơn ' + (index + 1);
     },
 
+    // Mặc định hình thức TT khi mở hóa đơn mới: luôn là Tiền mặt.
+    // Muốn chuyển khoản/quét mã thì thu ngân tự chọn trong ô "Hình thức TT".
     getDefaultCompactPaymentMethod() {
-      const options =
-        typeof this.getCompactPaymentOptions === "function"
-          ? this.getCompactPaymentOptions()
-          : [];
-      const qrOption = Array.isArray(options)
-        ? options.find((option) =>
-            String(option?.value || "").startsWith("ttck_up_"),
-          )
-        : null;
-
-      if (qrOption?.value) {
-        return qrOption.value;
-      }
-
       return "cash";
-    },
-
-    applyCompactPaymentMethodDefaults() {
-      const preferredMethod = this.getDefaultCompactPaymentMethod();
-      if (
-        !preferredMethod ||
-        preferredMethod === "cash" ||
-        !Array.isArray(this.orderTabs)
-      ) {
-        return;
-      }
-
-      let didChange = false;
-
-      this.orderTabs = this.orderTabs.map((tab) => {
-        const normalizedTab = {
-          ...tab,
-          meta:
-            tab?.meta && typeof tab.meta === "object"
-              ? { ...tab.meta }
-              : this.createInvoiceMeta(tab?.id || 0, tab?.createdAt || null),
-        };
-        const currentMethod = String(normalizedTab.meta?.paymentMethod || "").trim();
-        const hasCartItems = Array.isArray(normalizedTab.cart) && normalizedTab.cart.length > 0;
-
-        if (!hasCartItems && (!currentMethod || currentMethod === "cash")) {
-          normalizedTab.meta.paymentMethod = preferredMethod;
-          didChange = true;
-        }
-
-        return normalizedTab;
-      });
-
-      if (!didChange) {
-        return;
-      }
-
-      const activeTab = this.getCurrentTab();
-      this.paymentMethod =
-        activeTab?.meta?.paymentMethod || preferredMethod;
-
-      if (typeof this.queueCartStateSave === "function") {
-        this.queueCartStateSave();
-      }
     },
 
     createInvoiceMeta(tabId = 0, createdAt = null, invoiceCode = "") {
@@ -1410,8 +1354,8 @@ function initPosApp() {
       });
 
       const options = [
-        ...qrOptions,
         { value: "cash", label: "Tiền mặt" },
+        ...qrOptions,
         ...normalOptions,
       ];
 

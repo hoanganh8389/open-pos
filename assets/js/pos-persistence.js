@@ -80,15 +80,12 @@ window.posPersistenceMethods = {
       const hasItems = state.orderTabs.some((t) => t.cart && t.cart.length > 0);
       if (!hasItems) return false;
 
-      const preferredPaymentMethod =
+      const defaultPaymentMethod =
         typeof this.getDefaultCompactPaymentMethod === "function"
           ? this.getDefaultCompactPaymentMethod()
           : "cash";
-      const shouldPromoteQrDefault =
-        typeof preferredPaymentMethod === "string" &&
-        preferredPaymentMethod.startsWith("ttck_up_");
 
-      // Khôi phục tabs
+      // Khôi phục tabs - giữ nguyên hình thức TT đã chọn trước đó
       this.orderTabs = state.orderTabs.map((tab) => ({
         ...tab,
         createdAt: tab.createdAt || null,
@@ -99,11 +96,8 @@ window.posPersistenceMethods = {
             ? {
                 ...tab.meta,
                 paymentMethod:
-                  shouldPromoteQrDefault &&
-                  (!String(tab.meta.paymentMethod || "").trim() ||
-                    String(tab.meta.paymentMethod || "").trim() === "cash")
-                    ? preferredPaymentMethod
-                    : tab.meta.paymentMethod,
+                  String(tab.meta.paymentMethod || "").trim() ||
+                  defaultPaymentMethod,
               }
             : null,
         exchangeReturnDraft:
