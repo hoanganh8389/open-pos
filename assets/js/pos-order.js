@@ -106,6 +106,20 @@ window.posOrderMethods = {
     });
   },
 
+  /**
+   * Enter trong ô "Số tiền khách đưa".
+   * Nếu đang có modal xác nhận đè lên (vd hỏi lại khi tiền thối quá lớn) thì
+   * Enter phải chốt modal đó, chứ không chạy lại vòng xác nhận tiền mặt.
+   */
+  handleCashInputEnter() {
+    if (this.showConfirmModal) {
+      this.confirmAction();
+      return;
+    }
+
+    this.confirmCashInput();
+  },
+
   confirmCashInput() {
     const given = this.parseCashInputValue(this.cashInputValue);
     const total = this.getCashDueAmount();

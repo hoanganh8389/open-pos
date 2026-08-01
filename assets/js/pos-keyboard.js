@@ -73,6 +73,10 @@ window.posKeyboardMethods = {
           this._openDashboardPage();
           break;
 
+        case "Enter":
+          this._confirmTopModal(e);
+          break;
+
         case "Escape":
           this._closeTopModal();
           break;
@@ -135,10 +139,38 @@ window.posKeyboardMethods = {
     window.location.href = dashboardUrl;
   },
 
+  /**
+   * Enter = bấm nút xác nhận của modal đang ở trên cùng, để chốt thanh toán
+   * bằng bàn phím thay vì phải rê chuột. Esc vẫn là hủy.
+   * Chỉ chạy khi focus nằm ngoài input (listener đã return sớm với input),
+   * ví dụ ngay sau khi modal tiền mặt đóng và focus rơi về body.
+   */
+  _confirmTopModal(event) {
+    if (event.isComposing || event.ctrlKey || event.altKey || event.metaKey) {
+      return;
+    }
+
+    if (this.showConfirmModal) {
+      // preventDefault để nút đang được focus không bị click thêm lần nữa.
+      event.preventDefault();
+      this.confirmAction();
+      return;
+    }
+
+    if (this.showCashInputModal) {
+      event.preventDefault();
+      this.confirmCashInput();
+    }
+  },
+
   _closeTopModal() {
     // Đóng modal theo thứ tự ưu tiên (modal trên cùng đóng trước)
     if (this.showConfirmModal) {
       this.cancelConfirm();
+      return;
+    }
+    if (this.showCashInputModal) {
+      this.showCashInputModal = false;
       return;
     }
     if (this.showReceiptModal) {

@@ -8329,7 +8329,7 @@ if (
                 <input type="text" inputmode="numeric"
                     class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
                     placeholder="0" :value="cashInputValue" x-on:input="handleCashInputChange($event)"
-                    x-on:focus="$event.target.select()" x-on:keydown.enter="confirmCashInput()"
+                    x-on:focus="$event.target.select()" x-on:keydown.enter="handleCashInputEnter()"
                     x-ref="cashInputField" />
             </div>
 
@@ -8378,9 +8378,9 @@ if (
             <!-- Nút -->
             <div class="flex gap-3">
                 <button class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
-                    x-on:click="showCashInputModal = false">Hủy</button>
+                    x-on:click="showCashInputModal = false">Hủy (Esc)</button>
                 <button class="flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600"
-                    x-on:click="confirmCashInput()">Xác nhận &amp; Thanh toán</button>
+                    x-on:click="confirmCashInput()">Xác nhận &amp; Thanh toán (Enter)</button>
             </div>
         </div>
     </div>
@@ -10812,10 +10812,11 @@ if (
                 này?</p>
             <div class="flex gap-3">
                 <button x-on:click="cancelConfirm()"
-                    class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
-                <button x-on:click="confirmAction()"
-                    class="flex-1 py-3 h-12 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">Xác
-                    nhận</button>
+                    class="flex-1 py-3 h-12 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy
+                    (Esc)</button>
+                <button x-on:click="confirmAction()" x-ref="confirmModalButton"
+                    class="flex-1 py-3 h-12 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600 focus:outline-none focus:ring-4 focus:ring-cyan-200">Xác
+                    nhận (Enter)</button>
             </div>
         </div>
     </div>

@@ -480,6 +480,16 @@ window.posUiMethods = {
     this.confirmModalMessage = message;
     this.confirmModalCallback = callback;
     this.showConfirmModal = true;
+
+    // Đưa focus sẵn vào nút "Xác nhận": NVBH bấm Enter là chốt, không phải
+    // rời tay khỏi bàn phím để click chuột. Enter cũng được bắt ở tầng
+    // document (pos-keyboard.js) phòng khi focus rơi ra chỗ khác.
+    this.$nextTick(() => {
+      const button = this.$refs?.confirmModalButton;
+      if (button) {
+        button.focus();
+      }
+    });
   },
 
   confirmAction() {
