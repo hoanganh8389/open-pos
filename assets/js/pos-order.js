@@ -1732,15 +1732,28 @@ window.posOrderMethods = {
    * ("Khách thanh toán", "Tiền trả lại khách"). Nhãn của cổng thanh toán thì
    * giữ nguyên như đã cấu hình (vd "Quét Mã Vietinbank").
    */
-  /** Tên cổng thanh toán đang chọn, vd "QR Vietinbank". Rỗng nếu tiền mặt. */
+  /**
+   * Tên cổng thanh toán ĐANG chọn, vd "Quét Mã Vietinbank".
+   * Trả về rỗng khi bán tiền mặt / chuyển khoản thường.
+   *
+   * Chỉ nhận tên khi cổng đó khớp ĐÚNG hình thức đang chọn. selectedGateway
+   * còn sót lại từ đơn quét mã trước (reset hóa đơn không xóa nó), lấy bừa là
+   * đơn tiền mặt in ra thành "Quét Mã Vietinbank".
+   */
   getCurrentPaymentGatewayLabel() {
-    const gateway = (this.wooGateways || []).find(
-      (item) => item?.id === this.paymentMethod,
-    );
+    const method = String(this.paymentMethod || "");
+    if (!method) return "";
 
-    return String(
-      gateway?.title || gateway?.method_title || this.selectedGateway?.title || "",
-    );
+    const gateway = (this.wooGateways || []).find((item) => item?.id === method);
+    if (gateway) {
+      return String(gateway.title || gateway.method_title || "");
+    }
+
+    if (this.selectedGateway?.id && this.selectedGateway.id === method) {
+      return String(this.selectedGateway.title || "");
+    }
+
+    return "";
   },
 
   getPaymentMethodText(method) {

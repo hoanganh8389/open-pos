@@ -1290,6 +1290,13 @@ function initPosApp() {
       this.paymentMethod =
         currentTab.meta.paymentMethod || this.getDefaultCompactPaymentMethod();
 
+      // Xóa luôn cổng thanh toán đã chọn của đơn vừa xong. Không xóa thì nó
+      // còn nguyên sang đơn sau, và mọi chỗ đọc selectedGateway sẽ tưởng đơn
+      // mới vẫn đang quét mã.
+      if (!String(this.paymentMethod || "").startsWith("ttck_up_")) {
+        this.selectedGateway = null;
+      }
+
       if (typeof this.queueCartStateSave === "function") {
         this.queueCartStateSave();
       }
