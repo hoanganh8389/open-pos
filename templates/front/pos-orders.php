@@ -744,9 +744,13 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
     }
 
     function renderReceiptContent(order) {
+        // Chỉ truyền nhãn của cổng thanh toán (đã viết hoa chữ đầu sẵn). Không
+        // dùng getPaymentMethodText() ở đây vì hàm đó trả chữ IN HOA cho bảng
+        // danh sách đơn — bill thì để module tự đặt nhãn cho đồng bộ với các
+        // dòng khác trên bill.
         const normalizedOrder = {
             ...order,
-            payment_method_label: order.payment_method_label || getPaymentMethodText(order.payment_method),
+            payment_method_label: order.payment_method_label || '',
         };
 
         if (window.TGSReceiptTemplate && typeof window.TGSReceiptTemplate.generate === 'function') {

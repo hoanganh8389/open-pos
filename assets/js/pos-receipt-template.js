@@ -86,19 +86,25 @@ window.TGSReceiptTemplate = {
       .replace(/'/g, "&#39;");
   },
 
+  /**
+   * Nhãn hình thức thanh toán in trên bill.
+   * Viết hoa chữ đầu, KHÔNG viết hoa toàn bộ — để đồng bộ với các dòng còn lại
+   * ("Khách thanh toán", "Tiền trả lại khách"). Nhãn của cổng thanh toán thì
+   * giữ nguyên như đã cấu hình (vd "Quét Mã Vietinbank").
+   */
   getPaymentMethodText: function (method, label) {
-    if (label) return String(label).toUpperCase();
+    if (label) return String(label);
 
     const methodMap = {
-      cash: "TIỀN MẶT",
-      transfer: "CHUYỂN KHOẢN",
-      bank_transfer: "CHUYỂN KHOẢN",
-      card: "THẺ",
-      qr: "QR CODE",
-      split: "HỖN HỢP",
+      cash: "Tiền mặt",
+      transfer: "Chuyển khoản",
+      bank_transfer: "Chuyển khoản",
+      card: "Thẻ",
+      qr: "QR Code",
+      split: "Hỗn hợp",
     };
 
-    return methodMap[method] || String(method || "cash").toUpperCase();
+    return methodMap[method] || String(method || "Tiền mặt");
   },
 
   groupItemsByProduct: function (items) {
@@ -343,6 +349,8 @@ window.TGSReceiptTemplate = {
           item.lot_barcodes || item.lotBarcodes,
         );
 
+        // Ngăn bằng "•" thay vì " - ": ngắn hơn, và không lẫn với dấu gạch
+        // trong chính tên hàng.
         const subParts = [item.sku || item.product_sku || "—"];
         if (tax > 0) subParts.push(`VAT ${tax}%`);
         if (discountPercent > 0) subParts.push(`CK ${item.htsoft_discount}%`);
@@ -351,7 +359,7 @@ window.TGSReceiptTemplate = {
           <tr>
             <td class="r-col-name">
               <div class="r-name">${item.name || ""}</div>
-              <div class="r-sub">${subParts.join(" - ")}</div>
+              <div class="r-sub">${subParts.join(" • ")}</div>
               ${lotDetailsHtml}
             </td>
             <td class="r-col-qty">${this.formatNumber(qty)}</td>
@@ -755,12 +763,16 @@ window.TGSReceiptTemplate = {
                 text-transform: uppercase;
                 white-space: nowrap;
                 padding-bottom: 1.5mm;
-                border-bottom: 1px solid #000;
+                /* Kẻ đứt nét cho đồng bộ với các đường phân cách khác trên
+                   bill — nét liền đậm hơn hẳn, nhìn nặng. */
+                border-bottom: var(--receipt-line);
                 vertical-align: bottom;
             }
 
+            /* Bill ngắn thì lấy khoảng trắng làm ranh giới giữa các mặt hàng,
+               không cần vạch kẻ. */
             #receipt-content .r-items td {
-                padding-top: 2.5mm;
+                padding-top: 3mm;
                 vertical-align: top;
             }
 
@@ -773,20 +785,23 @@ window.TGSReceiptTemplate = {
             /* BA CỘT TIỀN RỘNG BẰNG NHAU. Các số tiền dài gần bằng nhau, cột
                lệch nhau là khoảng cách giữa chúng so le, nhìn rối. Bằng nhau
                thì thành một lưới đều. */
-            #receipt-content .r-col-name { width: 35%; text-align: left; }
-            #receipt-content .r-col-qty { width: 6%; text-align: center; }
-            #receipt-content .r-col-price { width: 20%; text-align: right; }
+            /* Cột tên hàng nới ra để dòng mã hàng "100861007 • VAT 8%" nằm gọn
+               MỘT dòng — bill 50 món tiết kiệm được 50 dòng giấy. */
+            #receipt-content .r-col-name { width: 36%; text-align: left; }
+            #receipt-content .r-col-qty { width: 7%; text-align: center; }
+            #receipt-content .r-col-price { width: 21%; text-align: right; }
             /* CK căn giữa, không căn phải. "CK" chỉ 2 ký tự — căn phải là nó
                nằm sát mép, dính vào "THÀNH TIỀN" bên cạnh trong khi phía
                "ĐƠN GIÁ" hở một khoảng rộng, nhìn ra lệch cột.
                Giá trị cột này phần lớn là 0 hoặc số ngắn nên căn giữa vẫn đều;
                hai cột tiền chính (Đơn giá, Thành tiền) vẫn căn phải tuyệt đối. */
-            #receipt-content .r-col-ck { width: 15%; text-align: center; }
-            #receipt-content .r-col-total { width: 24%; text-align: right; }
+            #receipt-content .r-col-ck { width: 14%; text-align: center; }
+            #receipt-content .r-col-total { width: 22%; text-align: right; }
 
+            /* Nới khoảng cách giữa các cột cho thoáng, không để tiêu đề dính nhau. */
             #receipt-content .r-items th,
             #receipt-content .r-items td {
-                padding-left: 3px;
+                padding-left: 4px;
             }
 
             /* nowrap CHỈ cho ô dữ liệu — số tiền gãy dòng là đọc ra số khác.
@@ -800,10 +815,11 @@ window.TGSReceiptTemplate = {
                 font-size: 11.5px;
             }
 
-            #receipt-content .r-name,
+            /* Mã hàng / lô nhỏ hơn tên hàng một bậc: vừa tạo phân cấp, vừa đủ
+               hẹp để "100861007 • VAT 8%" nằm gọn một dòng. */
             #receipt-content .r-sub,
             #receipt-content .r-lot {
-                font-size: 10.5px;
+                font-size: 10px;
                 font-weight: 400;
                 line-height: 1.3;
             }
@@ -815,7 +831,9 @@ window.TGSReceiptTemplate = {
                thì khối tên hàng có mép trái sạch; phân biệt mặt hàng mới đã có
                chữ đậm, và vạch ngăn khi bill dài. */
             #receipt-content .r-name {
+                font-size: 11px;
                 font-weight: 700;
+                line-height: 1.3;
             }
 
             /* ---- Hóa đơn dài (trên 8 mặt hàng) ----

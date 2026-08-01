@@ -1710,20 +1710,28 @@ window.posOrderMethods = {
     if (tax > 0) parts.push(`VAT ${tax}%`);
     if (ck > 0) parts.push(`CK ${ck}%`);
 
-    return parts.join(" - ");
+    // Ngăn bằng "•" thay vì " - ": ngắn hơn, và không lẫn với dấu gạch trong
+    // chính tên hàng. Phải khớp với generate() bên pos-receipt-template.js.
+    return parts.join(" • ");
   },
 
+  /**
+   * Nhãn hình thức thanh toán in trên bill.
+   * Viết hoa chữ đầu, KHÔNG viết hoa toàn bộ — để đồng bộ với các dòng còn lại
+   * ("Khách thanh toán", "Tiền trả lại khách"). Nhãn của cổng thanh toán thì
+   * giữ nguyên như đã cấu hình (vd "Quét Mã Vietinbank").
+   */
   getPaymentMethodText(method) {
     const m = method || this.lastOrderPayment?.method || this.paymentMethod;
     switch (m) {
       case "cash":
-        return "TIỀN MẶT";
+        return "Tiền mặt";
       case "transfer":
-        return "CHUYỂN KHOẢN";
+        return "Chuyển khoản";
       case "card":
-        return "THẺ";
+        return "Thẻ";
       default:
-        return String(m || "TIỀN MẶT").toUpperCase();
+        return String(m || "Tiền mặt");
     }
   },
 
@@ -1731,7 +1739,7 @@ window.posOrderMethods = {
     const payment = this.lastOrderPayment;
     if (payment?.isSplitPayment && Array.isArray(payment.splitPayments) && payment.splitPayments.length > 0) {
       return payment.splitPayments.map(sp => ({
-        label: sp.label ? sp.label.toUpperCase() : this.getPaymentMethodText(sp.method),
+        label: sp.label || this.getPaymentMethodText(sp.method),
         amount: sp.amount || 0,
       }));
     }
@@ -1739,7 +1747,7 @@ window.posOrderMethods = {
     const info = this.lastOrderInfo;
     if (info?.payment_receipts && Array.isArray(info.payment_receipts) && info.payment_receipts.length > 0) {
       return info.payment_receipts.map(pr => ({
-        label: pr.label ? pr.label.toUpperCase() : this.getPaymentMethodText(pr.method),
+        label: pr.label || this.getPaymentMethodText(pr.method),
         amount: pr.amount || 0,
       }));
     }
