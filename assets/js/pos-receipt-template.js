@@ -554,7 +554,7 @@ window.TGSReceiptTemplate = {
         <div class="r-row"><span>Số lượng mặt hàng</span><span>${this.formatNumber(totalQty)}</span></div>
         <div class="r-row"><span>Tổng tiền hàng</span><span>${this.formatNumber(grossSubtotal)}</span></div>
         ${discountShown > 0 ? `<div class="r-row"><span>Tổng giảm giá</span><span>-${this.formatNumber(discountShown)}</span></div>` : ""}
-        ${taxAmount > 0 ? `<div class="r-row"><span>Trong đó thuế GTGT${taxRateLabel}</span><span>${this.formatNumber(taxAmount)}</span></div>` : ""}
+       
 
         <div class="r-grand">
           <div class="r-row"><span>TỔNG THANH TOÁN</span><span>${this.formatNumber(finalTotal)}</span></div>

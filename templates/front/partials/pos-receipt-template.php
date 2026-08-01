@@ -148,10 +148,7 @@ if (!defined('ABSPATH')) {
         <span>Tổng giảm giá</span>
         <span>-<span x-text="formatNumber(getReceiptDiscountShown())"></span></span>
     </div>
-    <div class="r-row" x-show="getReceiptVatBreakdown().amount > 0">
-        <span>Trong đó thuế GTGT<span x-text="getReceiptVatBreakdown().label"></span></span>
-        <span x-text="formatNumber(getReceiptVatBreakdown().amount)"></span>
-    </div>
+  
 
     <!-- Điểm nhấn duy nhất của cả tờ bill -->
     <div class="r-grand">
