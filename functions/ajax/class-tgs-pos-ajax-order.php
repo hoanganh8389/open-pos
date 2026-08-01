@@ -2414,6 +2414,48 @@ class TGS_POS_Ajax_Order
         return '1';
     }
 
+    private static function get_list_order_item_count_expression($item_table)
+    {
+        global $wpdb;
+
+        $has_unit_quantity_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'local_ledger_item_unit_quantity'
+        )) === 'local_ledger_item_unit_quantity';
+        $has_local_item_qty_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'local_ledger_item_qty'
+        )) === 'local_ledger_item_qty';
+        $has_quantity_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'quantity'
+        )) === 'quantity';
+
+        if ($has_unit_quantity_column && $has_local_item_qty_column && $has_quantity_column) {
+            return 'COALESCE(NULLIF(li.local_ledger_item_unit_quantity, 0), li.local_ledger_item_qty, li.quantity)';
+        }
+        if ($has_unit_quantity_column && $has_local_item_qty_column) {
+            return 'COALESCE(NULLIF(li.local_ledger_item_unit_quantity, 0), li.local_ledger_item_qty)';
+        }
+        if ($has_unit_quantity_column && $has_quantity_column) {
+            return 'COALESCE(NULLIF(li.local_ledger_item_unit_quantity, 0), li.quantity)';
+        }
+        if ($has_unit_quantity_column) {
+            return 'li.local_ledger_item_unit_quantity';
+        }
+        if ($has_local_item_qty_column && $has_quantity_column) {
+            return 'COALESCE(li.local_ledger_item_qty, li.quantity)';
+        }
+        if ($has_local_item_qty_column) {
+            return 'li.local_ledger_item_qty';
+        }
+        if ($has_quantity_column) {
+            return 'li.quantity';
+        }
+
+        return '1';
+    }
+
     private static function get_dashboard_order_rows($start, $end)
     {
         global $wpdb;
@@ -3301,24 +3343,7 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Bảng local_ledger_meta không tồn tại']);
         }
 
-        $has_local_item_qty_column = $wpdb->get_var($wpdb->prepare(
-            "SHOW COLUMNS FROM $item_table_li LIKE %s",
-            'local_ledger_item_qty'
-        )) === 'local_ledger_item_qty';
-        $has_quantity_column = $wpdb->get_var($wpdb->prepare(
-            "SHOW COLUMNS FROM $item_table_li LIKE %s",
-            'quantity'
-        )) === 'quantity';
-
-        if ($has_local_item_qty_column && $has_quantity_column) {
-            $item_qty_expression = 'COALESCE(li.local_ledger_item_qty, li.quantity)';
-        } elseif ($has_local_item_qty_column) {
-            $item_qty_expression = 'li.local_ledger_item_qty';
-        } elseif ($has_quantity_column) {
-            $item_qty_expression = 'li.quantity';
-        } else {
-            $item_qty_expression = '1';
-        }
+        $item_qty_expression = self::get_list_order_item_count_expression($item_table_li);
 
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
@@ -3428,7 +3453,7 @@ class TGS_POS_Ajax_Order
         $users_table = $wpdb->users;
         $item_table_li = $wpdb->prefix . 'local_ledger_item';
 
-        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table_li);
+        $item_qty_expression = self::get_list_order_item_count_expression($item_table_li);
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
         $id_placeholders = implode(', ', array_fill(0, count($order_ids), '%d'));
@@ -3788,7 +3813,7 @@ class TGS_POS_Ajax_Order
             'code' => $row['local_ledger_code'],
             'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
             'total' => floatval($row['local_ledger_total_amount']),
-            'item_count' => intval($row['item_count']),
+            'item_count' => floatval($row['item_count']),
             'created_at' => $row['created_at'],
             'updated_at' => $row['updated_at'],
             'printed' => $printed ? 1 : 0,
