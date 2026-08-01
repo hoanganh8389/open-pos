@@ -22,6 +22,18 @@ window.TGSReceiptTemplate = {
    */
   showLoyaltySections: false,
 
+  /**
+   * Số tổng đài và địa chỉ web dùng chung cả hệ thống.
+   *
+   * - Đầu bill in liên hệ RIÊNG của từng shop (lấy từ Cài đặt POS). Shop nào
+   *   chưa cấu hình thì lùi về hai giá trị này.
+   * - Chân bill luôn in hai giá trị này, vì đó là đầu mối chung.
+   *
+   * Đổi số tổng đài thì sửa đúng ở đây, cả hai đường in đổi theo.
+   */
+  defaultHotline: "1900 636605",
+  defaultWebsite: "thegioisua.com",
+
   hasDisplayValue: function (value) {
     const normalized = String(value ?? "")
       .replace(/\u00A0/g, " ")
@@ -360,8 +372,8 @@ window.TGSReceiptTemplate = {
     const giftProductsHtml =
       normalizedGiftProducts.length > 0
         ? `
-          <div class="r-box">
-            <div class="r-box-title">Quà tặng kèm:</div>
+          <div class="r-block">
+            <div class="r-block-title">Quà tặng kèm</div>
             ${normalizedGiftProducts
               .map((gift) => {
                 const lotDetailsHtml = this.generateLotDetailsHtml(
@@ -389,8 +401,8 @@ window.TGSReceiptTemplate = {
     const redeemedRewardsHtml =
       this.showLoyaltySections && redeemedRewards.length > 0
         ? `
-          <div class="r-box">
-            <div class="r-box-title">Quà/Voucher đã đổi điểm:</div>
+          <div class="r-block">
+            <div class="r-block-title">Quà/Voucher đã đổi điểm</div>
             ${redeemedRewards
               .map(
                 (reward) => `
@@ -410,8 +422,8 @@ window.TGSReceiptTemplate = {
       Array.isArray(issued_vouchers) &&
       issued_vouchers.length > 0
         ? `
-          <div class="r-box">
-            <div class="r-box-title">Voucher đã phát:</div>
+          <div class="r-block">
+            <div class="r-block-title">Voucher đã phát</div>
             ${issued_vouchers
               .map(
                 (voucher) => `
@@ -469,31 +481,46 @@ window.TGSReceiptTemplate = {
     const grossSubtotal = grossAmount > 0 ? grossAmount : subtotalAmount;
     const discountShown = Math.max(0, grossSubtotal - finalTotal);
 
+    const metaRows = [
+      { label: "Số hóa đơn", value: code },
+      { label: "Ngày giờ", value: receiptDate },
+      { label: "NV bán hàng", value: cashier_name },
+      {
+        label: "Khách hàng",
+        value:
+          customer_name && customer_name !== "Khách lẻ"
+            ? customer_name
+            : customer_phone
+              ? "Khách lẻ"
+              : "",
+      },
+      { label: "Số điện thoại", value: maskedCustomerPhone },
+    ]
+      .filter((row) => this.hasDisplayValue(row.value))
+      .map(
+        (row) =>
+          `<div class="r-meta"><span class="r-meta-label">${row.label}</span><span class="r-meta-value">${row.value}</span></div>`,
+      )
+      .join("");
+
     return `
       <div id="receipt-content">
         ${normalizedStoreLogo ? `<div class="receipt-logo"><img src="${normalizedStoreLogo}" alt="Logo" onerror="this.style.display='none'" /></div>` : ""}
         ${storeName ? `<div class="r-store">${storeName}</div>` : ""}
-        ${this.hasDisplayValue(storePhone) || this.hasDisplayValue(storeWebsite) ? `<div class="r-center r-small">${this.hasDisplayValue(storePhone) ? storePhone : ""}${this.hasDisplayValue(storePhone) && this.hasDisplayValue(storeWebsite) ? " - " : ""}${this.hasDisplayValue(storeWebsite) ? storeWebsite : ""}</div>` : ""}
-        ${this.hasDisplayValue(storeAddress) ? `<div class="r-center r-small">${storeAddress}</div>` : ""}
-        ${this.hasDisplayValue(storeHours) ? `<div class="r-center r-small">Giờ mở cửa: ${storeHours}</div>` : ""}
+        <div class="r-store-line">${this.hasDisplayValue(storePhone) ? storePhone : this.defaultHotline}  |  ${this.hasDisplayValue(storeWebsite) ? storeWebsite : this.defaultWebsite}</div>
+        ${this.hasDisplayValue(storeAddress) ? `<div class="r-store-line">${storeAddress}</div>` : ""}
+        ${this.hasDisplayValue(storeHours) ? `<div class="r-store-line">Giờ mở cửa: ${storeHours}</div>` : ""}
 
         <div class="r-title">PHIẾU BÁN HÀNG / INVOICE</div>
-        <div class="r-center r-small r-mb">Số: ${code}${receiptDate ? ` - Ngày: ${receiptDate}` : ""}</div>
 
-        <div class="r-meta">
-          ${cashier_name ? `<div class="r-row"><span>NVBH: ${cashier_name}</span></div>` : ""}
-          ${(customer_name && customer_name !== "Khách lẻ") || customer_phone ? `
-            <div class="r-row">
-              <span>KH: ${customer_name && customer_name !== "Khách lẻ" ? customer_name : "Khách lẻ"}</span>
-              ${customer_phone ? `<span>SĐT: ${maskedCustomerPhone}</span>` : ""}
-            </div>
-          ` : ""}
-        </div>
+        ${metaRows}
 
-        <table class="r-table">
+        <div class="r-div"></div>
+
+        <table class="r-items">
           <thead>
             <tr>
-              <th class="r-col-name">Tên/ Mã hàng</th>
+              <th class="r-col-name">Tên hàng</th>
               <th class="r-col-qty">SL</th>
               <th class="r-col-price">Đơn giá</th>
               <th class="r-col-ck">CK</th>
@@ -505,46 +532,56 @@ window.TGSReceiptTemplate = {
 
         ${giftProductsHtml}
 
-        <div class="r-box">
-          <div class="r-row"><span>Số lượng mặt hàng:</span><span>${this.formatNumber(totalQty)}</span></div>
-          <div class="r-row"><span>Tổng tiền hàng:</span><span>${this.formatNumber(grossSubtotal)}</span></div>
-          ${discountShown > 0 ? `<div class="r-row"><span>Tổng giảm giá:</span><span>-${this.formatNumber(discountShown)}</span></div>` : ""}
-          ${taxAmount > 0 ? `<div class="r-row"><span>Trong đó thuế GTGT${taxRateLabel}:</span><span>${this.formatNumber(taxAmount)}</span></div>` : ""}
+        <div class="r-div"></div>
 
-          <div class="r-sep"></div>
+        <div class="r-row"><span>Số lượng mặt hàng</span><span>${this.formatNumber(totalQty)}</span></div>
+        <div class="r-row"><span>Tổng tiền hàng</span><span>${this.formatNumber(grossSubtotal)}</span></div>
+        ${discountShown > 0 ? `<div class="r-row"><span>Tổng giảm giá</span><span>-${this.formatNumber(discountShown)}</span></div>` : ""}
+        ${taxAmount > 0 ? `<div class="r-row"><span>Trong đó thuế GTGT${taxRateLabel}</span><span>${this.formatNumber(taxAmount)}</span></div>` : ""}
 
-          <div class="r-row r-grand"><span>TỔNG THANH TOÁN:</span><span>${this.formatNumber(finalTotal)}</span></div>
-
-          ${paymentLines
-            .map(
-              (line) => `
-                <div class="r-row"><span>${this.getPaymentMethodText(line.method, line.label)}:</span><span>${this.formatNumber(line.amount || 0)}</span></div>
-              `,
-            )
-            .join("")}
-
-          ${isCashPayment ? `
-            <div class="r-row"><span>Khách thanh toán:</span><span>${this.formatNumber(customerPaidAmount)}</span></div>
-            <div class="r-row"><span>Tiền trả lại khách:</span><span>${this.formatNumber(changeToCustomer)}</span></div>
-          ` : ""}
-          ${remainingUnpaid > 0 ? `<div class="r-row"><span>Chưa thanh toán:</span><span>${this.formatNumber(remainingUnpaid)}</span></div>` : ""}
-
-          ${Number(points_used || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm đã dùng:</span><span>-${this.formatNumber(points_used)} điểm</span></div></div>` : ""}
-          ${this.showLoyaltySections && Number(loyalty_points_earned || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm tích lũy:</span><span>+${this.formatNumber(loyalty_points_earned)} điểm</span></div></div>` : ""}
-          ${this.showLoyaltySections && Number(loyalty_points_after || 0) > 0 ? `<div class="r-note"><div class="r-row"><span>Điểm còn lại sau đơn:</span><span>${this.formatNumber(loyalty_points_after)} điểm</span></div></div>` : ""}
+        <div class="r-grand">
+          <div class="r-row"><span>TỔNG THANH TOÁN</span><span>${this.formatNumber(finalTotal)}</span></div>
         </div>
+
+        ${paymentLines
+          .map(
+            (line) =>
+              `<div class="r-row"><span>${this.getPaymentMethodText(line.method, line.label)}</span><span>${this.formatNumber(line.amount || 0)}</span></div>`,
+          )
+          .join("")}
+        ${isCashPayment ? `
+          <div class="r-row"><span>Khách thanh toán</span><span>${this.formatNumber(customerPaidAmount)}</span></div>
+          <div class="r-row"><span>Tiền trả lại khách</span><span>${this.formatNumber(changeToCustomer)}</span></div>
+        ` : ""}
+        ${remainingUnpaid > 0 ? `<div class="r-row"><span>Chưa thanh toán</span><span>${this.formatNumber(remainingUnpaid)}</span></div>` : ""}
+        ${Number(points_used || 0) > 0 ? `<div class="r-row"><span>Điểm đã dùng</span><span>-${this.formatNumber(points_used)} điểm</span></div>` : ""}
+        ${this.showLoyaltySections && Number(loyalty_points_earned || 0) > 0 ? `<div class="r-row"><span>Điểm tích lũy</span><span>+${this.formatNumber(loyalty_points_earned)} điểm</span></div>` : ""}
+        ${this.showLoyaltySections && Number(loyalty_points_after || 0) > 0 ? `<div class="r-row"><span>Điểm còn lại sau đơn</span><span>${this.formatNumber(loyalty_points_after)} điểm</span></div>` : ""}
 
         ${redeemedRewardsHtml}
         ${issuedVouchersHtml}
 
-        <div class="r-center r-small r-mt">GIÁ TRÊN ĐÃ BAO GỒM THUẾ GTGT</div>
-        <div class="r-center r-small r-tight">
-          VUI LÒNG GIỮ LẠI PHIẾU ĐỂ CÓ THỂ ĐỔI, TRẢ HÀNG TRONG THỜI HẠN QUY ĐỊNH ĐƯỢC NIÊM YẾT TẠI QUẦY DỊCH VỤ KHÁCH HÀNG
+        <div class="r-div"></div>
+
+        <!-- Chân bill: câu chữ do shop cung cấp, cố định nguyên văn.
+             Số hotline và địa chỉ web ở đây gõ cứng theo đúng cách shop muốn
+             hiển thị, không lấy từ cấu hình. -->
+        <div class="r-foot">
+          <div class="r-foot-group">
+            <div>Giá trên đã bao gồm thuế GTGT</div>
+            <div>Phiếu bán hàng có giá trị xuất hóa đơn trong ngày.</div>
+          </div>
+
+          <div class="r-foot-group">
+            <div>Quý khách vui lòng không đổi / trả.</div>
+            <div class="r-thanks">Cảm ơn Quý khách và Hẹn gặp lại!</div>
+          </div>
+
+          <div class="r-foot-group">
+            <div>Hotline: ${this.defaultHotline}</div>
+            <div>Đặt hàng trực tuyến: ${this.defaultWebsite}</div>
+          </div>
         </div>
-
-        <div class="r-dash"></div>
-
-        <div class="r-center r-thanks">Cảm ơn Quý Khách!</div>
       </div>
     `;
   },
@@ -555,35 +592,49 @@ window.TGSReceiptTemplate = {
    * không bao giờ khác bản in. Mọi rule đều bọc trong #receipt-content nên
    * không đụng gì tới giao diện POS xung quanh.
    */
+  /**
+   * "Da" của bill: typography, lưới cột, khoảng cách.
+   * Dùng chung cho CẢ xem trên màn hình lẫn in ra giấy, để bản xem trước không
+   * bao giờ khác bản in. Mọi rule bọc trong #receipt-content nên không đụng
+   * tới giao diện POS xung quanh.
+   */
   getSkinStyles: function () {
     return `
             /* =================================================================
-               MẪU BILL 80mm
+               BILL 80mm — TỐI GIẢN
 
-               ĐỔI NHANH SAU KHI IN THỬ (chỉ sửa 3 dòng --receipt-* bên dưới):
+               Nguyên tắc: ít đường kẻ, nhiều khoảng trắng, số tiền căn phải
+               tuyệt đối, và CHỈ MỘT điểm nhấn duy nhất là dòng tổng thanh toán.
+
+               ĐỔI NHANH SAU KHI IN THỬ (3 dòng --receipt-* ngay dưới):
                  - In ra NHẠT quá   -> --receipt-weight: 700
-                 - In ra NHÒE, dính -> --receipt-weight: 400 và giảm size
-                 - Muốn font vuông  -> --receipt-font: Arial, sans-serif
+                 - In ra NHÒE, dính -> giảm --receipt-size
+                 - Muốn font khác   -> --receipt-font
 
-               Máy in nhiệt chỉ đốt đen hoặc để trắng, không có mức xám: mọi
-               màu xám sẽ bị dither thành lưới chấm thưa và nhìn ra chữ mờ.
-               Vì vậy cả bill dùng #000, không dùng chữ xám để phân cấp.
+               Lưu ý về máy in nhiệt: đầu in tạo chữ bằng cách ĐỐT giấy, chỉ có
+               đen hoặc trắng, không có mức xám. Nên bill không dùng màu xám để
+               phân cấp (sẽ ra lưới chấm mờ) mà phân cấp bằng cỡ chữ và khoảng
+               cách. Cũng vì vậy KHÔNG dùng thanh nền đen chữ trắng cho dòng
+               tổng tiền: vùng cháy loang ra nuốt mất nét chữ, con số quan
+               trọng nhất lại thành khó đọc nhất, lại tốn nhiệt và mòn đầu in.
+               Điểm nhấn được tạo bằng hai đường kẻ đậm + cỡ chữ lớn.
                ================================================================= */
             #receipt-content {
-                --receipt-font: "Times New Roman", Times, "Liberation Serif", serif;
+                --receipt-font: "Inter", "Roboto", "Segoe UI", Arial, Helvetica, sans-serif;
                 --receipt-weight: 400;
-                --receipt-size: 13px;
+                --receipt-size: 12.5px;
+                --receipt-line: 1px dashed #000;
 
                 font-family: var(--receipt-font);
                 font-size: var(--receipt-size);
                 font-weight: var(--receipt-weight);
-                line-height: 1.25;
+                line-height: 1.35;
                 color: #000;
                 background: #fff;
                 word-break: break-word;
                 padding: 14px;
-                /* Xem trên màn hình bó đúng bề ngang tờ giấy 80mm, để bản
-                   xem trước phản ánh đúng cái sẽ ra máy in. Khi in thì
+                /* Xem trên màn hình bó đúng bề ngang tờ giấy 80mm để bản xem
+                   trước phản ánh đúng cái sẽ ra máy in. Khi in thì
                    getPrintStyles() ghi đè thành 72mm (vùng in thực). */
                 max-width: 302px;
                 margin: 0 auto;
@@ -593,129 +644,223 @@ window.TGSReceiptTemplate = {
                 box-sizing: border-box;
             }
 
+            /* ---------- Nguyên tố dùng lại ---------- */
+
             #receipt-content .r-center { text-align: center; }
             #receipt-content .r-bold { font-weight: 700; }
-            #receipt-content .r-small { font-size: 12px; }
-            #receipt-content .r-tight { line-height: 1.15; }
-            #receipt-content .r-mb { margin-bottom: 4px; }
-            #receipt-content .r-mt { margin-top: 4px; }
+
+            /* Đường phân cách: mảnh, đứt nét. Không dùng border dày. */
+            #receipt-content .r-div {
+                border-top: var(--receipt-line);
+                margin: 3mm 0;
+            }
+
+            /* Dòng nhãn - giá trị: nhãn trái, số căn phải tuyệt đối. */
+            #receipt-content .r-row {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                gap: 8px;
+            }
+
+            #receipt-content .r-row + .r-row {
+                margin-top: 1mm;
+            }
+
+            /* Khối thông tin đơn: nhãn cột trái, dấu hai chấm thẳng hàng, giá
+               trị căn TRÁI. Mấy giá trị này là chữ (mã đơn, ngày giờ, tên
+               người) dài ngắn khác nhau — căn phải thì đầu dòng so le, nhìn
+               rối. Chỉ TIỀN mới căn phải. */
+            #receipt-content .r-meta {
+                display: flex;
+                gap: 6px;
+            }
+
+            #receipt-content .r-meta + .r-meta {
+                margin-top: 1mm;
+            }
+
+            /* flex + space-between đẩy dấu hai chấm ra mép phải của cột nhãn,
+               nhờ vậy chúng thẳng một hàng dọc. Để ::after chạy sát sau chữ
+               thì mỗi dòng một vị trí, nhìn so le. */
+            #receipt-content .r-meta-label {
+                width: 34%;
+                flex: none;
+                display: flex;
+                justify-content: space-between;
+            }
+
+            #receipt-content .r-meta-label::after {
+                content: ":";
+                padding-left: 4px;
+            }
+
+            #receipt-content .r-meta-value {
+                flex: 1;
+                font-weight: 700;
+            }
+
+            #receipt-content .r-row > span:last-child {
+                text-align: right;
+                white-space: nowrap;
+                font-weight: 700;
+            }
+
+            /* ---------- Đầu bill ---------- */
 
             #receipt-content .r-store {
                 text-align: center;
-                font-size: 17px;
+                font-size: 19px;
                 font-weight: 700;
-                text-transform: uppercase;
-                line-height: 1.15;
+                letter-spacing: 0.01em;
+                line-height: 1.2;
+                margin-bottom: 1.5mm;
+            }
+
+            #receipt-content .r-store-line {
+                text-align: center;
+                font-size: 11px;
+                line-height: 1.35;
             }
 
             #receipt-content .r-title {
                 text-align: center;
                 font-size: 15px;
                 font-weight: 700;
-                text-transform: uppercase;
-                margin: 5px 0 1px;
+                letter-spacing: 0.04em;
+                margin: 3.5mm 0 3mm;
             }
 
-            #receipt-content .r-meta {
-                margin: 4px 0;
-                font-size: 12px;
-            }
+            /* ---------- Bảng hàng: không viền, chỉ một kẻ dưới tiêu đề ---------- */
 
-            #receipt-content .r-row {
-                display: flex;
-                justify-content: space-between;
-                gap: 6px;
-            }
-
-            /* Bảng hàng có khung như phiếu bán hàng giấy: mắt dò theo cột
-               nhanh hơn hẳn so với các dòng trôi tự do. */
-            #receipt-content .r-table {
+            #receipt-content .r-items {
                 width: 100%;
                 border-collapse: collapse;
                 table-layout: fixed;
-                margin-bottom: 5px;
             }
 
-            #receipt-content .r-table th,
-            #receipt-content .r-table td {
-                border: 1px solid #000;
-                padding: 2px 3px;
-                vertical-align: top;
-                font-size: 12px;
-            }
-
-            #receipt-content .r-table th {
-                text-align: center;
+            /* 10px + letter-spacing nhỏ để CẢ HÀNG TIÊU ĐỀ nằm gọn một dòng.
+               "THÀNH TIỀN" mà phải xuống dòng là hàng tiêu đề trông so le ngay. */
+            #receipt-content .r-items th {
+                font-size: 10px;
                 font-weight: 700;
+                letter-spacing: 0.02em;
+                text-transform: uppercase;
+                white-space: nowrap;
+                padding-bottom: 1.5mm;
+                border-bottom: 1px solid #000;
+                vertical-align: bottom;
             }
 
-            /* Tổng đúng 100%. Cột tiền đủ rộng cho giá 7 chữ số (1.200.000),
-               phần còn lại dồn cho tên hàng vì tên sữa thường rất dài.
-               nowrap: số tiền TUYỆT ĐỐI không được xuống dòng — "20.000" mà
-               gãy thành "20.00" / "0" thì khách đọc ra số khác hẳn. */
-            #receipt-content .r-col-name { width: 32%; }
-            #receipt-content .r-col-qty { width: 8%; text-align: center; }
-            #receipt-content .r-col-price { width: 21%; text-align: right; }
-            #receipt-content .r-col-ck { width: 16%; text-align: right; }
-            #receipt-content .r-col-total { width: 23%; text-align: right; }
+            #receipt-content .r-items td {
+                padding-top: 2.5mm;
+                vertical-align: top;
+            }
 
-            #receipt-content .r-col-qty,
-            #receipt-content .r-col-price,
-            #receipt-content .r-col-ck,
-            #receipt-content .r-col-total {
+            #receipt-content .r-items tbody tr:first-child td {
+                padding-top: 2mm;
+            }
+
+            /* Tên hàng ưu tiên chiều rộng; các cột số căn phải và không xuống
+               dòng — "20.000" mà gãy thành "20.00 / 0" là khách đọc ra số khác. */
+            /* BA CỘT TIỀN RỘNG BẰNG NHAU. Các số tiền dài gần bằng nhau, cột
+               lệch nhau là khoảng cách giữa chúng so le, nhìn rối. Bằng nhau
+               thì thành một lưới đều. */
+            #receipt-content .r-col-name { width: 35%; text-align: left; }
+            #receipt-content .r-col-qty { width: 6%; text-align: center; }
+            #receipt-content .r-col-price { width: 20%; text-align: right; }
+            #receipt-content .r-col-ck { width: 15%; text-align: right; }
+            #receipt-content .r-col-total { width: 24%; text-align: right; }
+
+            #receipt-content .r-items th,
+            #receipt-content .r-items td {
+                padding-left: 3px;
+            }
+
+            /* nowrap CHỈ cho ô dữ liệu — số tiền gãy dòng là đọc ra số khác.
+               Ô tiêu đề phải được xuống dòng, nếu không "THÀNH TIỀN" tràn ra
+               lấn sang cột CK, đúng cái làm hàng tiêu đề nhìn dính và lệch. */
+            #receipt-content .r-items td.r-col-qty,
+            #receipt-content .r-items td.r-col-price,
+            #receipt-content .r-items td.r-col-ck,
+            #receipt-content .r-items td.r-col-total {
                 white-space: nowrap;
                 font-size: 11.5px;
             }
 
-            #receipt-content .r-name {
-                font-weight: 700;
-            }
-
+            /* Tên hàng để cùng kiểu với mã hàng: không đậm, không to hơn.
+               Cả khối hàng thành một mảng chữ đều, điểm nhấn duy nhất của bill
+               vẫn là dòng tổng thanh toán. */
+            #receipt-content .r-name,
             #receipt-content .r-sub,
             #receipt-content .r-lot {
-                font-size: 11px;
+                font-size: 10.5px;
+                font-weight: 400;
+                line-height: 1.3;
             }
 
-            #receipt-content .r-box {
-                border: 1px solid #000;
-                padding: 3px 5px;
-                margin-bottom: 5px;
-            }
-
-            #receipt-content .r-box-title {
-                font-weight: 700;
-                margin-bottom: 2px;
-            }
-
-            #receipt-content .r-sep {
-                border-top: 1px solid #000;
-                margin: 3px 0;
-            }
+            /* ---------- Tổng thanh toán: điểm nhấn duy nhất ---------- */
 
             #receipt-content .r-grand {
-                font-size: 15px;
+                border-top: 2px solid #000;
+                border-bottom: 2px solid #000;
+                padding: 2.5mm 0;
+                margin: 3mm 0;
+            }
+
+            #receipt-content .r-grand .r-row > span:first-child {
+                font-size: 14px;
+                font-weight: 700;
+                letter-spacing: 0.03em;
+            }
+
+            #receipt-content .r-grand .r-row > span:last-child {
+                font-size: 19px;
                 font-weight: 700;
             }
 
-            #receipt-content .r-note {
-                border: 1px solid #000;
-                padding: 2px 4px;
-                margin-top: 3px;
+            /* ---------- Chân bill ---------- */
+
+            #receipt-content .r-foot {
+                text-align: center;
+                font-size: 10.5px;
+                line-height: 1.4;
             }
 
-            #receipt-content .r-dash {
-                border-top: 1px dashed #000;
-                margin: 5px 0;
+            /* Chân bill chia thành từng cụm, cách nhau một khoảng trắng —
+               dễ đọc hơn là 6 dòng chữ nhỏ dính liền nhau. */
+            #receipt-content .r-foot-group + .r-foot-group {
+                margin-top: 2.5mm;
+            }
+
+            #receipt-content .r-foot-code {
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 0.08em;
+                margin-top: 2.5mm;
             }
 
             #receipt-content .r-thanks {
-                font-size: 14px;
+                font-size: 12.5px;
                 font-weight: 700;
             }
 
+            /* ---------- Khối phụ (quà tặng, voucher) ---------- */
+
+            #receipt-content .r-block {
+                margin-top: 3mm;
+            }
+
+            #receipt-content .r-block-title {
+                font-weight: 700;
+                margin-bottom: 1mm;
+            }
+
+            /* ---------- Logo ---------- */
+
             #receipt-content .receipt-logo {
                 text-align: center;
-                margin-bottom: 4px;
+                margin-bottom: 2.5mm;
             }
 
             #receipt-content .receipt-logo img {
