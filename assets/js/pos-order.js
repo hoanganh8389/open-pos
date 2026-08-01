@@ -1523,24 +1523,18 @@ window.posOrderMethods = {
     return this.change;
   },
 
+  /**
+   * Số món khách cầm về.
+   *
+   * KHÔNG cộng thêm getReceiptGiftProducts(): quà tặng đã nằm sẵn trong giỏ
+   * hàng dưới dạng dòng giá 0 nên đã được đếm ở đây rồi. Cộng thêm lần nữa là
+   * đếm đôi — bill từng in "Số lượng mặt hàng: 5" cho đơn chỉ có 1 hộp sữa và
+   * 2 hũ yến tặng (đúng ra là 3).
+   */
   getReceiptTotalItemCount() {
-    const list = this.getDisplayReceiptItems();
-    const soldQty = list.reduce((total, item) => {
+    return this.getDisplayReceiptItems().reduce((total, item) => {
       return total + this.getReceiptDisplayQty(item);
     }, 0);
-
-    // Cộng cả quà tặng kèm: đây là số món khách thực sự cầm về, nhân viên
-    // đối chiếu với túi hàng. Bill in lại ở trang Đơn hàng cũng đếm như vậy.
-    const gifts =
-      typeof this.getReceiptGiftProducts === "function"
-        ? this.getReceiptGiftProducts()
-        : [];
-    const giftQty = (Array.isArray(gifts) ? gifts : []).reduce(
-      (total, gift) => total + Number(gift?.quantity || gift?.qty || 0),
-      0,
-    );
-
-    return soldQty + giftQty;
   },
 
   getReceiptTax() {

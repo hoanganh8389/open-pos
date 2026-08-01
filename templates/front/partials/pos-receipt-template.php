@@ -124,35 +124,12 @@ if (!defined('ABSPATH')) {
         </tbody>
     </table>
 
-    <template x-if="getReceiptGiftProducts() && getReceiptGiftProducts().length > 0">
-        <div class="r-block">
-            <div class="r-block-title">Quà tặng kèm</div>
-            <template x-for="gift in getReceiptGiftProducts()" :key="gift.productId + '_' + gift.promoId">
-                <div>
-                    <div class="r-row">
-                        <span x-text="gift.productName + ' ×' + gift.quantity"></span>
-                        <span>Tặng</span>
-                    </div>
-
-                    <template x-if="gift.isTracking && gift.lotDetails && gift.lotDetails.length > 0">
-                        <div>
-                            <template
-                                x-for="(lot, idx) in gift.lotDetails"
-                                :key="(lot.barcode || lot.lot_code || idx) + '_gift_' + idx">
-                                <div class="r-lot">
-                                    <span x-text="lot.barcode || lot.lot_code"></span>
-                                    <span x-show="lot.lot_code && lot.barcode && lot.lot_code !== lot.barcode"> - Lô:
-                                        <span x-text="lot.lot_code"></span></span>
-                                    <span x-show="hasDisplayValue(lot.exp_date)"> - HSD: <span
-                                            x-text="lot.exp_date"></span></span>
-                                </div>
-                            </template>
-                        </div>
-                    </template>
-                </div>
-            </template>
-        </div>
-    </template>
+    <!-- KHÔNG có khối "Quà tặng kèm" riêng ở đây.
+         Quà tặng đã nằm sẵn trong giỏ hàng dưới dạng dòng giá 0 nên đã được in
+         ở bảng phía trên. Thêm khối riêng là cùng một món hiện hai lần và bị
+         đếm hai lần vào "Số lượng mặt hàng". Bill in lại (generate() bên
+         assets/js/pos-receipt-template.js) cũng in quà thành dòng trong bảng
+         cho khớp. -->
 
     <div class="r-div"></div>
 

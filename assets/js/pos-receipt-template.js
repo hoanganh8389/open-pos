@@ -303,11 +303,6 @@ window.TGSReceiptTemplate = {
     // Danh sách hàng, cột: Tên hàng | SL | Đơn giá | CK | Thành tiền.
     const groupedItems = this.groupItemsByProduct(items);
 
-    // Bill trên 8 mặt hàng thì bật kiểu "dài": có vạch ngăn mảnh giữa các dòng
-    // và khoảng cách dọc siết lại. Từ 8 trở xuống giữ nguyên như hiện tại.
-    const itemsTableClass =
-      groupedItems.length > 8 ? "r-items r-items--long" : "r-items";
-
     const itemsHtml = groupedItems
       .map((item) => {
         const qty = Number(this.getReceiptItemQty(item) || 0);
@@ -379,36 +374,45 @@ window.TGSReceiptTemplate = {
           (gift) => !!gift && Number(gift?.quantity || gift?.qty || 0) > 0,
         )
       : [];
-    totalQty += normalizedGiftProducts.reduce(
-      (sum, gift) => sum + Number(gift?.quantity || 0),
-      0,
-    );
 
-    const giftProductsHtml =
-      normalizedGiftProducts.length > 0
-        ? `
-          <div class="r-block">
-            <div class="r-block-title">Quà tặng kèm</div>
-            ${normalizedGiftProducts
-              .map((gift) => {
-                const lotDetailsHtml = this.generateLotDetailsHtml(
-                  gift.lotDetails || gift.lot_details,
-                  [],
-                );
-                return `
-                  <div>
-                    <div class="r-row">
-                      <span>${gift.productName || gift.product_name || ""} ×${gift.quantity || 1}</span>
-                      <span>Tặng</span>
-                    </div>
-                    ${lotDetailsHtml}
-                  </div>
-                `;
-              })
-              .join("")}
-          </div>
-        `
-        : "";
+    // Quà tặng in THÀNH DÒNG trong bảng hàng, giá 0, không tách khối riêng.
+    //
+    // Trước đây có một khối "Quà tặng kèm" riêng bên dưới. Nhưng bill in lúc
+    // bán lấy hàng từ giỏ — mà quà đã nằm sẵn trong giỏ dưới dạng dòng giá 0 —
+    // nên cùng một món quà hiện HAI lần và bị đếm hai lần vào "Số lượng mặt
+    // hàng". Gộp về một dòng thì cả hai đường in ra giống nhau và hết đếm trùng.
+    const giftRowsHtml = normalizedGiftProducts
+      .map((gift) => {
+        const giftQty = Number(gift?.quantity || gift?.qty || 0);
+        totalQty += giftQty;
+
+        const lotDetailsHtml = this.generateLotDetailsHtml(
+          gift.lotDetails || gift.lot_details,
+          [],
+        );
+
+        return `
+          <tr>
+            <td class="r-col-name">
+              <div class="r-name">${gift.productName || gift.product_name || ""}</div>
+              <div class="r-sub">Quà tặng</div>
+              ${lotDetailsHtml}
+            </td>
+            <td class="r-col-qty">${this.formatNumber(giftQty)}</td>
+            <td class="r-col-price">0</td>
+            <td class="r-col-ck">0</td>
+            <td class="r-col-total">0</td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    // Bill trên 8 dòng hàng (tính cả quà tặng) thì bật kiểu "dài": có vạch ngăn
+    // mảnh giữa các dòng và khoảng cách dọc siết lại. Từ 8 trở xuống giữ nguyên.
+    const itemsTableClass =
+      groupedItems.length + normalizedGiftProducts.length > 8
+        ? "r-items r-items--long"
+        : "r-items";
 
     const redeemedRewards = Array.isArray(selected_rewards)
       ? selected_rewards.filter((reward) => !!reward)
@@ -542,10 +546,8 @@ window.TGSReceiptTemplate = {
               <th class="r-col-total">Thành tiền</th>
             </tr>
           </thead>
-          <tbody>${itemsHtml}</tbody>
+          <tbody>${itemsHtml}${giftRowsHtml}</tbody>
         </table>
-
-        ${giftProductsHtml}
 
         <div class="r-div"></div>
 
