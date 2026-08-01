@@ -102,6 +102,9 @@ window.posPaymentMethods = {
 
       if (data.success) {
         this.wooGateways = data.data || [];
+        if (typeof this.applyCompactPaymentMethodDefaults === "function") {
+          this.applyCompactPaymentMethodDefaults();
+        }
       }
     } catch (error) {
       console.error("Error loading payment gateways:", error);
@@ -113,6 +116,61 @@ window.posPaymentMethods = {
   selectWooGateway(gateway) {
     this.paymentMethod = gateway.id;
     this.selectedGateway = gateway;
+  },
+
+  isQrPaymentMethod(method = "") {
+    return (
+      typeof method === "string" &&
+      method.startsWith("ttck_up_")
+    );
+  },
+
+  handleCompactPaymentMethodChange() {
+    this.updateCurrentInvoiceMeta("paymentMethod", this.paymentMethod);
+
+    if (this.showQRModal) {
+      this.closeQRModal();
+    }
+
+    this.selectedGateway = this.isQrPaymentMethod(this.paymentMethod)
+      ? (this.wooGateways || []).find((item) => item.id === this.paymentMethod) || null
+      : null;
+  },
+
+  openCompactGatewayQrPreview(method = "") {
+    const gateway =
+      (this.wooGateways || []).find((item) => item.id === method) || null;
+
+    if (!gateway) {
+      this.showToast("warning", "Không tìm thấy cấu hình quét mã.");
+      return;
+    }
+
+    const amount = Number(this.getTotalWithTax() || 0);
+    if (!(amount > 0)) {
+      this.showToast("warning", "Cần có tiền hàng trước khi tạo mã QR.");
+      return;
+    }
+
+    const invoiceCode =
+      (typeof this.getCurrentInvoiceCodeDisplay === "function"
+        ? this.getCurrentInvoiceCodeDisplay()
+        : "") || this.receiptNo || "POS";
+    const memo = String(invoiceCode).trim() || "POS";
+
+    this.qrModalMode = "payment";
+    this.selectedGateway = gateway;
+    this.qrGatewayInfo = {
+      amount,
+      account_number: this.bankInfo?.accountNo || "",
+      account_name: this.bankInfo?.accountName || "",
+      content: memo,
+    };
+    this.qrOrderId = null;
+    this.qrSaleLedgerId = this.lastOrderInfo?.order_id || 0;
+    this.qrCheckAttempts = 0;
+    this.generateQRCode({ amount, memo });
+    this.showQRModal = true;
   },
 
   generateQRCode(options = {}) {
@@ -150,6 +208,109 @@ window.posPaymentMethods = {
     this.qrCheckAttempts = 0;
     this.generateQRCode({ amount, memo });
     this.showQRModal = true;
+  },
+
+  async printCurrentQrCode() {
+    if (!this.qrImageUrl) {
+      this.showToast("warning", "Chưa có mã QR để in.");
+      return false;
+    }
+
+    const amount =
+      Number(
+        this.qrModalMode === "split_preview"
+          ? this.qrPreviewAmount
+          : this.qrGatewayInfo?.amount || this.getTotalWithTax() || 0,
+      ) || 0;
+    const title =
+      this.qrModalMode === "split_preview"
+        ? this.qrPreviewTitle || "Mã QR chuyển khoản"
+        : this.selectedGateway?.title || "Mã QR thanh toán";
+    const memo =
+      this.qrModalMode === "split_preview"
+        ? this.qrPreviewMemo
+        : this.qrGatewayInfo?.content ||
+          (typeof this.getCurrentInvoiceCodeDisplay === "function"
+            ? this.getCurrentInvoiceCodeDisplay()
+            : this.receiptNo || "");
+
+    const content = `
+      <section style="width:100%;max-width:360px;margin:0 auto;padding:20px 0 12px;color:#111827;box-sizing:border-box;text-align:center;">
+        <h1 style="margin:0 0 14px;font-size:28px;line-height:1.15;font-weight:700;">${title}</h1>
+        <p style="margin:0 0 8px;font-size:14px;">Số tiền: <strong>${this.formatPrice(amount)}</strong></p>
+        <p style="margin:0 0 12px;font-size:12px;">Nội dung: <strong>${String(memo || "").replace(/[<>&"]/g, (char) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[char]))}</strong></p>
+        <img src="${this.qrImageUrl}" alt="QR Code" style="width:320px !important;height:320px !important;max-width:320px !important;max-height:320px !important;object-fit:contain;display:block;margin:0 auto 18px;" />
+        <p style="margin:0;font-size:12px;color:#4b5563;">Quý khách vui lòng quét mã để thanh toán.</p>
+      </section>
+    `;
+
+    const printWindow = window.open("", "_blank", "width=420,height=720");
+    if (!printWindow) {
+      this.showToast("error", "Không mở được cửa sổ in mã QR.");
+      return false;
+    }
+
+    printWindow.document.open();
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="utf-8">
+        <title>${title}</title>
+        <style>
+          @page {
+            margin: 0;
+            size: auto;
+          }
+
+          html,
+          body {
+            margin: 0;
+            padding: 0;
+            background: #fff;
+            min-height: 100%;
+          }
+
+          body {
+            font-family: "Courier New", "Liberation Mono", monospace;
+            color: #111827;
+          }
+
+          .qr-print-page {
+            width: 100%;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 12px 0;
+            box-sizing: border-box;
+          }
+
+          .qr-print-page section {
+            margin-left: auto !important;
+            margin-right: auto !important;
+          }
+
+          .qr-print-page img {
+            display: block;
+            margin-left: auto !important;
+            margin-right: auto !important;
+          }
+
+          @media print {
+            .qr-print-page {
+              min-height: auto;
+            }
+          }
+        </style>
+      </head>
+      <body><div class="qr-print-page">${content}</div></body>
+      </html>
+    `);
+    printWindow.document.close();
+    printWindow.focus();
+    printWindow.print();
+    return true;
   },
 
   openSplitGatewayQr(row) {

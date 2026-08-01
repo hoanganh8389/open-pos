@@ -859,7 +859,8 @@ function initPosApp() {
       this.orderTabs.push(newTab);
       this.activeTabId = newTab.id;
       this.selectedCustomer = newTab.customer;
-      this.paymentMethod = newTab.meta?.paymentMethod || "cash";
+      this.paymentMethod =
+        newTab.meta?.paymentMethod || this.getDefaultCompactPaymentMethod();
       if (!initialSaleCode) {
         this.syncTabInvoiceCodeFromBackend(newTab, { force: true });
       }
@@ -898,7 +899,8 @@ function initPosApp() {
       const normalizedCustomer = this.normalizeCustomer(tab.customer);
       tab.customer = normalizedCustomer;
       this.selectedCustomer = normalizedCustomer;
-      this.paymentMethod = tab.meta?.paymentMethod || "cash";
+      this.paymentMethod =
+        tab.meta?.paymentMethod || this.getDefaultCompactPaymentMethod();
       this.restoreCustomerSearchFromTab(tab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(tab);
@@ -947,7 +949,8 @@ function initPosApp() {
         const normalizedCustomer = this.normalizeCustomer(activeTab.customer);
         activeTab.customer = normalizedCustomer;
         this.selectedCustomer = normalizedCustomer;
-        this.paymentMethod = activeTab.meta?.paymentMethod || "cash";
+        this.paymentMethod =
+          activeTab.meta?.paymentMethod || this.getDefaultCompactPaymentMethod();
         this.restoreCustomerSearchFromTab(activeTab);
         if (typeof this.restorePromotionStateFromTab === "function") {
           this.restorePromotionStateFromTab(activeTab);
@@ -1000,6 +1003,68 @@ function initPosApp() {
       return 'Hóa đơn ' + (index + 1);
     },
 
+    getDefaultCompactPaymentMethod() {
+      const options =
+        typeof this.getCompactPaymentOptions === "function"
+          ? this.getCompactPaymentOptions()
+          : [];
+      const qrOption = Array.isArray(options)
+        ? options.find((option) =>
+            String(option?.value || "").startsWith("ttck_up_"),
+          )
+        : null;
+
+      if (qrOption?.value) {
+        return qrOption.value;
+      }
+
+      return "cash";
+    },
+
+    applyCompactPaymentMethodDefaults() {
+      const preferredMethod = this.getDefaultCompactPaymentMethod();
+      if (
+        !preferredMethod ||
+        preferredMethod === "cash" ||
+        !Array.isArray(this.orderTabs)
+      ) {
+        return;
+      }
+
+      let didChange = false;
+
+      this.orderTabs = this.orderTabs.map((tab) => {
+        const normalizedTab = {
+          ...tab,
+          meta:
+            tab?.meta && typeof tab.meta === "object"
+              ? { ...tab.meta }
+              : this.createInvoiceMeta(tab?.id || 0, tab?.createdAt || null),
+        };
+        const currentMethod = String(normalizedTab.meta?.paymentMethod || "").trim();
+        const hasCartItems = Array.isArray(normalizedTab.cart) && normalizedTab.cart.length > 0;
+
+        if (!hasCartItems && (!currentMethod || currentMethod === "cash")) {
+          normalizedTab.meta.paymentMethod = preferredMethod;
+          didChange = true;
+        }
+
+        return normalizedTab;
+      });
+
+      if (!didChange) {
+        return;
+      }
+
+      const activeTab = this.getCurrentTab();
+      this.paymentMethod =
+        activeTab?.meta?.paymentMethod || preferredMethod;
+
+      if (typeof this.queueCartStateSave === "function") {
+        this.queueCartStateSave();
+      }
+    },
+
     createInvoiceMeta(tabId = 0, createdAt = null, invoiceCode = "") {
       const baseDate = createdAt ? new Date(createdAt) : new Date();
       const validDate = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
@@ -1009,7 +1074,7 @@ function initPosApp() {
         invoiceCode: normalizedInvoiceCode,
         exportDate: validDate.toISOString(),
         workShift: validDate.getHours() < 12 ? "Sáng" : "Chiều",
-        paymentMethod: "cash",
+        paymentMethod: this.getDefaultCompactPaymentMethod(),
         deliveryMethod: "Tại chỗ",
         invoiceCodeSource: normalizedInvoiceCode ? "backend" : "loading",
       };
@@ -1240,7 +1305,10 @@ function initPosApp() {
 
       const activeTab = this.getCurrentTab();
       this.ensureCompactMetaForTab(activeTab);
-      this.paymentMethod = activeTab.meta?.paymentMethod || this.paymentMethod || "cash";
+      this.paymentMethod =
+        activeTab.meta?.paymentMethod ||
+        this.paymentMethod ||
+        this.getDefaultCompactPaymentMethod();
       this.orderTabs.forEach((tab) => {
         this.syncTabInvoiceCodeFromBackend(tab);
       });
@@ -1275,7 +1343,8 @@ function initPosApp() {
         ...nextMeta,
         deliveryMethod: currentMeta.deliveryMethod || nextMeta.deliveryMethod,
       };
-      this.paymentMethod = currentTab.meta.paymentMethod || "cash";
+      this.paymentMethod =
+        currentTab.meta.paymentMethod || this.getDefaultCompactPaymentMethod();
 
       if (typeof this.queueCartStateSave === "function") {
         this.queueCartStateSave();
@@ -1293,7 +1362,7 @@ function initPosApp() {
       meta[field] = value;
 
       if (field === "paymentMethod") {
-        this.paymentMethod = value || "cash";
+        this.paymentMethod = value || this.getDefaultCompactPaymentMethod();
       }
 
       if (typeof this.queueCartStateSave === "function") {
@@ -1318,20 +1387,33 @@ function initPosApp() {
     },
 
     getCompactPaymentOptions() {
-      const options = [{ value: "cash", label: "Tiền mặt" }];
       const gateways = Array.isArray(this.wooGateways) ? this.wooGateways : [];
+      const qrOptions = [];
+      const normalOptions = [];
 
       gateways.forEach((gateway) => {
         if (!gateway?.id) return;
-        options.push({
+        const option = {
           value: gateway.id,
           label: gateway.title || gateway.method_title || gateway.id,
-        });
+        };
+
+        if (
+          String(option.value || "").startsWith("ttck_up_") ||
+          String(option.label || "").toLowerCase().includes("quét mã")
+        ) {
+          qrOptions.push(option);
+          return;
+        }
+
+        normalOptions.push(option);
       });
 
-      if (!options.some((item) => item.value === "card")) {
-        options.push({ value: "card", label: "Thẻ" });
-      }
+      const options = [
+        ...qrOptions,
+        { value: "cash", label: "Tiền mặt" },
+        ...normalOptions,
+      ];
 
       return options;
     },

@@ -80,13 +80,32 @@ window.posPersistenceMethods = {
       const hasItems = state.orderTabs.some((t) => t.cart && t.cart.length > 0);
       if (!hasItems) return false;
 
+      const preferredPaymentMethod =
+        typeof this.getDefaultCompactPaymentMethod === "function"
+          ? this.getDefaultCompactPaymentMethod()
+          : "cash";
+      const shouldPromoteQrDefault =
+        typeof preferredPaymentMethod === "string" &&
+        preferredPaymentMethod.startsWith("ttck_up_");
+
       // Khôi phục tabs
       this.orderTabs = state.orderTabs.map((tab) => ({
         ...tab,
         createdAt: tab.createdAt || null,
         title: tab.title || "",
         customerSearchDraft: tab.customerSearchDraft || "",
-        meta: tab.meta || null,
+        meta:
+          tab.meta && typeof tab.meta === "object"
+            ? {
+                ...tab.meta,
+                paymentMethod:
+                  shouldPromoteQrDefault &&
+                  (!String(tab.meta.paymentMethod || "").trim() ||
+                    String(tab.meta.paymentMethod || "").trim() === "cash")
+                    ? preferredPaymentMethod
+                    : tab.meta.paymentMethod,
+              }
+            : null,
         exchangeReturnDraft:
           tab.exchangeReturnDraft && typeof tab.exchangeReturnDraft === "object"
             ? tab.exchangeReturnDraft

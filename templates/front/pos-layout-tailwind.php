@@ -3210,7 +3210,7 @@ if (
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Hình thức TT</label>
                                     <select class="pos-compact-input" x-model="paymentMethod"
-                                        x-on:change="updateCurrentInvoiceMeta('paymentMethod', paymentMethod)">
+                                        x-on:change="handleCompactPaymentMethodChange()">
                                         <template x-for="option in getCompactPaymentOptions()" :key="option.value">
                                             <option :value="option.value" x-text="option.label"></option>
                                         </template>
@@ -8183,6 +8183,8 @@ if (
             <div class="p-4 bg-gray-50 border-t flex gap-3">
                 <button x-on:click="closeQRModal()"
                     class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
+                <button x-on:click="printCurrentQrCode()"
+                    class="flex-1 py-3 border border-cyan-300 rounded-xl text-sm font-medium text-cyan-700 bg-white hover:bg-cyan-50">In mã QR</button>
                 <button x-show="qrModalMode !== 'split_preview'" x-on:click="confirmBankTransfer()"
                     :disabled="isVerifyingBankTransfer"
                     :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"
