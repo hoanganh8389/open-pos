@@ -660,7 +660,7 @@ window.TGSReceiptTemplate = {
                    giữ nguyên, chỉ là nhìn rõ hơn. */
                 max-width: 302px;
                 margin: 0 auto;
-                zoom: 1.5;
+                zoom: 1.25;
             }
 
             #receipt-content * {
