@@ -116,36 +116,51 @@ window.posProductSimpleSearch = {
           .split(/\s+/)
           .filter(Boolean);
 
+    // MÃ HÀNG NGUYÊN CỤM: mã có thể đan xen chữ + số và BẮT ĐẦU BẰNG CHỮ
+    // (vd "Q00120144Z", "KMBB251030"). Nếu chỉ dựa vào tách token thì "Q00120144Z"
+    // → ["q","00120144","z"], mà token 1 ký tự chỉ được dò trong TÊN → mất hết kết quả.
+    // Nên ngoài luật token, luôn thử khớp NGUYÊN cụm (bỏ khoảng trắng) vào SKU/barcode.
+    const qCompact = q.replace(/\s+/g, "");
+    const canMatchCode = qCompact.length >= 3;
+
     const scored = [];
     for (const product of this.allProducts) {
       const name = this.normalizeText(product.name);
       const sku = this.normalizeText(product.sku);
       const barcode = this.normalizeText(product.barcode_main);
 
+      // Khớp mã nguyên cụm → nhận ngay, không cần qua luật token.
+      const codeHit =
+        canMatchCode && (sku.includes(qCompact) || barcode.includes(qCompact));
+
       // ĐIỀU KIỆN LỌC: mọi token đều phải khớp (AND).
       // - Token ngắn (1-2 ký tự) như "1", "2": chỉ match trong TÊN (tránh dính SKU
       //   chứa số → "bim 1" không lôi nhầm Bimbosan 2 vì SKU có số 1).
       // - Token dài (>=3): match cả tên/SKU/barcode.
-      let allMatch = true;
-      for (const t of tokens) {
-        const hit =
-          t.length >= 3
-            ? (name.includes(t) || sku.includes(t) || barcode.includes(t))
-            : name.includes(t);
-        if (!hit) {
-          allMatch = false;
-          break;
+      if (!codeHit) {
+        let allMatch = true;
+        for (const t of tokens) {
+          const hit =
+            t.length >= 3
+              ? (name.includes(t) || sku.includes(t) || barcode.includes(t))
+              : name.includes(t);
+          if (!hit) {
+            allMatch = false;
+            break;
+          }
         }
+        if (!allMatch) continue;
       }
-      if (!allMatch) continue;
 
       // CHẤM ĐIỂM — khớp gần nhất lên đầu
       let score = 0;
 
-      if (sku === q || barcode === q) {
+      if (sku === qCompact || barcode === qCompact) {
         score = 1000; // trùng chính xác mã
-      } else if (sku.startsWith(q) || barcode.startsWith(q)) {
+      } else if (sku.startsWith(qCompact) || barcode.startsWith(qCompact)) {
         score = 900; // mã bắt đầu bằng query
+      } else if (codeHit) {
+        score = 880; // mã chứa query ở giữa chuỗi
       } else if (name === q) {
         score = 850; // trùng chính xác tên
       } else if (name.startsWith(q)) {
