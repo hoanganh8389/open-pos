@@ -345,7 +345,10 @@ window.posOrderMethods = {
 
     const orderCartItems = Array.isArray(tab?.cart) ? tab.cart : [];
     const saleCartItems = this.getBackendCartItems(orderCartItems);
-    const displaySaleItems = this.getDisplayCartItems(orderCartItems);
+    // Backend đã có luồng riêng thêm quà khuyến mãi từ gift_products với giá 0.
+    // Nếu còn map promotionGiftShadow vào products thì cùng một món quà sẽ bị lưu
+    // như hàng thường, mang theo giá gốc của sản phẩm.
+    const displaySaleItems = this.getDisplayCartItems(saleCartItems);
     const products = [];
     for (const item of displaySaleItems) {
       const tgs_product_id = item.tgsProductId || item.productId;
@@ -1301,13 +1304,48 @@ window.posOrderMethods = {
   // === RECEIPT GETTERS ===
 
   getReceiptItems() {
-    if (this.lastOrderCart && this.lastOrderCart.length > 0)
-      return this.lastOrderCart;
-    return this.getCurrentTab().cart;
+    const sourceItems =
+      this.lastOrderCart && this.lastOrderCart.length > 0
+        ? this.lastOrderCart
+        : this.getCurrentTab().cart;
+
+    return typeof this.getBackendCartItems === "function"
+      ? this.getBackendCartItems(sourceItems)
+      : sourceItems;
   },
 
   getDisplayReceiptItems() {
-    const items = this.getDisplayCartItems(this.getReceiptItems());
+    const saleItems = this.getDisplayCartItems(this.getReceiptItems());
+    const giftItems = this.getReceiptGiftProducts().map((gift, index) => ({
+      displayKey: `receipt_gift_${gift?.promoId || "gift"}_${gift?.productId || index}`,
+      cartKey: `receipt_gift_${gift?.promoId || "gift"}_${gift?.productId || index}`,
+      productId: gift?.productId || 0,
+      tgsProductId: gift?.productId || 0,
+      name: gift?.productName || gift?.product_name || "Quà tặng",
+      sku: gift?.sku || "",
+      qty: Number(gift?.quantity || gift?.qty || 0),
+      quantity: Number(gift?.quantity || gift?.qty || 0),
+      unit_quantity: Number(gift?.quantity || gift?.qty || 0),
+      unit_name: gift?.unit_name || gift?.unit || "",
+      selectedSaleUnit: gift?.unit_name || gift?.unit || "",
+      selectedSaleUnitRatio: Number(gift?.unit_ratio || 1) || 1,
+      price: 0,
+      priceBeforeTax: 0,
+      display_price_after_tax: 0,
+      display_line_total: 0,
+      tax: 0,
+      lotDetails: Array.isArray(gift?.lotDetails || gift?.lot_details)
+        ? [...(gift.lotDetails || gift.lot_details)]
+        : [],
+      lotBarcodes: Array.isArray(gift?.lotBarcodes || gift?.lot_barcodes)
+        ? [...(gift.lotBarcodes || gift.lot_barcodes)]
+        : [],
+      gift_type: 1,
+      promotionGiftShadow: true,
+      isPromotionGiftShadow: true,
+      note: gift?.note || "Quà tặng KM",
+    }));
+    const items = saleItems.concat(giftItems);
 
     // Merge HSD children by parentProductId for cleaner receipt display
     const mergedItems = [];
