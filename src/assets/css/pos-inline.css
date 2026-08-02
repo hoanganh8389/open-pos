@@ -133,13 +133,13 @@
     }
 
     .pos-compact-shell {
-        --pos-compact-border-strong: #8ea6c1;
-        --pos-compact-border-mid: #9fb4cc;
-        --pos-compact-border-soft: #afc2d8;
-        --pos-compact-border-accent: #6f95bf;
-        --pos-compact-bg-accent: #2b5ba8;
-        --pos-compact-orange-accent: #f5a623;
-        background: linear-gradient(180deg, #f6f8fb 0%, #eef3f8 100%);
+        --pos-compact-border-strong: #e2e8f0;
+        --pos-compact-border-mid: #e2e8f0;
+        --pos-compact-border-soft: #f1f5f9;
+        --pos-compact-border-accent: #cbd5e1;
+        --pos-compact-bg-accent: #2563eb;
+        --pos-compact-orange-accent: #f97316;
+        background: #e2e8f0;
         padding: 8px;
         min-height: 0;
     }
@@ -153,10 +153,10 @@
     }
 
     .pos-compact-panel {
-        background: rgba(255, 255, 255, 0.96);
+        background: #ffffff;
         border: 1px solid var(--pos-compact-border-strong);
-        border-radius: 14px;
-        box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+        border-radius: 12px;
+        box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
     }
 
     .pos-compact-panel--header {
@@ -238,28 +238,40 @@
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        border: 1px solid var(--pos-compact-border-accent);
-        background: #2b5ba8;
-        color: #fff;
+        border: 1px solid #bfdbfe;
+        background: #eff6ff;
+        color: #1e3a8a;
         border-radius: 6px;
-        font-size: 10.5px;
+        font-size: 13px;
         line-height: 1;
-        font-weight: 500;
-        padding: 8px;
+        font-weight: 600;
+        padding: 10px 16px;
         text-decoration: none;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.92), 0 1px 2px rgba(15, 23, 42, 0.08);
-        transition: background 0.16s ease, border-color 0.16s ease, box-shadow 0.16s ease, transform 0.16s ease;
+        box-shadow: 0 1px 2px rgba(37, 99, 235, 0.05);
+        transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
         flex: 0 0 auto;
         white-space: nowrap;
     }
 
     .pos-compact-menu__btn:hover,
     .pos-compact-menu__btn:focus-visible {
-        background: linear-gradient(180deg, #3a72c7 0%, #2f66bb 100%);
-        border-color: #244e92;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px rgba(43, 91, 168, 0.18);
+        background: #dbeafe;
+        border-color: #93c5fd;
+        color: #1e40af;
+        box-shadow: 0 2px 4px rgba(37, 99, 235, 0.1);
         transform: translateY(-1px);
         outline: none;
+    }
+
+    .pos-compact-menu__btn.is-active {
+        background: linear-gradient(135deg, #3b82f6 0%, #2563eb 100%);
+        color: #fff;
+        border-color: transparent;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+    }
+
+    .pos-compact-menu__btn.is-active:hover {
+        background: #1d4ed8;
     }
 
     button.pos-compact-menu__btn {
@@ -269,35 +281,35 @@
 
     .pos-compact-menu__btn--muted {
         color: #fff;
-        background: linear-gradient(180deg, #557db8 0%, #4169a1 100%);
-        border-color: #345786;
+        background: #64748b;
+        border-color: transparent;
     }
 
     .pos-compact-menu__btn--danger {
         color: #fff;
-        background: linear-gradient(180deg, #db4b4b 0%, #c23636 100%);
-        border-color: #9f2323;
+        background: #ef4444;
+        border-color: transparent;
     }
 
     .pos-compact-menu__btn--danger:hover,
     .pos-compact-menu__btn--danger:focus-visible {
-        background: linear-gradient(180deg, #e35b5b 0%, #cf3f3f 100%);
-        border-color: #881c1c;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 2px rgba(194, 54, 54, 0.18);
+        background: #dc2626;
+        border-color: transparent;
+        box-shadow: none;
     }
 
     .pos-compact-menu__btn--light {
-        color: #111827;
-        background: linear-gradient(180deg, #ffffff 0%, #eef3f8 100%);
-        border-color: var(--pos-compact-border-strong);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 1px 2px rgba(15, 23, 42, 0.06);
+        color: #334155;
+        background: #f1f5f9;
+        border-color: #e2e8f0;
+        box-shadow: none;
     }
 
     .pos-compact-menu__btn--light:hover,
     .pos-compact-menu__btn--light:focus-visible {
-        background: linear-gradient(180deg, #ffffff 0%, #e6edf5 100%);
-        border-color: #7a93b1;
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.96), 0 0 0 2px rgba(122, 147, 177, 0.15);
+        background: #e2e8f0;
+        border-color: #cbd5e1;
+        box-shadow: none;
     }
 
     .pos-compact-menu__icon {
@@ -326,31 +338,40 @@
     }
 
     .pos-compact-field__label {
-        font-size: 10px;
+        font-size: 13px;
         line-height: 1.2;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
-        color: #111827;
-        margin-bottom: 4px;
+        font-weight: 600;
+        color: #475569;
+        margin-bottom: 6px;
+        display: block;
     }
 
     .pos-compact-input,
     .pos-compact-textarea,
     .pos-compact-searchbox__input {
         width: 100%;
-        border: 1px solid var(--pos-compact-border-strong);
-        background: #fbfdff;
-        color: #000;
+        border: 1px solid var(--pos-compact-border-mid);
+        background: #ffffff;
+        color: #1e293b;
         border-radius: 6px;
-        font-size: 12px;
-        line-height: 1.3;
-        padding: 7px 10px;
-        min-height: 34px;
+        font-size: 14px;
+        line-height: 1.5;
+        padding: 9px 12px;
+        min-height: 40px;
+        transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    
+    .pos-compact-input:focus,
+    .pos-compact-searchbox__input:focus {
+        border-color: var(--pos-compact-bg-accent);
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.1);
     }
 
     .pos-compact-input[readonly] {
-        background: #e9e9e9;
+        background: #f8fafc;
+        color: #475569;
+        border-color: #e2e8f0;
     }
 
     .pos-compact-searchbox {
@@ -496,11 +517,11 @@
     .pos-compact-searchbox__input {
         padding-right: 44px;
         font-size: 14px;
-        font-weight: 500;
-        border-color: #000;
-        border-width: 2px;
-        border-radius: 6px;
-        margin-top: -1px;
+        font-weight: 400;
+        border-color: var(--pos-compact-border-mid);
+        border-width: 1px;
+        border-radius: 8px;
+        margin-top: 0;
         background: #fff;
     }
 
@@ -554,19 +575,21 @@
         align-items: center;
         gap: 6px;
         border-radius: 6px;
-        border: 1px solid var(--pos-compact-border-strong);
-        background: #f8fbff;
-        color: #111827;
-        font-size: 12px;
-        font-weight: 600;
-        padding: 6px 10px;
+        border: 1px solid transparent;
+        background: #f1f5f9;
+        color: #475569;
+        font-size: 14px;
+        font-weight: 500;
+        padding: 8px 16px;
         white-space: nowrap;
+        cursor: pointer;
+        transition: all 0.15s ease;
     }
 
     .pos-compact-tab.is-active {
-        background: #2b5ba8;
-        border-color: #2b5ba8;
+        background: #2563eb;
         color: #fff;
+        box-shadow: 0 2px 4px rgba(37, 99, 235, 0.2);
     }
 
     .pos-compact-tab--add {
@@ -597,22 +620,26 @@
         min-width: 1180px;
         border-collapse: collapse;
         table-layout: fixed;
-        font-size: 11px;
+        font-size: 13px;
     }
 
     .pos-compact-table th,
     .pos-compact-table td {
         position: relative;
-        border: 1px solid var(--pos-compact-border-strong);
-        padding: 4px 6px;
+        border: 1px solid var(--pos-compact-border-mid);
+        padding: 8px 10px;
         text-align: right;
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
     }
 
+    .pos-compact-table tbody tr:nth-child(even) td {
+        background: #f8fafc;
+    }
+
     .pos-compact-table tbody tr:not(.pos-compact-table__empty-row):hover td {
-        background: #eaf3ff;
+        background: #eff6ff;
     }
 
     .pos-compact-table tbody tr.is-promo-gift td {
@@ -631,10 +658,11 @@
         position: sticky;
         top: 0;
         z-index: 2;
-        background: linear-gradient(180deg, #f2f7fd 0%, #dde9f8 100%);
-        color: #000;
-        font-weight: 700;
+        background: #f8fafc;
+        color: #64748b;
+        font-weight: 600;
         text-align: center;
+        border-bottom: 2px solid #e2e8f0;
     }
 
     .pos-compact-table-footer-wrap {
@@ -648,8 +676,9 @@
     }
 
     .pos-compact-table--footer td {
-        background: #fffbe8;
+        background: #f8fafc;
         font-weight: 600;
+        color: #334155;
     }
 
     .pos-compact-table__empty {
@@ -878,36 +907,33 @@
     .pos-compact-staff-card {
         display: grid;
         grid-template-columns: 42px minmax(0, 1fr);
-        gap: 8px;
+        gap: 12px;
         align-items: center;
-        padding: 8px 10px;
-        border: 1px solid #7ea0cd;
-        border-radius: 10px;
-        background: linear-gradient(135deg, #eef5ff 0%, #dce9fb 100%);
-        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.65);
+        padding: 8px 12px;
+        border: 1px solid #93c5fd;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+        box-shadow: 0 2px 6px rgba(59, 130, 246, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.8);
         margin: 20px 10px 0;
     }
 
     .pos-compact-staff-card__icon {
         width: 42px;
         height: 42px;
-        border-radius: 12px;
-        background: linear-gradient(180deg, #2f66bb 0%, #2b5ba8 100%);
-        color: #fff;
+        border-radius: 10px;
+        background: #eff6ff;
+        color: #3b82f6;
         display: flex;
         align-items: center;
         justify-content: center;
-        box-shadow: 0 6px 14px rgba(43, 91, 168, 0.18);
     }
 
     .pos-compact-staff-card__eyebrow {
-        font-size: 9px;
-        line-height: 1.1;
-        font-weight: 700;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #345786;
-        margin-bottom: 3px;
+        font-size: 11px;
+        line-height: 1.2;
+        font-weight: 500;
+        color: #64748b;
+        margin-bottom: 2px;
     }
 
     .pos-compact-staff-card__name {
@@ -985,8 +1011,8 @@
         border: 1px solid var(--pos-compact-border-strong);
         border-radius: 6px;
         background: #f8fbff;
-        padding: 6px 8px;
-        font-size: 10px;
+        padding: 8px 10px;
+        font-size: 14px;
         font-weight: 600;
         text-align: center;
         color: #12395f;
@@ -999,7 +1025,7 @@
     }
 
     .pos-compact-customer-dropdown__item {
-        padding: 7px 9px;
+        padding: 10px 12px;
         border-bottom: 1px solid #edf2f7;
         cursor: pointer;
     }
@@ -1014,13 +1040,13 @@
     }
 
     .pos-compact-customer-dropdown__name {
-        font-size: 11px;
+        font-size: 15px;
         font-weight: 600;
         color: #111827;
     }
 
     .pos-compact-customer-dropdown__meta {
-        font-size: 10px;
+        font-size: 14px;
         color: #6b7280;
     }
 
@@ -1258,7 +1284,7 @@
         .pos-compact-input,
         .pos-compact-textarea,
         .pos-compact-searchbox__input {
-            font-size: 11px;
+            font-size: 14px;
         }
 
         .pos-compact-input,

@@ -11,7 +11,7 @@ import PurchaseHistoryModal from '../components/modals/PurchaseHistoryModal';
 import CreateCustomerModal from '../components/modals/CreateCustomerModal';
 import { useCartStore } from '../store/useCartStore';
 import { useUIStore } from '../store/useUIStore';
-import { Search, Trash2, Loader2, ScanLine, X } from 'lucide-react';
+import { Search, Trash2, Loader2, ScanLine, X, ShoppingCart } from 'lucide-react';
 import { evaluatePromotions } from '../utils/promotions';
 
 export default function POS() {
@@ -195,38 +195,38 @@ export default function POS() {
                 <tbody>
                   {cartItems.length > 0 ? (
                     cartItems.map((item, index) => (
-                      <tr key={item.sku} className="pos-compact-table__row text-[13px] hover:bg-slate-50 transition-colors">
-                        <td className="text-center font-medium text-slate-500 border-b border-[#e2e8f0] py-2">{index + 1}</td>
-                        <td className="text-left font-semibold text-slate-700 border-b border-[#e2e8f0] py-2">{item.sku}</td>
-                        <td className="text-left border-b border-[#e2e8f0] py-2">{item.name}</td>
-                        <td className="text-center border-b border-[#e2e8f0] py-2">
+                      <tr key={item.sku} className="pos-compact-table__row text-[14px] hover:bg-slate-50 transition-colors">
+                        <td className="text-center font-medium text-slate-500 border-b border-[#e2e8f0] py-3">{index + 1}</td>
+                        <td className="text-left font-semibold text-slate-700 border-b border-[#e2e8f0] py-3">{item.sku}</td>
+                        <td className="text-left border-b border-[#e2e8f0] py-3">{item.name}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-3">
                           <div className="flex items-center justify-center border border-slate-300 rounded w-[80px] mx-auto overflow-hidden bg-white">
                             <button 
                               type="button" 
-                              className="w-7 h-7 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 border-r border-slate-300 font-semibold"
+                              className="w-8 h-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 border-r border-slate-300 font-semibold"
                               onClick={() => updateQuantity(item.sku, Math.max(1, item.quantity - 1))}
                             >−</button>
-                            <span className="flex-1 text-center font-semibold text-slate-800 text-[13px]">{item.quantity}</span>
+                            <span className="flex-1 text-center font-semibold text-slate-800 text-[14px]">{item.quantity}</span>
                             <button 
                               type="button" 
-                              className="w-7 h-7 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 border-l border-slate-300 font-semibold"
+                              className="w-8 h-8 flex items-center justify-center bg-slate-100 hover:bg-slate-200 text-slate-600 border-l border-slate-300 font-semibold"
                               onClick={() => updateQuantity(item.sku, item.quantity + 1)}
                             >+</button>
                           </div>
                         </td>
-                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.unitName}</td>
-                        <td className="text-right border-b border-[#e2e8f0] py-2">{item.retailPrice.toLocaleString('vi-VN')}</td>
-                        <td className={`text-center font-semibold border-b border-[#e2e8f0] py-2 ${(!item.stock || item.stock <= 0) ? 'text-red-500' : 'text-slate-600'}`}>{item.stock || 0}</td>
-                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.tax || 0}</td>
-                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.discountPercent || 0}</td>
-                        <td className="text-center border-b border-[#e2e8f0] py-2">{item.discountAmount || 0}</td>
-                        <td className="text-right font-bold text-cyan-700 border-b border-[#e2e8f0] py-2">{(item.retailPrice * item.quantity).toLocaleString('vi-VN')}</td>
-                        <td className="text-center border-b border-[#e2e8f0] py-2">—</td>
-                        <td className="text-left border-b border-[#e2e8f0] py-2">
+                        <td className="text-center border-b border-[#e2e8f0] py-3">{item.unitName}</td>
+                        <td className="text-right border-b border-[#e2e8f0] py-3">{item.retailPrice.toLocaleString('vi-VN')}</td>
+                        <td className={`text-center font-semibold border-b border-[#e2e8f0] py-3 ${(!item.stock || item.stock <= 0) ? 'text-red-500' : 'text-slate-600'}`}>{item.stock || 0}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-3">{item.tax || 0}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-3">{item.discountPercent || 0}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-3">{item.discountAmount || 0}</td>
+                        <td className="text-right font-bold text-cyan-700 border-b border-[#e2e8f0] py-3">{(item.retailPrice * item.quantity).toLocaleString('vi-VN')}</td>
+                        <td className="text-center border-b border-[#e2e8f0] py-3">—</td>
+                        <td className="text-left border-b border-[#e2e8f0] py-3">
                           <div className="flex items-center justify-between gap-2">
                             <span className="truncate text-slate-400">Ghi chú...</span>
-                            <button onClick={() => removeFromCart(item.sku)} className="w-6 h-6 rounded-full flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200 transition-colors" title="Xóa dòng">
-                              <span className="text-lg leading-none font-bold block -mt-[2px]">×</span>
+                            <button onClick={() => removeFromCart(item.sku)} className="w-7 h-7 rounded-full flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200 transition-colors" title="Xóa dòng">
+                              <span className="text-xl leading-none font-bold block -mt-[2px]">×</span>
                             </button>
                           </div>
                         </td>
@@ -234,7 +234,13 @@ export default function POS() {
                     ))
                   ) : (
                     <tr className="pos-compact-table__empty-row">
-                      <td colSpan="13" className="pos-compact-table__empty">Chưa có sản phẩm trong hóa đơn.</td>
+                      <td colSpan="13" className="pos-compact-table__empty p-0 border-none bg-transparent h-[45vh]">
+                        <div className="flex flex-col items-center justify-center h-full w-full opacity-30 select-none">
+                          <ShoppingCart size={84} className="text-slate-400 mb-4" strokeWidth={1.5} />
+                          <h3 className="text-2xl font-bold text-slate-500 mb-1">Chưa có sản phẩm</h3>
+                          <p className="text-sm text-slate-400">Vui lòng quét mã vạch hoặc tìm kiếm sản phẩm để thêm vào đơn hàng</p>
+                        </div>
+                      </td>
                     </tr>
                   )}
                 </tbody>
@@ -283,7 +289,7 @@ export default function POS() {
                       </span>
                       <input 
                         type="text" 
-                        className="pos-compact-input pos-compact-customer-search__input" 
+                        className="pos-compact-input pos-compact-customer-search__input text-[16px] font-medium py-2.5" 
                         placeholder="Gõ tên hoặc SĐT khách hàng..." 
                         value={customerKeyword}
                         onChange={(e) => {
@@ -305,36 +311,36 @@ export default function POS() {
                     </div>
                   </div>
                   
-                  <div className="pos-compact-customer__actions pos-compact-customer__actions--inline">
-                    <button type="button" className="pos-compact-menu__btn pos-compact-customer-action w-full">
-                      Khách mua hôm nay
+                  <div className="bg-white p-1.5 rounded-lg flex items-center gap-2 border border-slate-200">
+                    <button type="button" className="flex-1 text-center py-2 rounded-md bg-blue-600 shadow-md shadow-blue-600/20 text-white text-sm font-semibold border border-blue-600 transition-transform active:scale-95">
+                      Khách hôm nay
                     </button>
                     
                     {selectedCustomer && selectedCustomer.id !== 1 ? (
                       <>
                         <button 
                           type="button" 
-                          className="pos-compact-menu__btn pos-compact-customer-action"
+                          className="flex-1 text-center py-2 rounded-md bg-indigo-600 shadow-md shadow-indigo-600/20 text-white text-sm font-semibold border border-indigo-600 hover:bg-indigo-700 transition-all active:scale-95"
                           onClick={openHistoryModal}
                         >
-                          Lịch sử khách mua
+                          Xem lịch sử
                         </button>
                         <button 
                           type="button" 
-                          className="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
+                          className="flex-1 text-center py-2 rounded-md bg-rose-600 shadow-md shadow-rose-600/20 text-white text-sm font-semibold border border-rose-600 hover:bg-rose-700 transition-all active:scale-95"
                           onClick={openReturnExchangeModal}
                         >
-                          Hàng bán trả lại
+                          Hoàn hàng
                         </button>
                       </>
                     ) : (
                       <>
-                        <button type="button" className="pos-compact-menu__btn pos-compact-customer-action opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200">
-                          Chọn khách để xem
-                        </button>
-                        <button type="button" className="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200">
-                          Chọn khách để hoàn
-                        </button>
+                        <div className="flex-1 text-center py-2 rounded-md bg-slate-50 text-slate-400 text-sm font-semibold cursor-not-allowed border border-slate-200">
+                          Xem lịch sử
+                        </div>
+                        <div className="flex-1 text-center py-2 rounded-md bg-slate-50 text-slate-400 text-sm font-semibold cursor-not-allowed border border-slate-200">
+                          Hoàn hàng
+                        </div>
                       </>
                     )}
                   </div>
@@ -362,13 +368,13 @@ export default function POS() {
                 <div className="pos-compact-customer__staff">
                   <div className="pos-compact-staff-card">
                     <div className="pos-compact-staff-card__icon" aria-hidden="true">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
                       </svg>
                     </div>
                     <div>
-                      <div className="pos-compact-staff-card__eyebrow">Nhân viên phụ trách</div>
-                      <div className="pos-compact-staff-card__name">thegioisua</div>
+                      <div className="pos-compact-staff-card__eyebrow text-[13px]">Nhân viên phụ trách</div>
+                      <div className="pos-compact-staff-card__name text-[15px]">thegioisua</div>
                     </div>
                   </div>
                 </div>
@@ -383,21 +389,21 @@ export default function POS() {
               </div>
 
               <div className="pos-compact-summary__totals">
-                <div className="pos-compact-summary__line text-[#334155]">
+                <div className="pos-compact-summary__line flex justify-between text-[#334155] text-base">
                   <span>Tiền hàng</span>
                   <strong>{totals.subTotal.toLocaleString('vi-VN')}</strong>
                 </div>
-                <div className="pos-compact-summary__line text-[#334155] mt-1">
+                <div className="pos-compact-summary__line flex justify-between text-[#334155] text-base mt-1.5">
                   <span>Chiết khấu</span>
                   <strong>{totals.discount.toLocaleString('vi-VN')}</strong>
                 </div>
-                <div className="pos-compact-summary__line pos-compact-summary__line--grand bg-gradient-to-b from-[#2b5ba8] to-[#1d4f91] text-white rounded-md px-3 py-2.5 text-[14px] mt-2 shadow-sm border border-[#1e3a8a]/20">
+                <div className="pos-compact-summary__line pos-compact-summary__line--grand bg-gradient-to-r from-blue-600 to-indigo-600 text-white rounded-lg px-4 py-2.5 mt-2 shadow-[0_4px_12px_rgba(37,99,235,0.25)] flex justify-between items-center font-medium border border-blue-500">
                   <span>Thành tiền</span>
-                  <strong>{totals.grandTotal.toLocaleString('vi-VN')}</strong>
+                  <strong className="text-xl tracking-tight">{totals.grandTotal.toLocaleString('vi-VN')}</strong>
                 </div>
                 <button 
                   type="button" 
-                  className={`pos-compact-menu__btn pos-compact-menu__btn--light relative w-full mt-2.5 min-h-[38px] flex items-center justify-center bg-white border border-slate-200 rounded-md font-medium transition-colors shadow-sm ${eligiblePromotions.length > 0 ? 'text-blue-600 border-blue-300 bg-blue-50 hover:bg-blue-100' : 'text-slate-700 hover:bg-slate-50'}`}
+                  className={`pos-compact-menu__btn pos-compact-menu__btn--light relative w-full mt-2.5 min-h-[38px] flex items-center justify-center bg-white border border-slate-200 rounded-lg font-medium transition-colors shadow-sm ${eligiblePromotions.length > 0 ? 'text-blue-600 border-blue-300 bg-blue-50 hover:bg-blue-100' : 'text-slate-700 hover:bg-slate-50'}`}
                   onClick={openPromotionModal}
                 >
                   <span>Khuyến mãi</span>
@@ -407,7 +413,7 @@ export default function POS() {
                 </button>
                 <button 
                   type="button" 
-                  className={`pos-compact-submit relative w-full mt-2.5 border-none rounded-md bg-gradient-to-b from-[#3bb273] to-[#228b5b] text-white text-[15px] font-bold min-h-[42px] flex items-center justify-center shadow-sm transition-all duration-200 ${cartItems.length === 0 ? 'opacity-50 cursor-not-allowed grayscale-[20%]' : 'hover:brightness-110 active:scale-[0.98]'}`}
+                  className={`pos-compact-submit relative w-full mt-2.5 border border-[#059669] rounded-lg bg-[#10b981] text-white text-[16px] font-bold min-h-[46px] flex items-center justify-center shadow-[0_4px_12px_rgba(16,185,129,0.25)] transition-all duration-200 ${cartItems.length === 0 ? 'opacity-50 cursor-not-allowed grayscale' : 'hover:bg-[#059669] hover:shadow-[0_6px_16px_rgba(16,185,129,0.3)] hover:-translate-y-[1px] active:scale-[0.98]'}`}
                   disabled={cartItems.length === 0}
                   onClick={openCheckoutModal}
                 >

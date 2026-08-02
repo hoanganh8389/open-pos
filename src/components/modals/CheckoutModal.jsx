@@ -100,8 +100,8 @@ export default function CheckoutModal() {
         {/* Header */}
         <div className="p-6 pb-2">
           <h2 className="text-[22px] font-bold text-slate-800">Khách đưa tiền mặt</h2>
-          <p className="text-[#3b82f6] text-[15px] mt-1">
-            Tổng cần thanh toán <span className="font-bold">{formatCurrency(totals.grandTotal)}</span>
+          <p className="text-slate-600 text-[15px] mt-1">
+            Tổng cần thanh toán <span className="font-bold text-blue-700">{formatCurrency(totals.grandTotal)}</span>
           </p>
         </div>
 
@@ -126,7 +126,7 @@ export default function CheckoutModal() {
                 key={amt}
                 type="button"
                 onClick={() => handleQuickAmount(amt)}
-                className="h-10 bg-white border border-slate-200 text-slate-700 font-medium rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors"
+                className="h-12 bg-white border border-slate-200 text-slate-700 text-[15px] font-semibold rounded-lg hover:bg-slate-50 hover:border-slate-300 transition-colors shadow-sm"
               >
                 {formatCurrency(amt)}
               </button>
@@ -136,24 +136,24 @@ export default function CheckoutModal() {
           <button
             type="button"
             onClick={handleExactAmount}
-            className="w-full h-10 border border-[#a5f3fc] text-[#0891b2] bg-[#ecfeff] font-medium rounded-lg hover:bg-[#cffafe] transition-colors"
+            className="w-full h-12 border border-blue-200 text-blue-700 bg-blue-50 text-[15px] font-bold rounded-lg hover:bg-blue-100 hover:border-blue-300 transition-colors shadow-sm mt-1"
           >
             Đúng tiền ({formatCurrency(totals.grandTotal)})
           </button>
 
           {/* Summary Box */}
-          <div className="border border-[#10b981] rounded-lg p-4 bg-white mt-1">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-slate-500">Tổng thanh toán</span>
-              <span className="font-bold text-slate-800">{formatCurrency(totals.grandTotal)}</span>
+          <div className="border border-[#10b981] rounded-lg p-5 bg-white mt-1 shadow-sm">
+            <div className="flex justify-between items-center mb-3">
+              <span className="text-slate-500 text-[15px]">Tổng thanh toán</span>
+              <span className="font-bold text-slate-800 text-[16px]">{formatCurrency(totals.grandTotal)}</span>
             </div>
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-slate-500">Khách thanh toán</span>
-              <span className="font-bold text-[#3b82f6]">{formatCurrency(amountGiven)}</span>
+            <div className="flex justify-between items-center mb-3">
+              <span className="text-slate-500 text-[15px]">Khách thanh toán</span>
+              <span className="font-bold text-blue-700 text-[16px]">{formatCurrency(amountGiven)}</span>
             </div>
-            <div className="flex justify-between items-center">
-              <span className="text-[#10b981] font-medium">Tiền trả lại khách</span>
-              <span className="font-bold text-[#10b981] text-lg">{formatCurrency(changeToReturn)}</span>
+            <div className="flex justify-between items-center pt-1 border-t border-slate-100">
+              <span className="text-emerald-600 font-bold text-[15px] uppercase mt-2">Tiền trả lại</span>
+              <span className="font-bold text-emerald-600 text-[22px] mt-2">{formatCurrency(changeToReturn)}</span>
             </div>
           </div>
         </div>
@@ -162,13 +162,13 @@ export default function CheckoutModal() {
         <div className="p-4 border-t border-slate-100 flex justify-between gap-3 bg-slate-50/50 rounded-b-xl">
           <button 
             onClick={closeCheckoutModal}
-            className="flex-1 h-11 bg-white border border-slate-300 text-slate-700 font-medium rounded-lg hover:bg-slate-50 transition-colors"
+            className="flex-1 h-12 bg-white border border-slate-300 text-slate-700 text-[16px] font-semibold rounded-lg hover:bg-slate-50 transition-colors shadow-sm"
           >
             Hủy
           </button>
           <button 
             onClick={handleCheckout}
-            className="flex-1 h-11 bg-[#1d4ed8] text-white font-bold rounded-lg hover:bg-[#1e40af] transition-colors shadow-sm"
+            className="flex-1 h-12 bg-blue-700 text-white text-[16px] font-bold rounded-lg hover:bg-blue-800 transition-colors shadow-md shadow-blue-700/20"
           >
             Xác nhận & Thanh toán
           </button>

@@ -73,19 +73,19 @@ export default function CustomerSearchDropdown({ keyword, setKeyword }) {
               onClick={() => handleSelect(customer)}
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="pos-compact-customer-dropdown__name">{customer.name}</span>
+                <span className="pos-compact-customer-dropdown__name text-[15px] font-semibold text-slate-800">{customer.name}</span>
                 {customer.orderCount > 0 && (
-                  <span className="text-[9px] rounded-full bg-cyan-100 px-1.5 py-0.5 text-cyan-700">
+                  <span className="text-[11px] rounded-full bg-cyan-100 px-2 py-0.5 text-cyan-700 font-medium">
                     {customer.orderCount} đơn
                   </span>
                 )}
               </div>
-              <div className="pos-compact-customer-dropdown__meta">{customer.phone}</div>
+              <div className="pos-compact-customer-dropdown__meta text-[14px] text-slate-500 mt-0.5">{customer.phone}</div>
             </div>
           ))}
         </div>
       ) : (
-        <div className="p-2 text-center text-[10px] text-gray-500">
+        <div className="p-3 text-center text-[13px] text-gray-500">
           Không tìm thấy khách phù hợp.
         </div>
       )}
