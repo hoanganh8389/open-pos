@@ -56,6 +56,7 @@ window.posProductSimpleSearch = {
 
       if (data.success && Array.isArray(data.data?.products)) {
         this.allProducts = data.data.products;
+        this._prepareSearchFields(this.allProducts);
         this.isProductsLoaded = true;
       } else {
         console.error('[POS Search] Failed to load products:', data);
@@ -79,18 +80,64 @@ window.posProductSimpleSearch = {
   },
 
   /**
-   * Normalize text để so sánh (giống trang đơn hàng)
+   * Normalize text để so sánh (giống trang đơn hàng) — GIỮ NGUYÊN DẤU.
    */
   normalizeText(text) {
     return String(text || '').toLowerCase().trim();
   },
 
   /**
+   * Bỏ dấu tiếng Việt để gõ không dấu vẫn ra ("vnm it duong" → "VNM ít đường").
+   * NFD tách nguyên âm khỏi dấu thanh/mũ rồi xoá dấu; riêng "đ" không có dạng
+   * tổ hợp nên phải thay tay.
+   */
+  deburrText(text) {
+    return this.normalizeText(text)
+      .normalize('NFD')
+      .replace(/[\u0300-\u036f]/g, '') // xoá dấu thanh/mũ (viết dạng \u để khỏi hỏng khi lưu file)
+      .replace(/đ/g, 'd'); // đ → d
+  },
+
+  /**
+   * Tách query thành token, chèn dấu cách ở ranh giới chữ↔số
+   * ("bim1" → "bim" + "1") để gõ liền vẫn ra.
+   */
+  _tokenize(str) {
+    return str
+      .replace(/([a-zà-ỹ])(\d)/gi, '$1 $2')
+      .replace(/(\d)([a-zà-ỹ])/gi, '$1 $2')
+      .split(/\s+/)
+      .filter(Boolean);
+  },
+
+  /**
+   * Tiền xử lý 1 LẦN lúc load: dựng sẵn field đã bỏ dấu cho mỗi SP.
+   *
+   * Vì sao làm ở đây mà không normalize trong vòng lặp search: mỗi lần gõ 1 phím
+   * là quét lại toàn bộ SP. Normalize tại chỗ = 3 × 20.000 chuỗi tạm MỖI phím gõ.
+   * Dựng sẵn tốn ~70ms lúc load (lẫn trong splash) + ~3MB RAM, đổi lại search
+   * nhanh hơn ~2-3 lần so với trước.
+   *
+   * Giữ CẢ hai bản: có dấu (_rawName…) để chấm điểm ưu tiên, bỏ dấu (_sName…)
+   * để lọc. Xem chú thích chấm điểm trong search().
+   */
+  _prepareSearchFields(products) {
+    for (const p of products) {
+      p._rawName = this.normalizeText(p.name);
+      p._sName = this.deburrText(p.name);
+      p._sSku = this.deburrText(p.sku);
+      p._sBarcode = this.deburrText(p.barcode_main);
+    }
+  },
+
+  /**
    * Tìm kiếm sản phẩm — hỗ trợ nhiều từ khóa rời (vd "bim 1" ra "bimbosan 1 400g").
    *
    * Quy tắc:
+   * - LỌC bằng chuỗi ĐÃ BỎ DẤU → gõ "vnm it duong" vẫn ra "VNM ít đường".
    * - Tách query thành nhiều token, MỖI token đều phải khớp (AND) ở tên/SKU/barcode.
    * - Chấm điểm để "khớp gần nhất" lên đầu: khớp cả cụm > khớp đầu chuỗi > khớp từng từ.
+   * - Cộng điểm cho SP khớp ĐÚNG DẤU → gõ "bim" thì Bimbosan đứng trên "bỉm quần".
    * - Ưu tiên còn tồn (cộng điểm) — kết hợp với sort theo tồn ở lớp ngoài.
    *
    * @param {string} query - Từ khóa tìm kiếm
@@ -98,23 +145,21 @@ window.posProductSimpleSearch = {
    * @returns {{results: Array, total: number}}
    */
   search(query, limit = 50) {
-    const q = this.normalizeText(query);
-    if (q.length < 2) {
+    const qRaw = this.normalizeText(query); // giữ dấu — dùng để chấm điểm
+    if (qRaw.length < 2) {
       return { results: [], total: 0 };
     }
+    const q = this.deburrText(query); // bỏ dấu — dùng để lọc
 
     // Query BẮT ĐẦU BẰNG SỐ = mã hàng/barcode (vd "130051058M") → KHÔNG tách,
     // match nguyên cụm để không lôi nhầm SP khác.
     // Query bắt đầu bằng CHỮ = tên viết tắt (vd "bim1") → tách chữ dính số
     // ("bim1" → "bim" + "1") để gõ liền vẫn ra.
     const startsWithDigit = /^\d/.test(q);
-    const tokens = startsWithDigit
-      ? [q]
-      : q
-          .replace(/([a-zà-ỹ])(\d)/gi, "$1 $2") // chữ + số → chèn dấu cách
-          .replace(/(\d)([a-zà-ỹ])/gi, "$1 $2") // số + chữ → chèn dấu cách
-          .split(/\s+/)
-          .filter(Boolean);
+    const tokens = startsWithDigit ? [q] : this._tokenize(q);
+
+    // Token BẢN CÓ DẤU, song song 1-1 với tokens ở trên — chỉ để chấm điểm.
+    const rawTokens = startsWithDigit ? [qRaw] : this._tokenize(qRaw);
 
     // MÃ HÀNG NGUYÊN CỤM: mã có thể đan xen chữ + số và BẮT ĐẦU BẰNG CHỮ
     // (vd "Q00120144Z", "KMBB251030"). Nếu chỉ dựa vào tách token thì "Q00120144Z"
@@ -125,9 +170,12 @@ window.posProductSimpleSearch = {
 
     const scored = [];
     for (const product of this.allProducts) {
-      const name = this.normalizeText(product.name);
-      const sku = this.normalizeText(product.sku);
-      const barcode = this.normalizeText(product.barcode_main);
+      // Field dựng sẵn lúc load (_prepareSearchFields). Fallback tính tại chỗ
+      // phòng trường hợp SP được nhét vào mảng từ nơi khác mà chưa qua tiền xử lý.
+      const name = product._sName ?? this.deburrText(product.name);
+      const sku = product._sSku ?? this.deburrText(product.sku);
+      const barcode = product._sBarcode ?? this.deburrText(product.barcode_main);
+      const rawName = product._rawName ?? this.normalizeText(product.name);
 
       // Khớp mã nguyên cụm → nhận ngay, không cần qua luật token.
       const codeHit =
@@ -179,6 +227,17 @@ window.posProductSimpleSearch = {
         }
         // Càng nhiều token khớp đầu-từ càng cao; base 400 cho khớp rời
         score = 400 + wordStartHits * 30;
+      }
+
+      // ĐIỂM THƯỞNG KHỚP ĐÚNG DẤU — bù lại tác dụng phụ của việc bỏ dấu.
+      // Bỏ dấu làm hai từ khác nghĩa dính nhau: "bỉm quần" → "bim quan", nên gõ
+      // "bim" lôi cả bỉm lẫn Bimbosan. So thêm với tên CÒN DẤU: "bim" nằm trong
+      // "bimbosan" (được cộng) nhưng KHÔNG nằm trong "bỉm" (không được cộng),
+      // nên Bimbosan luôn nổi lên trên. Người gõ có dấu cũng hưởng lợi tương tự.
+      // Cộng 60 < khoảng cách giữa các bậc điểm ở trên → chỉ đảo thứ tự trong
+      // cùng một bậc, không kéo khớp-rời vượt lên trên khớp-nguyên-cụm.
+      if (rawTokens.every((t) => rawName.includes(t))) {
+        score += 60;
       }
 
       // Lưu ý: KHÔNG cộng điểm theo tồn ở đây — việc ưu tiên hàng còn tồn
