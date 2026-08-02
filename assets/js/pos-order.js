@@ -735,6 +735,7 @@ window.posOrderMethods = {
         const didPrint = await printHelper.printHtmlContent(receiptHtml, {
           title: this.receiptNo || receiptTitle,
           printWindow,
+          waitForPrintCompletion: true,
         });
 
         if (!didPrint) {
@@ -755,13 +756,12 @@ window.posOrderMethods = {
         `);
         printWindow.document.close();
         printWindow.print();
+        await new Promise((resolve) => setTimeout(resolve, 500));
       }
 
       this.receiptPrintStarted = true;
-      this.showToast(
-        "info",
-        "Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được.",
-      );
+      this.markPrinted();
+      return;
     } finally {
       this.isReceiptLoading = false;
     }

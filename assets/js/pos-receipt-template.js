@@ -1145,6 +1145,48 @@ window.TGSReceiptTemplate = {
     });
   },
 
+  waitForPrintCompletion: function (printWindow, timeoutMs = 15000) {
+    return new Promise((resolve) => {
+      if (!printWindow || printWindow.closed) {
+        resolve();
+        return;
+      }
+
+      let finished = false;
+      let timeoutId = null;
+
+      const finish = () => {
+        if (finished) {
+          return;
+        }
+
+        finished = true;
+        if (timeoutId) {
+          clearTimeout(timeoutId);
+        }
+        resolve();
+      };
+
+      timeoutId = setTimeout(finish, timeoutMs);
+
+      if (typeof printWindow.addEventListener === "function") {
+        printWindow.addEventListener("afterprint", finish, { once: true });
+      } else {
+        printWindow.onafterprint = finish;
+      }
+
+      // Một số trình duyệt không bắn afterprint ổn định; khi hộp thoại in đóng,
+      // focus thường quay lại cửa sổ POS.
+      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+        const onFocus = () => {
+          window.removeEventListener("focus", onFocus);
+          setTimeout(finish, 120);
+        };
+        window.addEventListener("focus", onFocus, { once: true });
+      }
+    });
+  },
+
   printHtmlContent: async function (content, options = {}) {
     const printWindow = options.printWindow || this.openPrintWindow(options.title);
     if (!printWindow) {
@@ -1167,6 +1209,14 @@ window.TGSReceiptTemplate = {
     }
 
     printWindow.print();
+
+    if (options.waitForPrintCompletion) {
+      await this.waitForPrintCompletion(
+        printWindow,
+        Number(options.printCompletionTimeoutMs || 15000),
+      );
+    }
+
     return true;
   },
 };
