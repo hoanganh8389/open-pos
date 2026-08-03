@@ -515,16 +515,40 @@ if (!class_exists('Tmdpos_Init')) {
                 @unlink($log_file);
             }
 
+            // KHÔNG dùng sanitize_text_field ở đây: nó xoá sạch mọi ký tự %XX
+            // (xem "Remove percent-encoded characters" trong _sanitize_text_fields),
+            // khiến URL đã mã hoá trong body bị méo thành chuỗi vô nghĩa và tưởng
+            // nhầm là hệ thống lỗi. Ở đây chỉ cần chặn ký tự điều khiển để không ai
+            // chèn được dòng giả vào file log, còn nội dung phải giữ nguyên vẹn.
             $field = function ($key, $limit = 200) {
-                $raw = isset($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
-                return mb_substr(sanitize_text_field($raw), 0, $limit);
+                $raw = isset($_POST[$key]) ? (string) wp_unslash($_POST[$key]) : '';
+                $raw = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $raw);
+                return mb_substr(trim($raw), 0, $limit);
             };
 
+            // Trình duyệt CÓ gửi cookie đăng nhập lên không? Đây là tín hiệu tách bạch
+            // hai nguyên nhân hoàn toàn khác nhau khi user=0:
+            //   khong-co-cookie → trình duyệt đã tự vứt (đồng hồ máy sai, dọn cookie,
+            //                     cài đặt riêng tư) → xử lý ở máy nhân viên
+            //   co-cookie       → cookie vẫn gửi lên mà server từ chối → phiên bị huỷ
+            //                     phía server → xử lý ở code
+            // CHỈ ghi CÓ hay KHÔNG, tuyệt đối không ghi giá trị cookie — đó là token
+            // đăng nhập, lọt vào file log là ai đọc được cũng chiếm được phiên.
+            $has_auth_cookie = false;
+            foreach (array_keys((array) $_COOKIE) as $cookie_name) {
+                if (strpos($cookie_name, 'wordpress_logged_in_') === 0) {
+                    $has_auth_cookie = true;
+                    break;
+                }
+            }
+
             $line = sprintf(
-                "[%s UTC] blog=%d user=%d shop=%s | action=%s status=%s nguon=%s | url=%s | body=%s | ua=%s\n",
+                "[%s UTC] blog=%d user=%d who=%s cookie=%s shop=%s | action=%s status=%s nguon=%s | url=%s | body=%s | ua=%s\n",
                 gmdate('d-M-Y H:i:s'),
                 get_current_blog_id(),
                 get_current_user_id(),
+                $field('who', 60),
+                $has_auth_cookie ? 'co' : 'KHONG',
                 get_bloginfo('name'),
                 $field('pos_action', 80),
                 $field('status', 10),

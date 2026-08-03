@@ -109,6 +109,10 @@ function installPosAdminAjaxSessionGuard() {
       payload.append("pos_action", String(info.action || ""));
       payload.append("status", String(info.status || ""));
       payload.append("nguon", String(info.nguon || ""));
+      // Khi phiên đã chết, server thấy user=0 nên không biết là ai. Tên nhân viên
+      // được nhúng vào trang lúc tải (còn đang đăng nhập) nên vẫn dùng được —
+      // đây là manh mối duy nhất cho biết tài khoản nào vừa mất phiên.
+      payload.append("who", String(getConfig().cashierName || ""));
       payload.append("url", String(location.href || "").slice(0, 200));
       payload.append("body", String(info.body || "").slice(0, 300));
       payload.append("ua", String(navigator.userAgent || "").slice(0, 150));
