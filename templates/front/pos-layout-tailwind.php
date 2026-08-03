@@ -474,7 +474,7 @@ if (
         align-items: center;
         overflow-x: auto;
         overflow-y: hidden;
-        padding: 3px 4px 5px;
+        padding: 3px 4px 2px;
         /* border: 1px solid var(--pos-compact-border-soft); */
         border-radius: 10px;
         /* background: linear-gradient(180deg, #fdfefe 0%, #edf4fd 100%); */
@@ -543,7 +543,7 @@ if (
         background: #FFFFFF;
         border-color: #E5E7EB;
         font-size: 12px;
-        padding: 8px 12px;
+        padding: 5px 12px;
         box-shadow: none;
     }
 
@@ -615,9 +615,8 @@ if (
         font-size: 15px;
         font-weight: 500;
         line-height: 1.3;
-        padding: 8px 12px;
-        /* 42px: chạm đủ lớn, đồng bộ chiều cao mọi ô nhập + dropdown ở toolbar */
-        min-height: 42px;
+        padding: 5px 12px;
+        min-height: 38px;
         transition: border-color 0.16s ease, box-shadow 0.16s ease;
     }
 
@@ -832,7 +831,6 @@ if (
     /* Ô search: điểm bắt đầu của mọi giao dịch → cao nhất, viền rõ nhất */
     .pos-compact-searchbox__input {
         padding-right: 54px;
-        min-height: 47px;
         font-size: 16px;
         font-weight: 600;
         border-color: #94A9C2;
@@ -857,7 +855,6 @@ if (
         top: 50%;
         right: 7px;
         transform: translateY(-50%);
-        /* Vuông 34px: cân đối trong ô 47px và đủ lớn để bấm chính xác */
         width: 34px;
         height: 34px;
         border-radius: 8px;
@@ -1510,7 +1507,7 @@ if (
     .pos-compact-customer__details,
     .pos-compact-customer__staff {
         display: grid;
-        gap: 8px;
+        gap: 4px 8px;
         align-content: start;
         min-width: 0;
     }
@@ -1842,7 +1839,6 @@ if (
         margin-bottom: 5px;
     }
 
-    /* Ô ghi chú ở footer chỉ cao ~42px; nút này mở modal to để nhập dài */
     .pos-compact-note-expand {
         display: inline-flex;
         align-items: center;
@@ -1873,10 +1869,10 @@ if (
     }
 
     .pos-compact-textarea {
-        min-height: 42px;
+        min-height: 38px;
         /* Lấp đầy chiều cao dải footer thay vì cố định vài dòng */
         height: 100%;
-        padding: 8px 12px;
+        padding: 5px 12px;
         border-color: #E5E7EB;
         resize: none;
     }
@@ -2036,7 +2032,7 @@ if (
        với nút Thanh toán. */
     .pos-compact-summary__totals .pos-compact-menu__btn {
         justify-content: center;
-        min-height: 42px;
+        min-height: 38px;
         font-size: 14px;
         font-weight: 600;
         border-radius: 10px;
@@ -2199,8 +2195,8 @@ if (
 
     .pos-promo-search__input {
         width: 100%;
-        min-height: 42px;
-        padding: 9px 40px 9px 38px;
+        min-height: 38px;
+        padding: 7px 40px 7px 38px;
         border: 1px solid var(--pos-c-border);
         border-radius: 10px;
         background: #fff;
@@ -2699,7 +2695,7 @@ if (
         }
 
         .pos-compact-customer-search__input {
-            height: 42px !important;
+            height: 38px !important;
         }
 
         .pos-compact-customer-action,
@@ -2822,7 +2818,7 @@ if (
         }
 
         .pos-compact-customer-search__input {
-            height: 42px !important;
+            height: 38px !important;
         }
 
         .pos-compact-summary__line--grand,
@@ -7869,12 +7865,12 @@ if (
     <div x-show="showTodayCustomersModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showTodayCustomersModal = false"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-[1200px] h-[78vh] overflow-hidden flex flex-col">
-            <div class="sticky top-0 bg-white border-b px-5 py-3 flex items-center justify-between">
+            <div class="sticky top-0 bg-white border-b px-4 py-2 flex items-center justify-between">
                 <div>
-                    <h3 class="text-base font-bold text-slate-800">Khách mua hôm nay</h3>
-                    <p class="text-[11px] text-slate-500">
+                    <div class="text-base font-bold text-slate-800">Khách mua hôm nay</div>
+                    <div class="text-[11px] text-slate-500">
                         Bấm `Bán tiếp` để chọn nhanh khách, hoặc bấm 1 lần vào dòng để mở lịch sử mua của khách đó.
-                    </p>
+                    </div>
                 </div>
                 <button x-on:click="showTodayCustomersModal = false" class="text-gray-400 hover:text-gray-600">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
@@ -7884,7 +7880,7 @@ if (
                     </svg>
                 </button>
             </div>
-            <div class="flex-1 min-h-0 p-4 bg-slate-50">
+            <div class="flex-1 min-h-0 px-4 py-3 bg-slate-50" style="max-height: 90vh; overflow-y: auto;">
                 <section
                     class="h-full rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
                     <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200">
@@ -7973,7 +7969,7 @@ if (
                     </svg>
                 </button>
             </div>
-            <div class="flex-1 min-h-0 px-4 py-3 bg-slate-50">
+            <div class="flex-1 min-h-0 px-4 py-3 bg-slate-50" style="max-height: 90vh; overflow-y: auto;">
                 <div class="h-full grid grid-rows-[minmax(260px,1fr)_minmax(220px,0.9fr)] gap-4">
                     <section
                         class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
@@ -8405,11 +8401,12 @@ if (
         <div class="absolute inset-0" x-on:click="closeExchangeReturnModal()"></div>
         <div class="relative z-10 flex w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl bg-white"
             style="height:85vh;">
-            <div class="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+            <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
                 <div>
-                    <h3 class="text-base font-bold text-slate-800">Hoàn hàng / đổi hàng</h3>
-                    <p class="text-[11px] text-slate-500">Đơn hoàn tạo phiếu hoàn riêng, hàng đổi tạo thành đơn bán mới.
-                    </p>
+                    <div class="text-base font-bold text-slate-800">Hoàn hàng / đổi hàng</div>
+                    <div class="text-[11px] text-slate-500">Đơn hoàn tạo phiếu hoàn riêng, hàng đổi tạo thành đơn bán
+                        mới.
+                    </div>
                 </div>
                 <button x-on:click="closeExchangeReturnModal()" class="text-gray-400 hover:text-gray-600">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
@@ -8670,7 +8667,7 @@ if (
                 class="absolute inset-0 z-20 flex items-center justify-center bg-black bg-opacity-50 p-5">
                 <div class="relative bg-white rounded-2xl w-full max-w-[1500px] overflow-hidden flex flex-col"
                     style="height:70vh;">
-                    <div class="flex items-center justify-between border-b border-slate-200 px-5 py-4">
+                    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
                         <div>
                             <div class="text-base font-bold text-slate-800">Chọn đơn bán của khách</div>
                             <div class="text-[11px] text-slate-500">Chỉ đơn còn trong hạn hoàn mới được bấm chọn.</div>
