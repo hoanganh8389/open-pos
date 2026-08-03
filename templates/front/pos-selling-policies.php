@@ -286,6 +286,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         var body = new FormData();
         body.append('action', 'tgs_pos_get_selling_policies');
         body.append('nonce', nonce);
+        body.append('blog_id', window.posCommonConfig && window.posCommonConfig.blogId ? window.posCommonConfig.blogId : '');
 
         fetch(ajaxUrl, {
             method: 'POST',
@@ -412,6 +413,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         var body = new FormData();
         body.append('action', 'tgs_pos_get_policy_orders');
         body.append('nonce', nonce);
+        body.append('blog_id', window.posCommonConfig && window.posCommonConfig.blogId ? window.posCommonConfig.blogId : '');
         body.append('policy_id', String(currentPolicyOrdersId));
         if (startVal) body.append('start_date', startVal);
         if (endVal) body.append('end_date', endVal);
@@ -560,6 +562,7 @@ $nonce = wp_create_nonce('tmd_pos_nonce');
         fd.append('action', 'tgs_pos_get_order_detail');
         fd.append('order_id', String(ledgerId));
         fd.append('nonce', nonce);
+        fd.append('blog_id', window.posCommonConfig && window.posCommonConfig.blogId ? window.posCommonConfig.blogId : '');
 
         fetch(ajaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(function (res) { return res.json(); })

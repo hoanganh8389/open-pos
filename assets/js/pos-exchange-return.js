@@ -224,7 +224,10 @@ window.posExchangeReturnMethods = {
       this.exchangeReturn.saleItems.length === 0
     ) {
       this.loadExchangeReturnOrders();
+      return;
     }
+
+    this.loadExchangeReturnOrders({ openPicker: false });
   },
 
   closeExchangeReturnModal(options = {}) {
@@ -241,7 +244,11 @@ window.posExchangeReturnMethods = {
     }
 
     const shouldOpenPicker = options.openPicker !== false;
+    if (shouldOpenPicker) {
+      this.exchangeReturn.orderPickerOpen = true;
+    }
     this.exchangeReturn.loadingOrders = true;
+    this.exchangeReturn.orders = [];
     this.exchangeReturn.orderPickerError = "";
     const formData = new FormData();
     formData.append("action", "tgs_pos_exchange_list_customer_orders");
@@ -260,9 +267,6 @@ window.posExchangeReturnMethods = {
         throw new Error(result?.data?.message || "Không tải được danh sách đơn");
       }
       this.exchangeReturn.orders = Array.isArray(result.data?.orders) ? result.data.orders : [];
-      if (shouldOpenPicker) {
-        this.exchangeReturn.orderPickerOpen = true;
-      }
       this.queueExchangeReturnDraftSave();
     } catch (error) {
       this.exchangeReturn.orderPickerError = error?.message || "Không tải được danh sách đơn";

@@ -15,6 +15,31 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
     {
         private const GIFT_TYPES = [2, 6];
 
+        private static function bootstrap_requested_blog_context()
+        {
+            if (!is_multisite()) {
+                return;
+            }
+
+            $requested_blog_id = intval($_REQUEST['blog_id'] ?? 0);
+            if ($requested_blog_id <= 0 || $requested_blog_id === get_current_blog_id()) {
+                return;
+            }
+
+            if (get_blog_details($requested_blog_id)) {
+                switch_to_blog($requested_blog_id);
+            }
+        }
+
+        private static function current_user_can_access_pos()
+        {
+            if (class_exists('TGS_POS_Permission')) {
+                return TGS_POS_Permission::current_user_can_use_pos();
+            }
+
+            return is_user_logged_in() && current_user_can('read');
+        }
+
         public static function init()
         {
             add_action('wp_ajax_tgs_pos_get_selling_policies', [__CLASS__, 'get_selling_policies']);
@@ -24,9 +49,14 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
         public static function get_selling_policies()
         {
+            self::bootstrap_requested_blog_context();
             check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-            if (!current_user_can('read')) {
+            if (!self::current_user_can_access_pos()) {
+                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+            }
+
+            if (!self::current_user_can_access_pos()) {
                 wp_send_json_error(['message' => 'Bạn không có quyền truy cập.']);
             }
 
@@ -218,7 +248,12 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
         public static function get_policy_orders()
         {
+            self::bootstrap_requested_blog_context();
             check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+            if (!self::current_user_can_access_pos()) {
+                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+            }
 
             global $wpdb;
 
@@ -268,7 +303,12 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
         public static function get_policy_stats()
         {
+            self::bootstrap_requested_blog_context();
             check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+            if (!self::current_user_can_access_pos()) {
+                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+            }
 
             global $wpdb;
 

@@ -3926,6 +3926,12 @@ if (
                 <div class="pos-compact-search-modal__footer">
                     <span></span>
                     <div class="flex gap-2">
+                        <button type="button" class="pos-compact-submit px-4 text-sm"
+                            style="background:#f97316; font-size: 13px; min-height:44px;font-weight: 600;"
+                            :disabled="!canStartCompactCheckout()"
+                            x-on:click="closeCompactPromotionModal(); handleCompactCheckout()">
+                            Tiến hành thanh toán
+                        </button>
                         <button type="button" class="pos-compact-menu__btn"
                             x-on:click="closeCompactPromotionModal()">Đóng</button>
                     </div>
@@ -8444,7 +8450,7 @@ if (
                                 <div class="flex gap-2">
                                     <button type="button"
                                         class="pos-exchange-accent-btn rounded-lg px-2.5 py-1.5 text-sm font-medium"
-                                        x-on:click="exchangeReturn.orderPickerOpen = true">Chọn đơn</button>
+                                        x-on:click="loadExchangeReturnOrders()">Chọn đơn</button>
                                 </div>
                             </div>
 

@@ -364,17 +364,29 @@ window.posCartMethods = {
     if (rawItems.length === 0) return;
 
     const rawItem = rawItems[0];
+    const currentBaseQty = this.getItemBaseQty(rawItem);
     const configs = Array.isArray(rawItem.saleUnitConfigs) ? rawItem.saleUnitConfigs : [];
     const matched = configs.find((cfg) => String(cfg.unit) === String(newUnit));
     if (!matched) return;
 
     const newRatio = Number(matched.ratio || 1) || 1;
+    const convertedSaleQty = Math.floor(currentBaseQty / newRatio);
+    const nextSaleQty =
+      currentBaseQty > 0
+        ? Math.max(1, convertedSaleQty)
+        : 0;
+    const targetBaseQty = nextSaleQty * newRatio;
 
     rawItems.forEach((sourceItem) => {
       sourceItem.selectedSaleUnit = matched.unit;
       sourceItem.selectedSaleUnitRatio = newRatio;
       this.applySaleUnitPricing(sourceItem, matched);
     });
+
+    if (!rawItem.isTracking && targetBaseQty !== currentBaseQty) {
+      await this.setQtyNonTracking(item, targetBaseQty);
+      return;
+    }
 
     this.updateChange();
     if (typeof this.queueCartStateSave === "function") {
