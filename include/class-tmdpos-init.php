@@ -53,6 +53,10 @@ if (!class_exists('Tmdpos_Init')) {
             add_action('wp_ajax_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
             add_action('wp_ajax_nopriv_tgs_pos_check_session', array($this, 'tgs_pos_check_session'));
 
+            // Nhận báo cáo "vì sao vừa bị đá khỏi phiên" (xem tgs_pos_log_logout_reason)
+            add_action('wp_ajax_tgs_pos_log_logout_reason', array($this, 'tgs_pos_log_logout_reason'));
+            add_action('wp_ajax_nopriv_tgs_pos_log_logout_reason', array($this, 'tgs_pos_log_logout_reason'));
+
             // add pos menu
             add_action('admin_init', array($this, 'tmdpos_add_pos_screen'));
 
@@ -486,6 +490,64 @@ if (!class_exists('Tmdpos_Init')) {
                 'login_url' => wp_login_url(home_url('pos')),
                 'server_time' => time(),
             ]);
+        }
+
+        /**
+         * Nhận báo cáo "vì sao máy này vừa bị đá khỏi phiên POS".
+         *
+         * Bộ gác phía JS chuyển thẳng người dùng sang trang đăng nhập, mà chuyển
+         * trang là console sạch trơn — nên trước giờ không có cách nào biết request
+         * nào châm ngòi. Không thể bảo nhân viên bán hàng mở F12, vậy nên máy tự
+         * gửi về đây, người sửa đọc file log từ xa.
+         *
+         * CHỈ GHI NHẬN, KHÔNG CAN THIỆP: endpoint này không đổi hành vi của POS.
+         *
+         * CỐ Ý không kiểm tra nonce và có cả bản nopriv: đúng lúc cần đo thì
+         * nonce/phiên có thể đã hỏng, bắt xác thực là mất luôn thứ cần đo.
+         * Bù lại phải tự phòng thủ: giới hạn độ dài từng trường và chặn file phình.
+         */
+        public function tgs_pos_log_logout_reason()
+        {
+            $log_file = self::logout_log_path();
+
+            // Endpoint mở nên phải chặn file phình vô hạn (bài học từ debug.log 687MB)
+            if (file_exists($log_file) && filesize($log_file) > 1048576) {
+                @unlink($log_file);
+            }
+
+            $field = function ($key, $limit = 200) {
+                $raw = isset($_POST[$key]) ? wp_unslash($_POST[$key]) : '';
+                return mb_substr(sanitize_text_field($raw), 0, $limit);
+            };
+
+            $line = sprintf(
+                "[%s UTC] blog=%d user=%d shop=%s | action=%s status=%s nguon=%s | url=%s | body=%s | ua=%s\n",
+                gmdate('d-M-Y H:i:s'),
+                get_current_blog_id(),
+                get_current_user_id(),
+                get_bloginfo('name'),
+                $field('pos_action', 80),
+                $field('status', 10),
+                $field('nguon', 30),
+                $field('url', 200),
+                $field('body', 300),
+                $field('ua', 150)
+            );
+
+            @file_put_contents($log_file, $line, FILE_APPEND | LOCK_EX);
+
+            wp_send_json_success(['logged' => true]);
+        }
+
+        /**
+         * File log đặt trong uploads để chắc chắn có quyền ghi trên mọi host.
+         * Multisite: mỗi shop có thư mục uploads riêng nên log tách sẵn theo shop.
+         */
+        private static function logout_log_path()
+        {
+            $uploads = wp_upload_dir();
+            $base = !empty($uploads['basedir']) ? $uploads['basedir'] : WP_CONTENT_DIR;
+            return trailingslashit($base) . 'tgs-pos-logout.log';
         }
 
         /**

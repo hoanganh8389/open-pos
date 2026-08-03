@@ -4080,8 +4080,14 @@ if (
                                 <div class="bg-white rounded-lg p-2.5 hover:shadow-md cursor-pointer border border-gray-200"
                                     x-on:click="selectProductFromSearch(product, { source: 'search' })">
                                     <div class="flex items-center gap-2.5 product-box">
-                                        <img :src="product.image"
-                                            class="w-12 h-12 xl:w-14 xl:h-14 rounded-lg object-cover" />
+                                        <!-- Đã bỏ <img :src="product.image"> ở đây.
+                                             Khối này nằm trong x-show → Alpine VẪN render DOM (chỉ display:none),
+                                             nên mỗi phím gõ là trình duyệt tải ảnh cho toàn bộ kết quả — ảnh nằm
+                                             trên domain khác nên đa số trả về ERR_BLOCKED, rác đầy tab Network.
+                                             Layout compact đang dùng không hiển thị ảnh, nên bỏ hẳn.
+                                             Field product.image VẪN GIỮ trong dữ liệu: modal chọn số lượng / lô
+                                             (selectedProductForQty, selectedProductForLot) còn dùng, nhưng chỉ
+                                             tải 1 ảnh khi thực sự mở modal. -->
                                         <div class="flex-grow">
                                             <p class="font-medium text-gray-800 text-base xl:text-lg leading-5"
                                                 x-text="product.name"></p>

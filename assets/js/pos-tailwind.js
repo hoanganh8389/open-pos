@@ -92,6 +92,41 @@ function installPosAdminAjaxSessionGuard() {
     return null;
   };
 
+  /**
+   * Báo về server: vì sao máy này vừa bị đá khỏi phiên.
+   *
+   * THUẦN GHI NHẬN — không đổi hành vi POS. Người dùng vẫn bị đá y như trước,
+   * chỉ khác là giờ có để lại dấu vết. Đọc ở: wp-content/uploads/tgs-pos-logout.log
+   * (multisite thì trong uploads/sites/<blog_id>/).
+   *
+   * Dùng sendBeacon vì trình duyệt bảo đảm gửi xong kể cả khi trang đang bị
+   * điều hướng đi — fetch thường sẽ bị huỷ giữa chừng, đúng lúc ta cần nó nhất.
+   */
+  const reportLogoutCause = (info) => {
+    try {
+      const payload = new FormData();
+      payload.append("action", "tgs_pos_log_logout_reason");
+      payload.append("pos_action", String(info.action || ""));
+      payload.append("status", String(info.status || ""));
+      payload.append("nguon", String(info.nguon || ""));
+      payload.append("url", String(location.href || "").slice(0, 200));
+      payload.append("body", String(info.body || "").slice(0, 300));
+      payload.append("ua", String(navigator.userAgent || "").slice(0, 150));
+
+      const url = getConfig().ajaxUrl || "/wp-admin/admin-ajax.php";
+
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon(url, payload);
+      } else {
+        originalFetch(url, { method: "POST", body: payload, keepalive: true });
+      }
+
+      console.error("[POS] Bị đá khỏi phiên:", info);
+    } catch (e) {
+      // Ghi nhận hỏng thì thôi, tuyệt đối không được làm hỏng luồng chính
+    }
+  };
+
   const showExpiredSessionNotice = () => {
     if (window.__tgsPosExpiredSessionNotified) {
       return;
@@ -229,6 +264,12 @@ function installPosAdminAjaxSessionGuard() {
 
         if (!response.ok || !payload?.success) {
           if (response.status === 401) {
+            reportLogoutCause({
+              nguon: "check-session",
+              action: "tgs_pos_check_session",
+              status: response.status,
+              body: String(rawText || "").trim().slice(0, 300),
+            });
             showExpiredSessionNotice();
             return { active: false, reason: "expired" };
           }
@@ -289,6 +330,13 @@ function installPosAdminAjaxSessionGuard() {
       }
 
       if (isExpiredAdminAjaxResponse(response, responseText, input, init)) {
+        reportLogoutCause({
+          nguon: "fetch-guard",
+          action: getPosAction(input, init) || "(khong ro)",
+          status: response.status,
+          // 300 ký tự đầu đủ để phân biệt: "0", trang login, hay JSON lỗi cụ thể
+          body: String(responseText || "").trim().slice(0, 300),
+        });
         showExpiredSessionNotice();
         throw new Error("POS session expired");
       }
