@@ -69,6 +69,15 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <td colspan="9" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
                     </tr>
                 </tbody>
+                <tfoot id="orders-table-footer" class="sticky bottom-0 z-20 border-t-2 border-gray-200 bg-gray-50">
+                    <tr class="text-sm font-semibold text-gray-700">
+                        <td class="py-2 px-2 text-center" id="orders-footer-count">0</td>
+                        <td colspan="4" class="py-2 px-2"></td>
+                        <td class="py-2 px-2 text-right" id="orders-footer-total">0đ</td>
+                        <td class="py-2 px-2 text-right" id="orders-footer-items">0</td>
+                        <td colspan="2" class="py-2 px-2"></td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
     </div>
@@ -298,6 +307,17 @@ tgs_pos_layout_header('POS Orders', 'orders');
         top: 29px;
         z-index: 29;
         background: #fff;
+    }
+
+    .pos-table-scroll-frame tfoot {
+        position: sticky;
+        bottom: 0;
+        z-index: 28;
+    }
+
+    .pos-table-scroll-frame tfoot td {
+        background: #f9fafb;
+        box-shadow: 0 -1px 0 #e5e7eb;
     }
 
     .mobile-menu-overlay {
@@ -628,6 +648,23 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
         });
     }
 
+    function updateOrdersFooter() {
+        const countEl = document.getElementById('orders-footer-count');
+        const totalEl = document.getElementById('orders-footer-total');
+        const itemsEl = document.getElementById('orders-footer-items');
+        if (!countEl || !totalEl || !itemsEl) return;
+
+        const summary = filteredOrders.reduce((acc, order) => {
+            acc.total += Number(order.total || 0);
+            acc.items += Number(order.item_count || 0);
+            return acc;
+        }, { total: 0, items: 0 });
+
+        countEl.textContent = formatNumber(filteredOrders.length);
+        totalEl.textContent = `${formatNumber(summary.total)}đ`;
+        itemsEl.textContent = formatNumber(summary.items);
+    }
+
     function renderOrdersTable() {
         const tbody = document.getElementById('order-table-body');
         if (!tbody) return;
@@ -643,11 +680,13 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
                     </td>
                 </tr>
             `;
+            updateOrdersFooter();
             return;
         }
 
         if (!filteredOrders.length) {
             tbody.innerHTML = '<tr id="order-empty-row"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
+            updateOrdersFooter();
             return;
         }
 
@@ -682,6 +721,7 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
                 </tr>
             `;
         }).join('');
+        updateOrdersFooter();
     }
 
     async function loadOrders() {

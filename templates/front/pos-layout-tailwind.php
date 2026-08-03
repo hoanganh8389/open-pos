@@ -7958,10 +7958,10 @@ if (
     <div x-show="showOrderHistoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showOrderHistoryModal = false"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-[1500px] h-[85vh] overflow-hidden flex flex-col">
-            <div class="sticky top-0 bg-white border-b px-5 py-3 flex items-center justify-between">
+            <div class="sticky top-0 bg-white border-b px-4 py-2 flex items-center justify-between">
                 <div>
-                    <h3 class="text-base font-bold text-slate-800">Lịch sử khách mua</h3>
-                    <p class="text-[11px] text-slate-500">
+                    <h3 class="text-base font-bold text-slate-800 mb-0">Lịch sử khách mua</h3>
+                    <p class="text-[11px] text-slate-500 mb-0">
                         Bấm 1 lần vào một phiếu ở bảng trên để nạp chi tiết sản phẩm và quà tặng xuống bảng dưới.
                     </p>
                 </div>
@@ -7973,7 +7973,7 @@ if (
                     </svg>
                 </button>
             </div>
-            <div class="flex-1 min-h-0 p-4 bg-slate-50">
+            <div class="flex-1 min-h-0 px-4 py-3 bg-slate-50">
                 <div class="h-full grid grid-rows-[minmax(260px,1fr)_minmax(220px,0.9fr)] gap-4">
                     <section
                         class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
@@ -8196,7 +8196,8 @@ if (
                     <button x-on:click="closeQRModal()"
                         class="flex-1 min-w-0 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Hủy</button>
                     <button x-on:click="printCurrentQrCode()"
-                        class="flex-1 min-w-0 py-3 border border-cyan-300 rounded-xl text-sm font-medium text-cyan-700 bg-white hover:bg-cyan-50">In mã QR</button>
+                        class="flex-1 min-w-0 py-3 border border-cyan-300 rounded-xl text-sm font-medium text-cyan-700 bg-white hover:bg-cyan-50">In
+                        mã QR</button>
                     <button x-show="qrModalMode !== 'split_preview'" x-on:click="confirmBankTransfer()"
                         :disabled="isVerifyingBankTransfer"
                         :class="isVerifyingBankTransfer ? 'bg-gray-300 cursor-not-allowed' : 'bg-cyan-500 hover:bg-cyan-600'"

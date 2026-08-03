@@ -2148,7 +2148,7 @@ class TGS_POS_Ajax_Order
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         $page = max(1, intval($_REQUEST['page'] ?? 1));
-        $per_page = max(12, min(60, intval($_REQUEST['per_page'] ?? 18)));
+        $per_page = max(1, intval($_REQUEST['per_page'] ?? 500));
         $filters = self::get_list_order_filters_from_request();
         $prepared_data = self::prepare_list_order_collection($filters);
         $filtered_data = $prepared_data['items'];
