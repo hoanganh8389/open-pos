@@ -1415,10 +1415,14 @@ function initPosApp() {
       const options = [
         { value: "cash", label: "Tiền mặt" },
         ...qrOptions,
+        { value: "card", label: "Thẻ" },
         ...normalOptions,
       ];
 
-      return options;
+      return options.filter(
+        (option, index, list) =>
+          list.findIndex((item) => item.value === option.value) === index,
+      );
     },
   };
 }

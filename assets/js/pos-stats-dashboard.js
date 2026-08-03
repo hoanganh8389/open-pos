@@ -28,7 +28,7 @@
     endDate: document.getElementById("dashboard-end-date"),
     applyButton: document.getElementById("dashboard-apply-filter"),
     resetDateButton: document.getElementById("dashboard-reset-date"),
-    loading: document.getElementById("dashboard-loading"),
+    loading: document.getElementById("dashboard-loading-overlay"),
     rangeLabel: document.getElementById("dashboard-range-label"),
     cashRevenue: document.getElementById("dashboard-cash-revenue"),
     transferRevenue: document.getElementById("dashboard-transfer-revenue"),

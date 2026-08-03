@@ -735,6 +735,7 @@ window.posOrderMethods = {
         const didPrint = await printHelper.printHtmlContent(receiptHtml, {
           title: this.receiptNo || receiptTitle,
           printWindow,
+          waitForPrintCompletion: true,
         });
 
         if (!didPrint) {
@@ -755,13 +756,12 @@ window.posOrderMethods = {
         `);
         printWindow.document.close();
         printWindow.print();
+        await new Promise((resolve) => setTimeout(resolve, 500));
       }
 
       this.receiptPrintStarted = true;
-      this.showToast(
-        "info",
-        "Kiểm tra máy in rồi chọn Đã in xong hoặc Không in được.",
-      );
+      this.markPrinted();
+      return;
     } finally {
       this.isReceiptLoading = false;
     }
@@ -1322,7 +1322,20 @@ window.posOrderMethods = {
       productId: gift?.productId || 0,
       tgsProductId: gift?.productId || 0,
       name: gift?.productName || gift?.product_name || "Quà tặng",
-      sku: gift?.sku || "",
+      sku:
+        gift?.sku ||
+        gift?.product_sku ||
+        gift?.gift_sku ||
+        gift?.gift_product_sku ||
+        gift?.free_product_sku ||
+        "",
+      product_sku:
+        gift?.sku ||
+        gift?.product_sku ||
+        gift?.gift_sku ||
+        gift?.gift_product_sku ||
+        gift?.free_product_sku ||
+        "",
       qty: Number(gift?.quantity || gift?.qty || 0),
       quantity: Number(gift?.quantity || gift?.qty || 0),
       unit_quantity: Number(gift?.quantity || gift?.qty || 0),
@@ -1740,6 +1753,8 @@ window.posOrderMethods = {
 
   /** Dòng nhỏ dưới tên hàng: "SKU • VAT 8% • CK 5%", hoặc "Quà tặng". */
   getReceiptItemSubline(item) {
+    return item?.sku || item?.product_sku || "—";
+
     // Quà khuyến mãi nằm trong giỏ dưới dạng dòng giá 0, có cờ
     // promotionGiftShadow / gift_type. Ghi rõ "Quà tặng" thay vì mã hàng để
     // khách biết món đó được tặng — bill in lại ở trang Đơn hàng cũng ghi vậy.

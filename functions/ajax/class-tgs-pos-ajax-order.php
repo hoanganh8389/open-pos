@@ -2148,7 +2148,7 @@ class TGS_POS_Ajax_Order
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         $page = max(1, intval($_REQUEST['page'] ?? 1));
-        $per_page = max(12, min(60, intval($_REQUEST['per_page'] ?? 18)));
+        $per_page = max(1, intval($_REQUEST['per_page'] ?? 500));
         $filters = self::get_list_order_filters_from_request();
         $prepared_data = self::prepare_list_order_collection($filters);
         $filtered_data = $prepared_data['items'];
@@ -2392,14 +2392,23 @@ class TGS_POS_Ajax_Order
     {
         global $wpdb;
 
-        $has_local_item_qty_column = $wpdb->get_var($wpdb->prepare(
-            "SHOW COLUMNS FROM $item_table LIKE %s",
-            'local_ledger_item_qty'
-        )) === 'local_ledger_item_qty';
-        $has_quantity_column = $wpdb->get_var($wpdb->prepare(
-            "SHOW COLUMNS FROM $item_table LIKE %s",
-            'quantity'
-        )) === 'quantity';
+        static $column_cache = [];
+
+        if (!isset($column_cache[$item_table])) {
+            $column_cache[$item_table] = [
+                'local_ledger_item_qty' => $wpdb->get_var($wpdb->prepare(
+                    "SHOW COLUMNS FROM $item_table LIKE %s",
+                    'local_ledger_item_qty'
+                )) === 'local_ledger_item_qty',
+                'quantity' => $wpdb->get_var($wpdb->prepare(
+                    "SHOW COLUMNS FROM $item_table LIKE %s",
+                    'quantity'
+                )) === 'quantity',
+            ];
+        }
+
+        $has_local_item_qty_column = !empty($column_cache[$item_table]['local_ledger_item_qty']);
+        $has_quantity_column = !empty($column_cache[$item_table]['quantity']);
 
         if ($has_local_item_qty_column && $has_quantity_column) {
             return 'COALESCE(li.local_ledger_item_qty, li.quantity)';
@@ -2470,9 +2479,7 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Bảng local_ledger không tồn tại']);
         }
 
-        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
         $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
         $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
@@ -2481,47 +2488,7 @@ class TGS_POS_Ajax_Order
                        customer_user.user_login AS customer_user_login,
                        cashier_user.display_name AS cashier_display_name,
                        cashier_user.user_login AS cashier_user_login,
-                       m.local_ledger_meta_value,
-                       (
-                           SELECT COALESCE(SUM($item_qty_expression), 0)
-                           FROM $item_table li
-                           WHERE li.local_ledger_id = COALESCE(
-                               (
-                                   SELECT child_l.local_ledger_id
-                                   FROM $ledger_table child_l
-                                   WHERE child_l.local_ledger_parent_id = l.local_ledger_id
-                                   AND child_l.local_ledger_type = %d
-                                   AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
-                                   ORDER BY child_l.local_ledger_id DESC
-                                   LIMIT 1
-                               ),
-                               l.local_ledger_id
-                           )
-                           AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                       ) AS item_count,
-                       (
-                           SELECT COUNT(*)
-                           FROM $item_table li
-                           WHERE li.local_ledger_id = COALESCE(
-                               (
-                                   SELECT child_l.local_ledger_id
-                                   FROM $ledger_table child_l
-                                   WHERE child_l.local_ledger_parent_id = l.local_ledger_id
-                                   AND child_l.local_ledger_type = %d
-                                   AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
-                                   ORDER BY child_l.local_ledger_id DESC
-                                   LIMIT 1
-                               ),
-                               l.local_ledger_id
-                           )
-                           AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
-                           AND (
-                               COALESCE(li.local_ledger_item_gift_type, 0) = 1
-                               OR li.local_ledger_item_note LIKE %s
-                               OR li.local_ledger_item_meta LIKE %s
-                               OR li.local_ledger_item_meta LIKE %s
-                           )
-                       ) AS gift_item_count
+                       m.local_ledger_meta_value
                 FROM $ledger_table l
                 LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
                 LEFT JOIN $users_table customer_user ON p.user_wp_id = customer_user.ID
@@ -2534,17 +2501,113 @@ class TGS_POS_Ajax_Order
                   AND l.created_at < %s
                 ORDER BY l.created_at ASC, l.local_ledger_id ASC";
 
-        return $wpdb->get_results($wpdb->prepare($sql, [
-            $type_sale,
-            $type_sale,
-            '%Quà tặng KM%',
-            '%"is_gift":true%',
-            '%"is_gift":1%',
+        $rows = $wpdb->get_results($wpdb->prepare($sql, [
             $type_sale_order,
             $source_pos,
             $start,
             $end
-        ]), ARRAY_A);
+        ]), ARRAY_A) ?: [];
+
+        return self::attach_dashboard_order_item_aggregates($rows, $ledger_table, $item_table);
+    }
+
+    private static function attach_dashboard_order_item_aggregates(array $rows, $ledger_table, $item_table)
+    {
+        global $wpdb;
+
+        if (empty($rows)) {
+            return [];
+        }
+
+        $order_ids = array_values(array_unique(array_filter(array_map(static function ($row) {
+            return intval($row['local_ledger_id'] ?? 0);
+        }, $rows))));
+        if (empty($order_ids)) {
+            return $rows;
+        }
+
+        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
+        $placeholders = implode(', ', array_fill(0, count($order_ids), '%d'));
+
+        $child_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT parent_l.local_ledger_id AS order_id,
+                    COALESCE(MAX(child_l.local_ledger_id), parent_l.local_ledger_id) AS item_ledger_id
+             FROM $ledger_table parent_l
+             LEFT JOIN $ledger_table child_l
+               ON child_l.local_ledger_parent_id = parent_l.local_ledger_id
+              AND child_l.local_ledger_type = %d
+              AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+             WHERE parent_l.local_ledger_id IN ($placeholders)
+             GROUP BY parent_l.local_ledger_id",
+            ...array_merge([$type_sale], $order_ids)
+        ), ARRAY_A) ?: [];
+
+        $item_ledger_map = [];
+        $item_ledger_ids = [];
+        foreach ($child_rows as $child_row) {
+            $order_id = intval($child_row['order_id'] ?? 0);
+            $item_ledger_id = intval($child_row['item_ledger_id'] ?? 0);
+            if ($order_id <= 0 || $item_ledger_id <= 0) {
+                continue;
+            }
+            $item_ledger_map[$order_id] = $item_ledger_id;
+            $item_ledger_ids[$item_ledger_id] = $item_ledger_id;
+        }
+
+        if (empty($item_ledger_ids)) {
+            foreach ($rows as &$row) {
+                $row['item_count'] = 0;
+                $row['gift_item_count'] = 0;
+            }
+            unset($row);
+
+            return $rows;
+        }
+
+        $gift_note_like = '%Quà tặng KM%';
+        $gift_meta_true_like = '%"is_gift":true%';
+        $gift_meta_one_like = '%"is_gift":1%';
+        $item_ledger_placeholders = implode(', ', array_fill(0, count($item_ledger_ids), '%d'));
+
+        $aggregate_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT li.local_ledger_id AS item_ledger_id,
+                    COALESCE(SUM($item_qty_expression), 0) AS item_count,
+                    SUM(
+                        CASE
+                            WHEN COALESCE(li.local_ledger_item_gift_type, 0) = 1
+                              OR li.local_ledger_item_note LIKE %s
+                              OR li.local_ledger_item_meta LIKE %s
+                              OR li.local_ledger_item_meta LIKE %s
+                            THEN 1
+                            ELSE 0
+                        END
+                    ) AS gift_item_count
+             FROM $item_table li
+             WHERE li.local_ledger_id IN ($item_ledger_placeholders)
+               AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+             GROUP BY li.local_ledger_id",
+            ...array_merge([$gift_note_like, $gift_meta_true_like, $gift_meta_one_like], array_values($item_ledger_ids))
+        ), ARRAY_A) ?: [];
+
+        $aggregate_map = [];
+        foreach ($aggregate_rows as $aggregate_row) {
+            $aggregate_map[intval($aggregate_row['item_ledger_id'] ?? 0)] = [
+                'item_count' => floatval($aggregate_row['item_count'] ?? 0),
+                'gift_item_count' => intval($aggregate_row['gift_item_count'] ?? 0),
+            ];
+        }
+
+        foreach ($rows as &$row) {
+            $order_id = intval($row['local_ledger_id'] ?? 0);
+            $item_ledger_id = intval($item_ledger_map[$order_id] ?? $order_id);
+            $aggregate = $aggregate_map[$item_ledger_id] ?? ['item_count' => 0, 'gift_item_count' => 0];
+            $row['item_count'] = $aggregate['item_count'];
+            $row['gift_item_count'] = $aggregate['gift_item_count'];
+        }
+        unset($row);
+
+        return $rows;
     }
 
     /**
@@ -2815,115 +2878,10 @@ class TGS_POS_Ajax_Order
             return [];
         }
 
-        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
-        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
-        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
-        $type_customer_return = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
-        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
-
-        $sale_rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT
-                parent_l.local_ledger_id AS order_id,
-                li.local_product_name_id,
-                li.global_product_name_id,
-                li.local_product_sku,
-                li.local_ledger_item_meta,
-                li.local_ledger_item_gift_type,
-                li.local_ledger_item_note,
-                li.price AS item_price_snapshot,
-                li.local_ledger_item_price_after_discount AS item_price_after_discount,
-                li.local_ledger_item_tax_amount AS item_tax_amount,
-                {$item_qty_expression} AS item_qty
-             FROM {$ledger_table} parent_l
-             LEFT JOIN {$item_table} li ON li.local_ledger_id = COALESCE(
-                (
-                    SELECT child_l.local_ledger_id
-                    FROM {$ledger_table} child_l
-                    WHERE child_l.local_ledger_parent_id = parent_l.local_ledger_id
-                      AND child_l.local_ledger_type = %d
-                      AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
-                    ORDER BY child_l.local_ledger_id DESC
-                    LIMIT 1
-                ),
-                parent_l.local_ledger_id
-             )
-             WHERE parent_l.local_ledger_type = %d
-               AND parent_l.local_ledger_source = %d
-               AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
-               AND parent_l.created_at >= %s
-               AND parent_l.created_at < %s
-               AND li.local_ledger_id IS NOT NULL
-               AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
-            $type_sale,
-            $type_sale_order,
-            $source_pos,
-            $start,
-            $end
-        ), ARRAY_A) ?: [];
-
-        $return_rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT
-                l.local_ledger_id AS return_ledger_id,
-                li.local_ledger_item_id,
-                li.local_product_name_id,
-                li.global_product_name_id,
-                li.local_product_sku,
-                li.local_ledger_item_meta,
-                li.local_ledger_item_gift_type,
-                li.local_ledger_item_note,
-                li.price AS item_price_snapshot,
-                li.local_ledger_item_price_after_discount AS item_price_after_discount,
-                li.local_ledger_item_tax_amount AS item_tax_amount,
-                {$item_qty_expression} AS item_qty
-             FROM {$ledger_table} l
-             INNER JOIN {$item_table} li ON li.local_ledger_id = l.local_ledger_id
-             WHERE l.local_ledger_type = %d
-               AND l.local_ledger_source = %d
-               AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
-               AND l.created_at >= %s
-               AND l.created_at < %s
-               AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
-            $type_customer_return,
-            $source_pos,
-            $start,
-            $end
-        ), ARRAY_A) ?: [];
-
-        $source_item_ids = [];
-        foreach ($return_rows as $row) {
-            $item_meta = self::get_dashboard_item_meta($row);
-
-            $source_item_id = intval($item_meta['source_ledger_item_id'] ?? 0);
-            if ($source_item_id > 0) {
-                $source_item_ids[$source_item_id] = $source_item_id;
-            }
-        }
-
-        $source_item_map = [];
-        if (!empty($source_item_ids)) {
-            $placeholders = implode(',', array_fill(0, count($source_item_ids), '%d'));
-            $source_rows = $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT
-                        local_ledger_item_id,
-                        price AS item_price_snapshot,
-                        local_ledger_item_price_after_discount AS item_price_after_discount,
-                        local_ledger_item_tax_amount AS item_tax_amount,
-                        local_ledger_item_meta,
-                        local_ledger_item_gift_type,
-                        local_ledger_item_note
-                     FROM {$item_table}
-                     WHERE local_ledger_item_id IN ({$placeholders})
-                       AND (is_deleted = 0 OR is_deleted IS NULL)",
-                    ...array_values($source_item_ids)
-                ),
-                ARRAY_A
-            ) ?: [];
-
-            foreach ($source_rows as $source_row) {
-                $source_item_map[intval($source_row['local_ledger_item_id'] ?? 0)] = $source_row;
-            }
-        }
+        $raw_data = self::get_dashboard_sold_product_raw_data($start, $end, $ledger_table, $item_table);
+        $sale_rows = $raw_data['sale_rows'];
+        $return_rows = $raw_data['return_rows'];
+        $source_item_map = $raw_data['source_item_map'];
 
         $products = [];
         $stock_delta_totals = [];
@@ -3091,6 +3049,135 @@ class TGS_POS_Ajax_Order
         });
 
         return $products;
+    }
+
+    private static function get_dashboard_sold_product_raw_data($start, $end, $ledger_table, $item_table)
+    {
+        global $wpdb;
+
+        static $raw_data_cache = [];
+
+        $cache_key = implode('|', [$ledger_table, $item_table, (string) $start, (string) $end]);
+        if (isset($raw_data_cache[$cache_key])) {
+            return $raw_data_cache[$cache_key];
+        }
+
+        $item_qty_expression = self::get_dashboard_item_qty_expression($item_table);
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? TGS_LEDGER_TYPE_SALE : 2;
+        $type_customer_return = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+
+        $sale_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT
+                parent_l.local_ledger_id AS order_id,
+                li.local_product_name_id,
+                li.global_product_name_id,
+                li.local_product_sku,
+                li.local_ledger_item_meta,
+                li.local_ledger_item_gift_type,
+                li.local_ledger_item_note,
+                li.price AS item_price_snapshot,
+                li.local_ledger_item_price_after_discount AS item_price_after_discount,
+                li.local_ledger_item_tax_amount AS item_tax_amount,
+                {$item_qty_expression} AS item_qty
+             FROM {$ledger_table} parent_l
+             LEFT JOIN {$item_table} li ON li.local_ledger_id = COALESCE(
+                (
+                    SELECT child_l.local_ledger_id
+                    FROM {$ledger_table} child_l
+                    WHERE child_l.local_ledger_parent_id = parent_l.local_ledger_id
+                      AND child_l.local_ledger_type = %d
+                      AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
+                    ORDER BY child_l.local_ledger_id DESC
+                    LIMIT 1
+                ),
+                parent_l.local_ledger_id
+             )
+             WHERE parent_l.local_ledger_type = %d
+               AND parent_l.local_ledger_source = %d
+               AND (parent_l.is_deleted = 0 OR parent_l.is_deleted IS NULL)
+               AND parent_l.created_at >= %s
+               AND parent_l.created_at < %s
+               AND li.local_ledger_id IS NOT NULL
+               AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
+            $type_sale,
+            $type_sale_order,
+            $source_pos,
+            $start,
+            $end
+        ), ARRAY_A) ?: [];
+
+        $return_rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT
+                l.local_ledger_id AS return_ledger_id,
+                li.local_ledger_item_id,
+                li.local_product_name_id,
+                li.global_product_name_id,
+                li.local_product_sku,
+                li.local_ledger_item_meta,
+                li.local_ledger_item_gift_type,
+                li.local_ledger_item_note,
+                li.price AS item_price_snapshot,
+                li.local_ledger_item_price_after_discount AS item_price_after_discount,
+                li.local_ledger_item_tax_amount AS item_tax_amount,
+                {$item_qty_expression} AS item_qty
+             FROM {$ledger_table} l
+             INNER JOIN {$item_table} li ON li.local_ledger_id = l.local_ledger_id
+             WHERE l.local_ledger_type = %d
+               AND l.local_ledger_source = %d
+               AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+               AND l.created_at >= %s
+               AND l.created_at < %s
+               AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
+            $type_customer_return,
+            $source_pos,
+            $start,
+            $end
+        ), ARRAY_A) ?: [];
+
+        $source_item_ids = [];
+        foreach ($return_rows as $row) {
+            $item_meta = self::get_dashboard_item_meta($row);
+            $source_item_id = intval($item_meta['source_ledger_item_id'] ?? 0);
+            if ($source_item_id > 0) {
+                $source_item_ids[$source_item_id] = $source_item_id;
+            }
+        }
+
+        $source_item_map = [];
+        if (!empty($source_item_ids)) {
+            $placeholders = implode(',', array_fill(0, count($source_item_ids), '%d'));
+            $source_rows = $wpdb->get_results(
+                $wpdb->prepare(
+                    "SELECT
+                        local_ledger_item_id,
+                        price AS item_price_snapshot,
+                        local_ledger_item_price_after_discount AS item_price_after_discount,
+                        local_ledger_item_tax_amount AS item_tax_amount,
+                        local_ledger_item_meta,
+                        local_ledger_item_gift_type,
+                        local_ledger_item_note
+                     FROM {$item_table}
+                     WHERE local_ledger_item_id IN ({$placeholders})
+                       AND (is_deleted = 0 OR is_deleted IS NULL)",
+                    ...array_values($source_item_ids)
+                ),
+                ARRAY_A
+            ) ?: [];
+
+            foreach ($source_rows as $source_row) {
+                $source_item_map[intval($source_row['local_ledger_item_id'] ?? 0)] = $source_row;
+            }
+        }
+
+        $raw_data_cache[$cache_key] = [
+            'sale_rows' => $sale_rows,
+            'return_rows' => $return_rows,
+            'source_item_map' => $source_item_map,
+        ];
+
+        return $raw_data_cache[$cache_key];
     }
 
     private static function get_dashboard_strategic_mapping_for_skus(array $skus)
@@ -4584,6 +4671,8 @@ class TGS_POS_Ajax_Order
                 $gift_products[] = [
                     'productName' => $product_name ?: 'Sản phẩm tặng',
                     'productId' => $item['local_product_name_id'] ?? 0,
+                    'sku' => $product_sku,
+                    'product_sku' => $product_sku,
                     'quantity' => $unit_quantity > 0 ? $unit_quantity : $item_qty,
                     'unit' => $selected_unit_name,
                     'unit_name' => $selected_unit_name,

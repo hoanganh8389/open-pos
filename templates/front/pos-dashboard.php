@@ -34,6 +34,14 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     ]);
     ?>
 
+    <div id="dashboard-content-region" class="dashboard-content-region">
+        <div id="dashboard-loading-overlay" class="dashboard-loading-overlay hidden" aria-live="polite" aria-busy="true">
+            <div class="dashboard-loading-overlay__panel">
+                <div class="spinner"></div>
+                <span>Đang tải dữ liệu...</span>
+            </div>
+        </div>
+
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Tiền mặt</span>
@@ -109,6 +117,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         ]);
         ?>
     </section>
+    </div>
 </div>
 
 <button id="dashboard-open-hourly-modal-fixed" type="button" class="dashboard-hourly-floating-btn">
@@ -160,6 +169,45 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     border-color: color-mix(in srgb, var(--pos-accent) 35%, transparent);
     color: var(--pos-accent);
     box-shadow: 0 6px 14px rgba(15, 23, 42, 0.08);
+}
+
+#dashboard-loading {
+    display: none !important;
+}
+
+.dashboard-content-region {
+    position: relative;
+}
+
+.dashboard-loading-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 2.5rem 1rem 1rem;
+    background: rgba(248, 250, 252, 0.72);
+    backdrop-filter: blur(2px);
+    border-radius: 1.5rem;
+}
+
+.dashboard-loading-overlay.hidden {
+    display: none !important;
+}
+
+.dashboard-loading-overlay__panel {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.9rem 1.2rem;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    border-radius: 9999px;
+    background: rgba(255, 255, 255, 0.96);
+    color: #334155;
+    font-size: 0.92rem;
+    font-weight: 700;
+    box-shadow: 0 16px 36px rgba(15, 23, 42, 0.12);
 }
 
 .dashboard-card {

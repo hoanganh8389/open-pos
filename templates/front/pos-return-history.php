@@ -13,202 +13,163 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Return History', 'return_history');
 ?>
 
-<div class="pos-page-shell">
-    <?php tgs_pos_render_page_topbar('Lịch sử hoàn hàng'); ?>
+<div class="flex-1 overflow-y-auto p-6">
+    <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-3">
+            <button id="mobile-menu-toggle"
+                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
+                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+                </svg>
+            </button>
+            <h1 class="text-xl font-bold pos-accent mb-0">Lịch sử hoàn hàng</h1>
+        </div>
+        <a href="<?php echo esc_url(home_url('pos')); ?>" class="text-sm text-gray-500 hover:text-gray-700">← Quay về POS</a>
+    </div>
 
     <?php
     tgs_pos_render_date_filter_card([
         'start_id' => 'return-start-date',
-        'end_id' => 'return-end-date',
+        'end_id'   => 'return-end-date',
         'apply_id' => 'return-apply-date',
         'reset_id' => 'return-reset-date',
-        'extra_html' => '<div class="mt-3 flex items-center justify-between gap-3">'
-            . '<p id="return-range-label" class="text-sm text-gray-500">Đang hiển thị dữ liệu hôm nay.</p>'
-            . '<div id="return-loading-chip" class="hidden items-center gap-2 text-sm text-gray-500 shrink-0">'
-            . '<div class="spinner"></div>'
-            . '<span>Đang tải dữ liệu...</span>'
-            . '</div>'
-            . '</div>',
     ]);
     ?>
 
-    <section class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
-        <div class="return-metric-card">
-            <span class="return-metric-card__label">Phiếu hoàn</span>
-            <strong id="return-summary-count" class="return-metric-card__value">0</strong>
-            <span class="return-metric-card__hint">Số phiếu hoàn trong khoảng chọn</span>
-        </div>
-        <div class="return-metric-card return-metric-card--accent">
-            <span class="return-metric-card__label">Tổng tiền hoàn</span>
-            <strong id="return-summary-amount" class="return-metric-card__value">0đ</strong>
-            <span class="return-metric-card__hint">Tổng giá trị đã hoàn</span>
-        </div>
-        <div class="return-metric-card return-metric-card--soft">
-            <span class="return-metric-card__label">Khách hoàn</span>
-            <strong id="return-summary-customers" class="return-metric-card__value">0</strong>
-            <span class="return-metric-card__hint">Số khách có phát sinh hoàn hàng</span>
-        </div>
-    </section>
-
-    <section class="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden">
-        <div class="px-5 py-4 border-b border-slate-200 bg-[linear-gradient(135deg,#f8fafc_0%,#ffffff_60%,#fef3f2_100%)]">
-            <div class="flex flex-col gap-2 lg:flex-row lg:items-end lg:justify-between">
-                <div>
-                    <h2 class="text-lg font-semibold text-slate-900 mb-1">Danh sách phiếu hoàn</h2>
-                    <p class="text-sm text-slate-500 mb-0">Chọn một dòng để mở bảng chi tiết trượt từ bên phải.</p>
-                </div>
-            </div>
-        </div>
-
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
             <table class="min-w-full text-sm" id="return-history-table">
                 <thead>
-                    <tr class="border-b border-slate-200 text-left">
-                        <th class="py-3 px-3">Mã hoàn</th>
-                        <th class="py-3 px-3">Đơn gốc</th>
-                        <th class="py-3 px-3">Khách hàng</th>
-                        <th class="py-3 px-3">Thu ngân</th>
-                        <th class="py-3 px-3 text-right">SL dòng</th>
-                        <th class="py-3 px-3 text-right">Tiền hoàn</th>
-                        <th class="py-3 px-3">Ngày hoàn</th>
-                        <th class="py-3 px-3">Lý do</th>
+                    <tr class="text-left text-gray-600 border-b">
+                        <th class="py-2 px-2 text-center">STT</th>
+                        <th class="py-2 px-2">Mã hoàn</th>
+                        <th class="py-2 px-2">Đơn gốc</th>
+                        <th class="py-2 px-2">Khách hàng</th>
+                        <th class="py-2 px-2">SĐT</th>
+                        <th class="py-2 px-2 text-right">Tổng tiền</th>
+                        <th class="py-2 px-2 text-right">Số món</th>
+                        <th class="py-2 px-2">Ngày tạo</th>
+                        <th class="py-2 px-2">Lý do</th>
                     </tr>
-                    <tr class="border-b border-slate-200 bg-slate-50/70">
-                        <th class="py-2 px-3"><input type="text" data-col-filter="code" class="return-column-filter" placeholder="Lọc mã hoàn"></th>
-                        <th class="py-2 px-3"><input type="text" data-col-filter="sale_code" class="return-column-filter" placeholder="Lọc đơn gốc"></th>
-                        <th class="py-2 px-3"><input type="text" data-col-filter="customer" class="return-column-filter" placeholder="Lọc khách hàng"></th>
-                        <th class="py-2 px-3"><input type="text" data-col-filter="cashier" class="return-column-filter" placeholder="Lọc thu ngân"></th>
-                        <th class="py-2 px-3"><input type="text" data-col-filter="items" class="return-column-filter" placeholder="Lọc SL dòng"></th>
-                        <th class="py-2 px-3"><input type="text" data-col-filter="total" class="return-column-filter" placeholder="Lọc tiền hoàn"></th>
-                        <th class="py-2 px-3"><input type="text" data-col-filter="created" class="return-column-filter" placeholder="Lọc ngày hoàn"></th>
-                        <th class="py-2 px-3"><input type="text" data-col-filter="reason" class="return-column-filter" placeholder="Lọc lý do"></th>
+                    <tr class="border-b">
+                        <th class="py-2 px-2"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="code" class="column-filter" placeholder="Lọc mã"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="sale_code" class="column-filter" placeholder="Lọc đơn gốc"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="customer" class="column-filter" placeholder="Lọc khách"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="phone" class="column-filter" placeholder="Lọc SĐT"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="total" class="column-filter" placeholder="Lọc tiền"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="items" class="column-filter" placeholder="Lọc số món"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter" placeholder="Lọc ngày"></th>
+                        <th class="py-2 px-2"><input type="text" data-col-filter="reason" class="column-filter" placeholder="Lọc lý do"></th>
                     </tr>
                 </thead>
                 <tbody id="return-list-body">
                     <tr id="return-list-empty">
-                        <td colspan="8" class="text-center text-slate-400 py-10">Chưa có phiếu hoàn hàng.</td>
+                        <td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng nào.</td>
                     </tr>
                 </tbody>
+                <tfoot id="return-table-footer" class="sticky bottom-0 z-20 border-t-2 border-gray-200 bg-gray-50">
+                    <tr class="text-sm font-semibold text-gray-700">
+                        <td class="py-2 px-2 text-center" id="return-footer-count">0</td>
+                        <td colspan="4" class="py-2 px-2"></td>
+                        <td class="py-2 px-2 text-right" id="return-footer-total">0đ</td>
+                        <td class="py-2 px-2 text-right" id="return-footer-items">0</td>
+                        <td colspan="2" class="py-2 px-2"></td>
+                    </tr>
+                </tfoot>
             </table>
         </div>
-    </section>
+    </div>
 </div>
 
-<div id="return-detail-overlay" class="return-drawer-overlay hidden"></div>
-<aside id="return-detail-drawer" class="return-drawer" aria-hidden="true">
-    <div class="return-drawer__shell">
-        <div class="return-drawer__header">
-            <div>
-                <p class="return-drawer__eyebrow">Chi tiết phiếu hoàn</p>
-                <h3 id="return-detail-title" class="return-drawer__title">Chưa chọn phiếu</h3>
-                <p id="return-detail-subtitle" class="return-drawer__subtitle">Chọn một dòng ở bảng để xem chi tiết.</p>
+<div id="return-detail-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
+    <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeReturnDetail()"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
+        <div id="return-detail-content" class="overflow-y-auto flex-1">
+            <div id="return-detail-loading" class="text-center text-gray-500 py-8">
+                <div class="spinner mx-auto mb-2"></div>
+                <span>Đang tải chi tiết...</span>
             </div>
-            <button type="button" class="return-drawer__close" id="return-detail-close" aria-label="Đóng panel">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" />
-                </svg>
+            <div id="return-detail-body" class="hidden"></div>
+        </div>
+
+        <div class="p-4 bg-gray-50 border-t flex gap-3">
+            <button onclick="closeReturnDetail()"
+                class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
+                Đóng
             </button>
         </div>
-
-        <div class="return-drawer__body">
-            <div id="return-detail-loading" class="return-drawer__loading hidden">
-                <div class="spinner"></div>
-                <span>Đang tải chi tiết phiếu hoàn...</span>
-            </div>
-
-            <div id="return-detail-empty" class="return-drawer__empty">
-                <div class="return-drawer__empty-icon">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-7 w-7" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8">
-                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 14.25 4.5 9.75m0 0L9 5.25m-4.5 4.5H16.5a3 3 0 0 1 0 6H12" />
-                    </svg>
-                </div>
-                <h4>Chưa có dữ liệu chi tiết</h4>
-                <p>Nhấn vào một phiếu hoàn trong bảng để xem hàng hoàn, lý do và số tiền hoàn.</p>
-            </div>
-
-            <div id="return-detail-main" class="hidden">
-                <div class="return-drawer__hero">
-                    <div class="return-drawer__hero-main">
-                        <p class="return-drawer__hero-label">Tổng tiền hoàn</p>
-                        <p id="ret-d-total" class="return-drawer__hero-value">0đ</p>
-                        <div class="return-drawer__hero-tags">
-                            <span id="ret-d-count" class="return-drawer__hero-tag return-drawer__hero-tag--strong">0 dòng</span>
-                            <span id="ret-d-items-summary" class="return-drawer__hero-tag">0 sản phẩm</span>
-                        </div>
-                    </div>
-                    <div class="return-drawer__hero-meta">
-                        <span id="ret-d-created">-</span>
-                        <span id="ret-d-code">-</span>
-                    </div>
-                </div>
-
-                <div class="return-detail-grid return-detail-grid--primary">
-                    <article class="return-detail-card return-detail-card--primary">
-                        <p class="return-detail-card__label">Đơn gốc</p>
-                        <p id="ret-d-sale" class="return-detail-card__value">-</p>
-                    </article>
-                    <article class="return-detail-card return-detail-card--primary">
-                        <p class="return-detail-card__label">Khách hàng</p>
-                        <p id="ret-d-customer" class="return-detail-card__value">-</p>
-                    </article>
-                </div>
-
-                <section class="return-detail-block">
-                    <div class="return-detail-block__head">
-                        <h4>Danh sách hàng hoàn</h4>
-                        <span class="return-detail-block__badge return-detail-block__badge--accent">Thông tin chính</span>
-                    </div>
-                    <div id="return-detail-items" class="return-item-stack"></div>
-                </section>
-
-                <section class="return-detail-block">
-                    <div class="return-detail-block__head">
-                        <h4>Thông tin bổ sung</h4>
-                    </div>
-                    <div class="return-detail-grid return-detail-grid--secondary">
-                        <article class="return-detail-card return-detail-card--muted">
-                            <p class="return-detail-card__label">Thu ngân</p>
-                            <p id="ret-d-cashier" class="return-detail-card__value">-</p>
-                        </article>
-                        <article class="return-detail-card return-detail-card--muted">
-                            <p class="return-detail-card__label">Mã phiếu</p>
-                            <p id="ret-d-code-secondary" class="return-detail-card__value">-</p>
-                        </article>
-                    </div>
-                </section>
-
-                <section class="return-detail-block">
-                    <div class="return-detail-block__head">
-                        <h4>Ghi chú hoàn hàng</h4>
-                        <span class="return-detail-block__badge">Thông tin phụ</span>
-                    </div>
-                    <div id="ret-d-reason" class="return-detail-reason">-</div>
-                </section>
-            </div>
-        </div>
     </div>
-</aside>
+</div>
 
 <div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <style>
-    .spinner {
-        width: 18px;
-        height: 18px;
-        border: 2px solid #e2e8f0;
-        border-top-color: var(--pos-accent);
-        border-radius: 9999px;
-        animation: return-spin 0.6s linear infinite;
+    .pos-accent,
+    .text-cyan-600,
+    .text-cyan-700 {
+        color: var(--pos-accent) !important;
     }
 
-    @keyframes return-spin {
+    .bg-cyan-500,
+    .bg-cyan-600 {
+        background-color: var(--pos-accent) !important;
+    }
+
+    .spinner {
+        width: 20px;
+        height: 20px;
+        border: 2px solid #e5e7eb;
+        border-top-color: var(--pos-accent);
+        border-radius: 50%;
+        animation: spin 0.6s linear infinite;
+    }
+
+    @keyframes spin {
         to {
             transform: rotate(360deg);
         }
     }
 
+    .column-filter {
+        width: 100%;
+        border: 1px solid #e5e7eb;
+        border-radius: 8px;
+        padding: 7px 9px;
+        font-size: 13px;
+        font-weight: 500;
+        color: #4b5563;
+        background: #f9fafb;
+        outline: none;
+    }
+
+    .column-filter:focus {
+        border-color: var(--pos-accent);
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--pos-accent) 20%, transparent);
+        background: #fff;
+    }
+
+    #return-history-table th,
+    #return-history-table td {
+        font-size: 13px;
+        font-weight: 500;
+        color: #4b5563;
+    }
+
+    #return-history-table thead th {
+        color: #4b5563;
+    }
+
+    .return-reason-cell {
+        max-width: 220px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
     .pos-table-scroll-frame {
-        max-height: min(68vh, 760px);
+        max-height: min(62vh, 700px);
         overflow: auto;
     }
 
@@ -221,506 +182,40 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
     .pos-table-scroll-frame thead tr:nth-child(2) th {
         position: sticky;
-        top: 47px;
+        top: 29px;
         z-index: 29;
-        background: rgba(248, 250, 252, 0.96);
-        backdrop-filter: blur(10px);
+        background: #fff;
     }
 
-    #return-history-table th,
-    #return-history-table td {
-        color: #475569;
+    .pos-table-scroll-frame tfoot {
+        position: sticky;
+        bottom: 0;
+        z-index: 28;
     }
 
-    .return-column-filter {
-        width: 100%;
-        border: 1px solid #e2e8f0;
-        border-radius: 0.8rem;
-        padding: 0.55rem 0.7rem;
+    .pos-table-scroll-frame tfoot td {
+        background: #f9fafb;
+        box-shadow: 0 -1px 0 #e5e7eb;
+    }
+
+    .return-detail-section + .return-detail-section {
+        border-top: 1px dashed #e5e7eb;
+    }
+
+    .return-detail-label {
         font-size: 12px;
-        font-weight: 600;
-        color: #475569;
-        background: #fff;
-        outline: none;
-        transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+        color: #6b7280;
+        margin-bottom: 2px;
     }
 
-    .return-column-filter:focus {
-        border-color: var(--pos-accent);
-        box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos-accent) 18%, transparent);
-    }
-
-    .return-metric-card {
-        display: flex;
-        flex-direction: column;
-        gap: 0.3rem;
-        min-height: 6rem;
-        padding: 0.95rem 1rem;
-        border-radius: 1.4rem;
-        border: 1px solid rgba(148, 163, 184, 0.18);
-        background: linear-gradient(160deg, #ffffff 0%, #f8fafc 100%);
-        box-shadow: 0 14px 24px rgba(15, 23, 42, 0.05);
-    }
-
-    .return-metric-card--accent {
-        background: linear-gradient(145deg, color-mix(in srgb, var(--pos-accent) 14%, white) 0%, #ffffff 55%, #fff7ed 100%);
-        border-color: color-mix(in srgb, var(--pos-accent) 18%, rgba(148, 163, 184, 0.18));
-    }
-
-    .return-metric-card--soft {
-        background: linear-gradient(160deg, #ffffff 0%, #fef2f2 100%);
-    }
-
-    .return-metric-card__label {
-        font-size: 0.74rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: #64748b;
-    }
-
-    .return-metric-card__value {
-        font-size: clamp(1.2rem, 1.9vw, 2rem);
-        line-height: 1.05;
-        color: #0f172a;
-    }
-
-    .return-metric-card__hint {
-        margin-top: auto;
-        font-size: 0.77rem;
-        color: #64748b;
-    }
-
-    .return-row {
-        transition: background 0.18s ease, transform 0.18s ease;
-    }
-
-    .return-row:hover {
-        background: #f8fafc;
-    }
-
-    .return-row__code {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.55rem;
-        font-weight: 700;
-        color: #0f172a;
-    }
-
-    .return-row__dot {
-        width: 0.45rem;
-        height: 0.45rem;
-        border-radius: 9999px;
-        background: #fb7185;
-    }
-
-    .return-row__amount {
-        font-weight: 800;
-        color: #be123c;
-    }
-
-    .return-row__reason {
-        display: -webkit-box;
-        -webkit-line-clamp: 2;
-        -webkit-box-orient: vertical;
-        overflow: hidden;
-        max-width: 18rem;
-        line-height: 1.35;
-    }
-
-    .return-drawer-overlay {
-        position: fixed;
-        inset: 0;
-        z-index: 60;
-        background: rgba(15, 23, 42, 0.36);
-        opacity: 0;
-        pointer-events: none;
-        transition: opacity 0.24s ease;
-    }
-
-    .return-drawer-overlay.is-open {
-        opacity: 1;
-        pointer-events: auto;
-    }
-
-    .return-drawer {
-        position: fixed;
-        top: 0;
-        right: 0;
-        z-index: 70;
-        width: min(100%, 36rem);
-        height: 100vh;
-        transform: translateX(100%);
-        transition: transform 0.28s ease;
-        pointer-events: none;
-    }
-
-    .return-drawer.is-open {
-        transform: translateX(0);
-        pointer-events: auto;
-    }
-
-    .return-drawer__shell {
-        height: 100%;
-        display: flex;
-        flex-direction: column;
-        background: #f8fafc;
-        border-left: 1px solid rgba(226, 232, 240, 0.9);
-        box-shadow: -20px 0 50px rgba(15, 23, 42, 0.16);
-    }
-
-    .return-drawer__header {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 1.15rem 1.15rem 1rem;
-        border-bottom: 1px solid rgba(226, 232, 240, 0.9);
-        background: rgba(248, 250, 252, 0.92);
-        backdrop-filter: blur(12px);
-    }
-
-    .return-drawer__eyebrow {
-        margin: 0 0 0.25rem;
-        font-size: 0.72rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.09em;
-        color: #94a3b8;
-    }
-
-    .return-drawer__title {
-        margin: 0;
-        font-size: 1.15rem;
-        line-height: 1.2;
-        font-weight: 800;
-        color: #0f172a;
-    }
-
-    .return-drawer__subtitle {
-        margin: 0.35rem 0 0;
-        font-size: 0.86rem;
-        color: #64748b;
-    }
-
-    .return-drawer__close {
-        width: 2.7rem;
-        height: 2.7rem;
-        border-radius: 9999px;
-        border: 1px solid rgba(226, 232, 240, 0.95);
-        background: #fff;
-        color: #475569;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
-    }
-
-    .return-drawer__close:hover {
-        background: #f8fafc;
-        color: #0f172a;
-        transform: rotate(90deg);
-    }
-
-    .return-drawer__body {
-        flex: 1;
-        overflow-y: auto;
-        padding: 1rem 1rem 1.3rem;
-    }
-
-    .return-drawer__loading,
-    .return-drawer__empty {
-        min-height: 16rem;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        gap: 0.85rem;
-        text-align: center;
-        color: #64748b;
-    }
-
-    .return-drawer__loading.hidden,
-    .return-drawer__empty.hidden,
-    #return-detail-main.hidden {
-        display: none !important;
-    }
-
-    .return-drawer__empty-icon {
-        width: 4rem;
-        height: 4rem;
-        border-radius: 1.3rem;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        background: linear-gradient(145deg, #fff1f2 0%, #ffffff 100%);
-        color: #e11d48;
-        box-shadow: inset 0 0 0 1px rgba(251, 113, 133, 0.18);
-    }
-
-    .return-drawer__hero {
-        display: flex;
-        align-items: flex-start;
-        justify-content: space-between;
-        gap: 1rem;
-        border-radius: 1.2rem;
-        padding: 1rem 1.05rem;
-        margin-bottom: 1rem;
-        background: #fff;
-        color: #0f172a;
-        border: 1px solid rgba(226, 232, 240, 0.95);
-        box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
-    }
-
-    .return-drawer__hero-main {
-        min-width: 0;
-        flex: 1;
-    }
-
-    .return-drawer__hero-label {
-        margin: 0 0 0.35rem;
-        font-size: 0.76rem;
-        letter-spacing: 0.08em;
-        text-transform: uppercase;
-        color: #94a3b8;
-    }
-
-    .return-drawer__hero-value {
-        margin: 0;
-        font-size: clamp(1.45rem, 2vw, 2.2rem);
-        font-weight: 900;
-        line-height: 1.05;
-        color: #be123c;
-    }
-
-    .return-drawer__hero-tags {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.5rem;
-        margin-top: 0.8rem;
-    }
-
-    .return-drawer__hero-tag {
-        display: inline-flex;
-        align-items: center;
-        border-radius: 9999px;
-        background: #f8fafc;
-        border: 1px solid rgba(226, 232, 240, 0.95);
-        padding: 0.38rem 0.7rem;
-        font-size: 0.76rem;
-        font-weight: 700;
-        color: #334155;
-    }
-
-    .return-drawer__hero-tag--strong {
-        background: #fee2e2;
-        border-color: #fecaca;
-        color: #be123c;
-    }
-
-    .return-drawer__hero-meta {
-        display: flex;
-        flex-direction: column;
-        align-items: flex-end;
-        gap: 0.45rem;
-        font-size: 0.82rem;
-        color: #64748b;
-        text-align: right;
-    }
-
-    .return-detail-grid {
-        display: grid;
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        gap: 0.8rem;
-        margin-bottom: 1rem;
-    }
-
-    .return-detail-grid--primary {
-        margin-bottom: 1rem;
-    }
-
-    .return-detail-grid--secondary {
-        margin-bottom: 0;
-    }
-
-    .return-detail-card,
-    .return-detail-block {
-        border-radius: 1rem;
-        border: 1px solid rgba(226, 232, 240, 0.95);
-        background: #fff;
-        box-shadow: none;
-    }
-
-    .return-detail-card {
-        padding: 0.95rem 1rem;
-    }
-
-    .return-detail-card--primary {
-        background: #fff;
-    }
-
-    .return-detail-card--muted {
-        background: #f8fafc;
-    }
-
-    .return-detail-card__label {
-        margin: 0 0 0.32rem;
-        font-size: 0.72rem;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: #94a3b8;
-        font-weight: 800;
-    }
-
-    .return-detail-card__value {
-        margin: 0;
-        font-size: 0.95rem;
-        line-height: 1.45;
-        color: #0f172a;
-        font-weight: 700;
-        word-break: break-word;
-    }
-
-    .return-detail-block {
-        padding: 1rem;
-        margin-bottom: 1rem;
-    }
-
-    .return-detail-block__head {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 0.75rem;
-        margin-bottom: 0.9rem;
-    }
-
-    .return-detail-block__head h4 {
-        margin: 0;
-        font-size: 0.98rem;
-        font-weight: 800;
-        color: #0f172a;
-    }
-
-    .return-detail-block__badge {
-        display: inline-flex;
-        align-items: center;
-        border-radius: 9999px;
-        background: #f8fafc;
-        color: #475569;
-        padding: 0.38rem 0.65rem;
-        font-size: 0.72rem;
-        font-weight: 700;
-    }
-
-    .return-detail-block__badge--accent {
-        background: #f1f5f9;
-        color: #475569;
-    }
-
-    .return-detail-reason {
-        border-radius: 1rem;
-        background: #fff7ed;
-        color: #7c2d12;
-        padding: 0.85rem 0.95rem;
-        line-height: 1.55;
-        font-size: 0.9rem;
-        min-height: 3.6rem;
-        white-space: pre-wrap;
-    }
-
-    .return-item-stack {
-        display: flex;
-        flex-direction: column;
-        gap: 0.75rem;
-    }
-
-    .return-item {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: 0.9rem;
-        border-radius: 1.2rem;
-        background: #fff;
-        border: 1px solid rgba(226, 232, 240, 0.95);
-        padding: 0.9rem;
-        box-shadow: none;
-    }
-
-    .return-item__name {
-        margin: 0 0 0.3rem;
-        font-size: 1rem;
-        font-weight: 800;
-        color: #0f172a;
-    }
-
-    .return-item__sku {
-        margin: 0 0 0.55rem;
-        font-size: 0.78rem;
-        color: #64748b;
+    .return-detail-value {
+        font-size: 14px;
+        color: #111827;
         font-weight: 600;
     }
 
-    .return-item__meta {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.45rem;
-        align-items: center;
-    }
-
-    .return-item__chip {
-        display: inline-flex;
-        align-items: center;
-        border-radius: 9999px;
-        background: #fff;
-        border: 1px solid rgba(226, 232, 240, 0.95);
-        color: #475569;
-        padding: 0.36rem 0.65rem;
-        font-size: 0.74rem;
-        font-weight: 700;
-    }
-
-    .return-item__qty {
-        display: inline-flex;
-        align-items: baseline;
-        gap: 0.35rem;
-        margin: 0 0 0.7rem;
-        line-height: 1;
-    }
-
-    .return-item__qty-label {
-        font-size: 0.72rem;
-        font-weight: 800;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: #94a3b8;
-    }
-
-    .return-item__qty-value {
-        font-size: 1.55rem;
-        font-weight: 900;
-        color: #be123c;
-    }
-
-    .return-item__amount {
-        display: flex;
-        flex-direction: column;
-        justify-content: center;
-        align-items: flex-end;
-        gap: 0.2rem;
-        min-width: 6.7rem;
-    }
-
-    .return-item__amount-label {
-        font-size: 0.72rem;
-        color: #94a3b8;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.06em;
-    }
-
-    .return-item__amount-value {
-        font-size: 1.08rem;
-        font-weight: 900;
-        color: #be123c;
+    .return-detail-item + .return-detail-item {
+        border-top: 1px dashed #e5e7eb;
     }
 
     .mobile-menu-overlay {
@@ -733,10 +228,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
     .mobile-menu-overlay.active {
         display: block;
-    }
-
-    body.return-drawer-open {
-        overflow: hidden;
     }
 
     @media (max-width: 1024px) {
@@ -764,37 +255,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             display: none !important;
         }
     }
-
-    @media (max-width: 767px) {
-        .return-detail-grid {
-            grid-template-columns: 1fr;
-        }
-
-        .return-drawer__hero {
-            flex-direction: column;
-        }
-
-        .return-drawer__hero-meta {
-            align-items: flex-start;
-            text-align: left;
-        }
-
-        .return-item {
-            grid-template-columns: 1fr;
-        }
-
-        .return-item__amount {
-            align-items: flex-start;
-        }
-
-        .return-drawer {
-            width: 100%;
-        }
-
-        .pos-table-scroll-frame thead tr:nth-child(2) th {
-            top: 45px;
-        }
-    }
 </style>
 
 <script>
@@ -803,28 +263,28 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
     let returnRows = [];
     let filteredReturnRows = [];
-    let returnDrawerDetailCache = {};
-    let currentReturnDetailId = 0;
+    let returnDetailCache = {};
+    let currentReturnDetail = null;
     let isReturnListLoading = false;
 
     const returnColumnFilters = {
         code: '',
         sale_code: '',
         customer: '',
-        cashier: '',
-        items: '',
+        phone: '',
         total: '',
+        items: '',
         created: '',
         reason: '',
     };
 
     function returnEsc(value) {
-        return String(value || '')
+        return String(value ?? '')
             .replace(/&/g, '&amp;')
             .replace(/</g, '&lt;')
             .replace(/>/g, '&gt;')
             .replace(/"/g, '&quot;')
-            .replace(/'/g, '&#39;');
+            .replace(/'/g, '&#039;');
     }
 
     function returnFormatNumber(value) {
@@ -832,43 +292,46 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     }
 
     function returnFormatMoney(value) {
-        return returnFormatNumber(value) + 'đ';
-    }
-
-    function returnFormatMoney(value) {
-        return Math.round(Number(value || 0)).toLocaleString('vi-VN') + 'đ';
+        return `${returnFormatNumber(Math.round(Number(value || 0)))}đ`;
     }
 
     function returnFormatDateTime(value) {
         const raw = String(value || '').trim();
         if (!raw) return '';
-        const date = new Date(raw.replace(' ', 'T'));
+        const normalized = raw.includes('T') ? raw : raw.replace(' ', 'T');
+        const date = new Date(normalized);
         if (Number.isNaN(date.getTime())) return raw;
-        const d = String(date.getDate()).padStart(2, '0');
-        const m = String(date.getMonth() + 1).padStart(2, '0');
-        const y = date.getFullYear();
-        const h = String(date.getHours()).padStart(2, '0');
-        const min = String(date.getMinutes()).padStart(2, '0');
-        return d + '/' + m + '/' + y + ' ' + h + ':' + min;
+
+        const day = String(date.getDate()).padStart(2, '0');
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const year = date.getFullYear();
+        const hours = String(date.getHours()).padStart(2, '0');
+        const minutes = String(date.getMinutes()).padStart(2, '0');
+        return `${day}/${month}/${year} ${hours}:${minutes}`;
     }
 
     function returnGetTodayIso() {
         const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, '0');
-        const d = String(now.getDate()).padStart(2, '0');
-        return y + '-' + m + '-' + d;
+        const year = now.getFullYear();
+        const month = String(now.getMonth() + 1).padStart(2, '0');
+        const day = String(now.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
     }
 
     function returnNormalizeText(value) {
         return String(value || '').toLowerCase().trim();
     }
 
+    function returnTruncateText(value, maxLength = 42) {
+        const normalized = String(value || '').trim();
+        if (normalized.length <= maxLength) return normalized;
+        return `${normalized.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
+    }
+
     function returnGetRange() {
-        const startInput = document.getElementById('return-start-date');
-        const endInput = document.getElementById('return-end-date');
-        const startDate = String(startInput?.value || '').trim();
-        const endDate = String(endInput?.value || '').trim();
+        const startDate = String(document.getElementById('return-start-date')?.value || '').trim();
+        const endDate = String(document.getElementById('return-end-date')?.value || '').trim();
+
         if (!/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !/^\d{4}-\d{2}-\d{2}$/.test(endDate)) {
             return null;
         }
@@ -878,145 +341,99 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             : { start: endDate, end: startDate };
     }
 
-    function returnUpdateRangeLabel() {
-        const el = document.getElementById('return-range-label');
-        if (!el) return;
-
-        const range = returnGetRange();
-        if (!range) {
-            el.textContent = 'Đang hiển thị toàn bộ dữ liệu hiện có.';
-            return;
-        }
-
-        const [startY, startM, startD] = range.start.split('-');
-        const [endY, endM, endD] = range.end.split('-');
-        if (range.start === range.end) {
-            el.textContent = 'Đang hiển thị dữ liệu ngày ' + startD + '/' + startM + '/' + startY + '.';
-            return;
-        }
-
-        el.textContent = 'Đang hiển thị dữ liệu từ ' + startD + '/' + startM + '/' + startY + ' đến ' + endD + '/' + endM + '/' + endY + '.';
-    }
-
     function returnGetColumnValue(row, key) {
         if (key === 'code') return row.code || '';
         if (key === 'sale_code') return row.sale_code || '';
         if (key === 'customer') return row.customer_name || 'Khách lẻ';
-        if (key === 'cashier') return row.cashier_name || '';
-        if (key === 'items') return String(row.item_count || 0);
+        if (key === 'phone') return row.customer_phone || '';
         if (key === 'total') return returnFormatMoney(row.total_amount || 0);
+        if (key === 'items') return String(row.item_count || 0);
         if (key === 'created') return returnFormatDateTime(row.created_at);
         if (key === 'reason') return row.reason || '';
         return '';
     }
 
-    function returnApplyFilters() {
+    function applyReturnColumnFilters() {
         const range = returnGetRange();
 
-        filteredReturnRows = returnRows.filter(function (row) {
-            const matchesDate = !range
-                ? true
-                : (function () {
-                    const createdDate = String(row.created_at || '').slice(0, 10);
-                    return createdDate >= range.start && createdDate <= range.end;
-                })();
+        filteredReturnRows = returnRows.filter((row) => {
+            const createdDate = String(row.created_at || '').slice(0, 10);
+            const matchesDate = !range || (createdDate >= range.start && createdDate <= range.end);
+            if (!matchesDate) return false;
 
-            if (!matchesDate) {
-                return false;
-            }
-
-            return Object.keys(returnColumnFilters).every(function (key) {
-                const keyword = returnNormalizeText(returnColumnFilters[key]);
+            return Object.entries(returnColumnFilters).every(([key, value]) => {
+                const keyword = returnNormalizeText(value);
                 if (!keyword) return true;
                 return returnNormalizeText(returnGetColumnValue(row, key)).includes(keyword);
             });
         });
     }
 
-    function returnUpdateSummary() {
-        const countEl = document.getElementById('return-summary-count');
-        const amountEl = document.getElementById('return-summary-amount');
-        const customerEl = document.getElementById('return-summary-customers');
+    function updateReturnFooter() {
+        const countEl = document.getElementById('return-footer-count');
+        const totalEl = document.getElementById('return-footer-total');
+        const itemsEl = document.getElementById('return-footer-items');
+        if (!countEl || !totalEl || !itemsEl) return;
 
-        if (countEl) {
-            countEl.textContent = returnFormatNumber(filteredReturnRows.length);
-        }
+        const summary = filteredReturnRows.reduce((acc, row) => {
+            acc.total += Number(row.total_amount || 0);
+            acc.items += Number(row.item_count || 0);
+            return acc;
+        }, { total: 0, items: 0 });
 
-        const totalAmount = filteredReturnRows.reduce(function (sum, row) {
-            return sum + Number(row.total_amount || 0);
-        }, 0);
-
-        if (amountEl) {
-            amountEl.textContent = returnFormatMoney(totalAmount);
-        }
-
-        const customerCount = new Set(
-            filteredReturnRows
-                .map(function (row) {
-                    return returnNormalizeText((row.customer_name || 'Khách lẻ') + '|' + (row.customer_phone || ''));
-                })
-                .filter(Boolean)
-        ).size;
-
-        if (customerEl) {
-            customerEl.textContent = returnFormatNumber(customerCount);
-        }
+        countEl.textContent = returnFormatNumber(filteredReturnRows.length);
+        totalEl.textContent = returnFormatMoney(summary.total);
+        itemsEl.textContent = returnFormatNumber(summary.items);
     }
 
-    function returnRenderRows() {
+    function renderReturnTable() {
         const tbody = document.getElementById('return-list-body');
         if (!tbody) return;
 
         if (isReturnListLoading) {
-            tbody.innerHTML = ''
-                + '<tr id="return-loading-row">'
-                + '  <td colspan="8" class="py-10">'
-                + '    <div class="flex items-center justify-center gap-2 text-slate-500 text-sm">'
-                + '      <div class="spinner"></div>'
-                + '      <span>Đang tải lịch sử hoàn hàng...</span>'
-                + '    </div>'
-                + '  </td>'
-                + '</tr>';
+            tbody.innerHTML = `
+                <tr id="return-loading-row">
+                    <td colspan="9" class="py-8">
+                        <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
+                            <div class="spinner"></div>
+                            <span>Đang tải...</span>
+                        </div>
+                    </td>
+                </tr>
+            `;
+            updateReturnFooter();
             return;
         }
 
         if (!filteredReturnRows.length) {
-            tbody.innerHTML = '<tr id="return-list-empty"><td colspan="8" class="text-center text-slate-400 py-10">Không có phiếu hoàn nào trong khoảng đang lọc.</td></tr>';
+            tbody.innerHTML = '<tr id="return-list-empty"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có phiếu hoàn hàng nào.</td></tr>';
+            updateReturnFooter();
             return;
         }
 
-        tbody.innerHTML = filteredReturnRows.map(function (row) {
-            return ''
-                + '<tr class="return-row border-b border-slate-100 cursor-pointer" data-rid="' + Number(row.id || 0) + '">'
-                + '  <td class="py-3 px-3">'
-                + '    <div class="return-row__code"><span class="return-row__dot"></span><span>' + returnEsc(row.code || '') + '</span></div>'
-                + '  </td>'
-                + '  <td class="py-3 px-3 font-medium text-slate-700">' + returnEsc(row.sale_code || '-') + '</td>'
-                + '  <td class="py-3 px-3">'
-                + '    <div class="font-semibold text-slate-800">' + returnEsc(row.customer_name || 'Khách lẻ') + '</div>'
-                + (row.customer_phone ? '<div class="text-xs text-slate-500 mt-1">' + returnEsc(row.customer_phone) + '</div>' : '')
-                + '  </td>'
-                + '  <td class="py-3 px-3">' + returnEsc(row.cashier_name || '-') + '</td>'
-                + '  <td class="py-3 px-3 text-right font-semibold">' + returnFormatNumber(row.item_count || 0) + '</td>'
-                + '  <td class="py-3 px-3 text-right"><span class="return-row__amount">' + returnFormatMoney(row.total_amount || 0) + '</span></td>'
-                + '  <td class="py-3 px-3">' + returnEsc(returnFormatDateTime(row.created_at)) + '</td>'
-                + '  <td class="py-3 px-3"><div class="return-row__reason" title="' + returnEsc(row.reason || '-') + '">' + returnEsc(row.reason || '-') + '</div></td>'
-                + '</tr>';
-        }).join('');
-    }
+        tbody.innerHTML = filteredReturnRows.map((row, idx) => `
+            <tr class="border-b hover:bg-gray-50 cursor-pointer" data-return-id="${Number(row.id || 0)}">
+                <td class="py-1 px-1 text-center">${idx + 1}</td>
+                <td class="py-1 px-1">${returnEsc(row.code || '')}</td>
+                <td class="py-1 px-1">${returnEsc(row.sale_code || '-')}</td>
+                <td class="py-1 px-1">${returnEsc(row.customer_name || 'Khách lẻ')}</td>
+                <td class="py-1 px-1">${returnEsc(row.customer_phone || '-')}</td>
+                <td class="py-1 px-1 text-right">${returnFormatMoney(row.total_amount || 0)}</td>
+                <td class="py-1 px-1 text-right">${returnFormatNumber(row.item_count || 0)}</td>
+                <td class="py-1 px-1">${returnEsc(returnFormatDateTime(row.created_at))}</td>
+                <td class="py-1 px-1">
+                    <span class="return-reason-cell block" title="${returnEsc(row.reason || '')}">${returnEsc(returnTruncateText(row.reason || '-'))}</span>
+                </td>
+            </tr>
+        `).join('');
 
-    function returnSetLoading(isLoading) {
-        isReturnListLoading = !!isLoading;
-        const chip = document.getElementById('return-loading-chip');
-        if (chip) {
-            chip.classList.toggle('hidden', !isReturnListLoading);
-            chip.classList.toggle('flex', isReturnListLoading);
-        }
-        returnRenderRows();
+        updateReturnFooter();
     }
 
     async function loadReturnList() {
-        returnSetLoading(true);
+        isReturnListLoading = true;
+        renderReturnTable();
+
         try {
             const fd = new FormData();
             fd.append('action', 'tgs_pos_list_return_orders');
@@ -1029,118 +446,133 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             });
             const json = await response.json();
             returnRows = json && json.success && Array.isArray(json.data?.items) ? json.data.items : [];
-            returnApplyFilters();
-            returnUpdateSummary();
-            returnUpdateRangeLabel();
+            applyReturnColumnFilters();
         } catch (error) {
             returnRows = [];
             filteredReturnRows = [];
-            returnUpdateSummary();
         } finally {
-            returnSetLoading(false);
-            returnRenderRows();
+            isReturnListLoading = false;
+            renderReturnTable();
         }
     }
 
-    function returnOpenDrawer() {
-        const overlay = document.getElementById('return-detail-overlay');
-        const drawer = document.getElementById('return-detail-drawer');
-        if (!overlay || !drawer) return;
-
-        overlay.classList.remove('hidden');
-        requestAnimationFrame(function () {
-            overlay.classList.add('is-open');
-            drawer.classList.add('is-open');
-            drawer.setAttribute('aria-hidden', 'false');
-            document.body.classList.add('return-drawer-open');
-        });
+    function closeReturnDetail() {
+        const modal = document.getElementById('return-detail-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
     }
 
-    function returnCloseDrawer() {
-        const overlay = document.getElementById('return-detail-overlay');
-        const drawer = document.getElementById('return-detail-drawer');
-        if (!overlay || !drawer) return;
-
-        overlay.classList.remove('is-open');
-        drawer.classList.remove('is-open');
-        drawer.setAttribute('aria-hidden', 'true');
-        document.body.classList.remove('return-drawer-open');
-
-        setTimeout(function () {
-            if (!overlay.classList.contains('is-open')) {
-                overlay.classList.add('hidden');
-            }
-        }, 280);
+    function openReturnDetailModal() {
+        const modal = document.getElementById('return-detail-modal');
+        if (!modal) return;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
     }
 
-    function returnSetDrawerState(options) {
+    function setReturnDetailLoading(isLoading) {
         const loadingEl = document.getElementById('return-detail-loading');
-        const emptyEl = document.getElementById('return-detail-empty');
-        const mainEl = document.getElementById('return-detail-main');
-
-        if (loadingEl) loadingEl.classList.toggle('hidden', !options.loading);
-        if (emptyEl) emptyEl.classList.toggle('hidden', !options.empty);
-        if (mainEl) mainEl.classList.toggle('hidden', !options.main);
+        const bodyEl = document.getElementById('return-detail-body');
+        if (loadingEl) loadingEl.classList.toggle('hidden', !isLoading);
+        if (bodyEl) bodyEl.classList.toggle('hidden', isLoading);
     }
 
-    function returnRenderDetail(payload) {
+    function renderReturnDetail(payload) {
         const header = payload?.header || {};
         const items = Array.isArray(payload?.items) ? payload.items : [];
-        const customerText = (header.customer_name || 'Khách lẻ') + (header.customer_phone ? ' • ' + header.customer_phone : '');
+        const bodyEl = document.getElementById('return-detail-body');
+        if (!bodyEl) return;
 
-        document.getElementById('return-detail-title').textContent = header.code || 'Phiếu hoàn';
-        document.getElementById('return-detail-subtitle').textContent = 'Liên kết đơn gốc ' + (header.sale_code || '-') + ' • ID ' + (header.id || '-');
-        document.getElementById('ret-d-total').textContent = returnFormatMoney(header.total_amount || 0);
-        document.getElementById('ret-d-created').textContent = returnFormatDateTime(header.created_at);
-        document.getElementById('ret-d-count').textContent = returnFormatNumber(header.item_count || items.length) + ' dòng';
-        document.getElementById('ret-d-sale').textContent = header.sale_code || '-';
-        document.getElementById('ret-d-customer').textContent = customerText;
-        document.getElementById('ret-d-cashier').textContent = header.cashier_name || '-';
-        document.getElementById('ret-d-code').textContent = header.code || '-';
-        document.getElementById('ret-d-code-secondary').textContent = header.code || '-';
-        document.getElementById('ret-d-reason').textContent = header.reason || 'Không có ghi chú.';
-        document.getElementById('ret-d-items-summary').textContent = returnFormatNumber(items.length) + ' sản phẩm';
+        const customerName = header.customer_name || 'Khách lẻ';
+        const customerPhone = header.customer_phone || '-';
+        const cashierName = header.cashier_name || '-';
+        const reasonText = header.reason || 'Không có lý do hoàn hàng.';
+        const itemsHtml = items.length
+            ? items.map((item) => {
+                const qty = Number(item.quantity || 0);
+                const price = Number(item.price || 0);
+                const lineTotal = qty * price;
+                return `
+                    <div class="return-detail-item py-3">
+                        <div class="flex items-start justify-between gap-3">
+                            <div class="min-w-0">
+                                <div class="text-sm font-semibold text-gray-900">${returnEsc(item.product_name || 'Sản phẩm')}</div>
+                                <div class="text-sm text-gray-500">${returnEsc(item.product_sku || '-')}</div>
+                                <div class="text-sm text-gray-500">×${returnEsc(returnFormatNumber(qty))}</div>
+                            </div>
+                            <div class="text-right shrink-0">
+                                <div class="text-sm text-gray-700">${returnFormatMoney(price)}</div>
+                                <div class="text-sm font-semibold text-gray-900">${returnFormatMoney(lineTotal)}</div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('')
+            : '<div class="text-center text-gray-400 py-8">Không có sản phẩm trong phiếu hoàn này.</div>';
 
-        const itemsContainer = document.getElementById('return-detail-items');
-        if (itemsContainer) {
-            itemsContainer.innerHTML = items.length
-                ? items.map(function (item) {
-                    const lineTotal = Number(item.quantity || 0) * Number(item.price || 0);
-                    return ''
-                        + '<article class="return-item">'
-                        + '  <div>'
-                        + '    <p class="return-item__name">' + returnEsc(item.product_name || 'Sản phẩm') + '</p>'
-                        + '    <p class="return-item__sku">SKU: ' + returnEsc(item.product_sku || '-') + '</p>'
-                        + '    <div class="return-item__qty">'
-                        + '      <span class="return-item__qty-label">SL hoàn</span>'
-                        + '      <span class="return-item__qty-value">' + returnFormatNumber(item.quantity || 0) + '</span>'
-                        + '    </div>'
-                        + '    <div class="return-item__meta">'
-                        + '      <span class="return-item__chip">Đơn giá: ' + returnFormatMoney(item.price || 0) + '</span>'
-                        + (Number(item.is_tracking || 0) === 1 ? '<span class="return-item__chip">Có tracking</span>' : '<span class="return-item__chip">Không tracking</span>')
-                        + '    </div>'
-                        + '  </div>'
-                        + '  <div class="return-item__amount">'
-                        + '    <span class="return-item__amount-label">Thành tiền</span>'
-                        + '    <span class="return-item__amount-value">' + returnFormatMoney(lineTotal) + '</span>'
-                        + '  </div>'
-                        + '</article>';
-                }).join('')
-                : '<div class="text-center text-slate-400 py-8">Không có dòng sản phẩm trong phiếu hoàn này.</div>';
-        }
+        bodyEl.innerHTML = `
+            <div class="p-5">
+                <div class="text-center pb-4 border-b border-gray-200">
+                    <div class="text-2xl font-bold text-gray-900">${returnEsc(header.code || 'Phiếu hoàn')}</div>
+                    <div class="text-sm text-gray-500 mt-1">${returnEsc(returnFormatDateTime(header.created_at))}</div>
+                </div>
 
-        returnSetDrawerState({ loading: false, empty: false, main: true });
+                <div class="return-detail-section py-4">
+                    <div class="grid grid-cols-2 gap-4">
+                        <div>
+                            <div class="return-detail-label">Đơn gốc</div>
+                            <div class="return-detail-value">${returnEsc(header.sale_code || '-')}</div>
+                        </div>
+                        <div>
+                            <div class="return-detail-label">Thu ngân</div>
+                            <div class="return-detail-value">${returnEsc(cashierName)}</div>
+                        </div>
+                        <div>
+                            <div class="return-detail-label">Khách hàng</div>
+                            <div class="return-detail-value">${returnEsc(customerName)}</div>
+                        </div>
+                        <div>
+                            <div class="return-detail-label">SĐT</div>
+                            <div class="return-detail-value">${returnEsc(customerPhone)}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="return-detail-section py-4">
+                    <div class="text-sm font-semibold text-gray-900 mb-2">Sản phẩm hoàn</div>
+                    ${itemsHtml}
+                </div>
+
+                <div class="return-detail-section py-4">
+                    <div class="flex items-center justify-between text-sm py-1">
+                        <span class="font-semibold text-gray-900">Số món:</span>
+                        <span class="text-gray-900">${returnFormatNumber(header.item_count || items.length)}</span>
+                    </div>
+                    <div class="flex items-center justify-between text-sm py-1">
+                        <span class="font-semibold text-gray-900">Tổng tiền:</span>
+                        <span class="text-lg font-bold text-gray-900">${returnFormatMoney(header.total_amount || 0)}</span>
+                    </div>
+                    <div class="flex items-start justify-between gap-4 text-sm py-1">
+                        <span class="font-semibold text-gray-900">Lý do:</span>
+                        <span class="text-right text-gray-700">${returnEsc(reasonText)}</span>
+                    </div>
+                </div>
+            </div>
+        `;
+
+        currentReturnDetail = payload;
+        setReturnDetailLoading(false);
     }
 
-    async function openReturnDetail(returnId) {
+    async function viewReturnDetail(returnId) {
         const normalizedId = Number(returnId || 0);
         if (normalizedId <= 0) return;
 
-        returnOpenDrawer();
-        returnSetDrawerState({ loading: true, empty: false, main: false });
+        openReturnDetailModal();
+        setReturnDetailLoading(true);
 
-        if (returnDrawerDetailCache[normalizedId]) {
-            returnRenderDetail(returnDrawerDetailCache[normalizedId]);
+        if (returnDetailCache[normalizedId]) {
+            renderReturnDetail(returnDetailCache[normalizedId]);
             return;
         }
 
@@ -1161,83 +593,15 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 throw new Error(json?.data?.message || 'Không tải được chi tiết phiếu hoàn.');
             }
 
-            returnDrawerDetailCache[normalizedId] = json.data;
-            returnRenderDetail(json.data);
+            returnDetailCache[normalizedId] = json.data;
+            renderReturnDetail(json.data);
         } catch (error) {
-            document.getElementById('return-detail-title').textContent = 'Không tải được dữ liệu';
-            document.getElementById('return-detail-subtitle').textContent = error.message || 'Đã xảy ra lỗi khi tải chi tiết.';
-            returnSetDrawerState({ loading: false, empty: true, main: false });
-        }
-    }
-
-    function bindReturnEvents() {
-        document.querySelectorAll('.return-column-filter').forEach(function (input) {
-            input.addEventListener('input', function (event) {
-                const key = event.target.getAttribute('data-col-filter');
-                if (!key || !(key in returnColumnFilters)) return;
-                returnColumnFilters[key] = event.target.value || '';
-                returnApplyFilters();
-                returnUpdateSummary();
-                returnRenderRows();
-            });
-        });
-
-        const applyButton = document.getElementById('return-apply-date');
-        if (applyButton) {
-            applyButton.addEventListener('click', function () {
-                returnApplyFilters();
-                returnUpdateSummary();
-                returnUpdateRangeLabel();
-                returnRenderRows();
-            });
-        }
-
-        const resetButton = document.getElementById('return-reset-date');
-        if (resetButton) {
-            resetButton.addEventListener('click', function () {
-                const today = window.posGetTodayIso ? window.posGetTodayIso() : returnGetTodayIso();
-                if (window.posSetDateInputValue) {
-                    window.posSetDateInputValue('return-start-date', today);
-                    window.posSetDateInputValue('return-end-date', today);
-                } else {
-                    const startInput = document.getElementById('return-start-date');
-                    const endInput = document.getElementById('return-end-date');
-                    if (startInput) startInput.value = today;
-                    if (endInput) endInput.value = today;
-                }
-                if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
-                returnApplyFilters();
-                returnUpdateSummary();
-                returnUpdateRangeLabel();
-                returnRenderRows();
-            });
-        }
-
-        const listBody = document.getElementById('return-list-body');
-        if (listBody) {
-            listBody.addEventListener('click', function (event) {
-                const row = event.target.closest('tr[data-rid]');
-                if (!row) return;
-                event.preventDefault();
-                openReturnDetail(Number(row.getAttribute('data-rid') || 0));
-            });
-        }
-
-        const overlay = document.getElementById('return-detail-overlay');
-        if (overlay) {
-            overlay.addEventListener('click', returnCloseDrawer);
-        }
-
-        const closeButton = document.getElementById('return-detail-close');
-        if (closeButton) {
-            closeButton.addEventListener('click', returnCloseDrawer);
-        }
-
-        document.addEventListener('keydown', function (event) {
-            if (event.key === 'Escape') {
-                returnCloseDrawer();
+            const bodyEl = document.getElementById('return-detail-body');
+            if (bodyEl) {
+                bodyEl.innerHTML = `<div class="p-6 text-sm text-red-500">${returnEsc(error.message || 'Không tải được chi tiết phiếu hoàn.')}</div>`;
             }
-        });
+            setReturnDetailLoading(false);
+        }
     }
 
     function toggleMobileMenu() {
@@ -1256,10 +620,66 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         overlay.classList.remove('active');
     }
 
+    function initReturnHistoryEvents() {
+        document.querySelectorAll('.column-filter').forEach((input) => {
+            input.addEventListener('input', (event) => {
+                const key = event.target.getAttribute('data-col-filter');
+                if (!key || !(key in returnColumnFilters)) return;
+                returnColumnFilters[key] = event.target.value || '';
+                applyReturnColumnFilters();
+                renderReturnTable();
+            });
+        });
+
+        const applyButton = document.getElementById('return-apply-date');
+        if (applyButton) {
+            applyButton.addEventListener('click', () => {
+                loadReturnList();
+            });
+        }
+
+        const resetButton = document.getElementById('return-reset-date');
+        if (resetButton) {
+            resetButton.addEventListener('click', () => {
+                const today = window.posGetTodayIso ? window.posGetTodayIso() : returnGetTodayIso();
+                if (window.posSetDateInputValue) {
+                    window.posSetDateInputValue('return-start-date', today);
+                    window.posSetDateInputValue('return-end-date', today);
+                } else {
+                    const startInput = document.getElementById('return-start-date');
+                    const endInput = document.getElementById('return-end-date');
+                    if (startInput) startInput.value = today;
+                    if (endInput) endInput.value = today;
+                }
+                if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
+                loadReturnList();
+            });
+        }
+
+        const listBody = document.getElementById('return-list-body');
+        if (listBody) {
+            listBody.addEventListener('click', (event) => {
+                const row = event.target.closest('tr[data-return-id]');
+                if (!row) return;
+                const id = Number(row.getAttribute('data-return-id') || 0);
+                if (id <= 0) return;
+                event.preventDefault();
+                viewReturnDetail(id);
+            });
+        }
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') {
+                closeReturnDetail();
+            }
+        });
+    }
+
     (function seedReturnDateInputs() {
         const today = window.posGetTodayIso ? window.posGetTodayIso() : returnGetTodayIso();
         const startInput = document.getElementById('return-start-date');
         const endInput = document.getElementById('return-end-date');
+
         if (startInput && !startInput.value) {
             if (window.posSetDateInputValue) {
                 window.posSetDateInputValue(startInput, today);
@@ -1267,6 +687,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 startInput.value = today;
             }
         }
+
         if (endInput && !endInput.value) {
             if (window.posSetDateInputValue) {
                 window.posSetDateInputValue(endInput, today);
@@ -1274,12 +695,12 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 endInput.value = today;
             }
         }
+
         if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
-        returnUpdateRangeLabel();
     })();
 
-    document.addEventListener('DOMContentLoaded', function () {
-        bindReturnEvents();
+    document.addEventListener('DOMContentLoaded', () => {
+        initReturnHistoryEvents();
         loadReturnList();
     });
 </script>

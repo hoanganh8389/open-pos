@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -15,6 +15,31 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
     {
         private const GIFT_TYPES = [2, 6];
 
+        private static function bootstrap_requested_blog_context()
+        {
+            if (!is_multisite()) {
+                return;
+            }
+
+            $requested_blog_id = intval($_REQUEST['blog_id'] ?? 0);
+            if ($requested_blog_id <= 0 || $requested_blog_id === get_current_blog_id()) {
+                return;
+            }
+
+            if (get_blog_details($requested_blog_id)) {
+                switch_to_blog($requested_blog_id);
+            }
+        }
+
+        private static function current_user_can_access_pos()
+        {
+            if (class_exists('TGS_POS_Permission')) {
+                return TGS_POS_Permission::current_user_can_use_pos();
+            }
+
+            return is_user_logged_in() && current_user_can('read');
+        }
+
         public static function init()
         {
             add_action('wp_ajax_tgs_pos_get_selling_policies', [__CLASS__, 'get_selling_policies']);
@@ -24,10 +49,11 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
         public static function get_selling_policies()
         {
+            self::bootstrap_requested_blog_context();
             check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-            if (!current_user_can('read')) {
-                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.']);
+            if (!self::current_user_can_access_pos()) {
+                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
             }
 
             global $wpdb;
@@ -37,18 +63,11 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 : 'wp_global_selling_policy';
             $store_id = get_current_blog_id();
             $now_ts = time();
-            $debug = [
-                'policy_table' => $policy_table,
-                'store_id' => $store_id,
-                'now_ts' => $now_ts,
-                'now_utc' => gmdate('c', $now_ts),
-            ];
-
             $policy_table_exists = (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $policy_table)) === (string) $policy_table;
-            $debug['table_exists'] = $policy_table_exists;
 
             if (!$policy_table_exists) {
                 wp_send_json_success([
+                    'policies' => [],
                     'groups' => [
                         'not_direct' => [],
                         'global' => [],
@@ -56,56 +75,23 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     ],
                     'summary' => [
                         'total' => 0,
+                        'active' => 0,
+                        'stopped' => 0,
                         'store_id' => $store_id,
+                        'store_name' => get_bloginfo('name'),
                     ],
-                    'debug' => $debug,
                 ]);
             }
 
-            $debug['counts'] = [
-                'all_rows' => intval($wpdb->get_var("SELECT COUNT(*) FROM {$policy_table}")),
-                'not_deleted' => intval($wpdb->get_var("SELECT COUNT(*) FROM {$policy_table} WHERE is_deleted = 0")),
-                'status_active' => intval($wpdb->get_var("SELECT COUNT(*) FROM {$policy_table} WHERE is_deleted = 0 AND selling_policy_status = 1")),
-                'date_active' => intval($wpdb->get_var($wpdb->prepare(
-                    "SELECT COUNT(*) FROM {$policy_table}
-                     WHERE is_deleted = 0
-                       AND selling_policy_status = 1
-                       AND (selling_policy_start_date IS NULL OR selling_policy_start_date <= %d)
-                       AND (selling_policy_end_date IS NULL OR selling_policy_end_date >= %d)",
-                    $now_ts,
-                    $now_ts
-                ))),
-            ];
-
-            $debug['sample_rows'] = $wpdb->get_results(
-                "SELECT selling_policy_id, selling_policy_code, selling_policy_title,
-                        selling_policy_status, selling_policy_start_date, selling_policy_end_date,
-                        source_blog_id, apply_to_blog_ids, is_deleted
-                 FROM {$policy_table}
-                 WHERE is_deleted = 0
-                 ORDER BY selling_policy_id DESC
-                 LIMIT 5",
-                ARRAY_A
-            );
-
-            $rows_sql = $wpdb->prepare(
-                "SELECT selling_policy_id, selling_policy_code, selling_policy_title,
-                        selling_policy_type, selling_policy_status, selling_policy_priority,
-                        selling_policy_start_date, selling_policy_end_date,
-                        auto_apply, apply_to_blog_ids, source_blog_id
-                 FROM {$policy_table}
-                 WHERE is_deleted = 0
-                   AND selling_policy_status = 1
-                   AND (selling_policy_start_date IS NULL OR selling_policy_start_date <= %d)
-                   AND (selling_policy_end_date IS NULL OR selling_policy_end_date >= %d)
-                 ORDER BY selling_policy_priority ASC, selling_policy_id DESC",
-                $now_ts,
-                $now_ts
-            );
+            $rows_sql = "SELECT selling_policy_id, selling_policy_code, selling_policy_title,
+                                selling_policy_type, selling_policy_status, selling_policy_priority,
+                                selling_policy_start_date, selling_policy_end_date, created_at,
+                                auto_apply, apply_to_blog_ids, apply_to_org_level,
+                                apply_to_batch_ids, source_blog_id, user_id
+                         FROM {$policy_table}
+                         WHERE is_deleted = 0
+                         ORDER BY selling_policy_priority ASC, selling_policy_id DESC";
             $rows = $wpdb->get_results($rows_sql, ARRAY_A) ?: [];
-            $debug['rows_query'] = $rows_sql;
-            $debug['rows_query_error'] = $wpdb->last_error;
-            $debug['rows_query_count'] = count($rows);
 
             if (!empty($rows)) {
                 $policy_ids = array_values(array_filter(array_map(static function ($row) {
@@ -115,7 +101,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 if (!empty($policy_ids)) {
                     $placeholders = implode(',', array_fill(0, count($policy_ids), '%d'));
                     $detail_sql = $wpdb->prepare(
-                        "SELECT selling_policy_id, selling_rules, product_skus
+                        "SELECT selling_policy_id, selling_rules, product_skus, selling_policy_meta
                          FROM {$policy_table}
                          WHERE selling_policy_id IN ($placeholders)",
                         ...$policy_ids
@@ -131,11 +117,9 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                         $detail = $detail_map[$policy_id] ?? [];
                         $row['selling_rules'] = $detail['selling_rules'] ?? '[]';
                         $row['product_skus'] = $detail['product_skus'] ?? '[]';
+                        $row['selling_policy_meta'] = $detail['selling_policy_meta'] ?? '{}';
                     }
                     unset($row);
-
-                    $debug['detail_rows_count'] = count($detail_rows);
-                    $debug['detail_query_error'] = $wpdb->last_error;
                 }
             }
 
@@ -150,13 +134,19 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 }
             }
 
-            $product_name_map = self::get_product_name_map(array_values(array_unique(array_filter(array_map('strval', $all_skus)))), $store_id);
+            $product_name_map = self::get_product_name_map(
+                array_values(array_unique(array_filter(array_map('strval', $all_skus)))),
+                $store_id
+            );
 
+            $policies = [];
             $groups = [
                 'not_direct' => [],
                 'global' => [],
                 'product_specific' => [],
             ];
+            $active_count = 0;
+            $stopped_count = 0;
 
             foreach ($rows as $row) {
                 $blog_ids = json_decode((string) ($row['apply_to_blog_ids'] ?? '[]'), true);
@@ -173,28 +163,60 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 $is_product_specific = !empty($product_skus);
 
                 $context = self::build_policy_card_context($row, $rules, $product_name_map);
+                $meta = self::decode_policy_meta($row['selling_policy_meta'] ?? '{}');
+                $detail = self::build_policy_detail_payload(
+                    $row,
+                    $rules,
+                    $meta,
+                    $blog_ids,
+                    $product_skus,
+                    $context,
+                    $product_name_map,
+                    $now_ts
+                );
 
                 $item = [
                     'id' => intval($row['selling_policy_id'] ?? 0),
                     'code' => (string) ($row['selling_policy_code'] ?? ''),
                     'title' => (string) ($row['selling_policy_title'] ?? ''),
                     'type' => intval($row['selling_policy_type'] ?? 0),
+                    'type_label' => (string) ($detail['type_label'] ?? self::get_type_label($row['selling_policy_type'] ?? 0)),
                     'priority' => intval($row['selling_policy_priority'] ?? 0),
                     'auto_apply' => intval($row['auto_apply'] ?? 0),
                     'start_date' => intval($row['selling_policy_start_date'] ?? 0),
                     'end_date' => intval($row['selling_policy_end_date'] ?? 0),
+                    'created_at' => (string) ($detail['created_at'] ?? ''),
+                    'created_by' => (string) ($detail['created_by'] ?? ''),
+                    'description' => (string) ($detail['description'] ?? ''),
+                    'status' => intval($detail['status'] ?? 0),
+                    'status_label' => (string) ($detail['status_label'] ?? ''),
+                    'is_stopped' => !empty($detail['is_stopped']) ? 1 : 0,
+                    'is_currently_active' => !empty($detail['is_currently_active']) ? 1 : 0,
                     'blog_ids' => $blog_ids,
+                    'branch_names' => $detail['branch_names'] ?? [],
                     'product_skus' => $product_skus,
                     'product_count' => intval($context['product_count'] ?? count($product_skus)),
                     'display_sections' => $context['display_sections'] ?? [],
+                    'detail_blocks' => $detail['detail_blocks'] ?? [],
                     'sku_summary' => (string) ($context['sku_summary'] ?? ''),
-                    'search_text' => (string) ($context['search_text'] ?? ''),
+                    'search_text' => (string) ($detail['search_text'] ?? $context['search_text'] ?? ''),
                     'rule_summary' => (string) ($context['rule_summary'] ?? ''),
+                    'schedule_summary' => (string) ($detail['schedule_summary'] ?? ''),
+                    'flags' => $detail['flags'] ?? [],
+                    'min_order_total' => floatval($detail['min_order_total'] ?? 0),
                 ];
 
                 if (!$is_global_scope && !$is_direct_for_store) {
                     $groups['not_direct'][] = $item;
                     continue;
+                }
+
+                $policies[] = $item;
+                if (!empty($item['is_stopped'])) {
+                    $stopped_count++;
+                }
+                if (!empty($item['is_currently_active'])) {
+                    $active_count++;
                 }
 
                 if ($is_product_specific) {
@@ -205,20 +227,45 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 $groups['global'][] = $item;
             }
 
+            usort($policies, static function ($a, $b) {
+                $stopped_compare = intval($a['is_stopped'] ?? 0) <=> intval($b['is_stopped'] ?? 0);
+                if ($stopped_compare !== 0) {
+                    return $stopped_compare;
+                }
+
+                $active_compare = intval($b['is_currently_active'] ?? 0) <=> intval($a['is_currently_active'] ?? 0);
+                if ($active_compare !== 0) {
+                    return $active_compare;
+                }
+
+                $priority_compare = intval($a['priority'] ?? 0) <=> intval($b['priority'] ?? 0);
+                if ($priority_compare !== 0) {
+                    return $priority_compare;
+                }
+
+                return intval($b['id'] ?? 0) <=> intval($a['id'] ?? 0);
+            });
+
             wp_send_json_success([
+                'policies' => $policies,
                 'groups' => $groups,
                 'summary' => [
-                    'total' => count($rows),
+                    'total' => count($policies),
+                    'active' => $active_count,
+                    'stopped' => $stopped_count,
                     'store_id' => $store_id,
                     'store_name' => get_bloginfo('name'),
                 ],
-                'debug' => $debug,
             ]);
         }
-
         public static function get_policy_orders()
         {
+            self::bootstrap_requested_blog_context();
             check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+            if (!self::current_user_can_access_pos()) {
+                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+            }
 
             global $wpdb;
 
@@ -268,7 +315,12 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
         public static function get_policy_stats()
         {
+            self::bootstrap_requested_blog_context();
             check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+            if (!self::current_user_can_access_pos()) {
+                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+            }
 
             global $wpdb;
 
@@ -941,6 +993,258 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             ];
         }
 
+        private static function decode_policy_meta($raw_meta)
+        {
+            if (is_array($raw_meta)) {
+                return $raw_meta;
+            }
+
+            $decoded = json_decode((string) $raw_meta, true);
+            return is_array($decoded) ? $decoded : [];
+        }
+
+        private static function resolve_creator_name($user_id)
+        {
+            static $cache = [];
+
+            $user_id = intval($user_id);
+            if ($user_id <= 0) {
+                return '';
+            }
+
+            if (array_key_exists($user_id, $cache)) {
+                return $cache[$user_id];
+            }
+
+            $user = get_userdata($user_id);
+            if (!$user) {
+                $cache[$user_id] = '';
+                return '';
+            }
+
+            $name = trim((string) $user->display_name);
+            if ($name === '') {
+                $name = trim((string) $user->user_nicename);
+            }
+            if ($name === '') {
+                $name = trim((string) $user->user_login);
+            }
+
+            $cache[$user_id] = $name;
+            return $name;
+        }
+
+        private static function resolve_branch_names(array $blog_ids)
+        {
+            $names = [];
+            foreach ($blog_ids as $blog_id) {
+                $blog_id = intval($blog_id);
+                if ($blog_id <= 0) {
+                    continue;
+                }
+
+                $blog = get_blog_details($blog_id);
+                if ($blog && !empty($blog->blogname)) {
+                    $names[] = (string) $blog->blogname;
+                } else {
+                    $names[] = 'CN #' . $blog_id;
+                }
+            }
+
+            return array_values(array_unique(array_filter(array_map('strval', $names))));
+        }
+
+        private static function format_policy_ts($ts)
+        {
+            $ts = intval($ts);
+            if ($ts <= 0) {
+                return '';
+            }
+
+            return wp_date('d/m/Y', $ts);
+        }
+
+        private static function format_policy_money($amount)
+        {
+            $amount = floatval($amount);
+            if ($amount <= 0) {
+                return '';
+            }
+
+            return number_format($amount, 0, ',', '.') . 'đ';
+        }
+
+        private static function build_policy_detail_payload(array $row, array $rules, array $meta, array $blog_ids, array $product_skus, array $context, array $product_name_map, $now_ts)
+        {
+            $type = intval($row['selling_policy_type'] ?? 0);
+            $status = intval($row['selling_policy_status'] ?? 0);
+            $start_date = intval($row['selling_policy_start_date'] ?? 0);
+            $end_date = intval($row['selling_policy_end_date'] ?? 0);
+
+            $stacking = is_array($meta['stacking'] ?? null) ? $meta['stacking'] : [];
+            $schedule = is_array($meta['schedule'] ?? null) ? $meta['schedule'] : [];
+            $general = is_array($meta['general'] ?? null) ? $meta['general'] : [];
+            $conditions = is_array($meta['conditions'] ?? null) ? $meta['conditions'] : [];
+            $weekday_values = [];
+            if (!empty($schedule['weekdays']) && is_array($schedule['weekdays'])) {
+                foreach ($schedule['weekdays'] as $weekday) {
+                    $day = intval($weekday);
+                    if ($day >= 1 && $day <= 7) {
+                        $weekday_values[] = $day;
+                    }
+                }
+            }
+
+            $weekday_labels = [
+                1 => 'Thứ 2',
+                2 => 'Thứ 3',
+                3 => 'Thứ 4',
+                4 => 'Thứ 5',
+                5 => 'Thứ 6',
+                6 => 'Thứ 7',
+                7 => 'Chủ nhật',
+            ];
+            $weekday_names = [];
+            foreach ($weekday_values as $weekday) {
+                if (isset($weekday_labels[$weekday])) {
+                    $weekday_names[] = $weekday_labels[$weekday];
+                }
+            }
+
+            $description = trim((string) ($general['description'] ?? ''));
+            $allow_stack = intval($stacking['allow_with_other_policies'] ?? 0) === 1;
+            $date_enabled = $start_date > 0 || $end_date > 0;
+            $time_enabled = intval($schedule['time_range_enabled'] ?? 0) === 1;
+            $weekday_enabled = intval($schedule['weekdays_enabled'] ?? 0) === 1 && !empty($weekday_names);
+            $limited_branches = !empty($blog_ids);
+            $stopped = $status === 2;
+            $min_order_total = max(0, floatval($conditions['min_order_total'] ?? 0));
+            $is_currently_active = $status === 1
+                && ($start_date <= 0 || $start_date <= $now_ts)
+                && ($end_date <= 0 || $end_date >= $now_ts);
+
+            $branch_names = self::resolve_branch_names($blog_ids);
+            $created_at = trim((string) ($row['created_at'] ?? ''));
+            $created_by = self::resolve_creator_name($row['user_id'] ?? 0);
+            $schedule_parts = [];
+            if ($date_enabled) {
+                $schedule_parts[] = 'Ngày: ' . (self::format_policy_ts($start_date) ?: 'Không giới hạn') . ' - ' . (self::format_policy_ts($end_date) ?: 'Không giới hạn');
+            }
+            if ($time_enabled) {
+                $schedule_parts[] = 'Giờ: ' . trim((string) ($schedule['time_start'] ?? '')) . ' - ' . trim((string) ($schedule['time_end'] ?? ''));
+            }
+            if ($weekday_enabled) {
+                $schedule_parts[] = 'Ngày áp dụng: ' . implode(', ', $weekday_names);
+            }
+
+            $detail_blocks = [];
+            $detail_blocks[] = [
+                'label' => 'Thông tin chung',
+                'items' => array_values(array_filter([
+                    'Loại: ' . self::get_type_label($type),
+                    'Trạng thái: ' . ($status === 1 ? 'Hoạt động' : ($status === 2 ? 'Dừng' : 'Soạn')),
+                    $description !== '' ? 'Ghi chú: ' . $description : '',
+                    $created_at !== '' ? 'Ngày tạo: ' . $created_at : '',
+                    $created_by !== '' ? 'Người tạo: ' . $created_by : '',
+                ])),
+            ];
+
+            if (!empty($schedule_parts)) {
+                $detail_blocks[] = [
+                    'label' => 'Lịch áp dụng',
+                    'items' => $schedule_parts,
+                ];
+            }
+
+            if (!empty($branch_names)) {
+                $detail_blocks[] = [
+                    'label' => 'Chi nhánh áp dụng',
+                    'items' => $branch_names,
+                ];
+            }
+
+            if (!empty($context['display_sections'])) {
+                foreach ((array) $context['display_sections'] as $section) {
+                    $entries = [];
+                    foreach ((array) ($section['items'] ?? []) as $entry) {
+                        $sku = trim((string) ($entry['sku'] ?? ''));
+                        if ($sku === '') {
+                            continue;
+                        }
+                        $name = trim((string) ($entry['name'] ?? ($product_name_map[$sku] ?? '')));
+                        $qty = max(1, intval($entry['qty'] ?? 1));
+                        $label = $name !== '' ? $name . ' (SKU ' . $sku . ')' : 'SKU ' . $sku;
+                        if ($qty > 1) {
+                            $label .= ' x' . $qty;
+                        }
+                        $entries[] = $label;
+                    }
+                    if (!empty($entries)) {
+                        $detail_blocks[] = [
+                            'label' => (string) ($section['label'] ?? 'Chi tiết'),
+                            'items' => $entries,
+                        ];
+                    }
+                }
+            } elseif (!empty($product_skus)) {
+                $entries = [];
+                foreach ($product_skus as $sku) {
+                    $sku = trim((string) $sku);
+                    if ($sku === '') {
+                        continue;
+                    }
+                    $name = trim((string) ($product_name_map[$sku] ?? ''));
+                    $entries[] = $name !== '' ? $name . ' (SKU ' . $sku . ')' : 'SKU ' . $sku;
+                }
+                if (!empty($entries)) {
+                    $detail_blocks[] = [
+                        'label' => 'Sản phẩm áp dụng',
+                        'items' => $entries,
+                    ];
+                }
+            }
+
+            if (!empty($context['rule_summary'])) {
+                $detail_blocks[] = [
+                    'label' => 'Mô tả cơ chế',
+                    'items' => [(string) $context['rule_summary']],
+                ];
+            }
+
+            $search_text = implode(' ', array_filter([
+                (string) ($row['selling_policy_code'] ?? ''),
+                (string) ($row['selling_policy_title'] ?? ''),
+                $description,
+                implode(' ', $branch_names),
+                implode(' ', $weekday_names),
+                (string) ($context['search_text'] ?? ''),
+                (string) ($context['rule_summary'] ?? ''),
+            ]));
+
+            return [
+                'type_label' => self::get_type_label($type),
+                'status' => $status,
+                'status_label' => $status === 1 ? 'Hoạt động' : ($status === 2 ? 'Dừng' : 'Soạn'),
+                'description' => $description,
+                'created_at' => $created_at,
+                'created_by' => $created_by,
+                'min_order_total' => $min_order_total,
+                'schedule_summary' => implode(' | ', $schedule_parts),
+                'branch_names' => $branch_names,
+                'is_stopped' => $stopped,
+                'is_currently_active' => $is_currently_active,
+                'search_text' => $search_text,
+                'flags' => [
+                    'allow_stack' => $allow_stack ? 1 : 0,
+                    'date_enabled' => $date_enabled ? 1 : 0,
+                    'time_enabled' => $time_enabled ? 1 : 0,
+                    'weekday_enabled' => $weekday_enabled ? 1 : 0,
+                    'limited_branches' => $limited_branches ? 1 : 0,
+                    'stopped' => $stopped ? 1 : 0,
+                ],
+                'detail_blocks' => $detail_blocks,
+            ];
+        }
         private static function empty_policy_stats()
         {
             return [
@@ -1232,3 +1536,6 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
     TGS_POS_Ajax_Policy_Stats::init();
 }
+
+
+
