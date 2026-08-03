@@ -135,15 +135,18 @@ window.TGSReceiptTemplate = {
         : Array.isArray(item?.lotDetails)
           ? item.lotDetails
           : [];
-      const effectiveLotDetails = itemLotDetails.length > 0
-        ? itemLotDetails.map((lot) => ({ ...lot }))
-        : itemLotBarcodes.map((barcode) => ({ barcode }));
+      const effectiveLotDetails =
+        itemLotDetails.length > 0
+          ? itemLotDetails.map((lot) => ({ ...lot }))
+          : itemLotBarcodes.map((barcode) => ({ barcode }));
 
       if (!groupMap.has(groupKey)) {
         groupMap.set(groupKey, {
           ...item,
           displayKey: `display_${groupKey}`,
-          qty: Number(item?.qty || item?.quantity || itemLotBarcodes.length || 0),
+          qty: Number(
+            item?.qty || item?.quantity || itemLotBarcodes.length || 0,
+          ),
           lot_barcodes: [...itemLotBarcodes],
           lot_details: effectiveLotDetails,
           sourceItems: [item],
@@ -153,9 +156,13 @@ window.TGSReceiptTemplate = {
       }
 
       const groupedItem = groupMap.get(groupKey);
-      groupedItem.qty += Number(item?.qty || item?.quantity || itemLotBarcodes.length || 0);
-      groupedItem.lot_barcodes = groupedItem.lot_barcodes.concat(itemLotBarcodes);
-      groupedItem.lot_details = groupedItem.lot_details.concat(effectiveLotDetails);
+      groupedItem.qty += Number(
+        item?.qty || item?.quantity || itemLotBarcodes.length || 0,
+      );
+      groupedItem.lot_barcodes =
+        groupedItem.lot_barcodes.concat(itemLotBarcodes);
+      groupedItem.lot_details =
+        groupedItem.lot_details.concat(effectiveLotDetails);
       groupedItem.sourceItems.push(item);
     });
 
@@ -163,9 +170,7 @@ window.TGSReceiptTemplate = {
   },
 
   getReceiptItemUnitRatio: function (item) {
-    const ratio = Number(
-      item?.unit_ratio ?? item?.selectedSaleUnitRatio ?? 1,
-    );
+    const ratio = Number(item?.unit_ratio ?? item?.selectedSaleUnitRatio ?? 1);
     return Number.isFinite(ratio) && ratio > 0 ? ratio : 1;
   },
 
@@ -318,7 +323,8 @@ window.TGSReceiptTemplate = {
         const serverDiscount = Number(item.display_discount_amount || 0);
         const serverNet = Number(item.display_line_total || 0);
 
-        const grossTotal = serverGross > 0 ? serverGross : Math.round(qty * price);
+        const grossTotal =
+          serverGross > 0 ? serverGross : Math.round(qty * price);
         const discountAmount =
           serverGross > 0
             ? Math.max(0, serverDiscount)
@@ -344,17 +350,13 @@ window.TGSReceiptTemplate = {
           item.lot_barcodes || item.lotBarcodes,
         );
 
-        // Ngăn bằng "•" thay vì " - ": ngắn hơn, và không lẫn với dấu gạch
-        // trong chính tên hàng.
-        const subParts = [item.sku || item.product_sku || "—"];
-        if (tax > 0) subParts.push(`VAT ${tax}%`);
-        if (discountPercent > 0) subParts.push(`CK ${item.htsoft_discount}%`);
+        const itemCode = item.sku || item.product_sku || "—";
 
         return `
           <tr>
             <td class="r-col-name">
               <div class="r-name">${item.name || ""}</div>
-              <div class="r-sub">${subParts.join(" • ")}</div>
+              <div class="r-sub">${itemCode}</div>
               ${lotDetailsHtml}
             </td>
             <td class="r-col-qty">${this.formatNumber(qty)}</td>
@@ -366,8 +368,7 @@ window.TGSReceiptTemplate = {
       })
       .join("");
 
-    const taxRateLabel =
-      taxRates.size === 1 ? ` (${[...taxRates][0]}%)` : "";
+    const taxRateLabel = taxRates.size === 1 ? ` (${[...taxRates][0]}%)` : "";
 
     const normalizedGiftProducts = Array.isArray(gift_products)
       ? gift_products.filter(
@@ -395,7 +396,7 @@ window.TGSReceiptTemplate = {
           <tr>
             <td class="r-col-name">
               <div class="r-name">${gift.productName || gift.product_name || ""}</div>
-              <div class="r-sub">Quà tặng</div>
+              <div class="r-sub">${gift.sku || gift.product_sku || gift.productSku || "—"}</div>
               ${lotDetailsHtml}
             </td>
             <td class="r-col-qty">${this.formatNumber(giftQty)}</td>
@@ -471,7 +472,10 @@ window.TGSReceiptTemplate = {
         : [
             {
               method: payment_method,
-              label: this.getPaymentMethodText(payment_method, payment_method_label),
+              label: this.getPaymentMethodText(
+                payment_method,
+                payment_method_label,
+              ),
               amount: finalTotal,
             },
           ];
@@ -488,9 +492,12 @@ window.TGSReceiptTemplate = {
       return method === "cash" || label.includes("TIỀN MẶT");
     });
 
-    const customerPaidAmount = Number(customer_cash_given || 0) > 0
-      ? Number(customer_cash_given || 0)
-      : (fallbackPaid > 0 ? fallbackPaid : finalTotal);
+    const customerPaidAmount =
+      Number(customer_cash_given || 0) > 0
+        ? Number(customer_cash_given || 0)
+        : fallbackPaid > 0
+          ? fallbackPaid
+          : finalTotal;
     const changeToCustomer = Math.max(customerPaidAmount - finalTotal, 0);
     const remainingUnpaid = Math.max(finalTotal - customerPaidAmount, 0);
 
@@ -530,7 +537,7 @@ window.TGSReceiptTemplate = {
         ${this.hasDisplayValue(storeAddress) ? `<div class="r-store-line">${storeAddress}</div>` : ""}
         ${this.hasDisplayValue(storeHours) ? `<div class="r-store-line">Giờ mở cửa: ${storeHours}</div>` : ""}
 
-        <div class="r-title">PHIẾU BÁN HÀNG / INVOICE</div>
+        <div class="r-title">PHIẾU BÁN HÀNG <br><span style="font-style: italic; font-weight: 400;">(INVOICE)</span></div>
 
         ${metaRows}
 
@@ -566,10 +573,14 @@ window.TGSReceiptTemplate = {
               `<div class="r-row"><span>${this.getPaymentMethodText(line.method, line.label)}</span><span>${this.formatNumber(line.amount || 0)}</span></div>`,
           )
           .join("")}
-        ${isCashPayment ? `
+        ${
+          isCashPayment
+            ? `
           <div class="r-row"><span>Khách thanh toán</span><span>${this.formatNumber(customerPaidAmount)}</span></div>
           <div class="r-row"><span>Tiền trả lại khách</span><span>${this.formatNumber(changeToCustomer)}</span></div>
-        ` : ""}
+        `
+            : ""
+        }
         ${remainingUnpaid > 0 ? `<div class="r-row"><span>Chưa thanh toán</span><span>${this.formatNumber(remainingUnpaid)}</span></div>` : ""}
         ${Number(points_used || 0) > 0 ? `<div class="r-row"><span>Điểm đã dùng</span><span>-${this.formatNumber(points_used)} điểm</span></div>` : ""}
         ${this.showLoyaltySections && Number(loyalty_points_earned || 0) > 0 ? `<div class="r-row"><span>Điểm tích lũy</span><span>+${this.formatNumber(loyalty_points_earned)} điểm</span></div>` : ""}
@@ -884,6 +895,7 @@ window.TGSReceiptTemplate = {
                 text-align: center;
                 font-size: 10.5px;
                 line-height: 1.4;
+                font-style: italic;
             }
 
             /* Chân bill chia thành từng cụm, cách nhau một khoảng trắng —
@@ -899,10 +911,10 @@ window.TGSReceiptTemplate = {
                 margin-top: 2.5mm;
             }
 
-            #receipt-content .r-thanks {
-                font-size: 12.5px;
-                font-weight: 700;
-            }
+            // #receipt-content .r-thanks {
+            //     font-size: 12.5px;
+            //     font-weight: 700;
+            // }
 
             /* ---------- Khối phụ (quà tặng, voucher) ---------- */
 
@@ -1177,7 +1189,10 @@ window.TGSReceiptTemplate = {
 
       // Một số trình duyệt không bắn afterprint ổn định; khi hộp thoại in đóng,
       // focus thường quay lại cửa sổ POS.
-      if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      if (
+        typeof window !== "undefined" &&
+        typeof window.addEventListener === "function"
+      ) {
         const onFocus = () => {
           window.removeEventListener("focus", onFocus);
           setTimeout(finish, 120);
@@ -1188,7 +1203,8 @@ window.TGSReceiptTemplate = {
   },
 
   printHtmlContent: async function (content, options = {}) {
-    const printWindow = options.printWindow || this.openPrintWindow(options.title);
+    const printWindow =
+      options.printWindow || this.openPrintWindow(options.title);
     if (!printWindow) {
       return false;
     }
