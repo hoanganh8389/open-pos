@@ -227,15 +227,15 @@ export default function ReturnExchangeModal() {
                 </div>
               </div>
               
-              <div className="bg-[#0f172a] text-white p-4">
-                <span className="text-slate-400 text-[11px] uppercase font-bold tracking-wider mb-1 block">Chênh lệch</span>
-                <div className="text-[17px] font-semibold flex flex-col">
+              <div className="p-4 bg-slate-50 border-t border-slate-100">
+                <span className="text-slate-500 text-[11px] uppercase font-bold tracking-wider mb-1 block">Chênh lệch</span>
+                <div className="text-[17px] font-semibold flex flex-col text-slate-800">
                   {difference > 0 ? (
-                    <span>Khách cần trả thêm <span className="text-xl font-bold ml-1">{formatCurrency(difference)}đ</span></span>
+                    <span className="text-rose-600">Khách cần trả thêm <span className="text-xl font-bold ml-1">{formatCurrency(difference)}đ</span></span>
                   ) : difference < 0 ? (
-                    <span>Cửa hàng hoàn lại <span className="text-xl font-bold ml-1">{formatCurrency(Math.abs(difference))}đ</span></span>
+                    <span className="text-emerald-600">Cửa hàng hoàn lại <span className="text-xl font-bold ml-1">{formatCurrency(Math.abs(difference))}đ</span></span>
                   ) : (
-                    <span>Chênh lệch: <span className="text-xl font-bold ml-1">0đ</span></span>
+                    <span className="text-slate-600">Chênh lệch: <span className="text-xl font-bold ml-1">0đ</span></span>
                   )}
                 </div>
               </div>

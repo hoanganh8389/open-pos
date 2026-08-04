@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
 import { mockCustomers } from '../../data/mockCustomers';
+import { useUIStore } from '../../store/useUIStore';
 
 export default function CustomersPage() {
   const [searchTerm, setSearchTerm] = useState('');
+  const { openCreateCustomerModal } = useUIStore();
   
   const filteredCustomers = mockCustomers.filter(c => 
     c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -13,7 +15,10 @@ export default function CustomersPage() {
     <div className="min-h-full bg-[#f8fafc] p-6 font-sans">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold text-[#1e40af] m-0">Quản lý khách hàng</h1>
-        <button className="px-4 py-2 bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
+        <button 
+          onClick={() => openCreateCustomerModal()}
+          className="px-4 py-2 bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm"
+        >
           + Thêm khách hàng
         </button>
       </div>
@@ -27,7 +32,11 @@ export default function CustomersPage() {
               <option>Hành động hàng loạt</option>
               <option>Xóa</option>
             </select>
-            <button className="h-9 px-4 border border-slate-200 text-slate-700 bg-white rounded-md text-[13px] hover:bg-slate-50">
+            <button 
+              type="button"
+              onClick={() => alert('Tính năng Hành động hàng loạt đang được cập nhật')}
+              className="h-9 px-4 border border-slate-200 text-slate-700 bg-white rounded-md text-[13px] hover:bg-slate-50"
+            >
               Áp dụng
             </button>
           </div>
@@ -66,7 +75,10 @@ export default function CustomersPage() {
                 filteredCustomers.map(customer => (
                   <tr key={customer.id} className="hover:bg-slate-50 border-b border-slate-100 last:border-0 transition-colors">
                     <td className="py-3 px-4"><input type="checkbox" className="rounded" /></td>
-                    <td className="py-3 px-4 text-[13px] font-medium text-[#2563eb] cursor-pointer hover:underline">
+                    <td 
+                      className="py-3 px-4 text-[13px] font-medium text-[#2563eb] cursor-pointer hover:underline"
+                      onClick={() => alert('Tính năng xem chi tiết khách hàng đang được cập nhật')}
+                    >
                       {customer.name}
                     </td>
                     <td className="py-3 px-4 text-[13px] text-slate-600">{customer.phone || '--'}</td>

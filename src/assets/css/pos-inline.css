@@ -854,7 +854,7 @@
 
     .pos-compact-customer__grid {
         display: grid;
-        grid-template-columns: minmax(220px, 1.3fr) minmax(0, 1fr) minmax(190px, 0.8fr);
+        grid-template-columns: minmax(280px, 1.4fr) minmax(0, 1fr);
         gap: 8px;
     }
 
@@ -1316,7 +1316,7 @@
         }
 
         .pos-compact-customer__grid {
-            grid-template-columns: minmax(200px, 1.1fr) minmax(0, 1fr) 210px;
+            grid-template-columns: minmax(280px, 1.4fr) minmax(0, 1fr);
             gap: 6px;
         }
 
@@ -1385,8 +1385,7 @@
         .pos-compact-customer__grid {
             grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
             grid-template-areas:
-                "main details"
-                "staff details";
+                "main details";
             align-items: start;
         }
 
@@ -1553,8 +1552,7 @@
         .pos-compact-customer__grid {
             grid-template-areas:
                 "main"
-                "details"
-                "staff";
+                "details";
         }
 
         .pos-compact-panel--footer {

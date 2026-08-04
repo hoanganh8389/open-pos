@@ -93,7 +93,11 @@ export default function POS() {
                       onChange={(e) => setSearchKeyword(e.target.value)}
                     />
                     <div className="absolute right-1 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                      <button className="p-1.5 text-gray-500 hover:bg-gray-100 rounded">
+                      <button 
+                        type="button" 
+                        className="p-1.5 text-gray-500 hover:bg-gray-100 rounded" 
+                        onClick={() => document.querySelector('.pos-compact-searchbox__input').focus()}
+                      >
                         <Search size={16} />
                       </button>
                       <button 
@@ -314,7 +318,11 @@ export default function POS() {
                   </div>
                   
                   <div className="bg-white p-1.5 rounded-lg flex items-center gap-2 border border-slate-200">
-                    <button type="button" className="flex-1 text-center py-2 rounded-md bg-blue-600 shadow-md shadow-blue-600/20 text-white text-sm font-semibold border border-blue-600 transition-transform active:scale-95">
+                    <button 
+                      type="button" 
+                      className="flex-1 text-center py-2 rounded-md bg-blue-600 shadow-md shadow-blue-600/20 text-white text-sm font-semibold border border-blue-600 transition-transform active:scale-95"
+                      onClick={() => alert('Tính năng Khách hôm nay đang được cập nhật')}
+                    >
                       Khách hôm nay
                     </button>
                     
@@ -367,25 +375,21 @@ export default function POS() {
                   </div>
                 </div>
 
-                <div className="pos-compact-customer__staff border-l border-slate-200 pl-3">
-                  <div className="pos-compact-staff-card">
-                    <div className="pos-compact-staff-card__icon" aria-hidden="true">
-                      <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8" d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
-                      </svg>
-                    </div>
-                    <div>
-                      <div className="pos-compact-staff-card__eyebrow text-[13px]">Nhân viên phụ trách</div>
-                      <div className="pos-compact-staff-card__name text-[15px]">thegioisua</div>
-                    </div>
-                  </div>
-                </div>
+                {/* Staff block moved to summary */}
 
               </div>
             </div>
 
-            <div className="pos-compact-summary">
+            <div className="pos-compact-summary border-l border-slate-200 pl-2.5">
               <div className="pos-compact-field">
+                <div className="inline-flex w-fit items-center gap-2 mb-2 text-slate-700 bg-slate-50 px-3 py-2 rounded-md border border-slate-200 shadow-sm">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                  </svg>
+                  <span className="text-[13px] font-medium leading-none">
+                    Nhân viên: <strong className="text-blue-700 font-bold ml-1">thegioisua</strong>
+                  </span>
+                </div>
                 <label className="pos-compact-field__label">Ghi chú tổng</label>
                 <textarea className="pos-compact-textarea" rows="4" placeholder="Ghi chú hóa đơn..."></textarea>
               </div>
