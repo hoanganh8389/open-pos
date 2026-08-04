@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 /**
  * POS Selling Policies Page
  */
