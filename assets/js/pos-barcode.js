@@ -27,6 +27,33 @@ window.posBarcodeMethods = {
   highlightedSearchIndex: 0,
   selectedSearchIndex: null,
   selectedSearchResultKeys: [],
+  _compactSearchResizeActive: false,
+  _compactSearchIgnoreOutsideClickUntil: 0,
+
+  markCompactSearchResizeStart() {
+    this._compactSearchResizeActive = true;
+    this._compactSearchIgnoreOutsideClickUntil = 0;
+  },
+
+  markCompactSearchResizeEnd() {
+    this._compactSearchResizeActive = false;
+    this._compactSearchIgnoreOutsideClickUntil = Date.now() + 250;
+  },
+
+  shouldIgnoreCompactSearchOutsideClose() {
+    return (
+      this._compactSearchResizeActive ||
+      Date.now() < Number(this._compactSearchIgnoreOutsideClickUntil || 0)
+    );
+  },
+
+  handleCompactSearchOutsideClick() {
+    if (this.shouldIgnoreCompactSearchOutsideClose()) {
+      return;
+    }
+
+    this.keyword = "";
+  },
 
   getCompactSearchSelectionKey(product, index = -1) {
     const key =

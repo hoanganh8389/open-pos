@@ -3093,14 +3093,14 @@ if (
                                     </button>
                                 </div>
                                 <div x-show="shouldShowCompactSearchModal()" x-cloak class="pos-compact-search-dropdown"
-                                    x-init="initCompactSearchColumns()" x-on:click.outside="keyword = ''">
+                                    x-init="initCompactSearchColumns()" x-on:click.outside="handleCompactSearchOutsideClick()">
                                     <div x-show="isResolvingSearch" x-cloak
                                         class="pos-compact-search-dropdown__overlay">
                                         <div class="spinner" aria-hidden="true"></div>
                                         <span
                                             x-text="(window.posProductSimpleSearch && !window.posProductSimpleSearch.isProductsLoaded) ? 'Đang tải sản phẩm lần đầu, vui lòng đợi...' : 'Đang tìm sản phẩm...'"></span>
                                     </div>
-                                    <table class="pos-compact-table pos-compact-table--search">
+                                    <table class="pos-compact-table pos-compact-table--search" x-on:click.stop>
                                         <colgroup>
                                             <col class="col-stt">
                                             <col class="col-sku">
@@ -3109,7 +3109,7 @@ if (
                                             <col class="col-stock">
                                             <col class="col-price">
                                         </colgroup>
-                                        <thead>
+                                        <thead x-on:mousedown.stop x-on:click.stop>
                                             <tr>
                                                 <th data-search-key="stt">STT</th>
                                                 <th data-search-key="sku">Mã hàng</th>

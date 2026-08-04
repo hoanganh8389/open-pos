@@ -1133,6 +1133,9 @@ window.posUiMethods = {
         };
 
         const stopResize = () => {
+          if (typeof this.markCompactSearchResizeEnd === "function") {
+            this.markCompactSearchResizeEnd();
+          }
           resizer.classList.remove("is-dragging");
           document.body.style.cursor = "";
           document.removeEventListener("mousemove", onMove);
@@ -1142,6 +1145,9 @@ window.posUiMethods = {
         resizer.addEventListener("mousedown", (event) => {
           event.preventDefault();
           event.stopPropagation();
+          if (typeof this.markCompactSearchResizeStart === "function") {
+            this.markCompactSearchResizeStart();
+          }
           resizer.classList.add("is-dragging");
           document.body.style.cursor = "col-resize";
           startX = event.clientX;
@@ -1348,6 +1354,9 @@ window.posUiMethods = {
         };
 
         const stopResize = () => {
+          if (typeof this.markCompactSearchResizeEnd === "function") {
+            this.markCompactSearchResizeEnd();
+          }
           resizer.classList.remove("is-dragging");
           document.body.style.cursor = "";
           document.removeEventListener("mousemove", onMove);
@@ -1358,6 +1367,9 @@ window.posUiMethods = {
           event.preventDefault();
           // Chặn nổi bọt: khối dropdown có handler click riêng.
           event.stopPropagation();
+          if (typeof this.markCompactSearchResizeStart === "function") {
+            this.markCompactSearchResizeStart();
+          }
           resizer.classList.add("is-dragging");
           document.body.style.cursor = "col-resize";
           startX = event.clientX;

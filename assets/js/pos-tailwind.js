@@ -803,6 +803,10 @@ function initPosApp() {
         if (
           !e.target.closest(".pos-compact-field--search") &&
           !e.target.closest(".search-container") &&
+          !(
+            typeof this.shouldIgnoreCompactSearchOutsideClose === "function" &&
+            this.shouldIgnoreCompactSearchOutsideClose()
+          ) &&
           typeof this.closeCompactSearchModal === "function"
         ) {
           this.closeCompactSearchModal();
