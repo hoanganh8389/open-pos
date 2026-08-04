@@ -24,7 +24,7 @@ export default function POS() {
   const [isSearchingCustomer, setIsSearchingCustomer] = useState(false);
   const { 
     cartItems, totals, selectedCustomer, updateQuantity, removeFromCart, appliedPromotions, clearCart,
-    tabs, activeTabId, addTab, switchTab, removeTab
+    tabs, activeTabId, addTab, switchTab, removeTab, updateItemNote
   } = useCartStore();
 
   const { openBarcodeScanner, openPromotionModal, openCheckoutModal, openReturnExchangeModal, openHistoryModal } = useUIStore();
@@ -220,13 +220,19 @@ export default function POS() {
                         <td className="text-right font-bold text-cyan-700 border-b border-[#e2e8f0] py-3">{(item.retailPrice * item.quantity).toLocaleString('vi-VN')}</td>
                         <td className="text-center border-b border-[#e2e8f0] py-3">—</td>
                         <td className="text-left border-b border-[#e2e8f0] py-3">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-slate-400">Ghi chú...</span>
-                            <button onClick={() => removeFromCart(item.sku)} className="w-7 h-7 rounded-full flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200 transition-colors" title="Xóa dòng">
-                              <span className="text-xl leading-none font-bold block -mt-[2px]">×</span>
-                            </button>
-                          </div>
-                        </td>
+                        <div className="flex items-center justify-between gap-2">
+                          <input 
+                            type="text" 
+                            className="w-full bg-transparent border-none p-0 focus:outline-none focus:ring-0 text-[13px] text-slate-600 placeholder:text-slate-400"
+                            placeholder="Ghi chú..." 
+                            value={item.note || ''}
+                            onChange={(e) => updateItemNote(item.sku, e.target.value)}
+                          />
+                          <button onClick={() => removeFromCart(item.sku)} className="w-7 h-7 shrink-0 rounded-full flex items-center justify-center bg-red-100 text-red-600 hover:bg-red-200 transition-colors" title="Xóa dòng">
+                            <span className="text-xl leading-none font-bold block -mt-[2px]">×</span>
+                          </button>
+                        </div>
+                      </td>
                       </tr>
                     ))
                   ) : (
@@ -248,8 +254,7 @@ export default function POS() {
                 </tbody>
                 <tfoot className="sticky bottom-0 z-10 bg-slate-50 border-t-2 border-slate-200 shadow-[0_-2px_4px_rgba(0,0,0,0.02)]">
                   <tr>
-                    <td className="text-left font-semibold py-3 border-b border-[#e2e8f0]">Tổng hợp</td>
-                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td colSpan="2" className="text-center font-semibold py-3 border-b border-[#e2e8f0]">Tổng hợp</td>
                     <td className="text-left py-3 border-b border-[#e2e8f0]">
                       <span className="font-semibold text-slate-600">Mã hàng: </span>
                       <span className="font-bold text-slate-800">{cartItems.length}</span>

@@ -162,6 +162,15 @@ export const useCartStore = create((set, get) => ({
     };
   }),
 
+  updateItemNote: (sku, note) => set((state) => {
+    const newItems = state.cartItems.map(item => 
+      item.sku === sku ? { ...item, note } : item
+    );
+    return {
+      cartItems: newItems
+    };
+  }),
+
   removeFromCart: (sku) => set((state) => {
     const newItems = state.cartItems.filter(item => item.sku !== sku);
     return {
