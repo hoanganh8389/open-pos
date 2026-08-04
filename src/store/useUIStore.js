@@ -27,6 +27,8 @@ export const useUIStore = create((set) => ({
   isReturnExchangeModalOpen: false,
   isHistoryModalOpen: false,
   isCreateCustomerModalOpen: false,
+  isReceiptModalOpen: false,
+  receiptData: null,
   createCustomerInitialPhone: '',
 
   openSearchModal: () => set({ isSearchModalOpen: true }),
@@ -46,4 +48,7 @@ export const useUIStore = create((set) => ({
 
   openCreateCustomerModal: (phone = '') => set({ isCreateCustomerModalOpen: true, createCustomerInitialPhone: phone }),
   closeCreateCustomerModal: () => set({ isCreateCustomerModalOpen: false }),
+
+  openReceiptModal: (data) => set({ isReceiptModalOpen: true, receiptData: data }),
+  closeReceiptModal: () => set({ isReceiptModalOpen: false, receiptData: null }),
 }));

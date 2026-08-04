@@ -6,6 +6,7 @@ import CustomerSearchDropdown from '../components/dropdowns/CustomerSearchDropdo
 import BarcodeScannerModal from '../components/modals/BarcodeScannerModal';
 import PromotionModal from '../components/modals/PromotionModal';
 import CheckoutModal from '../components/modals/CheckoutModal';
+import ReceiptModal from '../components/modals/ReceiptModal';
 import ReturnExchangeModal from '../components/modals/ReturnExchangeModal';
 import PurchaseHistoryModal from '../components/modals/PurchaseHistoryModal';
 import CreateCustomerModal from '../components/modals/CreateCustomerModal';
@@ -72,16 +73,12 @@ export default function POS() {
           
           {/* HEADER SECTION */}
           <section className="pos-compact-panel pos-compact-panel--header">
-            <div className="pos-compact-brand">
-              <div className="pos-compact-brand__logo-wrap">
-                <img src="/images/logo.webp" alt="Logo" className="pos-compact-brand__logo" />
-              </div>
-              <h1 className="pos-compact-brand__title">Trang quản trị POS</h1>
-            </div>
-
             <div className="pos-compact-header-main">
               {/* TOP MENU */}
               <TopMenu />
+              
+              {/* DIVIDER */}
+              <hr className="border-t border-slate-200 my-2 w-full" />
 
               {/* TOOLBAR */}
               <div className="pos-compact-toolbar">
@@ -125,14 +122,14 @@ export default function POS() {
                     <input type="text" className="pos-compact-input" value={workShift} readOnly />
                   </div>
                   <div className="pos-compact-field">
-                    <label className="pos-compact-field__label">HÌNH THỨC TT</label>
+                    <label className="pos-compact-field__label">HÌNH THỨC THANH TOÁN</label>
                     <select className="pos-compact-input">
                       <option>Tiền mặt</option>
                       <option>Chuyển khoản</option>
                     </select>
                   </div>
                   <div className="pos-compact-field">
-                    <label className="pos-compact-field__label">HÌNH THỨC GH</label>
+                    <label className="pos-compact-field__label">HÌNH THỨC GIAO HÀNG</label>
                     <select className="pos-compact-input">
                       <option value="Tại chỗ">Tại chỗ</option>
                       <option value="Giao nội bộ">Giao nội bộ</option>
@@ -177,9 +174,9 @@ export default function POS() {
               <table className="pos-compact-table">
                 <thead>
                   <tr>
-                    <th>STT</th>
+                    <th className="w-[60px]">STT</th>
                     <th>Mã hàng</th>
-                    <th className="w-[30%]">Tên hàng</th>
+                    <th className="w-[22.5%]">Tên hàng</th>
                     <th>SL</th>
                     <th>ĐVT</th>
                     <th>Đơn giá</th>
@@ -243,32 +240,32 @@ export default function POS() {
                       </td>
                     </tr>
                   )}
+                  {cartItems.length > 0 && (
+                    <tr className="h-[100%]">
+                      <td colSpan="13" className="p-0 pointer-events-none" style={{ background: 'transparent', border: 'none' }}></td>
+                    </tr>
+                  )}
                 </tbody>
-              </table>
-            </div>
-
-            <div className="pos-compact-table-footer-wrap">
-              <table className="pos-compact-table pos-compact-table--footer">
-                <tbody>
+                <tfoot className="sticky bottom-0 z-10 bg-slate-50 border-t-2 border-slate-200 shadow-[0_-2px_4px_rgba(0,0,0,0.02)]">
                   <tr>
-                    <td className="text-left font-semibold">Tổng hợp</td>
-                    <td></td>
-                    <td className="text-left">
-                      <span className="font-semibold">Mã hàng: </span>
-                      <span>{cartItems.length}</span>
+                    <td className="text-left font-semibold py-3 border-b border-[#e2e8f0]">Tổng hợp</td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="text-left py-3 border-b border-[#e2e8f0]">
+                      <span className="font-semibold text-slate-600">Mã hàng: </span>
+                      <span className="font-bold text-slate-800">{cartItems.length}</span>
                     </td>
-                    <td><span className="font-semibold">{cartItems.reduce((acc, item) => acc + item.quantity, 0)}</span></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td></td>
-                    <td className="font-semibold text-right">{totals.subTotal.toLocaleString('vi-VN')}</td>
-                    <td></td>
-                    <td></td>
+                    <td className="text-center py-3 border-b border-[#e2e8f0]"><span className="font-bold text-slate-800 text-[15px]">{cartItems.reduce((acc, item) => acc + item.quantity, 0)}</span></td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="font-bold text-cyan-700 text-right py-3 border-b border-[#e2e8f0] text-[15px]">{totals.subTotal.toLocaleString('vi-VN')}</td>
+                    <td className="border-b border-[#e2e8f0]"></td>
+                    <td className="border-b border-[#e2e8f0]"></td>
                   </tr>
-                </tbody>
+                </tfoot>
               </table>
             </div>
           </section>
@@ -365,7 +362,7 @@ export default function POS() {
                   </div>
                 </div>
 
-                <div className="pos-compact-customer__staff">
+                <div className="pos-compact-customer__staff border-l border-slate-200 pl-3">
                   <div className="pos-compact-staff-card">
                     <div className="pos-compact-staff-card__icon" aria-hidden="true">
                       <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -430,6 +427,7 @@ export default function POS() {
       <BarcodeScannerModal />
       <PromotionModal />
       <CheckoutModal />
+      <ReceiptModal />
       <ReturnExchangeModal />
       <PurchaseHistoryModal />
       <CreateCustomerModal />

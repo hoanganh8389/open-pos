@@ -8,7 +8,7 @@ const QUICK_AMOUNTS = [
 ];
 
 export default function CheckoutModal() {
-  const { isCheckoutModalOpen, closeCheckoutModal } = useUIStore();
+  const { isCheckoutModalOpen, closeCheckoutModal, openReceiptModal } = useUIStore();
   const { totals, clearCart, cartItems, selectedCustomer } = useCartStore();
   
   const [amountGivenStr, setAmountGivenStr] = useState('');
@@ -52,31 +52,36 @@ export default function CheckoutModal() {
       return;
     }
     
+    const now = new Date();
+    const dateString = `${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
+    const orderId = `HD${Math.floor(Math.random() * 100000)}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+
+    const newOrder = {
+      id: orderId,
+      customerId: selectedCustomer ? selectedCustomer.id : 1,
+      date: dateString,
+      total: totals.grandTotal,
+      staffName: "thegioisua",
+      branch: "Trang quản trị POS",
+      note: "POS Checkout",
+      amountGiven: amountGiven,
+      changeToReturn: changeToReturn,
+      totalDiscount: totals.discount,
+      items: cartItems.map(item => ({
+        sku: item.sku,
+        name: item.name,
+        quantity: item.quantity,
+        price: item.retailPrice,
+        tax: item.taxRate || 8,
+        discount: 0,
+        returnedQuantity: 0
+      }))
+    };
+
     // Save to mockOrders so it appears in Purchase History!
     if (selectedCustomer && selectedCustomer.id !== 1 && cartItems.length > 0) {
       // Dynamic import to avoid circular dependency issues at the top level
       import('../../data/mockOrders').then(({ mockOrders }) => {
-        const now = new Date();
-        const dateString = `${now.getDate().toString().padStart(2, '0')}/${(now.getMonth() + 1).toString().padStart(2, '0')}/${now.getFullYear()} ${now.getHours().toString().padStart(2, '0')}:${now.getMinutes().toString().padStart(2, '0')}`;
-        
-        const newOrder = {
-          id: `HD${Math.floor(Math.random() * 100000)}_${Math.random().toString(36).substring(2, 7).toUpperCase()}`,
-          customerId: selectedCustomer.id,
-          date: dateString,
-          total: totals.grandTotal,
-          staffName: "Current User",
-          branch: "Trang quản trị POS",
-          note: "POS Checkout",
-          items: cartItems.map(item => ({
-            sku: item.sku,
-            name: item.name,
-            quantity: item.quantity,
-            price: item.retailPrice,
-            discount: 0,
-            returnedQuantity: 0
-          }))
-        };
-        
         mockOrders.unshift(newOrder); // Add to beginning of history
       });
     }
@@ -84,6 +89,7 @@ export default function CheckoutModal() {
     // Simulate successful transaction
     clearCart();
     closeCheckoutModal();
+    openReceiptModal(newOrder);
   };
 
   return (
