@@ -420,14 +420,101 @@ if (
         box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 6px 16px rgba(15, 23, 42, 0.05);
     }
 
+    /* Cột trái thu từ 150px (logo) xuống còn vừa đủ nút "Menu" */
     .pos-compact-panel--header {
         display: grid;
-        grid-template-columns: 150px minmax(0, 1fr);
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
         gap: 10px;
         padding: 2px 10px;
         position: relative;
         overflow: visible;
         z-index: 15;
+    }
+
+    /* ── Nút Menu + panel xổ dọc ─────────────────────────────────────────
+       14 mục thao tác trước đây trải thành một dải ngang chiếm nguyên một
+       hàng, dù lúc bán hàng gần như không đụng tới. Gập lại sau một nút,
+       cần mới mở — trả lại cả hàng đó cho bảng hoá đơn. */
+    .pos-compact-nav {
+        position: relative;
+    }
+
+    .pos-compact-nav__toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 10px;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 8px;
+        background: #fff;
+        color: var(--pos-c-text);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        white-space: nowrap;
+    }
+
+    .pos-compact-nav__toggle:hover {
+        background: #f3f6fb;
+        border-color: var(--pos-accent, #2B5BA8);
+        color: var(--pos-accent, #2B5BA8);
+    }
+
+    .pos-compact-nav__caret {
+        width: 14px;
+        height: 14px;
+        transition: transform .15s ease;
+    }
+
+    .pos-compact-nav.is-open .pos-compact-nav__caret { transform: rotate(180deg); }
+
+    .pos-compact-nav.is-open .pos-compact-nav__toggle {
+        background: var(--pos-accent, #2B5BA8);
+        border-color: var(--pos-accent, #2B5BA8);
+        color: #fff;
+    }
+
+    .pos-compact-nav__panel {
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 60;
+        width: 250px;
+        max-height: 70vh;
+        overflow-y: auto;
+        padding: 8px;
+        background: #fff;
+        border: 1px solid var(--pos-c-border);
+        border-radius: 12px;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, .16);
+    }
+
+    .pos-compact-nav__panel[hidden] { display: none; }
+
+    .pos-compact-nav__group + .pos-compact-nav__group {
+        margin-top: 6px;
+        padding-top: 6px;
+        border-top: 1px solid var(--pos-c-border);
+    }
+
+    .pos-compact-nav__section {
+        margin: 0 0 4px;
+        padding: 0 6px;
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: .4px;
+        text-transform: uppercase;
+        color: #8a93a2;
+    }
+
+    /* Trong panel dọc: mỗi mục chiếm trọn một hàng */
+    .pos-compact-nav__panel .pos-compact-menu__btn {
+        display: flex;
+        width: 100%;
+        justify-content: flex-start;
+        margin: 0 0 2px;
     }
 
     .pos-compact-brand {
@@ -2462,7 +2549,7 @@ if (
         }
 
         .pos-compact-panel--header {
-            grid-template-columns: 100px minmax(0, 1fr);
+            grid-template-columns: auto minmax(0, 1fr);
             gap: 8px;
             padding: 8px;
         }
@@ -2585,7 +2672,7 @@ if (
         }
 
         .pos-compact-panel--header {
-            grid-template-columns: 84px minmax(0, 1fr);
+            grid-template-columns: auto minmax(0, 1fr);
             gap: 6px;
             padding: 6px;
             align-items: start;
@@ -3031,48 +3118,75 @@ if (
         <div class="pos-compact-shell flex-1 min-w-0 h-full" :class="getPosShellClass()">
             <div class="pos-compact-shell__grid">
                 <section class="pos-compact-panel pos-compact-panel--header">
-                    <div class="pos-compact-brand">
-                        <div class="pos-compact-brand__logo-wrap">
-                            <img src="<?php echo esc_url($store_logo ?: $startup_logo); ?>" alt="Logo"
-                                class="pos-compact-brand__logo">
+                    <?php
+                    /*
+                     * Logo + tên cửa hàng đã BỎ.
+                     *
+                     * Màn POS nay mở bên trong tab của tgs_shop_management — vỏ đó
+                     * đã hiện thương hiệu và tên chi nhánh rồi, lặp lại ở đây chỉ
+                     * tốn ~150px chiều ngang.
+                     *
+                     * Chỗ trống thay bằng nút "Menu": 14 mục thao tác trước đây
+                     * nằm thành một dải ngang chiếm nguyên một hàng, dù lúc bán
+                     * hàng gần như không dùng tới. Nay gập lại, bấm mới xổ ra —
+                     * lấy lại cả một hàng cho bảng hoá đơn.
+                     *
+                     * Lưu ý: các mục này mở MODAL (data-modal-url), không phải
+                     * điều hướng trang, nên không trùng với menu của vỏ và vẫn
+                     * phải giữ.
+                     */
+                    $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
+                    ?>
+                    <div class="pos-compact-nav" data-pos-menu-root>
+                        <button type="button" class="pos-compact-nav__toggle" data-pos-menu-toggle
+                                aria-expanded="false" aria-controls="posCompactMenuPanel">
+                            <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                 viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                      d="M4.75 7.25h14.5M4.75 12h14.5M4.75 16.75h14.5" />
+                            </svg>
+                            <span>Menu</span>
+                            <svg class="pos-compact-nav__caret" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                 viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                      d="m6 9 6 6 6-6" />
+                            </svg>
+                        </button>
+
+                        <div class="pos-compact-nav__panel" id="posCompactMenuPanel" hidden>
+                            <?php foreach ($compact_sidebar_groups as $group) : ?>
+                            <div class="pos-compact-nav__group">
+                                <p class="pos-compact-nav__section"><?php echo esc_html($group['section'] ?? ''); ?></p>
+                                <?php foreach (($group['items'] ?? []) as $item) :
+                                    if (($item['key'] ?? '') === 'pos') { continue; } ?>
+                                <button type="button" class="pos-compact-menu__btn" data-compact-page-trigger="1"
+                                    data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
+                                    data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
+                                    <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                        viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
+                                    </svg>
+                                    <span><?php echo esc_html($item['label'] ?? ''); ?></span>
+                                </button>
+                                <?php endforeach; ?>
+                            </div>
+                            <?php endforeach; ?>
+
+                            <div class="pos-compact-nav__group">
+                                <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
+                                    class="pos-compact-menu__btn pos-compact-menu__btn--muted">
+                                    <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                        viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                            d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
+                                    </svg>
+                                    <span>Đăng xuất</span>
+                                </a>
+                            </div>
                         </div>
-                        <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
                     </div>
 
                     <div class="pos-compact-header-main">
-                        <div class="pos-compact-menu">
-                            <?php
-                            $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
-                            foreach ($compact_sidebar_groups as $group) :
-                                foreach (($group['items'] ?? []) as $item) :
-                                    if (($item['key'] ?? '') === 'pos') {
-                                        continue;
-                                    }
-                            ?>
-                            <button type="button" class="pos-compact-menu__btn" data-compact-page-trigger="1"
-                                data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
-                                data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
-                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                    <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
-                                </svg>
-                                <span><?php echo esc_html($item['label'] ?? ''); ?></span>
-                            </button>
-                            <?php
-                                endforeach;
-                            endforeach;
-                            ?>
-                            <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
-                                class="pos-compact-menu__btn pos-compact-menu__btn--muted">
-                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                        d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
-                                </svg>
-                                <span>Đăng xuất</span>
-                            </a>
-                        </div>
-
                         <div class="pos-compact-toolbar">
                             <div class="pos-compact-field pos-compact-field--search">
                                 <label class="pos-compact-field__label">Tìm sản phẩm</label>
@@ -12426,10 +12540,43 @@ if (
                 document.body.style.overflow = '';
             }
 
+            /* ── Nút "Menu": đóng/mở panel dọc ────────────────────────────
+               Mở khi bấm nút, đóng khi bấm lại, khi chọn một mục, hoặc khi
+               bấm ra ngoài panel. */
+            function setPosMenuOpen(root, open) {
+                if (!root) return;
+                var panel = root.querySelector('[id="posCompactMenuPanel"]');
+                var toggle = root.querySelector('[data-pos-menu-toggle]');
+                root.classList.toggle('is-open', open);
+                if (panel) panel.hidden = !open;
+                if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+            }
+
+            function closeAllPosMenus() {
+                Array.prototype.forEach.call(
+                    document.querySelectorAll('[data-pos-menu-root]'),
+                    function (r) { setPosMenuOpen(r, false); }
+                );
+            }
+
             document.addEventListener('click', function(event) {
+                var menuToggle = event.target.closest('[data-pos-menu-toggle]');
+                if (menuToggle) {
+                    event.preventDefault();
+                    var root = menuToggle.closest('[data-pos-menu-root]');
+                    setPosMenuOpen(root, !root.classList.contains('is-open'));
+                    return;
+                }
+
+                /* Bấm ra ngoài panel → đóng */
+                if (!event.target.closest('[data-pos-menu-root]')) {
+                    closeAllPosMenus();
+                }
+
                 var trigger = event.target.closest('[data-compact-page-trigger]');
                 if (trigger) {
                     event.preventDefault();
+                    closeAllPosMenus();   /* chọn xong thì gập menu lại */
                     openModal(trigger.dataset.modalTitle, trigger.dataset.modalUrl);
                     return;
                 }
@@ -12442,6 +12589,7 @@ if (
             });
 
             document.addEventListener('keydown', function(event) {
+                if (event.key === 'Escape') { closeAllPosMenus(); }
                 if (event.key === 'Escape' && modal.style.display !== 'none') {
                     closeModal();
                 }
