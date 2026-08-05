@@ -577,6 +577,7 @@ function initPosApp() {
     showCashInputModal: false,
     cashInputValue: "",
     customerCashGiven: 0,
+    showSplitPaymentModal: false,
 
     // Bổ sung ghi chú tổng cho đơn đã lên
     showOrderNoteEditor: false,
@@ -917,6 +918,9 @@ function initPosApp() {
       this.selectedCustomer = newTab.customer;
       this.paymentMethod =
         newTab.meta?.paymentMethod || this.getDefaultCompactPaymentMethod();
+      if (typeof this.restoreSplitPaymentStateFromTab === "function") {
+        this.restoreSplitPaymentStateFromTab(newTab);
+      }
       if (!initialSaleCode) {
         this.syncTabInvoiceCodeFromBackend(newTab, { force: true });
       }
@@ -957,6 +961,9 @@ function initPosApp() {
       this.selectedCustomer = normalizedCustomer;
       this.paymentMethod =
         tab.meta?.paymentMethod || this.getDefaultCompactPaymentMethod();
+      if (typeof this.restoreSplitPaymentStateFromTab === "function") {
+        this.restoreSplitPaymentStateFromTab(tab);
+      }
       this.restoreCustomerSearchFromTab(tab);
       if (typeof this.restorePromotionStateFromTab === "function") {
         this.restorePromotionStateFromTab(tab);
@@ -1007,6 +1014,9 @@ function initPosApp() {
         this.selectedCustomer = normalizedCustomer;
         this.paymentMethod =
           activeTab.meta?.paymentMethod || this.getDefaultCompactPaymentMethod();
+        if (typeof this.restoreSplitPaymentStateFromTab === "function") {
+          this.restoreSplitPaymentStateFromTab(activeTab);
+        }
         this.restoreCustomerSearchFromTab(activeTab);
         if (typeof this.restorePromotionStateFromTab === "function") {
           this.restorePromotionStateFromTab(activeTab);
@@ -1075,6 +1085,8 @@ function initPosApp() {
         exportDate: validDate.toISOString(),
         workShift: validDate.getHours() < 12 ? "Sáng" : "Chiều",
         paymentMethod: this.getDefaultCompactPaymentMethod(),
+        isSplitPayment: false,
+        splitPayments: [],
         deliveryMethod: "Tại chỗ",
         invoiceCodeSource: normalizedInvoiceCode ? "backend" : "loading",
       };
@@ -1281,6 +1293,12 @@ function initPosApp() {
         if (!String(currentMeta.paymentMethod || "").trim()) {
           currentMeta.paymentMethod = fallbackMeta.paymentMethod;
         }
+        if (typeof currentMeta.isSplitPayment === "undefined") {
+          currentMeta.isSplitPayment = fallbackMeta.isSplitPayment;
+        }
+        if (!Array.isArray(currentMeta.splitPayments)) {
+          currentMeta.splitPayments = [...fallbackMeta.splitPayments];
+        }
         if (!String(currentMeta.deliveryMethod || "").trim()) {
           currentMeta.deliveryMethod = fallbackMeta.deliveryMethod;
         }
@@ -1309,6 +1327,9 @@ function initPosApp() {
         activeTab.meta?.paymentMethod ||
         this.paymentMethod ||
         this.getDefaultCompactPaymentMethod();
+      if (typeof this.restoreSplitPaymentStateFromTab === "function") {
+        this.restoreSplitPaymentStateFromTab(activeTab);
+      }
       this.orderTabs.forEach((tab) => {
         this.syncTabInvoiceCodeFromBackend(tab);
       });
@@ -1345,6 +1366,9 @@ function initPosApp() {
       };
       this.paymentMethod =
         currentTab.meta.paymentMethod || this.getDefaultCompactPaymentMethod();
+      if (typeof this.restoreSplitPaymentStateFromTab === "function") {
+        this.restoreSplitPaymentStateFromTab(currentTab);
+      }
 
       // Xóa luôn cổng thanh toán đã chọn của đơn vừa xong. Không xóa thì nó
       // còn nguyên sang đơn sau, và mọi chỗ đọc selectedGateway sẽ tưởng đơn
@@ -1420,6 +1444,7 @@ function initPosApp() {
         { value: "cash", label: "Tiền mặt" },
         ...qrOptions,
         { value: "card", label: "Thẻ" },
+        { value: "split", label: "Đa HTTT" },
         ...normalOptions,
       ];
 

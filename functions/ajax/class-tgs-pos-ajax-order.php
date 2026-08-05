@@ -214,10 +214,18 @@ class TGS_POS_Ajax_Order
         }
 
         if ($is_woo_gateway && function_exists('WC')) {
+            $pending_gateway_total = array_reduce(
+                is_array($payment_plan['pending_payment_receipts'] ?? null) ? $payment_plan['pending_payment_receipts'] : [],
+                static function ($carry, $row) {
+                    return $carry + floatval($row['amount'] ?? 0);
+                },
+                0.0
+            );
             $wc_order_id = self::create_woocommerce_order([
                 'items' => $items,
                 'products_data' => $products_data,
                 'total' => $total,
+                'wc_order_total_override' => $pending_gateway_total,
                 'payment_method' => $payment_plan['online_gateway_id'],
                 'customer_name' => $customer_name,
                 'customer_phone' => $customer_phone,
@@ -265,7 +273,11 @@ class TGS_POS_Ajax_Order
         // Đối với cổng thanh toán online (QR ngân hàng/ví) qua WooCommerce:
         // KHÔNG tạo phiếu bán trong ledger ở bước này. Chỉ tạo WC order + QR,
         // lưu payload vào meta của WC order, đợi xác nhận thanh toán mới commit.
-        if ($is_woo_gateway && $wc_order_id > 0) {
+        $should_defer_sale_commit = $is_woo_gateway
+            && $wc_order_id > 0
+            && empty($payment_plan['initial_receipts']);
+
+        if ($should_defer_sale_commit) {
             update_post_meta($wc_order_id, '_tgs_pos_pending_payload', wp_slash(wp_json_encode($sale_args)));
             update_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', 'pending');
             $next_sale_code = self::issue_reserved_sale_code();
@@ -283,7 +295,7 @@ class TGS_POS_Ajax_Order
                 'payment_method_label' => $payment_plan['payment_method_label'],
                 'payment_receipts' => [],
                 'pending_payment_receipts' => self::format_payment_receipts_for_response($payment_plan['pending_payment_receipts']),
-                'is_split_payment' => 0,
+                'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
                 'payment_sync_status' => 'pending',
                 'delivery_method' => $delivery_method,
                 'message' => 'Chờ khách hàng thanh toán qua QR',
@@ -298,6 +310,18 @@ class TGS_POS_Ajax_Order
         }
 
         $commit_result['next_sale_code'] = self::issue_reserved_sale_code();
+        if ($is_woo_gateway && $wc_order_id > 0) {
+            $commit_result['wc_order_id'] = $wc_order_id;
+            $commit_result['qr_url'] = isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '';
+            $commit_result['qr_type'] = isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '';
+            $commit_result['gateway_info'] = isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [];
+            $commit_result['requires_qr_payment'] = true;
+            $commit_result['payment_method'] = $payment_plan['payment_method'];
+            $commit_result['payment_method_label'] = $payment_plan['payment_method_label'];
+            $commit_result['pending_payment_receipts'] = self::format_payment_receipts_for_response($payment_plan['pending_payment_receipts']);
+            $commit_result['is_split_payment'] = !empty($payment_plan['is_split_payment']) ? 1 : 0;
+            $commit_result['payment_sync_status'] = 'pending';
+        }
         wp_send_json_success($commit_result);
     }
 
@@ -511,8 +535,10 @@ class TGS_POS_Ajax_Order
             }
 
             $online_gateway_id = '';
-            if (count($rows) === 1 && !empty($gateway_rows)) {
+            if (count($gateway_rows) === 1) {
                 $online_gateway_id = $gateway_rows[0]['method'];
+            }
+            if (count($rows) === 1 && !empty($gateway_rows)) {
                 $initial_receipts = [];
                 $pending_payment_receipts = $rows;
             }
@@ -3772,6 +3798,7 @@ class TGS_POS_Ajax_Order
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
+        $pending_payment_receipts = [];
         $customer_cash_given = 0;
         $is_split_payment = false;
         $applied_promotions = [];
@@ -3801,6 +3828,7 @@ class TGS_POS_Ajax_Order
                 $payment_method = $payment_snapshot['payment_method'];
                 $payment_method_label = $payment_snapshot['payment_method_label'];
                 $payment_receipts = $payment_snapshot['payment_receipts'];
+                $pending_payment_receipts = $payment_snapshot['pending_payment_receipts'];
                 $is_split_payment = !empty($payment_snapshot['is_split_payment']);
 
                 $loyalty_points_earned = intval($meta['points_earned'] ?? 0);
@@ -3819,10 +3847,16 @@ class TGS_POS_Ajax_Order
 
         if ($order_id > 0 && !empty($receipt_payment_snapshots[$order_id])) {
             $payment_snapshot = $receipt_payment_snapshots[$order_id];
-            $payment_method = $payment_snapshot['payment_method'];
-            $payment_method_label = $payment_snapshot['payment_method_label'];
             $payment_receipts = $payment_snapshot['payment_receipts'];
-            $is_split_payment = !empty($payment_snapshot['is_split_payment']);
+            if (!$is_split_payment && empty($pending_payment_receipts)) {
+                $payment_method = $payment_snapshot['payment_method'];
+                $payment_method_label = $payment_snapshot['payment_method_label'];
+                $is_split_payment = !empty($payment_snapshot['is_split_payment']);
+            } elseif (!empty($payment_snapshot['is_split_payment'])) {
+                $payment_method = $payment_snapshot['payment_method'];
+                $payment_method_label = $payment_snapshot['payment_method_label'];
+                $is_split_payment = true;
+            }
         }
 
         if (!empty($row['local_ledger_note']) && strpos($row['local_ledger_note'], 'KM:') !== false) {
@@ -5253,6 +5287,19 @@ class TGS_POS_Ajax_Order
                 return $order;
             }
 
+            $override_total = isset($data['wc_order_total_override'])
+                ? round((float) $data['wc_order_total_override'], 0)
+                : 0.0;
+
+            if ($override_total > 0) {
+                $fee = new WC_Order_Item_Fee();
+                $fee->set_name('POS QR Payment');
+                $fee->set_amount($override_total);
+                $fee->set_total($override_total);
+                $fee->set_tax_status('none');
+                $order->add_item($fee);
+            } else {
+
             // Add products
             foreach ($data['products_data'] as $product_data) {
                 $wc_product_id = self::get_or_create_wc_product($product_data);
@@ -5288,6 +5335,7 @@ class TGS_POS_Ajax_Order
                     'subtotal' => $item_subtotal,
                     'total' => $item_total,
                 ]);
+            }
             }
 
             // Set billing details

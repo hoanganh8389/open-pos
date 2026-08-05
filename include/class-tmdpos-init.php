@@ -127,6 +127,9 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-po-request.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-po-request.php';
             }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-adjustment-export.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-adjustment-export.php';
+            }
 
             // TGS POS Return Order (hoàn hàng)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php')) {
@@ -377,7 +380,8 @@ if (!class_exists('Tmdpos_Init')) {
             // Ẩn bizchat widget trên tất cả trang POS
             $pos_pages = array('pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
                               'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
-                              'pos-internal-transfers', 'pos-return-history', 'pos-stock-max-existing', 'pos-stock-max-new',
+                              'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
+                              'pos-return-history', 'pos-stock-max-existing', 'pos-stock-max-new',
                               'pos-expiring', 'pos-training');
 
             if (is_page($pos_pages)) {
@@ -748,6 +752,32 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
+            // Page "Pos Adjustment Export" (xuất điều chỉnh)
+            $page = self::tmdpos_find_page('Pos Adjustment Export');
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Adjustment Export',
+                    'post_name' => 'pos-adjustment-export',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            // Page "Pos Adjustment Export Create" (mở modal tạo phiếu xuất điều chỉnh)
+            $page = self::tmdpos_find_page('Pos Adjustment Export Create');
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Adjustment Export Create',
+                    'post_name' => 'pos-adjustment-export-create',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
             $page = self::tmdpos_find_page('Pos Internal Transfers');
             if (!$page) {
                 wp_insert_post(array(
@@ -817,7 +847,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Internal Transfers', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -893,6 +923,18 @@ if (!class_exists('Tmdpos_Init')) {
             $page = self::tmdpos_find_page('Pos Transfer Request Create');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-transfer-request.php';
+            }
+
+            // Pos Adjustment Export
+            $page = self::tmdpos_find_page('Pos Adjustment Export');
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-adjustment-export-list.php';
+            }
+
+            // Pos Adjustment Export Create
+            $page = self::tmdpos_find_page('Pos Adjustment Export Create');
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-adjustment-export.php';
             }
 
             $page = self::tmdpos_find_page('Pos Internal Transfers');

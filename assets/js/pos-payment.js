@@ -129,6 +129,17 @@ window.posPaymentMethods = {
       this.closeQRModal();
     }
 
+    if (this.paymentMethod !== "split") {
+      if (typeof this.clearSplitPaymentState === "function") {
+        this.clearSplitPaymentState();
+      } else {
+        this.isSplitPayment = false;
+        this.splitPayments = [];
+      }
+    } else if (typeof this.restoreSplitPaymentStateFromTab === "function") {
+      this.restoreSplitPaymentStateFromTab();
+    }
+
     this.selectedGateway = this.isQrPaymentMethod(this.paymentMethod)
       ? (this.wooGateways || []).find((item) => item.id === this.paymentMethod) || null
       : null;
@@ -427,8 +438,12 @@ window.posPaymentMethods = {
     // KHÔNG cho phép đóng QR / mở phiếu thu nếu chưa thực sự nhận được thông báo thanh toán từ server
     // (server-side sẽ được app mobile cập nhật khi có biến động số dư).
     const isWooGateway =
-      typeof this.paymentMethod === "string" &&
-      this.paymentMethod.startsWith("ttck_up_");
+      (typeof this.paymentMethod === "string" &&
+        this.paymentMethod.startsWith("ttck_up_")) ||
+      (this.selectedGateway?.id
+        ? this.isQrPaymentMethod(this.selectedGateway.id)
+        : false) ||
+      Number(this.qrOrderId || 0) > 0;
 
     if (!skipVerify && isWooGateway && this.qrOrderId) {
       if (this.isVerifyingBankTransfer) return;

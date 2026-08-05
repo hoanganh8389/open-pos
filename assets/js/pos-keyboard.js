@@ -160,6 +160,14 @@ window.posKeyboardMethods = {
     if (this.showCashInputModal) {
       event.preventDefault();
       this.confirmCashInput();
+      return;
+    }
+
+    if (this.showSplitPaymentModal) {
+      event.preventDefault();
+      if (typeof this.confirmCompactSplitPayment === "function") {
+        this.confirmCompactSplitPayment();
+      }
     }
   },
 
@@ -171,6 +179,14 @@ window.posKeyboardMethods = {
     }
     if (this.showCashInputModal) {
       this.showCashInputModal = false;
+      return;
+    }
+    if (this.showSplitPaymentModal) {
+      if (typeof this.closeSplitPaymentModal === "function") {
+        this.closeSplitPaymentModal();
+      } else {
+        this.showSplitPaymentModal = false;
+      }
       return;
     }
     if (this.showReceiptModal) {

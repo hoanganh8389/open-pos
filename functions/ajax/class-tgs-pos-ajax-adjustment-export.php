@@ -1,0 +1,716 @@
+<?php
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+if (!class_exists('TGS_POS_Global_Products')) {
+    $pos_global_products_file = dirname(__DIR__) . '/class-tgs-pos-global-products.php';
+    if (file_exists($pos_global_products_file)) {
+        require_once $pos_global_products_file;
+    }
+}
+
+class TGS_POS_Ajax_Adjustment_Export
+{
+    private const INTENT = 'shop_adjustment_export';
+    private const META_PREFIX = '[TGS_POS_ADJUSTMENT_EXPORT_REASON:';
+    private static $ledger_item_column_cache = [];
+
+    public static function init()
+    {
+        add_action('wp_ajax_tgs_pos_adj_export_get_context', [__CLASS__, 'get_context']);
+        add_action('wp_ajax_tgs_pos_adj_export_search_products', [__CLASS__, 'search_products']);
+        add_action('wp_ajax_tgs_pos_adj_export_create_request', [__CLASS__, 'create_request']);
+        add_action('wp_ajax_tgs_pos_adj_export_list_requests', [__CLASS__, 'list_requests']);
+        add_action('wp_ajax_tgs_pos_adj_export_get_request_detail', [__CLASS__, 'get_request_detail']);
+    }
+
+    private static function check()
+    {
+        if (!is_user_logged_in()) {
+            wp_send_json_error(['message' => 'Vui lòng đăng nhập trước.'], 401);
+        }
+
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+    }
+
+    private static function table_exists($table_name)
+    {
+        global $wpdb;
+        return (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table_name)) === (string) $table_name;
+    }
+
+    private static function get_blog_name_safe($blog_id)
+    {
+        $blog_id = (int) $blog_id;
+        if ($blog_id <= 0) {
+            return '';
+        }
+
+        $details = get_blog_details($blog_id);
+        return ($details && !empty($details->blogname)) ? (string) $details->blogname : 'Blog #' . $blog_id;
+    }
+
+    private static function get_reason_options()
+    {
+        return [
+            'usage' => 'Xuất sử dụng',
+            'marketing' => 'Xuất Marketing',
+        ];
+    }
+
+    private static function normalize_reason_key($reason_key)
+    {
+        $reason_key = sanitize_key((string) $reason_key);
+        $options = self::get_reason_options();
+        return isset($options[$reason_key]) ? $reason_key : 'usage';
+    }
+
+    private static function get_reason_label($reason_key)
+    {
+        $options = self::get_reason_options();
+        return $options[self::normalize_reason_key($reason_key)];
+    }
+
+    private static function get_current_shop_code()
+    {
+        $host = (string) wp_parse_url(home_url('/'), PHP_URL_HOST);
+        $first_label = '';
+        if ($host !== '') {
+            $parts = explode('.', $host);
+            $first_label = isset($parts[0]) ? (string) $parts[0] : '';
+        }
+
+        $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', $first_label));
+        if ($code === '') {
+            $code = 'SHOP' . (int) get_current_blog_id();
+        }
+
+        return $code;
+    }
+
+    private static function generate_export_code()
+    {
+        $shop_code = self::get_current_shop_code();
+        return 'DCCN' . $shop_code . '-' . gmdate('ymd', current_time('timestamp')) . '-' . substr(strtoupper(wp_generate_password(5, false, false)), 0, 5);
+    }
+
+    private static function build_note_payload($reason_key, $note)
+    {
+        $reason_key = self::normalize_reason_key($reason_key);
+        $note = trim((string) $note);
+        $payload = self::META_PREFIX . $reason_key . ']';
+
+        return $note !== '' ? $payload . "\n" . $note : $payload;
+    }
+
+    private static function parse_note_payload($stored_note)
+    {
+        $stored_note = (string) $stored_note;
+        $reason_key = 'usage';
+        $note = $stored_note;
+
+        if (preg_match('/^\[TGS_POS_ADJUSTMENT_EXPORT_REASON:([a-z0-9_-]+)\]\s*(.*)$/s', $stored_note, $matches)) {
+            $reason_key = self::normalize_reason_key($matches[1]);
+            $note = trim((string) $matches[2]);
+        }
+
+        return [
+            'reason_key' => $reason_key,
+            'reason_label' => self::get_reason_label($reason_key),
+            'note' => $note,
+        ];
+    }
+
+    private static function get_current_stock_map($request_blog_id, $skus)
+    {
+        $stocks = [];
+        $request_blog_id = (int) $request_blog_id;
+        $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+            return trim((string) $sku);
+        }, (array) $skus))));
+
+        if ($request_blog_id <= 0 || empty($skus) || !class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::ensure_source()) {
+            return $stocks;
+        }
+
+        $products = TGS_POS_Global_Products::get_products_by_skus($skus, $request_blog_id);
+        $children_by_parent = TGS_POS_Global_Products::get_children_by_parent_skus($skus, $request_blog_id);
+
+        foreach ($skus as $sku) {
+            $product = $products[$sku] ?? null;
+            if (!$product) {
+                $stocks[$sku] = 0;
+                continue;
+            }
+
+            $is_tracking = (int) ($product['global_product_is_tracking'] ?? 0) === 1;
+            if (!$is_tracking && !empty($children_by_parent[$sku])) {
+                $sum = 0;
+                foreach ($children_by_parent[$sku] as $child) {
+                    $sum += (float) ($child['actual_stock'] ?? 0);
+                }
+                $stocks[$sku] = TGS_POS_Global_Products::normalize_quantity($sum);
+                continue;
+            }
+
+            $stocks[$sku] = TGS_POS_Global_Products::actual_stock($product);
+        }
+
+        return $stocks;
+    }
+
+    private static function has_ledger_item_column($column_name)
+    {
+        global $wpdb;
+
+        $column_name = trim((string) $column_name);
+        if ($column_name === '') {
+            return false;
+        }
+
+        if (array_key_exists($column_name, self::$ledger_item_column_cache)) {
+            return self::$ledger_item_column_cache[$column_name];
+        }
+
+        $table = $wpdb->prefix . 'local_ledger_item';
+        $exists = $wpdb->get_var($wpdb->prepare("SHOW COLUMNS FROM {$table} LIKE %s", $column_name)) === $column_name;
+        self::$ledger_item_column_cache[$column_name] = $exists;
+
+        return $exists;
+    }
+
+    private static function generate_ticket_code($prefix)
+    {
+        if (function_exists('tgs_shop_generate_ticket_code')) {
+            return tgs_shop_generate_ticket_code($prefix);
+        }
+
+        global $wpdb;
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $blog_id = get_current_blog_id();
+        $date = date('ymd');
+        $like_pattern = strtoupper(trim((string) $prefix)) . $date . '%';
+
+        $max_code = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_code FROM {$ledger_table}
+             WHERE local_ledger_code LIKE %s
+             ORDER BY local_ledger_code DESC LIMIT 1",
+            $like_pattern
+        ));
+
+        if ($max_code) {
+            $seq = intval(substr((string) $max_code, -4)) + 1;
+        } else {
+            $seq = 1;
+        }
+
+        return strtoupper(trim((string) $prefix)) . $date . '_' . $blog_id . '_' . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+    }
+
+    private static function ledger_status_completed()
+    {
+        return defined('TGS_LEDGER_STATUS_COMPLETED') ? (int) TGS_LEDGER_STATUS_COMPLETED : 4;
+    }
+
+    private static function approver_status_approved()
+    {
+        return defined('TGS_APPROVER_STATUS_APPROVED') ? (int) TGS_APPROVER_STATUS_APPROVED : 1;
+    }
+
+    private static function ledger_type_sale()
+    {
+        return defined('TGS_LEDGER_TYPE_SALE') ? (int) TGS_LEDGER_TYPE_SALE : 2;
+    }
+
+    private static function ledger_source_pos()
+    {
+        return defined('TGS_LEDGER_SOURCE_POS') ? (int) TGS_LEDGER_SOURCE_POS : 1;
+    }
+
+    private static function approve_global_lots($export_ledger_id)
+    {
+        global $wpdb;
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $lot_table = $wpdb->base_prefix . 'global_product_lots';
+
+        $items = $wpdb->get_results($wpdb->prepare(
+            "SELECT list_product_lots FROM {$item_table}
+             WHERE local_ledger_id = %d
+               AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $export_ledger_id
+        ));
+
+        $all_lot_ids = [];
+        foreach ($items ?: [] as $item) {
+            $lot_ids = json_decode((string) ($item->list_product_lots ?? '[]'), true);
+            if (is_array($lot_ids)) {
+                $all_lot_ids = array_merge($all_lot_ids, array_map('intval', $lot_ids));
+            }
+        }
+
+        $all_lot_ids = array_values(array_unique(array_filter($all_lot_ids)));
+        if (empty($all_lot_ids)) {
+            return;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($all_lot_ids), '%d'));
+        $wpdb->query($wpdb->prepare(
+            "UPDATE {$lot_table}
+             SET global_product_lot_status = 0
+             WHERE global_product_lot_id IN ({$placeholders})",
+            ...$all_lot_ids
+        ));
+    }
+
+    private static function create_export_ledger($po_code, $po_id, $note, $reason_label, array $items, $operator_id, $now)
+    {
+        global $wpdb;
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $item_table = $wpdb->prefix . 'local_ledger_item';
+        $product_table = $wpdb->base_prefix . 'global_product_name';
+
+        $export_code = $po_code !== '' ? $po_code : self::generate_ticket_code('PX');
+        $export_note = trim('Phiếu xuất điều chỉnh ' . $export_code . ($reason_label !== '' ? ' | ' . $reason_label : '') . ($note !== '' ? ' | Ghi chú: ' . $note : ''));
+
+        $wpdb->insert($ledger_table, [
+            'local_ledger_code' => $export_code,
+            'local_ledger_title' => 'Phiếu xuất điều chỉnh ' . $export_code,
+            'local_ledger_type' => self::ledger_type_sale(),
+            'local_ledger_note' => $export_note,
+            'local_ledger_total_amount' => 0,
+            'local_ledger_person_id' => 0,
+            'local_ledger_source' => self::ledger_source_pos(),
+            'local_ledger_status' => self::ledger_status_completed(),
+            'local_ledger_approver_status' => self::approver_status_approved(),
+            'local_ledger_approver_id' => $operator_id,
+            'user_id' => $operator_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $export_ledger_id = (int) $wpdb->insert_id;
+        if ($export_ledger_id <= 0) {
+            return new WP_Error('export_create_failed', 'Không thể tạo phiếu xuất kho.');
+        }
+
+        $item_ids = [];
+        foreach ($items as $item) {
+            $sku = sanitize_text_field((string) ($item['sku'] ?? ''));
+            $qty = (float) ($item['quantity'] ?? 0);
+            if ($sku === '' || $qty <= 0) {
+                continue;
+            }
+
+            $product = TGS_POS_Global_Products::get_product($sku, 'sku', get_current_blog_id());
+            if (!$product) {
+                return new WP_Error('product_not_found', 'Không tìm thấy sản phẩm SKU ' . $sku . ' để tạo phiếu xuất.');
+            }
+
+            $product_id = (int) ($product['global_product_name_id'] ?? $product['id'] ?? 0);
+            $unit_name = sanitize_text_field((string) ($item['unit'] ?? ($product['unit'] ?? '')));
+            $is_tracking = (int) ($product['global_product_is_tracking'] ?? $product['is_tracking'] ?? 1);
+
+            $item_meta = [
+                'sku' => $sku,
+                'unit' => $unit_name,
+                'created_via' => 'pos_adjustment_export',
+                'adjustment_po_id' => $po_id,
+                'adjustment_po_code' => $po_code,
+                'adjustment_reason' => $reason_label,
+            ];
+
+            $insert_data = [
+                'local_ledger_id' => $export_ledger_id,
+                'local_product_name_id' => $product_id,
+                'global_product_name_id' => $product_id,
+                'local_product_sku' => $sku,
+                'quantity' => $qty,
+                'price' => 0,
+                'local_ledger_item_unit_quantity' => $qty,
+                'local_ledger_item_unit_ratio' => 1,
+                'local_ledger_item_unit_name' => $unit_name,
+                'local_ledger_item_note' => $reason_label,
+                'local_ledger_item_meta' => wp_json_encode($item_meta, JSON_UNESCAPED_UNICODE),
+                'local_ledger_item_type' => self::ledger_type_sale(),
+                'local_ledger_item_gift_type' => 0,
+                'is_tracking' => $is_tracking,
+                'user_id' => $operator_id,
+                'is_deleted' => 0,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ];
+
+            if (self::has_ledger_item_column('local_ledger_item_price_after_discount')) {
+                $insert_data['local_ledger_item_price_after_discount'] = 0;
+            }
+            if (self::has_ledger_item_column('local_ledger_item_discount_type')) {
+                $insert_data['local_ledger_item_discount_type'] = 'percent';
+            }
+            if (self::has_ledger_item_column('local_ledger_item_discount')) {
+                $insert_data['local_ledger_item_discount'] = 0;
+            }
+            if (self::has_ledger_item_column('local_ledger_item_discount_amount')) {
+                $insert_data['local_ledger_item_discount_amount'] = 0;
+            }
+
+            $ok = $wpdb->insert($item_table, $insert_data);
+            if ($ok === false) {
+                return new WP_Error('export_item_create_failed', 'Không thể tạo dòng xuất cho SKU ' . $sku . '.');
+            }
+
+            $item_ids[] = (int) $wpdb->insert_id;
+        }
+
+        if (empty($item_ids)) {
+            return new WP_Error('export_items_empty', 'Không có dòng xuất hợp lệ để ghi sổ kho.');
+        }
+
+        $wpdb->update(
+            $ledger_table,
+            ['local_ledger_item_id' => wp_json_encode($item_ids, JSON_UNESCAPED_UNICODE)],
+            ['local_ledger_id' => $export_ledger_id]
+        );
+
+        self::approve_global_lots($export_ledger_id);
+
+        return [
+            'ledger_id' => $export_ledger_id,
+            'item_ids' => $item_ids,
+            'ledger_code' => $export_code,
+        ];
+    }
+
+    private static function detect_source_kind($request_blog_id)
+    {
+        if (class_exists('TGS_POA_Helper') && method_exists('TGS_POA_Helper', 'is_warehouse')) {
+            return TGS_POA_Helper::is_warehouse((int) $request_blog_id) ? 'warehouse' : 'shop';
+        }
+
+        return 'shop';
+    }
+
+    public static function get_context()
+    {
+        self::check();
+
+        $current_blog_id = (int) get_current_blog_id();
+        wp_send_json_success([
+            'current_blog_id' => $current_blog_id,
+            'current_shop_name' => self::get_blog_name_safe($current_blog_id),
+            'current_shop_address' => (string) get_option('tgs_shop_address', ''),
+            'shop_code' => self::get_current_shop_code(),
+            'code_preview' => self::generate_export_code(),
+            'reason_options' => self::get_reason_options(),
+        ]);
+    }
+
+    public static function search_products()
+    {
+        self::check();
+
+        if (!class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::ensure_source()) {
+            wp_send_json_success(['rows' => []]);
+        }
+
+        $blog_id = (int) get_current_blog_id();
+        $query = isset($_POST['query']) ? sanitize_text_field(wp_unslash($_POST['query'])) : '';
+        $limit = isset($_POST['limit']) ? (int) $_POST['limit'] : 30;
+        $limit = max(1, min(100, $limit));
+
+        if (trim($query) === '') {
+            $result = TGS_POS_Global_Products::query_products([
+                'parent_only' => true,
+                'per_page' => $limit,
+                'blog_id' => $blog_id,
+                'order_by' => 'global_product_name_id',
+                'order_dir' => 'DESC',
+            ]);
+            $products = $result['items'];
+        } else {
+            $products = TGS_POS_Global_Products::search_products($query, $limit, [
+                'parent_only' => true,
+                'blog_id' => $blog_id,
+            ]);
+        }
+
+        $pos_rows = TGS_POS_Global_Products::pos_rows_from_products($products, $blog_id);
+        $out = [];
+        foreach ($pos_rows as $row) {
+            $out[] = [
+                'product_id' => (int) $row['id'],
+                'sku' => (string) $row['sku'],
+                'name' => (string) $row['base_name'],
+                'unit' => (string) ($row['unit'] ?? ''),
+                'qty' => TGS_POS_Global_Products::normalize_quantity($row['stock_qty'] ?? 0),
+            ];
+        }
+
+        wp_send_json_success(['rows' => $out]);
+    }
+
+    public static function create_request()
+    {
+        self::check();
+
+        global $wpdb;
+
+        $table_header = $wpdb->base_prefix . 'global_po_adjustment';
+        $table_item = $wpdb->base_prefix . 'global_po_adjustment_item';
+        if (!self::table_exists($table_header) || !self::table_exists($table_item)) {
+            wp_send_json_error(['message' => 'Thiếu bảng PO Adjustment. Vui lòng kích hoạt plugin tgs_po_adjustment trước.']);
+        }
+
+        $request_blog_id = (int) get_current_blog_id();
+        $reason_key = isset($_POST['reason_key']) ? self::normalize_reason_key(wp_unslash($_POST['reason_key'])) : 'usage';
+        $note = isset($_POST['note']) ? sanitize_textarea_field(wp_unslash($_POST['note'])) : '';
+        $items_raw = isset($_POST['items']) ? wp_unslash($_POST['items']) : '';
+
+        $items = is_string($items_raw) ? json_decode($items_raw, true) : (array) $items_raw;
+        $items = is_array($items) ? $items : [];
+        $items = array_values(array_filter($items, static function ($item) {
+            $sku = isset($item['sku']) ? trim((string) $item['sku']) : '';
+            $qty = isset($item['quantity']) ? (float) $item['quantity'] : 0;
+            return $sku !== '' && $qty > 0;
+        }));
+
+        if (empty($items)) {
+            wp_send_json_error(['message' => 'Phiếu chưa có dòng sản phẩm hợp lệ.']);
+        }
+
+        $request_blog_name = self::get_blog_name_safe($request_blog_id);
+        $source_kind = self::detect_source_kind($request_blog_id);
+        $skus = array_values(array_unique(array_map(static function ($row) {
+            return (string) ($row['sku'] ?? '');
+        }, $items)));
+        $stock_map = self::get_current_stock_map($request_blog_id, $skus);
+        $reason_label = self::get_reason_label($reason_key);
+
+        foreach ($items as $item) {
+            $sku = (string) ($item['sku'] ?? '');
+            $qty = (float) ($item['quantity'] ?? 0);
+            $current_stock = (float) ($stock_map[$sku] ?? 0);
+            if ($qty > $current_stock) {
+                wp_send_json_error([
+                    'message' => sprintf(
+                        'SKU %s chỉ còn %s, không đủ để xuất %s.',
+                        $sku,
+                        TGS_POS_Global_Products::normalize_quantity($current_stock),
+                        TGS_POS_Global_Products::normalize_quantity($qty)
+                    ),
+                ]);
+            }
+        }
+
+        $total_quantity = 0;
+        foreach ($items as $item) {
+            $total_quantity += (float) ($item['quantity'] ?? 0);
+        }
+
+        $now = current_time('mysql');
+        $uid = (int) get_current_user_id();
+        $po_id = 0;
+        $po_code = '';
+        $export_ledger_id = 0;
+
+        $wpdb->query('START TRANSACTION');
+
+        try {
+            for ($i = 0; $i < 5; $i++) {
+                $po_code = self::generate_export_code();
+                $ok = $wpdb->insert($table_header, [
+                    'po_code' => $po_code,
+                    'source_kind' => $source_kind,
+                    'intent' => self::INTENT,
+                    'request_blog_id' => $request_blog_id,
+                    'request_blog_name' => $request_blog_name,
+                    'transfer_blog_id' => $request_blog_id,
+                    'transfer_blog_name' => $request_blog_name,
+                    'receive_blog_id' => 0,
+                    'receive_blog_name' => '',
+                    'status' => 'approved',
+                    'note' => self::build_note_payload($reason_key, $note),
+                    'total_items' => count($items),
+                    'total_quantity' => $total_quantity,
+                    'created_by' => $uid ?: null,
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ]);
+
+                if ($ok !== false) {
+                    $po_id = (int) $wpdb->insert_id;
+                    break;
+                }
+
+                $last_error = (string) $wpdb->last_error;
+                if (stripos($last_error, 'Duplicate entry') === false && stripos($last_error, '1062') === false) {
+                    break;
+                }
+            }
+
+            if ($po_id <= 0) {
+                throw new Exception('Không thể tạo phiếu xuất điều chỉnh.');
+            }
+
+            foreach ($items as $item) {
+                $sku = sanitize_text_field((string) ($item['sku'] ?? ''));
+                $name = sanitize_text_field((string) ($item['name'] ?? ''));
+                $unit = sanitize_text_field((string) ($item['unit'] ?? ''));
+                $qty = (float) ($item['quantity'] ?? 0);
+
+                $line_note = $unit !== '' ? 'ĐVT: ' . $unit : '';
+
+                $ok = $wpdb->insert($table_item, [
+                    'po_id' => $po_id,
+                    'product_sku' => $sku,
+                    'product_name' => $name,
+                    'quantity' => $qty,
+                    'current_stock' => (float) ($stock_map[$sku] ?? 0),
+                    'min_qty' => 0,
+                    'max_qty' => 0,
+                    'note' => $line_note,
+                    'created_at' => $now,
+                ]);
+
+                if ($ok === false) {
+                    throw new Exception('Không thể lưu chi tiết phiếu xuất điều chỉnh.');
+                }
+            }
+
+            $export_result = self::create_export_ledger($po_code, $po_id, $note, $reason_label, $items, $uid, $now);
+            if (is_wp_error($export_result)) {
+                throw new Exception($export_result->get_error_message());
+            }
+            $export_ledger_id = (int) ($export_result['ledger_id'] ?? 0);
+
+            $wpdb->query('COMMIT');
+        } catch (Exception $e) {
+            $wpdb->query('ROLLBACK');
+            wp_send_json_error(['message' => $e->getMessage()]);
+        }
+
+        wp_send_json_success([
+            'po_id' => $po_id,
+            'po_code' => $po_code,
+            'export_ledger_id' => $export_ledger_id,
+            'message' => 'Đã tạo phiếu xuất điều chỉnh và trừ tồn kho thành công.',
+            'list_url' => home_url('pos-adjustment-export'),
+        ]);
+    }
+
+    public static function list_requests()
+    {
+        self::check();
+
+        global $wpdb;
+        $table_header = $wpdb->base_prefix . 'global_po_adjustment';
+        if (!self::table_exists($table_header)) {
+            wp_send_json_success(['rows' => []]);
+        }
+
+        $blog_id = (int) get_current_blog_id();
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT po_id, po_code, status, intent,
+                        request_blog_id, request_blog_name,
+                        transfer_blog_id, transfer_blog_name,
+                        receive_blog_id, receive_blog_name,
+                        total_items, total_quantity,
+                        note, created_at, updated_at
+                 FROM {$table_header}
+                 WHERE intent = %s
+                   AND (request_blog_id = %d OR transfer_blog_id = %d)
+                 ORDER BY po_id DESC
+                 LIMIT 500",
+                self::INTENT,
+                $blog_id,
+                $blog_id
+            ),
+            ARRAY_A
+        ) ?: [];
+
+        foreach ($rows as &$row) {
+            $parsed = self::parse_note_payload($row['note'] ?? '');
+            $row['export_reason_key'] = $parsed['reason_key'];
+            $row['export_reason_label'] = $parsed['reason_label'];
+            $row['note'] = $parsed['note'];
+        }
+        unset($row);
+
+        wp_send_json_success(['rows' => $rows]);
+    }
+
+    public static function get_request_detail()
+    {
+        self::check();
+
+        global $wpdb;
+        $po_id = isset($_POST['po_id']) ? (int) $_POST['po_id'] : 0;
+        if ($po_id <= 0) {
+            wp_send_json_error(['message' => 'Thiếu mã phiếu.']);
+        }
+
+        $table_header = $wpdb->base_prefix . 'global_po_adjustment';
+        $table_item = $wpdb->base_prefix . 'global_po_adjustment_item';
+        if (!self::table_exists($table_header) || !self::table_exists($table_item)) {
+            wp_send_json_error(['message' => 'Thiếu bảng dữ liệu PO.']);
+        }
+
+        $header = $wpdb->get_row(
+            $wpdb->prepare(
+                "SELECT * FROM {$table_header} WHERE po_id = %d AND intent = %s",
+                $po_id,
+                self::INTENT
+            ),
+            ARRAY_A
+        );
+        if (!$header) {
+            wp_send_json_error(['message' => 'Không tìm thấy phiếu.']);
+        }
+
+        $blog_id = (int) get_current_blog_id();
+        $allow = (
+            (int) ($header['request_blog_id'] ?? 0) === $blog_id
+            || (int) ($header['transfer_blog_id'] ?? 0) === $blog_id
+        );
+        if (!$allow) {
+            wp_send_json_error(['message' => 'Bạn không có quyền xem phiếu này.'], 403);
+        }
+
+        $items = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT item_id, product_sku, product_name, quantity, current_stock, note
+                 FROM {$table_item}
+                 WHERE po_id = %d
+                 ORDER BY item_id ASC",
+                $po_id
+            ),
+            ARRAY_A
+        ) ?: [];
+
+        $parsed = self::parse_note_payload($header['note'] ?? '');
+        $header['export_reason_key'] = $parsed['reason_key'];
+        $header['export_reason_label'] = $parsed['reason_label'];
+        $header['note'] = $parsed['note'];
+
+        foreach ($items as &$item) {
+            $line_note = (string) ($item['note'] ?? '');
+            $unit = '';
+            if (preg_match('/^ĐVT:\s*(.+)$/u', $line_note, $matches)) {
+                $unit = trim((string) $matches[1]);
+            }
+            $item['unit'] = $unit;
+        }
+        unset($item);
+
+        wp_send_json_success([
+            'header' => $header,
+            'items' => $items,
+        ]);
+    }
+}
+
+TGS_POS_Ajax_Adjustment_Export::init();

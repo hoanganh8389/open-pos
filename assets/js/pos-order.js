@@ -20,6 +20,14 @@ window.posOrderMethods = {
   },
 
   submitOrder() {
+    const isSplitCheckout = this.paymentMethod === "split";
+    if (isSplitCheckout) {
+      if (typeof this.openSplitPaymentModal === "function") {
+        this.openSplitPaymentModal();
+      }
+      return;
+    }
+
     if (!this.canSubmit()) return;
     if (typeof this.openPromoReminderOnCheckout === "function" && this.openPromoReminderOnCheckout()) {
       return;
@@ -294,7 +302,28 @@ window.posOrderMethods = {
         }
 
         if (splitQrRow) {
-          this.openSplitGatewayQr(splitQrRow);
+          if (result.data?.qr_url) {
+            this.qrModalMode = "payment";
+            this.qrImageUrl = result.data.qr_url || "";
+            this.qrOrderId = result.data?.wc_order_id || 0;
+            this.qrSaleLedgerId = result.data?.order_id || 0;
+            this.qrCheckAttempts = 0;
+            this.selectedGateway =
+              (this.wooGateways || []).find((item) => item.id === splitQrRow.method) || null;
+            this.qrGatewayInfo = result.data?.gateway_info || {
+              amount: Number(splitQrRow.amount || 0),
+              account_number: this.bankInfo?.accountNo || "",
+              account_name: this.bankInfo?.accountName || "",
+              content: result.data?.sale_code || this.receiptNo || "POS",
+            };
+            this.showQRModal = true;
+
+            if (this.qrOrderId > 0) {
+              this.startPaymentAutoCheck();
+            }
+          } else {
+            this.openSplitGatewayQr(splitQrRow);
+          }
         } else if (isWooGateway || this.paymentMethod === "transfer") {
           if (isWooGateway) {
             this.qrImageUrl = result.data?.qr_url || "";

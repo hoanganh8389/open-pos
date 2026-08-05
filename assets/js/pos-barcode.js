@@ -13,6 +13,8 @@ window.posBarcodeMethods = {
   _pendingScanAt: 0,
   _lastHandledScanCode: "",
   _lastHandledScanAt: 0,
+  _inflightScanCode: "",
+  _inflightScanAt: 0,
   _searchAbortController: null,
   _barcodeAbortController: null,
 
@@ -222,8 +224,45 @@ window.posBarcodeMethods = {
     );
   },
 
+  hasInflightScan(query = "", ttlMs = 2000) {
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (!normalizedQuery || !this._inflightScanCode) {
+      return false;
+    }
+
+    return (
+      normalizedQuery === this._inflightScanCode &&
+      Date.now() - Number(this._inflightScanAt || 0) < ttlMs
+    );
+  },
+
+  beginInflightScan(query = "") {
+    this._inflightScanCode = this.normalizeSearchCode(query);
+    this._inflightScanAt = Date.now();
+  },
+
+  clearInflightScan(query = "", cooldownMs = 450) {
+    const normalizedQuery = this.normalizeSearchCode(query);
+    if (!normalizedQuery || this._inflightScanCode !== normalizedQuery) {
+      return;
+    }
+
+    this._lastHandledScanCode = normalizedQuery;
+    this._lastHandledScanAt = Date.now();
+
+    window.setTimeout(() => {
+      if (
+        this._inflightScanCode === normalizedQuery &&
+        Date.now() - Number(this._inflightScanAt || 0) >= cooldownMs
+      ) {
+        this._inflightScanCode = "";
+        this._inflightScanAt = 0;
+      }
+    }, cooldownMs);
+  },
+
   shouldSkipAutoSelectForQuery(query = "") {
-    return this.hasRecentHandledScan(query);
+    return this.hasRecentHandledScan(query) || this.hasInflightScan(query);
   },
 
   async autoSelectSingleSearchResult(product, query = "") {
@@ -232,18 +271,22 @@ window.posBarcodeMethods = {
     }
 
     const normalizedQuery = this.normalizeSearchCode(query);
-    if (this.hasRecentHandledScan(normalizedQuery)) {
+    if (
+      this.hasRecentHandledScan(normalizedQuery) ||
+      this.hasInflightScan(normalizedQuery)
+    ) {
       return false;
     }
 
-    if (this.isProcessingScannedBarcode || this.hasPendingScan(normalizedQuery)) {
-      this._lastHandledScanCode = normalizedQuery;
-      this._lastHandledScanAt = Date.now();
-      this.clearPendingScan(normalizedQuery);
-    }
+    this.beginInflightScan(normalizedQuery);
+    this.clearPendingScan(normalizedQuery);
 
-    await this.selectProductFromSearch(product, { source: "search" });
-    return true;
+    try {
+      await this.selectProductFromSearch(product, { source: "search" });
+      return true;
+    } finally {
+      this.clearInflightScan(normalizedQuery);
+    }
   },
 
   isLikelyProductCode(query = "") {
@@ -391,6 +434,7 @@ window.posBarcodeMethods = {
 
     if (e.key === "Enter") {
       e.preventDefault();
+      clearTimeout(this.searchTimeout);
       // Máy quét kết thúc bằng Enter nhưng modal search chưa kịp mở:
       // tìm LOCAL theo mã vừa quét rồi tự thêm sản phẩm khớp vào giỏ.
       const scanned = String(e?.target?.value || this.keyword || "").trim();
@@ -416,11 +460,16 @@ window.posBarcodeMethods = {
    */
   async addFirstLocalMatchToCart(query) {
     const normalizedQuery = this.normalizeSearchCode(query);
-    if (!normalizedQuery || this.hasRecentHandledScan(normalizedQuery)) {
+    if (
+      !normalizedQuery ||
+      this.hasRecentHandledScan(normalizedQuery) ||
+      this.hasInflightScan(normalizedQuery)
+    ) {
       return;
     }
 
     if (!window.posProductSimpleSearch) return;
+    this.beginInflightScan(normalizedQuery);
     const res = window.posProductSimpleSearch.search(query, 50);
     const results = (res && res.results) || [];
 
@@ -428,6 +477,7 @@ window.posBarcodeMethods = {
       this.showToast("warning", "Không tìm thấy sản phẩm: " + query);
       this.searchResults = [];
       this.showCompactSearchModal = false;
+      this.clearInflightScan(normalizedQuery);
       return;
     }
 
@@ -441,15 +491,18 @@ window.posBarcodeMethods = {
 
     const chosen = exact || (results.length === 1 ? results[0] : null);
     if (chosen && typeof this.selectProductFromSearch === "function") {
-      this._lastHandledScanCode = normalizedQuery;
-      this._lastHandledScanAt = Date.now();
       this.clearPendingScan(normalizedQuery);
       // Quét trúng 1 mã → vào giỏ luôn
-      await this.selectProductFromSearch(chosen, { source: "search" });
+      try {
+        await this.selectProductFromSearch(chosen, { source: "search" });
+      } finally {
+        this.clearInflightScan(normalizedQuery);
+      }
       return;
     }
 
     // Nhiều kết quả, không có mã trùng chính xác → mở danh sách để chọn
+    this.clearInflightScan(normalizedQuery);
     this.searchProducts();
   },
 

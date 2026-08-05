@@ -794,6 +794,11 @@ window.posUiMethods = {
       return;
     }
 
+    if (this.paymentMethod === "split") {
+      this.submitOrder();
+      return;
+    }
+
     if (this.canSubmit()) {
       this.submitOrder();
       return;
@@ -823,6 +828,11 @@ window.posUiMethods = {
 
   handleCompactCheckout() {
     if (this.isCompactCheckoutBusy()) {
+      return;
+    }
+
+    if (this.paymentMethod === "split") {
+      this.submitOrder();
       return;
     }
 
