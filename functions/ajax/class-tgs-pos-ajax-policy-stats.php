@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 if (!defined('ABSPATH')) {
     exit;
 }
@@ -53,7 +53,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             check_ajax_referer('tmd_pos_nonce', 'nonce');
 
             if (!self::current_user_can_access_pos()) {
-                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+                wp_send_json_error(['message' => 'Báº¡n khÃ´ng cÃ³ quyá»n truy cáº­p.'], 403);
             }
 
             global $wpdb;
@@ -175,6 +175,14 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     $now_ts
                 );
 
+                if (!$is_global_scope && !$is_direct_for_store) {
+                    continue;
+                }
+
+                if (empty($detail['is_currently_active'])) {
+                    continue;
+                }
+
                 $item = [
                     'id' => intval($row['selling_policy_id'] ?? 0),
                     'code' => (string) ($row['selling_policy_code'] ?? ''),
@@ -198,6 +206,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     'product_count' => intval($context['product_count'] ?? count($product_skus)),
                     'display_sections' => $context['display_sections'] ?? [],
                     'detail_blocks' => $detail['detail_blocks'] ?? [],
+                    'detail_tables' => $detail['detail_tables'] ?? [],
                     'sku_summary' => (string) ($context['sku_summary'] ?? ''),
                     'search_text' => (string) ($detail['search_text'] ?? $context['search_text'] ?? ''),
                     'rule_summary' => (string) ($context['rule_summary'] ?? ''),
@@ -205,11 +214,6 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     'flags' => $detail['flags'] ?? [],
                     'min_order_total' => floatval($detail['min_order_total'] ?? 0),
                 ];
-
-                if (!$is_global_scope && !$is_direct_for_store) {
-                    $groups['not_direct'][] = $item;
-                    continue;
-                }
 
                 $policies[] = $item;
                 if (!empty($item['is_stopped'])) {
@@ -264,14 +268,14 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             check_ajax_referer('tmd_pos_nonce', 'nonce');
 
             if (!self::current_user_can_access_pos()) {
-                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+                wp_send_json_error(['message' => 'Báº¡n khÃ´ng cÃ³ quyá»n truy cáº­p.'], 403);
             }
 
             global $wpdb;
 
             $policy_id = intval(wp_unslash($_REQUEST['policy_id'] ?? 0));
             if ($policy_id <= 0) {
-                wp_send_json_error(['message' => 'Thiếu policy_id']);
+                wp_send_json_error(['message' => 'Thiáº¿u policy_id']);
                 return;
             }
 
@@ -319,7 +323,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             check_ajax_referer('tmd_pos_nonce', 'nonce');
 
             if (!self::current_user_can_access_pos()) {
-                wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+                wp_send_json_error(['message' => 'Báº¡n khÃ´ng cÃ³ quyá»n truy cáº­p.'], 403);
             }
 
             global $wpdb;
@@ -618,7 +622,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
             $person_id = intval($person_id);
             if (!$person_table_exists || $person_id <= 0) {
-                return ['name' => 'Khách lẻ', 'phone' => ''];
+                return ['name' => 'KhÃ¡ch láº»', 'phone' => ''];
             }
 
             if (isset($person_cache[$person_id])) {
@@ -635,7 +639,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             ), ARRAY_A);
 
             $resolved = [
-                'name' => trim((string) ($person['local_ledger_person_name'] ?? '')) ?: 'Khách lẻ',
+                'name' => trim((string) ($person['local_ledger_person_name'] ?? '')) ?: 'KhÃ¡ch láº»',
                 'phone' => trim((string) ($person['local_ledger_person_phone'] ?? '')),
             ];
 
@@ -653,7 +657,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 'type' => $type,
                 'type_label' => self::get_type_label($type),
                 'status' => intval($row['selling_policy_status'] ?? 0),
-                'status_label' => intval($row['selling_policy_status'] ?? 0) === 1 ? 'Đang hoạt động' : 'Tạm dừng',
+                'status_label' => intval($row['selling_policy_status'] ?? 0) === 1 ? 'Äang hoáº¡t Ä‘á»™ng' : 'Táº¡m dá»«ng',
                 'priority' => intval($row['selling_policy_priority'] ?? 0),
                 'auto_apply' => intval($row['auto_apply'] ?? 0),
             ];
@@ -851,7 +855,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                         }
                     }
                     $add_section($display_sections, 'Mua', $buy_items);
-                    $add_section($display_sections, 'Quà', $gift_items);
+                    $add_section($display_sections, 'QuÃ ', $gift_items);
                     break;
 
                 case 1:
@@ -861,7 +865,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                             $push_item($items, $rule['sku'] ?? '', 1);
                         }
                     }
-                    $add_section($display_sections, 'Sản phẩm', $items);
+                    $add_section($display_sections, 'Sáº£n pháº©m', $items);
                     break;
 
                 case 3:
@@ -886,7 +890,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                             $push_item($items, $rule['sku'] ?? '', intval($rule['min_qty'] ?? 1));
                         }
                     }
-                    $add_section($display_sections, 'Giảm %', $items);
+                    $add_section($display_sections, 'Giáº£m %', $items);
                     break;
 
                 case 6:
@@ -901,7 +905,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                             }
                         }
                     }
-                    $add_section($display_sections, 'Quà tặng', $items);
+                    $add_section($display_sections, 'QuÃ  táº·ng', $items);
                     break;
 
                 case 8:
@@ -931,7 +935,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                             }
                         }
                     }
-                    $add_section($display_sections, 'Sinh nhật', $items);
+                    $add_section($display_sections, 'Sinh nháº­t', $items);
                     break;
 
                 case 13:
@@ -1071,7 +1075,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 return '';
             }
 
-            return number_format($amount, 0, ',', '.') . 'đ';
+            return number_format($amount, 0, ',', '.') . 'Ä‘';
         }
 
         private static function build_policy_detail_payload(array $row, array $rules, array $meta, array $blog_ids, array $product_skus, array $context, array $product_name_map, $now_ts)
@@ -1096,13 +1100,13 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             }
 
             $weekday_labels = [
-                1 => 'Thứ 2',
-                2 => 'Thứ 3',
-                3 => 'Thứ 4',
-                4 => 'Thứ 5',
-                5 => 'Thứ 6',
-                6 => 'Thứ 7',
-                7 => 'Chủ nhật',
+                1 => 'Thá»© 2',
+                2 => 'Thá»© 3',
+                3 => 'Thá»© 4',
+                4 => 'Thá»© 5',
+                5 => 'Thá»© 6',
+                6 => 'Thá»© 7',
+                7 => 'Chá»§ nháº­t',
             ];
             $weekday_names = [];
             foreach ($weekday_values as $weekday) {
@@ -1128,37 +1132,37 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             $created_by = self::resolve_creator_name($row['user_id'] ?? 0);
             $schedule_parts = [];
             if ($date_enabled) {
-                $schedule_parts[] = 'Ngày: ' . (self::format_policy_ts($start_date) ?: 'Không giới hạn') . ' - ' . (self::format_policy_ts($end_date) ?: 'Không giới hạn');
+                $schedule_parts[] = 'NgÃ y: ' . (self::format_policy_ts($start_date) ?: 'KhÃ´ng giá»›i háº¡n') . ' - ' . (self::format_policy_ts($end_date) ?: 'KhÃ´ng giá»›i háº¡n');
             }
             if ($time_enabled) {
-                $schedule_parts[] = 'Giờ: ' . trim((string) ($schedule['time_start'] ?? '')) . ' - ' . trim((string) ($schedule['time_end'] ?? ''));
+                $schedule_parts[] = 'Giá»: ' . trim((string) ($schedule['time_start'] ?? '')) . ' - ' . trim((string) ($schedule['time_end'] ?? ''));
             }
             if ($weekday_enabled) {
-                $schedule_parts[] = 'Ngày áp dụng: ' . implode(', ', $weekday_names);
+                $schedule_parts[] = 'NgÃ y Ã¡p dá»¥ng: ' . implode(', ', $weekday_names);
             }
 
             $detail_blocks = [];
             $detail_blocks[] = [
-                'label' => 'Thông tin chung',
+                'label' => 'ThÃ´ng tin chung',
                 'items' => array_values(array_filter([
-                    'Loại: ' . self::get_type_label($type),
-                    'Trạng thái: ' . ($status === 1 ? 'Hoạt động' : ($status === 2 ? 'Dừng' : 'Soạn')),
-                    $description !== '' ? 'Ghi chú: ' . $description : '',
-                    $created_at !== '' ? 'Ngày tạo: ' . $created_at : '',
-                    $created_by !== '' ? 'Người tạo: ' . $created_by : '',
+                    'Loáº¡i: ' . self::get_type_label($type),
+                    'Tráº¡ng thÃ¡i: ' . ($status === 1 ? 'Hoáº¡t Ä‘á»™ng' : ($status === 2 ? 'Dá»«ng' : 'Soáº¡n')),
+                    $description !== '' ? 'Ghi chÃº: ' . $description : '',
+                    $created_at !== '' ? 'NgÃ y táº¡o: ' . $created_at : '',
+                    $created_by !== '' ? 'NgÆ°á»i táº¡o: ' . $created_by : '',
                 ])),
             ];
 
             if (!empty($schedule_parts)) {
                 $detail_blocks[] = [
-                    'label' => 'Lịch áp dụng',
+                    'label' => 'Lá»‹ch Ã¡p dá»¥ng',
                     'items' => $schedule_parts,
                 ];
             }
 
             if (!empty($branch_names)) {
                 $detail_blocks[] = [
-                    'label' => 'Chi nhánh áp dụng',
+                    'label' => 'Chi nhÃ¡nh Ã¡p dá»¥ng',
                     'items' => $branch_names,
                 ];
             }
@@ -1181,7 +1185,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     }
                     if (!empty($entries)) {
                         $detail_blocks[] = [
-                            'label' => (string) ($section['label'] ?? 'Chi tiết'),
+                            'label' => (string) ($section['label'] ?? 'Chi tiáº¿t'),
                             'items' => $entries,
                         ];
                     }
@@ -1198,7 +1202,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                 }
                 if (!empty($entries)) {
                     $detail_blocks[] = [
-                        'label' => 'Sản phẩm áp dụng',
+                        'label' => 'Sáº£n pháº©m Ã¡p dá»¥ng',
                         'items' => $entries,
                     ];
                 }
@@ -1206,7 +1210,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
             if (!empty($context['rule_summary'])) {
                 $detail_blocks[] = [
-                    'label' => 'Mô tả cơ chế',
+                    'label' => 'MÃ´ táº£ cÆ¡ cháº¿',
                     'items' => [(string) $context['rule_summary']],
                 ];
             }
@@ -1224,7 +1228,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             return [
                 'type_label' => self::get_type_label($type),
                 'status' => $status,
-                'status_label' => $status === 1 ? 'Hoạt động' : ($status === 2 ? 'Dừng' : 'Soạn'),
+                'status_label' => $status === 1 ? 'Hoáº¡t Ä‘á»™ng' : ($status === 2 ? 'Dá»«ng' : 'Soáº¡n'),
                 'description' => $description,
                 'created_at' => $created_at,
                 'created_by' => $created_by,
@@ -1243,7 +1247,166 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
                     'stopped' => $stopped ? 1 : 0,
                 ],
                 'detail_blocks' => $detail_blocks,
+                'detail_tables' => self::build_policy_detail_tables($type, $rules, $product_name_map, $context),
             ];
+        }
+
+        private static function build_policy_detail_tables($type, array $rules, array $product_name_map, array $context = [])
+        {
+            $type = intval($type);
+            $tables = [];
+            $product_label = static function ($sku) use ($product_name_map) {
+                $sku = trim((string) $sku);
+                $name = trim((string) ($product_name_map[$sku] ?? ''));
+                return [
+                    'sku' => $sku,
+                    'name' => $name,
+                ];
+            };
+            $money = static function ($value) {
+                $value = floatval($value);
+                return $value > 0 ? number_format($value, 0, ',', '.') . 'đ' : '';
+            };
+
+            if ($type === 5) {
+                $rows = [];
+                $stt = 1;
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'percent_discount') {
+                        continue;
+                    }
+                    $product = $product_label($rule['sku'] ?? '');
+                    $rows[] = [
+                        $stt++,
+                        $product['sku'],
+                        $product['name'],
+                        max(1, intval($rule['min_qty'] ?? 1)),
+                        isset($rule['discount_percent']) ? rtrim(rtrim(number_format((float) $rule['discount_percent'], 2, '.', ''), '0'), '.') . '%' : '',
+                        $money($rule['discount_amount'] ?? 0),
+                        $money($rule['max_discount'] ?? 0),
+                    ];
+                }
+                if (!empty($rows)) {
+                    $tables[] = [
+                        'label' => 'Chi tiết chiết khấu',
+                        'columns' => ['STT', 'SKU', 'Tên sản phẩm', 'Từ SL', 'CK %', 'CK tiền', 'Tối đa'],
+                        'rows' => $rows,
+                    ];
+                }
+            } elseif ($type === 1) {
+                $rows = [];
+                $stt = 1;
+                foreach ($rules as $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'fixed_price') {
+                        continue;
+                    }
+                    $product = $product_label($rule['sku'] ?? '');
+                    $rows[] = [
+                        $stt++,
+                        $product['sku'],
+                        $product['name'],
+                        max(1, intval($rule['min_qty'] ?? 1)),
+                        $money($rule['new_price'] ?? ($rule['fixed_price'] ?? 0)),
+                    ];
+                }
+                if (!empty($rows)) {
+                    $tables[] = [
+                        'label' => 'Chi tiết giá cố định',
+                        'columns' => ['STT', 'SKU', 'Tên sản phẩm', 'Từ SL', 'Giá cố định'],
+                        'rows' => $rows,
+                    ];
+                }
+            } elseif ($type === 2) {
+                $rows = [];
+                $stt = 1;
+                foreach ($rules as $groupIndex => $rule) {
+                    if (!is_array($rule) || ($rule['type'] ?? '') !== 'buy_x_get_y') {
+                        continue;
+                    }
+                    $rows[] = ['##GROUP##' . ($groupIndex + 1)];
+                    $condition = '';
+                    if (($rule['condition_mode'] ?? '') === 'order_amount' && !empty($rule['min_order_amount'])) {
+                        $condition = 'Hóa đơn từ ' . $money($rule['min_order_amount']);
+                    }
+                    $buyItems = [];
+                    if (!empty($rule['buy_items']) && is_array($rule['buy_items'])) {
+                        $buyItems = $rule['buy_items'];
+                    } elseif (!empty($rule['buy_skus']) && is_array($rule['buy_skus'])) {
+                        foreach ($rule['buy_skus'] as $sku) {
+                            $buyItems[] = ['sku' => $sku, 'qty' => intval($rule['buy_qty'] ?? 1)];
+                        }
+                    } elseif (!empty($rule['buy']) && is_array($rule['buy'])) {
+                        $buyItems[] = $rule['buy'];
+                    }
+
+                    foreach ($buyItems as $entry) {
+                        if (!is_array($entry)) {
+                            continue;
+                        }
+                        $product = $product_label($entry['sku'] ?? '');
+                        $rows[] = [
+                            $stt++,
+                            'Mua',
+                            $product['sku'],
+                            $product['name'],
+                            max(1, intval($entry['qty'] ?? 1)),
+                            $condition,
+                        ];
+                    }
+
+                    foreach ((array) ($rule['gift_options'] ?? []) as $entry) {
+                        if (!is_array($entry)) {
+                            continue;
+                        }
+                        $product = $product_label($entry['sku'] ?? '');
+                        $rows[] = [
+                            $stt++,
+                            'Tặng',
+                            $product['sku'],
+                            $product['name'],
+                            max(1, intval($entry['qty'] ?? 1)),
+                            $condition,
+                        ];
+                    }
+                }
+                if (!empty($rows)) {
+                    $tables[] = [
+                        'label' => 'Chi tiết mua X tặng Y',
+                        'columns' => ['STT', 'Loại', 'SKU', 'Tên sản phẩm', 'SL', 'Điều kiện'],
+                        'rows' => $rows,
+                    ];
+                }
+            } else {
+                $rows = [];
+                $stt = 1;
+                foreach ((array) ($context['display_sections'] ?? []) as $section) {
+                    foreach ((array) ($section['items'] ?? []) as $entry) {
+                        if (!is_array($entry)) {
+                            continue;
+                        }
+                        $product = $product_label($entry['sku'] ?? '');
+                        if ($product['sku'] === '') {
+                            continue;
+                        }
+                        $rows[] = [
+                            $stt++,
+                            (string) ($section['label'] ?? 'Chi tiết'),
+                            $product['sku'],
+                            $product['name'],
+                            max(1, intval($entry['qty'] ?? 1)),
+                        ];
+                    }
+                }
+                if (!empty($rows)) {
+                    $tables[] = [
+                        'label' => 'Danh sách sản phẩm',
+                        'columns' => ['STT', 'Nhóm', 'SKU', 'Tên sản phẩm', 'SL'],
+                        'rows' => $rows,
+                    ];
+                }
+            }
+
+            return $tables;
         }
         private static function empty_policy_stats()
         {
@@ -1282,16 +1445,16 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
         {
             $labels = [
                 1 => 'Fixed price',
-                2 => 'Mua tặng',
+                2 => 'Mua táº·ng',
                 3 => 'Combo',
-                5 => 'Giảm %',
-                6 => 'Quà tặng',
+                5 => 'Giáº£m %',
+                6 => 'QuÃ  táº·ng',
                 8 => 'Flash sale',
-                11 => 'Sinh nhật',
+                11 => 'Sinh nháº­t',
                 13 => 'Pool combo',
             ];
 
-            return $labels[intval($type)] ?? ('Loại ' . intval($type));
+            return $labels[intval($type)] ?? ('Loáº¡i ' . intval($type));
         }
 
         private static function get_date_range_from_request(DateTimeZone $timezone)
@@ -1536,6 +1699,7 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
 
     TGS_POS_Ajax_Policy_Stats::init();
 }
+
 
 
 
