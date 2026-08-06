@@ -259,9 +259,12 @@ window.posOrderMethods = {
         this.lastOrderGiftProducts = this.getEffectiveGiftProducts();
         this.lastOrderPointsUsed = this.pointsToDeduct;
 
-        // Đối với cổng QR ngân hàng (WC gateway) chưa thanh toán xong:
+        // Đối với hóa đơn còn chờ xác nhận QR:
         // KHÔNG xóa giỏ/khách/quà ở bước này. Sẽ xóa sau khi xác nhận thanh toán.
-        if (!(isWooGateway && requiresQrPayment)) {
+        const shouldPreservePendingInvoice =
+          requiresQrPayment && (isWooGateway || !!splitQrRow);
+
+        if (!shouldPreservePendingInvoice) {
           this.clearCart();
           this.clearCustomer();
           this.clearSelectedRewards();
@@ -317,10 +320,6 @@ window.posOrderMethods = {
               content: result.data?.sale_code || this.receiptNo || "POS",
             };
             this.showQRModal = true;
-
-            if (this.qrOrderId > 0) {
-              this.startPaymentAutoCheck();
-            }
           } else {
             this.openSplitGatewayQr(splitQrRow);
           }
@@ -338,10 +337,6 @@ window.posOrderMethods = {
           }
 
           this.showQRModal = true;
-
-          if (isWooGateway && this.qrOrderId > 0) {
-            this.startPaymentAutoCheck();
-          }
         } else {
           this.isPrintPending = true;
           this.showReceiptModal = true;

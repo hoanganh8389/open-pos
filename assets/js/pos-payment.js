@@ -462,7 +462,12 @@ window.posPaymentMethods = {
           window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
           { method: "POST", body: formData },
         );
-        const data = await response.json();
+        const rawText = await response.text();
+        const jsonStart = rawText.indexOf("{");
+        if (jsonStart < 0) {
+          throw new Error("Invalid payment verification response");
+        }
+        const data = JSON.parse(rawText.slice(jsonStart));
 
         if (!data?.success) {
           this.showToast(
@@ -592,8 +597,12 @@ window.posPaymentMethods = {
           window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
           { method: "POST", body: formData },
         );
-
-        const data = await response.json();
+        const rawText = await response.text();
+        const jsonStart = rawText.indexOf("{");
+        if (jsonStart < 0) {
+          throw new Error("Invalid payment polling response");
+        }
+        const data = JSON.parse(rawText.slice(jsonStart));
 
         if (!data.success) {
           this.stopPaymentAutoCheck();

@@ -1,4 +1,4 @@
-<?php
+﻿<?php
 
 /**
  * POS Layout Tailwind - Enhanced Modern POS Interface v2
@@ -8349,25 +8349,24 @@ if (
 
             <div class="space-y-3 mb-4">
                 <template x-for="(row, idx) in splitPayments" :key="'compact_split_' + idx">
-                    <div class="grid grid-cols-[minmax(0,1.5fr)_minmax(170px,.9fr)_88px] gap-3 items-center">
-                        <select class="w-full border border-gray-300 rounded-xl px-3 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                            :value="row.method"
-                            x-on:change="handleCompactSplitMethodChange(idx, $event.target.value)">
+                    <div class="flex gap-2">
+                        <select
+                            class="w-full border border-gray-300 rounded-xl px-3 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                            :value="row.method" x-on:change="handleCompactSplitMethodChange(idx, $event.target.value)">
                             <template x-for="option in getSplitMethodOptions(idx)" :key="option.value">
-                                <option :value="option.value" :disabled="option.disabled" x-text="option.label"></option>
+                                <option :value="option.value" :disabled="option.disabled" x-text="option.label">
+                                </option>
                             </template>
                         </select>
 
                         <input type="text" inputmode="numeric"
                             class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                            :value="row.amount ? formatNumber(row.amount) : ''"
-                            placeholder="0"
+                            :value="row.amount ? formatNumber(row.amount) : ''" placeholder="0"
                             x-on:input="updateCompactSplitAmount(idx, $event.target.value)">
 
                         <button type="button"
                             class="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            :disabled="splitPayments.length <= 2"
-                            x-on:click="removeCompactSplitRow(idx)">Xóa</button>
+                            :disabled="splitPayments.length <= 2" x-on:click="removeCompactSplitRow(idx)">Xóa</button>
                     </div>
                 </template>
             </div>
@@ -8375,8 +8374,7 @@ if (
             <div class="flex items-center justify-between gap-3 mb-4">
                 <button type="button"
                     class="rounded-xl border border-cyan-300 bg-cyan-50 px-4 py-2.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                    :disabled="!canAddSplitPaymentRow()"
-                    x-on:click="addCompactSplitRow()">+ Thêm hình thức</button>
+                    :disabled="!canAddSplitPaymentRow()" x-on:click="addCompactSplitRow()">+ Thêm hình thức</button>
 
                 <div class="text-right text-sm">
                     <div class="text-gray-500">Đã nhập:
@@ -8399,15 +8397,15 @@ if (
             </div>
 
             <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 mb-5 text-sm text-amber-800">
-                Nếu có dòng quét mã với số tiền lớn hơn 0, sau khi lưu bill hệ thống sẽ tự mở mã QR đúng số tiền của dòng đó.
+                Nếu có dòng quét mã với số tiền lớn hơn 0, sau khi lưu bill hệ thống sẽ tự mở mã QR đúng số tiền của
+                dòng đó.
             </div>
 
             <div class="flex gap-3">
                 <button type="button"
                     class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
                     x-on:click="closeSplitPaymentModal()">Hủy (Esc)</button>
-                <button type="button"
-                    class="flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600"
+                <button type="button" class="flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600"
                     x-on:click="confirmCompactSplitPayment()">Xác nhận &amp; Thanh toán (Enter)</button>
             </div>
         </div>

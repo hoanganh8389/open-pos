@@ -275,7 +275,7 @@ class TGS_POS_Ajax_Order
         // lưu payload vào meta của WC order, đợi xác nhận thanh toán mới commit.
         $should_defer_sale_commit = $is_woo_gateway
             && $wc_order_id > 0
-            && empty($payment_plan['initial_receipts']);
+            && !empty($payment_plan['pending_payment_receipts']);
 
         if ($should_defer_sale_commit) {
             update_post_meta($wc_order_id, '_tgs_pos_pending_payload', wp_slash(wp_json_encode($sale_args)));
@@ -1567,6 +1567,38 @@ class TGS_POS_Ajax_Order
         );
 
         return true;
+    }
+
+    private static function get_order_meta($ledger_id)
+    {
+        global $wpdb;
+
+        $ledger_id = intval($ledger_id);
+        if ($ledger_id <= 0) {
+            return [];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $ledger = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_meta_id FROM $ledger_table WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+            $ledger_id
+        ));
+        if (!$ledger || empty($ledger->local_ledger_meta_id)) {
+            return [];
+        }
+
+        $raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_meta_value FROM $meta_table WHERE local_ledger_meta_id = %d",
+            intval($ledger->local_ledger_meta_id)
+        ));
+        if (!$raw) {
+            return [];
+        }
+
+        $decoded = json_decode($raw, true);
+        return is_array($decoded) ? $decoded : [];
     }
 
     /**
