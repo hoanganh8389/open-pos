@@ -71,7 +71,7 @@ export default function CreateCustomerModal() {
   const isFormValid = formData.phone.trim() !== '' && formData.name.trim() !== '';
 
   return (
-    <div className="fixed inset-0 z-[1160] flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[1300] flex items-center justify-center p-4">
       {/* Backdrop */}
       <div 
         className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm transition-opacity"

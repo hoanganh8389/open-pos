@@ -9,18 +9,45 @@ export default function CustomersPage() {
   const filteredCustomers = mockCustomers.filter(c => 
     c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
     c.phone.includes(searchTerm)
-  );
+  ).sort((a, b) => b.orderCount - a.orderCount);
+
+  const handleExportExcel = () => {
+    const headers = ['Tên khách hàng', 'Số điện thoại', 'Địa chỉ', 'Số đơn hàng'];
+    const csvContent = [
+      headers.join(','),
+      ...filteredCustomers.map(c => 
+        `"${c.name}","${c.phone || ''}","${c.address || ''}","${c.orderCount || 0}"`
+      )
+    ].join('\n');
+
+    const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'danh_sach_khach_hang.csv';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
 
   return (
     <div className="min-h-full bg-[#f8fafc] p-6 font-sans">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold text-[#1e40af] m-0">Quản lý khách hàng</h1>
-        <button 
-          onClick={() => openCreateCustomerModal()}
-          className="px-4 py-2 bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm"
-        >
-          + Thêm khách hàng
-        </button>
+        <div className="flex gap-2">
+          <button 
+            type="button"
+            onClick={handleExportExcel}
+            className="px-4 py-2 bg-[#0f172a] text-white text-[14px] font-medium rounded-md hover:bg-slate-800 transition-colors shadow-sm"
+          >
+            Xuất Excel
+          </button>
+          <button 
+            onClick={() => openCreateCustomerModal()}
+            className="px-4 py-2 bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm"
+          >
+            + Thêm khách hàng
+          </button>
+        </div>
       </div>
 
       <div className="bg-white rounded-lg border border-slate-200 shadow-sm overflow-hidden">
@@ -34,7 +61,7 @@ export default function CustomersPage() {
             </select>
             <button 
               type="button"
-              onClick={() => alert('Tính năng Hành động hàng loạt đang được cập nhật')}
+              onClick={() => console.log('Hành động hàng loạt')}
               className="h-9 px-4 border border-slate-200 text-slate-700 bg-white rounded-md text-[13px] hover:bg-slate-50"
             >
               Áp dụng
@@ -77,7 +104,7 @@ export default function CustomersPage() {
                     <td className="py-3 px-4"><input type="checkbox" className="rounded" /></td>
                     <td 
                       className="py-3 px-4 text-[13px] font-medium text-[#2563eb] cursor-pointer hover:underline"
-                      onClick={() => alert('Tính năng xem chi tiết khách hàng đang được cập nhật')}
+                      onClick={() => console.log('Xem chi tiết', customer.name)}
                     >
                       {customer.name}
                     </td>
