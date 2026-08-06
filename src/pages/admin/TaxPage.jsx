@@ -39,12 +39,12 @@ export default function TaxPage() {
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Từ ngày</label>
-            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)}
+            <input type="date" value={dateFrom} onChange={e => setDateFrom(e.target.value)} max={today}
               className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-none focus:border-[#2563eb]" />
           </div>
           <div>
             <label className="block text-xs font-medium text-slate-500 mb-1">Đến ngày</label>
-            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)}
+            <input type="date" value={dateTo} onChange={e => setDateTo(e.target.value)} max={today}
               className="w-full h-9 px-3 border border-slate-200 rounded-md text-sm outline-none focus:border-[#2563eb]" />
           </div>
           <div>

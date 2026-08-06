@@ -3,6 +3,7 @@ import { Loader2 } from 'lucide-react';
 
 export default function ReturnsPage() {
   const [returns] = useState([]); // Temporary mock data
+  const todayStr = new Date().toISOString().split('T')[0];
 
   const handleExportExcel = () => {
     // Mock export function
@@ -19,16 +20,18 @@ export default function ReturnsPage() {
           <div className="flex-1">
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Từ ngày</label>
             <input 
-              type="text" 
-              defaultValue="31/07/2026" 
+              type="date" 
+              defaultValue={todayStr}
+              max={todayStr}
               className="w-full h-[42px] px-3 border border-slate-200 rounded-md focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] outline-none text-sm text-slate-700 bg-slate-50" 
             />
           </div>
           <div className="flex-1">
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Đến ngày</label>
             <input 
-              type="text" 
-              defaultValue="31/07/2026" 
+              type="date" 
+              defaultValue={todayStr}
+              max={todayStr}
               className="w-full h-[42px] px-3 border border-slate-200 rounded-md focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] outline-none text-sm text-slate-700 bg-slate-50" 
             />
           </div>
@@ -40,7 +43,7 @@ export default function ReturnsPage() {
           </button>
         </div>
         <div className="flex justify-between items-center text-[12px] text-slate-500">
-          <span className="italic">Đang hiển thị dữ liệu ngày 31/07/2026.</span>
+          <span className="italic">Đang hiển thị dữ liệu ngày {new Date().toLocaleDateString('vi-VN', {day:'2-digit', month:'2-digit', year:'numeric'})}.</span>
           <span className="flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin text-blue-500" /> Đang tải dữ liệu...</span>
         </div>
       </div>

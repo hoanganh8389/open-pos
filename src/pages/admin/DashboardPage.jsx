@@ -2,6 +2,9 @@ import React from 'react';
 import { BarChart2 } from 'lucide-react';
 
 export default function DashboardPage() {
+  const todayStr = new Date().toISOString().split('T')[0];
+  const todayFormatted = new Date().toLocaleDateString('vi-VN', {day:'2-digit', month:'2-digit', year:'numeric'});
+
   const handleExportExcel = () => {
     const content = `
       <html xmlns:x="urn:schemas-microsoft-com:office:excel">
@@ -10,7 +13,7 @@ export default function DashboardPage() {
         </head>
         <body>
           <table>
-            <tr><th colspan="7" style="font-size: 16px; text-align: left;">Thống kê bán hàng - 31/07/2026</th></tr>
+            <tr><th colSpan="7" style={{fontSize: '16px', textAlign: 'left'}}>Thống kê bán hàng - {todayFormatted}</th></tr>
             <tr></tr>
             <tr>
               <th>#</th>
@@ -60,21 +63,25 @@ export default function DashboardPage() {
             {/* Date Filter Row */}
             <div className="flex items-end gap-3 mb-2">
               <div className="flex-1">
-                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Từ ngày</label>
-                <input type="text" defaultValue="31/07/2026" className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Từ ngày</label>
+                <div className="relative">
+                  <input type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                </div>
               </div>
               <div className="flex-1">
-                <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Đến ngày</label>
-                <input type="text" defaultValue="31/07/2026" className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Đến ngày</label>
+                <div className="relative">
+                  <input type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                </div>
               </div>
               <button className="flex-[1.5] h-10 bg-[#2563eb] text-white text-[13px] font-medium rounded hover:bg-[#1d4ed8] transition-colors">
                 Lọc theo ngày
               </button>
-              <button className="flex-1 h-10 bg-white border border-slate-200 text-slate-600 text-[13px] font-medium rounded hover:bg-slate-50 transition-colors">
-                Hôm nay
-              </button>
+              <button className="flex-1 h-10 bg-white border border-slate-200 text-slate-600 text-sm font-medium rounded hover:bg-slate-50 transition-colors">Hôm nay</button>
             </div>
-            <p className="text-[12px] text-slate-400 mb-6 italic">Đang hiển thị dữ liệu ngày 31/07/2026.</p>
+            <div className="flex justify-between items-center text-[12px] text-slate-500 mb-6">
+              <span className="italic">Đang hiển thị dữ liệu ngày {todayFormatted}.</span>
+            </div>
 
             {/* Stats Grid */}
             <div className="grid grid-cols-5 gap-4">
