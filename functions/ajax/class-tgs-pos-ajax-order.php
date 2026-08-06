@@ -370,6 +370,9 @@ class TGS_POS_Ajax_Order
         $products_data = is_array($args['products_data'] ?? null) ? $args['products_data'] : [];
         $gift_products = is_array($args['gift_products'] ?? null) ? $args['gift_products'] : [];
         $gift_product_lots = is_array($args['gift_product_lots'] ?? null) ? $args['gift_product_lots'] : [];
+        $payment_plan = is_array($args['payment_plan'] ?? null) ? $args['payment_plan'] : [];
+        $initial_receipts = self::format_payment_receipts_for_response($payment_plan['initial_receipts'] ?? []);
+        $pending_payment_receipts = self::format_payment_receipts_for_response($payment_plan['pending_payment_receipts'] ?? []);
 
         // Thêm gift products vào products_data
         if (!empty($gift_products)) {
@@ -460,9 +463,12 @@ class TGS_POS_Ajax_Order
             'order_note' => (string) ($args['order_note'] ?? ''),
             'delivery_method' => sanitize_text_field((string) ($args['delivery_method'] ?? 'Tại chỗ')),
             'wc_order_id' => $args['wc_order_id'] ?? 0,
-            'payment_receipts' => [],
-            'is_split_payment' => 0,
-            'payment_sync_status' => 'completed',
+            'payment_method' => sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash')),
+            'payment_method_label' => sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? self::get_payment_method_label('cash'))),
+            'payment_receipts' => $initial_receipts,
+            'pending_payment_receipts' => $pending_payment_receipts,
+            'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
+            'payment_sync_status' => !empty($pending_payment_receipts) ? 'pending' : 'completed',
             'message' => 'Đơn hàng đã được tạo thành công',
         ];
     }
@@ -791,11 +797,6 @@ class TGS_POS_Ajax_Order
         $initial_receipts = is_array($payment_plan['initial_receipts'] ?? null)
             ? $payment_plan['initial_receipts']
             : [];
-
-        if (!empty($initial_receipts)) {
-            return $payment_plan;
-        }
-
         $pending_receipts = is_array($payment_plan['pending_payment_receipts'] ?? null)
             ? $payment_plan['pending_payment_receipts']
             : [];
@@ -804,13 +805,13 @@ class TGS_POS_Ajax_Order
         }
 
         $normalized_initial_receipts = [];
-        foreach ($pending_receipts as $pending_receipt) {
-            if (!is_array($pending_receipt)) {
+        foreach (array_merge($initial_receipts, $pending_receipts) as $receipt) {
+            if (!is_array($receipt)) {
                 continue;
             }
 
-            $method = sanitize_text_field($pending_receipt['method'] ?? '');
-            $amount = floatval($pending_receipt['amount'] ?? 0);
+            $method = sanitize_text_field($receipt['method'] ?? '');
+            $amount = floatval($receipt['amount'] ?? 0);
             if ($method === '' || $amount <= 0) {
                 continue;
             }
@@ -818,8 +819,8 @@ class TGS_POS_Ajax_Order
             $normalized_initial_receipts[] = [
                 'method' => $method,
                 'amount' => $amount,
-                'label' => sanitize_text_field($pending_receipt['label'] ?? self::get_payment_method_label($method)),
-                'note' => sanitize_textarea_field($pending_receipt['note'] ?? ''),
+                'label' => sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method)),
+                'note' => sanitize_textarea_field($receipt['note'] ?? ''),
             ];
         }
 
@@ -874,7 +875,7 @@ class TGS_POS_Ajax_Order
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $sale_row = $wpdb->get_row($wpdb->prepare(
-            "SELECT local_ledger_id, local_ledger_code, local_ledger_person_id FROM $ledger_table WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_item_id, local_ledger_person_id FROM $ledger_table WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
             $sale_ledger_id
         ));
 
@@ -959,6 +960,7 @@ class TGS_POS_Ajax_Order
         $receipt_method = self::map_payment_method($receipt_data['method'] ?? 'cash');
         $receipt_label = sanitize_text_field($receipt_data['label'] ?? self::get_payment_method_label($receipt_data['method'] ?? 'cash'));
         $receipt_note = sanitize_textarea_field($receipt_data['note'] ?? '');
+        $sale_items_json = !empty($sale_row->local_ledger_item_id) ? (string) $sale_row->local_ledger_item_id : null;
 
         $meta_id = self::upsert_receipt_meta($existing_receipt_id, $receipt_method, $sale_row->local_ledger_code, $receipt_label);
 
@@ -970,6 +972,9 @@ class TGS_POS_Ajax_Order
             'local_ledger_approver_id' => $current_user_id,
             'updated_at' => $now,
         ];
+        if ($sale_items_json !== null) {
+            $ledger_updates['local_ledger_item_id'] = $sale_items_json;
+        }
         if ($meta_id > 0) {
             $ledger_updates['local_ledger_meta_id'] = $meta_id;
         }
@@ -995,9 +1000,7 @@ class TGS_POS_Ajax_Order
             return intval($existing_receipt_id);
         }
 
-        $receipt_code = function_exists('tgs_shop_generate_ticket_code')
-            ? tgs_shop_generate_ticket_code('PT')
-            : 'PT-' . gmdate('YmdHis');
+        $receipt_code = self::generate_pos_ticket_code('PT');
 
         $inserted = $wpdb->insert($ledger_table, array_merge($ledger_updates, [
             'local_ledger_code' => $receipt_code,
@@ -1276,6 +1279,34 @@ class TGS_POS_Ajax_Order
         return $mapping[$pos_method] ?? 'cash';
     }
 
+    private static function generate_pos_ticket_code($prefix)
+    {
+        global $wpdb;
+
+        $prefix = strtoupper(trim((string) $prefix));
+        if ($prefix === '') {
+            $prefix = 'PT';
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $blog_id = get_current_blog_id();
+        $date = current_time('ymd');
+        $like_pattern = $prefix . $date . '_' . $blog_id . '_%';
+
+        $max_code = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_code
+             FROM $ledger_table
+             WHERE local_ledger_code LIKE %s
+             ORDER BY local_ledger_code DESC
+             LIMIT 1",
+            $like_pattern
+        ));
+
+        $seq = $max_code ? intval(substr((string) $max_code, -4)) + 1 : 1;
+
+        return $prefix . $date . '_' . $blog_id . '_' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+    }
+
     /**
      * Convert payment method id into the label shown on receipts.
      */
@@ -1347,6 +1378,35 @@ class TGS_POS_Ajax_Order
         }
 
         return $rows;
+    }
+
+    /**
+     * Normalize one stored/payment-plan receipt row into a stable shape for sync/comparison.
+     */
+    private static function normalize_payment_receipt_meta_row($receipt, $sale_code = '', $wc_order_id = 0)
+    {
+        $receipt = is_array($receipt) ? $receipt : [];
+
+        $method = sanitize_text_field(
+            $receipt['method']
+            ?? $receipt['payment_method']
+            ?? $receipt['receipt_method']
+            ?? 'cash'
+        );
+        $note = sanitize_textarea_field($receipt['note'] ?? '');
+        $amount = floatval($receipt['amount'] ?? 0);
+        $label = sanitize_text_field($receipt['label'] ?? self::get_payment_method_label($method, $note));
+
+        return [
+            'method' => $method,
+            'payment_method' => $method,
+            'receipt_method' => self::map_payment_method($method),
+            'label' => $label,
+            'amount' => $amount,
+            'note' => $note,
+            'sale_code' => sanitize_text_field($receipt['sale_code'] ?? $sale_code),
+            'wc_order_id' => intval($receipt['wc_order_id'] ?? $wc_order_id),
+        ];
     }
 
     /**
@@ -3930,6 +3990,12 @@ class TGS_POS_Ajax_Order
             $is_split_payment = true;
         }
 
+        $payment_display_text = self::build_list_order_payment_display_text(
+            $payment_method_label,
+            $payment_receipts,
+            $pending_payment_receipts
+        );
+
         $customer_name = sanitize_text_field($row['local_ledger_person_name'] ?? '');
         if ($customer_name === '') {
             $customer_name = 'Khách lẻ';
@@ -3979,7 +4045,9 @@ class TGS_POS_Ajax_Order
             'delivery_method' => $delivery_method,
             'payment_method' => $payment_method,
             'payment_method_label' => $payment_method_label,
+            'payment_display_text' => $payment_display_text,
             'payment_receipts' => $payment_receipts,
+            'pending_payment_receipts' => $pending_payment_receipts,
             'discount' => $discount,
             'points_used' => $points_used,
             'loyalty_points_earned' => $loyalty_points_earned,
@@ -4454,6 +4522,59 @@ class TGS_POS_Ajax_Order
         }
 
         return $method ?: 'cash';
+    }
+
+    private static function build_list_order_payment_display_text($payment_method_label, $payment_receipts = [], $pending_payment_receipts = [])
+    {
+        $payment_method_label = trim((string) $payment_method_label);
+        $payment_receipts = is_array($payment_receipts) ? $payment_receipts : [];
+        $pending_payment_receipts = is_array($pending_payment_receipts) ? $pending_payment_receipts : [];
+
+        $rows = array_merge($payment_receipts, $pending_payment_receipts);
+        $rows = array_values(array_filter($rows, static function ($row) {
+            return is_array($row) && floatval($row['amount'] ?? 0) > 0;
+        }));
+
+        if (count($rows) <= 1) {
+            if (!empty($rows[0]['label'])) {
+                return self::format_list_order_payment_label($rows[0]['label']);
+            }
+
+            return $payment_method_label !== '' ? $payment_method_label : 'Tiền mặt';
+        }
+
+        $parts = [];
+        foreach ($rows as $row) {
+            $label = sanitize_text_field((string) ($row['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $label = self::format_list_order_payment_label($label);
+
+            $amount = 0;
+            $parts[] = sprintf(
+                '%s %sđ',
+                $label,
+                number_format(round($amount), 0, ',', '.')
+            );
+            $parts[count($parts) - 1] = $label;
+        }
+
+        if (empty($parts)) {
+            return $payment_method_label !== '' ? $payment_method_label : 'Tiền mặt';
+        }
+
+        return implode(' + ', $parts);
+    }
+
+    private static function format_list_order_payment_label($label)
+    {
+        $label = sanitize_text_field((string) $label);
+        if (preg_match('/^Quét\s+Mã\s+(.+)$/iu', $label, $matches)) {
+            return 'QR ' . trim((string) ($matches[1] ?? ''));
+        }
+
+        return $label;
     }
 
     private static function get_dashboard_order_payment_breakdown($order)
@@ -5643,6 +5764,22 @@ class TGS_POS_Ajax_Order
 
                 $response = array_merge($response, $commit_result);
                 $response['next_sale_code'] = self::issue_reserved_sale_code();
+
+                $new_sale_ledger_id = intval($commit_result['order_id'] ?? 0);
+                $commit_snapshot = self::get_payment_snapshot_from_meta(
+                    self::get_order_meta($new_sale_ledger_id),
+                    $pending_args['payment_plan']['payment_method'] ?? 'cash'
+                );
+
+                if (!empty($commit_snapshot['pending_payment_receipts'])) {
+                    $sync_result = self::sync_pending_online_payment($new_sale_ledger_id, $wc_order_id);
+                    if (is_wp_error($sync_result)) {
+                        wp_send_json_error(['message' => $sync_result->get_error_message()]);
+                    }
+
+                    $response = array_merge($response, $sync_result);
+                }
+
                 $response['payment_synced'] = true;
             } elseif ($sale_ledger_id > 0) {
                 // Đơn cũ: ledger đã được tạo từ trước, chỉ cần đồng bộ phiếu thu
@@ -5654,9 +5791,20 @@ class TGS_POS_Ajax_Order
                 $response = array_merge($response, $sync_result);
                 $response['payment_synced'] = true;
             } elseif ($pending_status === 'committed') {
-                // Đã commit từ lần check trước; trả về sale_id đã lưu để FE dùng tiếp
+                // Đã commit từ lần check trước. Nếu vẫn còn pending QR thì tiếp tục sync receipt
+                // để tránh trường hợp click đầu commit sale thành công nhưng lỗi trước khi tạo phiếu thu QR.
                 $committed_sale_id = intval(get_post_meta($wc_order_id, '_tgs_pos_committed_sale_id', true));
                 $response['order_id'] = $committed_sale_id;
+
+                if ($committed_sale_id > 0) {
+                    $sync_result = self::sync_pending_online_payment($committed_sale_id, $wc_order_id);
+                    if (is_wp_error($sync_result)) {
+                        wp_send_json_error(['message' => $sync_result->get_error_message()]);
+                    }
+
+                    $response = array_merge($response, $sync_result);
+                }
+
                 $response['payment_synced'] = true;
             }
         }

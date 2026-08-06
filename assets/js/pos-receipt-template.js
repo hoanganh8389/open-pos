@@ -486,20 +486,28 @@ window.TGSReceiptTemplate = {
     // Chỉ đơn có thu tiền mặt mới in "Khách thanh toán / Tiền trả lại khách".
     // Đơn chuyển khoản, quét mã thì khách trả đúng số tiền — bill 141.000 mà
     // ghi "khách thanh toán 500.000, trả lại 359.000" là vô nghĩa.
-    const isCashPayment = paymentLines.some((line) => {
+    const isCashPayment = paymentLines.length === 1 && paymentLines.some((line) => {
       const method = String(line?.method || "").toLowerCase();
       const label = String(line?.label || "").toUpperCase();
       return method === "cash" || label.includes("TIỀN MẶT");
     });
 
+    const hasNonCashLine = paymentLines.some((line) => {
+      const method = String(line?.method || "").toLowerCase();
+      return method && method !== "cash";
+    });
     const customerPaidAmount =
-      Number(customer_cash_given || 0) > 0
-        ? Number(customer_cash_given || 0)
-        : fallbackPaid > 0
-          ? fallbackPaid
-          : finalTotal;
+      fallbackPaid > 0 && (paymentLines.length > 1 || hasNonCashLine)
+        ? fallbackPaid
+        : Number(customer_cash_given || 0) > 0
+          ? Number(customer_cash_given || 0)
+          : fallbackPaid > 0
+            ? fallbackPaid
+            : finalTotal;
     const changeToCustomer = Math.max(customerPaidAmount - finalTotal, 0);
-    const remainingUnpaid = Math.max(finalTotal - customerPaidAmount, 0);
+    const remainingUnpaid = isCashPayment
+      ? Math.max(finalTotal - customerPaidAmount, 0)
+      : 0;
 
     // Tiền hàng gốc trừ đi tiền phải thu = tổng giảm giá. Dựng ngược như vậy
     // thì ba dòng trên bill luôn cộng trừ khớp nhau, kể cả khi khoản giảm nằm

@@ -516,7 +516,7 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
         if (key === 'customer') return order.customer_name || 'Khách lẻ';
         if (key === 'phone') return order.customer_phone || order.user_login || '';
         if (key === 'note') return order.order_note || '';
-        if (key === 'payment') return order.payment_method_label || getPaymentMethodText(order.payment_method);
+        if (key === 'payment') return order.payment_display_text || order.payment_method_label || getPaymentMethodText(order.payment_method);
         if (key === 'total') return `${formatNumber(order.total || 0)}đ`;
         if (key === 'items') return String(order.item_count || 0);
         if (key === 'created') return formatDateTime(order.created_at);
@@ -697,7 +697,7 @@ $tgs_receipt_tpl_ver = file_exists($tgs_receipt_tpl_path) ? filemtime($tgs_recei
                     <td class="py-1 px-1">${escapeHtml(order.code || '')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
-                    <td class="py-1 px-1">${escapeHtml(order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
+                    <td class="py-1 px-1">${escapeHtml(order.payment_display_text || order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.total || 0)}đ</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.item_count || 0)}</td>
                     <td class="py-1 px-1">${escapeHtml(formatDateTime(order.created_at))}</td>

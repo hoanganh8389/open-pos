@@ -27,20 +27,24 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
                 <input id="pos-policy-search" type="text" class="pos-filter-input mt-0 h-10 bg-white pr-12"
                     placeholder="Tìm theo mã CTKM, tên chương trình, ghi chú, SKU, chi nhánh...">
                 <button id="pos-policy-search-clear" type="button"
-                    class="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded border border-slate-200 bg-white text-sm text-slate-400 transition hover:border-slate-300 hover:text-slate-700">×</button>
+                    class="absolute right-2 top-1.5 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded border border-slate-200 bg-white text-sm text-slate-400 transition hover:border-slate-300 hover:text-slate-700">×</button>
             </div>
         </div>
         <div class="flex flex-wrap items-center gap-2 text-xs text-slate-500">
-            <span id="pos-policy-store-name" class="rounded-full bg-slate-100 px-3 py-2 font-semibold text-slate-700">Đang tải cửa hàng...</span>
-            <span id="pos-policy-summary" class="rounded-full bg-cyan-50 px-3 py-2 font-medium text-cyan-700">0 CTKM</span>
+            <span id="pos-policy-store-name"
+                class="rounded-full bg-slate-100 px-3 py-2 font-semibold text-slate-700">Đang tải cửa hàng...</span>
+            <span id="pos-policy-summary" class="rounded-full bg-cyan-50 px-3 py-2 font-medium text-cyan-700">0
+                CTKM</span>
         </div>
     </div>
 
-    <div id="pos-policy-loading" class="hidden rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
+    <div id="pos-policy-loading"
+        class="hidden rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
         Đang tải danh sách chính sách...
     </div>
 
-    <div id="pos-policy-empty" class="hidden rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-sm text-slate-400">
+    <div id="pos-policy-empty"
+        class="hidden rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center text-sm text-slate-400">
         Không có chính sách phù hợp.
     </div>
 
@@ -75,7 +79,8 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
         <div class="border-b border-slate-200 px-5 py-3">
             <div class="flex items-start justify-between gap-4">
                 <div class="min-w-0">
-                    <div id="pos-policy-detail-code" class="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-600"></div>
+                    <div id="pos-policy-detail-code"
+                        class="text-[11px] font-semibold uppercase tracking-[0.14em] text-cyan-600"></div>
                     <h2 id="pos-policy-detail-title" class="mt-1 text-base font-bold leading-5 text-slate-900"></h2>
                     <div id="pos-policy-detail-meta" class="mt-2 flex flex-wrap gap-2"></div>
                 </div>
@@ -222,7 +227,7 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
     color: #475569;
 }
 
-.pos-policy-detail-section + .pos-policy-detail-section {
+.pos-policy-detail-section+.pos-policy-detail-section {
     margin-top: 12px;
 }
 
@@ -358,23 +363,30 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
         var tbody = document.getElementById('pos-policy-table-body');
         if (!tbody) return;
         if (!rows.length) {
-            tbody.innerHTML = '<tr><td colspan="11" class="py-10 text-center text-sm text-slate-400">Không có chính sách phù hợp.</td></tr>';
+            tbody.innerHTML =
+                '<tr><td colspan="11" class="py-10 text-center text-sm text-slate-400">Không có chính sách phù hợp.</td></tr>';
             return;
         }
 
         tbody.innerHTML = rows.map(function(policy, index) {
             var flags = getPolicyFlags(policy);
             return '' +
-                '<tr class="pos-policy-row' + (activePolicyId === Number(policy.id || 0) ? ' is-active' : '') + '" data-policy-id="' + esc(policy.id) + '">' +
-                '<td class="pos-policy-td text-center font-semibold text-slate-500">' + (index + 1) + '</td>' +
-                '<td class="pos-policy-td"><div class="pos-policy-code">' + esc(policy.code || '—') + '</div></td>' +
-                '<td class="pos-policy-td"><div class="pos-policy-name">' + esc(policy.title || ('Chính sách #' + policy.id)) + '</div></td>' +
-                '<td class="pos-policy-td"><div class="pos-policy-note">' + esc(policy.description || '—') + '</div></td>' +
+                '<tr class="pos-policy-row' + (activePolicyId === Number(policy.id || 0) ? ' is-active' :
+                    '') + '" data-policy-id="' + esc(policy.id) + '">' +
+                '<td class="pos-policy-td text-center font-semibold text-slate-500">' + (index + 1) +
+                '</td>' +
+                '<td class="pos-policy-td"><div class="pos-policy-code">' + esc(policy.code || '—') +
+                '</div></td>' +
+                '<td class="pos-policy-td"><div class="pos-policy-name">' + esc(policy.title || (
+                    'Chính sách #' + policy.id)) + '</div></td>' +
+                '<td class="pos-policy-td"><div class="pos-policy-note">' + esc(policy.description || '—') +
+                '</div></td>' +
                 '<td class="pos-policy-td text-center">' + tickCell(flags.allowStack) + '</td>' +
                 '<td class="pos-policy-td text-center">' + tickCell(flags.dateEnabled) + '</td>' +
                 '<td class="pos-policy-td text-center">' + tickCell(flags.timeEnabled) + '</td>' +
                 '<td class="pos-policy-td text-center">' + tickCell(flags.weekdayEnabled) + '</td>' +
-                '<td class="pos-policy-td text-right"><span class="pos-policy-money">' + esc(formatMoney(policy.min_order_total)) + '</span></td>' +
+                '<td class="pos-policy-td text-right"><span class="pos-policy-money">' + esc(formatMoney(
+                    policy.min_order_total)) + '</span></td>' +
                 '<td class="pos-policy-td text-center">' + tickCell(flags.limitedBranches) + '</td>' +
                 '<td class="pos-policy-td text-center">' + tickCell(flags.stopped) + '</td>' +
                 '</tr>';
@@ -398,13 +410,15 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
             tableWrap.classList.remove('hidden');
         }
 
-        document.getElementById('pos-policy-summary').textContent = filteredPolicies.length.toLocaleString('vi-VN') + ' CTKM hoạt động';
+        document.getElementById('pos-policy-summary').textContent = filteredPolicies.length.toLocaleString(
+            'vi-VN') + ' CTKM hoạt động';
     }
 
     function setPolicies(payload) {
         var data = payload || {};
         allPolicies = Array.isArray(data.policies) ? data.policies : [];
-        document.getElementById('pos-policy-store-name').textContent = repairText((data.summary && data.summary.store_name) ? data.summary.store_name : 'Chính sách bán hàng');
+        document.getElementById('pos-policy-store-name').textContent = repairText((data.summary && data.summary
+            .store_name) ? data.summary.store_name : 'Chính sách bán hàng');
         applySearch();
     }
 
@@ -430,7 +444,9 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
                     return '<tr>' + cells.map(function(cell) {
                         var text = String(cell == null ? '' : cell);
                         if (text.indexOf('##GROUP##') === 0) {
-                            return '<td colspan="' + columns.length + '" class="bg-sky-50 font-semibold text-sky-700">Nhóm ' + esc(text.replace('##GROUP##', '')) + '</td>';
+                            return '<td colspan="' + columns.length +
+                                '" class="bg-sky-50 font-semibold text-sky-700">Nhóm ' + esc(
+                                    text.replace('##GROUP##', '')) + '</td>';
                         }
                         return '<td>' + esc(text) + '</td>';
                     }).join('') + '</tr>';
@@ -450,7 +466,8 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
             chips.push('<span class="pos-policy-detail-chip">' + esc(policy.schedule_summary) + '</span>');
         }
         if (policy.min_order_total && Number(policy.min_order_total) > 0) {
-            chips.push('<span class="pos-policy-detail-chip">Hóa đơn từ ' + esc(formatMoney(policy.min_order_total)) + '</span>');
+            chips.push('<span class="pos-policy-detail-chip">Hóa đơn từ ' + esc(formatMoney(policy
+                .min_order_total)) + '</span>');
         }
         if (Array.isArray(policy.branch_names) && policy.branch_names.length) {
             chips.push('<span class="pos-policy-detail-chip">' + esc(policy.branch_names.join(', ')) + '</span>');
@@ -468,7 +485,8 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
         activePolicyId = id;
         renderRows(filteredPolicies);
         document.getElementById('pos-policy-detail-code').textContent = repairText(policy.code || '');
-        document.getElementById('pos-policy-detail-title').textContent = repairText(policy.title || ('Chính sách #' + id));
+        document.getElementById('pos-policy-detail-title').textContent = repairText(policy.title || (
+            'Chính sách #' + id));
         renderDetail(policy);
         document.getElementById('pos-policy-detail-overlay').classList.add('is-open');
         var panel = document.getElementById('pos-policy-detail-panel');
@@ -500,7 +518,8 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
         var body = new FormData();
         body.append('action', 'tgs_pos_get_selling_policies');
         body.append('nonce', nonce);
-        body.append('blog_id', window.posCommonConfig && window.posCommonConfig.blogId ? window.posCommonConfig.blogId : '');
+        body.append('blog_id', window.posCommonConfig && window.posCommonConfig.blogId ? window.posCommonConfig
+            .blogId : '');
 
         fetch(ajaxUrl, {
             method: 'POST',
@@ -510,12 +529,14 @@ tgs_pos_layout_header('POS Selling Policies', 'selling_policies');
             return res.json();
         }).then(function(payload) {
             if (!payload || !payload.success) {
-                throw new Error((payload && payload.data && payload.data.message) ? payload.data.message : 'Không tải được dữ liệu');
+                throw new Error((payload && payload.data && payload.data.message) ? payload.data.message :
+                    'Không tải được dữ liệu');
             }
             setPolicies(payload.data || {});
         }).catch(function(err) {
             document.getElementById('pos-policy-table-wrap').classList.add('hidden');
-            emptyEl.textContent = err && err.message ? repairText(err.message) : 'Có lỗi khi tải danh sách chính sách.';
+            emptyEl.textContent = err && err.message ? repairText(err.message) :
+                'Có lỗi khi tải danh sách chính sách.';
             emptyEl.classList.remove('hidden');
         }).finally(function() {
             loadingEl.classList.add('hidden');

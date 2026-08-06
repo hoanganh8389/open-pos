@@ -246,11 +246,36 @@ window.posSplitPaymentMethods = {
     }
 
     this.splitPayments.splice(index, 1);
+
+    this.rebalanceSplitPaymentsAfterRowChange();
+
     this.syncSplitPaymentStateToCurrentTab();
   },
 
   removeSplitRow(index) {
     this.removeCompactSplitRow(index);
+  },
+
+  rebalanceSplitPaymentsAfterRowChange() {
+    if (!Array.isArray(this.splitPayments) || this.splitPayments.length === 0) {
+      return;
+    }
+
+    const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    const currentTotal = this.splitPayments.reduce((sum, row) => {
+      return sum + Math.max(0, Math.round(Number(row?.amount || 0)));
+    }, 0);
+    const difference = total - currentTotal;
+
+    if (difference === 0) {
+      return;
+    }
+
+    const firstRow = this.splitPayments[0];
+    firstRow.amount = Math.max(
+      0,
+      Math.round(Number(firstRow?.amount || 0)) + difference,
+    );
   },
 
   handleCompactSplitMethodChange(index, method) {
@@ -280,12 +305,63 @@ window.posSplitPaymentMethods = {
     const row = this.splitPayments[index];
     if (!row) return;
 
-    row.amount = parseInt(String(value || "").replace(/\D/g, ""), 10) || 0;
+    const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    const oldAmount = Math.max(0, Math.round(Number(row.amount || 0)));
+    const requestedAmount = parseInt(String(value || "").replace(/\D/g, ""), 10) || 0;
+    const newAmount = Math.min(Math.max(0, requestedAmount), total);
+    const delta = newAmount - oldAmount;
+
+    row.amount = newAmount;
+    if (delta !== 0) {
+      this.redistributeSplitPaymentDelta(index, delta, total);
+    }
+
     this.syncSplitPaymentStateToCurrentTab();
   },
 
   updateSplitAmount(index, value) {
     this.updateCompactSplitAmount(index, value);
+  },
+
+  redistributeSplitPaymentDelta(changedIndex, delta, total) {
+    if (!Array.isArray(this.splitPayments) || this.splitPayments.length !== 2) {
+      return;
+    }
+
+    const otherIndexes = this.splitPayments
+      .map((_, index) => index)
+      .filter((index) => index !== changedIndex);
+
+    if (delta > 0) {
+      let remainingIncrease = delta;
+      for (const index of otherIndexes) {
+        if (remainingIncrease <= 0) break;
+
+        const row = this.splitPayments[index];
+        const currentAmount = Math.max(0, Math.round(Number(row?.amount || 0)));
+        const reduction = Math.min(currentAmount, remainingIncrease);
+        row.amount = currentAmount - reduction;
+        remainingIncrease -= reduction;
+      }
+      return;
+    }
+
+    const amountToAdd = Math.abs(delta);
+    const receiverIndex = otherIndexes[0];
+    if (receiverIndex === undefined) {
+      return;
+    }
+
+    const receiver = this.splitPayments[receiverIndex];
+    receiver.amount = Math.max(
+      0,
+      Math.round(Number(receiver?.amount || 0)) + amountToAdd,
+    );
+
+    const normalizedTotal = this.getSplitTotal();
+    if (normalizedTotal > total) {
+      receiver.amount = Math.max(0, Number(receiver.amount || 0) - (normalizedTotal - total));
+    }
   },
 
   autoFillFirstSplit() {

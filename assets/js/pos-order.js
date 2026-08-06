@@ -1862,6 +1862,7 @@ window.posOrderMethods = {
     const payment = this.lastOrderPayment;
     if (payment?.isSplitPayment && Array.isArray(payment.splitPayments) && payment.splitPayments.length > 0) {
       return payment.splitPayments.map(sp => ({
+        method: sp.method || "",
         label: sp.label || this.getPaymentMethodText(sp.method),
         amount: sp.amount || 0,
       }));
@@ -1870,6 +1871,7 @@ window.posOrderMethods = {
     const info = this.lastOrderInfo;
     if (info?.payment_receipts && Array.isArray(info.payment_receipts) && info.payment_receipts.length > 0) {
       return info.payment_receipts.map(pr => ({
+        method: pr.method || "",
         label: pr.label || this.getPaymentMethodText(pr.method),
         amount: pr.amount || 0,
       }));
@@ -1900,6 +1902,8 @@ window.posOrderMethods = {
         : [];
 
     if (Array.isArray(lines) && lines.length > 0) {
+      if (lines.length !== 1) return false;
+
       return lines.some((line) => {
         const method = String(line?.method || "").toLowerCase();
         const label = String(line?.label || "").toUpperCase();
@@ -1913,6 +1917,7 @@ window.posOrderMethods = {
   },
 
   getReceiptCustomerPaidAmount() {
+    const paymentLines = this.getReceiptPaymentLines();
     const explicitAmount = Number(
       this.lastOrderPayment?.customerCashGiven ||
       this.lastOrderInfo?.customer_cash_given ||
@@ -1922,7 +1927,6 @@ window.posOrderMethods = {
       return explicitAmount;
     }
 
-    const paymentLines = this.getReceiptPaymentLines();
     if (Array.isArray(paymentLines) && paymentLines.length > 0) {
       const paidAmount = paymentLines.reduce((sum, line) => {
         return sum + Number(line?.amount || 0);
@@ -1936,6 +1940,10 @@ window.posOrderMethods = {
   },
 
   getReceiptRemainingAmount() {
+    if (!this.isReceiptCashPayment()) {
+      return 0;
+    }
+
     return Math.max(
       Number(this.getReceiptTotalWithTax() || 0) - this.getReceiptCustomerPaidAmount(),
       0,

@@ -64,7 +64,7 @@ class TGS_POS_Order_Handler
             $customer_id = $customer_result['customer_id'];
 
             // STEP 2: Tạo phiếu bán hàng (SALE_ORDER)
-            $sale_ledger_id = self::create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now);
+            $sale_ledger_id = self::create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $payment_plan, $source_type, $employee_id, $now);
             if (!$sale_ledger_id) {
                 throw new Exception('Không thể tạo phiếu bán hàng');
             }
@@ -93,7 +93,7 @@ class TGS_POS_Order_Handler
             }
 
             // STEP 7: Đánh dấu đơn hàng đã đóng
-            self::close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given, $delivery_method);
+            self::close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given, $delivery_method, $payment_plan);
 
             // STEP 8: Auto-approve tất cả phiếu (POS)
             self::auto_approve_pos_order($sale_ledger_id, $export_ledger_id, $receipt_ids, $employee_id, $now);
@@ -247,7 +247,7 @@ class TGS_POS_Order_Handler
     /**
      * Tạo phiếu bán hàng (local_ledger - type SALE_ORDER)
      */
-    private static function create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $source_type, $employee_id, $now)
+    private static function create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $payment_plan, $source_type, $employee_id, $now)
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -285,12 +285,25 @@ class TGS_POS_Order_Handler
         ], JSON_UNESCAPED_UNICODE);
 
         // Tạo SALE meta (theo chuẩn API cũ)
+        $payment_plan = is_array($payment_plan) ? $payment_plan : [];
+        $initial_receipts = is_array($payment_plan['initial_receipts'] ?? null) ? $payment_plan['initial_receipts'] : [];
+        $pending_receipts = is_array($payment_plan['pending_payment_receipts'] ?? null) ? $payment_plan['pending_payment_receipts'] : [];
+        $has_pending_receipts = !empty($pending_receipts);
+        $payment_method = sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash'));
+        $payment_method_label = sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? 'Tiền mặt'));
+
         $sale_meta_data = [
             'is_closed' => true,
             'closed_reason' => 'Đơn POS đã hoàn thành',
             'closed_at' => $now,
             'created_via' => 'pos',
-            'delivery_method' => sanitize_text_field($delivery_method ?: 'Tại chỗ')
+            'delivery_method' => sanitize_text_field($delivery_method ?: 'Tại chỗ'),
+            'payment_method' => $payment_method,
+            'payment_method_label' => $payment_method_label,
+            'payment_receipts' => array_values($initial_receipts),
+            'pending_payment_receipts' => array_values($pending_receipts),
+            'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
+            'payment_sync_status' => $has_pending_receipts ? 'pending' : 'completed',
         ];
 
         $wpdb->insert($meta_table, [
@@ -344,7 +357,8 @@ class TGS_POS_Order_Handler
             // Tạo RECEIPT meta (theo chuẩn API cũ)
             $receipt_meta_data = [
                 'receipt_method' => $receipt_method,
-                'sale_code' => $sale_code
+                'sale_code' => $sale_code,
+                'payment_method_label' => 'Tiền mặt',
             ];
 
             $wpdb->insert($meta_table, [
@@ -376,7 +390,9 @@ class TGS_POS_Order_Handler
             foreach ($initial_receipts as $receipt_data) {
                 $receipt_amount = floatval($receipt_data['amount'] ?? 0);
                 $receipt_method = sanitize_text_field($receipt_data['method'] ?? 'cash');
+                $stored_receipt_method = self::map_payment_method($receipt_method);
                 $receipt_note = sanitize_text_field($receipt_data['note'] ?? '');
+                $receipt_label = sanitize_text_field($receipt_data['label'] ?? '');
 
                 if ($receipt_amount <= 0) {
                     continue;
@@ -384,9 +400,12 @@ class TGS_POS_Order_Handler
 
                 // Tạo RECEIPT meta (theo chuẩn API cũ)
                 $receipt_meta_data = [
-                    'receipt_method' => $receipt_method,
-                    'sale_code' => $sale_code
+                    'receipt_method' => $stored_receipt_method,
+                    'sale_code' => $sale_code,
                 ];
+                if ($receipt_label !== '') {
+                    $receipt_meta_data['payment_method_label'] = $receipt_label;
+                }
 
                 $wpdb->insert($meta_table, [
                     'local_ledger_meta_value' => json_encode($receipt_meta_data, JSON_UNESCAPED_UNICODE),
@@ -685,11 +704,15 @@ class TGS_POS_Order_Handler
     /**
      * Đánh dấu đơn hàng đã đóng
      */
-    private static function close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given = 0, $delivery_method = 'Tại chỗ')
+    private static function close_sale_order($sale_ledger_id, $employee_id, $now, $customer_cash_given = 0, $delivery_method = 'Tại chỗ', $payment_plan = [])
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+        $payment_plan = is_array($payment_plan) ? $payment_plan : [];
+        $initial_receipts = is_array($payment_plan['initial_receipts'] ?? null) ? $payment_plan['initial_receipts'] : [];
+        $pending_receipts = is_array($payment_plan['pending_payment_receipts'] ?? null) ? $payment_plan['pending_payment_receipts'] : [];
 
         $sale_meta_data = [
             'is_closed' => true,
@@ -698,6 +721,12 @@ class TGS_POS_Order_Handler
             'created_via' => 'pos',
             'customer_cash_given' => floatval($customer_cash_given),
             'delivery_method' => sanitize_text_field($delivery_method ?: 'Tại chỗ'),
+            'payment_method' => sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash')),
+            'payment_method_label' => sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? 'Tiền mặt')),
+            'payment_receipts' => array_values($initial_receipts),
+            'pending_payment_receipts' => array_values($pending_receipts),
+            'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
+            'payment_sync_status' => !empty($pending_receipts) ? 'pending' : 'completed',
         ];
 
         $existing_meta_id = intval($wpdb->get_var($wpdb->prepare(
@@ -829,5 +858,23 @@ class TGS_POS_Order_Handler
         }
 
         return $prefix . $date . '_' . $blog_id . '_' . str_pad($seq, 4, '0', STR_PAD_LEFT);
+    }
+
+    private static function map_payment_method($pos_method)
+    {
+        $pos_method = sanitize_text_field((string) $pos_method);
+
+        if (strpos($pos_method, 'ttck_up_') === 0) {
+            return 'bank_transfer';
+        }
+
+        $mapping = [
+            'cash' => 'cash',
+            'transfer' => 'bank_transfer',
+            'bank_transfer' => 'bank_transfer',
+            'card' => 'card',
+        ];
+
+        return $mapping[$pos_method] ?? 'cash';
     }
 }
