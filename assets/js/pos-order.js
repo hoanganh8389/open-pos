@@ -188,6 +188,10 @@ window.posOrderMethods = {
   },
 
   processSubmitOrder() {
+    if (this.isSavingOrder || this.isVerifyingBankTransfer) {
+      return;
+    }
+
     this.resetReceiptWorkflowState();
     const time = new Date();
     const currentInvoiceCode =
@@ -528,6 +532,10 @@ window.posOrderMethods = {
     formData.append("customer_name", orderCustomer?.name || "");
     formData.append("customer_email", orderCustomer?.email || "");
     formData.append("customer_address", orderCustomer?.address || "");
+    formData.append(
+      "checkout_token",
+      this.getCurrentInvoiceMeta?.()?.checkoutToken || "",
+    );
 
     formData.append("order_note", this.orderNote || "");
     formData.append(

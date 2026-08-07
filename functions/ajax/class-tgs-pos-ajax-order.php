@@ -152,6 +152,7 @@ class TGS_POS_Ajax_Order
         $points_used = intval($_POST['points_used'] ?? 0);
         $selected_rewards = json_decode(stripslashes($_POST['selected_rewards'] ?? '[]'), true);
         $split_payments = json_decode(stripslashes($_POST['split_payments'] ?? '[]'), true);
+        $checkout_token = self::normalize_checkout_token($_POST['checkout_token'] ?? '');
 
         if (empty($products_data)) {
             wp_send_json_error(['message' => 'Không có sản phẩm']);
@@ -160,6 +161,20 @@ class TGS_POS_Ajax_Order
         $payment_plan = self::build_payment_plan($payment_method, $total, $split_payments);
         if (is_wp_error($payment_plan)) {
             wp_send_json_error(['message' => $payment_plan->get_error_message()]);
+        }
+
+        if ($checkout_token !== '') {
+            $existing_order = self::find_sale_by_checkout_token($checkout_token);
+            if (!empty($existing_order)) {
+                $existing_order['idempotent_replay'] = true;
+                wp_send_json_success($existing_order);
+            }
+
+            $existing_pending = self::find_pending_wc_order_by_checkout_token($checkout_token);
+            if (!empty($existing_pending)) {
+                $existing_pending['idempotent_replay'] = true;
+                wp_send_json_success($existing_pending);
+            }
         }
 
         // Bỏ chặn cứng; do_action_ref_array() an toàn ngay cả khi chưa có hook
@@ -268,6 +283,7 @@ class TGS_POS_Ajax_Order
             'payment_plan' => $payment_plan,
             'customer_cash_given' => $customer_cash_given,
             'wc_order_id' => $wc_order_id,
+            'checkout_token' => $checkout_token,
         ];
 
         // Đối với cổng thanh toán online (QR ngân hàng/ví) qua WooCommerce:
@@ -280,6 +296,9 @@ class TGS_POS_Ajax_Order
         if ($should_defer_sale_commit) {
             update_post_meta($wc_order_id, '_tgs_pos_pending_payload', wp_slash(wp_json_encode($sale_args)));
             update_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', 'pending');
+            if ($checkout_token !== '') {
+                update_post_meta($wc_order_id, '_tgs_pos_checkout_token', $checkout_token);
+            }
             $next_sale_code = self::issue_reserved_sale_code();
 
             wp_send_json_success([
@@ -1659,6 +1678,141 @@ class TGS_POS_Ajax_Order
 
         $decoded = json_decode($raw, true);
         return is_array($decoded) ? $decoded : [];
+    }
+
+    private static function normalize_checkout_token($token)
+    {
+        $token = strtoupper(trim(sanitize_text_field((string) $token)));
+        $token = preg_replace('/[^A-Z0-9_:-]/', '', $token);
+        $token = is_string($token) ? substr($token, 0, 120) : '';
+
+        return strlen($token) >= 12 ? $token : '';
+    }
+
+    private static function find_sale_by_checkout_token($checkout_token)
+    {
+        global $wpdb;
+
+        $checkout_token = self::normalize_checkout_token($checkout_token);
+        if ($checkout_token === '') {
+            return [];
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $needle = '%"checkout_token":"' . $wpdb->esc_like($checkout_token) . '"%';
+
+        $sale_row = $wpdb->get_row($wpdb->prepare(
+            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_total_amount
+             FROM $ledger_table l
+             INNER JOIN $meta_table m ON m.local_ledger_meta_id = l.local_ledger_meta_id
+             WHERE l.local_ledger_type = 10
+               AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+               AND m.local_ledger_meta_value LIKE %s
+             ORDER BY l.local_ledger_id DESC
+             LIMIT 1",
+            $needle
+        ));
+
+        if (!$sale_row) {
+            return [];
+        }
+
+        $meta = self::get_order_meta(intval($sale_row->local_ledger_id));
+        $snapshot = self::get_payment_snapshot_from_meta($meta, $meta['payment_method'] ?? 'cash');
+
+        return [
+            'order_id' => intval($sale_row->local_ledger_id),
+            'sale_code' => sanitize_text_field($sale_row->local_ledger_code),
+            'total' => floatval($sale_row->local_ledger_total_amount),
+            'payment_method' => $snapshot['payment_method'] ?? 'cash',
+            'payment_method_label' => $snapshot['payment_method_label'] ?? self::get_payment_method_label('cash'),
+            'payment_receipts' => $snapshot['payment_receipts'] ?? [],
+            'pending_payment_receipts' => $snapshot['pending_payment_receipts'] ?? [],
+            'is_split_payment' => !empty($snapshot['is_split_payment']) ? 1 : 0,
+            'payment_sync_status' => $snapshot['payment_sync_status'] ?? 'completed',
+            'delivery_method' => sanitize_text_field((string) ($meta['delivery_method'] ?? 'Tại chỗ')),
+            'checkout_token' => $checkout_token,
+            'message' => 'Don da duoc ghi nhan truoc do',
+        ];
+    }
+
+    private static function find_pending_wc_order_by_checkout_token($checkout_token)
+    {
+        global $wpdb;
+
+        $checkout_token = self::normalize_checkout_token($checkout_token);
+        if ($checkout_token === '') {
+            return [];
+        }
+
+        $wc_order_id = intval($wpdb->get_var($wpdb->prepare(
+            "SELECT post_id FROM {$wpdb->postmeta}
+             WHERE meta_key = %s AND meta_value = %s
+             ORDER BY meta_id DESC LIMIT 1",
+            '_tgs_pos_checkout_token',
+            $checkout_token
+        )));
+
+        if ($wc_order_id <= 0) {
+            return [];
+        }
+
+        $pending_status = get_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', true);
+        $pending_payload_raw = get_post_meta($wc_order_id, '_tgs_pos_pending_payload', true);
+        $pending_args = json_decode((string) $pending_payload_raw, true);
+        if ($pending_status !== 'pending' || !is_array($pending_args)) {
+            return [];
+        }
+
+        $payment_plan = is_array($pending_args['payment_plan'] ?? null) ? $pending_args['payment_plan'] : [];
+        $gateway_id = sanitize_text_field((string) ($payment_plan['online_gateway_id'] ?? ''));
+        $qr_data = $gateway_id !== '' ? self::get_qr_code_for_order($wc_order_id, $gateway_id) : [];
+
+        return [
+            'order_id' => 0,
+            'sale_code' => sanitize_text_field((string) ($pending_args['sale_code'] ?? '')),
+            'wc_order_id' => $wc_order_id,
+            'qr_url' => isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '',
+            'qr_type' => isset($qr_data['qr_type']) ? $qr_data['qr_type'] : '',
+            'gateway_info' => isset($qr_data['gateway_info']) ? $qr_data['gateway_info'] : [],
+            'requires_qr_payment' => true,
+            'payment_method' => sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash')),
+            'payment_method_label' => sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? self::get_payment_method_label('cash'))),
+            'payment_receipts' => [],
+            'pending_payment_receipts' => self::format_payment_receipts_for_response($payment_plan['pending_payment_receipts'] ?? []),
+            'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
+            'payment_sync_status' => 'pending',
+            'delivery_method' => sanitize_text_field((string) ($pending_args['delivery_method'] ?? 'Tại chỗ')),
+            'checkout_token' => $checkout_token,
+            'message' => 'Don QR dang cho xac nhan thanh toan',
+        ];
+    }
+
+    private static function acquire_runtime_lock($key, $ttl = 120)
+    {
+        $key = sanitize_key((string) $key);
+        if ($key === '') {
+            return false;
+        }
+
+        $option_name = '_tgs_pos_runtime_lock_' . $key;
+        $expires_at = intval(get_option($option_name, 0));
+        if ($expires_at > 0 && $expires_at < time()) {
+            delete_option($option_name);
+        }
+
+        return add_option($option_name, time() + max(10, intval($ttl)), '', 'no');
+    }
+
+    private static function release_runtime_lock($key)
+    {
+        $key = sanitize_key((string) $key);
+        if ($key === '') {
+            return;
+        }
+
+        delete_option('_tgs_pos_runtime_lock_' . $key);
     }
 
     /**
@@ -5739,8 +5893,23 @@ class TGS_POS_Ajax_Order
             $pending_payload_raw = get_post_meta($wc_order_id, '_tgs_pos_pending_payload', true);
 
             if ($sale_ledger_id <= 0 && $pending_status === 'pending' && !empty($pending_payload_raw)) {
+                $commit_lock_key = 'qr_commit_' . $wc_order_id;
+                if (!self::acquire_runtime_lock($commit_lock_key, 120)) {
+                    wp_send_json_error(['message' => 'Don QR dang duoc dong bo, vui long doi vai giay roi thu lai.']);
+                }
+
+                $pending_status = get_post_meta($wc_order_id, '_tgs_pos_pending_payload_status', true);
+                if ($pending_status !== 'pending') {
+                    self::release_runtime_lock($commit_lock_key);
+                    $committed_sale_id = intval(get_post_meta($wc_order_id, '_tgs_pos_committed_sale_id', true));
+                    $response['order_id'] = $committed_sale_id;
+                    $response['payment_synced'] = $committed_sale_id > 0;
+                    wp_send_json_success($response);
+                }
+
                 $pending_args = json_decode($pending_payload_raw, true);
                 if (!is_array($pending_args)) {
+                    self::release_runtime_lock($commit_lock_key);
                     wp_send_json_error(['message' => 'Không thể đọc payload đơn POS đã lưu']);
                 }
 
@@ -5756,6 +5925,7 @@ class TGS_POS_Ajax_Order
 
                 $commit_result = self::commit_pos_sale($pending_args);
                 if (is_wp_error($commit_result)) {
+                    self::release_runtime_lock($commit_lock_key);
                     wp_send_json_error(['message' => $commit_result->get_error_message()]);
                 }
 
@@ -5774,6 +5944,7 @@ class TGS_POS_Ajax_Order
                 if (!empty($commit_snapshot['pending_payment_receipts'])) {
                     $sync_result = self::sync_pending_online_payment($new_sale_ledger_id, $wc_order_id);
                     if (is_wp_error($sync_result)) {
+                        self::release_runtime_lock($commit_lock_key);
                         wp_send_json_error(['message' => $sync_result->get_error_message()]);
                     }
 
@@ -5781,6 +5952,7 @@ class TGS_POS_Ajax_Order
                 }
 
                 $response['payment_synced'] = true;
+                self::release_runtime_lock($commit_lock_key);
             } elseif ($sale_ledger_id > 0) {
                 // Đơn cũ: ledger đã được tạo từ trước, chỉ cần đồng bộ phiếu thu
                 $sync_result = self::sync_pending_online_payment($sale_ledger_id, $wc_order_id);

@@ -82,6 +82,30 @@
 .hover\:bg-orange-600:hover { background-color: #ea580c; }
 
 /* ------------------------------------------------------------------
+   EMERALD — xác nhận, nhận tiền, trạng thái tốt
+   ------------------------------------------------------------------ */
+.bg-emerald-50  { background-color: #ecfdf5; }
+.bg-emerald-100 { background-color: #d1fae5; }
+.bg-emerald-200 { background-color: #a7f3d0; }
+.bg-emerald-300 { background-color: #6ee7b7; }
+.bg-emerald-400 { background-color: #34d399; }
+.bg-emerald-500 { background-color: #10b981; }
+.bg-emerald-600 { background-color: #059669; }
+.bg-emerald-700 { background-color: #047857; }
+.text-emerald-500 { color: #10b981; }
+.text-emerald-600 { color: #059669; }
+.text-emerald-700 { color: #047857; }
+.text-emerald-800 { color: #065f46; }
+.border-emerald-200 { border-color: #a7f3d0; }
+.border-emerald-300 { border-color: #6ee7b7; }
+.border-emerald-400 { border-color: #34d399; }
+.hover\:bg-emerald-100:hover { background-color: #d1fae5; }
+.hover\:bg-emerald-200:hover { background-color: #a7f3d0; }
+.hover\:bg-emerald-600:hover { background-color: #059669; }
+.hover\:bg-emerald-700:hover { background-color: #047857; }
+.focus\:ring-emerald-400:focus { --tw-ring-color: #34d399; box-shadow: var(--tw-ring-offset-shadow,0 0 #0000),var(--tw-ring-shadow,0 0 #0000),0 0 0 3px var(--tw-ring-color); }
+
+/* ------------------------------------------------------------------
    TEAL — trạng thái hoàn thành, đã giao, xác nhận
    ------------------------------------------------------------------ */
 .bg-teal-50  { background-color: #f0fdfa; }

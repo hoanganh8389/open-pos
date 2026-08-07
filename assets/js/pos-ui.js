@@ -858,7 +858,13 @@ window.posUiMethods = {
   },
 
   isCompactCheckoutBusy() {
-    return !!(this.isPromotionCheckQueued || this.isCheckingPromotions);
+    return !!(
+      this.isPromotionCheckQueued ||
+      this.isCheckingPromotions ||
+      this.isSavingOrder ||
+      this.isVerifyingBankTransfer ||
+      this.isReceiptLoading
+    );
   },
 
   getCompactCustomerField(field) {

@@ -163,7 +163,9 @@ if (!function_exists('tgs_pos_layout_header')) {
 
         <body class="bg-blue-gray-50">
             <div class="flex h-screen">
-                <?php tgs_pos_render_sidebar($active_menu); ?>
+                <?php if (function_exists('tgs_pos_render_sidebar')) {
+                    tgs_pos_render_sidebar($active_menu);
+                } ?>
                 <div class="flex-1 overflow-y-auto p-0">
                 <?php
             }

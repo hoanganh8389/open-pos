@@ -1075,6 +1075,16 @@ function initPosApp() {
       return "cash";
     },
 
+    generateCheckoutToken() {
+      const randomPart =
+        window.crypto && typeof window.crypto.getRandomValues === "function"
+          ? Array.from(window.crypto.getRandomValues(new Uint32Array(2)))
+              .map((value) => value.toString(36))
+              .join("")
+          : Math.random().toString(36).slice(2);
+      return `pos_${Date.now().toString(36)}_${randomPart}`.toUpperCase();
+    },
+
     createInvoiceMeta(tabId = 0, createdAt = null, invoiceCode = "") {
       const baseDate = createdAt ? new Date(createdAt) : new Date();
       const validDate = Number.isNaN(baseDate.getTime()) ? new Date() : baseDate;
@@ -1089,6 +1099,7 @@ function initPosApp() {
         splitPayments: [],
         deliveryMethod: "Tại chỗ",
         invoiceCodeSource: normalizedInvoiceCode ? "backend" : "loading",
+        checkoutToken: this.generateCheckoutToken(),
       };
     },
 
@@ -1304,6 +1315,9 @@ function initPosApp() {
         }
         if (!String(currentMeta.invoiceCodeSource || "").trim()) {
           currentMeta.invoiceCodeSource = fallbackMeta.invoiceCodeSource;
+        }
+        if (!String(currentMeta.checkoutToken || "").trim()) {
+          currentMeta.checkoutToken = fallbackMeta.checkoutToken;
         }
       }
 

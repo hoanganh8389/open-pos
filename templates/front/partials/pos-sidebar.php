@@ -24,6 +24,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'expiring', 'label' => 'Tồn kho', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
                     ['key' => 'internal_transfers', 'label' => 'Phiếu nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
                     ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
+                    ['key' => 'money_transfer', 'label' => 'Chuyển quỹ', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],
                     ['key' => 'adjustment_export', 'label' => 'Xuất điều chỉnh', 'url' => home_url('pos-adjustment-export'), 'icon' => 'arrow-up-box'],
                 ],
             ],
@@ -73,6 +74,8 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m4.75 11.5 13.5-5.5-3.75 12-3.25-4-4 .75 2-3.25-4.5-1Z" />';
             case 'settings':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5Zm7 3.75-.96.56a1.2 1.2 0 0 0-.56 1.36l.2 1.08-1.9 1.1-.78-.8a1.2 1.2 0 0 0-1.34-.26l-1.04.42a1.2 1.2 0 0 0-.76 1.13V18h-2v-1.41a1.2 1.2 0 0 0-.76-1.13l-1.04-.42a1.2 1.2 0 0 0-1.34.26l-.78.8-1.9-1.1.2-1.08a1.2 1.2 0 0 0-.56-1.36L5 12l.96-.56a1.2 1.2 0 0 0 .56-1.36l-.2-1.08 1.9-1.1.78.8a1.2 1.2 0 0 0 1.34.26l1.04-.42a1.2 1.2 0 0 0 .76-1.13V6h2v1.41a1.2 1.2 0 0 0 .76 1.13l1.04.42a1.2 1.2 0 0 0 1.34-.26l.78-.8 1.9 1.1-.2 1.08a1.2 1.2 0 0 0 .56 1.36L19 12Z" />';
+            case 'bank':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.75 9.25 12 5l7.25 4.25M6.5 10.5V17m3.75-6.5V17m3.5-6.5V17m3.75-6.5V17M4.75 19h14.5" />';
             case 'book-open':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6.75v12m0-12c-1.5-1.5-3.5-2-5.5-2s-4 .5-5.5 2v12c1.5-1.5 3.5-2 5.5-2s4 .5 5.5 2m0-12c1.5-1.5 3.5-2 5.5-2s4 .5 5.5 2v12c-1.5-1.5-3.5-2-5.5-2s-4 .5-5.5 2" />';
             default:

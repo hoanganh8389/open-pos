@@ -130,6 +130,12 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-adjustment-export.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-adjustment-export.php';
             }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money-transfer-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money-transfer-service.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-money-transfer.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-money-transfer.php';
+            }
 
             // TGS POS Return Order (hoàn hàng)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php')) {
@@ -381,6 +387,7 @@ if (!class_exists('Tmdpos_Init')) {
             $pos_pages = array('pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
                               'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
+                              'pos-money-transfer', 'pos-money-transfer-create',
                               'pos-return-history', 'pos-stock-max-existing', 'pos-stock-max-new',
                               'pos-expiring', 'pos-training');
 
@@ -611,9 +618,61 @@ if (!class_exists('Tmdpos_Init')) {
             return $page;
         }
 
+        /**
+         * Look up a POS page by slug/path.
+         *
+         * Một số site đã có page được tạo sẵn với slug đúng nhưng title bị đổi
+         * hoặc không khớp hoàn toàn. Khi đó lookup theo title sẽ trượt và WP sẽ
+         * render template mặc định thay vì template POS mong muốn.
+         */
+        private static function tmdpos_find_page_by_slug($slug)
+        {
+            static $cache = array();
+            $key = (string) $slug;
+            if (!empty($cache[$key])) {
+                return $cache[$key];
+            }
+
+            $page = get_page_by_path($key, OBJECT, 'page');
+            if ($page instanceof WP_Post) {
+                $cache[$key] = $page;
+            }
+
+            return $page;
+        }
+
         /*tmd pos screen*/
         public function tmdpos_add_pos_screen()
         {
+            $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Money Transfer');
+            }
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Money Transfer',
+                    'post_name' => 'pos-money-transfer',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            $page = self::tmdpos_find_page_by_slug('pos-money-transfer-create');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Money Transfer Create');
+            }
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Money Transfer Create',
+                    'post_name' => 'pos-money-transfer-create',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
             // Hook này chạy trên admin_init, tức là MỌI request admin. Trước đây
             // nó chạy 15 WP_Query (+ có thể 15 wp_insert_post) mỗi lần. Kiểm tra
             // lại định kỳ là đủ. Transient theo từng site (multisite).
@@ -790,6 +849,36 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
+            $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Money Transfer');
+            }
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Money Transfer',
+                    'post_name' => 'pos-money-transfer',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            $page = self::tmdpos_find_page_by_slug('pos-money-transfer-create');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Money Transfer Create');
+            }
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Money Transfer Create',
+                    'post_name' => 'pos-money-transfer-create',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
             // Page "Pos Return History" (lịch sử hoàn hàng)
             $page = self::tmdpos_find_page('Pos Return History');
             if (!$page) {
@@ -847,7 +936,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Money Transfer', 'Pos Money Transfer Create', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -856,6 +945,18 @@ if (!class_exists('Tmdpos_Init')) {
                 if ($page && $page->ID == $current_page_id) {
                     $is_pos_page = true;
                     break;
+                }
+            }
+
+            if (!$is_pos_page) {
+                $money_transfer_page = self::tmdpos_find_page_by_slug('pos-money-transfer');
+                if ($money_transfer_page && (int) $money_transfer_page->ID === (int) $current_page_id) {
+                    $is_pos_page = true;
+                }
+
+                $money_transfer_create_page = self::tmdpos_find_page_by_slug('pos-money-transfer-create');
+                if ($money_transfer_create_page && (int) $money_transfer_create_page->ID === (int) $current_page_id) {
+                    $is_pos_page = true;
                 }
             }
 
@@ -940,6 +1041,22 @@ if (!class_exists('Tmdpos_Init')) {
             $page = self::tmdpos_find_page('Pos Internal Transfers');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
+            }
+
+            $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Money Transfer');
+            }
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-money-transfer-list.php';
+            }
+
+            $page = self::tmdpos_find_page_by_slug('pos-money-transfer-create');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Money Transfer Create');
+            }
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-money-transfer.php';
             }
 
             // Pos Return History (lịch sử hoàn hàng)
