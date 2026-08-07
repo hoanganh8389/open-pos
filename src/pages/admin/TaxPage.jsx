@@ -1,18 +1,35 @@
 import React, { useState } from 'react';
+import { useToast } from '../../components/Toast';
 
 export default function TaxPage() {
+  const toast = useToast();
   const today = new Date().toISOString().split('T')[0];
   const [dateFrom, setDateFrom] = useState(today);
   const [dateTo, setDateTo] = useState(today);
   const [ageFilter, setAgeFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
-
-  const mockInvoices = [
+  const [invoices, setInvoices] = useState([
     { id: 1, orderCode: 'HD1_A8F2K', total: '1,250,000đ', date: '31/07/2026 14:30', taxStatus: 'success', taxStatusLabel: 'Thành công', customerName: 'Nguyễn Thị Lan' },
     { id: 2, orderCode: 'HD1_B9X3M', total: '540,000đ', date: '31/07/2026 15:45', taxStatus: 'unsent', taxStatusLabel: 'Chưa gửi', customerName: 'Trần Văn Minh' },
     { id: 3, orderCode: 'HD1_C1L0P', total: '3,100,000đ', date: '30/07/2026 09:15', taxStatus: 'success', taxStatusLabel: 'Thành công', customerName: 'Lê Hoàng Mai' },
     { id: 4, orderCode: 'HD1_D4V9N', total: '890,000đ', date: '30/07/2026 11:20', taxStatus: 'failed', taxStatusLabel: 'Lỗi', customerName: 'Phạm Đức Long' },
-  ];
+  ]);
+
+  const handleRefresh = () => {
+    toast('Đã làm mới dữ liệu hóa đơn thuế!', 'success');
+  };
+
+  const handleSendTax = (id) => {
+    setInvoices(prev => prev.map(inv => inv.id === id ? { ...inv, taxStatus: 'success', taxStatusLabel: 'Thành công' } : inv));
+    toast('Gửi hóa đơn thuế thành công!', 'success');
+  };
+
+  const handleResendTax = (id) => {
+    setInvoices(prev => prev.map(inv => inv.id === id ? { ...inv, taxStatus: 'success', taxStatusLabel: 'Thành công' } : inv));
+    toast('Gửi lại hóa đơn thuế thành công!', 'success');
+  };
+
+
 
   const statusColors = {
     success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
@@ -20,7 +37,7 @@ export default function TaxPage() {
     unsent: 'bg-amber-50 text-amber-700 border-amber-200',
   };
 
-  const filtered = mockInvoices.filter(inv => statusFilter === 'all' || inv.taxStatus === statusFilter);
+  const filtered = invoices.filter(inv => statusFilter === 'all' || inv.taxStatus === statusFilter);
 
   return (
     <div className="min-h-full bg-[#f8fafc] p-6 font-sans">
@@ -29,7 +46,7 @@ export default function TaxPage() {
           <h1 className="text-xl font-bold text-[#1e40af] m-0">Danh sách gửi hóa đơn thuế</h1>
           <p className="text-sm text-slate-500 mt-1 mb-0">Theo dõi đơn thành công / lỗi / chưa gửi lên cục thuế điện tử Viettel.</p>
         </div>
-        <button className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-50 transition-colors shadow-sm">
+        <button onClick={handleRefresh} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-semibold rounded-md hover:bg-slate-50 transition-colors shadow-sm">
           Làm mới
         </button>
       </div>
@@ -93,12 +110,12 @@ export default function TaxPage() {
               </div>
               {inv.taxStatus === 'failed' && (
                 <div className="mt-2 pt-2 border-t border-slate-100 flex justify-end">
-                  <button className="text-xs text-blue-600 hover:underline font-medium">Gửi lại lên cục thuế</button>
+                  <button onClick={() => handleResendTax(inv.id)} className="text-xs text-blue-600 hover:underline font-medium">Gửi lại lên cục thuế</button>
                 </div>
               )}
               {inv.taxStatus === 'unsent' && (
                 <div className="mt-2 pt-2 border-t border-slate-100 flex justify-end">
-                  <button className="text-xs text-blue-600 hover:underline font-medium">Gửi lên cục thuế</button>
+                  <button onClick={() => handleSendTax(inv.id)} className="text-xs text-blue-600 hover:underline font-medium">Gửi lên cục thuế</button>
                 </div>
               )}
             </div>

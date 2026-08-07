@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useToast } from '../../components/Toast';
 
 export default function SettingsPage() {
+  const toast = useToast();
   const [accentColor, setAccentColor] = useState('#2B5BA8');
   const [layoutMode, setLayoutMode] = useState('compact');
   const [cameraEnabled, setCameraEnabled] = useState(false);
@@ -126,7 +128,7 @@ export default function SettingsPage() {
       </div>
 
       <div className="flex justify-end">
-        <button className="px-6 py-2.5 bg-[#2563eb] text-white text-sm font-bold rounded-lg hover:bg-[#1d4ed8] transition-colors shadow-sm">
+        <button onClick={() => toast('Đã lưu cấu hình thành công!', 'success')} className="px-6 py-2.5 bg-[#2563eb] text-white text-sm font-bold rounded-lg hover:bg-[#1d4ed8] transition-colors shadow-sm">
           Lưu cấu hình
         </button>
       </div>

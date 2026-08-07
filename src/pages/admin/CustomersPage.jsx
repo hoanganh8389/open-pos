@@ -1,10 +1,13 @@
 import React, { useState } from 'react';
 import { mockCustomers } from '../../data/mockCustomers';
 import { useUIStore } from '../../store/useUIStore';
+import { useToast } from '../../components/Toast';
+import { exportTableToExcel } from '../../utils/export';
 
 export default function CustomersPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const { openCreateCustomerModal } = useUIStore();
+  const { toast } = useToast();
   
   const filteredCustomers = mockCustomers.filter(c => 
     c.name.toLowerCase().includes(searchTerm.toLowerCase()) || 
@@ -12,21 +15,11 @@ export default function CustomersPage() {
   ).sort((a, b) => b.orderCount - a.orderCount);
 
   const handleExportExcel = () => {
-    const headers = ['Tên khách hàng', 'Số điện thoại', 'Địa chỉ', 'Số đơn hàng'];
-    const csvContent = [
-      headers.join(','),
-      ...filteredCustomers.map(c => 
-        `"${c.name}","${c.phone || ''}","${c.address || ''}","${c.orderCount || 0}"`
-      )
-    ].join('\n');
-
-    const blob = new Blob(["\uFEFF" + csvContent], { type: 'text/csv;charset=utf-8;' });
-    const link = document.createElement('a');
-    link.href = URL.createObjectURL(blob);
-    link.download = 'danh_sach_khach_hang.csv';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    if(exportTableToExcel('customers-table', 'KhachHang')) {
+      toast('Xuất file Excel thành công!', 'success');
+    } else {
+      toast('Không có dữ liệu để xuất!', 'error');
+    }
   };
 
   return (
@@ -81,7 +74,7 @@ export default function CustomersPage() {
 
         {/* Table */}
         <div className="overflow-x-auto">
-          <table className="w-full text-left border-collapse min-w-[800px]">
+          <table id="customers-table" className="w-full text-left border-collapse min-w-[800px]">
             <thead>
               <tr className="bg-white border-b border-slate-200">
                 <th className="py-3 px-4 text-[13px] font-bold text-slate-700 w-12"><input type="checkbox" className="rounded" /></th>

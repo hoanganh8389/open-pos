@@ -1,46 +1,45 @@
-import React from 'react';
-import { BarChart2 } from 'lucide-react';
+import React, { useState, useRef } from 'react';
+import { Download, Printer, Share2, MoreHorizontal, ArrowRight, TrendingUp, TrendingDown, Clock, Search, ExternalLink } from 'lucide-react';
+import { useToast } from '../../components/Toast';
+import { exportTableToExcel } from '../../utils/export';
 
 export default function DashboardPage() {
+  const toast = useToast();
   const todayStr = new Date().toISOString().split('T')[0];
   const todayFormatted = new Date().toLocaleDateString('vi-VN', {day:'2-digit', month:'2-digit', year:'numeric'});
+  const [activeProductTab, setActiveProductTab] = useState('all'); // 'all' | 'sold' | 'gift'
+  const dateFromRef = useRef(null);
+  const dateToRef = useRef(null);
 
   const handleExportExcel = () => {
-    const content = `
-      <html xmlns:x="urn:schemas-microsoft-com:office:excel">
-        <head>
-          <meta charset="utf-8">
-        </head>
-        <body>
-          <table>
-            <tr><th colSpan="7" style={{fontSize: '16px', textAlign: 'left'}}>Thống kê bán hàng - {todayFormatted}</th></tr>
-            <tr></tr>
-            <tr>
-              <th>#</th>
-              <th>Sản phẩm</th>
-              <th>SKU</th>
-              <th>Tồn đầu</th>
-              <th>Số lượng</th>
-              <th>Doanh thu</th>
-              <th>Tồn cuối</th>
-            </tr>
-            <tr>
-              <td colspan="7">Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.</td>
-            </tr>
-          </table>
-        </body>
-      </html>
-    `;
-    const blob = new Blob([content], { type: 'application/vnd.ms-excel' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'thong-ke-ban-hang-31-07-2026.xls';
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    if(exportTableToExcel('dashboard-products-table', 'ThongKeSanPham')) {
+      toast('Xuất file Excel thành công!', 'success');
+    } else {
+      toast('Không có dữ liệu để xuất!', 'error');
+    }
   };
+
+  const handleFilterByDate = () => {
+    const from = dateFromRef.current?.value || todayStr;
+    const to = dateToRef.current?.value || todayStr;
+    if (from > to) {
+      toast('Ngày bắt đầu không được lớn hơn ngày kết thúc!', 'error');
+      return;
+    }
+    toast('Đã áp dụng bộ lọc theo ngày!', 'success');
+  };
+
+  const handleToday = () => {
+    if (dateFromRef.current) dateFromRef.current.value = todayStr;
+    if (dateToRef.current) dateToRef.current.value = todayStr;
+    toast('Đã đặt lại về ngày hôm nay!', 'info');
+  };
+
+  const handlePeakHours = () => {
+    toast('Tính năng "Giờ đông khách" đang được phát triển!', 'info');
+  };
+
+  const productTabLabels = { all: 'Tất cả', sold: 'Hàng bán', gift: 'Hàng tặng' };
 
   return (
     <div className="min-h-full bg-[#f0f0f1] p-5 font-sans">
@@ -65,19 +64,19 @@ export default function DashboardPage() {
               <div className="flex-1">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Từ ngày</label>
                 <div className="relative">
-                  <input type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                  <input ref={dateFromRef} type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
                 </div>
               </div>
               <div className="flex-1">
                 <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Đến ngày</label>
                 <div className="relative">
-                  <input type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
+                  <input ref={dateToRef} type="date" defaultValue={todayStr} max={todayStr} className="w-full h-10 px-3 border border-slate-200 rounded focus:border-[#2563eb] focus:outline-none text-sm text-slate-700" />
                 </div>
               </div>
-              <button className="flex-[1.5] h-10 bg-[#2563eb] text-white text-[13px] font-medium rounded hover:bg-[#1d4ed8] transition-colors">
+              <button onClick={handleFilterByDate} className="flex-[1.5] h-10 bg-[#2563eb] text-white text-[13px] font-medium rounded hover:bg-[#1d4ed8] transition-colors">
                 Lọc theo ngày
               </button>
-              <button className="flex-1 h-10 bg-white border border-slate-200 text-slate-600 text-sm font-medium rounded hover:bg-slate-50 transition-colors">Hôm nay</button>
+              <button onClick={handleToday} className="flex-1 h-10 bg-white border border-slate-200 text-slate-600 text-sm font-medium rounded hover:bg-slate-50 transition-colors">Hôm nay</button>
             </div>
             <div className="flex justify-between items-center text-[12px] text-slate-500 mb-6">
               <span className="italic">Đang hiển thị dữ liệu ngày {todayFormatted}.</span>
@@ -109,13 +108,23 @@ export default function DashboardPage() {
             <p className="text-[13px] text-slate-500 mt-1 mb-5">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
             
             <div className="flex gap-1 mb-5 bg-slate-50 rounded-lg p-1 w-fit border border-slate-100">
-              <button className="px-5 py-1.5 bg-white border border-slate-200 text-[#2563eb] text-[13px] font-medium rounded-md shadow-sm">Tất cả</button>
-              <button className="px-5 py-1.5 text-slate-600 text-[13px] font-medium hover:bg-slate-100 rounded-md transition-colors">Hàng bán</button>
-              <button className="px-5 py-1.5 text-slate-600 text-[13px] font-medium hover:bg-slate-100 rounded-md transition-colors">Hàng tặng</button>
+              {['all', 'sold', 'gift'].map(tab => (
+                <button
+                  key={tab}
+                  onClick={() => { setActiveProductTab(tab); toast(`Đang xem: ${productTabLabels[tab]}`, 'info'); }}
+                  className={`px-5 py-1.5 text-[13px] font-medium rounded-md transition-colors ${
+                    activeProductTab === tab
+                      ? 'bg-white border border-slate-200 text-[#2563eb] shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100'
+                  }`}
+                >
+                  {productTabLabels[tab]}
+                </button>
+              ))}
             </div>
 
             <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+              <table id="dashboard-products-table" className="w-full text-left border-collapse">
                 <thead>
                   <tr>
                     <th className="pb-2 px-2 text-[12px] font-bold text-slate-600 w-12 border-b-2 border-slate-100">#</th>
@@ -139,7 +148,9 @@ export default function DashboardPage() {
                 <tbody>
                   <tr>
                     <td colSpan="7" className="py-12 text-center text-[13px] text-slate-500">
-                      Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.
+                      {activeProductTab === 'all' && 'Chưa có dữ liệu sản phẩm trong khoảng thời gian đã chọn.'}
+                      {activeProductTab === 'sold' && 'Chưa có dữ liệu hàng bán trong khoảng thời gian đã chọn.'}
+                      {activeProductTab === 'gift' && 'Chưa có dữ liệu hàng tặng trong khoảng thời gian đã chọn.'}
                     </td>
                   </tr>
                 </tbody>
@@ -150,7 +161,7 @@ export default function DashboardPage() {
         
         {/* Floating Action Button */}
         <div className="fixed bottom-6 right-6 z-50">
-          <button className="px-6 py-2.5 bg-[#2563eb] text-white text-[13px] font-medium rounded-full shadow-lg hover:bg-[#1d4ed8] hover:shadow-xl transition-all">
+          <button onClick={handlePeakHours} className="px-6 py-2.5 bg-[#2563eb] text-white text-[13px] font-medium rounded-full shadow-lg hover:bg-[#1d4ed8] hover:shadow-xl transition-all">
             Giờ đông khách
           </button>
         </div>

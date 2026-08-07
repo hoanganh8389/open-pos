@@ -1,13 +1,37 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { Loader2 } from 'lucide-react';
+import { useToast } from '../../components/Toast';
+import { exportTableToExcel } from '../../utils/export';
 
 export default function ReturnsPage() {
+  const toast = useToast();
   const [returns] = useState([]); // Temporary mock data
   const todayStr = new Date().toISOString().split('T')[0];
+  const dateFromRef = useRef(null);
+  const dateToRef = useRef(null);
 
   const handleExportExcel = () => {
-    // Mock export function
-    alert('Xuất Excel thành công!');
+    if(exportTableToExcel('returns-table', 'LichSuHoanHang')) {
+      toast('Xuất file Excel thành công!', 'success');
+    } else {
+      toast('Không có dữ liệu để xuất!', 'error');
+    }
+  };
+
+  const handleFilterByDate = () => {
+    const from = dateFromRef.current?.value || todayStr;
+    const to = dateToRef.current?.value || todayStr;
+    if (from > to) {
+      toast('Ngày bắt đầu không được lớn hơn ngày kết thúc!', 'error');
+      return;
+    }
+    toast('Đã áp dụng bộ lọc theo ngày!', 'success');
+  };
+
+  const handleToday = () => {
+    if (dateFromRef.current) dateFromRef.current.value = todayStr;
+    if (dateToRef.current) dateToRef.current.value = todayStr;
+    toast('Đã đặt lại về ngày hôm nay!', 'info');
   };
 
   return (
@@ -20,6 +44,7 @@ export default function ReturnsPage() {
           <div className="flex-1">
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Từ ngày</label>
             <input 
+              ref={dateFromRef}
               type="date" 
               defaultValue={todayStr}
               max={todayStr}
@@ -29,16 +54,17 @@ export default function ReturnsPage() {
           <div className="flex-1">
             <label className="block text-[11px] font-bold text-slate-500 uppercase tracking-wider mb-2">Đến ngày</label>
             <input 
+              ref={dateToRef}
               type="date" 
               defaultValue={todayStr}
               max={todayStr}
               className="w-full h-[42px] px-3 border border-slate-200 rounded-md focus:border-[#2563eb] focus:ring-1 focus:ring-[#2563eb] outline-none text-sm text-slate-700 bg-slate-50" 
             />
           </div>
-          <button className="flex-[1.5] h-[42px] bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
+          <button onClick={handleFilterByDate} className="flex-[1.5] h-[42px] bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
             Lọc theo ngày
           </button>
-          <button className="flex-1 h-[42px] bg-white border border-slate-200 text-slate-600 text-[14px] font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
+          <button onClick={handleToday} className="flex-1 h-[42px] bg-white border border-slate-200 text-slate-600 text-[14px] font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
             Hôm nay
           </button>
         </div>
@@ -85,7 +111,7 @@ export default function ReturnsPage() {
         </div>
 
         <div className="overflow-x-auto p-3">
-          <table className="w-full text-left border-collapse min-w-[1000px]">
+          <table id="returns-table" className="w-full text-left border-collapse min-w-[1000px]">
             <thead>
               <tr>
                 <th className="pt-3 pb-2 px-3 text-[12px] font-bold text-slate-700 border-b-0 w-[12%]">Mã hoàn</th>

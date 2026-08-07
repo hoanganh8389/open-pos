@@ -1,7 +1,9 @@
 import React, { useState } from 'react';
 import { Search } from 'lucide-react';
+import { useToast } from '../../components/Toast';
 
 export default function PoliciesPage() {
+  const toast = useToast();
   const [searchTerm, setSearchTerm] = useState('');
 
   const mockPolicies = {
@@ -50,7 +52,7 @@ export default function PoliciesPage() {
           <h1 className="text-xl font-bold text-[#1e40af] m-0">Chính sách bán hàng</h1>
           <p className="text-sm text-slate-500 mt-1 mb-0">Tổng hợp các chính sách KM đang hoạt động theo cửa hàng hiện tại.</p>
         </div>
-        <button className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
+        <button onClick={() => toast('Đã làm mới danh sách chính sách!', 'success')} className="px-4 py-2 bg-white border border-slate-200 text-slate-700 text-sm font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
           Làm mới
         </button>
       </div>
@@ -67,7 +69,7 @@ export default function PoliciesPage() {
           />
           <div className="absolute inset-y-0 right-2 flex items-center gap-2">
             <button className="px-3 py-1.5 text-xs font-medium border border-slate-200 rounded-md text-slate-600 hover:bg-slate-50" onClick={() => setSearchTerm('')}>Xóa</button>
-            <button className="px-3 py-1.5 text-xs font-medium bg-[#2563eb] text-white rounded-md hover:bg-[#1d4ed8]">Tìm</button>
+            <button onClick={() => toast('Đã áp dụng bộ lọc tìm kiếm!', 'success')} className="px-3 py-1.5 text-xs font-medium bg-[#2563eb] text-white rounded-md hover:bg-[#1d4ed8]">Tìm</button>
           </div>
         </div>
       </div>

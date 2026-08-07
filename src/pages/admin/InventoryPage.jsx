@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
 import { mockProducts } from '../../data/mockProducts';
 import { Search } from 'lucide-react';
+import { useToast } from '../../components/Toast';
+import { exportTableToExcel } from '../../utils/export';
 
 export default function InventoryPage() {
+  const toast = useToast();
   const [searchTerm, setSearchTerm] = useState('');
   
   const filteredProducts = mockProducts.filter(p => 
@@ -14,7 +17,10 @@ export default function InventoryPage() {
     <div className="min-h-full bg-[#f8fafc] p-6 font-sans">
       <div className="flex items-center justify-between mb-6">
         <h1 className="text-xl font-bold text-[#1e40af] m-0">Theo dõi sản phẩm</h1>
-        <button className="px-4 py-2 bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
+        <button onClick={() => { 
+          if(exportTableToExcel('inventory-table', 'TonKho')) toast('Xuất file Excel thành công!', 'success');
+          else toast('Không có dữ liệu để xuất!', 'error');
+        }} className="px-4 py-2 bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
           Xuất Excel
         </button>
       </div>
@@ -30,10 +36,10 @@ export default function InventoryPage() {
               <option>Đã hết hạn</option>
             </select>
           </div>
-          <button className="flex-1 max-w-[300px] h-[42px] bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
+          <button onClick={() => toast('Đã làm mới dữ liệu sản phẩm!', 'success')} className="flex-1 max-w-[300px] h-[42px] bg-[#2563eb] text-white text-[14px] font-medium rounded-md hover:bg-[#1d4ed8] transition-colors shadow-sm">
             Làm mới ngay
           </button>
-          <button className="flex-1 max-w-[300px] h-[42px] bg-white border border-slate-200 text-slate-600 text-[14px] font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
+          <button onClick={() => { setSearchTerm(''); toast('Đã xóa bộ lọc cột!', 'info'); }} className="flex-1 max-w-[300px] h-[42px] bg-white border border-slate-200 text-slate-600 text-[14px] font-medium rounded-md hover:bg-slate-50 transition-colors shadow-sm">
             Xóa bộ lọc cột
           </button>
         </div>
@@ -62,15 +68,15 @@ export default function InventoryPage() {
               <option>100 dòng</option>
             </select>
             <div className="flex ml-2">
-              <button className="px-3 py-1 border border-slate-200 rounded-l text-slate-400 bg-slate-50 text-[13px]" disabled>Trước</button>
-              <button className="px-3 py-1 border-y border-r border-slate-200 rounded-r text-slate-400 bg-slate-50 text-[13px]" disabled>Sau</button>
+              <button onClick={() => toast('Tính năng phân trang đang được cập nhật!', 'info')} className="px-3 py-1 border border-slate-200 rounded-l text-slate-600 hover:bg-slate-100 bg-white text-[13px] transition-colors">Trước</button>
+              <button onClick={() => toast('Tính năng phân trang đang được cập nhật!', 'info')} className="px-3 py-1 border-y border-r border-slate-200 rounded-r text-slate-600 hover:bg-slate-100 bg-white text-[13px] transition-colors">Sau</button>
             </div>
           </div>
         </div>
 
         {/* Table */}
         <div className="overflow-x-auto p-3">
-          <table className="w-full text-left border-collapse min-w-[1000px]">
+          <table id="inventory-table" className="w-full text-left border-collapse min-w-[1000px]">
             <thead>
               <tr>
                 <th className="pt-3 pb-2 px-3 text-[12px] font-bold text-slate-600 border-b-0 w-[5%]">#</th>
@@ -123,7 +129,7 @@ export default function InventoryPage() {
                       </td>
                       <td className="py-3 px-3 text-[13px] text-slate-700 flex items-center gap-2">
                         {product.stock}
-                        <button className="p-1 border border-slate-200 rounded hover:bg-slate-100 transition-colors bg-white">
+                        <button onClick={() => toast(`Xem chi tiết tồn kho: ${product.name}`, 'info')} className="p-1 border border-slate-200 rounded hover:bg-slate-100 transition-colors bg-white">
                           <Search className="w-3 h-3 text-slate-600" />
                         </button>
                       </td>

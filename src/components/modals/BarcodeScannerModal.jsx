@@ -4,8 +4,10 @@ import { useUIStore } from '../../store/useUIStore';
 import { useCartStore } from '../../store/useCartStore';
 import realProducts from '../../data/realProducts.json';
 import { X, RefreshCcw, Camera } from 'lucide-react';
+import { useToast } from '../Toast';
 
 export default function BarcodeScannerModal() {
+  const toast = useToast();
   const { isBarcodeScannerOpen, closeBarcodeScanner } = useUIStore();
   const addToCart = useCartStore((state) => state.addToCart);
   const [errorMsg, setErrorMsg] = useState('');
@@ -100,10 +102,10 @@ export default function BarcodeScannerModal() {
           )}
 
           <div className="absolute bottom-4 z-10 flex gap-2">
-            <button className="bg-slate-800 text-white p-2 rounded hover:bg-slate-700 shadow border border-slate-700">
+            <button onClick={() => toast('Đã khởi động lại camera!', 'info')} className="bg-slate-800 text-white p-2 rounded hover:bg-slate-700 shadow border border-slate-700">
               <RefreshCcw size={16} />
             </button>
-            <button className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2 text-sm font-semibold shadow">
+            <button onClick={() => toast('Tính năng chụp ảnh đang được phát triển!', 'info')} className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 flex items-center gap-2 text-sm font-semibold shadow">
               <Camera size={16} /> Chụp ảnh
             </button>
           </div>

@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useToast } from '../../components/Toast';
 
 export default function StockMaxExistingPage() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState('requests');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -27,10 +29,10 @@ export default function StockMaxExistingPage() {
           <div className="text-xs text-slate-500 mt-1">Shop hiện tại · Blog ID 1</div>
         </div>
         <div className="flex gap-2">
-          <button className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium">
+          <button onClick={() => setActiveTab('create')} className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium">
             + Tạo phiếu đăng ký
           </button>
-          <button className="px-3 py-2 rounded-lg text-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+          <button onClick={() => toast('Đã tải lại danh sách phiếu!', 'success')} className="px-3 py-2 rounded-lg text-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
             Tải lại
           </button>
         </div>
@@ -99,8 +101,8 @@ export default function StockMaxExistingPage() {
               <p className="text-sm text-slate-600 mt-1 m-0">Fill toàn bộ sản phẩm hoặc tìm nhanh theo SKU/tên hàng. Dòng trống hoặc Max mới không đổi sẽ tự bỏ qua khi tạo phiếu.</p>
             </div>
             <div className="flex gap-2">
-              <button className="px-3 py-2 rounded-lg text-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Fill toàn bộ sản phẩm</button>
-              <button className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium">Tạo phiếu</button>
+              <button onClick={() => toast('Đã fill toàn bộ sản phẩm vào phiếu!', 'success')} className="px-3 py-2 rounded-lg text-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">Fill toàn bộ sản phẩm</button>
+              <button onClick={() => toast('Đã tạo phiếu đăng ký Max thành công!', 'success')} className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium">Tạo phiếu</button>
             </div>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">

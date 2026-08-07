@@ -3,8 +3,10 @@ import { useUIStore } from '../../store/useUIStore';
 import { useCartStore } from '../../store/useCartStore';
 import { mockOrders } from '../../data/mockOrders';
 import { X } from 'lucide-react';
+import { useToast } from '../Toast';
 
 export default function ReturnExchangeModal() {
+  const toast = useToast();
   const { isReturnExchangeModalOpen, closeReturnExchangeModal } = useUIStore();
   const { cartItems, totals, selectedCustomer } = useCartStore();
 
@@ -259,6 +261,14 @@ export default function ReturnExchangeModal() {
                 Đóng
               </button>
               <button 
+                onClick={() => {
+                  if (!selectedOrder) {
+                    toast('Vui lòng chọn hóa đơn gốc trước khi tạo phiếu!', 'error');
+                    return;
+                  }
+                  toast('Đã tạo phiếu hoàn / đổi thành công!', 'success');
+                  closeReturnExchangeModal();
+                }}
                 className="flex-[2] bg-[#1d4ed8] hover:bg-[#1e40af] text-white font-bold py-3 rounded shadow-sm transition-colors"
               >
                 Tạo phiếu hoàn / đổi

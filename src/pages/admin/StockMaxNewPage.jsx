@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
+import { useToast } from '../../components/Toast';
 
 export default function StockMaxNewPage() {
+  const toast = useToast();
   const [activeTab, setActiveTab] = useState('requests');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -25,10 +27,10 @@ export default function StockMaxNewPage() {
           <div className="text-xs text-slate-500 mt-1">Shop hiện tại · Blog ID 1</div>
         </div>
         <div className="flex gap-2">
-          <button className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium">
+          <button onClick={() => setActiveTab('create')} className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium">
             + Tạo phiếu đăng ký
           </button>
-          <button className="px-3 py-2 rounded-lg text-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
+          <button onClick={() => toast('Đã tải lại danh sách phiếu!', 'success')} className="px-3 py-2 rounded-lg text-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-50">
             Tải lại
           </button>
         </div>
@@ -96,7 +98,7 @@ export default function StockMaxNewPage() {
               <h5 className="text-base font-semibold text-slate-900 m-0">Tạo phiếu đăng ký Max hàng mới</h5>
               <p className="text-sm text-slate-600 mt-1 m-0">Nhập tên hàng mới, đơn vị, số lượng dự kiến. Kho sẽ xác nhận và tạo mã khi duyệt phiếu.</p>
             </div>
-            <button className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium self-start">Tạo phiếu</button>
+            <button onClick={() => toast('Đã tạo phiếu đăng ký mới thành công!', 'success')} className="px-3 py-2 rounded-lg text-sm text-white bg-[#2563eb] hover:bg-[#1d4ed8] font-medium self-start">Tạo phiếu</button>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
             <div>
@@ -132,7 +134,7 @@ export default function StockMaxNewPage() {
             </table>
           </div>
           <div className="mt-3 flex justify-between items-center">
-            <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">+ Thêm dòng</button>
+            <button onClick={() => toast('Tính năng thêm dòng đang được phát triển!', 'info')} className="text-sm text-blue-600 hover:text-blue-700 font-medium">+ Thêm dòng</button>
             <div className="text-sm text-slate-600">Tổng số dòng: <strong>0</strong></div>
           </div>
         </div>
