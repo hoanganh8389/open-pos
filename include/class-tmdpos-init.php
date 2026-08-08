@@ -107,6 +107,12 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-global-products.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-global-products.php';
             }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-stock-report-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-stock-report-service.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-stock-report.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-stock-report.php';
+            }
 
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-product.php';
@@ -388,7 +394,7 @@ if (!class_exists('Tmdpos_Init')) {
                               'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
-                              'pos-return-history', 'pos-stock-max-existing', 'pos-stock-max-new',
+                              'pos-return-history', 'pos-stock-report', 'pos-stock-max-existing', 'pos-stock-max-new',
                               'pos-expiring', 'pos-training');
 
             if (is_page($pos_pages)) {
@@ -423,6 +429,15 @@ if (!class_exists('Tmdpos_Init')) {
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),
                     'currentBlogId' => get_current_blog_id(),
+                ));
+            }
+
+            if (is_page('pos-stock-report')) {
+                wp_enqueue_style('tmdpos-stock-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-stock-report.css', array(), '1.0.0');
+                wp_enqueue_script('tmdpos-stock-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-report.js', array(), '1.0.0', true);
+                wp_localize_script('tmdpos-stock-report-js', 'posStockReport', array(
+                    'ajaxUrl' => admin_url('admin-ajax.php'),
+                    'nonce' => wp_create_nonce('tmd_pos_nonce'),
                 ));
             }
         }
@@ -668,6 +683,21 @@ if (!class_exists('Tmdpos_Init')) {
                     'post_type' => 'page',
                     'post_title' => 'Pos Money Transfer Create',
                     'post_name' => 'pos-money-transfer-create',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            $page = self::tmdpos_find_page_by_slug('pos-stock-report');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Stock Report');
+            }
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Stock Report',
+                    'post_name' => 'pos-stock-report',
                     'post_content' => '',
                     'post_status' => 'publish',
                     'post_author' => 1,
@@ -936,7 +966,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Money Transfer', 'Pos Money Transfer Create', 'Pos Return History', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Money Transfer', 'Pos Money Transfer Create', 'Pos Return History', 'Pos Stock Report', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -1057,6 +1087,14 @@ if (!class_exists('Tmdpos_Init')) {
             }
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-money-transfer.php';
+            }
+
+            $page = self::tmdpos_find_page_by_slug('pos-stock-report');
+            if (!$page) {
+                $page = self::tmdpos_find_page('Pos Stock Report');
+            }
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-stock-report.php';
             }
 
             // Pos Return History (lịch sử hoàn hàng)

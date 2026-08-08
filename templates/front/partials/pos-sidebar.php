@@ -22,6 +22,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'section' => 'Kho vận',
                 'items' => [
                     ['key' => 'expiring', 'label' => 'Tồn kho', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
+                    ['key' => 'stock_report', 'label' => 'Báo cáo tồn kho', 'url' => home_url('pos-stock-report'), 'icon' => 'layers'],
                     ['key' => 'internal_transfers', 'label' => 'Phiếu nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
                     ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
                     ['key' => 'money_transfer', 'label' => 'Chuyển quỹ', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],

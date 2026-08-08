@@ -1,0 +1,5 @@
+.pos-stock-report table th,
+.pos-stock-report table td { white-space: nowrap; }
+.pos-stock-report table tbody tr { border-top: 1px solid #cbd5e1; }
+.pos-stock-report table tbody tr:hover { background: #f8fafc; }
+.pos-stock-report .stock-negative { color: #be123c; }

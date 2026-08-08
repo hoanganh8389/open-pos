@@ -1,0 +1,56 @@
+<?php
+
+defined('ABSPATH') || exit;
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
+
+tgs_pos_layout_header('Tồn kho', 'stock_report');
+?>
+<main class="pos-stock-report flex-1 overflow-y-auto p-2 md:p-3">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div>
+            <h1 class="text-xl font-bold text-slate-900">Tồn kho theo mặt hàng</h1>
+        </div>
+        <button id="pos-stock-refresh" type="button" class="rounded-lg bg-blue-600 px-3 py-1 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Làm mới</button>
+    </div>
+
+    <section class="rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
+        <div class="flex flex-col gap-2 md:flex-row md:items-end">
+            <label class="flex-1 text-sm font-medium text-slate-700">
+                Tìm mã hàng hoặc tên hàng
+                <input id="pos-stock-search" type="search" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-base outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="Nhập để lọc...">
+            </label>
+            <button id="pos-stock-search-btn" type="button" class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100">Tìm kiếm</button>
+        </div>
+    </section>
+
+    <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-300 bg-slate-50 px-2 py-1">
+            <strong class="text-base text-slate-900">Danh sách tồn kho</strong>
+            <span id="pos-stock-count" class="text-sm text-slate-500">Chưa tải</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="min-w-[1100px] w-full text-sm">
+                <thead class="bg-slate-100 text-left text-slate-700">
+                    <tr>
+                        <th class="px-2 py-1">Mã hàng</th>
+                        <th class="px-2 py-1">Tên hàng</th>
+                        <th class="px-2 py-1">Alias</th>
+                        <th class="px-2 py-1 text-right">Số lượng</th>
+                        <th class="px-2 py-1 text-right">Đơn giá</th>
+                        <th class="px-2 py-1 text-right">Thành tiền</th>
+                        <th class="px-2 py-1 text-right">SL đi đường</th>
+                        <th class="px-2 py-1 text-right">Tồn max</th>
+                        <th class="px-2 py-1 text-right">Tồn min</th>
+                        <th class="px-2 py-1 text-right">SL cần nhập</th>
+                        <th class="px-2 py-1">ĐVT</th>
+                    </tr>
+                </thead>
+                <tbody id="pos-stock-body">
+                    <tr><td colspan="11" class="px-3 py-10 text-center text-slate-500">Đang tải dữ liệu...</td></tr>
+                </tbody>
+                <tfoot id="pos-stock-foot" class="hidden border-t border-slate-300 bg-slate-50 font-semibold text-slate-800"></tfoot>
+            </table>
+        </div>
+    </section>
+</main>
+<?php tgs_pos_layout_footer(); ?>

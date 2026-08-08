@@ -3045,7 +3045,7 @@ if (
                             $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
                             foreach ($compact_sidebar_groups as $group) :
                                 foreach (($group['items'] ?? []) as $item) :
-                                    if (($item['key'] ?? '') === 'pos') {
+                                    if (in_array(($item['key'] ?? ''), ['pos', 'expiring'], true)) {
                                         continue;
                                     }
                             ?>
