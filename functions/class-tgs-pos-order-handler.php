@@ -527,7 +527,6 @@ class TGS_POS_Order_Handler
 
             // Tính giá sau discount
             $subtotal_no_vat = $price * $quantity;
-            $amount_after_discount = max(0, $subtotal_no_vat - $discount_amount);
 
             // Tính đơn giá 1 sp sau khuyến mãi (cho hóa đơn thuế)
             $price_after_discount = $price;
@@ -541,16 +540,31 @@ class TGS_POS_Order_Handler
                 }
             }
 
-            // Xử lý tax (mặc định 0 cho POS đơn giản)
+            /*
+             * Thuế suất theo TỪNG MÃ HÀNG, không có mặc định 8% ở đâu cả.
+             * Không khai thuế thì coi như 0%.
+             */
             $tax_percent = floatval($product['tax_percent'] ?? 0);
+
+            /*
+             * Công thức tiền của dòng lấy từ TGS_POS_Money — một nơi duy nhất,
+             * để POS và báo cáo không bao giờ ra hai con số khác nhau.
+             */
+            $line_money = TGS_POS_Money::line($quantity, $price, $discount_amount, $tax_percent);
+
             $tax_amount = array_key_exists('tax_amount', $product)
                 ? max(0.0, floatval($product['tax_amount']))
-                : (($amount_after_discount * $tax_percent) / 100);
+                : max(0.0, $line_money['thue']);
 
-            // Các trường tax/discount bổ sung (cho HTSoft sync)
-            $discount_after_tax = isset($product['discount_after_tax']) ? floatval($product['discount_after_tax']) : null;
-            $discount_amount_after_tax = isset($product['discount_amount_after_tax']) ? floatval($product['discount_amount_after_tax']) : null;
-            $tax_amount_before_discount = isset($product['tax_amount_before_discount']) ? floatval($product['tax_amount_before_discount']) : null;
+            /*
+             * Ba biến discount_after_tax / discount_amount_after_tax /
+             * tax_amount_before_discount đã BỎ.
+             *
+             * Chúng chỉ để ghi vào ba cột nay đã ngừng dùng — cả ba đều suy ra
+             * được từ 5 cột gốc, và trong 361 dòng dữ liệu thật chưa cột nào
+             * từng có giá trị. Giữ lại chỉ tạo cảm giác dữ liệu có mà thực ra
+             * luôn rỗng.
+             */
 
             // Xử lý lots
             $lot_ids = [];
@@ -599,15 +613,35 @@ class TGS_POS_Order_Handler
                 'local_ledger_item_unit_ratio' => $unit_ratio,
                 'local_ledger_item_unit_name' => $unit_name,
                 'local_ledger_item_total_weight_kg' => $total_weight_kg > 0 ? $total_weight_kg : null,
-                'local_ledger_item_price_after_discount' => $price_after_discount,
-                'local_ledger_item_discount_type' => $discount_type,
-                'local_ledger_item_discount' => $discount_value,
+                /*
+                 * ─── TIỀN: chỉ ghi 5 cột gốc ────────────────────────────────
+                 *
+                 * price · discount_amount · tax_percent · tax_amount (+ quantity)
+                 * là toàn bộ dữ liệu tiền cần lưu. Mọi con số khác — đơn giá sau
+                 * CK, thành tiền, tiền trước thuế — đều SUY RA được, nên lưu
+                 * thêm là tự tạo cơ hội cho hai chỗ lệch nhau.
+                 *
+                 * Xem tgs_shop_management/docs/mo-hinh-tien-va-bang-local-ledger-item.md
+                 * và lớp TGS_POS_Money.
+                 *
+                 * ⚠️ discount_amount PHẢI là tiền của CẢ DÒNG, trước thuế.
+                 * Đây là chỗ từng ghi lẫn lộn giữa cả dòng và một đơn vị, làm
+                 * báo cáo doanh thu sai ngẫu nhiên mà không có dấu hiệu gì.
+                 */
                 'local_ledger_item_discount_amount' => $discount_amount,
-                'local_ledger_item_discount_after_tax' => $discount_after_tax,
-                'local_ledger_item_discount_amount_after_tax' => $discount_amount_after_tax,
                 'local_ledger_item_tax_percent' => $tax_percent > 0 ? $tax_percent : null,
                 'local_ledger_item_tax_amount' => $tax_amount > 0 ? $tax_amount : null,
-                'local_ledger_item_tax_amount_before_discount' => $tax_amount_before_discount,
+
+                /*
+                 * Giữ price_after_discount vì hoá đơn điện tử và màn lịch sử đơn
+                 * đang đọc. Là cột SẼ BỎ — khi hai chỗ đó chuyển sang TGS_POS_Money
+                 * thì xoá dòng này.
+                 *
+                 * Năm cột đã NGỪNG ghi ở đây (discount_type, discount,
+                 * discount_after_tax, discount_amount_after_tax,
+                 * tax_amount_before_discount): rỗng hoặc suy ra được.
+                 */
+                'local_ledger_item_price_after_discount' => $price_after_discount,
                 'local_ledger_item_is_under24_promo_danger' => intval($product['is_under24_promo_danger'] ?? 0),
                 'local_ledger_item_note' => sanitize_textarea_field($product['note'] ?? ''),
                 'local_ledger_item_meta' => json_encode($item_meta, JSON_UNESCAPED_UNICODE),

@@ -11,6 +11,12 @@
  * Expose: window.posHtSoftImportMethods
  */
 
+/*
+ * Thuế suất chỉ dùng khi CHƯA biết thuế của mã hàng (chưa map ra sản phẩm).
+ * Thuế suất thật luôn lấy theo từng mã hàng từ DB — xem _htSoftTaxPercent().
+ */
+const HTSOFT_FALLBACK_TAX = 8;
+
 window.posHtSoftImportMethods = {
   // ─── TOGGLE MODE ────────────────────────────────────────────────────
 
@@ -903,8 +909,8 @@ window.posHtSoftImportMethods = {
           candidates: [],
         };
 
-        // Tính giá theo công thức HTSoft (giá đã có VAT 8%)
-        const pricing = this._calcHtSoftPricing(aiItem);
+        // Giá trên phiếu HTSoft là giá đã có thuế; thuế suất lấy theo mã hàng.
+        const pricing = this._calcHtSoftPricing(aiItem, this._htSoftTaxPercent(mapped));
 
         return {
           ...aiItem,
@@ -1196,28 +1202,47 @@ window.posHtSoftImportMethods = {
   // ─── PRICING ────────────────────────────────────────────────────────
 
   /**
-   * Tính giá lưu DB từ giá HTSoft (đã bao gồm VAT 8%).
+   * Thuế suất của một mã hàng, lấy theo SẢN PHẨM đã map được.
+   *
+   * KHÔNG mặc định 8%: trong bảng sản phẩm global có hàng nghìn mã thuế 0%.
+   * Chỉ khi chưa map ra sản phẩm nào (nên cũng chưa nhập được) mới tạm dùng
+   * HTSOFT_FALLBACK_TAX để hiển thị.
+   */
+  _htSoftTaxPercent(mapped) {
+    const raw = mapped?.db_tax_percent;
+    if (raw === null || raw === undefined || raw === '') {
+      return HTSOFT_FALLBACK_TAX;
+    }
+    const pct = parseFloat(raw);
+    return Number.isFinite(pct) ? pct : HTSOFT_FALLBACK_TAX;
+  },
+
+  /**
+   * Tính giá lưu DB từ giá HTSoft (giá trên phiếu đã bao gồm thuế).
    *
    * price_with_tax   = unit_price (HTSoft)
-   * price_before_tax = unit_price / 1.08
+   * price_before_tax = unit_price / (1 + thuế%/100)
    * discount_amount  = price_before_tax * discount_percent / 100
    * price_after_discount = price_before_tax * (1 - discount_percent/100)
-   *                      = (total_amount / quantity) / 1.08
-   * tax_amount       = price_after_discount * 0.08 * quantity
+   * tax_amount       = price_after_discount * thuế%/100 * quantity
    *
    * @param {Object} aiItem
+   * @param {number} taxPercent Thuế suất của chính mã hàng đó
    * @returns {Object} pricing fields
    */
-  _calcHtSoftPricing(aiItem) {
+  _calcHtSoftPricing(aiItem, taxPercent) {
     const qty              = parseFloat(aiItem.quantity)         || 1;
     const unitPriceVat     = parseFloat(aiItem.unit_price)       || 0;
     const discountPercent  = parseFloat(aiItem.discount_percent) || 0;
     const totalAmountVat   = parseFloat(aiItem.total_amount)     || 0;
+    const taxPct           = Number.isFinite(parseFloat(taxPercent))
+      ? parseFloat(taxPercent)
+      : HTSOFT_FALLBACK_TAX;
 
-    const priceBeforeTax       = unitPriceVat / 1.08;
+    const priceBeforeTax       = unitPriceVat / (1 + taxPct / 100);
     const discountAmountPerUnit = priceBeforeTax * (discountPercent / 100);
     const priceAfterDiscount   = priceBeforeTax - discountAmountPerUnit;
-    const taxAmount            = priceAfterDiscount * 0.08 * qty;
+    const taxAmount            = priceAfterDiscount * (taxPct / 100) * qty;
 
     return {
       // Dùng cho DB (ledger_item)
@@ -1226,7 +1251,7 @@ window.posHtSoftImportMethods = {
       db_discount_percent:         discountPercent,
       db_discount_type:            'percent',
       db_discount_amount:          Math.round(discountAmountPerUnit * qty),
-      db_tax_percent:              8,
+      db_tax_percent:              taxPct,
       db_tax_amount:               Math.round(taxAmount),
       // Hiển thị
       display_unit_price_vat:      unitPriceVat,
@@ -1282,7 +1307,8 @@ window.posHtSoftImportMethods = {
       const qty = Math.max(1, item.img_actual_qty ?? item.display_qty ?? 1);
       // Dùng Đ.giá cuối (giá đơn vị nhỏ nhất sau quy đổi) nếu đã tính
       const actualPriceVat      = item.img_actual_price ?? item.display_unit_price_vat;
-      const actualPriceBeforeTax = Math.round(actualPriceVat / 1.08);
+      const itemTaxPct          = this._htSoftTaxPercent(item);
+      const actualPriceBeforeTax = Math.round(actualPriceVat / (1 + itemTaxPct / 100));
       // Đơn vị cuối cùng (đơn vị nhỏ nhất)
       const finalUnit = item.img_base_unit || item.unit || '';
 
@@ -1322,7 +1348,7 @@ window.posHtSoftImportMethods = {
         htsoft_price_differs: item.db_price_after_tax != null && actualPriceVat !== item.db_price_after_tax,
         // Giá lưu DB (trước thuế, đơn vị nhỏ nhất)
         priceBeforeTax:  actualPriceBeforeTax,
-        tax:             8,
+        tax:             itemTaxPct,
         regularPrice:    item.db_price_after_tax != null ? item.db_price_after_tax : actualPriceVat,
         salePrice:       null,
         qty:             qty,
@@ -1338,7 +1364,7 @@ window.posHtSoftImportMethods = {
         htsoft_mode:          true,
         htsoft_discount:      item.db_discount_percent,
         htsoft_discount_type: 'percent',
-        htsoft_tax_percent:   8,
+        htsoft_tax_percent:   itemTaxPct,
         gift_type:            item.is_gift_type || 0,
         _needs_lot_selection: isTracking,
       };
@@ -1427,7 +1453,16 @@ window.posHtSoftImportMethods = {
   },
 
   /**
-   * Cập nhật đơn giá (có VAT 8%) cho 1 cart item.
+   * Thuế suất của một dòng đã nằm trong giỏ. Dòng giỏ mang sẵn thuế suất của
+   * chính mã hàng đó (đặt lúc fill), không dùng con số cố định.
+   */
+  _htSoftCartTaxPercent(item) {
+    const pct = parseFloat(item?.tax ?? item?.htsoft_tax_percent);
+    return Number.isFinite(pct) ? pct : HTSOFT_FALLBACK_TAX;
+  },
+
+  /**
+   * Cập nhật đơn giá (đã gồm thuế) cho 1 cart item.
    * Tự động recalc db_price, db_price_after_discount.
    */
   updateHtSoftItemPrice(cartKey, newPriceWithTax) {
@@ -1438,7 +1473,7 @@ window.posHtSoftImportMethods = {
     if (!item) return;
 
     const discPct            = item.htsoft_discount || 0;
-    const priceBeforeTax     = newPriceWithTax / 1.08;
+    const priceBeforeTax     = newPriceWithTax / (1 + this._htSoftCartTaxPercent(item) / 100);
     const priceAfterDiscount = priceBeforeTax * (1 - discPct / 100);
 
     item.price                  = newPriceWithTax;
@@ -1463,7 +1498,7 @@ window.posHtSoftImportMethods = {
     const item = tab.cart.find((i) => i.cartKey === cartKey);
     if (!item) return;
 
-    const priceBeforeTax     = (item.price || 0) / 1.08;
+    const priceBeforeTax     = (item.price || 0) / (1 + this._htSoftCartTaxPercent(item) / 100);
     const priceAfterDiscount = priceBeforeTax * (1 - pct / 100);
 
     item.htsoft_discount         = pct;

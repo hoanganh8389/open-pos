@@ -5046,14 +5046,15 @@ class TGS_POS_Ajax_Order
                     : round($display_qty * $price_after_tax);
 
                 // Tiền hàng của dòng TRƯỚC chiết khấu, để suy ra CK từng dòng.
-                // DB có lưu chiết khấu theo dòng (local_ledger_item_discount*)
-                // nhưng chỉ lưu phần trước thuế, còn bill làm việc bằng tiền
-                // sau thuế — nên lấy hiệu của hai con số tiền cho chắc.
+                // DB có lưu chiết khấu theo dòng nhưng chỉ phần trước thuế, còn
+                // bill làm việc bằng tiền sau thuế — nên lấy hiệu của hai con số
+                // tiền cho chắc.
+                //
+                // Thuế trước CK KHÔNG đọc cột local_ledger_item_tax_amount_before_discount
+                // nữa (cột đã bỏ): nó luôn đúng bằng tiền hàng gốc x thuế suất,
+                // đã đối chiếu với dữ liệu đơn cũ nên tính lại cho ra cùng số.
                 $gross_before_tax = $base_price_before_tax * $item_qty;
-                $tax_before_discount_raw = $item['local_ledger_item_tax_amount_before_discount'] ?? null;
-                $gross_line_total = ($tax_before_discount_raw !== null && $tax_before_discount_raw !== '')
-                    ? round($gross_before_tax + floatval($tax_before_discount_raw))
-                    : round($gross_before_tax * (1 + ($tax / 100)));
+                $gross_line_total = round($gross_before_tax * (1 + ($tax / 100)));
 
                 // Tiền đã thu là con số chốt: tiền hàng gốc không bao giờ được
                 // thấp hơn nó. Chặn ở đây để những đơn cũ lưu sai phần tách

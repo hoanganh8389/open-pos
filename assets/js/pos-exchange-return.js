@@ -466,7 +466,6 @@ window.posExchangeReturnMethods = {
       const discountAmountBeforeTax = Math.max(0, subtotalNoVatBeforeDiscount - subtotalNoVat);
       const unitDiscountBeforeTax = qty > 0 ? discountAmountBeforeTax / qty : 0;
       const unitPriceAfterDiscount = qty > 0 ? subtotalNoVat / qty : priceBeforeTax;
-      const taxAmountBeforeDiscount = Math.max(0, lineTotalWithTax - subtotalNoVatBeforeDiscount);
       const promotionDiscountMeta =
         typeof this.getCartItemPromotionMeta === "function"
           ? this.getCartItemPromotionMeta(item)
@@ -483,7 +482,6 @@ window.posExchangeReturnMethods = {
         discount_type: discountAmountBeforeTax > 0 ? "vnd" : "",
         discount_value: discountAmountBeforeTax > 0 ? unitDiscountBeforeTax : 0,
         discount_amount: discountAmountBeforeTax,
-        tax_amount_before_discount: taxAmountBeforeDiscount,
         lot_barcodes: item.lotBarcodes || [],
         note: item.note || "Đổi hàng từ POS",
         is_gift: item.gift_type ? 1 : 0,

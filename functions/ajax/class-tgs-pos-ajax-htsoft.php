@@ -201,6 +201,7 @@ class TGS_POS_Ajax_HTSoft
                     'stock_qty' => $payload['stock_qty'],
                     'thumbnail' => $payload['thumbnail'],
                     'db_price_after_tax' => $payload['db_price_after_tax'] ?? null,
+                    'db_tax_percent' => $payload['db_tax_percent'] ?? null,
                     'confidence' => $candidate['confidence'],
                     'match_type' => $candidate['match_type'],
                 ];
@@ -239,6 +240,7 @@ class TGS_POS_Ajax_HTSoft
                     'stock_qty' => $payload['stock_qty'],
                     'thumbnail' => $payload['thumbnail'],
                     'db_price_after_tax' => $payload['db_price_after_tax'] ?? null,
+                    'db_tax_percent' => $payload['db_tax_percent'] ?? null,
                     'confidence' => $candidate['total_score'],
                     'match_type' => 'top3_fuzzy',
                 ];
@@ -266,6 +268,14 @@ class TGS_POS_Ajax_HTSoft
         $base['stock_qty'] = TGS_POS_Global_Products::get_current_stock($id, 'id', get_current_blog_id());
         $base['db_price_after_tax'] = isset($product['global_product_price_after_tax'])
             ? (float) $product['global_product_price_after_tax']
+            : null;
+        /*
+         * Thuế suất phải lấy theo từng mã hàng — KHÔNG mặc định 8%.
+         * Trong bảng sản phẩm global hiện có cả nghìn mã thuế 0%, để 8% cứng là
+         * thu dư thuế của khách và kê khai sai.
+         */
+        $base['db_tax_percent'] = isset($product['global_product_tax'])
+            ? (float) $product['global_product_tax']
             : null;
         $base['found'] = true;
 

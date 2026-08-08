@@ -13,7 +13,7 @@
  *   - Không cho hoàn vượt số lượng đã bán minus số lượng đã hoàn trước.
  *   - Toàn bộ commit chạy trong transaction; lỗi bất kỳ sẽ rollback sạch.
  *
- * @package tgs_shop_management
+ * @package tgs_pos
  * @subpackage Functions/API
  */
 
@@ -539,7 +539,6 @@ class TGS_POS_Return_Service
                local_ledger_item_price_after_discount,
                local_ledger_item_tax_percent,
                local_ledger_item_tax_amount,
-               local_ledger_item_tax_amount_before_discount,
                local_ledger_item_meta
                FROM {$ledger_item_table}
               WHERE local_ledger_item_id IN ($id_placeholders)
@@ -672,10 +671,6 @@ class TGS_POS_Return_Service
                     $source_unit_price_after_discount = max(0.0, $price - $source_unit_tax);
                 }
                 $return_line_tax = $source_unit_tax * $return_qty;
-                $return_tax_before_discount = max(
-                    0.0,
-                    (max(0.0, floatval($original_map[$src_id]->local_ledger_item_tax_amount_before_discount ?? 0)) / $source_qty) * $return_qty
-                );
 
                 // Meta đảm bảo truy vết về dòng gốc
                 $item_meta = [
@@ -700,10 +695,18 @@ class TGS_POS_Return_Service
                     'global_product_name_id'  => $orig_global_pid,
                     'local_product_sku'       => $orig_sku,
                     'quantity'                => $return_qty,
-                    'price'                   => $price,
-                    // Giữ lại thông tin giá sau chiết khấu/tax để dashboard và báo cáo không lệch.
-                    'local_ledger_item_discount'        => 0,
-                    'local_ledger_item_discount_type'   => 'percent',
+                    /*
+                     * price PHẢI là đơn giá TRƯỚC thuế, giống mọi loại phiếu khác.
+                     * Trước đây chỗ này ghi giá SAU thuế ($price từ client) nên phiếu
+                     * hoàn bị thổi lên đúng bằng phần thuế ở mọi truy vấn tính
+                     * quantity * price (ví dụ giá trị tồn ở realtime-inventory).
+                     * Giá sau thuế vẫn còn nguyên trong meta để màn hình hiển thị dùng.
+                     */
+                    'price'                   => $source_unit_price_after_discount,
+                    /*
+                     * Chiết khấu của dòng gốc đã nằm sẵn trong đơn giá trên, nên dòng
+                     * hoàn không mang chiết khấu riêng — tiền hàng trước CK = sau CK.
+                     */
                     'local_ledger_item_discount_amount' => 0,
                     'local_ledger_item_tax_percent'     => floatval($original_map[$src_id]->local_ledger_item_tax_percent ?? 0),
                     'local_ledger_item_tax_amount'      => $return_line_tax,
@@ -719,17 +722,14 @@ class TGS_POS_Return_Service
                     'updated_at'              => $now,
                 ];
 
+                /*
+                 * Vẫn ghi price_after_discount vì màn lịch sử đơn và hoá đơn điện tử
+                 * còn đọc cột này. Các cột discount / discount_type /
+                 * tax_amount_before_discount / discount_after_tax /
+                 * discount_amount_after_tax đã NGỪNG ghi: suy ra được hoặc luôn rỗng.
+                 */
                 if (self::has_ledger_item_column('local_ledger_item_price_after_discount')) {
                     $item_insert_data['local_ledger_item_price_after_discount'] = $source_unit_price_after_discount;
-                }
-                if (self::has_ledger_item_column('local_ledger_item_tax_amount_before_discount')) {
-                    $item_insert_data['local_ledger_item_tax_amount_before_discount'] = $return_tax_before_discount;
-                }
-                if (self::has_ledger_item_column('local_ledger_item_discount_after_tax')) {
-                    $item_insert_data['local_ledger_item_discount_after_tax'] = 0;
-                }
-                if (self::has_ledger_item_column('local_ledger_item_discount_amount_after_tax')) {
-                    $item_insert_data['local_ledger_item_discount_amount_after_tax'] = 0;
                 }
 
                 $item_insert = $wpdb->insert($ledger_item_table, $item_insert_data);

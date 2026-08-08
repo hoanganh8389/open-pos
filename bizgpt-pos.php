@@ -38,6 +38,20 @@ if (!defined('TMDPOS_POS_TABLE')) {
     define('TMDPOS_POS_TABLE', $wpdb->prefix . 'tmd_pos');
 }
 
+/*
+ * Tính tiền dòng hàng — bản riêng của POS để plugin chạy độc lập, không phụ
+ * thuộc tgs_shop_management. Nạp SỚM NHẤT vì gần như mọi luồng bán / trả / đổi
+ * đều gọi tới. Phải giữ giống TGS_Money bên tgs_shop_management.
+ */
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php';
+
+/*
+ * Tự vá dữ liệu cũ của từng site, mỗi site đúng một lần, ngay lần đầu có người
+ * mở trang. Không phải chạy tay 650 shop.
+ */
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-data-migration.php';
+TGS_POS_Data_Migration::init();
+
 if (!function_exists('tmdpos_run_installers')) {
     /**
      * Install POS pages on activation.

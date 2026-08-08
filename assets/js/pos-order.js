@@ -389,14 +389,13 @@ window.posOrderMethods = {
         const priceWithTax = parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
         const qty = parseFloat(item.qty || 0);
-        const taxPct = parseFloat(item.tax || 8);
+        // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
+        const taxPct = parseFloat(item.tax ?? 8) || 0;
         const divisor = 1 + taxPct / 100;
         const priceBeforeTax = Math.round(priceWithTax / divisor);
         const priceAfterDiscBefore = Math.round(priceBeforeTax * (1 - ck / 100));
         const discAmountBefore = Math.round(priceBeforeTax * (ck / 100)) * qty;
         const taxAfterDisc = Math.round(priceAfterDiscBefore * (taxPct / 100) * qty);
-        const taxBeforeDisc = Math.round((priceWithTax - priceBeforeTax) * qty);
-        const discAmountAfterTax = Math.round(priceWithTax * (ck / 100) * qty);
 
         products.push({
           product_id: tgs_product_id,
@@ -408,9 +407,8 @@ window.posOrderMethods = {
           discount_value: ck,             // CK%
           discount_type: "percent",
           discount_amount: discAmountBefore, // tiền CK trước thuế × SL
-          discount_after_tax: ck,         // CK% tính trên giá sau thuế (bằng CK% trước thuế)
-          discount_amount_after_tax: discAmountAfterTax, // tiền CK sau thuế × SL
-          tax_amount_before_discount: taxBeforeDisc,     // tiền thuế trước CK × SL
+          // Ba trường CK/thuế "sau thuế" và "trước CK" đã bỏ: server không còn
+          // lưu, và đều suy ra được từ price + discount_amount + tax_percent.
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "HTSoft import",
           is_gift: item.gift_type ? 1 : 0,                     // mã Z → local_ledger_item_gift_type=1
@@ -474,10 +472,6 @@ window.posOrderMethods = {
         );
         const unitDiscountBeforeTax = qty > 0 ? discountAmountBeforeTax / qty : 0;
         const unitPriceAfterDiscount = qty > 0 ? subtotalNoVat / qty : priceBeforeTax;
-        const taxAmountBeforeDiscount = Math.max(
-          0,
-          lineTotalWithTax - subtotalNoVatBeforeDiscount,
-        );
         const promotionDiscountMeta =
           typeof this.getCartItemPromotionMeta === "function"
             ? this.getCartItemPromotionMeta(item)
@@ -500,7 +494,6 @@ window.posOrderMethods = {
           discount_type: discountAmountBeforeTax > 0 ? (hasFixedBundleDiscount ? "vnd_line" : "vnd") : "",
           discount_value: discountAmountBeforeTax > 0 ? (hasFixedBundleDiscount ? discountAmountBeforeTax : unitDiscountBeforeTax) : 0,
           discount_amount: discountAmountBeforeTax,
-          tax_amount_before_discount: taxAmountBeforeDiscount,
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "Bán lẻ theo đơn POS",
           is_gift: item.gift_type ? 1 : 0,

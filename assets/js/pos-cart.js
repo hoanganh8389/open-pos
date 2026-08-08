@@ -1928,7 +1928,8 @@ window.posCartMethods = {
         // HTSoft: price = price_with_tax (VAT included) → trích VAT từ thành tiền sau CK
         const price = parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
-        const taxRate = parseFloat(item.tax || 8);
+        // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
+        const taxRate = parseFloat(item.tax ?? 8) || 0;
         const lineTotal = Math.round(price * qty * (1 - ck / 100));
         return total + Math.round(lineTotal * taxRate / (100 + taxRate));
       }
@@ -1946,7 +1947,8 @@ window.posCartMethods = {
         const qty = item.lotBarcodes?.length || item.qty || 0;
         const price = parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
-        const taxRate = parseFloat(item.tax || 8);
+        // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
+        const taxRate = parseFloat(item.tax ?? 8) || 0;
         const lineTotal = Math.round(price * qty * (1 - ck / 100));
         return total + Math.round(lineTotal * 100 / (100 + taxRate));
       }, 0);

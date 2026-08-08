@@ -344,14 +344,13 @@ class TGS_POS_Ajax_Adjustment_Export
                 'updated_at' => $now,
             ];
 
+            /*
+             * Phiếu xuất điều chỉnh không có tiền: giá 0, chiết khấu 0, không thuế.
+             * Hai cột discount_type và discount đã NGỪNG ghi — ghi 'percent'/0 vào
+             * đó chỉ tạo dữ liệu giả, không ai đọc.
+             */
             if (self::has_ledger_item_column('local_ledger_item_price_after_discount')) {
                 $insert_data['local_ledger_item_price_after_discount'] = 0;
-            }
-            if (self::has_ledger_item_column('local_ledger_item_discount_type')) {
-                $insert_data['local_ledger_item_discount_type'] = 'percent';
-            }
-            if (self::has_ledger_item_column('local_ledger_item_discount')) {
-                $insert_data['local_ledger_item_discount'] = 0;
             }
             if (self::has_ledger_item_column('local_ledger_item_discount_amount')) {
                 $insert_data['local_ledger_item_discount_amount'] = 0;
