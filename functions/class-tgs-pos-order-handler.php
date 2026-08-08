@@ -518,12 +518,22 @@ class TGS_POS_Order_Handler
                 $discount_value = 100;
                 $discount_amount = $price * $quantity;
             } elseif ($discount_value > 0 && $discount_amount <= 0) {
-                // Tính discount_amount nếu chưa có
-                if ($discount_type === 'percent') {
-                    $discount_amount = ($price * $quantity * $discount_value) / 100;
-                } else {
-                    $discount_amount = $discount_value * $quantity;
-                }
+                /*
+                 * Client không gửi sẵn tiền chiết khấu thì quy đổi ở đây, và
+                 * quy đổi bằng TGS_POS_Money để mọi plugin hiểu `vnd` /
+                 * `vnd_line` giống nhau.
+                 *
+                 * Bản cũ gộp chung: kiểu nào không phải `percent` cũng nhân số
+                 * lượng — nên `vnd_line` (giảm giá trọn gói cả dòng) bị nhân
+                 * thêm lần nữa. Chưa nổ vì POS luôn gửi kèm discount_amount,
+                 * nhưng là cái bẫy nằm sẵn.
+                 */
+                $discount_amount = TGS_POS_Money::discount_to_amount(
+                    $quantity,
+                    $price,
+                    $discount_value,
+                    $discount_type
+                );
             }
 
             // Tính giá sau discount
