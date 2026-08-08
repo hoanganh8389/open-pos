@@ -8974,8 +8974,15 @@ if (
                     Ghi chú: <span class="text-slate-700 font-medium" x-text="getLastOrderNote()"></span>
                 </p>
 
-                <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế -->
-                <div class="hidden flex gap-2">
+                <!--
+                    [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế
+
+                    Khối này từng để class "hidden" nên dù plugin hoá đơn có
+                    chèn nút, người dùng vẫn không thấy gì. Muốn ẩn lại thì
+                    thêm "hidden" vào đây — nhưng nhớ là hook vẫn chạy, chỉ có
+                    phần hiển thị bị giấu.
+                -->
+                <div class="flex gap-2 mt-2">
                     <?php
                     // Hook để plugin tgs-viettel-invoice chèn nút gửi CQT.
                     do_action('tgs_pos_receipt_footer_buttons');
