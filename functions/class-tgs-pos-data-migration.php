@@ -35,7 +35,34 @@ if (!defined('ABSPATH')) {
 class TGS_POS_Data_Migration
 {
     /** Phiên bản dữ liệu mong muốn. Bằng số thứ tự bước cuối cùng. */
-    const VERSION = 1;
+    const VERSION = 4;
+
+    /** Danh sách dòng đáng ngờ mà máy KHÔNG được tự quyết — người xem. */
+    const OPTION_CANH_BAO = 'tgs_pos_data_canh_bao';
+
+    /** Lần quét lại gần nhất (unix time). */
+    const OPTION_QUET_LAI = 'tgs_pos_data_quet_lai';
+
+    /**
+     * Khoảng cách giữa hai lần quét lại.
+     *
+     * Chạy đúng một lần rồi thôi là KHÔNG ĐỦ: dữ liệu cũ vẫn chảy vào sau đó —
+     * kéo DB từ server về, khôi phục bản sao lưu, đồng bộ từ phần mềm cũ. Đã
+     * gặp thật: site chạy vá xong ở phiên bản 4, hôm sau nạp thêm dữ liệu thật
+     * và một dòng hoàn sai lại nằm im trong bảng.
+     *
+     * Nên: bình thường mỗi lần vào trang chỉ tốn hai lần đọc option; mỗi ngày
+     * một lần thì quét lại toàn bộ. Các bước đều idempotent nên quét lại vô hại.
+     */
+    const QUET_LAI_MOI = DAY_IN_SECONDS;
+
+    /**
+     * Chênh lệch tiền coi như bằng nhau.
+     *
+     * Giá lưu 3 số lẻ, nhân lên rồi làm tròn có thể lệch 1-2đ mà không phải lỗi.
+     * Ngưỡng này giữ cho migration chỉ đụng vào cái SAI THẬT.
+     */
+    const EPSILON = 2;
 
     /** Phiên bản dữ liệu site đang có. */
     const OPTION_VERSION = 'tgs_pos_data_version';
@@ -69,13 +96,19 @@ class TGS_POS_Data_Migration
     {
         return array(
             1 => 'step_1_gia_dong_hoan_ve_truoc_thue',
+            2 => 'step_2_tach_lai_gia_va_thue_bi_lech',
+            3 => 'step_3_bu_tien_thue_con_thieu',
+            4 => 'step_4_soi_chiet_khau_dang_ngo',
         );
     }
 
     public static function maybe_run()
     {
-        // Đường về sớm của mọi request bình thường: một lần đọc option.
-        if ((int) get_option(self::OPTION_VERSION, 0) >= self::VERSION) {
+        $version_con_thieu = (int) get_option(self::OPTION_VERSION, 0) < self::VERSION;
+        $den_han_quet_lai  = (time() - (int) get_option(self::OPTION_QUET_LAI, 0)) > self::QUET_LAI_MOI;
+
+        // Đường về sớm của gần như mọi request: hai lần đọc option rồi thôi.
+        if (!$version_con_thieu && !$den_han_quet_lai) {
             return;
         }
 
@@ -89,33 +122,55 @@ class TGS_POS_Data_Migration
             $current = (int) get_option(self::OPTION_VERSION, 0);
 
             foreach (self::steps() as $version => $method) {
-                if ($version <= $current) {
+                /*
+                 * Bước đã chạy rồi vẫn chạy lại khi tới hạn quét: dữ liệu cũ có
+                 * thể mới chảy vào sau lần vá trước (kéo DB, khôi phục sao lưu).
+                 * Mọi bước đều idempotent nên chạy lại không hỏng gì.
+                 */
+                if ($version <= $current && !$den_han_quet_lai) {
                     continue;
                 }
 
                 $rows = (int) call_user_func(array(__CLASS__, $method));
-                $done[$method] = $rows;
+                if ($rows > 0 || $version > $current) {
+                    $done[$method] = $rows;
+                }
 
                 // Ghi nhận từng bước một. Bước 3 chết thì bước 1-2 vẫn được
                 // tính là xong, lần sau không chạy lại.
-                update_option(self::OPTION_VERSION, $version, false);
-                $current = $version;
+                if ($version > $current) {
+                    update_option(self::OPTION_VERSION, $version, false);
+                    $current = $version;
+                }
             }
 
-            update_option(self::OPTION_LOG, array(
-                'time'    => current_time('mysql'),
-                'version' => $current,
-                'rows'    => $done,
-            ), false);
-        } catch (Exception $e) {
+            update_option(self::OPTION_QUET_LAI, time(), false);
+
+            /* Lần quét không sửa gì thì đừng ghi đè nhật ký của lần vá thật. */
+            if (!empty($done)) {
+                update_option(self::OPTION_LOG, array(
+                    'time'    => current_time('mysql'),
+                    'version' => $current,
+                    'rows'    => $done,
+                ), false);
+            }
+        } catch (Throwable $e) {
             /*
              * Vá dữ liệu hỏng KHÔNG được làm sập trang bán hàng. Ghi log rồi
              * thôi; phiên bản chưa được nâng nên lần vào sau sẽ thử lại.
+             *
+             * Bắt Throwable chứ không phải Exception: lỗi lập trình trong một
+             * bước (gọi nhầm hàm, sai kiểu) ném ra Error, mà Error KHÔNG phải
+             * là Exception — bắt hụt là trắng màn hình đúng lúc shop đang bán.
              */
             error_log('[TGS POS] Vá dữ liệu lỗi: ' . $e->getMessage());
+        } finally {
+            /*
+             * finally chứ không phải đặt sau catch: chết kiểu gì cũng phải nhả
+             * khoá, không thì site đó bị chặn vá cho tới khi khoá hết hạn.
+             */
+            self::release_lock();
         }
-
-        self::release_lock();
     }
 
     /* =================================================================
@@ -162,6 +217,175 @@ class TGS_POS_Data_Migration
         );
 
         return $rows === false ? 0 : (int) $rows;
+    }
+
+    /**
+     * BƯỚC 2 — Tách lại đơn giá và tiền thuế cho dòng bị lưu sai tỉ lệ.
+     *
+     * Lỗi có thật: POS bán 980.000 (thuế 8%) nhưng giá trong DB còn cũ là
+     * 760.000. Lúc lưu, phần tiền hàng bị kẹp theo giá cũ còn tiền thuế nuốt
+     * trọn phần chênh:
+     *
+     *     đã lưu : 2 × 351.852  +  thuế 276.296  = 980.000  ← tổng ĐÚNG
+     *     phải là: 2 × 453.703,7 +  thuế  72.592,6 = 980.000
+     *
+     * Tổng tiền đúng nên không ai thấy, cho tới khi mở lại đơn thì bill dựng
+     * ra 760.000 — lệch hẳn tổng của chính hoá đơn đó. Tệ hơn: **số thuế sai
+     * đã đi vào dữ liệu kê khai**.
+     *
+     * SỐ NEO là THÀNH TIỀN (`quantity × price + tiền thuế`) — đó là tiền khách
+     * đã thật sự trả, đã đối chiếu khớp `local_ledger_total_amount` của phiếu.
+     * Migration giữ nguyên số đó và chỉ chia lại cho đúng tỉ lệ thuế.
+     *
+     * Chỉ đụng dòng KHÔNG CÓ chiết khấu: có CK thì bài toán còn ẩn số thứ hai,
+     * không suy ngược ra được, phải để người xem.
+     *
+     * ⚠️ PHẢI CHẠY SAU BƯỚC 1. Dòng hoàn chưa được nắn `price` về trước thuế
+     * cũng lọt vào điều kiện của bước này, và bước này sẽ chia lại theo một số
+     * neo đã sai. Các bước luôn chạy theo thứ tự tăng dần nên đúng, nhưng đừng
+     * đảo chỗ.
+     */
+    private static function step_2_tach_lai_gia_va_thue_bi_lech()
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'local_ledger_item';
+        if (!self::table_exists($table)) {
+            return 0;
+        }
+
+        $eps = (float) self::EPSILON;
+
+        /*
+         * Bảng dẫn xuất `goc` chụp lại giá trị TRƯỚC khi sửa. Không có nó thì
+         * cột thứ hai sẽ tính trên cột thứ nhất vừa bị đổi — sai lặng lẽ.
+         */
+        $rows = $wpdb->query(
+            "UPDATE {$table} li
+               JOIN (
+                    SELECT local_ledger_item_id AS id,
+                           quantity AS qty,
+                           local_ledger_item_tax_percent AS tp,
+                           quantity * price
+                             + COALESCE(local_ledger_item_tax_amount, 0) AS thanh_tien
+                      FROM {$table}
+                     WHERE local_ledger_item_type IN (1, 2, 3)
+                       AND quantity > 0
+                       AND COALESCE(local_ledger_item_tax_percent, 0) > 0
+                       AND COALESCE(local_ledger_item_discount_amount, 0) = 0
+                       AND ABS(
+                               COALESCE(local_ledger_item_tax_amount, 0)
+                               - quantity * price
+                                 * local_ledger_item_tax_percent / 100
+                           ) > {$eps}
+               ) goc ON goc.id = li.local_ledger_item_id
+                SET li.price = ROUND(goc.thanh_tien * 100 / (100 + goc.tp) / goc.qty, 3),
+                    li.local_ledger_item_tax_amount = ROUND(goc.thanh_tien * goc.tp / (100 + goc.tp), 3),
+                    li.local_ledger_item_price_after_discount =
+                        ROUND(goc.thanh_tien * 100 / (100 + goc.tp) / goc.qty, 3)"
+        );
+
+        return $rows === false ? 0 : (int) $rows;
+    }
+
+    /**
+     * BƯỚC 3 — Bù tiền thuế cho dòng có khai thuế suất mà bỏ trống tiền thuế.
+     *
+     * Dòng có `tax_percent` nhưng `tax_amount` rỗng thì mọi báo cáo cộng tiền
+     * thuế đều **thiếu**, trong khi nhìn vào dòng vẫn thấy có thuế suất.
+     *
+     * Tiền thuế suy được từ chính các cột gốc của dòng, đúng công thức (4)
+     * trong tài liệu, nên bù lại là an toàn.
+     *
+     * Bỏ qua dòng tiền hàng bằng 0 — bù vào cũng ra 0, không cần đụng.
+     */
+    private static function step_3_bu_tien_thue_con_thieu()
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'local_ledger_item';
+        if (!self::table_exists($table)) {
+            return 0;
+        }
+
+        $rows = $wpdb->query(
+            "UPDATE {$table}
+                SET local_ledger_item_tax_amount = ROUND(
+                        (quantity * price - COALESCE(local_ledger_item_discount_amount, 0))
+                        * local_ledger_item_tax_percent / 100, 3)
+              WHERE COALESCE(local_ledger_item_tax_percent, 0) > 0
+                AND COALESCE(local_ledger_item_tax_amount, 0) = 0
+                AND quantity * price > 0"
+        );
+
+        return $rows === false ? 0 : (int) $rows;
+    }
+
+    /**
+     * BƯỚC 4 — CHỈ SOI, KHÔNG SỬA: dòng ghi chiết khấu theo một đơn vị.
+     *
+     * Quy ước là `discount_amount` luôn là tiền CẢ DÒNG, trước thuế. Dòng nào
+     * ghi theo MỘT ĐƠN VỊ thì tiền hàng sau CK bị tính dư, doanh thu và số gửi
+     * cơ quan thuế đều sai.
+     *
+     * ── VÌ SAO KHÔNG TỰ SỬA ─────────────────────────────────────────────────
+     *
+     * Sửa CK là làm THAY ĐỔI THÀNH TIỀN của dòng. Muốn sửa cho đúng phải biết
+     * khách đã thật sự trả bao nhiêu, mà số đó nằm ở tổng của phiếu — phiếu
+     * nhiều dòng thì không chia ngược về từng dòng được. Đoán bừa là làm sai
+     * lệch doanh thu của phiếu đã chốt sổ.
+     *
+     * Nên bước này chỉ ghi danh sách ra option để người phụ trách xem, rồi
+     * quyết từng dòng. Nhìn thấy vấn đề vẫn hơn là không biết nó tồn tại.
+     *
+     * ── DẤU HIỆU ────────────────────────────────────────────────────────────
+     *
+     * Chỉ nhận ra được khi số lượng > 1: lúc đó tiền cả dòng và tiền một đơn vị
+     * mới khác nhau. Dòng số lượng = 1 thì hai cách ghi ra CÙNG MỘT SỐ, không
+     * có cách nào phân biệt — và cũng không gây hại, vì hai cách đều đúng.
+     *
+     * @return int Số dòng đáng ngờ tìm được (không phải số dòng đã sửa)
+     */
+    private static function step_4_soi_chiet_khau_dang_ngo()
+    {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'local_ledger_item';
+        if (!self::table_exists($table)) {
+            return 0;
+        }
+
+        $eps = (float) self::EPSILON;
+
+        /* Giới hạn để một site dữ liệu bẩn nặng không nuốt hết bộ nhớ. */
+        $rows = $wpdb->get_col(
+            "SELECT local_ledger_item_id
+               FROM {$table}
+              WHERE quantity > 1
+                AND local_ledger_item_price_after_discount > 0
+                AND price > local_ledger_item_price_after_discount
+                AND ABS(COALESCE(local_ledger_item_discount_amount, 0)
+                      - (price - local_ledger_item_price_after_discount)) <= {$eps}
+                AND ABS(COALESCE(local_ledger_item_discount_amount, 0)
+                      - (price - local_ledger_item_price_after_discount) * quantity) > {$eps}
+              LIMIT 500"
+        );
+
+        $rows = is_array($rows) ? array_map('intval', $rows) : array();
+
+        if (empty($rows)) {
+            // Lần quét sau không còn dòng nào thì xoá luôn danh sách cũ, để
+            // không ai đi soi một danh sách đã xử lý xong từ đời nào.
+            delete_option(self::OPTION_CANH_BAO);
+        } else {
+            update_option(self::OPTION_CANH_BAO, array(
+                'time'  => current_time('mysql'),
+                'viec'  => 'Chiết khấu ghi theo MỘT ĐƠN VỊ thay vì cả dòng — cần người xem',
+                'ids'   => $rows,
+            ), false);
+        }
+
+        return count($rows);
     }
 
     /* =================================================================
