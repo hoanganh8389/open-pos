@@ -575,6 +575,75 @@ if (
         flex: 0 0 15px;
     }
 
+    .pos-compact-menu__group {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        flex: 0 0 auto;
+    }
+
+    .pos-compact-menu__group-items {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        max-width: 0;
+        overflow: hidden;
+        opacity: 0;
+        transform: translateX(-8px);
+        pointer-events: none;
+        transition: max-width 0.28s ease, opacity 0.2s ease, transform 0.28s ease;
+        will-change: max-width, opacity, transform;
+    }
+
+    .pos-compact-menu__group.is-open .pos-compact-menu__group-items {
+        max-width: 2200px;
+        opacity: 1;
+        transform: translateX(0);
+        pointer-events: auto;
+        transition: max-width 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+            opacity 0.34s ease 0.08s,
+            transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .pos-compact-menu__group-toggle {
+        gap: 6px;
+    }
+
+    .pos-compact-menu__group-toggle::after {
+        content: '▾';
+        font-size: 11px;
+        opacity: 0.8;
+    }
+
+    .pos-compact-menu__group.is-open .pos-compact-menu__group-toggle::after {
+        content: '▴';
+    }
+
+    .pos-compact-menu__group-toggle::after {
+        transition: transform 0.25s ease;
+    }
+
+    .pos-compact-menu__group.is-open .pos-compact-menu__group-toggle {
+        box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+
+    .pos-compact-menu__btn--child {
+        background: #eff6ff;
+        border-color: #93c5fd;
+        color: #1e3a8a;
+        font-size: 11.5px;
+        padding: 8px 10px;
+        box-shadow: none;
+    }
+
+    .pos-compact-menu__btn--child:hover,
+    .pos-compact-menu__btn--child:focus-visible {
+        background: #dbeafe;
+        border-color: #60a5fa;
+        color: #1e3a8a;
+    }
+
     .pos-compact-toolbar {
         display: grid;
         grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
@@ -3043,23 +3112,66 @@ if (
                         <div class="pos-compact-menu">
                             <?php
                             $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
-                            foreach ($compact_sidebar_groups as $group) :
-                                foreach (($group['items'] ?? []) as $item) :
-                                    if (in_array(($item['key'] ?? ''), ['pos', 'expiring'], true)) {
+                            $compact_menu_groups = [
+                                'overview' => ['label' => 'Tổng quan', 'icon' => 'chart', 'items' => []],
+                                'sales' => ['label' => 'Bán hàng', 'icon' => 'shopping-bag', 'items' => []],
+                                'warehouse' => ['label' => 'Kho & Phiếu', 'icon' => 'swap', 'items' => []],
+                                'settings' => ['label' => 'Thiết lập', 'icon' => 'settings', 'items' => []],
+                            ];
+                            $compact_menu_group_keys = [
+                                'dashboard' => 'overview',
+                                'training' => 'overview',
+                                'orders' => 'sales',
+                                'customers' => 'sales',
+                                'return_history' => 'sales',
+                                'stock_report' => 'warehouse',
+                                'internal_transfers' => 'warehouse',
+                                'transfer_request' => 'warehouse',
+                                'money_transfer' => 'warehouse',
+                                'adjustment_export' => 'warehouse',
+                                'stock_max_existing' => 'settings',
+                                'stock_max_new' => 'settings',
+                                'selling_policies' => 'settings',
+                                'viettel_tax' => 'settings',
+                            ];
+                            foreach ($compact_sidebar_groups as $sidebar_group) {
+                                foreach (($sidebar_group['items'] ?? []) as $item) {
+                                    $item_key = $item['key'] ?? '';
+                                    if (in_array($item_key, ['pos', 'expiring'], true) || !isset($compact_menu_group_keys[$item_key])) {
                                         continue;
                                     }
+                                    $compact_menu_groups[$compact_menu_group_keys[$item_key]]['items'][] = $item;
+                                }
+                            }
+                            foreach ($compact_menu_groups as $compact_group_key => $compact_group) :
+                                if (empty($compact_group['items'])) {
+                                    continue;
+                                }
                             ?>
-                            <button type="button" class="pos-compact-menu__btn" data-compact-page-trigger="1"
-                                data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
-                                data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
-                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                    <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
-                                </svg>
-                                <span><?php echo esc_html($item['label'] ?? ''); ?></span>
-                            </button>
+                            <div class="pos-compact-menu__group" data-compact-menu-group="<?php echo esc_attr($compact_group_key); ?>">
+                                <button type="button" class="pos-compact-menu__btn pos-compact-menu__group-toggle"
+                                    aria-expanded="false">
+                                    <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                        viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                        <?php echo tgs_pos_render_sidebar_icon($compact_group['icon']); ?>
+                                    </svg>
+                                    <span><?php echo esc_html($compact_group['label']); ?></span>
+                                </button>
+                                <div class="pos-compact-menu__group-items">
+                                    <?php foreach ($compact_group['items'] as $item) : ?>
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child" data-compact-page-trigger="1"
+                                        data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
+                                        data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                            viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
+                                        </svg>
+                                        <span><?php echo esc_html($item['label'] ?? ''); ?></span>
+                                    </button>
+                                    <?php endforeach; ?>
+                                </div>
+                            </div>
                             <?php
-                                endforeach;
                             endforeach;
                             ?>
                             <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
@@ -12425,6 +12537,30 @@ if (
             }
 
             document.addEventListener('click', function(event) {
+                var groupToggle = event.target.closest('.pos-compact-menu__group-toggle');
+                if (groupToggle) {
+                    event.preventDefault();
+                    var group = groupToggle.closest('[data-compact-menu-group]');
+                    if (!group) {
+                        return;
+                    }
+
+                    var wasOpen = group.classList.contains('is-open');
+                    document.querySelectorAll('.pos-compact-menu__group.is-open').forEach(function(openGroup) {
+                        openGroup.classList.remove('is-open');
+                        var openToggle = openGroup.querySelector('.pos-compact-menu__group-toggle');
+                        if (openToggle) {
+                            openToggle.setAttribute('aria-expanded', 'false');
+                        }
+                    });
+
+                    if (!wasOpen) {
+                        group.classList.add('is-open');
+                        groupToggle.setAttribute('aria-expanded', 'true');
+                    }
+                    return;
+                }
+
                 var trigger = event.target.closest('[data-compact-page-trigger]');
                 if (trigger) {
                     event.preventDefault();
