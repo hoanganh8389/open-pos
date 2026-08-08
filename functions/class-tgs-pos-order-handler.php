@@ -496,6 +496,7 @@ class TGS_POS_Order_Handler
             $product_obj = $wpdb->get_row($wpdb->prepare(
                 "SELECT global_product_name_id,
                         global_product_sku,
+                        global_product_unit,
                         global_product_is_tracking
                  FROM {$product_table}
                  WHERE global_product_name_id = %d
@@ -576,6 +577,16 @@ class TGS_POS_Order_Handler
             $unit_quantity = floatval($product['unit_quantity'] ?? $quantity);
             $unit_ratio = floatval($product['unit_ratio'] ?? 1);
             $unit_name = sanitize_text_field($product['unit_name'] ?? $unit);
+
+            /*
+             * Dòng quà tặng KM do luồng khuyến mãi đẩy vào, không kèm đơn vị
+             * tính — nên trước đây 8/8 dòng tặng vào DB với ĐVT rỗng, báo cáo
+             * bỏ trống cột đó. Lấy đơn vị của chính sản phẩm để bù vào.
+             */
+            if ($unit_name === '') {
+                $unit_name = sanitize_text_field((string) ($product_obj->global_product_unit ?? ''));
+            }
+
             $total_weight_kg = floatval($product['total_weight_kg'] ?? 0);
 
             // Tạo item_meta để lưu thông tin bổ sung

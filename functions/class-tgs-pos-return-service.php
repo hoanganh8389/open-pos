@@ -539,6 +539,8 @@ class TGS_POS_Return_Service
                local_ledger_item_price_after_discount,
                local_ledger_item_tax_percent,
                local_ledger_item_tax_amount,
+               local_ledger_item_unit_name,
+               local_ledger_item_unit_ratio,
                local_ledger_item_meta
                FROM {$ledger_item_table}
               WHERE local_ledger_item_id IN ($id_placeholders)
@@ -672,6 +674,20 @@ class TGS_POS_Return_Service
                 }
                 $return_line_tax = $source_unit_tax * $return_qty;
 
+                /*
+                 * Chép ĐƠN VỊ BÁN từ dòng gốc sang dòng hoàn.
+                 *
+                 * Trước đây không chép: bán 1 Vỉ_4 rồi hoàn thì dòng hoàn chỉ
+                 * còn "3" trơ trọi, báo cáo bỏ trống cột ĐVT và SL ĐVMR — nhìn
+                 * không biết hoàn theo đơn vị gì.
+                 *
+                 * SL theo ĐVMR có thể ra số lẻ khi hoàn một phần (hoàn 3 hộp
+                 * của vỉ 4 thì bằng 0,75 vỉ). Đó là sự thật của nghiệp vụ, ghi
+                 * đúng còn hơn bỏ trống.
+                 */
+                $source_unit_name  = (string) ($original_map[$src_id]->local_ledger_item_unit_name ?? '');
+                $source_unit_ratio = max(1.0, (float) ($original_map[$src_id]->local_ledger_item_unit_ratio ?? 1));
+
                 // Meta đảm bảo truy vết về dòng gốc
                 $item_meta = [
                     'source_ledger_item_id'  => $src_id,
@@ -710,6 +726,9 @@ class TGS_POS_Return_Service
                     'local_ledger_item_discount_amount' => 0,
                     'local_ledger_item_tax_percent'     => floatval($original_map[$src_id]->local_ledger_item_tax_percent ?? 0),
                     'local_ledger_item_tax_amount'      => $return_line_tax,
+                    'local_ledger_item_unit_name'       => $source_unit_name,
+                    'local_ledger_item_unit_ratio'      => $source_unit_ratio,
+                    'local_ledger_item_unit_quantity'   => $return_qty / $source_unit_ratio,
                     'local_ledger_item_note'  => $reason,
                     'local_ledger_item_meta'  => json_encode($item_meta, JSON_UNESCAPED_UNICODE),
                     'local_ledger_item_type'  => self::ledger_type_return_item(),
