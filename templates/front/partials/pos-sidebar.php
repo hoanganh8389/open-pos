@@ -22,11 +22,19 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'section' => 'Kho vận',
                 'items' => [
                     ['key' => 'expiring', 'label' => 'Tồn kho', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
-                    ['key' => 'stock_report', 'label' => 'Báo cáo tồn kho', 'url' => home_url('pos-stock-report'), 'icon' => 'layers'],
                     ['key' => 'internal_transfers', 'label' => 'Phiếu nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
                     ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
                     ['key' => 'money_transfer', 'label' => 'Chuyển quỹ', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],
                     ['key' => 'adjustment_export', 'label' => 'Xuất điều chỉnh', 'url' => home_url('pos-adjustment-export'), 'icon' => 'arrow-up-box'],
+                ],
+            ],
+            [
+                'section' => 'Báo cáo',
+                'items' => [
+                    ['key' => 'stock_report', 'label' => 'Báo cáo tồn kho', 'url' => home_url('pos-stock-report'), 'icon' => 'layers'],
+                    ['key' => 'cskh_log', 'label' => 'Sổ chăm sóc khách hàng', 'url' => home_url('pos-cskh-log'), 'icon' => 'users'],
+                    ['key' => 'sales_report', 'label' => 'Báo cáo bán hàng', 'url' => home_url('pos-sales-report'), 'icon' => 'receipt'],
+                    ['key' => 'sales_summary', 'label' => 'Tổng hợp bán hàng', 'url' => home_url('pos-sales-summary'), 'icon' => 'chart'],
                 ],
             ],
             [

@@ -1,0 +1,300 @@
+<?php
+
+defined('ABSPATH') || exit;
+
+/**
+ * Read-only BC_TK sales services for the current POS shop.
+ * This intentionally does not load tgs-bc-tk or TGS_Money.
+ */
+final class TGS_POS_BCTK_Sales_Service
+{
+    private const APPROVED = 1;
+
+    public static function cskh($from, $to, $search = '')
+    {
+        global $wpdb;
+        $tables = self::tables();
+        if (!$tables) return [];
+
+        $person_join = $tables['person'] ? "LEFT JOIN {$tables['person']} pe ON pe.local_ledger_person_id = p.local_ledger_person_id" : '';
+        $person_fields = $tables['person']
+            ? "COALESCE(pe.local_ledger_person_code, '') AS kh_ma,
+                       COALESCE(pe.local_ledger_person_name, '') AS kh_ten,
+                       COALESCE(pe.local_ledger_person_phone, '') AS kh_dt,
+                       COALESCE(pe.local_ledger_person_address, '') AS kh_dchi,
+                       pe.local_ledger_person_baby_birthdate AS kh_ns"
+            : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt, '' AS kh_dchi, '' AS kh_ns";
+
+        [$from, $to] = self::dates($from, $to);
+        $sql = "SELECT p.local_ledger_code AS pbh, p.created_at AS ngay, li.local_product_sku AS sku,
+                       li.quantity AS qty, COALESCE(p.local_ledger_note, '') AS ghi_chu,
+                       {$person_fields}
+                  FROM {$tables['item']} li
+                  JOIN {$tables['ledger']} l ON l.local_ledger_id = li.local_ledger_id
+                  JOIN {$tables['ledger']} p ON p.local_ledger_id = l.local_ledger_parent_id
+                  {$person_join}
+                 WHERE li.local_ledger_item_type = 2
+                   AND p.local_ledger_type = 10
+                   AND l.local_ledger_approver_status = %d
+                   AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                   AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                   AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                   AND p.created_at BETWEEN %s AND %s
+                 ORDER BY p.created_at DESC, p.local_ledger_code";
+        $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
+        $info = self::product_info(array_column($rows, 'sku'));
+        $units = self::base_units(array_column($rows, 'sku'));
+        $out = [];
+        foreach ($rows as $row) {
+            $sku = (string) $row['sku'];
+            $product = $info[$sku] ?? [];
+            $out[] = [
+                'pbh' => (string) $row['pbh'], 'ngay' => (string) $row['ngay'], 'sku' => $sku,
+                'ten' => (string) ($product['name'] ?? ''), 'qty' => (float) $row['qty'],
+                'dvt' => (string) ($units[$sku] ?? ($product['unit'] ?? '')),
+                'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
+                'kh_dt' => (string) $row['kh_dt'], 'kh_dchi' => (string) $row['kh_dchi'],
+                'kh_ns' => (string) ($row['kh_ns'] ?? ''), 'ghi_chu' => self::note($row['ghi_chu']),
+            ];
+        }
+        return self::filter($out, $search, ['pbh', 'sku', 'ten', 'kh_ma', 'kh_ten', 'kh_dt']);
+    }
+
+    public static function sales_summary($from, $to, $kind = 'sale', $search = '')
+    {
+        global $wpdb;
+        $tables = self::tables();
+        if (!$tables) return [];
+        [$from, $to] = self::dates($from, $to);
+        $kind = in_array($kind, ['sale', 'return', 'all'], true) ? $kind : 'sale';
+        $type = $kind === 'return' ? '11' : ($kind === 'all' ? '10,11' : '10');
+        $person_join = $tables['person'] ? "LEFT JOIN {$tables['person']} pe ON pe.local_ledger_person_id = d.local_ledger_person_id" : '';
+        $person_fields = $tables['person']
+            ? "COALESCE(pe.local_ledger_person_code, '') AS kh_ma,
+                       COALESCE(pe.local_ledger_person_name, '') AS kh_ten,
+                       COALESCE(pe.local_ledger_person_phone, '') AS kh_dt"
+            : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt";
+        $meta_join = $tables['meta'] ? "LEFT JOIN {$tables['meta']} mt ON mt.local_ledger_meta_id = d.local_ledger_meta_id" : '';
+        $payment_field = $tables['meta']
+            ? "JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label')) AS httt"
+            : "'' AS httt";
+        $sql = "SELECT d.local_ledger_code AS pbh, d.local_ledger_type AS lt, d.created_at AS ngay,
+                       COALESCE(d.local_ledger_total_amount, 0) AS tong_tien, d.user_id AS nv_id,
+                       COALESCE(u.display_name, '') AS nv_ten, COALESCE(u.user_login, '') AS nv_ma,
+                       {$person_fields},
+                       COALESCE(d.local_ledger_note, '') AS ghi_chu,
+                       {$payment_field},
+                       (SELECT COALESCE(SUM(ch.local_ledger_total_amount), 0)
+                          FROM {$tables['ledger']} ch
+                         WHERE ch.local_ledger_parent_id = d.local_ledger_id
+                           AND ch.local_ledger_type IN (7, 8)
+                           AND ch.local_ledger_approver_status = %d
+                           AND (ch.is_deleted = 0 OR ch.is_deleted IS NULL)) AS da_tra
+                  FROM {$tables['ledger']} d
+                  {$person_join}
+                  {$meta_join}
+                  LEFT JOIN {$wpdb->users} u ON u.ID = d.user_id
+                 WHERE d.local_ledger_type IN ({$type})
+                   AND d.local_ledger_approver_status = %d
+                   AND (d.is_deleted = 0 OR d.is_deleted IS NULL)
+                   AND d.created_at BETWEEN %s AND %s
+                 ORDER BY d.created_at DESC, d.local_ledger_code";
+        $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
+        $out = [];
+        foreach ($rows as $row) {
+            $total = round((float) $row['tong_tien']);
+            $paid = round((float) $row['da_tra']);
+            $return = (string) $row['lt'] === '11';
+            $out[] = [
+                'pbh' => (string) $row['pbh'], 'ngay' => (string) $row['ngay'],
+                'ly_do' => $return ? 'NTH1' : 'XBA', 'tra_lai' => $return,
+                'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
+                'kh_dt' => (string) $row['kh_dt'], 'nv_ten' => (string) $row['nv_ten'],
+                'nv_ma' => (string) $row['nv_ma'], 'httt' => (string) ($row['httt'] ?? ''),
+                'tong' => $total, 'doanh_thu' => $return ? -$total : $total,
+                'da_tra' => $paid, 'con_no' => $total - $paid,
+                'ghi_chu' => self::note($row['ghi_chu']), 'kenh' => 'Tại shop',
+            ];
+        }
+        return self::filter($out, $search, ['pbh', 'ly_do', 'kh_ma', 'kh_ten', 'kh_dt', 'nv_ten', 'nv_ma', 'httt']);
+    }
+
+    public static function sales($from, $to, $kind = 'sale', $search = '')
+    {
+        global $wpdb;
+        $tables = self::tables();
+        if (!$tables) return [];
+        [$from, $to] = self::dates($from, $to);
+        $kind = in_array($kind, ['sale', 'return', 'all'], true) ? $kind : 'sale';
+        $type = $kind === 'return' ? '3' : ($kind === 'all' ? '2,3' : '2');
+        $person_join = $tables['person'] ? "LEFT JOIN {$tables['person']} pe ON pe.local_ledger_person_id = p.local_ledger_person_id" : '';
+        $person_fields = $tables['person']
+            ? "COALESCE(pe.local_ledger_person_code, '') AS kh_ma,
+                       COALESCE(pe.local_ledger_person_name, '') AS kh_ten,
+                       COALESCE(pe.local_ledger_person_phone, '') AS kh_dt"
+            : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt";
+        $meta_join = $tables['meta'] ? "LEFT JOIN {$tables['meta']} mt ON mt.local_ledger_meta_id = p.local_ledger_meta_id" : '';
+        $payment_field = $tables['meta']
+            ? "JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label')) AS httt"
+            : "'' AS httt";
+        $product_join = $tables['local_product'] ? "LEFT JOIN {$tables['local_product']} pn ON pn.local_product_name_id = li.local_product_name_id" : '';
+        $product_unit = $tables['local_product'] ? "COALESCE(pn.local_product_unit, '')" : "''";
+        $sql = "SELECT li.local_ledger_item_type AS it, li.local_product_sku AS sku, p.local_ledger_code AS pbh,
+                       p.created_at AS ngay, li.quantity AS qty, li.price AS gia,
+                       COALESCE(li.local_ledger_item_tax_percent, 0) AS thue_pct,
+                       COALESCE(li.local_ledger_item_unit_ratio, 1) AS ratio,
+                       COALESCE(li.local_ledger_item_discount_amount, 0) AS chiet_khau,
+                       COALESCE(li.local_ledger_item_tax_amount, 0) AS thue,
+                       COALESCE(li.local_ledger_item_unit_name, '') AS dvt_ban,
+                       COALESCE(li.local_ledger_item_unit_quantity, 0) AS sl_dvmr,
+                       COALESCE(li.lot_code, '') AS so_lo, li.exp_date AS exp_date,
+                       COALESCE(li.local_ledger_item_note, '') AS ghi_chu,
+                       COALESCE(u.display_name, '') AS nv_ten, COALESCE(u.user_login, '') AS nv_ma,
+                       {$person_fields},
+                       {$product_unit} AS dvcb_local,
+                       {$payment_field}
+                  FROM {$tables['item']} li
+                  JOIN {$tables['ledger']} l ON l.local_ledger_id = li.local_ledger_id
+                  JOIN {$tables['ledger']} p ON p.local_ledger_id = l.local_ledger_parent_id
+                  {$person_join}
+                  {$meta_join}
+                  {$product_join}
+                  LEFT JOIN {$wpdb->users} u ON u.ID = li.user_id
+                 WHERE li.local_ledger_item_type IN ({$type})
+                   AND p.local_ledger_type = 10
+                   AND l.local_ledger_approver_status = %d
+                   AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                   AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                   AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                   AND p.created_at BETWEEN %s AND %s
+                 ORDER BY p.created_at DESC, p.local_ledger_code";
+        $rows = $wpdb->get_results($wpdb->prepare($sql, self::APPROVED, $from . ' 00:00:00', $to . ' 23:59:59'), ARRAY_A) ?: [];
+        $skus = array_column($rows, 'sku');
+        $info = self::product_info($skus);
+        $groups = self::product_groups($skus);
+        $units = self::base_units($skus);
+        $out = [];
+        foreach ($rows as $row) {
+            $sku = (string) $row['sku'];
+            $product = $info[$sku] ?? [];
+            $group = $groups[$sku] ?? [];
+            $qty = (float) $row['qty'];
+            $ratio = max(1, (float) $row['ratio']);
+            $line = class_exists('TGS_POS_Money')
+                ? TGS_POS_Money::line($qty, (float) $row['gia'], (float) $row['chiet_khau'], (float) $row['thue_pct'])
+                : ['tien_hang_truoc_ck' => $qty * (float) $row['gia'], 'tien_hang_sau_ck' => ($qty * (float) $row['gia']) - (float) $row['chiet_khau']];
+            $tax = round((float) $row['thue']);
+            $total = round((float) $line['tien_hang_sau_ck'] + $tax);
+            $gross = round((float) $line['tien_hang_truoc_ck'] * (1 + (float) $row['thue_pct'] / 100));
+            $unit_price = self::rounded_unit_price($gross, $qty, $total);
+            $discount = max(0, $unit_price * $qty - $total);
+            $return = (string) $row['it'] === '3';
+            $out[] = [
+                'sku' => $sku, 'ten' => (string) ($product['name'] ?? ''), 'nhom' => (string) ($group['nhom'] ?? ''),
+                'ngay' => (string) $row['ngay'], 'pbh' => (string) $row['pbh'], 'ly_do' => $return ? 'NTH1' : 'XBA',
+                'tra_lai' => $return, 'qty' => $qty, 'gia' => $unit_price,
+                'gia_dvt' => round($unit_price * $ratio), 'ck' => $discount,
+                'tien' => $total, 'doanh_thu' => $return ? -$total : $total, 'thue' => $tax,
+                'truoc_thue' => $total - $tax, 'gia_von' => '',
+                'nv_ten' => (string) $row['nv_ten'], 'nv_ma' => (string) $row['nv_ma'],
+                'kh_ten' => (string) $row['kh_ten'], 'kh_ma' => (string) $row['kh_ma'], 'kh_dt' => (string) $row['kh_dt'],
+                'ghi_chu' => self::note($row['ghi_chu']), 'dvt' => (string) ($row['dvt_ban'] ?: ($units[$sku] ?? ($group['dvcb'] ?? ($product['unit'] ?? $row['dvcb_local'])))),
+                'sl_dvmr' => (float) $row['sl_dvmr'] ?: $qty / $ratio, 'httt' => (string) ($row['httt'] ?? ''),
+                'so_lo' => (string) $row['so_lo'], 'exp' => (string) ($row['exp_date'] ?? ''), 'kenh' => 'Tại shop',
+            ];
+        }
+        return self::filter($out, $search, ['sku', 'ten', 'nhom', 'pbh', 'ly_do', 'nv_ten', 'kh_ten', 'kh_dt', 'httt', 'so_lo']);
+    }
+
+    private static function tables()
+    {
+        global $wpdb;
+        $prefix = $wpdb->get_blog_prefix(get_current_blog_id());
+        $tables = ['ledger' => $prefix . 'local_ledger', 'item' => $prefix . 'local_ledger_item', 'person' => $prefix . 'local_ledger_person', 'meta' => $prefix . 'local_ledger_meta', 'local_product' => $prefix . 'local_product_name'];
+        foreach (['ledger', 'item'] as $key) {
+            if (self::exists($tables[$key]) !== $tables[$key]) return [];
+        }
+        foreach (['person', 'meta', 'local_product'] as $key) {
+            if (self::exists($tables[$key]) !== $tables[$key]) $tables[$key] = '';
+        }
+        return $tables;
+    }
+
+    private static function exists($table)
+    {
+        global $wpdb;
+        return (string) $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table));
+    }
+
+    private static function dates($from, $to)
+    {
+        $today = current_time('Y-m-d');
+        $valid = static function ($value) use ($today) {
+            $value = sanitize_text_field((string) $value);
+            $date = DateTime::createFromFormat('Y-m-d', $value);
+            return $date && $date->format('Y-m-d') === $value ? $value : $today;
+        };
+        $from = $valid($from); $to = $valid($to);
+        return $from <= $to ? [$from, $to] : [$to, $from];
+    }
+
+    private static function product_info(array $skus)
+    {
+        global $wpdb;
+        $skus = array_values(array_unique(array_filter($skus)));
+        $table = $wpdb->base_prefix . 'global_product_name';
+        if (!$skus || self::exists($table) !== $table) return [];
+        $ph = implode(',', array_fill(0, count($skus), '%s'));
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, global_product_name AS name, global_product_unit AS unit FROM {$table} WHERE global_product_sku IN ({$ph})", ...$skus), ARRAY_A) ?: [];
+        $map = []; foreach ($rows as $row) $map[(string) $row['sku']] = $row; return $map;
+    }
+
+    private static function product_groups(array $skus)
+    {
+        global $wpdb;
+        $skus = array_values(array_unique(array_filter($skus))); $table = $wpdb->base_prefix . 'global_product_name';
+        if (!$skus || self::exists($table) !== $table) return [];
+        $ph = implode(',', array_fill(0, count($skus), '%s'));
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, global_product_category_path AS nhom, global_product_unit AS dvcb FROM {$table} WHERE global_product_sku IN ({$ph})", ...$skus), ARRAY_A) ?: [];
+        $map = []; foreach ($rows as $row) $map[(string) $row['sku']] = $row; return $map;
+    }
+
+    private static function base_units(array $skus)
+    {
+        global $wpdb;
+        $skus = array_values(array_unique(array_filter($skus))); $table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
+        if (!$skus || self::exists($table) !== $table) return [];
+        $ph = implode(',', array_fill(0, count($skus), '%s'));
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, convert_unit AS unit FROM {$table} WHERE global_product_sku IN ({$ph}) AND convert_ratio = 1 ORDER BY global_htsoft_stock_convert_id ASC", ...$skus), ARRAY_A) ?: [];
+        $map = []; foreach ($rows as $row) if (!isset($map[(string) $row['sku']])) $map[(string) $row['sku']] = $row['unit']; return $map;
+    }
+
+    private static function note($note)
+    {
+        $note = (string) $note;
+        return preg_replace('/^.*?Ghi chú:\s*/u', '', $note) ?: $note;
+    }
+
+    private static function rounded_unit_price($gross, $qty, $total)
+    {
+        $gross = (float) $gross;
+        $qty = (float) $qty;
+        $total = (float) $total;
+        if ($qty <= 0) return 0;
+        $price = round($gross / $qty);
+        if ($price * $qty < $total) $price = (int) ceil($total / $qty);
+        return $price;
+    }
+
+    private static function filter(array $rows, $search, array $fields)
+    {
+        $search = trim((string) $search);
+        if ($search === '') return $rows;
+        $needle = function_exists('mb_strtolower') ? mb_strtolower($search, 'UTF-8') : strtolower($search);
+        return array_values(array_filter($rows, static function ($row) use ($needle, $fields) {
+            $value = ''; foreach ($fields as $field) $value .= ' ' . (string) ($row[$field] ?? '');
+            $value = function_exists('mb_strtolower') ? mb_strtolower($value, 'UTF-8') : strtolower($value);
+            return strpos($value, $needle) !== false;
+        }));
+    }
+}

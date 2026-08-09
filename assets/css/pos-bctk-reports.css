@@ -1,0 +1,5 @@
+.pos-bctk-report table th,
+.pos-bctk-report table td { white-space: nowrap; border-bottom: 1px solid #cbd5e1; }
+.pos-bctk-report table thead th { background: #f1f5f9; font-weight: 700; text-align: left; }
+.pos-bctk-report table tbody tr:hover { background: #f8fafc; }
+.pos-bctk-report table tfoot td { border-top: 2px solid #94a3b8; }

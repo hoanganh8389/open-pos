@@ -3116,6 +3116,7 @@ if (
                                 'overview' => ['label' => 'Tổng quan', 'icon' => 'chart', 'items' => []],
                                 'sales' => ['label' => 'Bán hàng', 'icon' => 'shopping-bag', 'items' => []],
                                 'warehouse' => ['label' => 'Kho & Phiếu', 'icon' => 'swap', 'items' => []],
+                                'reports' => ['label' => 'Báo cáo', 'icon' => 'chart', 'items' => []],
                                 'settings' => ['label' => 'Thiết lập', 'icon' => 'settings', 'items' => []],
                             ];
                             $compact_menu_group_keys = [
@@ -3124,11 +3125,14 @@ if (
                                 'orders' => 'sales',
                                 'customers' => 'sales',
                                 'return_history' => 'sales',
-                                'stock_report' => 'warehouse',
                                 'internal_transfers' => 'warehouse',
                                 'transfer_request' => 'warehouse',
                                 'money_transfer' => 'warehouse',
                                 'adjustment_export' => 'warehouse',
+                                'stock_report' => 'reports',
+                                'cskh_log' => 'reports',
+                                'sales_report' => 'reports',
+                                'sales_summary' => 'reports',
                                 'stock_max_existing' => 'settings',
                                 'stock_max_new' => 'settings',
                                 'selling_policies' => 'settings',
