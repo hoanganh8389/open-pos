@@ -530,6 +530,31 @@ class TGS_POS_Ajax_Return
 
         $items = [];
         foreach ($item_rows as $it) {
+            $qty = floatval($it->quantity);
+            if (!class_exists('TGS_POS_Money')) {
+                $money_file = TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php';
+                if (file_exists($money_file)) {
+                    require_once $money_file;
+                }
+            }
+
+            $item_meta = [];
+            if (!empty($it->local_ledger_item_meta)) {
+                $decoded_meta = json_decode((string) $it->local_ledger_item_meta, true);
+                $item_meta = is_array($decoded_meta) ? $decoded_meta : [];
+            }
+
+            $price_before_tax = floatval($it->price);
+            $money_line = class_exists('TGS_POS_Money') ? TGS_POS_Money::from_item($it) : [];
+            $line_total_after_tax = floatval($money_line['thanh_tien'] ?? 0);
+            $unit_price_after_tax = $qty > 0 ? $line_total_after_tax / $qty : 0;
+
+            $meta_unit_price_after_tax = floatval($item_meta['unit_price_after_tax'] ?? $item_meta['price_after_tax'] ?? 0);
+            if ($meta_unit_price_after_tax > 0) {
+                $unit_price_after_tax = $meta_unit_price_after_tax;
+                $line_total_after_tax = $unit_price_after_tax * $qty;
+            }
+
             $product = null;
             $sku = trim((string) ($it->local_product_sku ?? ''));
             if (class_exists('TGS_POS_Global_Products')) {
@@ -555,8 +580,10 @@ class TGS_POS_Ajax_Return
                 'item_id'     => intval($it->local_ledger_item_id),
                 'product_name' => $product_name !== '' ? $product_name : 'Sản phẩm',
                 'product_sku'  => $product_sku,
-                'quantity'    => floatval($it->quantity),
-                'price'       => floatval($it->price),
+                'quantity'    => $qty,
+                'price'       => $price_before_tax,
+                'unit_price_after_tax' => $unit_price_after_tax,
+                'line_total_after_tax' => $line_total_after_tax,
                 'is_tracking' => intval($it->is_tracking ?? 1),
             ];
         }

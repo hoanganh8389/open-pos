@@ -490,8 +490,8 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         const itemsHtml = items.length
             ? items.map((item) => {
                 const qty = Number(item.quantity || 0);
-                const price = Number(item.price || 0);
-                const lineTotal = qty * price;
+                const unitPriceAfterTax = Number(item.unit_price_after_tax ?? item.price_after_tax ?? item.price ?? 0);
+                const lineTotalAfterTax = Number(item.line_total_after_tax ?? (qty * unitPriceAfterTax));
                 return `
                     <div class="return-detail-item py-3">
                         <div class="flex items-start justify-between gap-3">
@@ -501,8 +501,8 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                                 <div class="text-sm text-gray-500">×${returnEsc(returnFormatNumber(qty))}</div>
                             </div>
                             <div class="text-right shrink-0">
-                                <div class="text-sm text-gray-700">${returnFormatMoney(price)}</div>
-                                <div class="text-sm font-semibold text-gray-900">${returnFormatMoney(lineTotal)}</div>
+                                <div class="text-sm text-gray-700">${returnFormatMoney(unitPriceAfterTax)}</div>
+                                <div class="text-sm font-semibold text-gray-900">${returnFormatMoney(lineTotalAfterTax)}</div>
                             </div>
                         </div>
                     </div>

@@ -1,5 +1,89 @@
+.pos-bctk-filter-grid {
+    display: grid;
+    grid-template-columns: 145px 145px 145px minmax(220px, 1fr) auto;
+    align-items: end;
+    gap: 8px;
+}
+.pos-bctk-filter.is-without-kind .pos-bctk-filter-grid {
+    grid-template-columns: 145px 145px minmax(220px, 1fr) auto;
+}
+.pos-bctk-filter-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+}
+.pos-bctk-filter-field input,
+.pos-bctk-filter-field select {
+    width: 100%;
+    height: 34px;
+    border: 1px solid #b8c5d6;
+    border-radius: 8px;
+    background: #fff;
+    padding: 4px 9px;
+    color: #1e293b;
+    font-size: 13px;
+    outline: none;
+}
+.pos-bctk-filter-field input:focus,
+.pos-bctk-filter-field select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, .14);
+}
+.pos-bctk-filter-button {
+    height: 34px;
+    border: 1px solid #b8c5d6;
+    border-radius: 8px;
+    background: #f8fafc;
+    padding: 4px 14px;
+    color: #1e3a8a;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.pos-bctk-filter-button:hover { background: #eaf2ff; border-color: #7da2d8; }
+.pos-bctk-table-wrap {
+    max-height: calc(100vh - 210px);
+    min-height: 260px;
+}
+.pos-bctk-report table {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+}
 .pos-bctk-report table th,
 .pos-bctk-report table td { white-space: nowrap; border-bottom: 1px solid #cbd5e1; }
-.pos-bctk-report table thead th { background: #f1f5f9; font-weight: 700; text-align: left; }
+.pos-bctk-report table th { padding: 6px 8px; }
+.pos-bctk-report table td { padding: 5px 8px; }
+.pos-bctk-report table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f1f5f9;
+    font-weight: 700;
+    text-align: left;
+}
 .pos-bctk-report table tbody tr:hover { background: #f8fafc; }
-.pos-bctk-report table tfoot td { border-top: 2px solid #94a3b8; }
+.pos-bctk-report table tfoot td {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    border-top: 2px solid #94a3b8;
+    background: #f8fafc;
+}
+.pos-bctk-report .pos-bctk-stt {
+    width: 48px;
+    min-width: 48px;
+    color: #475569;
+}
+
+@media (max-width: 760px) {
+    .pos-bctk-filter-grid,
+    .pos-bctk-filter.is-without-kind .pos-bctk-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pos-bctk-filter-field--search,
+    .pos-bctk-filter-button { grid-column: 1 / -1; }
+    .pos-bctk-table-wrap { max-height: calc(100vh - 260px); }
+}

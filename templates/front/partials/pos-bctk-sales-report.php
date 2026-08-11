@@ -55,18 +55,17 @@ tgs_pos_layout_header($config['title'], $report_type);
         <h1 class="text-xl font-bold text-slate-900"><?php echo esc_html($config['title']); ?></h1>
         <button id="pos-bctk-refresh" type="button" class="rounded-lg bg-blue-600 px-3 py-1 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Làm mới</button>
     </div>
-    <section class="rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
-        <div class="grid gap-2 md:grid-cols-[auto_auto_1fr_auto_auto] md:items-end">
-            <label class="text-sm font-medium text-slate-700">Từ ngày<input id="pos-bctk-from" type="date" class="mt-1 rounded-lg border border-slate-300 px-2 py-1 text-sm"></label>
-            <label class="text-sm font-medium text-slate-700">Đến ngày<input id="pos-bctk-to" type="date" class="mt-1 rounded-lg border border-slate-300 px-2 py-1 text-sm"></label>
-            <?php if (!empty($config['kind'])) : ?><label class="text-sm font-medium text-slate-700">Loại báo cáo<select id="pos-bctk-kind" class="mt-1 rounded-lg border border-slate-300 px-2 py-1 text-sm"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select></label><?php endif; ?>
-            <label class="text-sm font-medium text-slate-700">Tìm kiếm<input id="pos-bctk-search" type="search" placeholder="Mã phiếu, mã hàng, khách hàng..." class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-sm"></label>
-            <button id="pos-bctk-search-btn" type="button" class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100">Tìm kiếm</button>
+    <section class="pos-bctk-filter<?php echo empty($config['kind']) ? ' is-without-kind' : ''; ?> rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
+        <div class="pos-bctk-filter-grid">
+            <label class="pos-bctk-filter-field">Từ ngày<input id="pos-bctk-from" type="date"></label>
+            <label class="pos-bctk-filter-field">Đến ngày<input id="pos-bctk-to" type="date"></label>
+            <?php if (!empty($config['kind'])) : ?><label class="pos-bctk-filter-field">Loại báo cáo<select id="pos-bctk-kind"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select></label><?php endif; ?>
+            <label class="pos-bctk-filter-field pos-bctk-filter-field--search">Tìm kiếm<input id="pos-bctk-search" type="search" placeholder="Mã phiếu, mã hàng, khách hàng..."></label>
+            <button id="pos-bctk-search-btn" type="button" class="pos-bctk-filter-button">Tìm kiếm</button>
         </div>
     </section>
     <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
-        <div class="flex items-center justify-between border-b border-slate-300 bg-slate-50 px-2 py-1"><strong class="text-base text-slate-900"><?php echo esc_html($config['title']); ?></strong><span id="pos-bctk-count" class="text-sm text-slate-500">Chưa tải</span></div>
-        <div class="overflow-x-auto"><table class="min-w-max w-full text-sm"><thead><tr><?php foreach ($config['columns'] as $column) : ?><th class="px-2 py-1"><?php echo esc_html($column['label']); ?></th><?php endforeach; ?></tr></thead><tbody id="pos-bctk-body"><tr><td colspan="<?php echo count($config['columns']); ?>" class="px-3 py-8 text-center text-slate-500">Đang tải dữ liệu...</td></tr></tbody><tfoot id="pos-bctk-foot" class="hidden border-t border-slate-300 bg-slate-50 font-semibold text-slate-800"></tfoot></table></div>
+        <div class="pos-bctk-table-wrap overflow-auto"><table class="min-w-max w-full text-sm"><thead><tr><th class="pos-bctk-stt px-2 py-1">STT</th><?php foreach ($config['columns'] as $column) : ?><th class="px-2 py-1"><?php echo esc_html($column['label']); ?></th><?php endforeach; ?></tr></thead><tbody id="pos-bctk-body"><tr><td colspan="<?php echo count($config['columns']) + 1; ?>" class="px-3 py-8 text-center text-slate-500">Đang tải dữ liệu...</td></tr></tbody><tfoot id="pos-bctk-foot" class="hidden border-t border-slate-300 bg-slate-50 font-semibold text-slate-800"></tfoot></table></div>
     </section>
 </main>
 <script type="application/json" id="pos-bctk-config"><?php echo wp_json_encode(['action' => $config['action'], 'columns' => $config['columns'], 'totals' => $config['totals'], 'count' => $config['count']]); ?></script>

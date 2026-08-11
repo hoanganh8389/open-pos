@@ -1,29 +1,104 @@
 (function () {
     'use strict';
+
     var configNode = document.getElementById('pos-bctk-config');
     var config = configNode ? JSON.parse(configNode.textContent || '{}') : {};
     var settings = window.posBctkReports || {};
-    var body = document.getElementById('pos-bctk-body'), foot = document.getElementById('pos-bctk-foot');
-    var count = document.getElementById('pos-bctk-count'), from = document.getElementById('pos-bctk-from'), to = document.getElementById('pos-bctk-to');
-    var search = document.getElementById('pos-bctk-search'), kind = document.getElementById('pos-bctk-kind');
-    var today = new Date().toISOString().slice(0, 10); from.value = today; to.value = today;
-    function esc(v) { var n = document.createElement('span'); n.textContent = v == null ? '' : String(v); return n.innerHTML; }
-    function num(v) { return Number(v || 0).toLocaleString('vi-VN'); }
-    function money(v) { return num(v) + ' đ'; }
-    function display(v, col) { if (col.money) return v === '' || v == null ? '' : money(v); if (col.number) return num(v); if (col.key === 'tra_lai') return v ? 'Có' : ''; return String(v == null ? '' : v).replace('T', ' '); }
+    var body = document.getElementById('pos-bctk-body');
+    var foot = document.getElementById('pos-bctk-foot');
+    var count = document.getElementById('pos-bctk-count');
+    var from = document.getElementById('pos-bctk-from');
+    var to = document.getElementById('pos-bctk-to');
+    var search = document.getElementById('pos-bctk-search');
+    var kind = document.getElementById('pos-bctk-kind');
+    var today = new Date().toISOString().slice(0, 10);
+
+    from.value = today;
+    to.value = today;
+
+    function esc(value) {
+        var node = document.createElement('span');
+        node.textContent = value == null ? '' : String(value);
+        return node.innerHTML;
+    }
+
+    function num(value) {
+        return Number(value || 0).toLocaleString('vi-VN');
+    }
+
+    function money(value) {
+        return num(value) + ' \u0111';
+    }
+
+    function display(value, column) {
+        if (column.money) return value === '' || value == null ? '' : money(value);
+        if (column.number) return num(value);
+        if (column.key === 'tra_lai') return value ? 'C\u00f3' : '';
+        return String(value == null ? '' : value).replace('T', ' ');
+    }
+
+    function colspan() {
+        return config.columns.length + 1;
+    }
+
     function render(rows) {
-        count.textContent = rows.length.toLocaleString('vi-VN') + ' ' + (config.count || 'dòng');
-        if (!rows.length) { body.innerHTML = '<tr><td colspan="' + config.columns.length + '" class="px-3 py-8 text-center text-slate-500">Không có dữ liệu.</td></tr>'; foot.classList.add('hidden'); return; }
-        body.innerHTML = rows.map(function (row) { return '<tr>' + config.columns.map(function (col) { var align = col.money || col.number ? ' text-right' : ''; return '<td class="px-2 py-1' + align + '">' + esc(display(row[col.key], col)) + '</td>'; }).join('') + '</tr>'; }).join('');
+        if (count) count.textContent = rows.length.toLocaleString('vi-VN') + ' ' + (config.count || 'd\u00f2ng');
+
+        if (!rows.length) {
+            body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u.</td></tr>';
+            foot.classList.add('hidden');
+            return;
+        }
+
+        body.innerHTML = rows.map(function (row, rowIndex) {
+            return '<tr><td class="pos-bctk-stt px-2 py-1 text-right">' + (rowIndex + 1).toLocaleString('vi-VN') + '</td>' + config.columns.map(function (column) {
+                var align = column.money || column.number ? ' text-right' : '';
+                return '<td class="px-2 py-1' + align + '">' + esc(display(row[column.key], column)) + '</td>';
+            }).join('') + '</tr>';
+        }).join('');
+
         var totals = {};
-        (config.totals || []).forEach(function (key) { totals[key] = rows.reduce(function (sum, row) { return sum + Number(row[key] || 0); }, 0); });
-        foot.innerHTML = '<tr>' + config.columns.map(function (col, index) { if (index === 0) return '<td class="px-2 py-1">Tổng cộng</td>'; return '<td class="px-2 py-1 text-right">' + (totals[col.key] !== undefined ? (col.money ? money(totals[col.key]) : num(totals[col.key])) : '') + '</td>'; }).join('') + '</tr>';
+        (config.totals || []).forEach(function (key) {
+            totals[key] = rows.reduce(function (sum, row) {
+                return sum + Number(row[key] || 0);
+            }, 0);
+        });
+
+        foot.innerHTML = '<tr><td class="pos-bctk-stt px-2 py-1">T\u1ed5ng</td>' + config.columns.map(function (column) {
+            return '<td class="px-2 py-1 text-right">' + (totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '') + '</td>';
+        }).join('') + '</tr>';
         foot.classList.remove('hidden');
     }
+
     function load() {
-        body.innerHTML = '<tr><td colspan="' + config.columns.length + '" class="px-3 py-8 text-center text-slate-500">Đang tải dữ liệu...</td></tr>';
-        var data = new FormData(); data.append('action', config.action); data.append('nonce', settings.nonce || ''); data.append('from', from.value); data.append('to', to.value); data.append('search', search.value || ''); if (kind) data.append('kind', kind.value);
-        fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (r) { if (!r.success) throw new Error(r.data && r.data.message ? r.data.message : 'Không thể tải báo cáo.'); render(Array.isArray(r.data.rows) ? r.data.rows : []); }).catch(function (e) { body.innerHTML = '<tr><td colspan="' + config.columns.length + '" class="px-3 py-8 text-center text-rose-600">' + esc(e.message) + '</td></tr>'; foot.classList.add('hidden'); count.textContent = 'Lỗi tải dữ liệu'; });
+        body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">\u0110ang t\u1ea3i d\u1eef li\u1ec7u...</td></tr>';
+
+        var data = new FormData();
+        data.append('action', config.action);
+        data.append('nonce', settings.nonce || '');
+        data.append('from', from.value);
+        data.append('to', to.value);
+        data.append('search', search.value || '');
+        if (kind) data.append('kind', kind.value);
+
+        fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
+            .then(function (response) { return response.json(); })
+            .then(function (response) {
+                if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
+                render(Array.isArray(response.data.rows) ? response.data.rows : []);
+            })
+            .catch(function (error) {
+                body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
+                foot.classList.add('hidden');
+                if (count) count.textContent = 'L\u1ed7i t\u1ea3i d\u1eef li\u1ec7u';
+            });
     }
-    document.getElementById('pos-bctk-refresh').addEventListener('click', load); document.getElementById('pos-bctk-search-btn').addEventListener('click', load); search.addEventListener('keydown', function (e) { if (e.key === 'Enter') load(); }); if (kind) kind.addEventListener('change', load); load();
+
+    document.getElementById('pos-bctk-refresh').addEventListener('click', load);
+    document.getElementById('pos-bctk-search-btn').addEventListener('click', load);
+    search.addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') load();
+    });
+    if (kind) kind.addEventListener('change', load);
+    load();
 }());
