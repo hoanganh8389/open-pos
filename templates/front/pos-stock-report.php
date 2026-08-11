@@ -28,8 +28,21 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
             <strong class="text-base text-slate-900">Danh sách tồn kho</strong>
             <span id="pos-stock-count" class="text-sm text-slate-500">Chưa tải</span>
         </div>
-        <div class="overflow-x-auto">
-            <table class="min-w-[1100px] w-full text-sm">
+        <div class="pos-stock-table-wrap overflow-auto">
+            <table id="pos-stock-table" class="w-full text-sm">
+                <colgroup>
+                    <col data-stock-key="sku" style="width: var(--pos-stock-col-sku);">
+                    <col data-stock-key="name" style="width: var(--pos-stock-col-name);">
+                    <col data-stock-key="alias" style="width: var(--pos-stock-col-alias);">
+                    <col data-stock-key="qty" style="width: var(--pos-stock-col-qty);">
+                    <col data-stock-key="price" style="width: var(--pos-stock-col-price);">
+                    <col data-stock-key="amount" style="width: var(--pos-stock-col-amount);">
+                    <col data-stock-key="in_transit" style="width: var(--pos-stock-col-in_transit);">
+                    <col data-stock-key="max" style="width: var(--pos-stock-col-max);">
+                    <col data-stock-key="min" style="width: var(--pos-stock-col-min);">
+                    <col data-stock-key="need" style="width: var(--pos-stock-col-need);">
+                    <col data-stock-key="unit" style="width: var(--pos-stock-col-unit);">
+                </colgroup>
                 <thead class="bg-slate-100 text-left text-slate-700">
                     <tr>
                         <th class="px-2 py-1">Mã hàng</th>

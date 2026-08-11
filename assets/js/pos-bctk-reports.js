@@ -4,6 +4,7 @@
     var configNode = document.getElementById('pos-bctk-config');
     var config = configNode ? JSON.parse(configNode.textContent || '{}') : {};
     var settings = window.posBctkReports || {};
+    var table = document.getElementById('pos-bctk-table');
     var body = document.getElementById('pos-bctk-body');
     var foot = document.getElementById('pos-bctk-foot');
     var count = document.getElementById('pos-bctk-count');
@@ -41,6 +42,78 @@
         return config.columns.length + 1;
     }
 
+    function cell(key, value, classes) {
+        return '<td data-bctk-key="' + esc(key) + '" class="px-2 py-1 ' + (classes || '') + '" title="' + esc(value) + '">' + esc(value) + '</td>';
+    }
+
+    function setColumnWidth(key, width) {
+        if (!table || !key) return;
+        var safeWidth = Math.min(Math.max(Math.round(width), 48), 720);
+        table.style.setProperty('--pos-bctk-col-' + key, safeWidth + 'px');
+    }
+
+    function initColumnResize() {
+        if (!table || table.dataset.resizable === '1') return;
+        table.dataset.resizable = '1';
+
+        table.querySelectorAll('thead th[data-bctk-key]').forEach(function (header, index) {
+            var key = header.dataset.bctkKey || '';
+            if (!key || header.querySelector('.pos-excel-resizer')) return;
+
+            var resizer = document.createElement('span');
+            resizer.className = 'pos-excel-resizer';
+            resizer.title = 'K\u00e9o \u0111\u1ec3 \u0111\u1ed5i b\u1ec1 r\u1ed9ng, nh\u1ea5p \u0111\u00fap \u0111\u1ec3 v\u1eeba n\u1ed9i dung';
+            header.appendChild(resizer);
+
+            var startX = 0;
+            var startWidth = 0;
+
+            function readWidth() {
+                var value = getComputedStyle(table).getPropertyValue('--pos-bctk-col-' + key).trim();
+                var parsed = parseFloat(value);
+                return Number.isFinite(parsed) && parsed > 0 ? parsed : header.getBoundingClientRect().width || 80;
+            }
+
+            function move(event) {
+                setColumnWidth(key, startWidth + event.clientX - startX);
+            }
+
+            function stop() {
+                resizer.classList.remove('is-dragging');
+                document.body.style.cursor = '';
+                document.removeEventListener('mousemove', move);
+                document.removeEventListener('mouseup', stop);
+            }
+
+            resizer.addEventListener('mousedown', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+                startX = event.clientX;
+                startWidth = readWidth();
+                resizer.classList.add('is-dragging');
+                document.body.style.cursor = 'col-resize';
+                document.addEventListener('mousemove', move);
+                document.addEventListener('mouseup', stop);
+            });
+
+            resizer.addEventListener('dblclick', function (event) {
+                event.preventDefault();
+                event.stopPropagation();
+
+                var maxWidth = header.scrollWidth + 28;
+                table.querySelectorAll('tbody tr').forEach(function (row) {
+                    var cellNode = row.children[index];
+                    if (cellNode) maxWidth = Math.max(maxWidth, cellNode.scrollWidth + 28);
+                });
+                table.querySelectorAll('tfoot tr').forEach(function (row) {
+                    var cellNode = row.children[index];
+                    if (cellNode) maxWidth = Math.max(maxWidth, cellNode.scrollWidth + 28);
+                });
+                setColumnWidth(key, maxWidth);
+            });
+        });
+    }
+
     function render(rows) {
         if (count) count.textContent = rows.length.toLocaleString('vi-VN') + ' ' + (config.count || 'd\u00f2ng');
 
@@ -51,9 +124,9 @@
         }
 
         body.innerHTML = rows.map(function (row, rowIndex) {
-            return '<tr><td class="pos-bctk-stt px-2 py-1 text-right">' + (rowIndex + 1).toLocaleString('vi-VN') + '</td>' + config.columns.map(function (column) {
+            return '<tr>' + cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
                 var align = column.money || column.number ? ' text-right' : '';
-                return '<td class="px-2 py-1' + align + '">' + esc(display(row[column.key], column)) + '</td>';
+                return cell(column.key, display(row[column.key], column), align);
             }).join('') + '</tr>';
         }).join('');
 
@@ -64,8 +137,8 @@
             }, 0);
         });
 
-        foot.innerHTML = '<tr><td class="pos-bctk-stt px-2 py-1">T\u1ed5ng</td>' + config.columns.map(function (column) {
-            return '<td class="px-2 py-1 text-right">' + (totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '') + '</td>';
+        foot.innerHTML = '<tr>' + cell('stt', 'T\u1ed5ng', 'pos-bctk-stt') + config.columns.map(function (column) {
+            return cell(column.key, totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '', 'text-right');
         }).join('') + '</tr>';
         foot.classList.remove('hidden');
     }
@@ -94,6 +167,7 @@
             });
     }
 
+    initColumnResize();
     document.getElementById('pos-bctk-refresh').addEventListener('click', load);
     document.getElementById('pos-bctk-search-btn').addEventListener('click', load);
     search.addEventListener('keydown', function (event) {

@@ -2475,6 +2475,21 @@ class TGS_POS_Ajax_Order
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         $date_range = self::get_dashboard_date_range_from_request();
+        if (class_exists('TGS_POS_Index_Helper')) {
+            TGS_POS_Index_Helper::ensure_dashboard_indexes();
+        }
+
+        $cache_key = 'tgs_pos_dashboard_stats_' . md5(implode('|', [
+            get_current_blog_id(),
+            (string) ($date_range['start'] ?? ''),
+            (string) ($date_range['end'] ?? ''),
+            'v2',
+        ]));
+        $cached_payload = get_transient($cache_key);
+        if (is_array($cached_payload)) {
+            wp_send_json_success($cached_payload);
+        }
+
         $rows = self::get_dashboard_order_rows($date_range['start'], $date_range['end']);
         $return_summary = self::get_dashboard_return_summary($date_range['start'], $date_range['end']);
         $refund_summary = self::get_dashboard_refund_summary($date_range['start'], $date_range['end']);
@@ -2558,7 +2573,7 @@ class TGS_POS_Ajax_Order
             }
         }
 
-        wp_send_json_success([
+        $payload = [
             'date_range' => $date_range,
             'range_label' => $date_range['label'],
             'summary' => $summary,
@@ -2566,7 +2581,10 @@ class TGS_POS_Ajax_Order
             'hourly_breakdown' => array_values($hourly_breakdown),
             'top_products' => self::get_dashboard_top_products($date_range['start'], $date_range['end']),
             'gift_products' => self::get_dashboard_gift_products($date_range['start'], $date_range['end']),
-        ]);
+        ];
+
+        set_transient($cache_key, $payload, 60);
+        wp_send_json_success($payload);
     }
 
     private static function get_list_order_filters_from_request()
@@ -3080,10 +3098,19 @@ class TGS_POS_Ajax_Order
             return null;
         }
 
+        static $sku_cache = [];
+        static $id_cache = [];
+
         $sku = trim((string) ($row['local_product_sku'] ?? $row['product_sku'] ?? $row['sku'] ?? ''));
 
         if ($sku !== '') {
+            $sku_cache_key = get_current_blog_id() . '|sku|' . $sku;
+            if (array_key_exists($sku_cache_key, $sku_cache)) {
+                return $sku_cache[$sku_cache_key];
+            }
+
             $product = TGS_POS_Global_Products::get_product($sku, 'sku', get_current_blog_id());
+            $sku_cache[$sku_cache_key] = $product ?: null;
             if ($product) {
                 return $product;
             }
@@ -3094,7 +3121,16 @@ class TGS_POS_Ajax_Order
             $product_id = intval($row['local_product_name_id'] ?? $row['product_id'] ?? 0);
         }
 
-        return $product_id > 0 ? TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id()) : null;
+        if ($product_id <= 0) {
+            return null;
+        }
+
+        $id_cache_key = get_current_blog_id() . '|id|' . $product_id;
+        if (!array_key_exists($id_cache_key, $id_cache)) {
+            $id_cache[$id_cache_key] = TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id()) ?: null;
+        }
+
+        return $id_cache[$id_cache_key];
     }
 
     private static function is_dashboard_gift_item(array $row, array $item_meta = [])

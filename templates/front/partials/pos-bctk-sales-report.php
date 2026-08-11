@@ -65,7 +65,28 @@ tgs_pos_layout_header($config['title'], $report_type);
         </div>
     </section>
     <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
-        <div class="pos-bctk-table-wrap overflow-auto"><table class="min-w-max w-full text-sm"><thead><tr><th class="pos-bctk-stt px-2 py-1">STT</th><?php foreach ($config['columns'] as $column) : ?><th class="px-2 py-1"><?php echo esc_html($column['label']); ?></th><?php endforeach; ?></tr></thead><tbody id="pos-bctk-body"><tr><td colspan="<?php echo count($config['columns']) + 1; ?>" class="px-3 py-8 text-center text-slate-500">Đang tải dữ liệu...</td></tr></tbody><tfoot id="pos-bctk-foot" class="hidden border-t border-slate-300 bg-slate-50 font-semibold text-slate-800"></tfoot></table></div>
+        <div class="pos-bctk-table-wrap overflow-auto">
+            <table id="pos-bctk-table" class="w-full text-sm">
+                <colgroup>
+                    <col data-bctk-key="stt" style="width: var(--pos-bctk-col-stt);">
+                    <?php foreach ($config['columns'] as $column) : ?>
+                        <col data-bctk-key="<?php echo esc_attr($column['key']); ?>" style="width: var(--pos-bctk-col-<?php echo esc_attr($column['key']); ?>, var(--pos-bctk-col-default));">
+                    <?php endforeach; ?>
+                </colgroup>
+                <thead>
+                    <tr>
+                        <th class="pos-bctk-stt px-2 py-1" data-bctk-key="stt">STT</th>
+                        <?php foreach ($config['columns'] as $column) : ?>
+                            <th class="px-2 py-1" data-bctk-key="<?php echo esc_attr($column['key']); ?>"><?php echo esc_html($column['label']); ?></th>
+                        <?php endforeach; ?>
+                    </tr>
+                </thead>
+                <tbody id="pos-bctk-body">
+                    <tr><td colspan="<?php echo count($config['columns']) + 1; ?>" class="px-3 py-8 text-center text-slate-500">Đang tải dữ liệu...</td></tr>
+                </tbody>
+                <tfoot id="pos-bctk-foot" class="hidden border-t border-slate-300 bg-slate-50 font-semibold text-slate-800"></tfoot>
+            </table>
+        </div>
     </section>
 </main>
 <script type="application/json" id="pos-bctk-config"><?php echo wp_json_encode(['action' => $config['action'], 'columns' => $config['columns'], 'totals' => $config['totals'], 'count' => $config['count']]); ?></script>

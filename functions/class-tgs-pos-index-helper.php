@@ -57,5 +57,57 @@ if (!class_exists('TGS_POS_Index_Helper')) {
                 }
             }
         }
+
+        /**
+         * Ensure dashboard/report indexes exist on per-site ledger tables.
+         */
+        public static function ensure_dashboard_indexes()
+        {
+            global $wpdb;
+
+            $option_key = 'tgs_pos_dashboard_indexes_checked_v1';
+            if (get_option($option_key)) {
+                return;
+            }
+
+            $ledger_table = $wpdb->prefix . 'local_ledger';
+            $item_table = $wpdb->prefix . 'local_ledger_item';
+            $meta_table = $wpdb->prefix . 'local_ledger_meta';
+
+            $plans = [];
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ledger_table)) === $ledger_table) {
+                $plans[$ledger_table] = [
+                    'idx_tgs_pos_dashboard_type_source_date' => "CREATE INDEX idx_tgs_pos_dashboard_type_source_date ON {$ledger_table} (local_ledger_type, local_ledger_source, created_at, is_deleted)",
+                    'idx_tgs_pos_dashboard_parent_type' => "CREATE INDEX idx_tgs_pos_dashboard_parent_type ON {$ledger_table} (local_ledger_parent_id, local_ledger_type, is_deleted)",
+                    'idx_tgs_pos_dashboard_meta' => "CREATE INDEX idx_tgs_pos_dashboard_meta ON {$ledger_table} (local_ledger_meta_id)",
+                ];
+            }
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $item_table)) === $item_table) {
+                $plans[$item_table] = [
+                    'idx_tgs_pos_dashboard_item_ledger' => "CREATE INDEX idx_tgs_pos_dashboard_item_ledger ON {$item_table} (local_ledger_id, is_deleted)",
+                    'idx_tgs_pos_dashboard_item_source' => "CREATE INDEX idx_tgs_pos_dashboard_item_source ON {$item_table} (local_ledger_item_id, is_deleted)",
+                ];
+            }
+            if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $meta_table)) === $meta_table) {
+                $plans[$meta_table] = [
+                    'idx_tgs_pos_dashboard_meta_id' => "CREATE INDEX idx_tgs_pos_dashboard_meta_id ON {$meta_table} (local_ledger_meta_id)",
+                ];
+            }
+
+            foreach ($plans as $table => $indexes) {
+                $existing = $wpdb->get_results("SHOW INDEX FROM {$table}", ARRAY_A) ?: [];
+                $existing_names = array_unique(array_map(static function ($row) {
+                    return (string) ($row['Key_name'] ?? '');
+                }, $existing));
+
+                foreach ($indexes as $index_name => $sql) {
+                    if (!in_array($index_name, $existing_names, true)) {
+                        $wpdb->query($sql);
+                    }
+                }
+            }
+
+            update_option($option_key, time(), false);
+        }
     }
 }

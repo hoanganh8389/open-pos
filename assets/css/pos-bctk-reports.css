@@ -1,3 +1,28 @@
+.pos-bctk-report {
+    --pos-bctk-col-stt: 48px;
+    --pos-bctk-col-default: 112px;
+    --pos-bctk-col-pbh: 118px;
+    --pos-bctk-col-ngay: 138px;
+    --pos-bctk-col-sku: 98px;
+    --pos-bctk-col-ten: 260px;
+    --pos-bctk-col-qty: 64px;
+    --pos-bctk-col-dvt: 58px;
+    --pos-bctk-col-nhom: 170px;
+    --pos-bctk-col-ly_do: 72px;
+    --pos-bctk-col-tra_lai: 68px;
+    --pos-bctk-col-kh_ma: 86px;
+    --pos-bctk-col-kh_ten: 180px;
+    --pos-bctk-col-kh_dt: 108px;
+    --pos-bctk-col-kh_dchi: 220px;
+    --pos-bctk-col-kh_ns: 92px;
+    --pos-bctk-col-ghi_chu: 180px;
+    --pos-bctk-col-nv_ten: 130px;
+    --pos-bctk-col-nv_ma: 76px;
+    --pos-bctk-col-httt: 104px;
+    --pos-bctk-col-kenh: 90px;
+    --pos-bctk-col-so_lo: 100px;
+    --pos-bctk-col-exp: 92px;
+}
 .pos-bctk-filter-grid {
     display: grid;
     grid-template-columns: 145px 145px 145px minmax(220px, 1fr) auto;
@@ -50,18 +75,30 @@
     min-height: 260px;
 }
 .pos-bctk-report table {
+    width: max-content;
+    min-width: 100%;
+    table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;
     font-size: 13px;
 }
 .pos-bctk-report table th,
-.pos-bctk-report table td { white-space: nowrap; border-bottom: 1px solid #cbd5e1; }
+.pos-bctk-report table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-bottom: 1px solid #cbd5e1;
+}
 .pos-bctk-report table th { padding: 6px 8px; }
 .pos-bctk-report table td { padding: 5px 8px; }
 .pos-bctk-report table thead th {
     position: sticky;
     top: 0;
     z-index: 2;
+    overflow: hidden;
+    padding-right: 16px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     background: #f1f5f9;
     font-weight: 700;
     text-align: left;
@@ -71,6 +108,9 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     border-top: 2px solid #94a3b8;
     background: #f8fafc;
 }
@@ -78,6 +118,34 @@
     width: 48px;
     min-width: 48px;
     color: #475569;
+}
+.pos-bctk-report .pos-excel-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    width: 10px;
+    height: 100%;
+    cursor: col-resize;
+    user-select: none;
+    touch-action: none;
+    align-items: center;
+    justify-content: flex-end;
+    z-index: 3;
+}
+.pos-bctk-report .pos-excel-resizer::after {
+    content: "";
+    width: 2px;
+    height: 60%;
+    border-radius: 2px;
+    background: #9aacc2;
+    transition: background .14s ease, height .14s ease;
+}
+.pos-bctk-report .pos-excel-resizer:hover::after,
+.pos-bctk-report .pos-excel-resizer.is-dragging::after {
+    width: 3px;
+    height: 100%;
+    background: #2563eb;
 }
 
 @media (max-width: 760px) {
