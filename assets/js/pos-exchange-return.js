@@ -84,6 +84,36 @@ window.posExchangeReturnMethods = {
     return String(this.selectedCustomer?.id || this.selectedCustomer?.tgs_person_id || "").trim();
   },
 
+  normalizeExchangeReturnItem(item, index = 0) {
+    const unitRatio = Math.max(1, Number(item?.unit_ratio || item?.selectedSaleUnitRatio || 1));
+    const soldQty = Math.max(0, Number(item?.sold_qty || 0));
+    const remainingQty = Math.max(0, Number(item?.remaining_qty || 0));
+    const soldUnitQty = Math.max(0, Number(item?.sold_unit_qty ?? item?.unit_quantity ?? (soldQty / unitRatio)));
+    const remainingUnitQty = Math.max(0, Number(item?.remaining_unit_qty ?? (remainingQty / unitRatio)));
+    const unitPrice = Math.max(0, Number(item?.unit_price ?? item?.price ?? 0));
+
+    return {
+      ...item,
+      rowKey: item?.rowKey || `exchange_return_${item?.source_item_id || index}`,
+      selected: !!item?.selected,
+      return_qty: Math.max(0, Number(item?.return_qty || 0)),
+      max_qty: remainingUnitQty,
+      sold_qty: soldQty,
+      remaining_qty: remainingQty,
+      unit_ratio: unitRatio,
+      unit_name: item?.unit_name || item?.unit || "",
+      unit_quantity: soldUnitQty,
+      sold_unit_qty: soldUnitQty,
+      remaining_unit_qty: remainingUnitQty,
+      unit_price: unitPrice,
+      price: unitPrice,
+      unit_price_by_sale_unit: Math.max(
+        0,
+        Number(item?.unit_price_by_sale_unit ?? (unitPrice * unitRatio)),
+      ),
+    };
+  },
+
   buildExchangeReturnDraft() {
     const state =
       this.exchangeReturn && typeof this.exchangeReturn === "object"
@@ -91,13 +121,7 @@ window.posExchangeReturnMethods = {
         : this.createExchangeReturnState();
     const selectedSaleId = Number(state.selectedSaleId || 0);
     const saleItems = Array.isArray(state.saleItems)
-      ? state.saleItems.map((item, index) => ({
-          ...item,
-          rowKey: item?.rowKey || `exchange_return_${item?.source_item_id || index}`,
-          selected: !!item?.selected,
-          return_qty: Math.max(0, Number(item?.return_qty || 0)),
-          max_qty: Math.max(0, Number(item?.max_qty || item?.remaining_qty || 0)),
-        }))
+      ? state.saleItems.map((item, index) => this.normalizeExchangeReturnItem(item, index))
       : [];
     const reason = String(state.reason || "");
     const replacementNote = String(state.replacementNote || "");
@@ -175,13 +199,7 @@ window.posExchangeReturnMethods = {
     nextState.selectedSaleCode = String(draft.selectedSaleCode || nextState.selectedSale?.code || "");
     nextState.exportLedgerId = Number(draft.exportLedgerId || 0);
     nextState.saleItems = Array.isArray(draft.saleItems)
-      ? draft.saleItems.map((item, index) => ({
-          ...item,
-          rowKey: item?.rowKey || `exchange_return_${item?.source_item_id || index}`,
-          selected: !!item?.selected,
-          return_qty: Math.max(0, Number(item?.return_qty || 0)),
-          max_qty: Math.max(0, Number(item?.max_qty || item?.remaining_qty || 0)),
-        }))
+      ? draft.saleItems.map((item, index) => this.normalizeExchangeReturnItem(item, index))
       : [];
     nextState.reason = String(draft.reason || "");
     nextState.replacementNote = String(draft.replacementNote || "");
@@ -312,13 +330,17 @@ window.posExchangeReturnMethods = {
       this.exchangeReturn.selectedSaleId = this.exchangeReturn.selectedSale.id;
       this.exchangeReturn.selectedSaleCode = this.exchangeReturn.selectedSale.code;
       this.exchangeReturn.exportLedgerId = Number(payload.export_ledger_id || 0);
-      this.exchangeReturn.saleItems = (Array.isArray(payload.items) ? payload.items : []).map((item, index) => ({
-        ...item,
-        rowKey: `exchange_return_${item.source_item_id || index}`,
-        selected: false,
-        return_qty: 0,
-        max_qty: Number(item.remaining_qty || 0),
-      }));
+      this.exchangeReturn.saleItems = (Array.isArray(payload.items) ? payload.items : []).map((item, index) =>
+        this.normalizeExchangeReturnItem(
+          {
+            ...item,
+            rowKey: `exchange_return_${item.source_item_id || index}`,
+            selected: false,
+            return_qty: 0,
+          },
+          index,
+        ),
+      );
       this.exchangeReturn.orderPickerOpen = false;
       this.exchangeReturn.error = "";
       this.syncExchangeReturnDraftToCurrentTab();
@@ -370,20 +392,36 @@ window.posExchangeReturnMethods = {
     const rows = Array.isArray(this.exchangeReturn?.saleItems) ? this.exchangeReturn.saleItems : [];
     return rows
       .filter((item) => item && item.selected && Number(item.return_qty || 0) > 0)
-      .map((item) => ({
-        source_item_id: Number(item.source_item_id || 0),
-        local_product_name_id: Number(item.local_product_name_id || 0),
-        return_qty: Number(item.return_qty || 0),
-        price: Number(item.price || 0),
-        is_tracking: Number(item.is_tracking || 0),
-        lot_ids_to_return: Array.isArray(item.list_product_lots) ? item.list_product_lots : [],
-        exp_date: item.exp_date || "",
-      }));
+      .map((item) => {
+        const unitRatio = Math.max(1, Number(item.unit_ratio || 1));
+        const displayQty = Number(item.return_qty || 0);
+        const baseQty = displayQty * unitRatio;
+        const lots = Array.isArray(item.list_product_lots) ? item.list_product_lots : [];
+        const selectedLots = lots
+          .slice(0, Math.max(0, Math.round(baseQty)))
+          .map((lot) => (typeof lot === "object" && lot !== null ? Number(lot.id || 0) : Number(lot || 0)))
+          .filter((lotId) => lotId > 0);
+
+        return {
+          source_item_id: Number(item.source_item_id || 0),
+          local_product_name_id: Number(item.local_product_name_id || 0),
+          return_qty: baseQty,
+          return_unit_qty: displayQty,
+          unit_ratio: unitRatio,
+          unit_name: item.unit_name || "",
+          price: Number(item.price || item.unit_price || 0),
+          is_tracking: Number(item.is_tracking || 0),
+          lot_ids_to_return: selectedLots,
+          exp_date: item.exp_date || "",
+        };
+      });
   },
 
   getExchangeReturnTotal() {
-    return this.getExchangeReturnSelectedItems().reduce(
-      (sum, item) => sum + Number(item.price || 0) * Number(item.return_qty || 0),
+    const rows = Array.isArray(this.exchangeReturn?.saleItems) ? this.exchangeReturn.saleItems : [];
+    return rows.filter((item) => item && item.selected && Number(item.return_qty || 0) > 0).reduce(
+      (sum, item) =>
+        sum + Number(item.unit_price_by_sale_unit || 0) * Number(item.return_qty || 0),
       0,
     );
   },

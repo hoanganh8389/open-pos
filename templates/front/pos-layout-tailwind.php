@@ -8664,6 +8664,7 @@ if (
                                         <col style="width:72px;">
                                         <col style="width:72px;">
                                         <col style="width:72px;">
+                                        <col style="width:72px;">
                                         <col style="width:100px;">
                                         <col style="width:100px;">
                                         <col style="width:54px;">
@@ -8676,6 +8677,7 @@ if (
                                             <th>Đã bán</th>
                                             <th>Còn hoàn</th>
                                             <th>SL hoàn</th>
+                                            <th>ĐVT</th>
                                             <th>Đơn giá</th>
                                             <th>Tiền hoàn</th>
                                             <th>Ẩn</th>
@@ -8684,7 +8686,7 @@ if (
                                     <tbody>
                                         <template x-if="exchangeReturn.saleItems.length === 0">
                                             <tr class="pos-exchange-empty-state">
-                                                <td colspan="9" class="px-4 py-8 text-center text-sm text-slate-400">
+                                                <td colspan="10" class="px-4 py-8 text-center text-sm text-slate-400">
                                                     Chưa chọn đơn bán để hoàn.</td>
                                             </tr>
                                         </template>
@@ -8699,18 +8701,19 @@ if (
                                                 <td class="text-left font-semibold" x-text="item.product_name || ''">
                                                 </td>
                                                 <td class="text-left" x-text="item.product_sku || ''"></td>
-                                                <td class="text-right" x-text="formatNumber(item.sold_qty || 0)"></td>
+                                                <td class="text-right" x-text="formatNumber(item.sold_unit_qty || 0)"></td>
                                                 <td class="text-right font-semibold text-emerald-700"
-                                                    x-text="formatNumber(item.remaining_qty || 0)"></td>
+                                                    x-text="formatNumber(item.remaining_unit_qty || 0)"></td>
                                                 <td class="text-right">
                                                     <input type="number" min="0" step="1"
                                                         class="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-right"
                                                         :max="item.max_qty || 0" :value="item.return_qty || 0"
                                                         x-on:input="updateExchangeReturnQty(item, $event.target.value)">
                                                 </td>
-                                                <td class="text-right" x-text="formatNumber(item.price || 0)"></td>
+                                                <td class="text-center" x-text="item.unit_name || ''"></td>
+                                                <td class="text-right" x-text="formatNumber(item.unit_price_by_sale_unit || 0)"></td>
                                                 <td class="text-right font-semibold"
-                                                    x-text="formatNumber((item.return_qty || 0) * (item.price || 0))">
+                                                    x-text="formatNumber((item.return_qty || 0) * (item.unit_price_by_sale_unit || 0))">
                                                 </td>
                                                 <td class="text-center">
                                                     <button type="button"
@@ -8724,8 +8727,9 @@ if (
                                         <tr>
                                             <td colspan="5" class="text-right font-semibold">Tổng hoàn</td>
                                             <td class="text-right font-semibold"
-                                                x-text="formatNumber(getExchangeReturnSelectedItems().reduce((sum, item) => sum + Number(item.return_qty || 0), 0))">
+                                                x-text="formatNumber((exchangeReturn.saleItems || []).filter(item => item && item.selected).reduce((sum, item) => sum + Number(item.return_qty || 0), 0))">
                                             </td>
+                                            <td></td>
                                             <td></td>
                                             <td class="text-right font-semibold"
                                                 x-text="formatNumber(getExchangeReturnTotal())"></td>

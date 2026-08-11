@@ -554,6 +554,15 @@ class TGS_POS_Ajax_Return
                 $unit_price_after_tax = $meta_unit_price_after_tax;
                 $line_total_after_tax = $unit_price_after_tax * $qty;
             }
+            $unit_ratio = max(1.0, floatval($it->local_ledger_item_unit_ratio ?? ($item_meta['unit_ratio'] ?? 1)));
+            $unit_name = trim((string) ($it->local_ledger_item_unit_name ?? ($item_meta['unit_name'] ?? $item_meta['unit'] ?? '')));
+            $display_qty = floatval($it->local_ledger_item_unit_quantity ?? ($item_meta['unit_quantity'] ?? 0));
+            if ($display_qty <= 0) {
+                $display_qty = $unit_ratio > 0 ? $qty / $unit_ratio : $qty;
+            }
+            $display_unit_price_after_tax = $display_qty > 0
+                ? $line_total_after_tax / $display_qty
+                : $unit_price_after_tax * $unit_ratio;
 
             $product = null;
             $sku = trim((string) ($it->local_product_sku ?? ''));
@@ -581,8 +590,13 @@ class TGS_POS_Ajax_Return
                 'product_name' => $product_name !== '' ? $product_name : 'Sản phẩm',
                 'product_sku'  => $product_sku,
                 'quantity'    => $qty,
+                'display_quantity' => $display_qty,
+                'unit_quantity' => $display_qty,
+                'unit_ratio' => $unit_ratio,
+                'unit_name' => $unit_name,
                 'price'       => $price_before_tax,
                 'unit_price_after_tax' => $unit_price_after_tax,
+                'display_unit_price_after_tax' => $display_unit_price_after_tax,
                 'line_total_after_tax' => $line_total_after_tax,
                 'is_tracking' => intval($it->is_tracking ?? 1),
             ];

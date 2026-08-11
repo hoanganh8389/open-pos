@@ -246,6 +246,16 @@ class TGS_POS_Return_Service
         $export_ledger_id = intval($export_ledger->local_ledger_id);
 
         // 3. Lấy tất cả items từ phiếu xuất
+        $unit_quantity_select = self::has_ledger_item_column('local_ledger_item_unit_quantity')
+            ? 'li.local_ledger_item_unit_quantity'
+            : 'NULL';
+        $unit_ratio_select = self::has_ledger_item_column('local_ledger_item_unit_ratio')
+            ? 'li.local_ledger_item_unit_ratio'
+            : 'NULL';
+        $unit_name_select = self::has_ledger_item_column('local_ledger_item_unit_name')
+            ? 'li.local_ledger_item_unit_name'
+            : 'NULL';
+
         $sale_items = $wpdb->get_results($wpdb->prepare(
             "SELECT
                 li.local_ledger_item_id,
@@ -254,6 +264,9 @@ class TGS_POS_Return_Service
                 li.price,
                 li.local_ledger_item_price_after_discount,
                 li.local_ledger_item_tax_amount,
+                {$unit_quantity_select} AS local_ledger_item_unit_quantity,
+                {$unit_ratio_select} AS local_ledger_item_unit_ratio,
+                {$unit_name_select} AS local_ledger_item_unit_name,
                 li.list_product_lots,
                 li.exp_date,
                 li.is_tracking,
@@ -336,6 +349,14 @@ class TGS_POS_Return_Service
 
             $item_meta = self::resolve_source_sale_item_meta($row);
             $unit_price = self::resolve_source_sale_item_unit_return_price($row, $item_meta);
+            $unit_ratio = max(1.0, floatval($row->local_ledger_item_unit_ratio ?? ($item_meta['unit_ratio'] ?? 1)));
+            $unit_name = trim((string) ($row->local_ledger_item_unit_name ?? ($item_meta['unit_name'] ?? $item_meta['unit'] ?? '')));
+            $sold_unit_qty = floatval($row->local_ledger_item_unit_quantity ?? 0);
+            if ($sold_unit_qty <= 0) {
+                $sold_unit_qty = $unit_ratio > 0 ? $sold_qty / $unit_ratio : $sold_qty;
+            }
+            $returned_unit_qty = $unit_ratio > 0 ? $returned_qty / $unit_ratio : $returned_qty;
+            $remaining_unit_qty = max(0.0, $sold_unit_qty - $returned_unit_qty);
 
             $items_out[] = [
                 'source_item_id'        => $item_id,
@@ -343,9 +364,17 @@ class TGS_POS_Return_Service
                 'product_name'          => (string) ($row->local_product_name ?? ''),
                 'product_sku'           => (string) ($row->local_product_sku ?? ''),
                 'price'                 => $unit_price,
+                'unit_price'            => $unit_price,
+                'unit_price_by_sale_unit' => $unit_price * $unit_ratio,
                 'sold_qty'              => $sold_qty,
                 'returned_qty'          => $returned_qty,
                 'remaining_qty'         => $remaining_qty,
+                'unit_quantity'         => $sold_unit_qty,
+                'unit_ratio'            => $unit_ratio,
+                'unit_name'             => $unit_name,
+                'sold_unit_qty'         => $sold_unit_qty,
+                'returned_unit_qty'     => $returned_unit_qty,
+                'remaining_unit_qty'    => $remaining_unit_qty,
                 'is_tracking'           => intval($row->is_tracking ?? 1),
                 'list_product_lots'     => $lot_ids,
                 'exp_date'              => $row->exp_date ?: null,
