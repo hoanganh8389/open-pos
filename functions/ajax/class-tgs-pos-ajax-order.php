@@ -2694,6 +2694,10 @@ class TGS_POS_Ajax_Order
             "SHOW COLUMNS FROM $item_table LIKE %s",
             'local_ledger_item_unit_quantity'
         )) === 'local_ledger_item_unit_quantity';
+        $has_unit_ratio_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM $item_table LIKE %s",
+            'local_ledger_item_unit_ratio'
+        )) === 'local_ledger_item_unit_ratio';
         $has_local_item_qty_column = $wpdb->get_var($wpdb->prepare(
             "SHOW COLUMNS FROM $item_table LIKE %s",
             'local_ledger_item_qty'
@@ -2703,17 +2707,35 @@ class TGS_POS_Ajax_Order
             'quantity'
         )) === 'quantity';
 
-        if ($has_unit_quantity_column && $has_local_item_qty_column && $has_quantity_column) {
-            return 'COALESCE(NULLIF(li.local_ledger_item_unit_quantity, 0), li.local_ledger_item_qty, li.quantity)';
+        if ($has_local_item_qty_column && $has_quantity_column) {
+            $base_qty_expression = 'COALESCE(li.local_ledger_item_qty, li.quantity)';
+        } elseif ($has_local_item_qty_column) {
+            $base_qty_expression = 'li.local_ledger_item_qty';
+        } elseif ($has_quantity_column) {
+            $base_qty_expression = 'li.quantity';
+        } else {
+            $base_qty_expression = '1';
         }
-        if ($has_unit_quantity_column && $has_local_item_qty_column) {
-            return 'COALESCE(NULLIF(li.local_ledger_item_unit_quantity, 0), li.local_ledger_item_qty)';
-        }
-        if ($has_unit_quantity_column && $has_quantity_column) {
-            return 'COALESCE(NULLIF(li.local_ledger_item_unit_quantity, 0), li.quantity)';
-        }
+
         if ($has_unit_quantity_column) {
-            return 'li.local_ledger_item_unit_quantity';
+            $unit_qty_expression = 'NULLIF(li.local_ledger_item_unit_quantity, 0)';
+            $fallback_expression = $base_qty_expression !== '1'
+                ? "COALESCE($unit_qty_expression, $base_qty_expression)"
+                : "COALESCE($unit_qty_expression, 1)";
+
+            if ($has_unit_ratio_column && $base_qty_expression !== '1') {
+                return "CASE
+                    WHEN $unit_qty_expression IS NOT NULL
+                     AND li.local_ledger_item_unit_quantity > 0
+                     AND li.local_ledger_item_unit_quantity < 1
+                     AND COALESCE(li.local_ledger_item_unit_ratio, 0) > 0
+                     AND ($base_qty_expression / li.local_ledger_item_unit_ratio) > li.local_ledger_item_unit_quantity
+                    THEN $base_qty_expression / li.local_ledger_item_unit_ratio
+                    ELSE $fallback_expression
+                END";
+            }
+
+            return $fallback_expression;
         }
         if ($has_local_item_qty_column && $has_quantity_column) {
             return 'COALESCE(li.local_ledger_item_qty, li.quantity)';
@@ -3838,11 +3860,14 @@ class TGS_POS_Ajax_Order
 
     private static function get_list_order_item_ledger_id_expression($parent_alias, $ledger_table, $item_table)
     {
+        $type_sale = defined('TGS_LEDGER_TYPE_SALE') ? intval(TGS_LEDGER_TYPE_SALE) : 2;
+
         return "COALESCE(
             (
                 SELECT child_l.local_ledger_id
                 FROM $ledger_table child_l
                 WHERE child_l.local_ledger_parent_id = $parent_alias.local_ledger_id
+                  AND child_l.local_ledger_type = {$type_sale}
                   AND (child_l.is_deleted = 0 OR child_l.is_deleted IS NULL)
                   AND EXISTS (
                       SELECT 1

@@ -586,6 +586,15 @@ class TGS_POS_Order_Handler
             // Xử lý unit conversion (mặc định 1:1 nếu không có)
             $unit_quantity = floatval($product['unit_quantity'] ?? $quantity);
             $unit_ratio = floatval($product['unit_ratio'] ?? 1);
+            if ($unit_ratio > 0 && $unit_ratio < 1) {
+                $unit_ratio = 1 / $unit_ratio;
+                if ($unit_quantity <= 0) {
+                    $unit_quantity = $unit_ratio > 0 ? ($quantity / $unit_ratio) : $quantity;
+                }
+            }
+            if ($unit_ratio <= 0) {
+                $unit_ratio = 1;
+            }
             $unit_name = sanitize_text_field($product['unit_name'] ?? $unit);
 
             /*

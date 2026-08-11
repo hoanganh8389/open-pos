@@ -31,14 +31,18 @@ window.posCartMethods = {
     const safeBaseUnit = String(fallbackBaseUnit || "đơn vị").trim() || "đơn vị";
     const source = Array.isArray(configs) ? configs : [];
     const normalized = source
-      .map((cfg) => ({
-        unit: String(cfg?.unit || "").trim(),
-        ratio: Number(cfg?.ratio || 0),
-        unit_price:
-          cfg?.unit_price === null || cfg?.unit_price === undefined || cfg?.unit_price === ""
-            ? null
-            : Number(cfg.unit_price),
-      }))
+      .map((cfg) => {
+        const rawRatio = Number(cfg?.ratio || 0);
+        return {
+          unit: String(cfg?.unit || "").trim(),
+          // POS ratio is "1 sale unit = N smallest units"; converter rows can be inverse.
+          ratio: rawRatio > 0 && rawRatio < 1 ? 1 / rawRatio : rawRatio,
+          unit_price:
+            cfg?.unit_price === null || cfg?.unit_price === undefined || cfg?.unit_price === ""
+              ? null
+              : Number(cfg.unit_price),
+        };
+      })
       .filter(
         (cfg) =>
           cfg.unit &&
