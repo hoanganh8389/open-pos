@@ -66,34 +66,9 @@ if (!class_exists('Tmdpos_Init')) {
             // add pos template to poss menu
             add_filter('page_template', array($this, 'tmdpos_screen_template'));
 
-            // -----------------------------------------------------------------------
-            // [TGS] TẮt EMAIL "New Order" của WooCommerce cho đơn POS
-            //
-            // Filter được đăng ký tại đây (plugin init) để hoạt động ở MỌI request,
-            // kể cả khi TTCK gọi webhook xác nhận thanh toán (request riêng biệt).
-            //
-            // Nếu đăng ký trong create_woocommerce_order() thì filter chỉ sống trong
-            // request tạo đơn, sẽ biến mất khi TTCK webhook gọi đến.
-            //
-            // ĐỂ BẬT LẠI: comment toàn bộ khối add_filter bên dưới là xong.
-            // -----------------------------------------------------------------------
-            add_filter(
-                'woocommerce_email_enabled_new_order',
-                function ( $enabled, $order ) {
-                    // WooCommerce phiên bản mới truyền $order trực tiếp (tham số 2)
-                    // thay vì $email_object như phiên bản cũ
-                    if ( class_exists('WC_Abstract_Order') && $order instanceof WC_Abstract_Order ) {
-                        $created_via = method_exists( $order, 'get_created_via' ) ? $order->get_created_via() : '';
-                        if ( $created_via === 'tgs_pos' || $order->get_meta( '_pos_order' ) === 'yes' ) {
-                            return false; // Tắt email "New Order" cho đơn tạo từ POS
-                        }
-                    }
-                    return $enabled;
-                },
-                10,
-                2
-            );
-            // -----------------------------------------------------------------------
+            // POS không còn tạo đơn hàng WooCommerce (thanh toán QR do plugin
+            // thanh-toan-chuyen-khoan quản lý), nên filter tắt email "New Order"
+            // của WooCommerce đã được gỡ bỏ.
 
             // Bỏ các hook không cần thiết
         }
