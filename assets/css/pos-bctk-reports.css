@@ -4,18 +4,17 @@
     --pos-bctk-col-pbh: 118px;
     --pos-bctk-col-ngay: 138px;
     --pos-bctk-col-sku: 98px;
-    --pos-bctk-col-ten: 260px;
+    --pos-bctk-col-ten: 180px;
     --pos-bctk-col-qty: 64px;
     --pos-bctk-col-dvt: 58px;
-    --pos-bctk-col-nhom: 170px;
+    --pos-bctk-col-nhom: 140px;
     --pos-bctk-col-ly_do: 72px;
     --pos-bctk-col-tra_lai: 68px;
-    --pos-bctk-col-kh_ma: 86px;
-    --pos-bctk-col-kh_ten: 180px;
+    --pos-bctk-col-kh_ten: 150px;
     --pos-bctk-col-kh_dt: 108px;
-    --pos-bctk-col-kh_dchi: 220px;
+    --pos-bctk-col-kh_dchi: 170px;
     --pos-bctk-col-kh_ns: 92px;
-    --pos-bctk-col-ghi_chu: 180px;
+    --pos-bctk-col-ghi_chu: 150px;
     --pos-bctk-col-nv_ten: 130px;
     --pos-bctk-col-nv_ma: 76px;
     --pos-bctk-col-httt: 104px;
@@ -75,8 +74,8 @@
     min-height: 260px;
 }
 .pos-bctk-report table {
-    width: max-content;
-    min-width: 100%;
+    width: 100%;
+    min-width: 0;
     table-layout: fixed;
     border-collapse: separate;
     border-spacing: 0;

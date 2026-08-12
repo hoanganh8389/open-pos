@@ -7,7 +7,7 @@
     var foot = document.getElementById('pos-stock-foot');
     var count = document.getElementById('pos-stock-count');
     var search = document.getElementById('pos-stock-search');
-    var columnKeys = ['sku', 'name', 'alias', 'qty', 'price', 'amount', 'in_transit', 'max', 'min', 'need', 'unit'];
+    var columnKeys = ['stt', 'sku', 'name', 'alias', 'qty', 'price', 'amount', 'in_transit', 'max', 'need', 'unit'];
 
     function number(value) {
         return Number(value || 0).toLocaleString('vi-VN');
@@ -46,6 +46,20 @@
         return cell(key, text, 'text-right ' + (classes || ''));
     }
 
+    function readColumnWidth(key) {
+        var value = getComputedStyle(table).getPropertyValue('--pos-stock-col-' + key).trim();
+        var parsed = parseFloat(value);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 80;
+    }
+
+    function syncTableWidth() {
+        if (!table) return;
+        var width = columnKeys.reduce(function (total, key) {
+            return total + readColumnWidth(key);
+        }, 0);
+        table.style.width = width + 'px';
+    }
+
     function initColumnResize() {
         if (!table || table.dataset.resizable === '1') return;
         table.dataset.resizable = '1';
@@ -63,14 +77,13 @@
             var startWidth = 0;
 
             function applyWidth(width) {
-                var safeWidth = Math.min(Math.max(Math.round(width), 48), 720);
+                var safeWidth = Math.min(Math.max(Math.round(width), key === 'name' ? 80 : 48), 720);
                 table.style.setProperty('--pos-stock-col-' + key, safeWidth + 'px');
+                syncTableWidth();
             }
 
             function readWidth() {
-                var value = getComputedStyle(table).getPropertyValue('--pos-stock-col-' + key).trim();
-                var parsed = parseFloat(value);
-                return Number.isFinite(parsed) && parsed > 0 ? parsed : header.getBoundingClientRect().width || 80;
+                return readColumnWidth(key) || header.getBoundingClientRect().width || 80;
             }
 
             function move(event) {
@@ -120,17 +133,17 @@
             return;
         }
 
-        var totals = { qty: 0, amount: 0, transit: 0, max: 0, min: 0, need: 0 };
-        body.innerHTML = rows.map(function (row) {
+        var totals = { qty: 0, amount: 0, transit: 0, max: 0, need: 0 };
+        body.innerHTML = rows.map(function (row, rowIndex) {
             totals.qty += Number(row.qty || 0);
             totals.amount += Number(row.amount || 0);
             totals.transit += Number(row.in_transit || 0);
             totals.max += Number(row.max || 0);
-            totals.min += Number(row.min || 0);
             totals.need += Number(row.need || 0);
             var needClass = Number(row.need || 0) < 0 ? 'stock-negative' : '';
 
             return '<tr>' +
+                cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'text-right text-slate-500') +
                 cell('sku', row.sku, 'font-medium text-slate-900') +
                 cell('name', row.name) +
                 cell('alias', row.alias, 'text-slate-500') +
@@ -139,21 +152,20 @@
                 moneyCell('amount', row.amount) +
                 numberCell('in_transit', row.in_transit) +
                 optionalNumberCell('max', row.max) +
-                optionalNumberCell('min', row.min) +
                 optionalNumberCell('need', row.need, needClass) +
                 cell('unit', row.unit) +
                 '</tr>';
         }).join('');
 
         foot.innerHTML = '<tr>' +
-            '<td colspan="3" class="px-2 py-1" title="T\u1ed5ng c\u1ed9ng">T\u1ed5ng c\u1ed9ng</td>' +
+            '<td colspan="4" class="px-2 py-1" title="T\u1ed5ng c\u1ed9ng">T\u1ed5ng c\u1ed9ng</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.qty) + '">' + number(totals.qty) + '</td><td></td>' +
             '<td class="px-2 py-1 text-right" title="' + money(totals.amount) + '">' + money(totals.amount) + '</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.transit) + '">' + number(totals.transit) + '</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.max) + '">' + number(totals.max) + '</td>' +
-            '<td class="px-2 py-1 text-right" title="' + number(totals.min) + '">' + number(totals.min) + '</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.need) + '">' + number(totals.need) + '</td><td></td></tr>';
         foot.classList.remove('hidden');
+        syncTableWidth();
     }
 
     function load() {
@@ -176,7 +188,9 @@
             });
     }
 
+    syncTableWidth();
     initColumnResize();
+    window.addEventListener('resize', syncTableWidth);
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
     document.getElementById('pos-stock-search-btn').addEventListener('click', load);
     search.addEventListener('keydown', function (event) { if (event.key === 'Enter') load(); });

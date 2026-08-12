@@ -417,16 +417,16 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             if (is_page('pos-stock-report')) {
-                wp_enqueue_style('tmdpos-stock-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-stock-report.css', array(), '1.0.1');
-                wp_enqueue_script('tmdpos-stock-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-report.js', array(), '1.0.1', true);
+                wp_enqueue_style('tmdpos-stock-report-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-stock-report.css', array(), '1.0.4');
+                wp_enqueue_script('tmdpos-stock-report-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-stock-report.js', array(), '1.0.4', true);
                 wp_localize_script('tmdpos-stock-report-js', 'posStockReport', array(
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),
                 ));
             }
             if (is_page(array('pos-cskh-log', 'pos-sales-report', 'pos-sales-summary'))) {
-                wp_enqueue_style('tmdpos-bctk-reports-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-bctk-reports.css', array(), '1.0.2');
-                wp_enqueue_script('tmdpos-bctk-reports-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-bctk-reports.js', array(), '1.0.2', true);
+                wp_enqueue_style('tmdpos-bctk-reports-css', TMDPOS_PLUGIN_URL . 'assets/css/pos-bctk-reports.css', array(), '1.0.4');
+                wp_enqueue_script('tmdpos-bctk-reports-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-bctk-reports.js', array(), '1.0.4', true);
                 wp_localize_script('tmdpos-bctk-reports-js', 'posBctkReports', array(
                     'ajaxUrl' => admin_url('admin-ajax.php'),
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),

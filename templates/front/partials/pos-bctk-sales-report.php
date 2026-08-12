@@ -47,13 +47,21 @@ $report_config = [
     ],
 ];
 $config = $report_config[$report_type] ?? $report_config['cskh'];
+$config['columns'] = array_values(array_filter($config['columns'], static function ($column) {
+    return ($column['key'] ?? '') !== 'kh_ma';
+}));
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 tgs_pos_layout_header($config['title'], $report_type);
 ?>
 <main class="pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3" data-report-type="<?php echo esc_attr($report_type); ?>">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h1 class="text-xl font-bold text-slate-900"><?php echo esc_html($config['title']); ?></h1>
-        <button id="pos-bctk-refresh" type="button" class="rounded-lg bg-blue-600 px-3 py-1 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Làm mới</button>
+        <div class="flex items-center gap-2">
+            <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
+                <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+            </div>
+            <button id="pos-bctk-refresh" type="button" class="rounded-lg bg-blue-600 px-3 py-1 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Làm mới</button>
+        </div>
     </div>
     <section class="pos-bctk-filter<?php echo empty($config['kind']) ? ' is-without-kind' : ''; ?> rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
         <div class="pos-bctk-filter-grid">

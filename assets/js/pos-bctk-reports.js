@@ -35,7 +35,8 @@
         if (column.money) return value === '' || value == null ? '' : money(value);
         if (column.number) return num(value);
         if (column.key === 'tra_lai') return value ? 'C\u00f3' : '';
-        return String(value == null ? '' : value).replace('T', ' ');
+        var text = String(value == null ? '' : value);
+        return /^\d{4}-\d{2}-\d{2}T/.test(text) ? text.replace('T', ' ') : text;
     }
 
     function colspan() {
@@ -48,8 +49,31 @@
 
     function setColumnWidth(key, width) {
         if (!table || !key) return;
-        var safeWidth = Math.min(Math.max(Math.round(width), 48), 720);
+        var safeWidth = Math.min(Math.max(Math.round(width), key === 'ten' ? 80 : 48), 720);
         table.style.setProperty('--pos-bctk-col-' + key, safeWidth + 'px');
+        syncTableWidth();
+    }
+
+    function columnKeys() {
+        return ['stt'].concat((config.columns || []).map(function (column) { return column.key; }));
+    }
+
+    function readColumnWidth(key) {
+        var value = getComputedStyle(table).getPropertyValue('--pos-bctk-col-' + key).trim();
+        var parsed = parseFloat(value);
+        if (Number.isFinite(parsed) && parsed > 0) return parsed;
+
+        value = getComputedStyle(table).getPropertyValue('--pos-bctk-col-default').trim();
+        parsed = parseFloat(value);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 96;
+    }
+
+    function syncTableWidth() {
+        if (!table) return;
+        var width = columnKeys().reduce(function (total, key) {
+            return total + readColumnWidth(key);
+        }, 0);
+        table.style.width = width + 'px';
     }
 
     function initColumnResize() {
@@ -69,9 +93,7 @@
             var startWidth = 0;
 
             function readWidth() {
-                var value = getComputedStyle(table).getPropertyValue('--pos-bctk-col-' + key).trim();
-                var parsed = parseFloat(value);
-                return Number.isFinite(parsed) && parsed > 0 ? parsed : header.getBoundingClientRect().width || 80;
+                return readColumnWidth(key) || header.getBoundingClientRect().width || 80;
             }
 
             function move(event) {
@@ -141,6 +163,7 @@
             return cell(column.key, totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '', 'text-right');
         }).join('') + '</tr>';
         foot.classList.remove('hidden');
+        syncTableWidth();
     }
 
     function load() {
@@ -167,7 +190,9 @@
             });
     }
 
+    syncTableWidth();
     initColumnResize();
+    window.addEventListener('resize', syncTableWidth);
     document.getElementById('pos-bctk-refresh').addEventListener('click', load);
     document.getElementById('pos-bctk-search-btn').addEventListener('click', load);
     search.addEventListener('keydown', function (event) {
