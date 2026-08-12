@@ -81,15 +81,79 @@
     return rows;
   }
 
-  function buildExcelHtml(headers, rows) {
-    const colWidth = 220;
-    const colGroup = headers.map(() => `<col style="width:${colWidth}px;">`).join("");
+  function getColumnWidths(table, headers) {
+    const headerCells = table.querySelectorAll("thead tr th");
+    const cols = table.querySelectorAll("colgroup col");
+
+    return headers.map((header, index) => {
+      const headerWidth = headerCells[index] ? headerCells[index].getBoundingClientRect().width : 0;
+      const colWidth = cols[index] ? cols[index].getBoundingClientRect().width : 0;
+      const width = Math.round(headerWidth || colWidth || 120);
+      return Math.min(Math.max(width, 48), 420);
+    });
+  }
+
+  function normalizeHeader(value) {
+    return String(value || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function isNumberColumn(header) {
+    const text = normalizeHeader(header);
+    return text === "stt"
+      || text === "#"
+      || text === "sl"
+      || text.startsWith("sl ")
+      || text.includes("so luong")
+      || text.includes("ton dau")
+      || text.includes("ton cuoi")
+      || text.includes("ton max")
+      || text.includes("ton min")
+      || text.includes("can nhap");
+  }
+
+  function parseLocalizedNumber(value) {
+    let text = String(value == null ? "" : value)
+      .replace(/\u00a0/g, " ")
+      .replace(/\s+/g, "")
+      .trim();
+
+    if (!text || text === "-") return null;
+    if (!/^-?[\d.,]+$/.test(text)) return null;
+
+    if (text.includes(".") && text.includes(",")) {
+      text = text.replace(/\./g, "").replace(",", ".");
+    } else if (text.includes(",")) {
+      text = text.replace(",", ".");
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(text)) {
+      text = text.replace(/\./g, "");
+    }
+
+    const number = Number(text);
+    return Number.isFinite(number) ? number : null;
+  }
+
+  function buildExcelHtml(headers, rows, colWidths) {
+    const numberColumns = headers.map(isNumberColumn);
+    const colGroup = headers.map((header, index) => `<col style="width:${colWidths[index] || 120}px;">`).join("");
     const headRow = headers
       .map((header) => `<th style="mso-number-format:'\\@';">${escapeHtmlCell(header)}</th>`)
       .join("");
 
     const bodyRows = rows
-      .map((row) => `<tr>${row.map((cell) => `<td x:str style="mso-number-format:'\\@';">${escapeHtmlCell(cell)}</td>`).join("")}</tr>`)
+      .map((row) => `<tr>${row.map((cell, index) => {
+        if (numberColumns[index]) {
+          const parsed = parseLocalizedNumber(cell);
+          if (parsed !== null) {
+            return `<td style="mso-number-format:'General'; text-align:right;">${parsed}</td>`;
+          }
+        }
+        return `<td x:str style="mso-number-format:'\\@';">${escapeHtmlCell(cell)}</td>`;
+      }).join("")}</tr>`)
       .join("");
 
     return `
@@ -113,8 +177,8 @@
 </html>`;
   }
 
-  function downloadExcel(headers, rows, filenameBase) {
-    const excelHtml = buildExcelHtml(headers, rows);
+  function downloadExcel(headers, rows, filenameBase, colWidths) {
+    const excelHtml = buildExcelHtml(headers, rows, colWidths);
     const blob = new Blob(["\uFEFF" + excelHtml], { type: "application/vnd.ms-excel;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -151,11 +215,12 @@
       exportButton.addEventListener("click", function () {
         const headers = getHeaderCells(table);
         const rows = getBodyRows(table);
+        const colWidths = getColumnWidths(table, headers);
         if (!headers.length) {
           alert("Không tìm thấy header để xuất Excel.");
           return;
         }
-        downloadExcel(headers, rows, filenameBase);
+        downloadExcel(headers, rows, filenameBase, colWidths);
       });
     }
 
