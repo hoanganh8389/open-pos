@@ -425,7 +425,13 @@ window.posOrderMethods = {
         const saleUnitName =
           item.selectedSaleUnit || item.baseSaleUnit || item.unit || "";
         const priceWithTax = parseFloat(item.price || 0);
-        const taxPct = parseFloat(item.tax || 0);
+        const configuredDefaultTax = Number(window.posTailwindConfig?.defaultTaxPercent ?? 8);
+        const rawTax = item.tax;
+        const parsedTax = rawTax === null || rawTax === undefined || rawTax === ""
+          ? configuredDefaultTax
+          : Number(rawTax);
+        // 0% là hợp lệ; chỉ dữ liệu thiếu/không hợp lệ mới nhận mặc định.
+        const taxPct = Number.isFinite(parsedTax) ? parsedTax : configuredDefaultTax;
         const divisor = 1 + taxPct / 100;
         const lineTotalWithTax = Math.round(priceWithTax * qty);
         const lineDiscountWithTax = Math.max(

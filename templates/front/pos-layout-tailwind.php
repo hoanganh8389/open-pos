@@ -37,6 +37,7 @@ $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
 $store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
 $startup_logo = TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
+$default_tax_percent = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
 
 if (!function_exists('tgs_pos_normalize_current_site_logo_url')) {
     function tgs_pos_normalize_current_site_logo_url($logo_url)
@@ -126,6 +127,7 @@ if (
     <script>
     window.posTailwindConfig = {
         ajaxUrl: '<?php echo admin_url('admin-ajax.php'); ?>',
+        defaultTaxPercent: <?php echo wp_json_encode($default_tax_percent); ?>,
         nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
         tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
         dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',

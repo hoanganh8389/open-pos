@@ -497,7 +497,8 @@ class TGS_POS_Order_Handler
                 "SELECT global_product_name_id,
                         global_product_sku,
                         global_product_unit,
-                        global_product_is_tracking
+                        global_product_is_tracking,
+                        global_product_tax
                  FROM {$product_table}
                  WHERE global_product_name_id = %d
                  LIMIT 1",
@@ -552,10 +553,21 @@ class TGS_POS_Order_Handler
             }
 
             /*
-             * Thuế suất theo TỪNG MÃ HÀNG, không có mặc định 8% ở đâu cả.
-             * Không khai thuế thì coi như 0%.
+             * Catalog là nguồn chuẩn. NULL/rỗng nghĩa là chưa khai và dùng mặc
+             * định 8%; số 0 vẫn là thuế suất hợp lệ, tuyệt đối không đổi thành 8.
+             * Payload chỉ là dự phòng cho các luồng nhập ngoài catalog.
              */
-            $tax_percent = floatval($product['tax_percent'] ?? 0);
+            $catalog_tax = $product_obj->global_product_tax ?? null;
+            $payload_tax = $product['tax_percent'] ?? null;
+            $default_tax = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
+
+            if ($catalog_tax !== null && $catalog_tax !== '') {
+                $tax_percent = max(0.0, min(100.0, floatval($catalog_tax)));
+            } elseif ($payload_tax !== null && $payload_tax !== '' && floatval($payload_tax) > 0) {
+                $tax_percent = max(0.0, min(100.0, floatval($payload_tax)));
+            } else {
+                $tax_percent = $default_tax;
+            }
 
             /*
              * Công thức tiền của dòng lấy từ TGS_POS_Money — một nơi duy nhất,
@@ -563,7 +575,13 @@ class TGS_POS_Order_Handler
              */
             $line_money = TGS_POS_Money::line($quantity, $price, $discount_amount, $tax_percent);
 
-            $tax_amount = array_key_exists('tax_amount', $product)
+            $payload_has_tax = $payload_tax !== null && $payload_tax !== '';
+            $payload_tax_matches = $payload_has_tax
+                && abs(floatval($payload_tax) - $tax_percent) < 0.00001;
+
+            // Nếu trình duyệt cũ gửi 0% cho mặt hàng chưa khai, phải tính lại tiền
+            // thuế theo 8% đã chốt ở server; không nhận tax_amount=0 đi kèm.
+            $tax_amount = array_key_exists('tax_amount', $product) && $payload_tax_matches
                 ? max(0.0, floatval($product['tax_amount']))
                 : max(0.0, $line_money['thue']);
 
@@ -659,8 +677,8 @@ class TGS_POS_Order_Handler
                  * báo cáo doanh thu sai ngẫu nhiên mà không có dấu hiệu gì.
                  */
                 'local_ledger_item_discount_amount' => $discount_amount,
-                'local_ledger_item_tax_percent' => $tax_percent > 0 ? $tax_percent : null,
-                'local_ledger_item_tax_amount' => $tax_amount > 0 ? $tax_amount : null,
+                'local_ledger_item_tax_percent' => $tax_percent,
+                'local_ledger_item_tax_amount' => $tax_amount,
 
                 /*
                  * Giữ price_after_discount vì hoá đơn điện tử và màn lịch sử đơn

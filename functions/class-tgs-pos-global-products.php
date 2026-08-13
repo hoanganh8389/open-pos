@@ -1047,6 +1047,11 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $is_tracking = (int) ($product['global_product_is_tracking'] ?? 0) === 1;
             $image = !empty($product['global_product_thumbnail']) ? (string) $product['global_product_thumbnail'] : self::default_image();
             $is_under24 = array_key_exists('is_under_24m', $options) ? (int) $options['is_under_24m'] : (int) ($product['is_under_24m'] ?? self::is_under24_sku($sku));
+            $raw_tax = $product['global_product_tax'] ?? null;
+            $default_tax = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
+            $tax = ($raw_tax === null || $raw_tax === '')
+                ? $default_tax
+                : max(0.0, min(100.0, (float) $raw_tax));
 
             return [
                 'id' => $id,
@@ -1061,7 +1066,8 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 'barcode_main' => (string) ($product['global_product_barcode_main'] ?? ''),
                 'price' => $price_after_tax,
                 'price_before_tax' => $price_before_tax,
-                'tax' => (float) ($product['global_product_tax'] ?? 0),
+                // Chỉ dùng mặc định khi chưa khai; giá trị 0 là thuế suất hợp lệ.
+                'tax' => $tax,
                 'image' => $image,
                 'is_tracking' => $is_tracking,
                 'stock_qty' => $stock,
@@ -1319,7 +1325,9 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $rows = $wpdb->get_results($sql, ARRAY_A) ?: [];
 
             // Chuẩn hóa dữ liệu
-            $products = array_map(static function ($row) {
+            $default_tax = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
+            $products = array_map(static function ($row) use ($default_tax) {
+                $raw_tax = $row['tax'] ?? null;
                 $base = [
                     'id' => (int) ($row['id'] ?? 0),
                     'sku' => (string) ($row['sku'] ?? ''),
@@ -1332,7 +1340,10 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     'is_tracking' => (int) ($row['is_tracking'] ?? 0) === 1,
                     'is_under_24m' => (int) ($row['is_under_24m'] ?? 0),
                     'unit' => (string) ($row['unit'] ?? ''),
-                    'tax' => (float) ($row['tax'] ?? 0),
+                    // NULL/rỗng là chưa khai; số 0 là một thuế suất hợp lệ.
+                    'tax' => ($raw_tax === null || $raw_tax === '')
+                        ? $default_tax
+                        : max(0.0, min(100.0, (float) $raw_tax)),
                 ];
 
                 // Thêm thông tin ĐVT lớn nếu có giá từ bảng converter
