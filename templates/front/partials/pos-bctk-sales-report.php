@@ -60,7 +60,7 @@ tgs_pos_layout_header($config['title'], $report_type);
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-bctk-table" data-export-filename="<?php echo esc_attr($report_type); ?>">
                 <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
             </div>
-            <button id="pos-bctk-refresh" type="button" class="rounded-lg bg-blue-600 px-3 py-1 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Làm mới</button>
+            <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm border border-blue-600 bg-white text-blue-600 hover:bg-blue-50">Làm mới</button>
         </div>
     </div>
     <section class="pos-bctk-filter<?php echo empty($config['kind']) ? ' is-without-kind' : ''; ?> rounded-xl border border-slate-300 bg-white p-2 shadow-sm">

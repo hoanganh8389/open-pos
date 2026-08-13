@@ -9134,15 +9134,17 @@ if (
         var lines = sorted.map(function(it, idx) {
             var qty = parseFloat(it.quantity) || 0,
                 up = unitPrice(it),
-                tp = parseFloat(it.tax_percent) || 8;
+                parsedTax = parseFloat(it.tax_percent),
+                taxMissing = it.tax_percent === null || it.tax_percent === '' || isNaN(parsedTax),
+                tp = taxMissing ? null : parsedTax;
 
             var lw = lineWithoutTax(it, qty, up),
-                ta = lineTaxAmount(it, lw, tp),
+                ta = lineTaxAmount(it, lw, taxMissing ? 0 : tp),
                 lwt = lw + ta;
             sw += lw;
             st += ta;
             swt += lwt;
-            var bk = String(tp);
+            var bk = taxMissing ? 'missing' : String(tp);
             if (!breakdownMap[bk]) {
                 breakdownMap[bk] = {
                     taxPct: tp,
@@ -9742,7 +9744,7 @@ if (
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;"
                                                         x-text="window.tgsFmtNum(line.lineWithout)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;"
-                                                        x-text="line.taxPct + '%'"></td>
+                                                        x-text="line.taxPct === null ? 'Chưa khai' : line.taxPct + '%'"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;"
                                                         x-text="window.tgsFmtNum(line.taxAmt)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;"
@@ -9788,9 +9790,9 @@ if (
                                         <template x-for="bd in viettelItemReview._preview.taxBreakdowns"
                                             :key="bd.taxPct">
                                             <div>
-                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct"></span>%: <strong
+                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct === null ? 'chưa khai' : bd.taxPct + '%'"></span>: <strong
                                                     x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
-                                                &nbsp;·&nbsp; Tiền thuế GTGT <span x-text="bd.taxPct"></span>%: <strong
+                                                &nbsp;·&nbsp; Tiền thuế GTGT: <strong
                                                     x-text="window.tgsFmtNum(bd.taxAmount || 0)"></strong>
                                             </div>
                                         </template>

@@ -16,19 +16,24 @@ $nonce    = wp_create_nonce('tmd_pos_nonce');
 $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
 ?>
 
-<div id="tgs-pos-viettel-tax-page" class="pos-page-shell"
+<div id="tgs-pos-viettel-tax-page" class="pos-page-shell pos-viettel-report"
     x-data="initViettelTaxPage()"
     x-init="init()">
 
     <?php tgs_pos_render_page_topbar('Danh sách gửi hóa đơn thuế'); ?>
-    <div class="flex items-center justify-between gap-3 mb-4">
-        <p class="pos-section-subtitle">Theo dõi đơn thành công / lỗi / chưa gửi lên cục thuế điện tử Viettel.</p>
-        <button type="button" x-on:click="fetchList()"
-            :disabled="statusPanel.isLoading"
-            class="pos-btn pos-btn-secondary px-4 font-semibold text-gray-600 disabled:opacity-60">
-            <span x-show="!statusPanel.isLoading">Làm mới</span>
-            <span x-show="statusPanel.isLoading">Đang tải...</span>
-        </button>
+    <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+        <h1 class="text-xl font-bold text-slate-900">Danh sách gửi hóa đơn thuế</h1>
+        <div class="flex items-center gap-2">
+            <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="viettel-tax-table" data-export-filename="danh-sach-gui-thue">
+                <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+            </div>
+            <button type="button" x-on:click="fetchList()"
+                :disabled="statusPanel.isLoading"
+                class="pos-btn pos-btn-sm border border-blue-600 bg-white text-blue-600 hover:bg-blue-50 disabled:opacity-60">
+                <span x-show="!statusPanel.isLoading">Làm mới</span>
+                <span x-show="statusPanel.isLoading">Đang tải...</span>
+            </button>
+        </div>
     </div>
 
     <!-- ── Toast ──────────────────────────────────────────────────────── -->
@@ -42,30 +47,30 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
     </div>
 
     <!-- ── Filter bar (compact shared style) ──────────────────────────── -->
-    <div class="pos-page-card mb-6">
-        <div class="pos-filter-grid">
-            <label class="pos-filter-label">
-                <span class="pos-filter-label-text">Từ ngày</span>
-                <input type="date" x-model="statusPanel.dateFrom" x-on:change="onDateRangeChange()" class="pos-filter-input mt-0 h-9 py-0">
+    <div class="pos-viettel-filter rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
+        <div class="pos-viettel-filter-grid">
+            <label class="pos-viettel-filter-field">
+                <span>Từ ngày</span>
+                <input type="date" x-model="statusPanel.dateFrom" x-on:change="onDateRangeChange()">
             </label>
 
-            <label class="pos-filter-label">
-                <span class="pos-filter-label-text">Đến ngày</span>
-                <input type="date" x-model="statusPanel.dateTo" x-on:change="onDateRangeChange()" class="pos-filter-input mt-0 h-9 py-0">
+            <label class="pos-viettel-filter-field">
+                <span>Đến ngày</span>
+                <input type="date" x-model="statusPanel.dateTo" x-on:change="onDateRangeChange()">
             </label>
 
-            <label class="pos-filter-label">
-                <span class="pos-filter-label-text">Nhóm tuổi sữa</span>
-                <select x-model="statusPanel.ageFilter" x-on:change="setAgeFilter($event.target.value)" class="pos-filter-input mt-0 h-9 py-0">
+            <label class="pos-viettel-filter-field">
+                <span>Nhóm tuổi sữa</span>
+                <select x-model="statusPanel.ageFilter" x-on:change="setAgeFilter($event.target.value)">
                     <option value="all">Tất cả đơn</option>
                     <option value="under24">Có SP dưới 24 tháng</option>
                     <option value="over24">Chỉ SP trên 24 tháng</option>
                 </select>
             </label>
 
-            <label class="pos-filter-label">
-                <span class="pos-filter-label-text">Trạng thái gửi thuế</span>
-                <select x-model="statusPanel.filter" x-on:change="setStatusFilter($event.target.value)" class="pos-filter-input mt-0 h-9 py-0">
+            <label class="pos-viettel-filter-field">
+                <span>Trạng thái gửi thuế</span>
+                <select x-model="statusPanel.filter" x-on:change="setStatusFilter($event.target.value)">
                     <option value="all">Tất cả</option>
                     <option value="success">Thành công</option>
                     <option value="failed">Lỗi</option>
@@ -79,7 +84,7 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
     <div x-show="statusPanel.message" class="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700" x-text="statusPanel.message" x-cloak></div>
     <div x-show="statusPanel.debugInfo" class="mb-4 rounded-xl border border-amber-300 bg-amber-50" x-cloak>
         <div class="border-b border-amber-200 px-4 py-2 text-xs font-semibold text-amber-800">Debug danh sách thuế POS</div>
-        <pre class="mb-0 max-h-80 overflow-auto px-4 py-3 text-[11px] leading-5 text-amber-900 whitespace-pre-wrap break-all" x-text="statusPanel.debugInfo"></pre>
+        <pre class="mb-0 max-h-80 overflow-auto px-4 py-3 text-xs leading-5 text-amber-900 whitespace-pre-wrap break-all" x-text="statusPanel.debugInfo"></pre>
     </div>
     <div x-show="statusPanel.actionResult && !statusPanel.actionResult.saleLedgerId"
         class="mb-4 rounded-xl border px-4 py-3 text-sm"
@@ -107,7 +112,6 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
     <tr class="border-b border-gray-100 align-top">
         <td class="py-2 px-2">
             <p class="font-semibold text-slate-900" x-text="item.local_ledger_code || ('Sale #' + item.sale_ledger_id)"></p>
-            <p class="text-xs text-slate-500" x-text="'ID: ' + (item.sale_ledger_id || '-')"></p>
         </td>
         <td class="py-2 px-2 text-xs text-slate-600" x-text="item.updated_at || item.created_at || '-'"></td>
         <td class="py-2 px-2">
@@ -169,23 +173,36 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
 </template>
 HTML;
 
+    $viettel_tax_colgroup_html = <<<'HTML'
+<colgroup>
+    <col style="width: 128px;">
+    <col style="width: 138px;">
+    <col style="width: 112px;">
+    <col style="width: 150px;">
+    <col style="width: 88px;">
+    <col style="width: 240px;">
+    <col style="width: 250px;">
+</colgroup>
+HTML;
+
     tgs_pos_render_filter_table_card([
-        'card_class' => 'pos-page-card',
-        'table_wrap_class' => 'overflow-x-auto pos-table-scroll-frame',
-        'table_class' => 'pos-table min-w-full text-sm',
+        'card_class' => 'pos-viettel-table-card mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm',
+        'table_wrap_class' => 'pos-viettel-table-wrap overflow-auto',
+        'table_class' => 'pos-viettel-table w-full text-sm',
         'table_id' => 'viettel-tax-table',
-        'excel_tools' => true,
+        'excel_tools' => false,
         'excel_filename' => 'danh-sach-gui-thue',
-        'header_row_class' => 'pos-table-head-row',
+        'header_row_class' => 'pos-viettel-head-row',
         'render_filter_row' => false,
+        'colgroup_html' => $viettel_tax_colgroup_html,
         'columns' => [
-            ['label' => 'Mã đơn', 'th_class' => 'pos-table-th'],
-            ['label' => 'Thời gian', 'th_class' => 'pos-table-th'],
-            ['label' => 'Trạng thái', 'th_class' => 'pos-table-th'],
-            ['label' => 'Nhóm tuổi sữa', 'th_class' => 'pos-table-th'],
-            ['label' => 'HTTP', 'th_class' => 'pos-table-th'],
-            ['label' => 'Lỗi', 'th_class' => 'pos-table-th'],
-            ['label' => 'Thao tác', 'th_class' => 'pos-table-th'],
+            ['label' => 'Mã đơn', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Thời gian', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Trạng thái', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Nhóm tuổi sữa', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'HTTP', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Lỗi', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Thao tác', 'th_class' => 'pos-viettel-th'],
         ],
         'tbody_html' => $viettel_tax_tbody_html,
         'render_empty_row' => false,
@@ -616,7 +633,7 @@ HTML;
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.qty"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.unitPrice)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.lineWithout)"></td>
-                                                    <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.taxPct + '%'"></td>
+                                                    <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center;" x-text="line.taxPct === null ? 'Chưa khai' : line.taxPct + '%'"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.taxAmt)"></td>
                                                     <td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right;" x-text="window.tgsFmtNum(line.lineWith)"></td>
                                                 </tr>
@@ -646,8 +663,8 @@ HTML;
                                     <div style="display:flex;flex-direction:column;flex-wrap:wrap;gap:4px;font-size:11px;padding:6px 0;border-top:1px solid #e5e7eb;margin-bottom:10px;">
                                         <template x-for="bd in itemReview._preview.taxBreakdowns" :key="bd.taxPct">
                                             <div>
-                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct"></span>%: <strong x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
-                                                &nbsp;·&nbsp; Tiền thuế GTGT <span x-text="bd.taxPct"></span>%: <strong x-text="window.tgsFmtNum(bd.taxAmount || 0)"></strong>
+                                                Tổng tiền hàng chịu thuế GTGT <span x-text="bd.taxPct === null ? 'chưa khai' : bd.taxPct + '%'"></span>: <strong x-text="window.tgsFmtNum(bd.taxableAmount || 0)"></strong>
+                                                &nbsp;·&nbsp; Tiền thuế GTGT: <strong x-text="window.tgsFmtNum(bd.taxAmount || 0)"></strong>
                                             </div>
                                         </template>
                                     </div>
@@ -869,6 +886,219 @@ HTML;
 
 </div><!-- #tgs-pos-viettel-tax-page -->
 
+<style>
+#tgs-pos-viettel-tax-page.pos-viettel-report {
+    padding: 0.5rem 0.75rem 0.75rem;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-filter {
+    margin-bottom: 0.5rem;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-filter-grid {
+    display: grid;
+    grid-template-columns: 145px 145px 220px 220px;
+    align-items: end;
+    gap: 8px;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-filter-field {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 4px;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-filter-field input,
+#tgs-pos-viettel-tax-page .pos-viettel-filter-field select {
+    width: 100%;
+    height: 34px;
+    border: 1px solid #b8c5d6;
+    border-radius: 8px;
+    background: #fff;
+    padding: 4px 9px;
+    color: #1e293b;
+    font-size: 13px;
+    outline: none;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-filter-field input:focus,
+#tgs-pos-viettel-tax-page .pos-viettel-filter-field select:focus {
+    border-color: #2563eb;
+    box-shadow: 0 0 0 2px rgba(37, 99, 235, .14);
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table-wrap {
+    max-height: calc(100vh - 210px);
+    min-height: 300px;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table {
+    width: 1106px;
+    min-width: 0;
+    table-layout: fixed;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 13px;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table th,
+#tgs-pos-viettel-tax-page .pos-viettel-table td {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-bottom: 1px solid #cbd5e1;
+    padding: 5px 8px;
+    vertical-align: middle;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #f1f5f9;
+    color: #1f2937;
+    font-weight: 700;
+    text-align: left;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table tbody tr:hover {
+    background: #f8fafc;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table p,
+#tgs-pos-viettel-tax-page .pos-viettel-table div,
+#tgs-pos-viettel-tax-page .pos-viettel-table span {
+    max-width: 100%;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table td > p,
+#tgs-pos-viettel-tax-page .pos-viettel-table td > div:not(.flex) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table .flex {
+    flex-wrap: nowrap;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table .pos-btn {
+    height: 28px;
+    padding: 0 9px;
+    font-size: 12px;
+    white-space: nowrap;
+}
+#tgs-pos-viettel-tax-page .pos-excel-resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    width: 10px;
+    height: 100%;
+    cursor: col-resize;
+    user-select: none;
+    touch-action: none;
+    align-items: center;
+    justify-content: flex-end;
+    z-index: 3;
+}
+#tgs-pos-viettel-tax-page .pos-excel-resizer::after {
+    content: "";
+    width: 2px;
+    height: 60%;
+    border-radius: 2px;
+    background: #9aacc2;
+    transition: background .14s ease, height .14s ease;
+}
+#tgs-pos-viettel-tax-page .pos-excel-resizer:hover::after,
+#tgs-pos-viettel-tax-page .pos-excel-resizer.is-dragging::after {
+    width: 3px;
+    height: 100%;
+    background: #2563eb;
+}
+
+@media (max-width: 900px) {
+    #tgs-pos-viettel-tax-page .pos-viettel-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+</style>
+
+<script>
+(function() {
+    function initViettelTaxTableResize() {
+        var table = document.getElementById('viettel-tax-table');
+        if (!table || table.dataset.viettelResizable === '1') return;
+        table.dataset.viettelResizable = '1';
+
+        var cols = Array.prototype.slice.call(table.querySelectorAll('colgroup col'));
+        if (!cols.length) return;
+
+        function readWidth(index) {
+            var col = cols[index];
+            var width = col ? parseFloat((col.getAttribute('style') || '').match(/width:\s*([\d.]+)px/i)?.[1] || '') : 0;
+            return Number.isFinite(width) && width > 0 ? width : 90;
+        }
+
+        function syncTableWidth() {
+            var width = cols.reduce(function(total, col, index) {
+                return total + readWidth(index);
+            }, 0);
+            table.style.width = width + 'px';
+        }
+
+        function applyWidth(index, width) {
+            var safeWidth = Math.min(Math.max(Math.round(width), 54), 620);
+            cols[index].style.width = safeWidth + 'px';
+            syncTableWidth();
+        }
+
+        table.querySelectorAll('thead th').forEach(function(header, index) {
+            if (!cols[index] || header.querySelector('.pos-excel-resizer')) return;
+
+            var resizer = document.createElement('span');
+            resizer.className = 'pos-excel-resizer';
+            resizer.title = 'Kéo để đổi bề rộng, nhấp đúp để vừa nội dung';
+            header.appendChild(resizer);
+
+            var startX = 0;
+            var startWidth = 0;
+
+            function move(event) {
+                applyWidth(index, startWidth + event.clientX - startX);
+            }
+
+            function stop() {
+                resizer.classList.remove('is-dragging');
+                document.body.style.cursor = '';
+                document.removeEventListener('mousemove', move);
+                document.removeEventListener('mouseup', stop);
+            }
+
+            resizer.addEventListener('mousedown', function(event) {
+                event.preventDefault();
+                event.stopPropagation();
+                startX = event.clientX;
+                startWidth = readWidth(index);
+                resizer.classList.add('is-dragging');
+                document.body.style.cursor = 'col-resize';
+                document.addEventListener('mousemove', move);
+                document.addEventListener('mouseup', stop);
+            });
+
+            resizer.addEventListener('dblclick', function(event) {
+                event.preventDefault();
+                event.stopPropagation();
+                var maxWidth = header.scrollWidth + 28;
+                table.querySelectorAll('tbody tr').forEach(function(row) {
+                    var cell = row.children[index];
+                    if (cell) maxWidth = Math.max(maxWidth, cell.scrollWidth + 28);
+                });
+                applyWidth(index, maxWidth);
+            });
+        });
+
+        syncTableWidth();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initViettelTaxTableResize);
+    } else {
+        initViettelTaxTableResize();
+    }
+})();
+</script>
+
 <script>
 /* ── Invoice preview helpers (mirrors pos-layout-tailwind.php) ── */
 window.tgsFmtNum = function(n) { return (parseInt(n) || 0).toLocaleString('vi-VN'); };
@@ -916,10 +1146,11 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         .concat(aM.filter(function(x) { return !!u24[x.sku]; }));
     var sw = 0, st = 0, swt = 0, breakdownMap = {};
     var lines = sorted.map(function(it, idx) {
-        var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = parseFloat(it.tax_percent) || 8;
-        var lw = lineWithoutTax(it, qty, up), ta = lineTaxAmount(it, lw, tp), lwt = lw + ta;
+        var parsedTax = parseFloat(it.tax_percent), taxMissing = it.tax_percent === null || it.tax_percent === '' || isNaN(parsedTax);
+        var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = taxMissing ? null : parsedTax;
+        var lw = lineWithoutTax(it, qty, up), ta = lineTaxAmount(it, lw, taxMissing ? 0 : tp), lwt = lw + ta;
         sw += lw; st += ta; swt += lwt;
-        var bk = String(tp);
+        var bk = taxMissing ? 'missing' : String(tp);
         if (!breakdownMap[bk]) { breakdownMap[bk] = { taxPct: tp, taxableAmount: 0, taxAmount: 0 }; }
         breakdownMap[bk].taxableAmount += lw;
         breakdownMap[bk].taxAmount += ta;

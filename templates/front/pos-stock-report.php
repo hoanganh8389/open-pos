@@ -14,7 +14,7 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
             <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="pos-stock-table" data-export-filename="bao-cao-ton-kho">
                 <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
             </div>
-            <button id="pos-stock-refresh" type="button" class="rounded-lg bg-blue-600 px-3 py-1 text-sm font-semibold text-white shadow-sm hover:bg-blue-700">Làm mới</button>
+            <button id="pos-stock-refresh" type="button" class="pos-btn pos-btn-sm border border-blue-600 bg-white text-blue-600 hover:bg-blue-50">Làm mới</button>
         </div>
     </div>
 
