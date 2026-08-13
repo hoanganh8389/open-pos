@@ -72,46 +72,26 @@ class TGS_POS_Realtime_Inventory_Ajax {
      * @return array [sku => ['large_unit','large_unit_price','large_unit_ratio','price']]
      */
     private static function get_price_unit_map(array $skus) {
-        global $wpdb;
-
-        $convert_table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
-        if (!class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::table_exists($convert_table)) {
+        // Giá lấy theo BẢNG GIÁ của website + ĐVT bán chính (is_default_unit).
+        // SKU không được khai trong bảng giá ⇒ không trả giá (POS để trống),
+        // không rơi về giá bảng sản phẩm global.
+        if (!class_exists('TGS_POS_Price_List')) {
             return [];
         }
 
-        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
-        $sql = "SELECT sku, large_unit, large_unit_price, large_unit_ratio FROM (
-                    SELECT
-                        global_product_sku AS sku,
-                        convert_unit AS large_unit,
-                        unit_price AS large_unit_price,
-                        convert_to_htsoft AS large_unit_ratio,
-                        ROW_NUMBER() OVER (
-                            PARTITION BY global_product_sku
-                            ORDER BY CASE WHEN convert_to_htsoft > 1 THEN 0 ELSE 1 END ASC, convert_to_htsoft ASC
-                        ) AS rn
-                    FROM {$convert_table}
-                    WHERE (is_deleted = 0 OR is_deleted IS NULL)
-                      AND unit_price IS NOT NULL
-                      AND global_product_sku IN ({$placeholders})
-                ) t WHERE t.rn = 1";
-
-        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$skus), ARRAY_A) ?: [];
+        $pricing = TGS_POS_Price_List::pricing_for_skus($skus);
 
         $map = [];
-        foreach ($rows as $r) {
-            $sku = (string) ($r['sku'] ?? '');
-            if ($sku === '') {
+        foreach ($pricing as $sku => $p) {
+            if (empty($p['has_price']) && $p['sale_unit'] === null) {
                 continue;
             }
-            $ratio = (float) ($r['large_unit_ratio'] ?? 0);
-            $unitPrice = (float) ($r['large_unit_price'] ?? 0);
             $map[$sku] = [
-                'large_unit' => (string) ($r['large_unit'] ?? ''),
-                'large_unit_price' => $unitPrice,
-                'large_unit_ratio' => $ratio,
-                // price = giá đơn vị cơ bản (dùng khi không có ĐVT lớn); suy từ unit_price/ratio
-                'price' => $ratio > 0 ? round($unitPrice / $ratio, 4) : $unitPrice,
+                'large_unit'       => (string) ($p['sale_unit'] ?? ''),
+                'large_unit_price' => $p['sale_unit_price'] !== null ? (float) $p['sale_unit_price'] : 0.0,
+                'large_unit_ratio' => (float) ($p['sale_unit_ratio'] ?? 0),
+                // price = giá 1 ĐVT nhỏ nhất theo bảng giá
+                'price'            => (float) $p['price'],
             ];
         }
 

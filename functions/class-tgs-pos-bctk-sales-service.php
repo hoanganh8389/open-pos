@@ -265,7 +265,11 @@ final class TGS_POS_BCTK_Sales_Service
         $skus = array_values(array_unique(array_filter($skus))); $table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
         if (!$skus || self::exists($table) !== $table) return [];
         $ph = implode(',', array_fill(0, count($skus), '%s'));
-        $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, convert_unit AS unit FROM {$table} WHERE global_product_sku IN ({$ph}) AND convert_ratio = 1 ORDER BY global_htsoft_stock_convert_id ASC", ...$skus), ARRAY_A) ?: [];
+        // Cột tỷ lệ tên là convert_to_htsoft (trước đây viết nhầm convert_ratio →
+        // query lỗi, hàm này luôn trả rỗng). Đồng thời giới hạn theo BẢNG GIÁ
+        // của website để không lẫn ĐVT của bảng giá khác.
+        $list_where = class_exists('TGS_POS_Price_List') ? TGS_POS_Price_List::where_clause('') : '';
+        $rows = $wpdb->get_results($wpdb->prepare("SELECT global_product_sku AS sku, convert_unit AS unit FROM {$table} WHERE global_product_sku IN ({$ph}) AND convert_to_htsoft = 1 AND (is_deleted = 0 OR is_deleted IS NULL) {$list_where} ORDER BY global_htsoft_stock_convert_id ASC", ...$skus), ARRAY_A) ?: [];
         $map = []; foreach ($rows as $row) if (!isset($map[(string) $row['sku']])) $map[(string) $row['sku']] = $row['unit']; return $map;
     }
 

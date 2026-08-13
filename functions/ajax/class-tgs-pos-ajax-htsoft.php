@@ -38,42 +38,34 @@ class TGS_POS_Ajax_HTSoft
             wp_send_json_success(['configs' => (object) []]);
         }
 
-        global $wpdb;
-        $converter_table = $wpdb->base_prefix . 'global_htsoft_stock_convert';
-        if (!TGS_POS_Global_Products::table_exists($converter_table)) {
+        // Cấu hình ĐVT + giá LẤY THEO BẢNG GIÁ website đang áp dụng.
+        // Không có bảng giá / SKU không được khai ⇒ trả rỗng (POS để giá trống),
+        // tuyệt đối không mượn giá của bảng sản phẩm global.
+        if (!class_exists('TGS_POS_Price_List')) {
             wp_send_json_success(['configs' => (object) []]);
         }
 
-        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
-        $rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT global_product_sku, convert_unit, convert_to_htsoft, unit_price
-                 FROM {$converter_table}
-                 WHERE global_product_sku IN ({$placeholders})
-                   AND (is_deleted = 0 OR is_deleted IS NULL)
-                 ORDER BY global_product_sku, convert_to_htsoft ASC",
-                ...$skus
-            ),
-            ARRAY_A
-        ) ?: [];
+        $raw_configs = TGS_POS_Price_List::configs_for_skus($skus);
 
         $configs = [];
-        foreach ($rows as $row) {
-            $sku = (string) ($row['global_product_sku'] ?? '');
-            if ($sku === '') {
-                continue;
+        foreach ($raw_configs as $sku => $rows) {
+            foreach ($rows as $row) {
+                $configs[$sku][] = [
+                    'unit'            => (string) $row['unit'],
+                    'ratio'           => (float) $row['ratio'],
+                    'unit_price'      => $row['unit_price'] !== null ? (float) $row['unit_price'] : null,
+                    'unit_weight_kg'  => $row['unit_weight_kg'],
+                    // ĐVT bán chính — POS chọn sẵn ĐVT này khi thêm vào giỏ
+                    'is_default_unit' => (int) $row['is_default_unit'],
+                ];
             }
-            if (!isset($configs[$sku])) {
-                $configs[$sku] = [];
-            }
-            $configs[$sku][] = [
-                'unit' => (string) ($row['convert_unit'] ?? ''),
-                'ratio' => (float) ($row['convert_to_htsoft'] ?? 0),
-                'unit_price' => $row['unit_price'] !== null ? (float) $row['unit_price'] : null,
-            ];
         }
 
-        wp_send_json_success(['configs' => $configs]);
+        wp_send_json_success([
+            'configs'         => $configs ?: (object) [],
+            'price_list_id'   => TGS_POS_Price_List::current_id(),
+            'price_list_name' => TGS_POS_Price_List::current_name(),
+        ]);
     }
 
     public static function map_skus()
@@ -266,8 +258,13 @@ class TGS_POS_Ajax_HTSoft
             ? (string) $product['global_product_thumbnail']
             : TGS_POS_Global_Products::default_image();
         $base['stock_qty'] = TGS_POS_Global_Products::get_current_stock($id, 'id', get_current_blog_id());
-        $base['db_price_after_tax'] = isset($product['global_product_price_after_tax'])
-            ? (float) $product['global_product_price_after_tax']
+        // Giá tham chiếu lấy từ BẢNG GIÁ của website (ĐVT nhỏ nhất), không dùng
+        // giá ở bảng sản phẩm global. Chưa khai trong bảng giá ⇒ null (để trống).
+        $list_price = ($sku !== '' && class_exists('TGS_POS_Price_List'))
+            ? TGS_POS_Price_List::pricing_for_sku($sku)
+            : null;
+        $base['db_price_after_tax'] = ($list_price && $list_price['has_price'])
+            ? (float) $list_price['price']
             : null;
         /*
          * Thuế suất phải lấy theo từng mã hàng — KHÔNG mặc định 8%.

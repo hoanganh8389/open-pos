@@ -41,6 +41,8 @@ window.posCartMethods = {
             cfg?.unit_price === null || cfg?.unit_price === undefined || cfg?.unit_price === ""
               ? null
               : Number(cfg.unit_price),
+          // ĐVT bán chính do quản trị đánh dấu ở bảng giá (is_default_unit = 1)
+          is_default_unit: Number(cfg?.is_default_unit || 0) === 1 ? 1 : 0,
         };
       })
       .filter(
@@ -53,7 +55,12 @@ window.posCartMethods = {
       .sort((a, b) => a.ratio - b.ratio);
 
     if (!normalized.some((cfg) => cfg.ratio === 1)) {
-      normalized.unshift({ unit: safeBaseUnit, ratio: 1, unit_price: null });
+      normalized.unshift({
+        unit: safeBaseUnit,
+        ratio: 1,
+        unit_price: null,
+        is_default_unit: 0,
+      });
     }
 
     const deduped = [];
@@ -297,17 +304,28 @@ window.posCartMethods = {
       };
     }
 
+    // ƯU TIÊN TUYỆT ĐỐI: ĐVT bán chính đã đánh dấu ở bảng giá (is_default_unit).
+    // Đây là lựa chọn do người quản trị chốt (đã loại Thùng/kg, đã ưu tiên ĐVT
+    // lớn gần nhất có giá) nên POS không tự đoán lại nữa.
+    const flagged = normalizedConfigs.find(
+      (cfg) => Number(cfg?.is_default_unit || 0) === 1,
+    );
+    if (flagged) {
+      return flagged;
+    }
+
+    // Chưa đánh dấu (bảng giá chưa bấm "Thống nhất ĐVT bán chính")
+    // → dùng ĐVT nhỏ nhất có giá, rồi mới tới dòng đầu tiên.
     const sortedConfigs = [...normalizedConfigs].sort(
-      (left, right) => Number(right?.ratio || 1) - Number(left?.ratio || 1),
+      (left, right) => Number(left?.ratio || 1) - Number(right?.ratio || 1),
     );
 
-    const preferredNonThung = sortedConfigs.find((cfg) => {
-      if (!cfg) return false;
-      if (sortedConfigs.length <= 1) return true;
-      return String(cfg.unit || "").trim().toLowerCase() !== "thùng";
+    const firstPriced = sortedConfigs.find((cfg) => {
+      const price = Number(cfg?.unit_price);
+      return Number.isFinite(price) && price > 0;
     });
 
-    return preferredNonThung || sortedConfigs[0] || {
+    return firstPriced || sortedConfigs[0] || {
       unit: String(fallbackBaseUnit || "Ä‘Æ¡n vá»‹"),
       ratio: 1,
     };

@@ -75,13 +75,23 @@ class TGS_POS_Stock_Max_Helper
         }
 
         $product = is_array($product) ? $product : (array) $product;
+        $sku = (string) ($product['global_product_sku'] ?? '');
+
+        // Giá hiển thị lấy theo BẢNG GIÁ của website (ĐVT nhỏ nhất), không dùng
+        // giá ở bảng sản phẩm global. Chưa khai trong bảng giá ⇒ 0.
+        $price = 0.0;
+        if ($sku !== '' && class_exists('TGS_POS_Price_List')) {
+            $pricing = TGS_POS_Price_List::pricing_for_sku($sku);
+            $price = (float) $pricing['price'];
+        }
+
         return [
             'global_product_name_id' => (int) ($product['global_product_name_id'] ?? 0),
-            'global_product_sku' => (string) ($product['global_product_sku'] ?? ''),
+            'global_product_sku' => $sku,
             'global_product_name' => (string) ($product['global_product_name'] ?? ''),
             'global_product_thumbnail' => (string) ($product['global_product_thumbnail'] ?? ''),
             'global_product_barcode_main' => (string) ($product['global_product_barcode_main'] ?? ''),
-            'global_product_price_after_tax' => (float) ($product['global_product_price_after_tax'] ?? 0),
+            'global_product_price_after_tax' => $price,
         ];
     }
 

@@ -1602,10 +1602,13 @@ if (!class_exists('TGS_POS_Ajax_Policy_Stats')) {
             }
 
             if (is_array($product) && !empty($product)) {
-                $price_after_tax = floatval($product['global_product_price_after_tax'] ?? 0);
-                $price = $price_after_tax > 0
-                    ? $price_after_tax
-                    : floatval($product['global_product_price'] ?? 0);
+                // Giá quà tặng cũng lấy theo BẢNG GIÁ của website (ĐVT nhỏ nhất),
+                // không dùng giá bảng sản phẩm global. Chưa khai ⇒ 0.
+                $resolved_sku = trim((string) ($product['global_product_sku'] ?? $gift_sku));
+                $list_price = ($resolved_sku !== '' && class_exists('TGS_POS_Price_List'))
+                    ? TGS_POS_Price_List::pricing_for_sku($resolved_sku)
+                    : null;
+                $price = $list_price ? (float) $list_price['price'] : 0.0;
                 $resolved = [
                     'id' => intval($product['global_product_name_id'] ?? $gift_id),
                     'sku' => trim((string) ($product['global_product_sku'] ?? $gift_sku)),

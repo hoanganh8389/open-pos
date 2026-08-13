@@ -78,6 +78,12 @@ if (!class_exists('Tmdpos_Init')) {
          */
         public function tmdpos_load_file()
         {
+            // Nguồn giá duy nhất của POS (bảng giá theo website) — nạp TRƯỚC
+            // vì global-products và các AJAX khác đều lấy giá qua lớp này.
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-price-list.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-price-list.php';
+            }
+
             // Load AJAX handlers mới (chỉ dùng TGS Shop Management)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-global-products.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-global-products.php';

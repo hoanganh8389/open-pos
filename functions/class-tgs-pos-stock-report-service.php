@@ -114,15 +114,22 @@ final class TGS_POS_Stock_Report_Service
         $placeholders = implode(',', array_fill(0, count($skus), '%s'));
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT global_product_sku AS sku, global_product_name AS name,
-                    global_product_barcode_main AS alias, global_product_unit AS unit,
-                    global_product_price_after_tax AS price
+                    global_product_barcode_main AS alias, global_product_unit AS unit
                FROM {$table} WHERE global_product_sku IN ({$placeholders})",
             ...$skus
         ), ARRAY_A) ?: [];
 
+        // Giá tồn kho tính theo BẢNG GIÁ của website (ĐVT nhỏ nhất),
+        // không dùng global_product_price_after_tax nữa.
+        $pricing = class_exists('TGS_POS_Price_List')
+            ? TGS_POS_Price_List::pricing_for_skus($skus)
+            : [];
+
         $map = [];
         foreach ($rows as $row) {
-            $map[(string) $row['sku']] = $row;
+            $sku = (string) $row['sku'];
+            $row['price'] = isset($pricing[$sku]) ? (float) $pricing[$sku]['price'] : 0.0;
+            $map[$sku] = $row;
         }
         return $map;
     }

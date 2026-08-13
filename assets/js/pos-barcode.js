@@ -858,6 +858,78 @@ window.posBarcodeMethods = {
   },
 
   /**
+   * Hỏi server tìm sản phẩm trong bảng global (dùng khi RAM không có mã đó).
+   *
+   * Trả về true nếu đã dựng được kết quả (kể cả rỗng có chủ đích) để hàm gọi
+   * dừng lại, false nếu lỗi/không có gì → để luồng cũ chạy tiếp.
+   */
+  async searchProductsFromServer(currentQuery) {
+    try {
+      if (this._remoteSearchAbort) {
+        this._remoteSearchAbort.abort();
+      }
+      this._remoteSearchAbort = new AbortController();
+
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_search_products");
+      formData.append("query", currentQuery);
+      formData.append("nonce", window.posTailwindConfig?.tgsNonce || "");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData, signal: this._remoteSearchAbort.signal },
+      );
+      const data = await response.json();
+      const rows = data?.success ? (data.data.products || []) : [];
+      if (rows.length === 0) {
+        return false;
+      }
+
+      // Từ khoá đã đổi trong lúc chờ mạng → bỏ kết quả cũ
+      if (String(this.keyword || "").trim() !== currentQuery) {
+        return true;
+      }
+
+      const mapped = rows.map((p) => ({
+        ...p,
+        id: p.tgs_product_id || p.id,
+        inStock: p.stock_qty > 0,
+        stockQty: p.stock_qty || 0,
+        stock_qty: p.stock_qty || 0,
+        barcodeMain: p.barcode_main || p.barcodeMain || "",
+        tax: p.tax || 0,
+        priceBeforeTax: p.price_before_tax || p.price || 0,
+        large_unit: p.large_unit || null,
+        large_unit_price: p.large_unit_price || null,
+        large_unit_ratio: p.large_unit_ratio || null,
+      }));
+
+      this.searchResults = this.sortSearchResultsForSale(mapped, currentQuery);
+      this.totalSearchCount = mapped.length;
+      this.isSearching = false;
+      this.isResolvingSearch = false;
+      this.showCompactSearchModal = true;
+      this.highlightedSearchIndex = 0;
+      this.clearCompactSearchSelection();
+
+      if (
+        this.searchResults.length === 1 &&
+        !this.shouldSkipAutoSelectForQuery(currentQuery)
+      ) {
+        await this.autoSelectSingleSearchResult(this.searchResults[0], currentQuery);
+      }
+
+      return true;
+    } catch (error) {
+      if (error && error.name === "AbortError") {
+        return true;
+      }
+      console.warn("[POS Search] Fallback server search failed:", error);
+      return false;
+    }
+  },
+
+  /**
    * Tìm kiếm sản phẩm theo barcode chính, tên, hoặc SKU
    * Ưu tiên tìm từ client-side product DB (localStorage) trước → instant!
    * Fallback AJAX nếu không tìm thấy
@@ -884,6 +956,16 @@ window.posBarcodeMethods = {
 
       // Search INSTANT - chỉ render tối đa 50 dòng để không giật (total vẫn đếm đủ)
       const searchResult = window.posProductSimpleSearch.search(currentQuery, 50);
+
+      // Bộ nhớ RAM chỉ chứa mã hàng ĐÃ phát sinh nhập/xuất/điều chỉnh ở shop này.
+      // Hàng mới tinh (chưa có phiếu nào) sẽ không có ở đây → hỏi thẳng server để
+      // tra bảng sản phẩm global (giá vẫn lấy theo bảng giá của website).
+      if (searchResult.results.length === 0) {
+        const remote = await this.searchProductsFromServer(currentQuery);
+        if (remote) {
+          return;
+        }
+      }
 
       // Map results
       const mappedResults = searchResult.results.map((p) => ({
