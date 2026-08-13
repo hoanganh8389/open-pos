@@ -468,14 +468,15 @@ if (
     }
 
     .pos-compact-menu {
+        position: relative;
+        z-index: 40;
         display: flex;
         flex-wrap: nowrap;
         /* Khoảng cách đều 8px theo hệ spacing */
         gap: 8px;
         justify-content: flex-start;
         align-items: center;
-        overflow-x: auto;
-        overflow-y: hidden;
+        overflow: visible;
         padding: 3px 4px 2px;
         /* border: 1px solid var(--pos-compact-border-soft); */
         border-radius: 10px;
@@ -586,24 +587,45 @@ if (
     }
 
     .pos-compact-menu__group-items {
-        display: inline-flex;
-        align-items: center;
-        gap: 5px;
-        max-width: 0;
+        position: absolute;
+        top: calc(100% + 6px);
+        left: 0;
+        z-index: 100;
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+        width: max-content;
+        min-width: 210px;
+        max-width: 280px;
+        max-height: 0;
         overflow: hidden;
         opacity: 0;
-        transform: translateX(-8px);
+        transform: translateY(-6px);
         pointer-events: none;
-        transition: max-width 0.28s ease, opacity 0.2s ease, transform 0.28s ease;
-        will-change: max-width, opacity, transform;
+        padding: 0;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        background: #fff;
+        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
+        transition: max-height 0.24s ease, opacity 0.18s ease, transform 0.24s ease, padding 0.18s ease;
+        will-change: max-height, opacity, transform;
+    }
+
+    .pos-compact-menu__group:last-child .pos-compact-menu__group-items {
+        right: 0;
+        left: auto;
     }
 
     .pos-compact-menu__group.is-open .pos-compact-menu__group-items {
-        max-width: 2200px;
+        max-height: min(70vh, 520px);
+        overflow-y: auto;
         opacity: 1;
-        transform: translateX(0);
+        transform: translateY(0);
         pointer-events: auto;
-        transition: max-width 0.52s cubic-bezier(0.22, 1, 0.36, 1),
+        padding: 8px;
+        border-color: #9db7d7;
+        transition: max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
             opacity 0.34s ease 0.08s,
             transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
     }
@@ -637,6 +659,8 @@ if (
         font-size: 11.5px;
         padding: 8px 10px;
         box-shadow: none;
+        width: 100%;
+        justify-content: flex-start;
     }
 
     .pos-compact-menu__btn--child:hover,
