@@ -122,22 +122,55 @@ class TGS_POS_Stock_Max_Sell_Speed
             wp_send_json_success(['sell_speed' => []]);
         }
 
-        $ph = implode(',', array_fill(0, count($skus), '%s'));
-        $rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT li.local_product_sku AS sku,
-                    DATE(l.created_at) AS day,
-                    SUM(li.quantity) AS qty
-             FROM {$li_table} li
-             INNER JOIN {$l_table} l ON l.local_ledger_id = li.local_ledger_id
-             WHERE (li.is_deleted = 0 OR li.is_deleted IS NULL)
-               AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
-               AND l.local_ledger_type = 2
-               AND li.local_product_sku IN ({$ph})
-               AND li.quantity > 0
-               AND DATE(l.created_at) BETWEEN %s AND %s
-             GROUP BY li.local_product_sku, DATE(l.created_at)",
-            array_merge($skus, [$date_from, $date_to])
-        ), ARRAY_A);
+        /*
+         * Màn "Tham khảo toàn bộ sản phẩm" hỏi tốc độ bán cho cả ~19.500 mã.
+         * Nhồi từng ấy mã vào IN (...) là câu SQL dài vài trăm KB, prepare()
+         * phải ghép 19.500 tham số, dễ đụng max_allowed_packet và rất chậm.
+         *
+         * Khi hỏi nhiều mã thì bỏ hẳn IN đi: chỉ lấy toàn bộ dòng bán trong
+         * khoảng ngày rồi lọc bằng PHP. Số hoá đơn của một shop trong một tuần
+         * ít hơn hẳn 19.500 mã, nên cách này vừa nhẹ vừa chạy trên index ngày.
+         */
+        $bulk = count($skus) > 500;
+        $wanted = $bulk ? array_flip($skus) : [];
+
+        if ($bulk) {
+            $sql = $wpdb->prepare(
+                "SELECT li.local_product_sku AS sku,
+                        DATE(l.created_at) AS day,
+                        SUM(li.quantity) AS qty
+                 FROM {$li_table} li
+                 INNER JOIN {$l_table} l ON l.local_ledger_id = li.local_ledger_id
+                 WHERE (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                   AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                   AND l.local_ledger_type = 2
+                   AND li.local_product_sku IS NOT NULL
+                   AND li.quantity > 0
+                   AND DATE(l.created_at) BETWEEN %s AND %s
+                 GROUP BY li.local_product_sku, DATE(l.created_at)",
+                $date_from,
+                $date_to
+            );
+        } else {
+            $ph = implode(',', array_fill(0, count($skus), '%s'));
+            $sql = $wpdb->prepare(
+                "SELECT li.local_product_sku AS sku,
+                        DATE(l.created_at) AS day,
+                        SUM(li.quantity) AS qty
+                 FROM {$li_table} li
+                 INNER JOIN {$l_table} l ON l.local_ledger_id = li.local_ledger_id
+                 WHERE (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                   AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                   AND l.local_ledger_type = 2
+                   AND li.local_product_sku IN ({$ph})
+                   AND li.quantity > 0
+                   AND DATE(l.created_at) BETWEEN %s AND %s
+                 GROUP BY li.local_product_sku, DATE(l.created_at)",
+                array_merge($skus, [$date_from, $date_to])
+            );
+        }
+
+        $rows = $wpdb->get_results($sql, ARRAY_A);
 
         // Group theo SKU
         $by_sku = [];
@@ -146,19 +179,31 @@ class TGS_POS_Stock_Max_Sell_Speed
             $q = (float) $r['qty'];
             $day = (string) $r['day'];
             if ($sku === '' || $q <= 0) continue;
+            if ($bulk && !isset($wanted[$sku])) continue;
             if (!isset($by_sku[$sku])) $by_sku[$sku] = [];
             $by_sku[$sku][$day] = $q;
         }
 
-        // Tính toán cho từng SKU
+        /*
+         * Chỉ trả về mã CÓ dữ liệu đáng nói: có bán trong kỳ, hoặc có cài số
+         * ngày đo riêng khác mặc định. Bản cũ trả đủ 19.500 mã, phần lớn là
+         * số 0 — gói JSON vài MB chỉ để nói "mã này không bán gì".
+         *
+         * Giao diện mặc định coi mã không có trong danh sách là chưa bán, số
+         * ngày đo = mặc định, nên bỏ đi vẫn hiển thị đúng.
+         */
         $result = [];
         foreach ($skus as $sku) {
-            $window = isset($window_map[$sku]) ? $window_map[$sku] : self::DEFAULT_WINDOW_DAYS;
-            $cutoff = (clone $today)->modify('-' . ($window - 1) . ' days')->format('Y-m-d');
+            $window = isset($window_map[$sku]) ? (int) $window_map[$sku] : self::DEFAULT_WINDOW_DAYS;
+            $has_sales = !empty($by_sku[$sku]);
 
+            if (!$has_sales && $window === self::DEFAULT_WINDOW_DAYS) {
+                continue;
+            }
+
+            $cutoff = (clone $today)->modify('-' . ($window - 1) . ' days')->format('Y-m-d');
             $total = 0.0;
             $days_with_sales = 0;
-            $has_sales = isset($by_sku[$sku]) && !empty($by_sku[$sku]);
 
             if ($has_sales) {
                 foreach ($by_sku[$sku] as $day => $qty) {
@@ -171,14 +216,17 @@ class TGS_POS_Stock_Max_Sell_Speed
 
             $result[$sku] = [
                 'avg' => round($total / $window, 4),
-                'window_days' => (int) $window,
+                'window_days' => $window,
                 'total' => (float) $total,
                 'days_with_sales' => (int) $days_with_sales,
-                'has_sales' => $has_sales, // Đánh dấu có dữ liệu bán
+                'has_sales' => $has_sales && $total > 0,
             ];
         }
 
-        wp_send_json_success(['sell_speed' => $result]);
+        wp_send_json_success([
+            'sell_speed' => $result,
+            'default_window_days' => self::DEFAULT_WINDOW_DAYS,
+        ]);
     }
 
     /**

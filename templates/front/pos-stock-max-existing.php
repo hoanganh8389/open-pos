@@ -81,11 +81,11 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                     <div class="pos-section-head">
                         <div>
                             <h5 class="text-base font-semibold text-gray-900">Tạo phiếu đăng ký Max</h5>
-                            <p class="text-sm text-gray-600 mt-1">Fill toàn bộ sản phẩm hoặc tìm nhanh theo SKU/tên hàng. Dòng trống hoặc Max mới không đổi sẽ tự bỏ qua khi tạo phiếu.</p>
+                            <p class="text-sm text-gray-600 mt-1">Tham khảo toàn bộ sản phẩm hoặc tìm nhanh theo SKU/tên hàng. Dòng trống hoặc Max mới không đổi sẽ tự bỏ qua khi tạo phiếu.</p>
                         </div>
                         <div class="flex gap-2">
                             <button type="button" class="pos-btn pos-btn-secondary" id="smreFillAllBtn">
-                                <i class="bx bx-grid-alt"></i> Fill toàn bộ sản phẩm
+                                <i class="bx bx-grid-alt"></i> Tham khảo toàn bộ sản phẩm
                             </button>
                             <button type="button" class="pos-btn pos-btn-primary" id="smreCreateSubmitBtn">
                                 <i class="bx bx-send"></i> Tạo phiếu
@@ -115,7 +115,14 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                         <span class="text-sm text-gray-500 py-2" id="smreProductCount">Chưa tải sản phẩm</span>
                     </div>
 
-                    <div class="overflow-x-auto">
+                    <!--
+                      Khung cuộn cố định chiều cao là điều kiện để ảo hoá dòng
+                      chạy được (xem assets/js/pos-stock-max.js): JS chỉ dựng
+                      những dòng lọt trong khung này, phần còn lại là dòng đệm
+                      rỗng. Bỏ khung cuộn đi là quay lại đổ cả 19.500 dòng ra
+                      DOM và trang đứng hình.
+                    -->
+                    <div class="smre-product-scroll" id="smreProductScroll">
                         <table class="min-w-full text-sm" id="smreProductTable" data-smart-grid-filters="false" data-smart-grid-sort="false" data-pos-excel-tools="off">
                             <thead class="bg-gray-50 border-b">
                                 <tr>
@@ -130,7 +137,7 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                                 </tr>
                             </thead>
                             <tbody id="smreProductBody">
-                                <tr><td colspan="8" class="text-center text-gray-400 py-6">Bấm Fill toàn bộ sản phẩm hoặc tìm SKU để bắt đầu.</td></tr>
+                                <tr><td colspan="8" class="text-center text-gray-400 py-6">Bấm "Tham khảo toàn bộ sản phẩm" hoặc tìm SKU để bắt đầu.</td></tr>
                             </tbody>
                         </table>
                     </div>

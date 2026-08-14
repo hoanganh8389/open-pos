@@ -8,6 +8,7 @@
         isWarehouse: $app.data('is-warehouse') === 1 || $app.data('is-warehouse') === '1',
         products: [],
         changedProducts: {}, // Lưu trữ các sản phẩm đã thay đổi: {sku: {product, proposed_max, note}}
+        defaultWindowDays: 7, // server gửi lại trong tgs_pos_smr_sell_speed
         current: null,
         requestTimer: null,
         productTimer: null
@@ -121,285 +122,366 @@
         }).join(''));
     }
 
-    function loadProducts(all) {
-        // Lưu các sản phẩm đã thay đổi trước khi load
-        saveChangedProducts();
+    /* ==================================================================
+     * BẢNG SẢN PHẨM — ảo hoá dòng (virtual scrolling)
+     *
+     * Shop có ~19.500 mã hàng. Bản cũ đổ hết ra DOM: 19.500 <tr>, mỗi dòng 8 ô
+     * và 2 ô nhập → gần 40.000 thẻ input. Trình duyệt đứng hình.
+     *
+     * Nay chỉ dựng đúng số dòng đang nhìn thấy (~30) cộng đệm trên dưới; phần
+     * còn lại thay bằng hai dòng đệm rỗng cho thanh cuộn dài đúng bằng thật.
+     * Cuộn tới đâu dựng tới đó. DOM luôn dưới 60 dòng dù có 20.000 mã.
+     *
+     * Kèm theo đó, mọi thứ trước đây quét toàn bảng đều bị bỏ:
+     *   - Giá trị đang gõ nằm ở state.changedProducts, không nằm ở DOM.
+     *   - Gõ một ký tự chỉ chạm đúng dòng đó, không duyệt lại 19.500 dòng.
+     * ================================================================== */
 
+    var ROW_HEIGHT = 41;   // phải khớp .smre-vrow trong pos-stock-max.css
+    var ROW_BUFFER = 12;   // số dòng dựng thừa trên/dưới cho mượt khi cuộn
+
+    var vlist = {
+        start: 0,
+        end: 0,
+        ticking: false
+    };
+
+    function $viewport() {
+        return $('#smreProductScroll');
+    }
+
+    function skuOf(p) {
+        return (p && (p.product_sku || p.global_product_sku)) || '';
+    }
+
+    function loadProducts(all) {
         var $tbody = $('#smreProductTable tbody');
-        $tbody.html('<tr><td colspan="8" class="text-center pos-text-muted">Đang tải sản phẩm...</td></tr>');
+        $tbody.html('<tr><td colspan="8" class="text-center pos-text-muted py-6">Đang tải sản phẩm...</td></tr>');
+
         return ajax('existing_products', {
             all: all ? 1 : 0,
             search: $('#smreProductSearch').val() || ''
         }).then(function (data) {
             var newProducts = data.items || [];
 
-            // Merge: Các sản phẩm đã thay đổi lên đầu, sau đó là các sản phẩm mới
-            var changedSkus = Object.keys(state.changedProducts);
+            /*
+             * Tra bằng object thay vì indexOf trên mảng. Bản cũ dùng
+             * changedSkus.indexOf(sku) trong vòng lặp 19.500 dòng — số phép so
+             * sánh lên tới hàng trăm triệu, đủ để treo tab vài giây.
+             */
+            var changedMap = state.changedProducts;
+            var seen = {};
             var changedList = [];
             var unchangedList = [];
 
-            // Tách sản phẩm đã thay đổi ra trước
-            newProducts.forEach(function(p) {
-                var sku = p.product_sku || p.global_product_sku || '';
-                if (changedSkus.indexOf(sku) >= 0) {
+            newProducts.forEach(function (p) {
+                var sku = skuOf(p);
+                seen[sku] = true;
+                if (changedMap[sku]) {
                     changedList.push(p);
                 } else {
                     unchangedList.push(p);
                 }
             });
 
-            // Thêm các sản phẩm đã thay đổi trước đó nhưng không có trong kết quả search
-            changedSkus.forEach(function(sku) {
-                var alreadyInList = changedList.some(function(p) {
-                    return (p.product_sku || p.global_product_sku) === sku;
-                });
-                if (!alreadyInList && state.changedProducts[sku].product) {
-                    changedList.unshift(state.changedProducts[sku].product);
+            // Mã đã điền nhưng không có trong kết quả tìm thì vẫn phải giữ lại,
+            // không thì bấm tìm một cái là mất hết công gõ.
+            Object.keys(changedMap).forEach(function (sku) {
+                if (!seen[sku] && changedMap[sku].product) {
+                    changedList.unshift(changedMap[sku].product);
                 }
             });
 
-            // Merge: changed trước, unchanged sau
             state.products = changedList.concat(unchangedList);
+            updateProductCount(data.is_truncated);
 
-            $('#smreProductCount').text('Đã tải ' + state.products.length + ' mã' +
-                (changedList.length > 0 ? ' (' + changedList.length + ' đã điền)' : '') +
-                (data.is_truncated ? ' (giới hạn)' : ''));
-
-            // Render ngay sản phẩm (chưa có tốc độ bán)
             renderProductRows();
-            restoreChangedProducts();
-
-            // Load tốc độ bán từng batch (progressive)
-            loadSellSpeedProgressive();
+            loadSellSpeed();
         }, function (msg) {
-            $tbody.html('<tr><td colspan="8" class="text-center pos-text-danger">' + esc(msg) + '</td></tr>');
+            $tbody.html('<tr><td colspan="8" class="text-center pos-text-danger py-6">' + esc(msg) + '</td></tr>');
         });
     }
 
-    // Load tốc độ bán theo batch để không bị lag
-    function loadSellSpeedProgressive() {
-        if (!state.products.length) {
-            return;
-        }
+    function updateProductCount(isTruncated) {
+        // Đếm đúng số dòng sẽ đem đi tạo phiếu, không đếm dòng mới gõ dở.
+        var willSubmit = collectCreateItems().length;
+        $('#smreProductCount').text(
+            state.products.length + ' mã' +
+            (willSubmit > 0 ? ' · sẽ gửi ' + willSubmit : '') +
+            (isTruncated ? ' (giới hạn)' : '')
+        );
+    }
 
-        var allSkus = state.products.map(function(p) {
-            return p.product_sku || p.global_product_sku || '';
-        }).filter(function(sku) { return sku !== ''; });
+    /**
+     * Tốc độ bán: lấy một lượt rồi xếp lại thứ tự (đã điền → có bán → không bán).
+     * Xếp xong chỉ vẽ lại phần đang nhìn thấy nên gần như không tốn gì.
+     */
+    function loadSellSpeed() {
+        if (!state.products.length) return;
 
-        if (!allSkus.length) {
-            return;
-        }
+        var allSkus = [];
+        state.products.forEach(function (p) {
+            var sku = skuOf(p);
+            if (sku) allSkus.push(sku);
+        });
+        if (!allSkus.length) return;
 
-        // Bước 1: Query nhanh để phát hiện SKU nào có bán
         $.ajax({
-            url: smrAjaxUrl,
+            url: TgsPosSmr.ajaxUrl,
             method: 'POST',
             dataType: 'json',
             data: {
                 action: 'tgs_pos_smr_sell_speed',
-                nonce: smrNonce,
-                skus_json: JSON.stringify(allSkus) // Gửi dưới dạng JSON string
+                nonce: TgsPosSmr.nonce,
+                skus_json: JSON.stringify(allSkus)
             }
-        }).then(function(res) {
-            if (!res || !res.success) {
-                console.error('Không tải được thông tin tốc độ bán');
-                return;
-            }
+        }).then(function (res) {
+            if (!res || !res.success) return;
 
-            var sellSpeedMap = res.data.sell_speed || {};
+            // Server chỉ gửi mã có bán hoặc có cài số ngày đo riêng; mã không
+            // có trong danh sách là chưa bán, dùng số ngày đo mặc định.
+            state.defaultWindowDays = Number(res.data.default_window_days) || 7;
 
-            // Cập nhật data và phân loại
+            var speedMap = res.data.sell_speed || {};
+            var changedMap = state.changedProducts;
+            var filled = [];
             var withSales = [];
             var withoutSales = [];
 
-            state.products.forEach(function(p) {
-                var sku = p.product_sku || p.global_product_sku || '';
-                if (sellSpeedMap[sku]) {
-                    p.sell_speed_avg = sellSpeedMap[sku].avg;
-                    p.sell_speed_window_days = sellSpeedMap[sku].window_days;
-                    p.sell_speed_total = sellSpeedMap[sku].total;
-                    p.sell_speed_days_with_sales = sellSpeedMap[sku].days_with_sales;
-                    p.has_sales = sellSpeedMap[sku].has_sales || false;
+            state.products.forEach(function (p) {
+                var sku = skuOf(p);
+                var s = speedMap[sku];
 
-                    if (p.has_sales) {
-                        withSales.push(p);
-                    } else {
-                        withoutSales.push(p);
-                    }
+                if (s) {
+                    p.sell_speed_avg = s.avg;
+                    p.sell_speed_window_days = s.window_days;
+                    p.sell_speed_total = s.total;
+                    p.sell_speed_days_with_sales = s.days_with_sales;
+                    p.has_sales = !!s.has_sales;
                 } else {
                     p.has_sales = false;
-                    withoutSales.push(p);
                 }
+
+                if (changedMap[sku]) filled.push(p);
+                else if (p.has_sales) withSales.push(p);
+                else withoutSales.push(p);
             });
 
-            // Sắp xếp: có bán lên đầu (theo total desc), không bán xuống dưới
-            withSales.sort(function(a, b) {
+            withSales.sort(function (a, b) {
                 return (b.sell_speed_total || 0) - (a.sell_speed_total || 0);
             });
 
-            // Giữ lại các sản phẩm đã thay đổi ở đầu (ưu tiên cao nhất)
-            var changedSkus = Object.keys(state.changedProducts);
-            var changedList = [];
-            var notChangedWithSales = [];
-
-            withSales.forEach(function(p) {
-                var sku = p.product_sku || p.global_product_sku || '';
-                if (changedSkus.indexOf(sku) >= 0) {
-                    changedList.push(p);
-                } else {
-                    notChangedWithSales.push(p);
-                }
-            });
-
-            // Merge: đã thay đổi > có bán > không bán
-            state.products = changedList.concat(notChangedWithSales).concat(withoutSales);
-
-            // Re-render với thứ tự mới
+            state.products = filled.concat(withSales, withoutSales);
             renderProductRows();
-            restoreChangedProducts();
-
-            // Cập nhật tất cả display
-            updateSellSpeedDisplay(allSkus);
-        }, function() {
-            console.error('Lỗi khi tải tốc độ bán');
         });
     }
 
-    // Cập nhật hiển thị tốc độ bán cho các SKU cụ thể
-    function updateSellSpeedDisplay(skus) {
-        $('#smreProductTable tbody tr[data-sku]').each(function() {
-            var $tr = $(this);
-            var sku = $tr.data('sku') || '';
-            if (skus.indexOf(sku) < 0) return;
-
-            var idx = Number($tr.data('index'));
-            var p = state.products[idx];
-            if (!p) return;
-
-            var windowDays = p.sell_speed_window_days || 7;
-            var sellSpeed = p.sell_speed_avg || 0;
-            var sellSpeedDisplay = sellSpeed > 0
-                ? '<a href="#" class="text-blue-600 hover:underline smre-view-sell-speed" data-sku="' + esc(sku) + '">' + esc(qty(sellSpeed)) + '</a>'
-                : '-';
-
-            // Cập nhật 2 cột
-            $tr.find('td').eq(3).html(windowDays); // Cột "Đang đo"
-            $tr.find('td').eq(4).html(sellSpeedDisplay); // Cột "Tốc bán/ngày"
-        });
-    }
-
-    function renderProductRows() {
+    /** Dựng lại phần bảng đang nhìn thấy. */
+    function renderProductRows(keepScroll) {
         var $tbody = $('#smreProductTable tbody');
+        var $vp = $viewport();
+
         if (!state.products.length) {
-            $tbody.html('<tr><td colspan="8" class="text-center pos-text-muted">Không tìm thấy sản phẩm.</td></tr>');
+            $tbody.html('<tr><td colspan="8" class="text-center pos-text-muted py-6">Không tìm thấy sản phẩm.</td></tr>');
+            $vp.removeClass('is-virtual');
             return;
         }
 
-        $tbody.html(state.products.map(function (p, idx) {
-            var sku = p.product_sku || p.global_product_sku || '';
-            var isChanged = state.changedProducts[sku] ? 'bg-yellow-50' : '';
-            var windowDays = p.sell_speed_window_days || 7;
-            var sellSpeed = p.sell_speed_avg || 0;
-            var sellSpeedDisplay = sellSpeed > 0 ? '<a href="#" class="text-blue-600 hover:underline smre-view-sell-speed" data-sku="' + esc(sku) + '">' + esc(qty(sellSpeed)) + '</a>' : '-';
+        $vp.addClass('is-virtual');
+        if (!keepScroll) {
+            $vp.scrollTop(0);
+        }
 
-            return '<tr data-index="' + idx + '" data-sku="' + esc(sku) + '" class="' + isChanged + '">' +
-                '<td><strong>' + esc(sku) + '</strong></td>' +
-                '<td>' + esc(p.product_name || p.global_product_name) + '</td>' +
-                '<td class="text-right smre-current-max">' + esc(qty(p.current_max_qty || 0)) + '</td>' +
-                '<td class="text-center text-gray-600">' + windowDays + '</td>' +
-                '<td class="text-center">' + sellSpeedDisplay + '</td>' +
-                '<td><input type="number" min="0" step="1" class="pos-control smre-new-max" placeholder="Max mới"></td>' +
-                '<td><input type="text" class="pos-control smre-row-note" placeholder="Ghi chú dòng"></td>' +
-                '<td class="smre-warning-cell pos-text-muted">-</td>' +
-            '</tr>';
-        }).join(''));
+        var focus = captureFocus();
+
+        var total = state.products.length;
+        var scrollTop = $vp.scrollTop() || 0;
+        var viewH = $vp.height() || 480;
+
+        var start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - ROW_BUFFER);
+        var end = Math.min(total, Math.ceil((scrollTop + viewH) / ROW_HEIGHT) + ROW_BUFFER);
+
+        vlist.start = start;
+        vlist.end = end;
+
+        var html = '';
+        if (start > 0) {
+            html += '<tr class="smre-spacer" style="height:' + (start * ROW_HEIGHT) + 'px"><td colspan="8"></td></tr>';
+        }
+        for (var i = start; i < end; i++) {
+            html += rowHtml(state.products[i], i);
+        }
+        if (end < total) {
+            html += '<tr class="smre-spacer" style="height:' + ((total - end) * ROW_HEIGHT) + 'px"><td colspan="8"></td></tr>';
+        }
+
+        $tbody.html(html);
+        restoreFocus(focus);
     }
 
-    // Lưu các sản phẩm đã thay đổi vào state
-    function saveChangedProducts() {
-        $('#smreProductTable tbody tr[data-index]').each(function () {
-            var $tr = $(this);
-            var idx = Number($tr.data('index'));
-            var sku = $tr.data('sku') || '';
-            var p = state.products[idx] || {};
-            var proposed = numberValue($tr.find('.smre-new-max').val());
-            var note = $tr.find('.smre-row-note').val() || '';
-            var current = numberValue(p.current_max_qty || 0) || 0;
+    function rowHtml(p, idx) {
+        var sku = skuOf(p);
+        var change = state.changedProducts[sku];
+        var current = numberValue(p.current_max_qty || 0) || 0;
 
-            // Chỉ lưu nếu có thay đổi hợp lệ
-            if (proposed !== null && proposed !== false && Math.abs(proposed - current) > 0.0001) {
-                state.changedProducts[sku] = {
-                    product: p,
-                    proposed_max: proposed,
-                    note: note
-                };
-            } else if (state.changedProducts[sku] && proposed === null) {
-                // Nếu xóa giá trị thì xóa khỏi danh sách đã thay đổi
-                delete state.changedProducts[sku];
-            }
-        });
+        var speed = p.sell_speed_avg || 0;
+        var speedCell = speed > 0
+            ? '<a href="#" class="text-blue-600 hover:underline smre-view-sell-speed" data-sku="' + esc(sku) + '">' + esc(qty(speed)) + '</a>'
+            : '-';
+
+        var proposed = change ? change.proposed_max : null;
+        var note = change ? change.note : '';
+        // raw = đúng chuỗi người dùng gõ; trả lại nguyên vẹn kể cả khi gõ sai.
+        var raw = change ? (change.raw !== undefined ? change.raw : change.proposed_max) : '';
+        var w = warningFor(current, proposed);
+
+        return '<tr class="smre-vrow ' + w.rowClass + '" data-index="' + idx + '" data-sku="' + esc(sku) + '">' +
+            '<td><strong>' + esc(sku) + '</strong></td>' +
+            '<td>' + esc(p.product_name || p.global_product_name) + '</td>' +
+            '<td class="text-right smre-current-max">' + esc(qty(current)) + '</td>' +
+            '<td class="text-center text-gray-600">' + (p.sell_speed_window_days || state.defaultWindowDays) + '</td>' +
+            '<td class="text-center">' + speedCell + '</td>' +
+            '<td><input type="number" min="0" step="1" class="pos-control smre-new-max" placeholder="Max mới" value="' +
+                (raw === null || raw === undefined || raw === false ? '' : esc(raw)) + '"></td>' +
+            '<td><input type="text" class="pos-control smre-row-note" placeholder="Ghi chú dòng" value="' + esc(note) + '"></td>' +
+            '<td class="smre-warning-cell ' + w.cellClass + '">' + esc(w.text) + '</td>' +
+        '</tr>';
     }
 
-    // Khôi phục giá trị đã điền
-    function restoreChangedProducts() {
-        $('#smreProductTable tbody tr[data-sku]').each(function () {
-            var $tr = $(this);
-            var sku = $tr.data('sku') || '';
-            if (state.changedProducts[sku]) {
-                $tr.find('.smre-new-max').val(state.changedProducts[sku].proposed_max);
-                $tr.find('.smre-row-note').val(state.changedProducts[sku].note);
-                $tr.addClass('bg-yellow-50');
-            }
-        });
-        updateCreateWarnings();
+    /** Cảnh báo cho một dòng. Thuần tính toán, không đụng DOM. */
+    function warningFor(current, proposed) {
+        if (proposed === null || proposed === undefined || proposed === '') {
+            return { text: '-', cellClass: 'pos-text-muted', rowClass: '' };
+        }
+        if (proposed === false) {
+            return { text: 'Max mới không hợp lệ', cellClass: 'pos-text-danger', rowClass: 'smre-row-invalid' };
+        }
+        if (Math.abs(proposed - current) > 0.0001) {
+            return {
+                text: 'Sẽ cập nhật: ' + qty(current) + ' → ' + qty(proposed),
+                cellClass: 'pos-text-success',
+                rowClass: 'smre-row-changed'
+            };
+        }
+        return { text: 'Không đổi, sẽ bỏ qua', cellClass: 'pos-text-danger', rowClass: '' };
     }
 
-    function updateCreateWarnings() {
-        $('#smreProductTable tbody tr[data-index]').each(function () {
-            var $tr = $(this);
-            var p = state.products[Number($tr.data('index'))] || {};
-            var current = numberValue(p.current_max_qty || 0) || 0;
-            var proposed = numberValue($tr.find('.smre-new-max').val());
-            var $warning = $tr.find('.smre-warning-cell');
+    /*
+     * Gõ phím: chỉ chạm đúng dòng vừa gõ. Bản cũ mỗi ký tự lại duyệt cả 19.500
+     * dòng hai lượt (lưu + tính cảnh báo) — chính là chỗ gây giật khi điền.
+     */
+    function handleInputChange(e) {
+        var $tr = $(e.target).closest('tr[data-index]');
+        if (!$tr.length) return;
 
-            $tr.removeClass('smre-row-changed smre-row-invalid');
-            if (proposed === null) {
-                $warning.text('-').removeClass('pos-text-danger pos-text-success').addClass('pos-text-muted');
-            } else if (proposed === false) {
-                $tr.addClass('smre-row-invalid');
-                $warning.text('Max mới không hợp lệ').removeClass('pos-text-muted pos-text-success').addClass('pos-text-danger');
-            } else if (Math.abs(proposed - current) > 0.0001) {
-                $tr.addClass('smre-row-changed');
-                $warning.text('Sẽ cập nhật: ' + qty(current) + ' → ' + qty(proposed)).removeClass('pos-text-muted pos-text-danger').addClass('pos-text-success');
-            } else {
-                $warning.text('Không đổi, sẽ bỏ qua').removeClass('pos-text-muted pos-text-success').addClass('pos-text-danger');
-            }
-        });
+        var idx = Number($tr.data('index'));
+        var p = state.products[idx];
+        if (!p) return;
+
+        var sku = skuOf(p);
+        var raw = $tr.find('.smre-new-max').val();
+        var proposed = numberValue(raw);
+        var note = $tr.find('.smre-row-note').val() || '';
+        var current = numberValue(p.current_max_qty || 0) || 0;
+
+        /*
+         * Giữ lại MỌI thứ người dùng đã gõ, kể cả số chưa hợp lệ hay mới có
+         * mỗi ghi chú. Dòng cuộn khỏi tầm nhìn là bị gỡ khỏi DOM, không lưu
+         * vào đây thì cuộn xuống rồi cuộn lên là mất trắng công gõ.
+         * Lọc ra dòng nào thật sự đem đi tạo phiếu là việc của collectCreateItems().
+         */
+        if (raw !== '' || note !== '') {
+            state.changedProducts[sku] = { product: p, raw: raw, proposed_max: proposed, note: note };
+        } else {
+            delete state.changedProducts[sku];
+        }
+
+        var w = warningFor(current, proposed);
+        $tr.removeClass('smre-row-changed smre-row-invalid').addClass(w.rowClass);
+        $tr.find('.smre-warning-cell')
+            .removeClass('pos-text-muted pos-text-danger pos-text-success')
+            .addClass(w.cellClass)
+            .text(w.text);
+
+        updateProductCount(false);
     }
 
-    // Lưu giá trị khi input thay đổi
-    function handleInputChange() {
-        saveChangedProducts();
-        updateCreateWarnings();
-    }
-
+    /*
+     * Lấy dòng để tạo phiếu từ state chứ không quét DOM: với bảng ảo hoá thì
+     * dòng ngoài tầm nhìn không tồn tại trong DOM, quét DOM là mất dữ liệu.
+     */
     function collectCreateItems() {
         var items = [];
-        $('#smreProductTable tbody tr[data-index]').each(function () {
-            var $tr = $(this);
-            var p = state.products[Number($tr.data('index'))] || {};
-            var proposed = numberValue($tr.find('.smre-new-max').val());
-            var current = numberValue(p.current_max_qty || 0) || 0;
+        Object.keys(state.changedProducts).forEach(function (sku) {
+            var c = state.changedProducts[sku];
+            var current = numberValue(c.product && c.product.current_max_qty || 0) || 0;
+            var proposed = c.proposed_max;
+
             if (proposed === null || proposed === false || Math.abs(proposed - current) <= 0.0001) {
                 return;
             }
             items.push({
-                product_sku: p.product_sku || p.global_product_sku || '',
+                product_sku: sku,
                 proposed_max_qty: proposed,
-                shop_note: $tr.find('.smre-row-note').val() || ''
+                shop_note: c.note || ''
             });
         });
         return items;
+    }
+
+    /* ---- Giữ con trỏ khi bảng vẽ lại lúc cuộn ---- */
+
+    function captureFocus() {
+        var el = document.activeElement;
+        if (!el || !el.classList || !el.closest) return null;
+        if (!el.classList.contains('smre-new-max') && !el.classList.contains('smre-row-note')) return null;
+
+        var tr = el.closest('tr[data-sku]');
+        if (!tr) return null;
+
+        return {
+            sku: tr.getAttribute('data-sku'),
+            field: el.classList.contains('smre-new-max') ? '.smre-new-max' : '.smre-row-note',
+            start: el.selectionStart,
+            end: el.selectionEnd
+        };
+    }
+
+    function restoreFocus(focus) {
+        if (!focus) return;
+
+        var input = document.querySelector(
+            '#smreProductTable tbody tr[data-sku="' + (window.CSS && CSS.escape ? CSS.escape(focus.sku) : focus.sku) + '"] ' + focus.field
+        );
+        if (!input) return;
+
+        input.focus();
+        try {
+            input.setSelectionRange(focus.start, focus.end);
+        } catch (err) {
+            // input[type=number] không cho đặt vị trí con trỏ ở vài trình duyệt
+        }
+    }
+
+    /** Cuộn: gom vào một khung hình để không vẽ lại vài chục lần mỗi giây. */
+    function onProductScroll() {
+        if (vlist.ticking) return;
+        vlist.ticking = true;
+
+        window.requestAnimationFrame(function () {
+            vlist.ticking = false;
+
+            var $vp = $viewport();
+            var scrollTop = $vp.scrollTop() || 0;
+            var viewH = $vp.height() || 480;
+            var start = Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - ROW_BUFFER);
+            var end = Math.min(state.products.length, Math.ceil((scrollTop + viewH) / ROW_HEIGHT) + ROW_BUFFER);
+
+            // Vẫn nằm trong vùng đã dựng thì khỏi động vào DOM.
+            if (start >= vlist.start && end <= vlist.end) return;
+
+            renderProductRows(true);
+        });
     }
 
     function createRequest() {
@@ -688,6 +770,9 @@
             state.productTimer = setTimeout(function () { loadProducts(false); }, 350);
         });
         $('#smreProductTable').on('input', '.smre-new-max, .smre-row-note', handleInputChange);
+
+        // Cuộn tới đâu dựng dòng tới đó — xem phần ảo hoá ở trên.
+        $('#smreProductScroll').on('scroll', onProductScroll);
         $('#smreCreateSubmitBtn').on('click', createRequest);
         $('#smreDetailActions').on('click', '#smreSaveShopBtn', saveShopRequest);
         $('#smreDetailActions').on('click', '#smreApproveBtn', function () {

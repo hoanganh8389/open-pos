@@ -487,3 +487,90 @@ body.pos-ui-v2 .pos-stock-max-matrix td {
     background: #fff;
     font-size: 13px;
 }
+
+/* =====================================================================
+ * BẢNG SẢN PHẨM Ở TAB "TẠO PHIẾU" — ảo hoá dòng
+ *
+ * Shop có ~19.500 mã. JS chỉ dựng những dòng lọt trong khung cuộn này
+ * (xem assets/js/pos-stock-max.js), phần còn lại là hai dòng đệm rỗng.
+ *
+ * ⚠ Chiều cao dòng PHẢI cố định và khớp hằng ROW_HEIGHT bên JS, vì vị trí
+ * cuộn được quy ra chỉ số dòng bằng phép chia. Dòng cao thấp lệch nhau là
+ * bảng nhảy loạn khi cuộn.
+ * ================================================================== */
+
+.smre-product-scroll {
+    max-height: min(60vh, 620px);
+    overflow: auto;
+    border: 1px solid var(--pos-ui-border);
+    border-radius: 8px;
+    /* Trình duyệt khỏi phải tính lại layout phần ngoài khung khi cuộn */
+    contain: paint;
+    overscroll-behavior: contain;
+}
+
+.smre-product-scroll thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--pos-ui-surface-soft, #f8fafc);
+}
+
+.smre-product-scroll table {
+    /* Cột chia theo tỉ lệ cố định — kiểu auto bắt trình duyệt đo lại toàn
+       bảng mỗi lần thay dòng, đúng thứ cần tránh khi cuộn. */
+    table-layout: fixed;
+    width: 100%;
+}
+
+.smre-product-scroll th:nth-child(1),
+.smre-product-scroll td:nth-child(1) { width: 13%; }
+.smre-product-scroll th:nth-child(2),
+.smre-product-scroll td:nth-child(2) { width: 24%; }
+.smre-product-scroll th:nth-child(3),
+.smre-product-scroll td:nth-child(3) { width: 9%; }
+.smre-product-scroll th:nth-child(4),
+.smre-product-scroll td:nth-child(4) { width: 8%; }
+.smre-product-scroll th:nth-child(5),
+.smre-product-scroll td:nth-child(5) { width: 9%; }
+.smre-product-scroll th:nth-child(6),
+.smre-product-scroll td:nth-child(6) { width: 10%; }
+.smre-product-scroll th:nth-child(7),
+.smre-product-scroll td:nth-child(7) { width: 15%; }
+.smre-product-scroll th:nth-child(8),
+.smre-product-scroll td:nth-child(8) { width: 12%; }
+
+.smre-vrow {
+    height: 41px; /* = ROW_HEIGHT trong pos-stock-max.js */
+}
+
+.smre-vrow > td {
+    height: 41px;
+    padding: 3px 8px;
+    border-bottom: 1px solid #eef2f7;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    vertical-align: middle;
+}
+
+.smre-vrow .pos-control {
+    height: 30px;
+    min-height: 30px;
+    padding: 3px 7px;
+    font-size: 13px;
+}
+
+/* Dòng đệm thay cho phần chưa dựng — chỉ để thanh cuộn dài đúng bằng thật */
+.smre-spacer > td {
+    padding: 0;
+    border: 0;
+}
+
+.smre-vrow.smre-row-changed > td {
+    background: #f0fdf4;
+}
+
+.smre-vrow.smre-row-invalid > td {
+    background: #fef2f2;
+}

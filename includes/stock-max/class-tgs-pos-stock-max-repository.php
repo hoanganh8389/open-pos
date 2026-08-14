@@ -122,11 +122,14 @@ class TGS_POS_Stock_Max_Repository
             }
         }
 
+        /*
+         * Chỉ lấy đúng cột bảng cần vẽ. Trước còn kéo cả ảnh đại diện và
+         * barcode — giao diện không dùng tới, mà nhân 19.500 mã thì riêng hai
+         * cột đó đã làm gói JSON phình lên vài MB, tải chậm và parse cũng chậm.
+         */
         $sql = "SELECT gp.global_product_name_id,
                        gp.global_product_sku,
-                       gp.global_product_name,
-                       gp.global_product_thumbnail,
-                       gp.global_product_barcode_main
+                       gp.global_product_name
                 FROM {$t['global_product']} gp
                 WHERE " . implode(' AND ', $where) . "
                 ORDER BY gp.global_product_name ASC, gp.global_product_name_id DESC
@@ -139,21 +142,28 @@ class TGS_POS_Stock_Max_Repository
         }, $rows)));
         $max_map = self::current_max_map($skus, get_current_blog_id());
 
-        foreach ($rows as &$row) {
+        /*
+         * Dựng lại thành mảng gọn thay vì bồi thêm khóa vào $rows. Bản cũ để
+         * lẫn cả global_product_sku + product_sku, global_product_name +
+         * product_name — mỗi mã hàng lặp dữ liệu hai lần, nhân 19.500 mã là
+         * gói JSON to gấp đôi mà không thêm thông tin gì.
+         */
+        $items = [];
+        foreach ($rows as $row) {
             $sku = (string) ($row['global_product_sku'] ?? '');
             $config = $max_map[$sku] ?? null;
-            $row['current_max_qty'] = $config ? TGS_POS_Stock_Max_Helper::format_decimal($config['max_qty']) : '0';
-            $row['current_config_note'] = $config ? (string) ($config['config_note'] ?? '') : '';
-            $row['product_sku'] = $sku;
-            $row['product_name'] = (string) ($row['global_product_name'] ?? '');
-            $row['thumbnail_url'] = (string) ($row['global_product_thumbnail'] ?? '');
+
+            $items[] = [
+                'product_sku' => $sku,
+                'product_name' => (string) ($row['global_product_name'] ?? ''),
+                'current_max_qty' => $config ? TGS_POS_Stock_Max_Helper::format_decimal($config['max_qty']) : '0',
+            ];
         }
-        unset($row);
 
         return [
-            'items' => $rows,
-            'total_loaded' => count($rows),
-            'is_truncated' => count($rows) >= $limit,
+            'items' => $items,
+            'total_loaded' => count($items),
+            'is_truncated' => count($items) >= $limit,
         ];
     }
 
@@ -638,6 +648,32 @@ class TGS_POS_Stock_Max_Repository
         $skus = array_values(array_unique(array_filter(array_map('strval', (array) $skus))));
         if (empty($skus)) {
             return [];
+        }
+
+        /*
+         * Khi hỏi gần như toàn bộ danh mục (~19.500 mã), nhồi từng ấy mã vào
+         * IN (...) là câu SQL vài trăm KB và prepare() phải ghép 19.500 tham
+         * số. Lấy thẳng toàn bộ cấu hình của shop rồi lọc bằng PHP nhẹ hơn
+         * nhiều: mỗi shop chỉ cài max cho vài trăm đến vài nghìn mã.
+         */
+        if (count($skus) > 500) {
+            $rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT product_sku, max_qty, config_note
+                 FROM {$t['stock_config']}
+                 WHERE blog_id = %d AND site_type = 0",
+                $blog_id
+            ), ARRAY_A) ?: [];
+
+            $wanted = array_flip($skus);
+            $map = [];
+            foreach ($rows as $row) {
+                $sku = (string) $row['product_sku'];
+                if (isset($wanted[$sku])) {
+                    $map[$sku] = $row;
+                }
+            }
+
+            return $map;
         }
 
         $placeholders = implode(',', array_fill(0, count($skus), '%s'));
