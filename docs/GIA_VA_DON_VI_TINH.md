@@ -583,3 +583,28 @@ chọn nó là bán ra không có giá.
 
 Mã **chưa cấu hình bảng giá** thì vẫn hiện đơn vị gốc để dòng dùng được; khâu
 kiểm tra trước khi chốt đơn sẽ chặn (`unit_missing`).
+
+### 10.13. Hai ĐVT CÙNG tỷ lệ → lấy nhầm giá của nhau
+
+Bảng giá hoàn toàn có thể khai nhiều ĐVT cùng tỷ lệ:
+
+```
+Lon  ×1 = 333.333đ   (ĐVT chính)
+mì   ×1 =  33.333đ
+```
+
+POS hiện ĐVT `mì` nhưng đơn giá **333.333** — giá của `Lon`. Sai gấp 10 lần mà
+vẫn thanh toán được.
+
+**Nguyên nhân:** `getSaleUnitConfig()` khớp bằng `sameUnit || sameRatio` — trả về
+dòng ĐẦU TIÊN khớp TÊN **HOẶC** TỶ LỆ. Tra `mì` (tỷ lệ 1) thì `sameRatio` trúng
+ngay `Lon` đứng trước.
+
+Khâu kiểm tra trước khi chốt đơn cũng gọi chính hàm này, nên nó "thấy" giá khớp
+và cho qua — lỗi tự che chính nó.
+
+**Sửa:** khớp **TÊN ĐVT trước**, không có tên nào khớp mới xét tỷ lệ (dự phòng
+cho dữ liệu cũ chỉ lưu tỷ lệ).
+
+> Tên ĐVT là khoá chính, tỷ lệ chỉ là thuộc tính. Đừng bao giờ dùng tỷ lệ để
+> nhận dạng ĐVT — nhiều ĐVT trùng tỷ lệ là chuyện bình thường.

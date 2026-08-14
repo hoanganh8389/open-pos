@@ -8656,7 +8656,11 @@ if (
          Mở khi hệ thống phát hiện tồn/giá đã đổi so với lúc thêm vào giỏ.
          Xem pos-cart-verify.js
          ══════════════════════════════════════════════════════════════════ -->
-    <div x-show="showCartVerifyModal" class="fixed inset-0 z-[60] flex items-center justify-center p-4" x-cloak>
+    <!-- z-index đặt bằng style, KHÔNG dùng class kiểu z-[60]: trang nạp
+         tailwind.min.css bản build sẵn nên class giá trị tuỳ ý không tồn tại,
+         lớp phủ tối bị các panel khác đè lên → modal nổi mà nền vẫn sáng. -->
+    <div x-show="showCartVerifyModal" class="fixed inset-0 flex items-center justify-center p-4"
+         style="z-index: 60;" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCartVerifyModal()"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden">
 
@@ -8673,7 +8677,8 @@ if (
                         : 'Hệ thống đã tự cập nhật lại giỏ theo số mới nhất. Xem qua rồi bấm Thanh toán lần nữa.'"></p>
             </div>
 
-            <div class="px-6 py-4 max-h-[52vh] overflow-y-auto space-y-2">
+            <!-- max-height bằng style vì lý do y hệt z-index ở trên -->
+            <div class="px-6 py-4 overflow-y-auto space-y-2" style="max-height: 52vh;">
 
                 <template x-for="(b, i) in cartVerifyReport.blockers" :key="'blk' + i">
                     <div class="flex gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2">

@@ -43,6 +43,9 @@ window.posCartMethods = {
               : Number(cfg.unit_price),
           // ĐVT bán chính do quản trị đánh dấu ở bảng giá (is_default_unit = 1)
           is_default_unit: Number(cfg?.is_default_unit || 0) === 1 ? 1 : 0,
+          // Giu nguyen co "don vi ao" — de roi mat thi o chon DVT lai hien ra
+          // don vi khong co trong bang gia.
+          _synthetic: cfg?._synthetic === true,
         };
       })
       .filter(
@@ -86,25 +89,51 @@ window.posCartMethods = {
     return deduped;
   },
 
+  /**
+   * Tìm cấu hình của MỘT ĐVT trong danh sách.
+   *
+   * ─── TÊN ĐVT LÀ CHÍNH, TỶ LỆ CHỈ LÀ DỰ PHÒNG ─────────────────────────────
+   *
+   * Bản cũ dùng `sameUnit || sameRatio` nên trả về dòng ĐẦU TIÊN khớp TÊN
+   * HOẶC TỶ LỆ. Một mã hàng hoàn toàn có thể có nhiều ĐVT CÙNG tỷ lệ:
+   *
+   *     Lon  ×1 = 333.333đ   (ĐVT chính)
+   *     mì   ×1 =  33.333đ
+   *
+   * Tra "mì" (tỷ lệ 1) thì `sameRatio` trúng ngay "Lon" đứng trước → POS hiện
+   * ĐVT "mì" nhưng lấy giá 333.333 của "Lon". Sai gấp 10 lần mà vẫn thanh toán
+   * được, vì khâu kiểm tra cũng dùng chính hàm này nên "thấy" giá khớp.
+   *
+   * Nay: khớp TÊN trước; không có tên nào khớp mới xét tỷ lệ (dùng cho dữ liệu
+   * cũ chỉ lưu tỷ lệ, chưa lưu tên ĐVT).
+   */
   getSaleUnitConfig(configs = [], unitName = "", ratio = null) {
+    const list = Array.isArray(configs) ? configs : [];
     const normalizedUnit = String(unitName || "").trim().toLowerCase();
-    const normalizedRatio = ratio === null || ratio === undefined ? null : Number(ratio || 0);
-    return (Array.isArray(configs) ? configs : []).find((cfg) => {
-      if (!cfg || typeof cfg !== "object") {
-        return false;
+
+    if (normalizedUnit !== "") {
+      const byUnit = list.find(
+        (cfg) =>
+          cfg &&
+          typeof cfg === "object" &&
+          String(cfg.unit || "").trim().toLowerCase() === normalizedUnit,
+      );
+      if (byUnit) {
+        return byUnit;
       }
+    }
 
-      const sameUnit =
-        normalizedUnit !== "" &&
-        String(cfg.unit || "").trim().toLowerCase() === normalizedUnit;
-      const sameRatio =
-        normalizedRatio !== null &&
-        Number.isFinite(normalizedRatio) &&
-        normalizedRatio > 0 &&
-        Number(cfg.ratio || 0) === normalizedRatio;
+    const normalizedRatio = ratio === null || ratio === undefined ? null : Number(ratio || 0);
+    if (normalizedRatio !== null && Number.isFinite(normalizedRatio) && normalizedRatio > 0) {
+      const byRatio = list.find(
+        (cfg) => cfg && typeof cfg === "object" && Number(cfg.ratio || 0) === normalizedRatio,
+      );
+      if (byRatio) {
+        return byRatio;
+      }
+    }
 
-      return sameUnit || sameRatio;
-    }) || null;
+    return null;
   },
 
   _roundUnitBasePrice(value) {
@@ -287,12 +316,24 @@ window.posCartMethods = {
     const largePrice = Number(product?.large_unit_price || 0);
     const hasLarge = largeUnit !== "" && largeRatio > 0;
 
+    /*
+     * `baseUnit` lay tu global_product_unit cua DANH MUC san pham, KHONG phai
+     * DVT cua bang gia. Quan tri xoa "Lon" khoi bang gia ma danh muc van ghi
+     * "Lon" thi ham nay de ra dong "Lon" trong nhu that -> o chon DVT o POS lai
+     * hien "Lon", chon vao la ban ra khong co gia.
+     *
+     * Chi coi don vi goc la THAT khi trung ten voi DVT ban chinh bang gia tra
+     * ve. Khac ten => danh dau `_synthetic`, chi giu lam moc ty le 1.
+     */
+    const baseIsFromPriceList = !hasLarge || largeUnit.toLowerCase() === baseUnit.toLowerCase();
+
     const configs = [{
       unit: baseUnit,
       ratio: 1,
       unit_price: basePrice,
       // Không có ĐVT lớn thì đơn vị gốc chính là ĐVT bán chính
       is_default_unit: hasLarge ? 0 : 1,
+      _synthetic: !baseIsFromPriceList,
     }];
 
     if (hasLarge && largeUnit.toLowerCase() !== baseUnit.toLowerCase()) {
