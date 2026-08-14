@@ -256,7 +256,7 @@ tgs_pos_layout_header('POS Stock Max New', 'stock_max_new');
             </div>
 
             <div class="tgs-smr-excel-format">
-                <table>
+                <table data-smart-grid-filters="false" data-smart-grid-sort="false">
                     <thead>
                         <tr>
                             <th>Mã BARCODE</th>

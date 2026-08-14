@@ -230,7 +230,7 @@
   }
 
   function moveToolbarToTopbar(wrapper, table) {
-    if (!wrapper || wrapper.dataset.posExcelOrigin !== "component") return;
+    if (!wrapper || !["component", "auto"].includes(wrapper.dataset.posExcelOrigin || "")) return;
     const shell = table && table.closest(".pos-page-shell");
     if (!shell) return;
 
@@ -256,6 +256,7 @@
     const toolbar = document.createElement("div");
     toolbar.className = "pos-table-tools";
     toolbar.setAttribute("data-pos-excel-tools", "1");
+    toolbar.setAttribute("data-pos-excel-origin", "auto");
     toolbar.setAttribute("data-table-id", table.id);
     toolbar.setAttribute("data-export-filename", "pos-table-export");
 

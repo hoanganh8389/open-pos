@@ -1,0 +1,626 @@
+(function () {
+  "use strict";
+
+  var collator = new Intl.Collator("vi", { numeric: true, sensitivity: "base" });
+  var gridSequence = 0;
+  var statusOrder = {
+    "nháp": 10,
+    "chờ duyệt": 20,
+    "đang chuyển": 30,
+    "đã duyệt": 40,
+    "hoàn thành": 50,
+    "đã nhận": 50,
+    "từ chối": 80,
+    "đã hủy": 90,
+    "hủy": 90
+  };
+
+  function normalize(value) {
+    return String(value == null ? "" : value)
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function cellText(cell) {
+    if (!cell) return "";
+    var control = cell.querySelector("input:not([type='hidden']), select, textarea");
+    if (control) return String(control.value || "").trim();
+    return String(cell.textContent || "").replace(/\s+/g, " ").trim();
+  }
+
+  function numberValue(value) {
+    var text = String(value == null ? "" : value)
+      .replace(/\u00a0/g, "")
+      .replace(/[^\d,.-]/g, "")
+      .trim();
+    if (!text || text === "-") return null;
+    if (text.indexOf(".") !== -1 && text.indexOf(",") !== -1) {
+      text = text.replace(/\./g, "").replace(",", ".");
+    } else if (/^-?\d{1,3}(\.\d{3})+$/.test(text)) {
+      text = text.replace(/\./g, "");
+    } else if (text.indexOf(",") !== -1) {
+      text = text.replace(",", ".");
+    }
+    var parsed = Number(text);
+    return Number.isFinite(parsed) ? parsed : null;
+  }
+
+  function dateValue(value) {
+    var text = String(value || "").trim();
+    var match = text.match(/^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+    if (match) {
+      return new Date(+match[3], +match[2] - 1, +match[1], +(match[4] || 0), +(match[5] || 0), +(match[6] || 0)).getTime();
+    }
+    var iso = Date.parse(text.replace(" ", "T"));
+    return Number.isNaN(iso) ? 0 : iso;
+  }
+
+  function inferType(header) {
+    var configured = String(header.dataset.type || header.dataset.gridType || "").trim();
+    if (configured) return configured;
+    var label = normalize(header.dataset.label || header.textContent || "");
+    if (/^(stt|#)$/.test(label)) return "number";
+    if (/trang thai|duyet|nhan hang/.test(label)) return "status";
+    if (/ngay|thoi gian|han dung|hsd/.test(label)) return "date";
+    if (/tien|gia|doanh thu|thanh toan|cong no|chi phi|chiet khau|thue/.test(label)) return "money";
+    if (/(^|\s)(sl|so luong|so dong|so mon|ton|max|min|can nhap)(\s|$)/.test(label)) return "number";
+    return "text";
+  }
+
+  function isActionHeader(header) {
+    var label = normalize(header.dataset.label || header.textContent || "");
+    return header.dataset.sortable === "false" || header.dataset.gridAction === "1" || /^(thao tac|action|)$/.test(label);
+  }
+
+  function parseByType(value, type) {
+    if (type === "number" || type === "money") {
+      var number = numberValue(value);
+      return number === null ? Number.NEGATIVE_INFINITY : number;
+    }
+    if (type === "date" || type === "datetime") return dateValue(value);
+    if (type === "status") {
+      var key = String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
+      var order = Object.prototype.hasOwnProperty.call(statusOrder, key) ? statusOrder[key] : 60;
+      return String(order).padStart(3, "0") + ":" + normalize(value);
+    }
+    return String(value == null ? "" : value).trim();
+  }
+
+  function compareValues(left, right, type) {
+    var a = parseByType(left, type);
+    var b = parseByType(right, type);
+    if (typeof a === "number" && typeof b === "number") return a - b;
+    return collator.compare(String(a), String(b));
+  }
+
+  function numericFilter(value, expression) {
+    var actual = numberValue(value);
+    if (actual === null) return false;
+    var input = String(expression || "").trim().replace(/\s+/g, "");
+    var range = input.match(/^(-?[\d.,]+)\.\.(-?[\d.,]+)$/);
+    if (range) {
+      var min = numberValue(range[1]);
+      var max = numberValue(range[2]);
+      return min !== null && max !== null && actual >= Math.min(min, max) && actual <= Math.max(min, max);
+    }
+    var comparison = input.match(/^(>=|<=|>|<|=)?(-?[\d.,]+)$/);
+    if (!comparison) return normalize(value).indexOf(normalize(expression)) !== -1;
+    var expected = numberValue(comparison[2]);
+    if (expected === null) return false;
+    switch (comparison[1] || "=") {
+      case ">": return actual > expected;
+      case ">=": return actual >= expected;
+      case "<": return actual < expected;
+      case "<=": return actual <= expected;
+      default: return actual === expected;
+    }
+  }
+
+  function matchesFilter(value, expression, type) {
+    if (!String(expression || "").trim()) return true;
+    if (type === "number" || type === "money") return numericFilter(value, expression);
+    if (type === "date" || type === "datetime") {
+      var range = String(expression).split("..");
+      if (range.length === 2) {
+        var actual = dateValue(value);
+        var from = dateValue(range[0]);
+        var to = dateValue(range[1]);
+        return actual >= Math.min(from, to) && actual <= Math.max(from, to);
+      }
+    }
+    return normalize(value).indexOf(normalize(expression)) !== -1;
+  }
+
+  function isFeedbackRow(row, columnCount) {
+    if (!row || row.cells.length !== 1) return false;
+    return Number(row.cells[0].colSpan || 1) >= columnCount;
+  }
+
+  function getDataRows(state) {
+    return Array.from(state.table.tBodies[0] ? state.table.tBodies[0].rows : [])
+      .filter(function (row) { return !isFeedbackRow(row, state.headers.length); });
+  }
+
+  function ensureIdentity(table) {
+    if (!table.id) {
+      gridSequence += 1;
+      table.id = "pos-smart-grid-" + gridSequence;
+    }
+    return table.id;
+  }
+
+  function shouldAddStt(table, headers) {
+    if (table.dataset.smartGridStt === "false") return false;
+    if (headers.some(function (header) { return /^(stt|#)$/.test(normalize(header.textContent)); })) return false;
+    if (table.closest("[id*='modal'], [class*='modal'], [role='dialog']")) return false;
+    if (table.querySelector("tbody input, tbody select, tbody textarea")) return false;
+    return table.dataset.smartGridStt === "true" || table.closest("main, .pos-page-shell") !== null;
+  }
+
+  function addSttColumn(table) {
+    Array.from(table.tHead ? table.tHead.rows : []).forEach(function (row, rowIndex) {
+      var cell = document.createElement("th");
+      if (rowIndex === 0) {
+        cell.textContent = "STT";
+        cell.className = "pos-grid-stt";
+        cell.dataset.type = "number";
+        cell.dataset.gridGeneratedStt = "1";
+      } else {
+        cell.className = "pos-grid-stt";
+        cell.dataset.gridGeneratedStt = "1";
+      }
+      row.insertBefore(cell, row.firstChild);
+    });
+    if (table.tBodies[0]) {
+      Array.from(table.tBodies[0].rows).forEach(function (row) {
+        if (isFeedbackRow(row, table.tHead.rows[0].cells.length - 1)) {
+          row.cells[0].colSpan += 1;
+          return;
+        }
+        var cell = row.insertCell(0);
+        cell.className = "pos-grid-stt";
+        cell.dataset.gridGeneratedStt = "1";
+      });
+    }
+    var group = table.querySelector("colgroup");
+    if (group) {
+      var col = document.createElement("col");
+      col.style.width = "54px";
+      col.dataset.gridGeneratedStt = "1";
+      group.insertBefore(col, group.firstChild);
+    }
+  }
+
+  function ensureRowShape(state) {
+    var rows = Array.from(state.table.tBodies[0] ? state.table.tBodies[0].rows : []);
+    rows.forEach(function (row) {
+      if (isFeedbackRow(row, state.headers.length - (state.hasGeneratedStt ? 1 : 0))) {
+        row.cells[0].colSpan = state.headers.length;
+        return;
+      }
+      if (state.hasGeneratedStt && !row.querySelector("[data-grid-generated-stt='1']")) {
+        var cell = row.insertCell(0);
+        cell.className = "pos-grid-stt";
+        cell.dataset.gridGeneratedStt = "1";
+      }
+    });
+  }
+
+  function ensureColgroup(state) {
+    var group = state.table.querySelector("colgroup");
+    if (!group) {
+      group = document.createElement("colgroup");
+      state.table.insertBefore(group, state.table.firstChild);
+    }
+    while (group.children.length < state.headers.length) group.appendChild(document.createElement("col"));
+    while (group.children.length > state.headers.length) group.lastElementChild.remove();
+    state.cols = Array.from(group.children);
+    state.cols.forEach(function (col, index) {
+      if (!col.style.width) {
+        var label = normalize(state.headers[index].textContent);
+        var width = /^(stt|#)$/.test(label) ? 54 : (/ten|ghi chu|ly do|loi/.test(label) ? 190 : 120);
+        col.style.width = width + "px";
+      }
+    });
+  }
+
+  function storageKey(state) {
+    return "tgsPosGrid:" + location.pathname + ":" + state.table.id + ":" + (state.table.dataset.gridSchema || "1");
+  }
+
+  function saveWidths(state) {
+    try {
+      localStorage.setItem(storageKey(state), JSON.stringify(state.widths.map(function (width) { return Math.round(width); })));
+    } catch (error) {}
+  }
+
+  function restoreWidths(state) {
+    try {
+      var widths = JSON.parse(localStorage.getItem(storageKey(state)) || "null");
+      if (!Array.isArray(widths) || widths.length !== state.cols.length) return false;
+      state.widths = widths.map(function (width, index) {
+        return Number.isFinite(width) ? Math.max(48, Math.min(520, width)) : state.defaultWidths[index];
+      });
+      return true;
+    } catch (error) { return false; }
+  }
+
+  function captureWidths(state) {
+    return state.cols.map(function (col, index) {
+      var width = col.getBoundingClientRect().width;
+      if (Number.isFinite(width) && width > 0) return width;
+      var label = normalize(state.headers[index].textContent);
+      return /^(stt|#)$/.test(label) ? 54 : (/ten|ghi chu|ly do|loi/.test(label) ? 190 : 120);
+    });
+  }
+
+  function fitTableWidth(state, lockedIndex) {
+    var wrapper = state.table.closest(".pos-smart-grid-wrap");
+    var available = wrapper ? Math.max(0, wrapper.clientWidth - 2) : 0;
+    var total = state.widths.reduce(function (sum, width) { return sum + width; }, 0);
+    if (available > total) {
+      var flexible = state.widths.map(function (width, index) { return index; }).filter(function (index) {
+        return index !== lockedIndex && !/^(stt|#)$/.test(normalize(state.headers[index].textContent));
+      });
+      if (!flexible.length) flexible = state.widths.map(function (width, index) { return index; }).filter(function (index) { return index !== lockedIndex; });
+      var extra = flexible.length ? (available - total) / flexible.length : 0;
+      flexible.forEach(function (index) { state.widths[index] += extra; });
+      total = state.widths.reduce(function (sum, width) { return sum + width; }, 0);
+    }
+    state.cols.forEach(function (col, index) { col.style.width = Math.round(state.widths[index]) + "px"; });
+    state.table.style.width = Math.max(available, Math.ceil(total)) + "px";
+  }
+
+  function resetWidths(state) {
+    try { localStorage.removeItem(storageKey(state)); } catch (error) {}
+    state.widths = state.defaultWidths.slice();
+    fitTableWidth(state);
+  }
+
+  function autoFit(state, index) {
+    var cells = [state.headers[index]].concat(getDataRows(state).map(function (row) { return row.cells[index]; }));
+    var width = cells.reduce(function (max, cell) {
+      return cell ? Math.max(max, Math.ceil(cell.scrollWidth) + 18) : max;
+    }, 48);
+    state.widths[index] = Math.max(48, Math.min(520, width));
+    fitTableWidth(state, index);
+    saveWidths(state);
+  }
+
+  function bindResizers(state) {
+    state.headers.forEach(function (header, index) {
+      header.style.position = "sticky";
+      var existing = header.querySelector(".pos-excel-resizer");
+      if (existing) existing.remove();
+      var resizer = document.createElement("span");
+      resizer.className = "pos-excel-resizer";
+      resizer.setAttribute("aria-hidden", "true");
+      resizer.addEventListener("pointerdown", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        var startX = event.clientX;
+        var startWidth = state.widths[index];
+        resizer.classList.add("is-dragging");
+        document.body.style.cursor = "col-resize";
+        document.body.style.userSelect = "none";
+
+        function move(moveEvent) {
+          var width = Math.max(48, Math.min(520, startWidth + moveEvent.clientX - startX));
+          state.widths[index] = width;
+          fitTableWidth(state, index);
+        }
+        function stop() {
+          document.removeEventListener("pointermove", move);
+          document.removeEventListener("pointerup", stop);
+          resizer.classList.remove("is-dragging");
+          document.body.style.cursor = "";
+          document.body.style.userSelect = "";
+          saveWidths(state);
+        }
+        document.addEventListener("pointermove", move);
+        document.addEventListener("pointerup", stop);
+      });
+      resizer.addEventListener("dblclick", function (event) {
+        event.preventDefault();
+        event.stopPropagation();
+        autoFit(state, index);
+      });
+      header.appendChild(resizer);
+    });
+  }
+
+  function hasFilterRow(table) {
+    return Array.from(table.tHead ? table.tHead.rows : []).some(function (row, index) {
+      return index > 0 && row.querySelector("input[data-col-filter], .pos-column-filter, .column-filter, .tgs-filter-input");
+    });
+  }
+
+  function shouldRenderFilters(state) {
+    if (state.table.dataset.smartGridFilters === "false") return false;
+    if (state.table.closest("[id*='modal'], [class*='modal'], [role='dialog']")) return false;
+    if (state.table.querySelector("tbody input, tbody select, tbody textarea")) return false;
+    return true;
+  }
+
+  function createFilters(state) {
+    if (!shouldRenderFilters(state) || hasFilterRow(state.table)) return;
+    var row = state.table.tHead.insertRow(-1);
+    row.className = "pos-smart-grid-filter-row";
+    state.headers.forEach(function (header, index) {
+      var cell = document.createElement("th");
+      if (!isActionHeader(header) && !/^(stt|#)$/.test(normalize(header.textContent))) {
+        var input = document.createElement("input");
+        input.type = "search";
+        input.className = "pos-smart-grid-filter";
+        input.dataset.smartGridColumn = String(index);
+        input.placeholder = "Lọc...";
+        input.setAttribute("aria-label", "Lọc cột " + String(header.textContent || ""));
+        input.addEventListener("input", function () {
+          window.clearTimeout(state.filterTimer);
+          state.filterTimer = window.setTimeout(function () { applyState(state); }, 180);
+        });
+        cell.appendChild(input);
+      }
+      row.appendChild(cell);
+    });
+  }
+
+  function existingFilters(state) {
+    var filters = [];
+    Array.from(state.table.tHead ? state.table.tHead.rows : []).slice(1).forEach(function (row) {
+      if (row.querySelector("input, select")) row.classList.add("pos-smart-grid-filter-row");
+      Array.from(row.cells).forEach(function (cell, index) {
+        var input = cell.querySelector("input, select");
+        if (!input) return;
+        input.classList.add("pos-smart-grid-filter");
+        if (input.dataset.smartGridBound !== "1") {
+          input.addEventListener("input", function () {
+            window.clearTimeout(state.filterTimer);
+            state.filterTimer = window.setTimeout(function () { applyState(state); }, 180);
+          });
+          input.addEventListener("change", function () { applyState(state); });
+          input.dataset.smartGridBound = "1";
+        }
+        filters[index] = input.value;
+      });
+    });
+    return filters;
+  }
+
+  function updateSttAndFooter(state, visibleRows) {
+    visibleRows.forEach(function (row, index) {
+      if (state.hasGeneratedStt && row.cells[0]) row.cells[0].textContent = String(index + 1);
+    });
+    if (!state.autoFooter) return;
+    var cell = state.autoFooter.querySelector("td");
+    if (cell) {
+      cell.colSpan = state.headers.length;
+      cell.textContent = "Tổng: " + visibleRows.length + " dòng";
+    }
+  }
+
+  function updateExistingFooter(state, visibleRows) {
+    if (state.autoFooter || !state.table.tFoot || !state.table.tFoot.rows.length) return;
+    Array.from(state.table.tFoot.rows).forEach(function (row) {
+      var columnIndex = 0;
+      Array.from(row.cells).forEach(function (cell) {
+        var span = Number(cell.colSpan || 1);
+        if (span !== 1 || cell.dataset.gridTotal === "false") {
+          columnIndex += span;
+          return;
+        }
+        var header = state.headers[columnIndex];
+        var type = header ? inferType(header) : "text";
+        var currentText = cellText(cell);
+        if ((type === "number" || type === "money") && currentText !== "" && currentText !== "-") {
+          var total = visibleRows.reduce(function (sum, dataRow) {
+            var value = numberValue(cellText(dataRow.cells[columnIndex]));
+            return sum + (value === null ? 0 : value);
+          }, 0);
+          cell.textContent = total.toLocaleString("vi-VN") + (type === "money" ? " đ" : "");
+        }
+        columnIndex += 1;
+      });
+    });
+  }
+
+  function applyState(state) {
+    if (state.applying) return;
+    state.applying = true;
+    ensureRowShape(state);
+    var rows = getDataRows(state);
+    rows.forEach(function (row, index) {
+      if (!row.dataset.gridOrder) row.dataset.gridOrder = String(++state.orderSequence);
+      row.dataset.gridCurrentIndex = String(index);
+    });
+    var filters = existingFilters(state);
+    var visible = [];
+    rows.forEach(function (row) {
+      var matches = filters.every(function (expression, index) {
+        if (!String(expression || "").trim()) return true;
+        return matchesFilter(cellText(row.cells[index]), expression, inferType(state.headers[index]));
+      });
+      row.hidden = !matches;
+      if (matches) visible.push(row);
+    });
+
+    if (state.sortIndex !== null) {
+      visible.sort(function (left, right) {
+        var compared = compareValues(cellText(left.cells[state.sortIndex]), cellText(right.cells[state.sortIndex]), state.sortType);
+        if (compared === 0) compared = Number(left.dataset.gridOrder) - Number(right.dataset.gridOrder);
+        return state.sortDirection === "ascending" ? compared : -compared;
+      });
+      var body = state.table.tBodies[0];
+      var currentVisible = Array.from(body.rows).filter(function (row) { return !row.hidden && visible.indexOf(row) !== -1; });
+      if (visible.some(function (row, index) { return currentVisible[index] !== row; })) {
+        state.ignoreMutation = true;
+        visible.forEach(function (row) { body.appendChild(row); });
+      }
+    } else {
+      var original = rows.slice().sort(function (left, right) {
+        return Number(left.dataset.gridOrder) - Number(right.dataset.gridOrder);
+      });
+      if (original.some(function (row, index) { return rows[index] !== row; })) {
+        state.ignoreMutation = true;
+        original.forEach(function (row) { state.table.tBodies[0].appendChild(row); });
+      }
+      visible = original.filter(function (row) { return !row.hidden; });
+    }
+    updateSttAndFooter(state, visible);
+    updateExistingFooter(state, visible);
+    state.applying = false;
+  }
+
+  function bindSorting(state) {
+    state.headers.forEach(function (header, index) {
+      if (isActionHeader(header)) return;
+      header.addEventListener("click", function (event) {
+        if (event.target.closest("input, select, button, a, .pos-excel-resizer")) return;
+        if (state.sortIndex !== index) {
+          state.sortIndex = index;
+          state.sortDirection = "ascending";
+        } else if (state.sortDirection === "ascending") {
+          state.sortDirection = "descending";
+        } else if (state.sortDirection === "descending") {
+          state.sortIndex = null;
+          state.sortDirection = null;
+        } else {
+          state.sortDirection = "ascending";
+        }
+        state.sortType = inferType(header);
+        state.headers.forEach(function (item) { item.removeAttribute("aria-sort"); });
+        if (state.sortDirection) header.setAttribute("aria-sort", state.sortDirection);
+        applyState(state);
+      });
+    });
+  }
+
+  function ensureFooter(state) {
+    if (state.table.tFoot) return;
+    var foot = state.table.createTFoot();
+    foot.className = "pos-smart-grid-auto-footer";
+    var row = foot.insertRow(0);
+    var cell = row.insertCell(0);
+    cell.colSpan = state.headers.length;
+    state.autoFooter = foot;
+  }
+
+  function ensureWrapper(table) {
+    var parent = table.parentElement;
+    if (parent && (parent.classList.contains("overflow-auto") || parent.classList.contains("overflow-x-auto") || parent.classList.contains("pos-table-scroll-frame") || parent.classList.contains("pos-smart-grid-wrap"))) {
+      parent.classList.add("pos-smart-grid-wrap");
+      if (table.closest("[id*='modal'], [class*='modal'], [role='dialog']")) parent.classList.add("is-compact");
+      return;
+    }
+    var wrapper = document.createElement("div");
+    wrapper.className = "pos-smart-grid-wrap" + (table.closest("[id*='modal'], [class*='modal'], [role='dialog']") ? " is-compact" : "");
+    table.parentNode.insertBefore(wrapper, table);
+    wrapper.appendChild(table);
+  }
+
+  function addResetButton(state) {
+    var selector = "[data-table-id='" + CSS.escape(state.table.id) + "']";
+    var tools = document.querySelector(selector) || state.table.closest(".pos-page-card, section, main")?.querySelector(".pos-table-tools");
+    if (!tools || tools.querySelector(".pos-grid-reset-btn")) return;
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "pos-grid-reset-btn";
+    button.textContent = "Đặt lại cột";
+    button.addEventListener("click", function () { resetWidths(state); });
+    tools.appendChild(button);
+  }
+
+  function initTable(table) {
+    if (!table || table.dataset.smartGridBound === "1" || !table.tHead || !table.tBodies.length) return;
+    if (table.matches(".r-items, [data-pos-smart-grid='off']") || table.closest(".pos-receipt, [data-pos-smart-grid-scope='off']")) return;
+    ensureIdentity(table);
+    var initialHeaders = Array.from(table.tHead.rows[0].cells);
+    if (shouldAddStt(table, initialHeaders)) addSttColumn(table);
+    var state = {
+      table: table,
+      headers: Array.from(table.tHead.rows[0].cells),
+      cols: [],
+      widths: [],
+      defaultWidths: [],
+      hasGeneratedStt: !!table.tHead.querySelector("[data-grid-generated-stt='1']"),
+      autoFooter: null,
+      sortIndex: null,
+      sortDirection: null,
+      sortType: "text",
+      editable: !!table.querySelector("tbody input, tbody select, tbody textarea"),
+      filterTimer: null,
+      orderSequence: 0,
+      applying: false,
+      ignoreMutation: false,
+      refreshQueued: false
+    };
+    table.classList.add("pos-smart-grid");
+    table.dataset.smartGridBound = "1";
+    ensureWrapper(table);
+    ensureColgroup(state);
+    state.defaultWidths = captureWidths(state);
+    state.widths = state.defaultWidths.slice();
+    restoreWidths(state);
+    fitTableWidth(state);
+    createFilters(state);
+    state.headers = Array.from(table.tHead.rows[0].cells);
+    bindResizers(state);
+    if (table.dataset.smartGridSort !== "false" && (!state.editable || table.dataset.smartGridSort === "true")) bindSorting(state);
+    ensureFooter(state);
+    addResetButton(state);
+    applyState(state);
+    window.addEventListener("resize", function () { fitTableWidth(state); });
+
+    var observer = new MutationObserver(function (mutations) {
+      if (state.ignoreMutation) {
+        state.ignoreMutation = false;
+        return;
+      }
+      if (state.applying || !mutations.some(function (mutation) { return mutation.type === "childList"; })) return;
+      if (state.refreshQueued) return;
+      state.refreshQueued = true;
+      window.requestAnimationFrame(function () {
+        state.refreshQueued = false;
+        applyState(state);
+      });
+    });
+    observer.observe(table.tBodies[0], { childList: true, subtree: false });
+    table._posSmartGrid = state;
+  }
+
+  function findTables(root) {
+    var scope = root && root.querySelectorAll ? root : document;
+    var selectors = [
+      "table.pos-smart-grid",
+      "table[data-pos-smart-grid]",
+      ".pos-page-shell table",
+      "main table",
+      "body.pos-ui-v2 table"
+    ];
+    scope.querySelectorAll(selectors.join(",")).forEach(initTable);
+  }
+
+  function init() {
+    findTables(document);
+    var observer = new MutationObserver(function (mutations) {
+      mutations.forEach(function (mutation) {
+        Array.from(mutation.addedNodes).forEach(function (node) {
+          if (node.nodeType !== 1) return;
+          if (node.matches && node.matches("table")) initTable(node);
+          findTables(node);
+        });
+      });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+
+  window.tgsPosSmartGridInit = findTables;
+})();

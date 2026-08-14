@@ -26,8 +26,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             <h1 class="text-xl font-bold pos-accent mb-0">Danh sách phiếu chuyển hàng</h1>
         </div>
         <a href="<?php echo esc_url(home_url('pos-transfer-request-create')); ?>"
-            class="px-4 py-2 rounded-lg text-sm font-medium text-white"
-            style="background-color: var(--pos-accent); text-decoration: none;">+ Tạo phiếu mới</a>
+            class="pos-btn pos-btn-primary">+ Tạo phiếu mới</a>
     </div>
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">

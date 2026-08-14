@@ -2,12 +2,10 @@
     'use strict';
 
     var config = window.posStockReport || {};
-    var table = document.getElementById('pos-stock-table');
     var body = document.getElementById('pos-stock-body');
     var foot = document.getElementById('pos-stock-foot');
     var count = document.getElementById('pos-stock-count');
     var search = document.getElementById('pos-stock-search');
-    var columnKeys = ['stt', 'sku', 'name', 'alias', 'qty', 'price', 'amount', 'in_transit', 'max', 'need', 'unit'];
 
     function number(value) {
         return Number(value || 0).toLocaleString('vi-VN');
@@ -44,85 +42,6 @@
     function moneyCell(key, value, classes) {
         var text = money(value);
         return cell(key, text, 'text-right ' + (classes || ''));
-    }
-
-    function readColumnWidth(key) {
-        var value = getComputedStyle(table).getPropertyValue('--pos-stock-col-' + key).trim();
-        var parsed = parseFloat(value);
-        return Number.isFinite(parsed) && parsed > 0 ? parsed : 80;
-    }
-
-    function syncTableWidth() {
-        if (!table) return;
-        var width = columnKeys.reduce(function (total, key) {
-            return total + readColumnWidth(key);
-        }, 0);
-        table.style.width = width + 'px';
-    }
-
-    function initColumnResize() {
-        if (!table || table.dataset.resizable === '1') return;
-        table.dataset.resizable = '1';
-
-        table.querySelectorAll('thead th').forEach(function (header, index) {
-            var key = columnKeys[index];
-            if (!key || header.querySelector('.pos-excel-resizer')) return;
-
-            var resizer = document.createElement('span');
-            resizer.className = 'pos-excel-resizer';
-            resizer.title = 'K\u00e9o \u0111\u1ec3 \u0111\u1ed5i b\u1ec1 r\u1ed9ng, nh\u1ea5p \u0111\u00fap \u0111\u1ec3 v\u1eeba n\u1ed9i dung';
-            header.appendChild(resizer);
-
-            var startX = 0;
-            var startWidth = 0;
-
-            function applyWidth(width) {
-                var safeWidth = Math.min(Math.max(Math.round(width), key === 'name' ? 80 : 48), 720);
-                table.style.setProperty('--pos-stock-col-' + key, safeWidth + 'px');
-                syncTableWidth();
-            }
-
-            function readWidth() {
-                return readColumnWidth(key) || header.getBoundingClientRect().width || 80;
-            }
-
-            function move(event) {
-                applyWidth(startWidth + event.clientX - startX);
-            }
-
-            function stop() {
-                resizer.classList.remove('is-dragging');
-                document.body.style.cursor = '';
-                document.removeEventListener('mousemove', move);
-                document.removeEventListener('mouseup', stop);
-            }
-
-            resizer.addEventListener('mousedown', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                startX = event.clientX;
-                startWidth = readWidth();
-                resizer.classList.add('is-dragging');
-                document.body.style.cursor = 'col-resize';
-                document.addEventListener('mousemove', move);
-                document.addEventListener('mouseup', stop);
-            });
-
-            resizer.addEventListener('dblclick', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                var maxWidth = header.scrollWidth + 28;
-                table.querySelectorAll('tbody tr').forEach(function (row) {
-                    var cellNode = row.children[index];
-                    if (cellNode) maxWidth = Math.max(maxWidth, cellNode.scrollWidth + 28);
-                });
-                table.querySelectorAll('tfoot tr').forEach(function (row) {
-                    var cellNode = row.children[index];
-                    if (cellNode) maxWidth = Math.max(maxWidth, cellNode.scrollWidth + 28);
-                });
-                applyWidth(maxWidth);
-            });
-        });
     }
 
     function render(rows) {
@@ -165,7 +84,6 @@
             '<td class="px-2 py-1 text-right" title="' + number(totals.max) + '">' + number(totals.max) + '</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.need) + '">' + number(totals.need) + '</td><td></td></tr>';
         foot.classList.remove('hidden');
-        syncTableWidth();
     }
 
     function load() {
@@ -188,9 +106,6 @@
             });
     }
 
-    syncTableWidth();
-    initColumnResize();
-    window.addEventListener('resize', syncTableWidth);
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
     document.getElementById('pos-stock-search-btn').addEventListener('click', load);
     search.addEventListener('keydown', function (event) { if (event.key === 'Enter') load(); });

@@ -34,7 +34,7 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
             </div>
             <div class="flex gap-2">
                 <?php if (!$is_warehouse): ?>
-                    <button type="button" class="px-3 py-2 rounded-lg text-sm text-white" style="background-color: var(--pos-accent);" id="smreOpenCreateBtn">
+                    <button type="button" class="pos-btn pos-btn-primary" id="smreOpenCreateBtn">
                         <i class="bx bx-plus-circle"></i> Tạo phiếu đăng ký
                     </button>
                 <?php endif; ?>
@@ -126,7 +126,7 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="min-w-full text-sm" id="smreProductTable">
+                        <table class="min-w-full text-sm" id="smreProductTable" data-smart-grid-filters="false" data-smart-grid-sort="false">
                             <thead class="bg-gray-50 border-b">
                                 <tr>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Mã hàng</th>

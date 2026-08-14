@@ -117,7 +117,7 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
 
             <div class="relative z-10 rounded-lg border border-slate-300 bg-white p-2 shadow-sm shadow-slate-200/60">
                 <div class="overflow-x-auto adj-table-scroll-frame">
-                    <table class="adj-table-bordered adj-table-sticky-head min-w-full text-sm">
+                    <table class="adj-table-bordered adj-table-sticky-head min-w-full text-sm" data-smart-grid-filters="false" data-smart-grid-sort="false">
                         <thead>
                             <tr class="text-left text-gray-700">
                                 <th class="w-20">STT</th>
@@ -148,7 +148,7 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
                 </div>
 
                 <div
-                    class="mt-2 flex flex-col gap-1 border-t border-slate-200 pt-2 sm:flex-row sm:items-center sm:justify-between">
+                    class="pos-form-actions mt-2 flex flex-col gap-1 border-t border-slate-200 pt-2 sm:flex-row sm:items-center sm:justify-between">
                     <div class="text-sm text-gray-600">Tổng số dòng SKU: <strong id="adj-total-lines">0</strong></div>
                     <button id="adj-submit" type="button" class="rounded px-4 py-1.5 text-sm font-medium text-white"
                         style="background-color: var(--pos-accent);">Tạo phiếu xuất điều chỉnh</button>

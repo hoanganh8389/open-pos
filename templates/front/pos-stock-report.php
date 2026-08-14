@@ -18,13 +18,13 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
         </div>
     </div>
 
-    <section class="rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
-        <div class="flex flex-col gap-2 md:flex-row md:items-end">
-            <label class="flex-1 text-sm font-medium text-slate-700">
-                Tìm mã hàng hoặc tên hàng
-                <input id="pos-stock-search" type="search" class="mt-1 w-full rounded-lg border border-slate-300 px-2 py-1 text-base outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" placeholder="Nhập để lọc...">
+    <section class="pos-page-card pos-report-filter-card">
+        <div class="pos-report-filter-grid is-search-only">
+            <label class="pos-filter-label pos-report-filter-search">
+                <span class="pos-filter-label-text">Tìm mã hàng hoặc tên hàng</span>
+                <input id="pos-stock-search" type="search" class="pos-filter-input" placeholder="Nhập để lọc...">
             </label>
-            <button id="pos-stock-search-btn" type="button" class="rounded-lg border border-slate-300 bg-slate-50 px-3 py-1 text-sm font-semibold text-slate-700 hover:bg-slate-100">Tìm kiếm</button>
+            <button id="pos-stock-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
     </section>
 

@@ -148,11 +148,11 @@ tgs_pos_layout_header('POS Money Transfer', 'money_transfer');
 
         <div id="pos-mt-alert" class="hidden mt-5 rounded-xl border px-4 py-3 text-sm"></div>
 
-        <div id="mt-actions" class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
+        <div id="mt-actions" class="pos-form-actions mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
             <button id="mt-draft" type="button" class="rounded-lg border border-gray-400 px-5 py-3 text-base font-medium text-gray-700 hover:bg-gray-50">
                 Lưu nháp
             </button>
-            <button id="mt-submit" type="button" class="inline-flex items-center justify-center gap-2 rounded-lg px-5 py-3 text-base font-medium text-white shadow-sm" style="background-color: var(--pos-accent);">
+            <button id="mt-submit" type="button" class="pos-btn pos-btn-primary">
                 <span class="mt-btn-label">Lưu và gửi duyệt</span>
                 <svg class="mt-btn-spinner hidden h-5 w-5 animate-spin" viewBox="0 0 24 24" fill="none" aria-hidden="true">
                     <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25" stroke-width="3"></circle>

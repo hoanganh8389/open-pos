@@ -596,20 +596,18 @@ if (
         align-items: stretch;
         gap: 6px;
         width: max-content;
-        min-width: 210px;
-        max-width: 280px;
-        max-height: 0;
-        overflow: hidden;
-        opacity: 0;
-        transform: translateY(-6px);
+        min-width: 230px;
+        max-width: 320px;
+        max-height: min(70vh, 520px);
+        overflow: visible;
+        visibility: hidden;
         pointer-events: none;
-        padding: 0;
+        padding: 8px;
         border: 1px solid transparent;
         border-radius: 10px;
-        background: #fff;
-        box-shadow: 0 14px 30px rgba(15, 23, 42, 0.18);
-        transition: max-height 0.24s ease, opacity 0.18s ease, transform 0.24s ease, padding 0.18s ease;
-        will-change: max-height, opacity, transform;
+        background: transparent;
+        box-shadow: none;
+        transition: visibility 0s linear 0.75s;
     }
 
     .pos-compact-menu__group:last-child .pos-compact-menu__group-items {
@@ -618,16 +616,11 @@ if (
     }
 
     .pos-compact-menu__group.is-open .pos-compact-menu__group-items {
-        max-height: min(70vh, 520px);
         overflow-y: auto;
-        opacity: 1;
-        transform: translateY(0);
+        visibility: visible;
         pointer-events: auto;
-        padding: 8px;
-        border-color: #9db7d7;
-        transition: max-height 0.32s cubic-bezier(0.22, 1, 0.36, 1),
-            opacity 0.34s ease 0.08s,
-            transform 0.52s cubic-bezier(0.22, 1, 0.36, 1);
+        border-color: transparent;
+        transition-delay: 0s;
     }
 
     .pos-compact-menu__group-toggle {
@@ -656,11 +649,43 @@ if (
         background: #eff6ff;
         border-color: #93c5fd;
         color: #1e3a8a;
-        font-size: 11.5px;
-        padding: 8px 10px;
-        box-shadow: none;
+        font-size: 13.5px;
+        line-height: 1.2;
+        padding: 10px 12px;
+        box-shadow: 0 5px 14px rgba(37, 99, 235, 0.12);
         width: 100%;
         justify-content: flex-start;
+        opacity: 0;
+        filter: blur(2px);
+        transform: translate3d(0, -12px, 0) scale(0.96);
+        transform-origin: top left;
+        transition: opacity 0.2s ease,
+            filter 0.24s ease,
+            transform 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+            background-color 0.16s ease,
+            border-color 0.16s ease,
+            box-shadow 0.16s ease;
+        transition-delay:
+            calc(var(--pos-menu-item-index, 0) * 35ms),
+            calc(var(--pos-menu-item-index, 0) * 35ms),
+            calc(var(--pos-menu-item-index, 0) * 35ms),
+            0s,
+            0s,
+            0s;
+        will-change: opacity, filter, transform;
+    }
+
+    .pos-compact-menu__group.is-open .pos-compact-menu__btn--child {
+        opacity: 1;
+        filter: blur(0);
+        transform: translate3d(0, 0, 0) scale(1);
+        transition-delay:
+            calc(30ms + var(--pos-menu-item-index, 0) * 55ms),
+            calc(30ms + var(--pos-menu-item-index, 0) * 55ms),
+            calc(30ms + var(--pos-menu-item-index, 0) * 55ms),
+            0s,
+            0s,
+            0s;
     }
 
     .pos-compact-menu__btn--child:hover,
@@ -3188,8 +3213,9 @@ if (
                                     <span><?php echo esc_html($compact_group['label']); ?></span>
                                 </button>
                                 <div class="pos-compact-menu__group-items">
-                                    <?php foreach ($compact_group['items'] as $item) : ?>
+                                    <?php foreach ($compact_group['items'] as $compact_item_index => $item) : ?>
                                     <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child" data-compact-page-trigger="1"
+                                        style="--pos-menu-item-index: <?php echo intval($compact_item_index); ?>;"
                                         data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
                                         data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">
                                         <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -12579,6 +12605,16 @@ if (
                 document.body.style.overflow = '';
             }
 
+            function closeCompactMenuGroups() {
+                document.querySelectorAll('.pos-compact-menu__group.is-open').forEach(function(openGroup) {
+                    openGroup.classList.remove('is-open');
+                    var openToggle = openGroup.querySelector('.pos-compact-menu__group-toggle');
+                    if (openToggle) {
+                        openToggle.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
+
             document.addEventListener('click', function(event) {
                 var groupToggle = event.target.closest('.pos-compact-menu__group-toggle');
                 if (groupToggle) {
@@ -12589,13 +12625,7 @@ if (
                     }
 
                     var wasOpen = group.classList.contains('is-open');
-                    document.querySelectorAll('.pos-compact-menu__group.is-open').forEach(function(openGroup) {
-                        openGroup.classList.remove('is-open');
-                        var openToggle = openGroup.querySelector('.pos-compact-menu__group-toggle');
-                        if (openToggle) {
-                            openToggle.setAttribute('aria-expanded', 'false');
-                        }
-                    });
+                    closeCompactMenuGroups();
 
                     if (!wasOpen) {
                         group.classList.add('is-open');
@@ -12604,9 +12634,14 @@ if (
                     return;
                 }
 
+                if (!event.target.closest('.pos-compact-menu__group')) {
+                    closeCompactMenuGroups();
+                }
+
                 var trigger = event.target.closest('[data-compact-page-trigger]');
                 if (trigger) {
                     event.preventDefault();
+                    closeCompactMenuGroups();
                     openModal(trigger.dataset.modalTitle, trigger.dataset.modalUrl);
                     return;
                 }
@@ -12619,8 +12654,11 @@ if (
             });
 
             document.addEventListener('keydown', function(event) {
-                if (event.key === 'Escape' && modal.style.display !== 'none') {
-                    closeModal();
+                if (event.key === 'Escape') {
+                    closeCompactMenuGroups();
+                    if (modal.style.display !== 'none') {
+                        closeModal();
+                    }
                 }
             });
 
