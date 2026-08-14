@@ -14,12 +14,21 @@
   --pos-ui-radius: 10px;
   --pos-ui-control-height: 36px;
   --pos-ui-grid-font-size: 13px;
+  --pos-ui-font-family: "Manrope", sans-serif;
 }
 
 body.pos-ui-v2 {
   color: var(--pos-ui-text);
   background: var(--pos-ui-bg) !important;
+  font-family: var(--pos-ui-font-family);
   font-size: 15px;
+}
+
+body.pos-ui-v2 button,
+body.pos-ui-v2 input,
+body.pos-ui-v2 select,
+body.pos-ui-v2 textarea {
+  font-family: var(--pos-ui-font-family);
 }
 
 body.pos-ui-v2 .pos-page-shell,

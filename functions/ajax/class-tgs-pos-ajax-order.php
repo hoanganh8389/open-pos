@@ -4096,6 +4096,7 @@ class TGS_POS_Ajax_Order
         $payment_method = 'cash';
         $payment_method_label = self::get_payment_method_label($payment_method);
         $payment_receipts = [];
+        $printed = 0;
         $pending_payment_receipts = [];
         $customer_cash_given = 0;
         $is_split_payment = false;
@@ -5211,6 +5212,7 @@ class TGS_POS_Ajax_Order
                     $payment_method = $payment_snapshot['payment_method'];
                     $payment_method_label = $payment_snapshot['payment_method_label'];
                     $payment_receipts = $payment_snapshot['payment_receipts'];
+                    $printed = intval($meta_data['pos_printed'] ?? 0);
                     $customer_cash_given = floatval($meta_data['customer_cash_given'] ?? 0);
 
                     // Tính tổng điểm tích lũy từ applied_promotions
@@ -5311,6 +5313,7 @@ class TGS_POS_Ajax_Order
             'delivery_method' => $delivery_method,
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
+            'printed' => $printed,
         ]);
     }
 

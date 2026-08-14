@@ -139,7 +139,8 @@ final class TGS_POS_BCTK_Sales_Service
             : "'' AS kh_ma, '' AS kh_ten, '' AS kh_dt, '' AS kh_dchi, '' AS kh_ns";
 
         [$from, $to] = self::dates($from, $to);
-        $sql = "SELECT p.local_ledger_code AS pbh, p.created_at AS ngay, li.local_product_sku AS sku,
+        $sql = "SELECT p.local_ledger_id AS sale_ledger_id, p.local_ledger_code AS pbh,
+                       p.created_at AS ngay, li.local_product_sku AS sku,
                        li.quantity AS qty, COALESCE(p.local_ledger_note, '') AS ghi_chu,
                        {$person_fields}
                   FROM {$tables['item']} li
@@ -162,6 +163,7 @@ final class TGS_POS_BCTK_Sales_Service
             $sku = (string) $row['sku'];
             $product = $info[$sku] ?? [];
             $out[] = [
+                'sale_ledger_id' => (int) $row['sale_ledger_id'],
                 'pbh' => (string) $row['pbh'], 'ngay' => (string) $row['ngay'], 'sku' => $sku,
                 'ten' => (string) ($product['name'] ?? ''), 'qty' => (float) $row['qty'],
                 'dvt' => (string) ($units[$sku] ?? ($product['unit'] ?? '')),
@@ -191,7 +193,9 @@ final class TGS_POS_BCTK_Sales_Service
         $payment_field = $tables['meta']
             ? "JSON_UNQUOTE(JSON_EXTRACT(mt.local_ledger_meta_value, '$.payment_method_label')) AS httt"
             : "'' AS httt";
-        $sql = "SELECT d.local_ledger_code AS pbh, d.local_ledger_type AS lt, d.created_at AS ngay,
+        $sql = "SELECT d.local_ledger_id AS ledger_id, d.local_ledger_parent_id AS parent_ledger_id,
+                       d.local_ledger_code AS pbh,
+                       d.local_ledger_type AS lt, d.created_at AS ngay,
                        COALESCE(d.local_ledger_total_amount, 0) AS tong_tien, d.user_id AS nv_id,
                        COALESCE(u.display_name, '') AS nv_ten, COALESCE(u.user_login, '') AS nv_ma,
                        {$person_fields},
@@ -219,6 +223,9 @@ final class TGS_POS_BCTK_Sales_Service
             $paid = round((float) $row['da_tra']);
             $return = (string) $row['lt'] === '11';
             $out[] = [
+                'sale_ledger_id' => $return && (int) $row['parent_ledger_id'] > 0
+                    ? (int) $row['parent_ledger_id']
+                    : (int) $row['ledger_id'],
                 'pbh' => (string) $row['pbh'], 'ngay' => (string) $row['ngay'],
                 'ly_do' => $return ? 'NTH1' : 'XBA', 'tra_lai' => $return,
                 'kh_ma' => (string) $row['kh_ma'], 'kh_ten' => (string) $row['kh_ten'],
@@ -252,7 +259,8 @@ final class TGS_POS_BCTK_Sales_Service
             : "'' AS httt";
         $product_join = $tables['local_product'] ? "LEFT JOIN {$tables['local_product']} pn ON pn.local_product_name_id = li.local_product_name_id" : '';
         $product_unit = $tables['local_product'] ? "COALESCE(pn.local_product_unit, '')" : "''";
-        $sql = "SELECT li.local_ledger_item_type AS it, li.local_product_sku AS sku, p.local_ledger_code AS pbh,
+        $sql = "SELECT p.local_ledger_id AS sale_ledger_id, li.local_ledger_item_type AS it,
+                       li.local_product_sku AS sku, p.local_ledger_code AS pbh,
                        p.created_at AS ngay, li.quantity AS qty, li.price AS gia,
                        COALESCE(li.local_ledger_item_tax_percent, 0) AS thue_pct,
                        COALESCE(li.local_ledger_item_unit_ratio, 1) AS ratio,
@@ -303,6 +311,7 @@ final class TGS_POS_BCTK_Sales_Service
             $discount = max(0, $unit_price * $qty - $total);
             $return = (string) $row['it'] === '3';
             $out[] = [
+                'sale_ledger_id' => (int) $row['sale_ledger_id'],
                 'sku' => $sku, 'ten' => (string) ($product['name'] ?? ''), 'nhom' => (string) ($group['nhom'] ?? ''),
                 'ngay' => (string) $row['ngay'], 'pbh' => (string) $row['pbh'], 'ly_do' => $return ? 'NTH1' : 'XBA',
                 'tra_lai' => $return, 'qty' => $qty, 'gia' => $unit_price,

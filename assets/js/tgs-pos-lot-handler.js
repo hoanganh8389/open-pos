@@ -97,7 +97,7 @@
                     
                     dialogHtml += '<tr data-barcode="' + (lot.barcode || '') + '" style="border-bottom: 1px solid #eee;">';
                     dialogHtml += '<td style="padding: 8px;"><input type="checkbox" class="tgs-lot-checkbox" value="' + (lot.barcode || '') + '" data-lot-id="' + lot.lot_id + '" /></td>';
-                    dialogHtml += '<td style="padding: 8px; font-family: monospace; font-weight: bold; color: #2271b1;">' + (lot.barcode || '—') + '</td>';
+                    dialogHtml += '<td style="padding: 8px; font-family: Manrope, sans-serif; font-weight: bold; color: #2271b1;">' + (lot.barcode || '—') + '</td>';
                     dialogHtml += '<td style="padding: 8px;">' + (lot.lot_code || '—') + '</td>';
                     dialogHtml += '<td style="padding: 8px;">' + lot.exp_date + '</td>';
                     dialogHtml += '<td style="padding: 8px; ' + daysClass + '">' + daysText + '</td>';
@@ -110,7 +110,7 @@
                 // Selected lots display
                 dialogHtml += '<div id="tgs-selected-lots" style="margin-top: 15px; padding: 10px; background: #f0f0f1; border-radius: 4px; min-height: 40px;">';
                 dialogHtml += '<strong>Đã chọn: </strong><span id="tgs-selected-count">0</span>/' + quantity;
-                dialogHtml += '<div id="tgs-selected-barcodes" style="margin-top: 5px; font-family: monospace; font-size: 12px;"></div>';
+                dialogHtml += '<div id="tgs-selected-barcodes" style="margin-top: 5px; font-family: Manrope, sans-serif; font-size: 12px;"></div>';
                 dialogHtml += '</div>';
                 
                 // Buttons

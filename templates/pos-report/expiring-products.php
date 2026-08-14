@@ -328,7 +328,7 @@ wp_head();
                         }
 
                         modalHtml += '<tr>';
-                        modalHtml += '<td style="padding: 8px; font-family: monospace; font-weight: bold; color: #2271b1;">' + (lot.barcode || '—') + '</td>';
+                        modalHtml += '<td style="padding: 8px; font-family: Manrope, sans-serif; font-weight: bold; color: #2271b1;">' + (lot.barcode || '—') + '</td>';
                         modalHtml += '<td style="padding: 8px;">' + (lot.lot_code || '—') + '</td>';
                         modalHtml += '<td style="padding: 8px;">' + lot.exp_date_formatted + '</td>';
                         modalHtml += '<td style="padding: 8px;"><span class="tgs-days-badge ' + daysClass + '">' + daysText + '</span></td>';

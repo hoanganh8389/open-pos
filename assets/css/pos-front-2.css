@@ -9,11 +9,11 @@
 ---------------------------------------------------------------*/
 
 /*---------------------- # POS FRONT GENERAL CSS ------------------------*/
-/* @import url('https://fonts.cdnfonts.com/css/Roboto'); */
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 #tmdwppos,
 #tmdwppos h4 {
     font-size: 12px;
-    font-family: 'Roboto', sans-serif;
+    font-family: 'Manrope', sans-serif;
 }
 
 #tmdwppos table {margin-bottom:0px}
@@ -41,7 +41,7 @@
     background: #15b3ee;
     position: relative;
     font-size: 14px;
-	font-family:'Roboto';
+	font-family: 'Manrope', sans-serif;
 }
 
 #tmdwppos #tmd_pos_repost_list_filter {
@@ -661,7 +661,7 @@ table.dataTable.display>tbody>tr:hover>* {
     text-align: left;
     text-transform: capitalize;
     color: #000;
-    font-family: sans-serif;
+    font-family: 'Manrope', sans-serif;
 }
 
 #tmdwppos .checkout-main-div {
@@ -1672,7 +1672,7 @@ table.dataTable.display>tbody>tr:hover>* {
 }
 
 #tmdwppos .pos-p-title h4 {
-/*    font-family: 'Roboto', sans-serif;*/
+/*    font-family: 'Manrope', sans-serif;*/
     font-size: 15px;
     margin: 0;
     padding: 10px 0px;
@@ -2142,7 +2142,7 @@ input[type=password] {
 }
 
 #tmdwppos .tmd-pos-login_form h2 {
-/*    font-family: 'Roboto', sans-serif;*/
+/*    font-family: 'Manrope', sans-serif;*/
     margin: 0;
     padding: 10px 0px;
     font-size: 24px;
@@ -2159,7 +2159,7 @@ input[type=password] {
     font-size: 24px;
     font-weight: bold;
     text-transform: capitalize !important;
-/*    font-family: 'Roboto', sans-serif;*/
+/*    font-family: 'Manrope', sans-serif;*/
 }
 
 #tmdwppos .tmd-pos-animate .login-btn-bottom {
@@ -3740,7 +3740,7 @@ table.dataTable.order-column.stripe>tbody>tr.odd>.sorting_1 {
 
 #tmdwppos h2 {
     font-size: 20px;
-    font-family: 'Roboto', sans-serif;
+    font-family: 'Manrope', sans-serif;
     font-weight: 600;
     text-transform: capitalize;
 }

@@ -223,7 +223,7 @@ if (
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
-        href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap"
+        href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap"
         rel="stylesheet">
     <style>
     .bg-cyan-500,
@@ -248,12 +248,21 @@ if (
     body {
         overscroll-behavior-y: contain;
         -webkit-overflow-scrolling: touch;
+        font-family: 'Manrope', sans-serif;
     }
 
     #pos-tailwind-app {
         overscroll-behavior: contain;
         touch-action: pan-y;
         height: 98vh;
+        font-family: 'Manrope', sans-serif !important;
+    }
+
+    #pos-tailwind-app button,
+    #pos-tailwind-app input,
+    #pos-tailwind-app select,
+    #pos-tailwind-app textarea {
+        font-family: inherit;
     }
 
     .sidebar-panel button,
@@ -390,7 +399,7 @@ if (
     .pos-compact-shell {
         background: var(--pos-c-bg);
         color: var(--pos-c-text);
-        font-family: 'Be Vietnam Pro', 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        font-family: 'Manrope', sans-serif;
         font-size: 14px;
         -webkit-font-smoothing: antialiased;
         padding: 10px;
@@ -8854,7 +8863,7 @@ if (
     </div>
 
     <div x-show="showCashInputModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showCashInputModal = false"></div>
+        <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-sm shadow-xl p-6">
             <h3 class="text-lg font-bold text-gray-800 mb-1">Khách đưa tiền mặt</h3>
             <p class="text-sm text-gray-500 mb-4">
@@ -9911,7 +9920,7 @@ if (
 
                         <!-- Invoice paper -->
                         <div class="bg-white shadow-lg border border-gray-400 relative overflow-hidden mx-auto"
-                            style="max-width:860px;font-family:'Times New Roman',serif;">
+                            style="max-width:860px;font-family:'Manrope',sans-serif;">
                             <!-- Watermark -->
                             <div class="absolute inset-0 flex items-center justify-center pointer-events-none"
                                 style="z-index:0;opacity:0.05;">
@@ -11350,7 +11359,7 @@ if (
 
     <!-- Confirm Modal -->
     <div x-show="showConfirmModal" class="fixed inset-0 pos-modal-layer flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="cancelConfirm()"></div>
+        <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-lg p-6 text-center">
             <div class="w-16 h-16 mx-auto mb-4 bg-cyan-100 rounded-full flex items-center justify-center">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-cyan-500" fill="none" viewBox="0 0 24 24"

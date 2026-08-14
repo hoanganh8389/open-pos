@@ -656,7 +656,7 @@ window.TGSReceiptTemplate = {
                Điểm nhấn được tạo bằng hai đường kẻ đậm + cỡ chữ lớn.
                ================================================================= */
             #receipt-content {
-                --receipt-font: "Inter", "Roboto", "Segoe UI", Arial, Helvetica, sans-serif;
+                --receipt-font: "Manrope", sans-serif;
                 --receipt-weight: 400;
                 --receipt-size: 12.5px;
                 --receipt-line: 1px dashed #000;
@@ -1060,8 +1060,9 @@ window.TGSReceiptTemplate = {
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>${safeTitle}</title>
+                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
             </head>
-            <body style="font-family: Arial, sans-serif; padding: 16px;">Đang chuẩn bị hóa đơn...</body>
+            <body style="font-family: Manrope, sans-serif; padding: 16px;">Đang chuẩn bị hóa đơn...</body>
             </html>
         `);
     printWindow.document.close();
@@ -1083,6 +1084,7 @@ window.TGSReceiptTemplate = {
                 <meta charset="utf-8">
                 <meta name="viewport" content="width=device-width, initial-scale=1.0">
                 <title>${safeTitle}</title>
+                <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
                 <style>
                     ${this.getPrintStyles()}
                 </style>

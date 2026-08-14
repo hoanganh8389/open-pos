@@ -270,6 +270,7 @@ window.posPaymentMethods = {
       <head>
         <meta charset="utf-8">
         <title>${title}</title>
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap">
         <style>
           /* Phiếu QR in trên máy in nhiệt 80mm. Cùng nguyên tắc với bill:
              đầu in chỉ đốt đen hoặc để trắng, nên chữ phải #000 và nét dày,
@@ -294,7 +295,7 @@ window.posPaymentMethods = {
           }
 
           body {
-            font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
+            font-family: "Manrope", sans-serif;
             color: #000;
             -webkit-font-smoothing: none;
           }

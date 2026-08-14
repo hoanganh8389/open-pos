@@ -35,10 +35,13 @@ foreach ($lines as $l) {
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Cần giải trình chênh lệch tồn kho</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
 <style>
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
-    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    font-family: 'Manrope', sans-serif;
     background: #eef1f6; color: #1f2937; padding: 20px; line-height: 1.5;
 }
 .wrap { max-width: 1180px; margin: 0 auto; }
@@ -66,7 +69,7 @@ body {
 .banner-shop {
     margin-left: auto; text-align: right; font-size: 13px; opacity: .9;
 }
-.banner-shop strong { display: block; font-size: 20px; font-family: Consolas, monospace; }
+.banner-shop strong { display: block; font-size: 20px; font-family: 'Manrope', sans-serif; }
 
 .card { background: #fff; border-radius: 12px; padding: 18px 20px; margin-bottom: 14px; border: 1px solid #e3e6ef; }
 
