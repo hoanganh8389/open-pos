@@ -20,7 +20,6 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
     x-data="initViettelTaxPage()"
     x-init="init()">
 
-    <?php tgs_pos_render_page_topbar('Danh sách gửi hóa đơn thuế'); ?>
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h1 class="text-xl font-bold text-slate-900">Danh sách gửi hóa đơn thuế</h1>
         <div class="flex items-center gap-2">
@@ -929,35 +928,6 @@ HTML;
     max-height: calc(100vh - 210px);
     min-height: 300px;
 }
-#tgs-pos-viettel-tax-page .pos-viettel-table {
-    width: 1106px;
-    min-width: 0;
-    table-layout: fixed;
-    border-collapse: separate;
-    border-spacing: 0;
-    font-size: 13px;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-table th,
-#tgs-pos-viettel-tax-page .pos-viettel-table td {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    border-bottom: 1px solid #cbd5e1;
-    padding: 5px 8px;
-    vertical-align: middle;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-table thead th {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: #f1f5f9;
-    color: #1f2937;
-    font-weight: 700;
-    text-align: left;
-}
-#tgs-pos-viettel-tax-page .pos-viettel-table tbody tr:hover {
-    background: #f8fafc;
-}
 #tgs-pos-viettel-tax-page .pos-viettel-table p,
 #tgs-pos-viettel-tax-page .pos-viettel-table div,
 #tgs-pos-viettel-tax-page .pos-viettel-table span {
@@ -978,126 +948,12 @@ HTML;
     font-size: 12px;
     white-space: nowrap;
 }
-#tgs-pos-viettel-tax-page .pos-excel-resizer {
-    position: absolute;
-    top: 0;
-    right: 0;
-    display: flex;
-    width: 10px;
-    height: 100%;
-    cursor: col-resize;
-    user-select: none;
-    touch-action: none;
-    align-items: center;
-    justify-content: flex-end;
-    z-index: 3;
-}
-#tgs-pos-viettel-tax-page .pos-excel-resizer::after {
-    content: "";
-    width: 2px;
-    height: 60%;
-    border-radius: 2px;
-    background: #9aacc2;
-    transition: background .14s ease, height .14s ease;
-}
-#tgs-pos-viettel-tax-page .pos-excel-resizer:hover::after,
-#tgs-pos-viettel-tax-page .pos-excel-resizer.is-dragging::after {
-    width: 3px;
-    height: 100%;
-    background: #2563eb;
-}
-
 @media (max-width: 900px) {
     #tgs-pos-viettel-tax-page .pos-viettel-filter-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 </style>
-
-<script>
-(function() {
-    function initViettelTaxTableResize() {
-        var table = document.getElementById('viettel-tax-table');
-        if (!table || table.dataset.viettelResizable === '1') return;
-        table.dataset.viettelResizable = '1';
-
-        var cols = Array.prototype.slice.call(table.querySelectorAll('colgroup col'));
-        if (!cols.length) return;
-
-        function readWidth(index) {
-            var col = cols[index];
-            var width = col ? parseFloat((col.getAttribute('style') || '').match(/width:\s*([\d.]+)px/i)?.[1] || '') : 0;
-            return Number.isFinite(width) && width > 0 ? width : 90;
-        }
-
-        function syncTableWidth() {
-            var width = cols.reduce(function(total, col, index) {
-                return total + readWidth(index);
-            }, 0);
-            table.style.width = width + 'px';
-        }
-
-        function applyWidth(index, width) {
-            var safeWidth = Math.min(Math.max(Math.round(width), 54), 620);
-            cols[index].style.width = safeWidth + 'px';
-            syncTableWidth();
-        }
-
-        table.querySelectorAll('thead th').forEach(function(header, index) {
-            if (!cols[index] || header.querySelector('.pos-excel-resizer')) return;
-
-            var resizer = document.createElement('span');
-            resizer.className = 'pos-excel-resizer';
-            resizer.title = 'Kéo để đổi bề rộng, nhấp đúp để vừa nội dung';
-            header.appendChild(resizer);
-
-            var startX = 0;
-            var startWidth = 0;
-
-            function move(event) {
-                applyWidth(index, startWidth + event.clientX - startX);
-            }
-
-            function stop() {
-                resizer.classList.remove('is-dragging');
-                document.body.style.cursor = '';
-                document.removeEventListener('mousemove', move);
-                document.removeEventListener('mouseup', stop);
-            }
-
-            resizer.addEventListener('mousedown', function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                startX = event.clientX;
-                startWidth = readWidth(index);
-                resizer.classList.add('is-dragging');
-                document.body.style.cursor = 'col-resize';
-                document.addEventListener('mousemove', move);
-                document.addEventListener('mouseup', stop);
-            });
-
-            resizer.addEventListener('dblclick', function(event) {
-                event.preventDefault();
-                event.stopPropagation();
-                var maxWidth = header.scrollWidth + 28;
-                table.querySelectorAll('tbody tr').forEach(function(row) {
-                    var cell = row.children[index];
-                    if (cell) maxWidth = Math.max(maxWidth, cell.scrollWidth + 28);
-                });
-                applyWidth(index, maxWidth);
-            });
-        });
-
-        syncTableWidth();
-    }
-
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initViettelTaxTableResize);
-    } else {
-        initViettelTaxTableResize();
-    }
-})();
-</script>
 
 <script>
 /* ── Invoice preview helpers (mirrors pos-layout-tailwind.php) ── */

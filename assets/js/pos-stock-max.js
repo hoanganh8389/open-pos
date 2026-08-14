@@ -1,7 +1,7 @@
 (function ($) {
     'use strict';
 
-    var $app = $('#tgs-smr-existing-app');
+    var $app = $('#pos-stock-max-existing-app');
     if (!$app.length) return;
 
     var state = {
@@ -64,17 +64,17 @@
     }
 
     function switchTab(tab) {
-        $('[data-smre-tab]').removeClass('active');
-        $('[data-smre-tab="' + tab + '"]').addClass('active');
-        $('[data-smre-panel]').removeClass('active');
-        $('[data-smre-panel="' + tab + '"]').addClass('active');
+        $('[data-stock-max-tab]').removeClass('active');
+        $('[data-stock-max-tab="' + tab + '"]').addClass('active');
+        $('[data-stock-max-panel]').removeClass('active');
+        $('[data-stock-max-panel="' + tab + '"]').addClass('active');
         if (tab === 'detail') {
-            $('#smreDetailTab').removeClass('d-none').addClass('active');
+            $('#smreDetailTab').removeClass('hidden').addClass('active');
         }
     }
 
     function renderEmpty($target, message) {
-        $target.html('<div class="tgs-smr-card"><span class="text-muted">' + esc(message) + '</span></div>');
+        $target.html('<div class="pos-record-card"><span class="pos-text-muted">' + esc(message) + '</span></div>');
     }
 
     function loadRequests() {
@@ -100,21 +100,21 @@
 
         $list.html(items.map(function (row) {
             var statusClass = 'smre-status-' + esc(row.status || '');
-            return '<div class="tgs-smr-card smre-request-card">' +
+            return '<div class="pos-record-card smre-request-card">' +
                 '<div class="flex-1 min-w-0">' +
-                    '<div class="tgs-smr-card-title">' +
+                    '<div class="pos-record-card-title">' +
                         '<span>' + esc(row.request_title || row.request_code) + '</span>' +
                         '<span class="smre-status ' + statusClass + '">' + esc(row.status_label || row.status) + '</span>' +
                     '</div>' +
-                    '<div class="text-muted text-sm">' + esc(row.request_code || '') + ' · ' + esc(row.shop_blog_name_cache || '') + ' · ' + esc(row.changed_count || row.item_count || 0) + ' SKU</div>' +
-                    '<div class="text-muted smre-summary">' + esc(row.summary || row.note || '-') + '</div>' +
+                    '<div class="pos-text-muted text-sm">' + esc(row.request_code || '') + ' · ' + esc(row.shop_blog_name_cache || '') + ' · ' + esc(row.changed_count || row.item_count || 0) + ' SKU</div>' +
+                    '<div class="pos-text-muted smre-summary">' + esc(row.summary || row.note || '-') + '</div>' +
                     '<div class="text-xs text-gray-500 mt-1">' +
                         '<span>📅 Tạo: ' + esc(row.created_at || '-') + '</span>' +
                         '<span class="mx-2">·</span>' +
                         '<span>🔄 Cập nhật: ' + esc(row.updated_at || '-') + '</span>' +
                     '</div>' +
                 '</div>' +
-                '<button type="button" class="btn btn-primary smre-open-request flex-shrink-0" data-id="' + esc(row.request_id) + '">' +
+                '<button type="button" class="pos-btn pos-btn-primary smre-open-request flex-shrink-0" data-id="' + esc(row.request_id) + '">' +
                     '<i class="bx bx-show"></i> Mở rà soát' +
                 '</button>' +
             '</div>';
@@ -126,7 +126,7 @@
         saveChangedProducts();
 
         var $tbody = $('#smreProductTable tbody');
-        $tbody.html('<tr><td colspan="8" class="text-center text-muted">Đang tải sản phẩm...</td></tr>');
+        $tbody.html('<tr><td colspan="8" class="text-center pos-text-muted">Đang tải sản phẩm...</td></tr>');
         return ajax('existing_products', {
             all: all ? 1 : 0,
             search: $('#smreProductSearch').val() || ''
@@ -172,7 +172,7 @@
             // Load tốc độ bán từng batch (progressive)
             loadSellSpeedProgressive();
         }, function (msg) {
-            $tbody.html('<tr><td colspan="8" class="text-center text-danger">' + esc(msg) + '</td></tr>');
+            $tbody.html('<tr><td colspan="8" class="text-center pos-text-danger">' + esc(msg) + '</td></tr>');
         });
     }
 
@@ -291,7 +291,7 @@
     function renderProductRows() {
         var $tbody = $('#smreProductTable tbody');
         if (!state.products.length) {
-            $tbody.html('<tr><td colspan="8" class="text-center text-muted">Không tìm thấy sản phẩm.</td></tr>');
+            $tbody.html('<tr><td colspan="8" class="text-center pos-text-muted">Không tìm thấy sản phẩm.</td></tr>');
             return;
         }
 
@@ -305,12 +305,12 @@
             return '<tr data-index="' + idx + '" data-sku="' + esc(sku) + '" class="' + isChanged + '">' +
                 '<td><strong>' + esc(sku) + '</strong></td>' +
                 '<td>' + esc(p.product_name || p.global_product_name) + '</td>' +
-                '<td class="text-end smre-current-max">' + esc(qty(p.current_max_qty || 0)) + '</td>' +
+                '<td class="text-right smre-current-max">' + esc(qty(p.current_max_qty || 0)) + '</td>' +
                 '<td class="text-center text-gray-600">' + windowDays + '</td>' +
                 '<td class="text-center">' + sellSpeedDisplay + '</td>' +
-                '<td><input type="number" min="0" step="1" class="form-control form-control-sm smre-new-max" placeholder="Max mới"></td>' +
-                '<td><input type="text" class="form-control form-control-sm smre-row-note" placeholder="Ghi chú dòng"></td>' +
-                '<td class="smre-warning-cell text-muted">-</td>' +
+                '<td><input type="number" min="0" step="1" class="pos-control smre-new-max" placeholder="Max mới"></td>' +
+                '<td><input type="text" class="pos-control smre-row-note" placeholder="Ghi chú dòng"></td>' +
+                '<td class="smre-warning-cell pos-text-muted">-</td>' +
             '</tr>';
         }).join(''));
     }
@@ -364,15 +364,15 @@
 
             $tr.removeClass('smre-row-changed smre-row-invalid');
             if (proposed === null) {
-                $warning.text('-').removeClass('text-danger text-success').addClass('text-muted');
+                $warning.text('-').removeClass('pos-text-danger pos-text-success').addClass('pos-text-muted');
             } else if (proposed === false) {
                 $tr.addClass('smre-row-invalid');
-                $warning.text('Max mới không hợp lệ').removeClass('text-muted text-success').addClass('text-danger');
+                $warning.text('Max mới không hợp lệ').removeClass('pos-text-muted pos-text-success').addClass('pos-text-danger');
             } else if (Math.abs(proposed - current) > 0.0001) {
                 $tr.addClass('smre-row-changed');
-                $warning.text('Sẽ cập nhật: ' + qty(current) + ' → ' + qty(proposed)).removeClass('text-muted text-danger').addClass('text-success');
+                $warning.text('Sẽ cập nhật: ' + qty(current) + ' → ' + qty(proposed)).removeClass('pos-text-muted pos-text-danger').addClass('pos-text-success');
             } else {
-                $warning.text('Không đổi, sẽ bỏ qua').removeClass('text-muted text-success').addClass('text-danger');
+                $warning.text('Không đổi, sẽ bỏ qua').removeClass('pos-text-muted pos-text-success').addClass('pos-text-danger');
             }
         });
     }
@@ -481,21 +481,21 @@
     function renderDetailActions(data) {
         var html = '';
         if (data.export_url) {
-            html += '<a class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 bg-white hover:bg-gray-50 inline-flex items-center gap-2" href="' + esc(data.export_url) + '"><i class="bx bx-download"></i> Xuất Excel</a>';
+            html += '<a class="pos-btn pos-btn-secondary" href="' + esc(data.export_url) + '"><i class="bx bx-download"></i> Xuất Excel</a>';
         }
         if (data.can_shop_edit) {
-            html += '<button type="button" class="px-4 py-2 rounded-lg text-sm font-medium text-white inline-flex items-center gap-2" style="background-color: var(--pos-accent);" id="smreSaveShopBtn"><i class="bx bx-save"></i> Lưu phiếu</button>';
+            html += '<button type="button" class="pos-btn pos-btn-primary" id="smreSaveShopBtn"><i class="bx bx-save"></i> Lưu phiếu</button>';
         }
         // Nút Duyệt phiếu: chỉ hiển thị khi đang ở kho (isWarehouse = true)
         if (state.isWarehouse && data.can_warehouse_review && data.request.status === 'submitted') {
-            html += '<button type="button" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium inline-flex items-center gap-2" id="smreApproveBtn"><i class="bx bx-check"></i> Duyệt phiếu</button>';
+            html += '<button type="button" class="pos-btn pos-btn-primary" id="smreApproveBtn"><i class="bx bx-check"></i> Duyệt phiếu</button>';
         }
         // Nút Hủy: shop có thể hủy phiếu của mình khi đang chờ duyệt, kho cũng có thể hủy
         if (data.request.status === 'submitted' && (data.can_shop_edit || (state.isWarehouse && data.can_warehouse_review))) {
-            html += '<button type="button" class="px-4 py-2 border border-red-300 text-red-600 hover:bg-red-50 rounded-lg text-sm font-medium inline-flex items-center gap-2" id="smreCancelBtn"><i class="bx bx-x"></i> Hủy</button>';
+            html += '<button type="button" class="pos-btn pos-btn-danger" id="smreCancelBtn"><i class="bx bx-x"></i> Hủy</button>';
         }
         if (data.can_apply && data.request.status === 'approved') {
-            html += '<button type="button" class="px-4 py-2 bg-green-600 hover:bg-green-700 text-white rounded-lg text-sm font-medium inline-flex items-center gap-2" id="smreApplyBtn"><i class="bx bx-upload"></i> Cập nhật max cho shop</button>';
+            html += '<button type="button" class="pos-btn pos-btn-primary" id="smreApplyBtn"><i class="bx bx-upload"></i> Cập nhật max cho shop</button>';
         }
         $('#smreDetailActions').html(html);
     }
@@ -672,7 +672,7 @@
     function bindEvents() {
         $('#smreReloadBtn').on('click', loadRequests);
         $('#smreOpenCreateBtn').on('click', function () { switchTab('create'); });
-        $('[data-smre-tab]').on('click', function () { switchTab($(this).data('smre-tab')); });
+        $('[data-stock-max-tab]').on('click', function () { switchTab($(this).data('stock-max-tab')); });
         $('#smreRequestStatus').on('change', loadRequests);
         $('#smreRequestSearch').on('input', function () {
             clearTimeout(state.requestTimer);
@@ -713,7 +713,7 @@
     function openSellSpeedModal(sku) {
         $('#smreSellSpeedModalTitle').text('Chi tiết tốc độ bán - ' + sku);
         $('#smreSellSpeedModal').removeClass('hidden');
-        $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-muted py-4">Đang tải...</td></tr>');
+        $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center pos-text-muted py-4">Đang tải...</td></tr>');
 
         $.ajax({
             url: smrAjaxUrl,
@@ -726,7 +726,7 @@
             }
         }).then(function (res) {
             if (!res || !res.success) {
-                $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-danger">Không tải được dữ liệu.</td></tr>');
+                $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center pos-text-danger">Không tải được dữ liệu.</td></tr>');
                 return;
             }
 
@@ -737,7 +737,7 @@
 
             var days = data.days || [];
             if (!days.length) {
-                $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-muted">Chưa có dữ liệu bán.</td></tr>');
+                $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center pos-text-muted">Chưa có dữ liệu bán.</td></tr>');
                 return;
             }
 
@@ -749,7 +749,7 @@
                 '</tr>';
             }).join(''));
         }, function () {
-            $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center text-danger">Lỗi kết nối.</td></tr>');
+            $('#smreSellSpeedDays').html('<tr><td colspan="2" class="text-center pos-text-danger">Lỗi kết nối.</td></tr>');
         });
     }
 

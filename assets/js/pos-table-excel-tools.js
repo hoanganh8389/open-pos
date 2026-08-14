@@ -230,7 +230,7 @@
   }
 
   function moveToolbarToTopbar(wrapper, table) {
-    if (!wrapper || wrapper.dataset.posExcelOrigin !== "component") return;
+    if (!wrapper || !["component", "auto"].includes(wrapper.dataset.posExcelOrigin || "")) return;
     const shell = table && table.closest(".pos-page-shell");
     if (!shell) return;
 
@@ -242,6 +242,7 @@
 
   function shouldSkipAutoAttach(table) {
     if (!table) return true;
+    if (table.dataset.posExcelTools === "off" || table.querySelector("tbody input, tbody select, tbody textarea")) return true;
     if (table.closest("[data-pos-excel-tools='1']")) return true;
     if (table.closest(".fixed, [id*='modal'], [class*='modal']")) return true;
     if (table.id && document.querySelector("[data-pos-excel-tools='1'][data-table-id='" + table.id + "']")) return true;
@@ -256,6 +257,7 @@
     const toolbar = document.createElement("div");
     toolbar.className = "pos-table-tools";
     toolbar.setAttribute("data-pos-excel-tools", "1");
+    toolbar.setAttribute("data-pos-excel-origin", "auto");
     toolbar.setAttribute("data-table-id", table.id);
     toolbar.setAttribute("data-export-filename", "pos-table-export");
 

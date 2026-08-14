@@ -15,8 +15,7 @@ tgs_pos_layout_header('POS Money Transfer List', 'money_transfer');
             <h1 class="mb-0 text-xl font-bold pos-accent">Danh sách Chuyển quỹ</h1>
         </div>
         <a href="<?php echo esc_url(home_url('pos-money-transfer-create')); ?>"
-            class="rounded-lg px-4 py-2 text-sm font-medium text-white"
-            style="background-color: var(--pos-accent);">+ Tạo phiếu mới</a>
+            class="rounded-lg px-4 py-2 text-sm font-medium text-white">+ Tạo phiếu mới</a>
     </div>
 
     <div class="rounded-2xl border border-slate-300 bg-white p-3 shadow-sm shadow-slate-200/70">
@@ -56,16 +55,21 @@ async function mtLoadList() {
     fd.append('nonce', mtListNonce);
     fd.append('limit', '200');
 
-    const response = await fetch(mtListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+    const response = await fetch(mtListAjaxUrl, {
+        method: 'POST',
+        body: fd,
+        credentials: 'same-origin'
+    });
     const json = await response.json();
     const tbody = document.getElementById('mt-list-body');
 
     if (!json.success || !Array.isArray(json.data?.rows) || !json.data.rows.length) {
-        tbody.innerHTML = '<tr id="mt-list-empty"><td colspan="6" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>';
+        tbody.innerHTML =
+            '<tr id="mt-list-empty"><td colspan="6" class="py-6 text-center text-gray-400">Chưa có phiếu chuyển quỹ.</td></tr>';
         return;
     }
 
-    tbody.innerHTML = json.data.rows.map(function (row) {
+    tbody.innerHTML = json.data.rows.map(function(row) {
         const actionText = row.is_editable ? 'Sửa phiếu' : 'Xem phiếu';
         return `
             <tr class="cursor-pointer border-b border-slate-200 hover:bg-gray-50" data-href="${row.detail_url}">
@@ -83,14 +87,14 @@ async function mtLoadList() {
     }).join('');
 }
 
-document.addEventListener('click', function (event) {
+document.addEventListener('click', function(event) {
     const row = event.target.closest('tr[data-href]');
     if (!row) return;
     window.location.href = row.getAttribute('data-href');
 });
 
-document.addEventListener('DOMContentLoaded', function () {
-    mtLoadList().catch(function () {});
+document.addEventListener('DOMContentLoaded', function() {
+    mtLoadList().catch(function() {});
 });
 </script>
 

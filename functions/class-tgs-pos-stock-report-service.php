@@ -60,6 +60,7 @@ final class TGS_POS_Stock_Report_Service
 
         $skus = array_values(array_unique(array_filter(array_column($rows, 'sku'))));
         $info = self::product_info($skus);
+        $groups = self::strategic_groups($skus);
         $limits = self::min_max($skus, $blog_id);
         $transit = self::in_transit($blog_id);
         $out = [];
@@ -67,6 +68,8 @@ final class TGS_POS_Stock_Report_Service
         foreach ($rows as $row) {
             $sku = (string) $row['sku'];
             $product = $info[$sku] ?? [];
+            $group = $groups[$sku] ?? [];
+            $group_label = (string) ($group['label'] ?? '');
             $qty = (float) $row['qty'];
             $max = array_key_exists('max', $limits[$sku] ?? []) ? (float) $limits[$sku]['max'] : null;
             $min = array_key_exists('min', $limits[$sku] ?? []) ? (float) $limits[$sku]['min'] : null;
@@ -82,6 +85,8 @@ final class TGS_POS_Stock_Report_Service
                 'min' => $min,
                 'need' => $max === null ? null : $max - $qty,
                 'unit' => (string) ($product['unit'] ?? ''),
+                'strategic_groups' => $group_label !== '' ? [$group_label] : [],
+                'strategic_sort_order' => (int) ($group['sort_order'] ?? PHP_INT_MAX),
             ];
         }
 
@@ -95,6 +100,69 @@ final class TGS_POS_Stock_Report_Service
         }
 
         return $out;
+    }
+
+    private static function strategic_groups(array $skus)
+    {
+        global $wpdb;
+
+        $mapping_table = $wpdb->base_prefix . 'global_product_sci_mapping';
+        $group_table = $wpdb->base_prefix . 'global_sci';
+        if (
+            empty($skus) ||
+            self::table_exists($mapping_table) !== $mapping_table ||
+            self::table_exists($group_table) !== $group_table
+        ) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT m.sku, m.global_sci_id, s.sci_code, s.name, s.path
+               FROM {$mapping_table} m
+               INNER JOIN {$group_table} s ON s.id = m.global_sci_id
+              WHERE m.sku IN ({$placeholders})
+                AND m.global_sci_id > 0
+                AND (s.is_deleted = 0 OR s.is_deleted IS NULL)",
+            ...$skus
+        ), ARRAY_A) ?: [];
+
+        $group_order = [];
+        foreach ($rows as $row) {
+            $group_id = (int) ($row['global_sci_id'] ?? 0);
+            if ($group_id > 0 && !isset($group_order[$group_id])) {
+                $group_order[$group_id] = self::normalize_group_path($row['path'] ?? '');
+            }
+        }
+        asort($group_order, SORT_STRING);
+        $group_order = array_flip(array_keys($group_order));
+
+        $map = [];
+        foreach ($rows as $row) {
+            $sku = trim((string) ($row['sku'] ?? ''));
+            $group_id = (int) ($row['global_sci_id'] ?? 0);
+            if ($sku === '' || $group_id <= 0 || isset($map[$sku])) {
+                continue;
+            }
+            $name = trim((string) ($row['name'] ?? ''));
+            $code = trim((string) ($row['sci_code'] ?? ''));
+            $label = $name !== '' && $code !== '' ? $code . ' - ' . $name : ($name ?: ($code ?: trim((string) ($row['path'] ?? ''))));
+            $map[$sku] = [
+                'label' => $label,
+                'sort_order' => (int) ($group_order[$group_id] ?? PHP_INT_MAX),
+            ];
+        }
+
+        return $map;
+    }
+
+    private static function normalize_group_path($path)
+    {
+        $segments = array_values(array_filter(array_map('trim', explode('/', str_replace('\\', '/', trim((string) $path)))), 'strlen'));
+        $segments = array_map(static function ($segment) {
+            return function_exists('mb_strtolower') ? mb_strtolower($segment, 'UTF-8') : strtolower($segment);
+        }, $segments);
+        return empty($segments) ? 'zzz' : implode('/', $segments);
     }
 
     private static function table_exists($table)

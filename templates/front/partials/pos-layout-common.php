@@ -29,9 +29,12 @@ if (!function_exists('tgs_pos_layout_header')) {
             <title><?php echo esc_html($page_title); ?></title>
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
+            <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-ui-system.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-ui-system.css')); ?>">
             <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui-system.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-ui-system.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-table-excel-tools.js')); ?>" defer></script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-smart-grid.js')); ?>" defer></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/vn.js"></script>
             <?php tgs_pos_render_theme_accent_bootstrap(); ?>
@@ -161,7 +164,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             </script>
         </head>
 
-        <body class="bg-blue-gray-50">
+        <body class="pos-ui-v2 bg-blue-gray-50">
             <div class="flex h-screen">
                 <?php if (function_exists('tgs_pos_render_sidebar')) {
                     tgs_pos_render_sidebar($active_menu);

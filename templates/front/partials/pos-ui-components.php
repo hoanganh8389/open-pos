@@ -400,9 +400,8 @@ if (!function_exists('tgs_pos_render_date_filter_card')) {
         $reset_text = isset($config['reset_text']) ? $config['reset_text'] : 'Hôm nay';
         $extra_html = isset($config['extra_html']) ? $config['extra_html'] : '';
 ?>
-<div class="pos-page-card mb-4" data-pos-date-filter-card="1"
-    data-start-id="<?php echo esc_attr($start_id); ?>" data-end-id="<?php echo esc_attr($end_id); ?>"
-    data-reset-id="<?php echo esc_attr($reset_id); ?>">
+<div class="pos-page-card mb-4" data-pos-date-filter-card="1" data-start-id="<?php echo esc_attr($start_id); ?>"
+    data-end-id="<?php echo esc_attr($end_id); ?>" data-reset-id="<?php echo esc_attr($reset_id); ?>">
     <div class="pos-filter-grid">
         <label class="pos-filter-label">
             <span class="pos-filter-label-text">Từ ngày</span>
@@ -455,6 +454,11 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
         $excel_tools = isset($config['excel_tools']) ? (bool) $config['excel_tools'] : true;
         $excel_export = isset($config['excel_export']) ? (bool) $config['excel_export'] : true;
         $excel_filename = isset($config['excel_filename']) ? $config['excel_filename'] : 'pos-table-export';
+        $smart_grid = isset($config['smart_grid']) ? (bool) $config['smart_grid'] : true;
+        $smart_grid_filters = isset($config['smart_grid_filters']) ? (bool) $config['smart_grid_filters'] : true;
+        $smart_grid_stt = isset($config['smart_grid_stt']) ? (bool) $config['smart_grid_stt'] : true;
+        $smart_grid_schema = isset($config['smart_grid_schema']) ? (string) $config['smart_grid_schema'] : '1';
+        $tfoot_html = isset($config['tfoot_html']) ? $config['tfoot_html'] : '';
 
         if ($table_id === '') {
             $excel_tools = false;
@@ -474,8 +478,12 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
     <?php endif; ?>
 
     <div class="<?php echo esc_attr($table_wrap_class); ?>">
-        <table class="<?php echo esc_attr($table_class); ?>"
-            <?php echo $table_id !== '' ? 'id="' . esc_attr($table_id) . '"' : ''; ?>>
+        <table class="<?php echo esc_attr(trim($table_class . ($smart_grid ? ' pos-smart-grid' : ''))); ?>"
+            <?php echo $table_id !== '' ? 'id="' . esc_attr($table_id) . '"' : ''; ?>
+            <?php echo $smart_grid ? 'data-pos-smart-grid="1"' : 'data-pos-smart-grid="off"'; ?>
+            data-smart-grid-filters="<?php echo $smart_grid_filters ? 'true' : 'false'; ?>"
+            data-smart-grid-stt="<?php echo $smart_grid_stt ? 'true' : 'false'; ?>"
+            data-grid-schema="<?php echo esc_attr($smart_grid_schema); ?>">
             <?php if ($colgroup_html !== ''): ?>
             <?php echo $colgroup_html; ?>
             <?php endif; ?>
@@ -486,7 +494,15 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
                                 $th_class = isset($column['th_class']) ? $column['th_class'] : 'pos-table-th';
                                 $label = isset($column['label']) ? $column['label'] : '';
                                 ?>
-                    <th class="<?php echo esc_attr($th_class); ?>"><?php echo esc_html($label); ?></th>
+                    <?php
+                                $type = isset($column['type']) ? $column['type'] : '';
+                                $sortable = !isset($column['sortable']) || (bool) $column['sortable'];
+                                $is_action = !empty($column['action']);
+                                ?>
+                    <th class="<?php echo esc_attr($th_class); ?>"
+                        <?php echo $type !== '' ? 'data-type="' . esc_attr($type) . '"' : ''; ?>
+                        <?php echo !$sortable ? 'data-sortable="false"' : ''; ?>
+                        <?php echo $is_action ? 'data-grid-action="1"' : ''; ?>><?php echo esc_html($label); ?></th>
                     <?php endforeach; ?>
                 </tr>
                 <?php if ($render_filter_row): ?>
@@ -518,12 +534,54 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
                 </tr>
                 <?php endif; ?>
             </tbody>
+            <?php if ($tfoot_html !== ''): ?>
+            <tfoot><?php echo $tfoot_html; ?></tfoot>
+            <?php endif; ?>
         </table>
     </div>
 
     <?php if ($after_table_html !== ''): ?>
     <?php echo $after_table_html; ?>
     <?php endif; ?>
+</div>
+<?php
+    }
+}
+
+if (!function_exists('tgs_pos_render_form_section_start')) {
+    function tgs_pos_render_form_section_start($title = '', $description = '', $class = '')
+    {
+?>
+<section class="pos-form-section <?php echo esc_attr($class); ?>">
+    <?php if ($title !== '' || $description !== ''): ?>
+    <header class="mb-3 border-b border-slate-300 pb-2">
+        <?php if ($title !== ''): ?><h2 class="text-lg font-bold text-slate-900"><?php echo esc_html($title); ?></h2>
+        <?php endif; ?>
+        <?php if ($description !== ''): ?><p class="mt-1 text-sm text-slate-600"><?php echo esc_html($description); ?>
+        </p><?php endif; ?>
+    </header>
+    <?php endif; ?>
+    <?php
+    }
+}
+
+if (!function_exists('tgs_pos_render_form_section_end')) {
+    function tgs_pos_render_form_section_end()
+    {
+?>
+</section>
+<?php
+    }
+}
+
+if (!function_exists('tgs_pos_render_form_actions')) {
+    function tgs_pos_render_form_actions($actions_html, $feedback_id = '')
+    {
+?>
+<div class="pos-form-actions">
+    <?php if ($feedback_id !== ''): ?><div id="<?php echo esc_attr($feedback_id); ?>" class="mr-auto hidden"
+        role="alert" aria-live="polite"></div><?php endif; ?>
+    <?php echo $actions_html; ?>
 </div>
 <?php
     }

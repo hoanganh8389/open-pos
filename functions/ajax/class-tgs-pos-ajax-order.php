@@ -2483,7 +2483,7 @@ class TGS_POS_Ajax_Order
             get_current_blog_id(),
             (string) ($date_range['start'] ?? ''),
             (string) ($date_range['end'] ?? ''),
-            'v2',
+            'v3',
         ]));
         $cached_payload = get_transient($cache_key);
         if (is_array($cached_payload)) {
@@ -4801,7 +4801,7 @@ class TGS_POS_Ajax_Order
 
                 if ($method === 'cash') {
                     $breakdown['cash'] += $amount;
-                } elseif ($method === 'transfer') {
+                } elseif (in_array($method, ['transfer', 'card'], true)) {
                     $breakdown['transfer'] += $amount;
                 }
             }
@@ -4811,7 +4811,7 @@ class TGS_POS_Ajax_Order
 
         $order_total = floatval($order['total'] ?? 0);
         $method = self::normalize_list_order_payment_method($order['payment_method'] ?? 'cash');
-        if ($method === 'transfer') {
+        if (in_array($method, ['transfer', 'card'], true)) {
             $breakdown['transfer'] = $order_total;
         } elseif ($method === 'cash') {
             $breakdown['cash'] = $order_total;

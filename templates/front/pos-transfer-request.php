@@ -20,7 +20,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
         <div class="flex items-center gap-3">
             <button id="mobile-menu-toggle"
                 class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                 onclick="toggleMobileMenu()">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
                 </svg>
@@ -64,7 +64,7 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
-            <table class="min-w-full text-sm pos-table-sticky-head">
+            <table class="min-w-full text-sm pos-table-sticky-head" data-smart-grid-filters="false" data-smart-grid-sort="false">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 pr-2 w-14">#</th>
@@ -85,10 +85,9 @@ tgs_pos_layout_header('POS Transfer Request Create', 'transfer_request');
             </table>
         </div>
 
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-gray-100">
+        <div class="pos-form-actions flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-4 border-t border-gray-100">
             <div class="text-sm text-gray-600">Tổng số dòng: <strong id="poa-total-items">0</strong></div>
-            <button id="poa-submit" type="button" class="px-4 py-2 rounded-lg text-white text-sm font-medium"
-                style="background-color: var(--pos-accent);">Tạo phiếu đề nghị điều chuyển</button>
+            <button id="poa-submit" type="button" class="pos-btn pos-btn-primary">Tạo phiếu đề nghị điều chuyển</button>
         </div>
     </div>
 

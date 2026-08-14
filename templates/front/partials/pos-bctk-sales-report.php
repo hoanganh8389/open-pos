@@ -63,13 +63,27 @@ tgs_pos_layout_header($config['title'], $report_type);
             <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm border border-blue-600 bg-white text-blue-600 hover:bg-blue-50">Làm mới</button>
         </div>
     </div>
-    <section class="pos-bctk-filter<?php echo empty($config['kind']) ? ' is-without-kind' : ''; ?> rounded-xl border border-slate-300 bg-white p-2 shadow-sm">
-        <div class="pos-bctk-filter-grid">
-            <label class="pos-bctk-filter-field">Từ ngày<input id="pos-bctk-from" type="date"></label>
-            <label class="pos-bctk-filter-field">Đến ngày<input id="pos-bctk-to" type="date"></label>
-            <?php if (!empty($config['kind'])) : ?><label class="pos-bctk-filter-field">Loại báo cáo<select id="pos-bctk-kind"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select></label><?php endif; ?>
-            <label class="pos-bctk-filter-field pos-bctk-filter-field--search">Tìm kiếm<input id="pos-bctk-search" type="search" placeholder="Mã phiếu, mã hàng, khách hàng..."></label>
-            <button id="pos-bctk-search-btn" type="button" class="pos-bctk-filter-button">Tìm kiếm</button>
+    <section class="pos-page-card pos-report-filter-card">
+        <div class="pos-report-filter-grid<?php echo !empty($config['kind']) ? ' has-kind' : ''; ?>">
+            <label class="pos-filter-label">
+                <span class="pos-filter-label-text">Từ ngày</span>
+                <input id="pos-bctk-from" type="date" class="pos-filter-input" data-date-locale="vi" lang="vi">
+            </label>
+            <label class="pos-filter-label">
+                <span class="pos-filter-label-text">Đến ngày</span>
+                <input id="pos-bctk-to" type="date" class="pos-filter-input" data-date-locale="vi" lang="vi">
+            </label>
+            <?php if (!empty($config['kind'])) : ?>
+                <label class="pos-filter-label">
+                    <span class="pos-filter-label-text">Loại báo cáo</span>
+                    <select id="pos-bctk-kind" class="pos-filter-input"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select>
+                </label>
+            <?php endif; ?>
+            <label class="pos-filter-label pos-report-filter-search">
+                <span class="pos-filter-label-text">Tìm kiếm</span>
+                <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="Mã phiếu, mã hàng, khách hàng...">
+            </label>
+            <button id="pos-bctk-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
     </section>
     <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
@@ -83,9 +97,10 @@ tgs_pos_layout_header($config['title'], $report_type);
                 </colgroup>
                 <thead>
                     <tr>
-                        <th class="pos-bctk-stt px-2 py-1" data-bctk-key="stt">STT</th>
+                        <th class="pos-bctk-stt px-2 py-1" data-bctk-key="stt" data-type="number">STT</th>
                         <?php foreach ($config['columns'] as $column) : ?>
-                            <th class="px-2 py-1" data-bctk-key="<?php echo esc_attr($column['key']); ?>"><?php echo esc_html($column['label']); ?></th>
+                            <th class="px-2 py-1" data-bctk-key="<?php echo esc_attr($column['key']); ?>"
+                                <?php echo !empty($column['money']) ? 'data-type="money"' : (!empty($column['number']) ? 'data-type="number"' : ''); ?>><?php echo esc_html($column['label']); ?></th>
                         <?php endforeach; ?>
                     </tr>
                 </thead>

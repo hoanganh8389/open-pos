@@ -2,12 +2,14 @@
     'use strict';
 
     var config = window.posStockReport || {};
-    var table = document.getElementById('pos-stock-table');
     var body = document.getElementById('pos-stock-body');
     var foot = document.getElementById('pos-stock-foot');
     var count = document.getElementById('pos-stock-count');
     var search = document.getElementById('pos-stock-search');
-    var columnKeys = ['stt', 'sku', 'name', 'alias', 'qty', 'price', 'amount', 'in_transit', 'max', 'need', 'unit'];
+    var groupContainer = document.getElementById('pos-stock-groups');
+    var allRows = [];
+    var groupOptions = [];
+    var selectedGroups = [];
 
     function number(value) {
         return Number(value || 0).toLocaleString('vi-VN');
@@ -19,6 +21,10 @@
 
     function money(value) {
         return number(value) + ' \u0111';
+    }
+
+    function normalize(value) {
+        return String(value || '').toLocaleLowerCase('vi-VN').trim();
     }
 
     function esc(value) {
@@ -44,85 +50,6 @@
     function moneyCell(key, value, classes) {
         var text = money(value);
         return cell(key, text, 'text-right ' + (classes || ''));
-    }
-
-    function readColumnWidth(key) {
-        var value = getComputedStyle(table).getPropertyValue('--pos-stock-col-' + key).trim();
-        var parsed = parseFloat(value);
-        return Number.isFinite(parsed) && parsed > 0 ? parsed : 80;
-    }
-
-    function syncTableWidth() {
-        if (!table) return;
-        var width = columnKeys.reduce(function (total, key) {
-            return total + readColumnWidth(key);
-        }, 0);
-        table.style.width = width + 'px';
-    }
-
-    function initColumnResize() {
-        if (!table || table.dataset.resizable === '1') return;
-        table.dataset.resizable = '1';
-
-        table.querySelectorAll('thead th').forEach(function (header, index) {
-            var key = columnKeys[index];
-            if (!key || header.querySelector('.pos-excel-resizer')) return;
-
-            var resizer = document.createElement('span');
-            resizer.className = 'pos-excel-resizer';
-            resizer.title = 'K\u00e9o \u0111\u1ec3 \u0111\u1ed5i b\u1ec1 r\u1ed9ng, nh\u1ea5p \u0111\u00fap \u0111\u1ec3 v\u1eeba n\u1ed9i dung';
-            header.appendChild(resizer);
-
-            var startX = 0;
-            var startWidth = 0;
-
-            function applyWidth(width) {
-                var safeWidth = Math.min(Math.max(Math.round(width), key === 'name' ? 80 : 48), 720);
-                table.style.setProperty('--pos-stock-col-' + key, safeWidth + 'px');
-                syncTableWidth();
-            }
-
-            function readWidth() {
-                return readColumnWidth(key) || header.getBoundingClientRect().width || 80;
-            }
-
-            function move(event) {
-                applyWidth(startWidth + event.clientX - startX);
-            }
-
-            function stop() {
-                resizer.classList.remove('is-dragging');
-                document.body.style.cursor = '';
-                document.removeEventListener('mousemove', move);
-                document.removeEventListener('mouseup', stop);
-            }
-
-            resizer.addEventListener('mousedown', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                startX = event.clientX;
-                startWidth = readWidth();
-                resizer.classList.add('is-dragging');
-                document.body.style.cursor = 'col-resize';
-                document.addEventListener('mousemove', move);
-                document.addEventListener('mouseup', stop);
-            });
-
-            resizer.addEventListener('dblclick', function (event) {
-                event.preventDefault();
-                event.stopPropagation();
-                var maxWidth = header.scrollWidth + 28;
-                table.querySelectorAll('tbody tr').forEach(function (row) {
-                    var cellNode = row.children[index];
-                    if (cellNode) maxWidth = Math.max(maxWidth, cellNode.scrollWidth + 28);
-                });
-                table.querySelectorAll('tfoot tr').forEach(function (row) {
-                    var cellNode = row.children[index];
-                    if (cellNode) maxWidth = Math.max(maxWidth, cellNode.scrollWidth + 28);
-                });
-                applyWidth(maxWidth);
-            });
-        });
     }
 
     function render(rows) {
@@ -165,7 +92,55 @@
             '<td class="px-2 py-1 text-right" title="' + number(totals.max) + '">' + number(totals.max) + '</td>' +
             '<td class="px-2 py-1 text-right" title="' + number(totals.need) + '">' + number(totals.need) + '</td><td></td></tr>';
         foot.classList.remove('hidden');
-        syncTableWidth();
+    }
+
+    function buildGroupOptions(rows) {
+        var groups = {};
+        rows.forEach(function (row) {
+            (Array.isArray(row.strategic_groups) ? row.strategic_groups : []).forEach(function (name) {
+                if (!name) return;
+                if (!groups[name]) {
+                    groups[name] = { name: name, count: 0, order: Number(row.strategic_sort_order) };
+                }
+                groups[name].count += 1;
+                groups[name].order = Math.min(groups[name].order, Number(row.strategic_sort_order));
+            });
+        });
+        groupOptions = Object.keys(groups).map(function (name) { return groups[name]; }).sort(function (left, right) {
+            var leftOrder = Number.isFinite(left.order) ? left.order : Number.MAX_SAFE_INTEGER;
+            var rightOrder = Number.isFinite(right.order) ? right.order : Number.MAX_SAFE_INTEGER;
+            return leftOrder === rightOrder ? left.name.localeCompare(right.name, 'vi') : leftOrder - rightOrder;
+        });
+        selectedGroups = selectedGroups.filter(function (name) {
+            return groupOptions.some(function (option) { return option.name === name; });
+        });
+    }
+
+    function renderGroupFilters() {
+        if (!groupContainer) return;
+        if (!groupOptions.length) {
+            groupContainer.innerHTML = '<span class="text-xs text-slate-500">Chưa có dữ liệu nhóm hàng.</span>';
+            return;
+        }
+        groupContainer.innerHTML = groupOptions.map(function (option, index) {
+            var active = selectedGroups.indexOf(option.name) !== -1 ? ' active' : '';
+            return '<button type="button" class="pos-group-filter-chip' + active + '" data-group-index="' + index + '">' +
+                '<span>' + esc(option.name) + '</span>' +
+                '<span class="pos-group-filter-count">' + number(option.count) + '</span>' +
+                '</button>';
+        }).join('');
+    }
+
+    function applyFilters() {
+        var needle = normalize(search.value);
+        var rows = allRows.filter(function (row) {
+            var rowGroups = Array.isArray(row.strategic_groups) ? row.strategic_groups : [];
+            if (selectedGroups.length && !rowGroups.some(function (name) { return selectedGroups.indexOf(name) !== -1; })) {
+                return false;
+            }
+            return !needle || normalize([row.sku, row.name, row.alias].join(' ')).indexOf(needle) !== -1;
+        });
+        render(rows);
     }
 
     function load() {
@@ -173,13 +148,15 @@
         var data = new FormData();
         data.append('action', 'tgs_pos_stock_report');
         data.append('nonce', config.nonce || '');
-        data.append('search', search.value || '');
 
         fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
             .then(function (result) {
                 if (!result.success) throw new Error(result.data && result.data.message ? result.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
-                render(Array.isArray(result.data.rows) ? result.data.rows : []);
+                allRows = Array.isArray(result.data.rows) ? result.data.rows : [];
+                buildGroupOptions(allRows);
+                renderGroupFilters();
+                applyFilters();
             })
             .catch(function (error) {
                 body.innerHTML = '<tr><td colspan="11" class="px-3 py-10 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
@@ -188,11 +165,19 @@
             });
     }
 
-    syncTableWidth();
-    initColumnResize();
-    window.addEventListener('resize', syncTableWidth);
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
-    document.getElementById('pos-stock-search-btn').addEventListener('click', load);
-    search.addEventListener('keydown', function (event) { if (event.key === 'Enter') load(); });
+    document.getElementById('pos-stock-search-btn').addEventListener('click', applyFilters);
+    search.addEventListener('keydown', function (event) { if (event.key === 'Enter') applyFilters(); });
+    groupContainer.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-group-index]');
+        if (!button || !groupContainer.contains(button)) return;
+        var option = groupOptions[Number(button.dataset.groupIndex)];
+        if (!option) return;
+        var selectedIndex = selectedGroups.indexOf(option.name);
+        if (selectedIndex === -1) selectedGroups.push(option.name);
+        else selectedGroups.splice(selectedIndex, 1);
+        renderGroupFilters();
+        applyFilters();
+    });
     load();
 }());
