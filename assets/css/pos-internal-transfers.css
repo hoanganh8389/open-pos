@@ -378,7 +378,11 @@ body.pos-ui-v2 .pit-btn-cancel:hover:not(:disabled) {
     background: #fef2f2;
 }
 
-body.pos-ui-v2 .pos-btn:disabled {
+/* Bó vào .pit-page / .pit-modal cho chắc: file CSS này tuy chỉ nạp ở trang
+   Phiếu nội bộ, nhưng để selector trần .pos-btn thì lần sau ai đó nạp chung
+   ở chỗ khác là đè lên nút của cả hệ thống. */
+body.pos-ui-v2 .pit-page .pos-btn:disabled,
+body.pos-ui-v2 .pit-modal .pos-btn:disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
