@@ -29,7 +29,23 @@ window.posOrderMethods = {
    */
   async submitOrder() {
     if (typeof this.ensureCartReady === "function") {
-      const ready = await this.ensureCartReady({ actionLabel: "thanh toán" });
+      /*
+       * force: true — BẮT BUỘC hỏi lại server, KHÔNG dùng kết quả cũ.
+       *
+       * ensureCartReady() có ngưỡng bỏ qua (TTL 4s) để thu ngân bấm 2 lần không
+       * phải chờ 2 lần. Nhưng ngưỡng đó nuốt mất lần kiểm tra ở đây:
+       *   - Mở modal khuyến mãi đã chạy kiểm tra 1 lần (im lặng)
+       *   - Bấm "Tiến hành thanh toán" ngay sau đó → còn trong 4s → dùng lại
+       *     kết quả cũ, KHÔNG hỏi server nữa
+       *   - Đồng bộ nền cũng cập nhật mốc thời gian này, càng dễ trúng ngưỡng
+       * Kết quả: quản trị vừa đổi giá mà đơn vẫn chốt theo giá cũ.
+       *
+       * Đây là bước ra tiền, thêm ~90ms để chắc chắn đúng giá là xứng đáng.
+       */
+      const ready = await this.ensureCartReady({
+        actionLabel: "thanh toán",
+        force: true,
+      });
       if (!ready) return;
     }
 

@@ -188,6 +188,43 @@ window.posCartVerifyMethods = {
     }
 
     /*
+     * force = bước RA TIỀN: bỏ qua mọi đường tắt bên dưới.
+     *
+     * Hai nhánh "dùng lại đồng bộ nền" nằm ngay sau đây đều lấy cấu hình ĐVT+giá
+     * từ CACHE (đồng bộ nền cố ý không nạp lại để đỡ nghẽn mạng). Nếu để lọt vào
+     * đó thì quản trị vừa đổi giá xong, POS vẫn chốt đơn theo giá cũ.
+     * Ở đây phải hỏi thẳng server, không mượn kết quả của ai.
+     */
+    if (force) {
+      clearTimeout(this._cartSyncTimer);
+      this._cartSyncTimer = null;
+
+      this.isVerifyingCart = true;
+      let forcedReport;
+      try {
+        forcedReport = await this.verifyCartAgainstServer(tab);
+      } catch (e) {
+        console.warn("[POS] Kiểm tra giỏ thất bại:", e);
+        this.isVerifyingCart = false;
+        if (!silent && typeof this.showToast === "function") {
+          this.showToast("warning", "Không kiểm tra được tồn/giá mới nhất. Vẫn cho tiếp tục.");
+        }
+        return true;
+      }
+      this.isVerifyingCart = false;
+
+      this._lastCartVerifyAt = Date.now();
+      this._lastCartVerifyBlocked = forcedReport.blockers.length > 0;
+
+      if (forcedReport.blockers.length > 0 || forcedReport.changes.length > 0) {
+        this.cartVerifyReport = forcedReport;
+        this.showCartVerifyModal = true;
+        return false;
+      }
+      return true;
+    }
+
+    /*
      * Giỏ vừa đổi nhưng đồng bộ nền còn đang đếm ngược (debounce 1,2s) →
      * chạy NGAY, đừng bắt thu ngân chờ hết đồng hồ rồi mới bắt đầu kiểm.
      */
