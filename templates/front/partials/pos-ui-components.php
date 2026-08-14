@@ -96,46 +96,6 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
     background: #fff;
 }
 
-.pos-btn {
-    height: 2.5rem;
-    margin-top: auto;
-    padding: 0 1rem;
-    border-radius: 0.5rem;
-    border: 1px solid transparent;
-    font-size: 0.875rem;
-    font-weight: 500;
-    transition: all 0.18s ease;
-}
-
-.pos-btn-sm {
-    height: 2rem;
-    margin-top: 0;
-    padding: 0 0.75rem;
-    border-radius: 0.375rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.pos-btn-primary {
-    color: #fff;
-    background-color: var(--pos-accent);
-    border-color: var(--pos-accent);
-}
-
-.pos-btn-primary:hover {
-    filter: brightness(0.95);
-}
-
-.pos-btn-secondary {
-    border-color: #e5e7eb;
-    color: #4b5563;
-    background: #fff;
-}
-
-.pos-btn-secondary:hover {
-    background: #f9fafb;
-}
-
 .pos-today-btn {
     position: relative;
     isolation: isolate;
