@@ -396,35 +396,60 @@
     visibleRows.forEach(function (row, index) {
       if (state.hasGeneratedStt && row.cells[0]) row.cells[0].textContent = String(index + 1);
     });
-    if (!state.autoFooter) return;
-    var cell = state.autoFooter.querySelector("td");
-    if (cell) {
-      cell.colSpan = state.headers.length;
-      cell.textContent = "Tổng: " + visibleRows.length + " dòng";
+  }
+
+  function ensureFooterRowCells(state, row) {
+    var existing = {};
+    var columnIndex = 0;
+    Array.from(row.cells).forEach(function (cell) {
+      existing[columnIndex] = cell;
+      columnIndex += Number(cell.colSpan || 1);
+    });
+    if (row.cells.length === state.headers.length && !Array.from(row.cells).some(function (cell) { return Number(cell.colSpan || 1) !== 1; })) {
+      return Array.from(row.cells);
     }
+    row.innerHTML = "";
+    return state.headers.map(function (header, index) {
+      var cell = existing[index] || document.createElement("td");
+      cell.colSpan = 1;
+      if (!existing[index]) {
+        cell.className = "px-2 py-1";
+        cell.dataset.gridGeneratedTotal = "1";
+      }
+      row.appendChild(cell);
+      return cell;
+    });
+  }
+
+  function formatColumnTotal(value, type) {
+    return value.toLocaleString("vi-VN") + (type === "money" ? " đ" : "");
   }
 
   function updateExistingFooter(state, visibleRows) {
-    if (state.autoFooter || !state.table.tFoot || !state.table.tFoot.rows.length) return;
+    if (!state.table.tFoot || !state.table.tFoot.rows.length) return;
     Array.from(state.table.tFoot.rows).forEach(function (row) {
-      var columnIndex = 0;
-      Array.from(row.cells).forEach(function (cell) {
-        var span = Number(cell.colSpan || 1);
-        if (span !== 1 || cell.dataset.gridTotal === "false") {
-          columnIndex += span;
+      ensureFooterRowCells(state, row).forEach(function (cell, columnIndex) {
+        var header = state.headers[columnIndex];
+        var label = header ? normalize(header.dataset.label || header.textContent || "") : "";
+        var type = header ? inferType(header) : "text";
+        if (/^(stt|#)$/.test(label)) {
+          cell.textContent = visibleRows.length.toLocaleString("vi-VN");
+          cell.title = "Tổng: " + visibleRows.length.toLocaleString("vi-VN") + " dòng";
+          cell.classList.add("text-right");
           return;
         }
-        var header = state.headers[columnIndex];
-        var type = header ? inferType(header) : "text";
-        var currentText = cellText(cell);
-        if ((type === "number" || type === "money") && currentText !== "" && currentText !== "-") {
+        if (cell.dataset.gridTotal === "false") return;
+        if (type === "number" || type === "money") {
           var total = visibleRows.reduce(function (sum, dataRow) {
             var value = numberValue(cellText(dataRow.cells[columnIndex]));
             return sum + (value === null ? 0 : value);
           }, 0);
-          cell.textContent = total.toLocaleString("vi-VN") + (type === "money" ? " đ" : "");
+          cell.textContent = formatColumnTotal(total, type);
+          cell.classList.add("text-right");
+          cell.title = cell.textContent;
+        } else if (state.autoFooter || cell.dataset.gridGeneratedTotal === "1") {
+          cell.textContent = columnIndex === 0 ? "Tổng" : "";
         }
-        columnIndex += 1;
       });
     });
   }
@@ -502,12 +527,14 @@
 
   function ensureFooter(state) {
     if (state.table.tFoot) return;
-    var foot = state.table.createTFoot();
-    foot.className = "pos-smart-grid-auto-footer";
-    var row = foot.insertRow(0);
-    var cell = row.insertCell(0);
-    cell.colSpan = state.headers.length;
-    state.autoFooter = foot;
+    state.autoFooter = state.table.createTFoot();
+    state.autoFooter.className = "pos-smart-grid-auto-footer";
+    var row = state.autoFooter.insertRow(0);
+    state.headers.forEach(function () {
+      var cell = row.insertCell(-1);
+      cell.className = "px-2 py-1";
+      cell.dataset.gridGeneratedTotal = "1";
+    });
   }
 
   function ensureWrapper(table) {

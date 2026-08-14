@@ -97,9 +97,10 @@ tgs_pos_layout_header($config['title'], $report_type);
                 </colgroup>
                 <thead>
                     <tr>
-                        <th class="pos-bctk-stt px-2 py-1" data-bctk-key="stt">STT</th>
+                        <th class="pos-bctk-stt px-2 py-1" data-bctk-key="stt" data-type="number">STT</th>
                         <?php foreach ($config['columns'] as $column) : ?>
-                            <th class="px-2 py-1" data-bctk-key="<?php echo esc_attr($column['key']); ?>"><?php echo esc_html($column['label']); ?></th>
+                            <th class="px-2 py-1" data-bctk-key="<?php echo esc_attr($column['key']); ?>"
+                                <?php echo !empty($column['money']) ? 'data-type="money"' : (!empty($column['number']) ? 'data-type="number"' : ''); ?>><?php echo esc_html($column['label']); ?></th>
                         <?php endforeach; ?>
                     </tr>
                 </thead>

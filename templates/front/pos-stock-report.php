@@ -50,16 +50,16 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
                 </colgroup>
                 <thead class="bg-slate-100 text-left text-slate-700">
                     <tr>
-                        <th class="px-2 py-1">STT</th>
+                        <th class="px-2 py-1" data-type="number">STT</th>
                         <th class="px-2 py-1">Mã hàng</th>
                         <th class="px-2 py-1">Tên hàng</th>
                         <th class="px-2 py-1">Alias</th>
-                        <th class="px-2 py-1 text-right">Số lượng</th>
-                        <th class="px-2 py-1 text-right">Đơn giá</th>
-                        <th class="px-2 py-1 text-right">Thành tiền</th>
-                        <th class="px-2 py-1 text-right">SL đi đường</th>
-                        <th class="px-2 py-1 text-right">Tồn max</th>
-                        <th class="px-2 py-1 text-right">SL cần nhập</th>
+                        <th class="px-2 py-1 text-right" data-type="number">Số lượng</th>
+                        <th class="px-2 py-1 text-right" data-type="money">Đơn giá</th>
+                        <th class="px-2 py-1 text-right" data-type="money">Thành tiền</th>
+                        <th class="px-2 py-1 text-right" data-type="number">SL đi đường</th>
+                        <th class="px-2 py-1 text-right" data-type="number">Tồn max</th>
+                        <th class="px-2 py-1 text-right" data-type="number">SL cần nhập</th>
                         <th class="px-2 py-1">ĐVT</th>
                     </tr>
                 </thead>
