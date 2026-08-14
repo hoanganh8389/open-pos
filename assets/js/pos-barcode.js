@@ -339,12 +339,10 @@ window.posBarcodeMethods = {
       this.showCompactSearchModal = true;
       this.highlightedSearchIndex = 0;
       if (typeof this.showToast === "function") {
-        // "info" chứ không phải "warning": đây là thông tin để đối chiếu,
-        // không phải lỗi thao tác của nhân viên.
-        this.showToast(
-          "info",
-          `${product.name || product.sku || "Sản phẩm"} đang hết tồn`,
-        );
+        // DÙNG LẠI đúng thông báo vàng của selectProductFromSearch.
+        // Cùng một tình huống thì phải cùng một thông báo — đẻ thêm kiểu mới
+        // chỉ làm nhân viên phải học lại.
+        this.showToast("warning", "Sản phẩm đã hết hàng");
       }
       return false;
     }
