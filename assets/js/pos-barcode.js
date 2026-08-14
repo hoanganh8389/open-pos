@@ -324,12 +324,44 @@ window.posBarcodeMethods = {
       return false;
     }
 
+    /*
+     * HẾT TỒN → KHÔNG tự thêm, mà MỞ DANH SÁCH GỢI Ý cho nhân viên nhìn.
+     *
+     * Trước đây vẫn tự thêm rồi dội cảnh báo "Sản phẩm đã hết hàng", danh sách
+     * đóng luôn. Quét xong chỉ thấy đúng một dòng cảnh báo, không kịp đọc tên
+     * hàng để biết mình vừa quét trúng cái gì.
+     *
+     * Nay giữ danh sách mở, dòng đó nằm sẵn (cột Tồn hiện đỏ), thu ngân có
+     * khoảng lặng để đối chiếu tên hàng rồi tự quyết định.
+     */
+    const stock = Number(product?.stock_qty ?? product?.stockQty ?? 0);
+    if (!(stock > 0)) {
+      this.showCompactSearchModal = true;
+      this.highlightedSearchIndex = 0;
+      if (typeof this.showToast === "function") {
+        // "info" chứ không phải "warning": đây là thông tin để đối chiếu,
+        // không phải lỗi thao tác của nhân viên.
+        this.showToast(
+          "info",
+          `${product.name || product.sku || "Sản phẩm"} đang hết tồn`,
+        );
+      }
+      return false;
+    }
+
     this.beginInflightScan(normalizedQuery);
     this.clearPendingScan(normalizedQuery);
 
     try {
-      await this.selectProductFromSearch(product, { source: "search" });
-      return true;
+      /*
+       * Trả về ĐÚNG kết quả của selectProductFromSearch.
+       *
+       * Bản cũ luôn `return true` kể cả khi thêm thất bại (hết tồn, ĐVT không
+       * còn giá…) → chỗ gọi tưởng đã thêm xong nên dọn sạch ô tìm kiếm và đóng
+       * danh sách, nhân viên mất luôn kết quả vừa tìm.
+       */
+      const added = await this.selectProductFromSearch(product, { source: "search" });
+      return added !== false;
     } finally {
       this.clearInflightScan(normalizedQuery);
     }
