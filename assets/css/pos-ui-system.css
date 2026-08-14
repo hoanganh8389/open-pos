@@ -65,7 +65,7 @@ body.pos-ui-v2 .pos-btn {
   padding: 6px 13px;
   border: 1px solid transparent;
   border-radius: 8px;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 650;
   line-height: 1.2;
   white-space: nowrap;
@@ -120,7 +120,7 @@ body.pos-ui-v2 .pos-btn-sm {
 body.pos-ui-v2 .pos-page-topbar-actions .pos-btn {
   min-height: var(--pos-ui-control-height);
   padding: 6px 13px;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 body.pos-ui-v2 .pos-control {
