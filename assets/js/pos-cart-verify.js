@@ -325,9 +325,29 @@ window.posCartVerifyMethods = {
       const oldUnit = String(item.selectedSaleUnit || item.unit || "");
       const oldUnitPrice = this._verifyUnitPrice(item);
 
-      // ── 1. Cập nhật lại bảng ĐVT + giá theo bảng giá hiện hành ──────────
+      /* ── 1. ĐỐI CHIẾU ĐVT VỚI BẢNG GIÁ ──────────────────────────────────
+       *
+       * GIÁ ĐI THEO ĐVT, nên ĐVT sai là giá sai. Phải soi vào DANH SÁCH GỐC
+       * server trả về, KHÔNG soi vào item.saleUnitConfigs đã normalize.
+       *
+       * Vì sao: normalizeSaleUnitConfigs() tự CHÈN THÊM một đơn vị gốc ảo
+       * (tỷ lệ 1, giá null) khi bảng giá không có dòng tỷ lệ 1. Quản trị xoá
+       * ĐVT "Lon" khỏi bảng giá xong, POS vẫn thấy "Lon" trong danh sách đã
+       * normalize → tưởng còn hợp lệ → giữ nguyên giá cũ 490.000 và cho thanh
+       * toán bình thường. Đúng lỗi tester bắt được.
+       */
       const rawConfigs = Array.isArray(configMap?.[sku]) ? configMap[sku] : [];
-      if (rawConfigs.length > 0 && typeof this.normalizeSaleUnitConfigs === "function") {
+
+      // Bảng giá không còn khai ĐVT nào cho mã này ⇒ không có cơ sở tính giá
+      if (rawConfigs.length === 0) {
+        const msg = "Bảng giá không còn cấu hình ĐVT cho mã này — không xác định được giá";
+        item._syncNote = msg;
+        item._syncBlocked = true;
+        report.blockers.push({ sku, name: item.name, type: "unit_missing", message: msg });
+        return;
+      }
+
+      if (typeof this.normalizeSaleUnitConfigs === "function") {
         item.saleUnitConfigs = this.normalizeSaleUnitConfigs(
           rawConfigs,
           item.baseSaleUnit || item.unit || "đơn vị",
@@ -336,19 +356,45 @@ window.posCartVerifyMethods = {
 
       const configs = Array.isArray(item.saleUnitConfigs) ? item.saleUnitConfigs : [];
 
-      // ĐVT đang chọn còn tồn tại trong bảng giá không?
-      let cfg = typeof this.getSaleUnitConfig === "function"
-        ? this.getSaleUnitConfig(configs, oldUnit, item.selectedSaleUnitRatio || 1)
-        : null;
+      // Danh sách ĐVT THẬT trong bảng giá (không tính đơn vị gốc ảo)
+      const realUnits = new Set(
+        rawConfigs
+          .map((c) => String(c?.unit || "").trim().toLowerCase())
+          .filter(Boolean),
+      );
 
-      if (!cfg && configs.length > 0) {
-        cfg = typeof this.getPreferredSaleUnitConfig === "function"
-          ? this.getPreferredSaleUnitConfig(configs, item.unit || "đơn vị")
-          : configs[0];
+      let cfg = null;
+      if (realUnits.has(String(oldUnit).trim().toLowerCase())) {
+        cfg = typeof this.getSaleUnitConfig === "function"
+          ? this.getSaleUnitConfig(configs, oldUnit, item.selectedSaleUnitRatio || 1)
+          : null;
+      }
+
+      if (!cfg) {
+        // Ưu tiên ĐVT bán chính do quản trị đánh dấu trong bảng giá
+        const rawDefault = rawConfigs.find((c) => Number(c?.is_default_unit) === 1) || rawConfigs[0];
+        cfg = (typeof this.getSaleUnitConfig === "function"
+          ? this.getSaleUnitConfig(configs, rawDefault.unit, rawDefault.ratio)
+          : null) || {
+            unit: String(rawDefault.unit),
+            ratio: Number(rawDefault.ratio) || 1,
+            unit_price: rawDefault.unit_price,
+          };
+
         this._verifyApplyUnit(item, cfg);
         const msg = `ĐVT "${oldUnit}" không còn trong bảng giá → chuyển sang "${cfg.unit}"`;
         notes.push(msg);
         report.changes.push({ sku, name: item.name, type: "unit_gone", message: msg });
+      }
+
+      // ĐVT có tồn tại nhưng bảng giá CHƯA KHAI GIÁ ⇒ không được bán mò
+      const cfgPrice = Number(cfg?.unit_price);
+      if (!Number.isFinite(cfgPrice) || cfgPrice <= 0) {
+        const msg = `ĐVT "${cfg?.unit || oldUnit}" chưa có giá trong bảng giá`;
+        item._syncNote = msg;
+        item._syncBlocked = true;
+        report.blockers.push({ sku, name: item.name, type: "price_missing", message: msg });
+        return;
       }
 
       // ── 2. Tồn = 0 → không bán được, phải chặn ──────────────────────────

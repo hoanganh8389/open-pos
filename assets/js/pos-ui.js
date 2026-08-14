@@ -600,10 +600,21 @@ window.posUiMethods = {
     return this.getCompactCartExpiry(item) ? "text-slate-700" : "text-slate-400";
   },
 
+  /**
+   * ĐVT cho ô chọn ở dòng giỏ — CHỈ những đơn vị bảng giá thật sự khai.
+   *
+   * Đơn vị gốc ảo (`_synthetic`) do normalizeSaleUnitConfigs() chèn thêm để nội
+   * bộ có mốc tỷ lệ 1. Nếu để nó lọt ra ô chọn thì quản trị đã xoá "Lon" khỏi
+   * bảng giá mà thu ngân vẫn chọn được "Lon" — bán ra không có giá.
+   *
+   * Chỉ khi bảng giá KHÔNG khai gì cả mới hiện đơn vị gốc, để dòng còn dùng
+   * được; khâu kiểm tra trước khi chốt đơn sẽ chặn lại.
+   */
   getCompactSaleUnitOptions(item) {
     const configs = Array.isArray(item?.saleUnitConfigs) ? item.saleUnitConfigs : [];
     if (configs.length > 0) {
-      return configs;
+      const real = configs.filter((cfg) => !cfg?._synthetic);
+      return real.length > 0 ? real : configs;
     }
 
     return [

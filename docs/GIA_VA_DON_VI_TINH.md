@@ -531,3 +531,55 @@ Trả `false` nên danh sách tìm kiếm ở lại để chọn mã khác, và 
 > Phân biệt hai loại chờ: chờ **nền** (thu ngân đang làm việc khác) thì chỉ
 > chấm nhỏ, không khoá gì; chờ **có chủ đích** (đã bấm Thanh toán) thì phải
 > hiện rõ đang làm gì.
+
+### 10.11. Xoá ĐVT ở bảng giá mà POS vẫn bán giá cũ (lỗi tester bắt được)
+
+Kịch bản: quản trị xoá ĐVT `Lon` của một mã, bảng giá chỉ còn `haha` ×3 = 45.000.
+POS vẫn hiện dòng cũ `8 Lon × 490.000` và **bấm Thanh toán vẫn qua**.
+
+**Nguyên nhân:** `normalizeSaleUnitConfigs()` tự **CHÈN THÊM một đơn vị gốc ảo**
+(tỷ lệ 1, giá `null`) khi bảng giá không có dòng tỷ lệ 1:
+
+```js
+if (!normalized.some((cfg) => cfg.ratio === 1)) {
+  normalized.unshift({ unit: safeBaseUnit, ratio: 1, unit_price: null });
+}
+```
+
+`safeBaseUnit` lấy từ chính dòng giỏ = `Lon`. Nên sau khi normalize, `Lon` lại
+xuất hiện → khâu kiểm tra tưởng ĐVT còn hợp lệ → giữ nguyên giá cũ.
+
+**Sửa:** đối chiếu ĐVT với **danh sách GỐC server trả về**, không phải danh sách
+đã normalize. Ba tình huống, hai trong số đó CHẶN thanh toán:
+
+| Tình huống | Xử lý |
+|---|---|
+| ĐVT đang chọn không còn trong bảng giá | Tự chuyển sang **ĐVT bán chính**, ghi cảnh báo |
+| Bảng giá không còn ĐVT nào cho mã | **CHẶN** — `unit_missing` |
+| ĐVT còn nhưng chưa khai giá | **CHẶN** — `price_missing` |
+| ĐVT khớp và có giá | Im lặng, không làm phiền |
+
+> **Nguyên tắc: giá đi theo ĐVT.** ĐVT sai thì giá sai. Không có ĐVT hoặc ĐVT
+> chưa có giá thì KHÔNG được đoán — phải chặn và báo, vì bán sai giá là mất tiền
+> thật.
+
+### 10.12. Đơn vị gốc ẢO không được lọt ra ô chọn ĐVT
+
+Tiếp theo 10.11: sau khi chặn được ở khâu thanh toán, ô chọn ĐVT ở dòng giỏ VẪN
+hiện `Lon` — đơn vị mà quản trị đã xoá khỏi bảng giá.
+
+Vì `normalizeSaleUnitConfigs()` chèn thêm đơn vị gốc ảo (tỷ lệ 1, giá `null`) để
+nội bộ luôn có mốc quy đổi. Nó cần cho phép tính, nhưng **không được cho chọn** —
+chọn nó là bán ra không có giá.
+
+**Sửa:** đánh dấu `_synthetic: true` khi chèn, rồi:
+
+| Nơi dùng | Xử lý |
+|---|---|
+| Ô chọn ĐVT ở giỏ (`getCompactSaleUnitOptions`) | Lọc bỏ `_synthetic` khi còn ĐVT thật |
+| ĐVT chọn sẵn (`getPreferredSaleUnitConfig`) | Né `_synthetic` ở mọi nhánh fallback |
+| Kiểm tra trước chốt đơn (`_verifyLine`) | Đối chiếu danh sách GỐC, không tính đơn vị ảo |
+| Phép quy đổi nội bộ | Vẫn giữ — cần mốc tỷ lệ 1 |
+
+Mã **chưa cấu hình bảng giá** thì vẫn hiện đơn vị gốc để dòng dùng được; khâu
+kiểm tra trước khi chốt đơn sẽ chặn (`unit_missing`).

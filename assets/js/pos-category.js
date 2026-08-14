@@ -687,11 +687,10 @@ window.posCategoryMethods = {
       return;
     }
 
-    // Chỉ xóa keyword và searchResults khi KHÔNG giữ mở search
-    if (!shouldKeepProductSearchOpen) {
-      this.keyword = "";
-      this.searchResults = [];
-    }
+    // LUÔN dọn ô tìm kiếm sau khi thêm được hàng — kể cả nhánh giữ mở danh
+    // sách. Để sót mã cũ là lần quét/dán sau bị nối chuỗi, tìm không ra.
+    this.keyword = "";
+    this.searchResults = [];
   },
 
   getMaxQuantityToAdd() {

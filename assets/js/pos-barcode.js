@@ -274,10 +274,16 @@ window.posBarcodeMethods = {
     }
 
     const normalizedQuery = this.normalizeSearchCode(query);
-    if (
-      this.hasRecentHandledScan(normalizedQuery) ||
-      this.hasInflightScan(normalizedQuery)
-    ) {
+
+    /*
+     * CHỈ chặn khi ĐANG có lần thêm cùng mã chạy dở (chống máy quét bắn 2 lần
+     * trong tích tắc).
+     *
+     * BỎ chặn "vừa xử lý mã này xong" (hasRecentHandledScan): thu ngân chủ động
+     * gõ/dán lại cùng một mã là muốn thêm cái NỮA. Giữ chặn đó thì tìm ra đúng
+     * 1 kết quả mà vẫn phải mở dropdown bấm tay — chính là lỗi đang gặp.
+     */
+    if (this.hasInflightScan(normalizedQuery)) {
       return false;
     }
 
@@ -363,13 +369,26 @@ window.posBarcodeMethods = {
     }, 180);
   },
 
+  /**
+   * Sau khi thêm hàng: DỌN SẠCH ô tìm kiếm rồi đưa con trỏ về đó.
+   *
+   * Trước đây hàm này giữ nguyên từ khoá và mở lại dropdown. Hậu quả: mã cũ còn
+   * trong ô, lần quét/dán sau bị NỐI vào đuôi ("100861007100861007") → tìm
+   * không ra → "lúc được lúc không". input.select() chỉ cứu được khi con trỏ
+   * chưa rời ô.
+   *
+   * Nhịp đúng của quầy: quét → vào giỏ → ô trống → quét tiếp.
+   */
   keepCompactSearchOpenAfterAdd() {
-    const currentQuery = String(this.keyword || "").trim();
-    if (currentQuery.length < 2) {
-      return;
+    this.keyword = "";
+    this.searchResults = [];
+    this.totalSearchCount = 0;
+    this.showCompactSearchModal = false;
+    this.highlightedSearchIndex = 0;
+    if (typeof this.clearCompactSearchSelection === "function") {
+      this.clearCompactSearchSelection();
     }
 
-    this.showCompactSearchModal = true;
     clearTimeout(this._refocusProductSearchTimer);
     this._refocusProductSearchTimer = setTimeout(() => {
       if (typeof this.focusProductSearch === "function") {
@@ -933,9 +952,10 @@ window.posBarcodeMethods = {
 
       if (
         this.searchResults.length === 1 &&
-        !this.shouldSkipAutoSelectForQuery(currentQuery)
+        !this.hasInflightScan(currentQuery)
       ) {
-        await this.autoSelectSingleSearchResult(this.searchResults[0], currentQuery);
+        const added = await this.autoSelectSingleSearchResult(this.searchResults[0], currentQuery);
+        if (added) this.finishAutoAddedSearch();
       }
 
       return true;
@@ -1022,10 +1042,11 @@ window.posBarcodeMethods = {
       // Auto-add nếu chỉ có 1 kết quả
       if (
         this.searchResults.length === 1 &&
-        !this.shouldSkipAutoSelectForQuery(currentQuery)
+        !this.hasInflightScan(currentQuery)
       ) {
         const product = this.searchResults[0];
-        await this.autoSelectSingleSearchResult(product, currentQuery);
+        const added = await this.autoSelectSingleSearchResult(product, currentQuery);
+        if (added) this.finishAutoAddedSearch();
       }
 
       return;
@@ -1063,7 +1084,8 @@ window.posBarcodeMethods = {
           !this.shouldSkipAutoSelectForQuery(currentQuery)
         ) {
           const product = this.searchResults[0];
-          await this.autoSelectSingleSearchResult(product, currentQuery);
+          const autoAdded = await this.autoSelectSingleSearchResult(product, currentQuery);
+          if (autoAdded) this.finishAutoAddedSearch();
           return;
         }
         return;
@@ -1125,7 +1147,8 @@ window.posBarcodeMethods = {
           !this.shouldSkipAutoSelectForQuery(currentQuery)
         ) {
           const product = sortedProducts[0];
-          await this.autoSelectSingleSearchResult(product, currentQuery);
+          const autoAdded = await this.autoSelectSingleSearchResult(product, currentQuery);
+          if (autoAdded) this.finishAutoAddedSearch();
           return;
         }
       } else {
@@ -1156,6 +1179,31 @@ window.posBarcodeMethods = {
     );
   },
 
+  /**
+   * Dọn DỨT ĐIỂM sau khi tự thêm 1 kết quả duy nhất.
+   *
+   * Vì sao phải ghi thẳng vào DOM: trang đang có HAI thẻ input trùng
+   * id="barcode-search-input" (layout compact + layout cu). Chi gan
+   * this.keyword = "" thi co o khong duoc dong bo kip, ma cu nam lai va lan
+   * quet/dan sau bi noi chuoi.
+   */
+  finishAutoAddedSearch() {
+    this.keyword = "";
+    this.searchResults = [];
+    this.totalSearchCount = 0;
+    this.showCompactSearchModal = false;
+    this.highlightedSearchIndex = 0;
+    if (typeof this.clearCompactSearchSelection === "function") {
+      this.clearCompactSearchSelection();
+    }
+
+    try {
+      document
+        .querySelectorAll("#barcode-search-input")
+        .forEach((el) => { el.value = ""; });
+    } catch (e) {}
+  },
+
   closeCompactSearchModal() {
     this.showCompactSearchModal = false;
     this.highlightedSearchIndex = 0;
@@ -1168,6 +1216,19 @@ window.posBarcodeMethods = {
       if (e.key === "Escape") {
         e.preventDefault();
         this.closeCompactSearchModal();
+        return;
+      }
+
+      // Enter mà danh sách rỗng: TRƯỚC ĐÂY IM RE — không thêm, không báo, thu
+      // ngân tưởng máy treo. Tìm lại ngay theo mã đang gõ thay vì nuốt phím.
+      if (e.key === "Enter") {
+        e.preventDefault();
+        const pending = String(this.keyword || "").trim();
+        if (pending.length >= 2 && typeof this.searchProducts === "function") {
+          this.searchProducts();
+        } else {
+          this.closeCompactSearchModal();
+        }
       }
       return;
     }

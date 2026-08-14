@@ -440,13 +440,47 @@ if (!class_exists('Tmdpos_Init')) {
             }
         }
 
-        /*tmd pos sesssion*/
+        /**
+         * PHP session — KHÔNG được giữ khoá, nếu không mọi AJAX sẽ xếp hàng.
+         *
+         * ─── VÌ SAO SỬA ─────────────────────────────────────────────────────
+         * Hook này chạy ở `init` + `admin_init`, tức là CẢ admin-ajax.php.
+         * File session của PHP bị KHOÁ ĐỘC QUYỀN: khi request A đang giữ khoá
+         * thì request B đứng chờ ngay tại session_start() cho tới khi A xong.
+         *
+         * Hậu quả tại quầy: thu ngân thêm hàng → chạy kiểm khuyến mãi (36-48
+         * chương trình, khá lâu) → trong lúc đó gõ tìm sản phẩm khác thì
+         * request tìm kiếm PHẢI ĐỢI request khuyến mãi xong mới được chạy.
+         * Nhìn như POS treo, dù mỗi truy vấn chỉ tốn vài chục ms.
+         *
+         * Toàn plugin KHÔNG có chỗ nào đọc/ghi $_SESSION (đã rà: 0 kết quả),
+         * nên khoá này chỉ tổ làm chậm.
+         *
+         * ─── XỬ LÝ ──────────────────────────────────────────────────────────
+         * - AJAX / REST / cron: không mở session (không cần, chỉ gây kẹt).
+         * - Trang thường: vẫn mở để tương thích cũ, nhưng NHẢ KHOÁ NGAY.
+         */
         public function tmdpos_session()
         {
-            ob_start();
-            if (!session_id())
+            if (
+                (function_exists('wp_doing_ajax') && wp_doing_ajax())
+                || (defined('DOING_AJAX') && DOING_AJAX)
+                || (defined('REST_REQUEST') && REST_REQUEST)
+                || (function_exists('wp_doing_cron') && wp_doing_cron())
+                || (defined('DOING_CRON') && DOING_CRON)
+            ) {
+                return;
+            }
+
+            if (!session_id()) {
                 @session_start();
-            ob_end_flush();
+            }
+
+            // Nhả khoá ngay: dữ liệu session vẫn còn, nhưng request khác
+            // không phải đứng chờ nữa.
+            if (session_id()) {
+                @session_write_close();
+            }
         }
 
         /*destroy session*/

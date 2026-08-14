@@ -55,11 +55,21 @@ window.posCartMethods = {
       .sort((a, b) => a.ratio - b.ratio);
 
     if (!normalized.some((cfg) => cfg.ratio === 1)) {
+      /*
+       * Đơn vị gốc ẢO — KHÔNG có trong bảng giá.
+       *
+       * Chỉ để các phép tính nội bộ luôn có mốc tỷ lệ 1 mà quy đổi. Phải đánh
+       * dấu `_synthetic` để:
+       *   - Ô chọn ĐVT ở giỏ KHÔNG hiện nó ra (quản trị đã xoá "Lon" khỏi bảng
+       *     giá mà POS vẫn cho chọn "Lon" là sai — bán ra không có giá).
+       *   - Khâu kiểm tra trước khi chốt đơn không nhầm nó là ĐVT hợp lệ.
+       */
       normalized.unshift({
         unit: safeBaseUnit,
         ratio: 1,
         unit_price: null,
         is_default_unit: 0,
+        _synthetic: true,
       });
     }
 
@@ -418,10 +428,15 @@ window.posCartMethods = {
       return Number.isFinite(price) && price > 0;
     });
 
-    return firstPriced || sortedConfigs[0] || {
-      unit: String(fallbackBaseUnit || "Ä‘Æ¡n vá»‹"),
-      ratio: 1,
-    };
+    // Không có dòng nào có giá → vẫn phải né đơn vị gốc ảo, vì nó không nằm
+    // trong bảng giá (chọn nó là bán ra không có giá).
+    return firstPriced
+      || sortedConfigs.find((cfg) => !cfg?._synthetic)
+      || sortedConfigs[0]
+      || {
+        unit: String(fallbackBaseUnit || "Ä‘Æ¡n vá»‹"),
+        ratio: 1,
+      };
   },
 
   getDisplayQtyByUnit(item) {
