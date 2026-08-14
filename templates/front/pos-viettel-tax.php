@@ -20,7 +20,6 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
     x-data="initViettelTaxPage()"
     x-init="init()">
 
-    <?php tgs_pos_render_page_topbar('Danh sách gửi hóa đơn thuế'); ?>
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h1 class="text-xl font-bold text-slate-900">Danh sách gửi hóa đơn thuế</h1>
         <div class="flex items-center gap-2">

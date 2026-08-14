@@ -26,6 +26,10 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
             </label>
             <button id="pos-stock-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
+        <div class="pos-group-filter">
+            <span class="pos-filter-label-text">Nhóm hàng (chọn được nhiều)</span>
+            <div id="pos-stock-groups" class="pos-group-filter-options"></div>
+        </div>
     </section>
 
     <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">

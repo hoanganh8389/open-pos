@@ -6,6 +6,10 @@
     var foot = document.getElementById('pos-stock-foot');
     var count = document.getElementById('pos-stock-count');
     var search = document.getElementById('pos-stock-search');
+    var groupContainer = document.getElementById('pos-stock-groups');
+    var allRows = [];
+    var groupOptions = [];
+    var selectedGroups = [];
 
     function number(value) {
         return Number(value || 0).toLocaleString('vi-VN');
@@ -17,6 +21,10 @@
 
     function money(value) {
         return number(value) + ' \u0111';
+    }
+
+    function normalize(value) {
+        return String(value || '').toLocaleLowerCase('vi-VN').trim();
     }
 
     function esc(value) {
@@ -86,18 +94,69 @@
         foot.classList.remove('hidden');
     }
 
+    function buildGroupOptions(rows) {
+        var groups = {};
+        rows.forEach(function (row) {
+            (Array.isArray(row.strategic_groups) ? row.strategic_groups : []).forEach(function (name) {
+                if (!name) return;
+                if (!groups[name]) {
+                    groups[name] = { name: name, count: 0, order: Number(row.strategic_sort_order) };
+                }
+                groups[name].count += 1;
+                groups[name].order = Math.min(groups[name].order, Number(row.strategic_sort_order));
+            });
+        });
+        groupOptions = Object.keys(groups).map(function (name) { return groups[name]; }).sort(function (left, right) {
+            var leftOrder = Number.isFinite(left.order) ? left.order : Number.MAX_SAFE_INTEGER;
+            var rightOrder = Number.isFinite(right.order) ? right.order : Number.MAX_SAFE_INTEGER;
+            return leftOrder === rightOrder ? left.name.localeCompare(right.name, 'vi') : leftOrder - rightOrder;
+        });
+        selectedGroups = selectedGroups.filter(function (name) {
+            return groupOptions.some(function (option) { return option.name === name; });
+        });
+    }
+
+    function renderGroupFilters() {
+        if (!groupContainer) return;
+        if (!groupOptions.length) {
+            groupContainer.innerHTML = '<span class="text-xs text-slate-500">Chưa có dữ liệu nhóm hàng.</span>';
+            return;
+        }
+        groupContainer.innerHTML = groupOptions.map(function (option, index) {
+            var active = selectedGroups.indexOf(option.name) !== -1 ? ' active' : '';
+            return '<button type="button" class="pos-group-filter-chip' + active + '" data-group-index="' + index + '">' +
+                '<span>' + esc(option.name) + '</span>' +
+                '<span class="pos-group-filter-count">' + number(option.count) + '</span>' +
+                '</button>';
+        }).join('');
+    }
+
+    function applyFilters() {
+        var needle = normalize(search.value);
+        var rows = allRows.filter(function (row) {
+            var rowGroups = Array.isArray(row.strategic_groups) ? row.strategic_groups : [];
+            if (selectedGroups.length && !rowGroups.some(function (name) { return selectedGroups.indexOf(name) !== -1; })) {
+                return false;
+            }
+            return !needle || normalize([row.sku, row.name, row.alias].join(' ')).indexOf(needle) !== -1;
+        });
+        render(rows);
+    }
+
     function load() {
         body.innerHTML = '<tr><td colspan="11" class="px-3 py-10 text-center text-slate-500">\u0110ang t\u1ea3i d\u1eef li\u1ec7u...</td></tr>';
         var data = new FormData();
         data.append('action', 'tgs_pos_stock_report');
         data.append('nonce', config.nonce || '');
-        data.append('search', search.value || '');
 
         fetch(config.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
             .then(function (result) {
                 if (!result.success) throw new Error(result.data && result.data.message ? result.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
-                render(Array.isArray(result.data.rows) ? result.data.rows : []);
+                allRows = Array.isArray(result.data.rows) ? result.data.rows : [];
+                buildGroupOptions(allRows);
+                renderGroupFilters();
+                applyFilters();
             })
             .catch(function (error) {
                 body.innerHTML = '<tr><td colspan="11" class="px-3 py-10 text-center text-rose-600">' + esc(error.message) + '</td></tr>';
@@ -107,7 +166,18 @@
     }
 
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
-    document.getElementById('pos-stock-search-btn').addEventListener('click', load);
-    search.addEventListener('keydown', function (event) { if (event.key === 'Enter') load(); });
+    document.getElementById('pos-stock-search-btn').addEventListener('click', applyFilters);
+    search.addEventListener('keydown', function (event) { if (event.key === 'Enter') applyFilters(); });
+    groupContainer.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-group-index]');
+        if (!button || !groupContainer.contains(button)) return;
+        var option = groupOptions[Number(button.dataset.groupIndex)];
+        if (!option) return;
+        var selectedIndex = selectedGroups.indexOf(option.name);
+        if (selectedIndex === -1) selectedGroups.push(option.name);
+        else selectedGroups.splice(selectedIndex, 1);
+        renderGroupFilters();
+        applyFilters();
+    });
     load();
 }());

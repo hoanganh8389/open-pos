@@ -1081,8 +1081,8 @@ if (
     }
 
     /* ── Chế độ toàn cảnh ──
-       Chỉ chừa ô tìm hàng + giỏ hàng. Thẻ thanh toán là position:fixed nên
-       vẫn nổi, không cần thoát ra mới thanh toán được. */
+       Thu gọn phần đầu, chỉ chừa ô tìm hàng + giỏ hàng; luôn giữ nguyên
+       footer để vẫn thao tác khách hàng, ghi chú và thanh toán được. */
     .pos-compact-focus-btn {
         position: relative;
         display: inline-flex;
@@ -1180,8 +1180,7 @@ if (
 
     .pos-compact-shell.is-focus-mode .pos-compact-brand,
     .pos-compact-shell.is-focus-mode .pos-compact-menu,
-    .pos-compact-shell.is-focus-mode .pos-compact-meta-grid,
-    .pos-compact-shell.is-focus-mode .pos-compact-panel--footer {
+    .pos-compact-shell.is-focus-mode .pos-compact-meta-grid {
         display: none;
     }
 
@@ -1193,11 +1192,6 @@ if (
 
     .pos-compact-shell.is-focus-mode .pos-compact-toolbar {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    /* Bỏ chỗ trống của dải footer đã ẩn */
-    .pos-compact-shell.is-focus-mode .pos-compact-shell__grid {
-        grid-template-rows: auto minmax(320px, 1fr);
     }
 
     .pos-compact-tabs {
@@ -3413,7 +3407,7 @@ if (
                         <div class="pos-compact-tabs__actions">
                             <button type="button" class="pos-compact-focus-btn" :class="isCartFocusMode ? 'is-on' : ''"
                                 x-on:click="toggleCartFocusMode()"
-                                :title="isCartFocusMode ? 'Thoát toàn cảnh' : 'Toàn cảnh: chỉ hiện ô tìm hàng và giỏ hàng'">
+                                :title="isCartFocusMode ? 'Thoát toàn cảnh' : 'Toàn cảnh: thu gọn phần đầu và giữ khu vực thanh toán'">
                                 <template x-if="!isCartFocusMode">
                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                                         stroke="currentColor" stroke-width="2" stroke-linecap="round"

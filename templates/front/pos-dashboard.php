@@ -49,9 +49,9 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <span class="dashboard-card__hint">Tổng phiếu thu tiền mặt</span>
         </div>
         <div class="dashboard-card">
-            <span class="dashboard-card__label">Chuyển khoản</span>
+            <span class="dashboard-card__label">Chuyển khoản/Thẻ</span>
             <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản</span>
+            <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản và thẻ</span>
         </div>
         <div class="dashboard-card dashboard-card--refund">
             <span class="dashboard-card__label">Tổng phiếu chi</span>
@@ -61,7 +61,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="dashboard-card dashboard-card--net">
             <span class="dashboard-card__label">Doanh thu cuối cùng</span>
             <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản - Tiền hoàn</span>
+            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản/Thẻ - Tiền hoàn</span>
         </div>
     </div>
 
