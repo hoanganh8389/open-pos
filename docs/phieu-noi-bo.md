@@ -30,19 +30,36 @@ Vai trò lấy từ cấu hình phân cấp của plugin `tgs-multisite-hierarch
 4). Không có cấu hình thì rơi về câu chung chung "Hàng gửi về shop" / "Xuất hàng
 đi", màn hình vẫn chạy.
 
+Mỗi đơn vị còn có **mã riêng** (`2001`, `2002`…) lấy từ `wp_blogs.tgs_site_code`,
+hiện ngay cạnh tên ở cả danh sách lẫn chi tiết. Đơn vị chưa đặt mã thì chỉ hiện
+tên, không hiện ô trống.
+
 ### Bộ lọc
 
 - **Hướng phiếu** có cả ở ô chọn lẫn ba ô tổng hợp phía trên. Bấm ô tổng hợp
   đang sáng lần nữa là bỏ lọc, quay về xem tất cả — không phải xóa cả bộ lọc.
-- **Ngày** là ô chữ, gõ tay được: `14/08/2026`, `14-8-2026`, `14082026`, hoặc
-  `14/08` (hiểu là năm nay). Cố ý không dùng `<input type="date">` vì khung POS
-  tự bind flatpickr với `allowInput:false`, gõ không được. Gõ sai thì ô đỏ lên
-  và không lọc, chứ không tự xóa chữ vừa gõ.
-- **Ô tìm kiếm** khớp mã phiếu, mã chứng từ, tiêu đề, ghi chú, **và tên kho /
-  shop đối ứng** — không dấu cũng ra ("vinh tuong" → "Vĩnh Tường"). Tên đơn vị
-  nằm ở database của blog khác nên không LIKE thẳng trong SQL được; cách làm là
-  đối chiếu từ khóa với tên các đơn vị đã từng luân chuyển với shop này (chỉ vài
-  đơn vị) rồi lọc theo blog id.
+- **Ngày**: bấm lịch chọn được, mà gõ tay cũng được. Cố ý không dùng
+  `<input type="date">` vì khung POS tự bind flatpickr cho thẻ đó với
+  `allowInput:false` — gõ không được. Ở đây tự bind flatpickr với
+  `allowInput:true`. Định dạng hiển thị lấy từ **Cài đặt → Chung** của
+  WordPress (`get_option('date_format')`), không tự chế trong JavaScript.
+  Nếu flatpickr không tải được (CDN bị chặn) thì ô vẫn là ô chữ gõ tay bình
+  thường, JS tự đọc `14/08/2026`, `14-8-2026`, `14082026`, `14/08`.
+- **Ô tìm kiếm** khớp mã phiếu, mã chứng từ, tiêu đề, ghi chú, **và tên + mã kho
+  / shop đối ứng** — không dấu cũng ra ("vinh tuong" → "Vĩnh Tường", "2001" →
+  Vĩnh Tường). Tên đơn vị nằm ở database của blog khác nên không LIKE thẳng
+  trong SQL được; cách làm là đối chiếu từ khóa với tên/mã các đơn vị đã từng
+  luân chuyển với shop này (chỉ vài đơn vị) rồi lọc theo blog id.
+
+### Không có "trạng thái hàng"
+
+Màn hình **không đọc cột nào của `transfer_ledger`** để hiển thị. Mọi trạng thái
+đều tính từ `local_ledger_approver_status`. Lý do: dữ liệu ở `transfer_ledger`
+đã đi qua quá nhiều nhánh code qua nhiều đợt nên không đáng tin, mà nhìn phiếu
+đã duyệt hay chưa là đủ biết hàng đã vào/ra kho hay chưa.
+
+`transfer_ledger` vẫn **được ghi** khi duyệt/hủy (xem mục 3) để wp-admin và các
+plugin cũ đọc ra đúng — chỉ là POS không đọc lại.
 
 ---
 
@@ -77,9 +94,10 @@ Mỗi lần chuyển hàng giữa hai đơn vị sinh ra **hai cặp phiếu**, 
 |---|---|
 | `wp_{N}_local_ledger` | Phiếu. `local_ledger_type` 12 = xuất nội bộ, 13 = nhận nội bộ, 2 = xuất kho, 1 = nhập kho |
 | `wp_{N}_local_ledger_item` | Dòng hàng. `local_ledger_id` trỏ tới **phiếu CON**, không phải phiếu cha |
-| `wp_{N}_transfer_ledger` | Nối hai blog với nhau, giữ trạng thái nhận hàng |
+| `wp_{N}_transfer_ledger` | Nối hai blog với nhau. POS chỉ dùng để biết phiếu thuộc shop nào và nơi đối ứng là ai |
 | `wp_global_product_lots` | Lô hàng, dùng chung toàn hệ thống (không có prefix site) |
 | `wp_global_product_name` | Danh mục sản phẩm, dùng chung toàn hệ thống |
+| `wp_blogs.tgs_site_code` | Mã shop/kho (2001, 2002…) hiện cạnh tên đơn vị |
 
 Cột `local_ledger.local_ledger_item_id` là **mảng JSON id dòng hàng**, ví dụ
 `[1239,1240,1241]`. Phiếu cha và phiếu con tự động cùng trỏ tới một danh sách.
@@ -98,7 +116,7 @@ từ chối/hủy.
 khỏi bộ lọc "Chờ duyệt" và nhân viên không bao giờ thấy để duyệt.
 
 `transfer_ledger.transfer_status`: `0` chờ nhận · `1` đã nhận đủ · `2` từ chối
-nhận · `3` nhận một phần.
+nhận. POS chỉ GHI cột này cho plugin khác đọc, bản thân nó không đọc — xem mục 1.
 
 `wp_global_product_lots.local_product_lot_is_active`: `1` trong kho · `2` đang
 trên đường · `3` hỏng/hủy · `5` chờ trả về nơi xuất.
@@ -120,7 +138,7 @@ Nút "Duyệt nhận hàng" / "Duyệt xuất hàng" làm đúng những việc 
    - Nhận về → `is_active = 1` (hoặc `3` nếu `global_product_lot_condition = 3`), ghi `local_imported_date`
 2. Phiếu cha → `approver_status = 1`, `local_ledger_status = 4`
 3. Phiếu con → `approver_status = 1`, `local_ledger_status = 2`
-4. `transfer_ledger` của mình → nhận về: `1` (hoặc `3` nếu nhận thiếu) + `accepted_at`; xuất đi: giữ `0` chờ nơi nhận xác nhận
+4. `transfer_ledger` của mình → nhận về: `1` (đã nhận đủ) + `accepted_at`; xuất đi: giữ `0` chờ nơi nhận xác nhận. Ghi cho các plugin cũ đọc, POS không đọc lại
 5. Ngoài transaction (vì phải `switch_to_blog`):
    - Nhận về → cập nhật `transfer_status` sang blog của nơi xuất
    - Xuất đi → sinh phiếu `MNB` + `AMN` bên nơi nhận nếu chưa có
@@ -296,9 +314,12 @@ Ghi ra đây để lần sau không ai tưởng là quên làm.
    plugin `tgs_shop_management` — nên POS không đụng vào. Nếu sau này bắt buộc
    phải có, gắn vào cuối `approve()` và bọc `class_exists('TGS_Batch_Distribution')`.
 
-2. **Phiếu nhận sinh tự động luôn nhận đủ số lượng đã xuất.** wp-admin cho nơi
-   nhận chọn nhận thiếu / chọn từng lô. Shop không có nghiệp vụ đó. Nơi nhận vẫn
-   có thể sửa bằng wp-admin trước khi duyệt.
+2. **Luôn coi là nhận đủ.** Phiếu nhận sinh tự động lấy nguyên số lượng đã
+   xuất, và khi duyệt nhận thì ghi `transfer_status = 1` chứ không đi dò xem có
+   nhận thiếu không. wp-admin cho nơi nhận chọn nhận lẻ từng lô; shop không có
+   nghiệp vụ đó, mà việc dò phải `switch_to_blog` sang nơi xuất thêm 2 truy vấn
+   cho một con số POS không hiển thị. Nơi nhận vẫn sửa được bằng wp-admin trước
+   khi duyệt.
 
 3. **Không xử lý phiếu trả nội bộ (type 14/15).** Màn hình này chỉ nhận
    `transfer_type = 1` (luân chuyển nội bộ). Phiếu trả nội bộ có luồng riêng.
