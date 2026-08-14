@@ -7,7 +7,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 tgs_pos_layout_header('POS Dashboard', 'dashboard');
@@ -149,7 +148,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     </div>
 </div>
 
-<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <style>
 .dashboard-products-tab {
@@ -442,27 +440,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
 
 <script>
-function toggleMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (!sidebar || !overlay) {
-        return;
-    }
-
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('active');
-}
-
-function closeMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (!sidebar || !overlay) {
-        return;
-    }
-
-    sidebar.classList.remove('open');
-    overlay.classList.remove('active');
-}
 </script>
 
 <?php tgs_pos_layout_footer(); ?>

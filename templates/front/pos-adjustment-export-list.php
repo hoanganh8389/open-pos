@@ -8,7 +8,6 @@ if (!defined('ABSPATH')) {
 
 $nonce = wp_create_nonce('tmd_pos_nonce');
 $auto_open_create = !empty($tgs_pos_adjustment_export_auto_open);
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
@@ -17,17 +16,9 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
 <div class="flex-1 overflow-y-auto p-4">
     <div class="mb-3 flex items-center justify-between">
         <div class="flex items-center gap-3">
-            <button id="mobile-menu-toggle"
-                class="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-600 text-white lg:hidden"
-                onclick="toggleMobileMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
             <h1 class="mb-0 text-xl font-bold pos-accent">Danh sách Xuất điều chỉnh</h1>
         </div>
-        <button id="adj-open-create" type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-white">+ Tạo
+        <button id="adj-open-create" type="button" class="pos-btn pos-btn-primary">+ Tạo
             phiếu mới</button>
     </div>
 
@@ -151,7 +142,7 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
                 <div
                     class="pos-form-actions mt-2 flex flex-col gap-1 border-t border-slate-200 pt-2 sm:flex-row sm:items-center sm:justify-between">
                     <div class="text-sm text-gray-600">Tổng số dòng SKU: <strong id="adj-total-lines">0</strong></div>
-                    <button id="adj-submit" type="button" class="rounded px-4 py-1.5 text-sm font-medium text-white">Tạo
+                    <button id="adj-submit" type="button" class="pos-btn pos-btn-primary">Tạo
                         phiếu xuất điều chỉnh</button>
                 </div>
             </div>
@@ -305,46 +296,8 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
     line-height: 1.1;
 }
 
-.mobile-menu-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 40;
-}
-
-.mobile-menu-overlay.active {
-    display: block;
-}
-
-@media (max-width: 1024px) {
-    .sidebar-panel {
-        position: fixed !important;
-        left: 0;
-        top: 0;
-        height: 100vh;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
-        z-index: 50;
-    }
-
-    .sidebar-panel.open {
-        transform: translateX(0);
-    }
-
-    #mobile-menu-toggle {
-        display: flex !important;
-    }
-}
-
-@media (min-width: 1025px) {
-    #mobile-menu-toggle {
-        display: none !important;
-    }
-}
 </style>
 
-<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <script>
 const adjNonce = '<?php echo esc_js($nonce); ?>';
@@ -710,22 +663,6 @@ async function adjSubmit() {
         btn.disabled = false;
         btn.style.opacity = '1';
     }
-}
-
-function toggleMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (!sidebar || !overlay) return;
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('active');
-}
-
-function closeMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (!sidebar || !overlay) return;
-    sidebar.classList.remove('open');
-    overlay.classList.remove('active');
 }
 
 document.addEventListener('click', function(e) {

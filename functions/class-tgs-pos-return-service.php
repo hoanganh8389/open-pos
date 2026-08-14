@@ -144,22 +144,44 @@ class TGS_POS_Return_Service
         return is_array($decoded) ? $decoded : [];
     }
 
-    private static function resolve_source_sale_item_unit_return_price($row, array $item_meta = [])
+    /**
+     * Bảo đảm mọi phép tính hoàn dùng cùng mô hình tiền với bán hàng/báo cáo.
+     */
+    private static function ensure_money_model()
     {
-        $qty = max(1.0, floatval($row->quantity ?? 0));
-        $unit_tax = max(0.0, floatval($row->local_ledger_item_tax_amount ?? 0)) / $qty;
-        $price_after_discount = floatval($row->local_ledger_item_price_after_discount ?? 0);
-
-        if ($price_after_discount > 0) {
-            return $price_after_discount + $unit_tax;
+        if (!class_exists('TGS_POS_Money')) {
+            $money_file = __DIR__ . '/class-tgs-pos-money.php';
+            if (is_readable($money_file)) {
+                require_once $money_file;
+            }
         }
 
+        return class_exists('TGS_POS_Money');
+    }
+
+    private static function resolve_source_sale_item_unit_return_price($row, array $item_meta = [])
+    {
+        $qty = floatval($row->quantity ?? 0);
+        if ($qty <= 0) {
+            return 0.0;
+        }
+
+        if (self::ensure_money_model()) {
+            $line = TGS_POS_Money::from_item($row);
+            return max(0.0, floatval($line['thanh_tien'] ?? 0) / $qty);
+        }
+
+        // Chỉ dùng khi file mô hình tiền bị thiếu: ưu tiên snapshot giá hiển thị cũ.
         $unit_price_after_tax = floatval($item_meta['unit_price_after_tax'] ?? $item_meta['price_after_tax'] ?? 0);
         if ($unit_price_after_tax > 0) {
             return $unit_price_after_tax;
         }
 
-        return floatval($row->price ?? 0) + $unit_tax;
+        $discount = max(0.0, floatval($row->local_ledger_item_discount_amount ?? 0));
+        $tax_pct = max(0.0, floatval($row->local_ledger_item_tax_percent ?? 0));
+        $after_discount = max(0.0, ($qty * floatval($row->price ?? 0)) - $discount);
+
+        return ($after_discount * (1 + $tax_pct / 100)) / $qty;
     }
 
     // =========================================================================
@@ -262,7 +284,9 @@ class TGS_POS_Return_Service
                 li.local_product_name_id,
                 li.quantity,
                 li.price,
+                li.local_ledger_item_discount_amount,
                 li.local_ledger_item_price_after_discount,
+                li.local_ledger_item_tax_percent,
                 li.local_ledger_item_tax_amount,
                 {$unit_quantity_select} AS local_ledger_item_unit_quantity,
                 {$unit_ratio_select} AS local_ledger_item_unit_ratio,
@@ -459,7 +483,7 @@ class TGS_POS_Return_Service
      *       'source_item_id'        => int,    // local_ledger_item_id gốc
      *       'local_product_name_id' => int,
      *       'return_qty'            => float,  // Số lượng hoàn (> 0)
-     *       'price'                 => float,  // Đơn giá gốc
+     *       'price'                 => float,  // Chỉ để tương thích client cũ; server không tin giá này
      *       'is_tracking'           => int,    // 1 = tracking, 0 = non-tracking
      *       'lot_ids_to_return'     => array,  // global_product_lot_id[] (tracking only)
      *       'exp_date'              => string|null,
@@ -572,7 +596,8 @@ class TGS_POS_Return_Service
 
         $id_placeholders = implode(',', array_fill(0, count($source_item_ids), '%d'));
         $original_items_rows = $wpdb->get_results($wpdb->prepare(
-            "SELECT local_ledger_item_id, local_product_name_id, local_product_sku, global_product_name_id, quantity, is_tracking, list_product_lots,
+            "SELECT local_ledger_item_id, local_product_name_id, local_product_sku, global_product_name_id, quantity, price, is_tracking, list_product_lots,
+               local_ledger_item_discount_amount,
                local_ledger_item_price_after_discount,
                local_ledger_item_tax_percent,
                local_ledger_item_tax_amount,
@@ -592,6 +617,7 @@ class TGS_POS_Return_Service
         }
 
         // ── Validate từng dòng hoàn ──
+        $seen_source_ids = [];
         foreach ($return_items as $ri) {
             $src_id     = intval($ri['source_item_id'] ?? 0);
             $return_qty = floatval($ri['return_qty'] ?? 0);
@@ -600,6 +626,12 @@ class TGS_POS_Return_Service
                 $result = new WP_Error('invalid_qty', "Số lượng hoàn phải > 0 (item #{$src_id}).");
                 return;
             }
+
+            if (isset($seen_source_ids[$src_id])) {
+                $result = new WP_Error('duplicate_source_item', "Dòng hàng #{$src_id} bị gửi trùng trong yêu cầu hoàn.");
+                return;
+            }
+            $seen_source_ids[$src_id] = true;
 
             $orig = $original_map[$src_id] ?? null;
             if (!$orig) {
@@ -618,6 +650,48 @@ class TGS_POS_Return_Service
                 );
                 return;
             }
+        }
+
+        if (!self::ensure_money_model()) {
+            $result = new WP_Error('money_model_missing', 'Không tải được mô hình tính tiền chuẩn TGS_POS_Money.');
+            return;
+        }
+
+        /*
+         * Chốt toàn bộ tiền từ dòng bán gốc TRƯỚC transaction. Không dùng price
+         * do trình duyệt gửi lên: request có thể cũ hoặc bị sửa thủ công.
+         *
+         * Dòng hoàn vẫn tuân thủ đúng 5 cột gốc:
+         * quantity · price trước CK/trước thuế · CK cả dòng · thuế suất · tiền thuế.
+         */
+        $return_money_map = [];
+        $total_return_amount = 0.0;
+        foreach ($return_items as $ri) {
+            $src_id = intval($ri['source_item_id'] ?? 0);
+            $return_qty = floatval($ri['return_qty'] ?? 0);
+            $orig = $original_map[$src_id];
+            $source_qty = floatval($orig->quantity ?? 0);
+            $ratio = $source_qty > 0 ? min(1.0, $return_qty / $source_qty) : 0.0;
+            $return_discount = max(0.0, floatval($orig->local_ledger_item_discount_amount ?? 0) * $ratio);
+            $line = TGS_POS_Money::line(
+                $return_qty,
+                floatval($orig->price ?? 0),
+                $return_discount,
+                floatval($orig->local_ledger_item_tax_percent ?? 0)
+            );
+
+            $return_money_map[$src_id] = [
+                'price' => floatval($orig->price ?? 0),
+                'discount_amount' => $return_discount,
+                'tax_percent' => floatval($orig->local_ledger_item_tax_percent ?? 0),
+                'tax_amount' => max(0.0, floatval($line['thue'] ?? 0)),
+                'price_after_discount' => max(0.0, floatval($line['don_gia_gui_thue'] ?? 0)),
+                'unit_price_after_tax' => $return_qty > 0
+                    ? max(0.0, floatval($line['thanh_tien'] ?? 0) / $return_qty)
+                    : 0.0,
+                'total' => max(0.0, floatval($line['thanh_tien'] ?? 0)),
+            ];
+            $total_return_amount += TGS_POS_Money::refund($orig, $return_qty);
         }
 
         // ═════════════════════════════════════════════════════════════════════
@@ -652,13 +726,7 @@ class TGS_POS_Return_Service
             }
             $meta_id = $wpdb->insert_id;
 
-            // ── Tạo phiếu hoàn (header) ──
-            $total_return_amount = array_reduce(
-                $return_items,
-                fn($carry, $ri) => $carry + floatval($ri['price'] ?? 0) * floatval($ri['return_qty'] ?? 0),
-                0.0
-            );
-
+            // ── Tạo phiếu hoàn (header) — tổng đã được tính từ dòng bán gốc ──
             $return_ledger_data = [
                 'local_ledger_code'         => $return_code,
                 'local_ledger_title'        => 'Phiếu hoàn hàng ' . $return_code . ' (từ đơn bán ' . $sale_code . ')',
@@ -695,21 +763,18 @@ class TGS_POS_Return_Service
                 $src_id      = intval($ri['source_item_id']        ?? 0);
                 $product_id  = intval($ri['local_product_name_id'] ?? $original_map[$src_id]->local_product_name_id ?? 0);
                 $return_qty  = floatval($ri['return_qty']          ?? 0);
-                $price       = floatval($ri['price']               ?? 0);
                 $is_tracking = intval($ri['is_tracking']           ?? $original_map[$src_id]->is_tracking ?? 1);
                 $lot_ids     = is_array($ri['lot_ids_to_return']   ?? null) ? array_map('intval', $ri['lot_ids_to_return']) : [];
                 $exp_date    = !empty($ri['exp_date'])             ? sanitize_text_field($ri['exp_date']) : null;
                 $orig_sku   = $original_map[$src_id]->local_product_sku ?? '';
                 $orig_global_pid = intval($original_map[$src_id]->global_product_name_id ?? 0);
                 $source_item_meta = self::resolve_source_sale_item_meta($original_map[$src_id] ?? null);
-                $source_qty = max(1.0, floatval($original_map[$src_id]->quantity ?? 0));
-                $source_line_tax = max(0.0, floatval($original_map[$src_id]->local_ledger_item_tax_amount ?? 0));
-                $source_unit_tax = $source_line_tax / $source_qty;
-                $source_unit_price_after_discount = floatval($original_map[$src_id]->local_ledger_item_price_after_discount ?? 0);
-                if ($source_unit_price_after_discount <= 0) {
-                    $source_unit_price_after_discount = max(0.0, $price - $source_unit_tax);
-                }
-                $return_line_tax = $source_unit_tax * $return_qty;
+                $money = $return_money_map[$src_id];
+                $source_price = $money['price'];
+                $return_discount = $money['discount_amount'];
+                $return_line_tax = $money['tax_amount'];
+                $source_unit_price_after_discount = $money['price_after_discount'];
+                $unit_price_after_tax = $money['unit_price_after_tax'];
 
                 /*
                  * Chép ĐƠN VỊ BÁN từ dòng gốc sang dòng hoàn.
@@ -733,10 +798,10 @@ class TGS_POS_Return_Service
                     'return_reason'           => $reason,
                     'return_type'             => 'pos_return',
                     'operator_id'             => $operator_id,
-                    'unit_price_after_tax'    => $price,
-                    'price_after_tax'         => $price,
+                    'unit_price_after_tax'    => $unit_price_after_tax,
+                    'price_after_tax'         => $unit_price_after_tax,
                     'source_unit_price_after_discount' => $source_unit_price_after_discount,
-                    'source_unit_tax'         => $source_unit_tax,
+                    'source_unit_tax'         => $return_qty > 0 ? $return_line_tax / $return_qty : 0,
                     'source_discount_type'    => $source_item_meta['discount_type'] ?? '',
                     'source_discount_value'   => floatval($source_item_meta['discount_value'] ?? 0),
                     'source_discount_amount'  => floatval($source_item_meta['discount_amount'] ?? 0),
@@ -748,20 +813,11 @@ class TGS_POS_Return_Service
                     'global_product_name_id'  => $orig_global_pid,
                     'local_product_sku'       => $orig_sku,
                     'quantity'                => $return_qty,
-                    /*
-                     * price PHẢI là đơn giá TRƯỚC thuế, giống mọi loại phiếu khác.
-                     * Trước đây chỗ này ghi giá SAU thuế ($price từ client) nên phiếu
-                     * hoàn bị thổi lên đúng bằng phần thuế ở mọi truy vấn tính
-                     * quantity * price (ví dụ giá trị tồn ở realtime-inventory).
-                     * Giá sau thuế vẫn còn nguyên trong meta để màn hình hiển thị dùng.
-                     */
-                    'price'                   => $source_unit_price_after_discount,
-                    /*
-                     * Chiết khấu của dòng gốc đã nằm sẵn trong đơn giá trên, nên dòng
-                     * hoàn không mang chiết khấu riêng — tiền hàng trước CK = sau CK.
-                     */
-                    'local_ledger_item_discount_amount' => 0,
-                    'local_ledger_item_tax_percent'     => floatval($original_map[$src_id]->local_ledger_item_tax_percent ?? 0),
+                    // Giá gốc trước CK, trước thuế của 1 ĐVCB — giống dòng bán.
+                    'price'                   => $source_price,
+                    // Chiết khấu trước thuế của phần số lượng được hoàn (cả dòng).
+                    'local_ledger_item_discount_amount' => $return_discount,
+                    'local_ledger_item_tax_percent'     => $money['tax_percent'],
                     'local_ledger_item_tax_amount'      => $return_line_tax,
                     'local_ledger_item_unit_name'       => $source_unit_name,
                     'local_ledger_item_unit_ratio'      => $source_unit_ratio,

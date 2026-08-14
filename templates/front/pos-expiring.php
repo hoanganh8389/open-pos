@@ -14,7 +14,6 @@ if (!is_user_logged_in()) {
     exit;
 }
 
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 ?>
 
@@ -535,7 +534,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 }
 </style>
 
-<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <div class="tgs-date-monitor pos-page-shell p-3 sm:p-4 md:p-5 lg:p-6">
     <?php tgs_pos_render_page_topbar('Theo dõi sản phẩm'); ?>
@@ -1408,19 +1406,6 @@ jQuery(document).ready(function($) {
     });
 });
 
-function toggleMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    sidebar.classList.toggle('open');
-    overlay.classList.toggle('active');
-}
-
-function closeMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    sidebar.classList.remove('open');
-    overlay.classList.remove('active');
-}
 </script>
 
 <?php tgs_pos_layout_footer(); ?>

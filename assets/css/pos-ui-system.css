@@ -117,6 +117,12 @@ body.pos-ui-v2 .pos-btn-sm {
   font-size: 13px;
 }
 
+body.pos-ui-v2 .pos-page-topbar-actions .pos-btn {
+  min-height: var(--pos-ui-control-height);
+  padding: 6px 13px;
+  font-size: 14px;
+}
+
 body.pos-ui-v2 .pos-control {
   width: 100%;
   min-height: var(--pos-ui-control-height);

@@ -57,21 +57,6 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
     margin: 0;
 }
 
-.pos-back-link {
-    font-size: 0.875rem;
-    color: #6b7280;
-    text-decoration: none;
-}
-
-.pos-back-link--hidden {
-    display: none !important;
-}
-
-.pos-back-link:hover {
-    color: #374151;
-    text-decoration: none;
-}
-
 .pos-filter-grid {
     display: grid;
     grid-template-columns: repeat(1, minmax(0, 1fr));
@@ -312,49 +297,12 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
     }
 }
 
-.mobile-menu-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 40;
-}
-
-.mobile-menu-overlay.active {
-    display: block;
-}
-
 @media (min-width: 768px) {
     .pos-filter-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
     }
 }
 
-@media (max-width: 1024px) {
-    .sidebar-panel {
-        position: fixed !important;
-        left: 0;
-        top: 0;
-        height: 100vh;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
-        z-index: 50;
-    }
-
-    .sidebar-panel.open {
-        transform: translateX(0);
-    }
-
-    #mobile-menu-toggle {
-        display: flex !important;
-    }
-}
-
-@media (min-width: 1025px) {
-    #mobile-menu-toggle {
-        display: none !important;
-    }
-}
 </style>
 <?php
     }
@@ -363,26 +311,15 @@ if (!function_exists('tgs_pos_render_shared_ui_styles')) {
 if (!function_exists('tgs_pos_render_page_topbar')) {
     function tgs_pos_render_page_topbar($title, $actions_html = '')
     {
-        $is_compact_embed = isset($_GET['compact_embed']) && (string) $_GET['compact_embed'] === '1';
 ?>
 <div class="pos-page-topbar">
     <div class="pos-page-title-wrap">
-        <button id="mobile-menu-toggle"
-            class="w-10 h-10 text-white rounded-lg flex items-center justify-center lg:hidden"
-            style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                stroke="currentColor">
-                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
-        </button>
         <h1 class="pos-page-title"><?php echo esc_html($title); ?></h1>
     </div>
     <div class="pos-page-topbar-actions flex items-center gap-2">
         <?php if ($actions_html !== ''): ?>
         <?php echo $actions_html; ?>
         <?php endif; ?>
-        <a href="<?php echo esc_url(home_url('pos')); ?>"
-            class="pos-back-link<?php echo $is_compact_embed ? ' pos-back-link--hidden' : ''; ?>">← Quay về POS</a>
     </div>
 </div>
 <?php

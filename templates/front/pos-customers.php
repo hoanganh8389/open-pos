@@ -7,7 +7,6 @@ if (!defined('ABSPATH')) {
 }
 
 $nonce = wp_create_nonce('tmd_pos_nonce');
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 tgs_pos_layout_header('POS Customers', 'customers');
@@ -107,7 +106,6 @@ tgs_pos_layout_header('POS Customers', 'customers');
     </div>
 </div>
 
-<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
 
 <script>
     const nonce = '<?php echo esc_js($nonce); ?>';
@@ -372,20 +370,5 @@ tgs_pos_layout_header('POS Customers', 'customers');
 
     document.addEventListener('DOMContentLoaded', () => loadAllCustomers(1));
 
-    function toggleMobileMenu() {
-        const sidebar = document.querySelector('.sidebar-panel');
-        const overlay = document.getElementById('mobile-menu-overlay');
-        if (!sidebar || !overlay) return;
-        sidebar.classList.toggle('open');
-        overlay.classList.toggle('active');
-    }
-
-    function closeMobileMenu() {
-        const sidebar = document.querySelector('.sidebar-panel');
-        const overlay = document.getElementById('mobile-menu-overlay');
-        if (!sidebar || !overlay) return;
-        sidebar.classList.remove('open');
-        overlay.classList.remove('active');
-    }
 </script>
 <?php tgs_pos_layout_footer(); ?>

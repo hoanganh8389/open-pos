@@ -4,7 +4,6 @@ if (!defined('ABSPATH')) {
 }
 
 $nonce = wp_create_nonce('tmd_pos_nonce');
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 tgs_pos_layout_header('POS Internal Transfers', 'internal_transfers');
@@ -13,14 +12,6 @@ tgs_pos_layout_header('POS Internal Transfers', 'internal_transfers');
 <div class="flex-1 overflow-y-auto p-6">
     <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-3">
-            <button id="mobile-menu-toggle"
-                class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                onclick="toggleMobileMenu()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                    stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                </svg>
-            </button>
             <div>
                 <h1 class="text-xl font-bold pos-accent mb-0">Phiếu luân chuyển nội bộ</h1>
                 <div class="text-xs text-gray-500">Chỉ hiển thị phiếu chuyển nội bộ liên quan trực tiếp đến shop hiện
@@ -154,37 +145,6 @@ tgs_pos_layout_header('POS Internal Transfers', 'internal_transfers');
     </div>
 </div>
 
-<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
-
-<style>
-.mobile-menu-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 40;
-}
-
-.mobile-menu-overlay.active {
-    display: block;
-}
-
-@media (max-width: 1024px) {
-    .sidebar-panel {
-        position: fixed !important;
-        left: 0;
-        top: 0;
-        height: 100vh;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
-        z-index: 50;
-    }
-
-    .sidebar-panel.open {
-        transform: translateX(0);
-    }
-}
-</style>
 
 <script>
 const posInternalTransferConfig = {
@@ -417,20 +377,6 @@ async function posApproveOrReject(action) {
     alert(json?.data?.message || (action === 'approve' ? 'Đã duyệt phiếu.' : 'Đã từ chối phiếu.'));
     posCloseModal();
     await posLoadInternalTransfers();
-}
-
-function toggleMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (sidebar) sidebar.classList.add('open');
-    if (overlay) overlay.classList.add('active');
-}
-
-function closeMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (sidebar) sidebar.classList.remove('open');
-    if (overlay) overlay.classList.remove('active');
 }
 
 document.addEventListener('DOMContentLoaded', function() {

@@ -6,7 +6,6 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 tgs_pos_layout_header('Đào tạo nhân viên', 'training');
