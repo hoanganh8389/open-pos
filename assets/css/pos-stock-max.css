@@ -554,7 +554,10 @@ body.pos-ui-v2 .pos-stock-max-matrix td {
     vertical-align: middle;
 }
 
-.smre-vrow .pos-control {
+/* Thêm body.pos-ui-v2 để chắc chắn thắng .pos-control của pos-ui-system.css
+   (min-height 36px) dù thứ tự nạp file có đổi — ô nhập cao quá là dòng vượt
+   41px và phép tính vị trí cuộn sai theo. */
+body.pos-ui-v2 .smre-vrow .pos-control {
     height: 30px;
     min-height: 30px;
     padding: 3px 7px;
