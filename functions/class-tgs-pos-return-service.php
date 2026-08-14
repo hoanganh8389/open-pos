@@ -508,6 +508,14 @@ class TGS_POS_Return_Service
                     'idempotent_replay'  => true,
                     'message'            => 'Phiếu hoàn đã được tạo trước đó (idempotent replay).',
                 ];
+                try {
+                    do_action_ref_array('tgs_pos_return_committed', [&$result, $args]);
+                } catch (Throwable $tax_error) {
+                    $result['tax_adjustment'] = [
+                        'status' => 'error',
+                        'message' => 'Phiếu hoàn đã tồn tại nhưng chưa đồng bộ được trạng thái điều chỉnh thuế.',
+                    ];
+                }
                 return;
             }
         }
@@ -861,6 +869,23 @@ class TGS_POS_Return_Service
         } catch (Exception $e) {
             $wpdb->query('ROLLBACK');
             $result = new WP_Error('commit_failed', $e->getMessage());
+        }
+
+        /*
+         * Chỉ phát sự kiện sau khi transaction kho/tiền đã COMMIT. Plugin hóa
+         * đơn có thể tạo outbox và gọi API, nhưng lỗi thuế không được rollback
+         * một nghiệp vụ hoàn đã ghi sổ thành công.
+         */
+        if (is_array($result)) {
+            try {
+                do_action_ref_array('tgs_pos_return_committed', [&$result, $args]);
+            } catch (Throwable $tax_error) {
+                $result['tax_adjustment'] = [
+                    'status' => 'error',
+                    'message' => 'Hoàn kho/tiền đã xong nhưng chưa tạo được yêu cầu điều chỉnh thuế.',
+                ];
+                $result['message'] .= ' Hoàn kho/tiền đã xong nhưng chưa tạo được yêu cầu điều chỉnh thuế.';
+            }
         }
     }
 

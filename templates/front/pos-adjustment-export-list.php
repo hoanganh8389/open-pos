@@ -19,7 +19,7 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
         <div class="flex items-center gap-3">
             <button id="mobile-menu-toggle"
                 class="flex h-10 w-10 items-center justify-center rounded-lg bg-cyan-600 text-white lg:hidden"
-                style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
+                onclick="toggleMobileMenu()">
                 <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
                     stroke="currentColor">
                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
@@ -27,8 +27,8 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
             </button>
             <h1 class="mb-0 text-xl font-bold pos-accent">Danh sách Xuất điều chỉnh</h1>
         </div>
-        <button id="adj-open-create" type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-white"
-            style="background-color: var(--pos-accent);">+ Tạo phiếu mới</button>
+        <button id="adj-open-create" type="button" class="rounded-lg px-4 py-2 text-sm font-medium text-white">+ Tạo
+            phiếu mới</button>
     </div>
 
     <div class="rounded-2xl border border-slate-300 bg-white p-3 shadow-sm shadow-slate-200/70">
@@ -117,7 +117,8 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
 
             <div class="relative z-10 rounded-lg border border-slate-300 bg-white p-2 shadow-sm shadow-slate-200/60">
                 <div class="overflow-x-auto adj-table-scroll-frame">
-                    <table class="adj-table-bordered adj-table-sticky-head min-w-full text-sm" data-smart-grid-filters="false" data-smart-grid-sort="false">
+                    <table class="adj-table-bordered adj-table-sticky-head min-w-full text-sm"
+                        data-smart-grid-filters="false" data-smart-grid-sort="false">
                         <thead>
                             <tr class="text-left text-gray-700">
                                 <th class="w-20">STT</th>
@@ -150,8 +151,8 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
                 <div
                     class="pos-form-actions mt-2 flex flex-col gap-1 border-t border-slate-200 pt-2 sm:flex-row sm:items-center sm:justify-between">
                     <div class="text-sm text-gray-600">Tổng số dòng SKU: <strong id="adj-total-lines">0</strong></div>
-                    <button id="adj-submit" type="button" class="rounded px-4 py-1.5 text-sm font-medium text-white"
-                        style="background-color: var(--pos-accent);">Tạo phiếu xuất điều chỉnh</button>
+                    <button id="adj-submit" type="button" class="rounded px-4 py-1.5 text-sm font-medium text-white">Tạo
+                        phiếu xuất điều chỉnh</button>
                 </div>
             </div>
         </div>

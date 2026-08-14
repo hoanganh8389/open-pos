@@ -96,6 +96,234 @@ body.pos-ui-v2 .pos-btn-outline:hover {
     background: #eff6ff;
 }
 
+body.pos-ui-v2 .pos-btn-danger {
+    border-color: #e11d48;
+    color: #fff;
+    background: #e11d48;
+}
+
+body.pos-ui-v2 .pos-btn-danger:hover {
+    border-color: #be123c;
+    background: #be123c;
+}
+
+body.pos-ui-v2 .pos-btn-sm {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 13px;
+}
+
+body.pos-ui-v2 .pos-control {
+    width: 100%;
+    min-height: var(--pos-ui-control-height);
+    padding: 6px 10px;
+    border: 1px solid var(--pos-ui-border);
+    border-radius: 8px;
+    color: var(--pos-ui-text);
+    background: #fff;
+    font-size: 14px;
+}
+
+body.pos-ui-v2 textarea.pos-control {
+    min-height: 72px;
+}
+
+body.pos-ui-v2 .pos-text-muted { color: var(--pos-ui-muted); }
+body.pos-ui-v2 .pos-text-danger { color: var(--pos-ui-danger); }
+body.pos-ui-v2 .pos-text-success { color: var(--pos-ui-success); }
+
+body.pos-ui-v2 .pos-module-app {
+    width: 100%;
+}
+
+body.pos-ui-v2 .pos-module-app > .pos-page-topbar {
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--pos-ui-border);
+    border-radius: var(--pos-ui-radius);
+}
+
+body.pos-ui-v2 .pos-tabs {
+    display: flex;
+    width: 100%;
+    gap: 4px;
+    margin-bottom: 8px;
+    padding: 4px;
+    overflow-x: auto;
+    border: 1px solid var(--pos-ui-border);
+    border-radius: var(--pos-ui-radius);
+    background: var(--pos-ui-surface);
+}
+
+body.pos-ui-v2 .pos-tab {
+    display: inline-flex;
+    min-height: var(--pos-ui-control-height);
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--pos-ui-muted);
+    background: transparent;
+    font-size: 14px;
+    font-weight: 650;
+    white-space: nowrap;
+}
+
+body.pos-ui-v2 .pos-tab:hover {
+    color: var(--pos-ui-primary);
+    background: #eff6ff;
+}
+
+body.pos-ui-v2 .pos-tab.active {
+    border-color: var(--pos-ui-primary);
+    color: #fff;
+    background: var(--pos-ui-primary);
+}
+
+body.pos-ui-v2 .pos-panel { display: none; width: 100%; }
+body.pos-ui-v2 .pos-panel.active { display: block; }
+body.pos-ui-v2 .pos-panel.hidden:not(.active) { display: none; }
+
+body.pos-ui-v2 .pos-section-head {
+    display: flex;
+    align-items: end;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--pos-ui-border);
+}
+
+body.pos-ui-v2 .pos-section-head h5,
+body.pos-ui-v2 .pos-section-head p { margin: 0; }
+
+body.pos-ui-v2 .pos-section-head p {
+    margin-top: 3px;
+    color: var(--pos-ui-muted);
+    font-size: 13px;
+}
+
+body.pos-ui-v2 .pos-filter-row {
+    display: grid;
+    grid-template-columns: minmax(260px, 2fr) minmax(170px, 1fr);
+    gap: 8px;
+    width: min(100%, 680px);
+}
+
+body.pos-ui-v2 .pos-record-list {
+    display: grid;
+    gap: 8px;
+    min-height: 90px;
+}
+
+body.pos-ui-v2 .pos-record-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--pos-ui-border);
+    border-radius: 8px;
+    background: var(--pos-ui-surface);
+    cursor: pointer;
+}
+
+body.pos-ui-v2 .pos-record-card:hover {
+    border-color: var(--pos-ui-border-strong);
+    box-shadow: 0 2px 5px rgba(15, 23, 42, .1);
+}
+
+body.pos-ui-v2 .pos-record-card-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    color: var(--pos-ui-text);
+    font-weight: 700;
+}
+
+body.pos-ui-v2 .pos-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+body.pos-ui-v2 .pos-actions,
+body.pos-ui-v2 .pos-form-actions,
+body.pos-ui-v2 .pos-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+body.pos-ui-v2 .pos-checkline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+}
+
+body.pos-ui-v2 .pos-toast.show {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 9999;
+    display: block !important;
+    max-width: 420px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    color: #fff;
+    background: var(--pos-ui-success);
+    box-shadow: 0 8px 24px rgba(15, 23, 42, .18);
+    font-size: 14px;
+}
+
+body.pos-ui-v2 .pos-toast:not(.show) { display: none; }
+
+body.pos-ui-v2 .pos-modal {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+}
+
+body.pos-ui-v2 .pos-modal.hidden { display: none; }
+
+body.pos-ui-v2 .pos-modal-backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgba(15, 23, 42, .5);
+}
+
+body.pos-ui-v2 .pos-modal-dialog {
+    position: relative;
+    z-index: 1;
+    width: min(900px, 100%);
+    max-height: 90vh;
+    padding: 14px;
+    overflow: auto;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 20px 50px rgba(15, 23, 42, .25);
+}
+
+body.pos-ui-v2 .pos-modal-head {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--pos-ui-border);
+}
+
 body.pos-ui-v2 input:not([type="checkbox"]):not([type="radio"]),
 body.pos-ui-v2 select,
 body.pos-ui-v2 textarea,
@@ -137,8 +365,7 @@ body.pos-ui-v2 .pos-filter-panel label {
     font-weight: 600;
 }
 
-body.pos-ui-v2 .pos-ui-normalized > .pos-standard-topbar,
-body.pos-ui-v2 .pos-ui-normalized > div:first-child:has(h1) {
+body.pos-ui-v2 .pos-ui-normalized > .pos-standard-topbar {
     display: flex;
     min-height: 52px;
     align-items: center;
@@ -489,5 +716,28 @@ body.pos-ui-v2 [role="dialog"] {
     .pos-report-filter-grid.is-search-only .pos-report-filter-search,
     .pos-report-filter-grid > .pos-btn {
         grid-column: 1 / -1;
+    }
+}
+
+@media (max-width: 900px) {
+    body.pos-ui-v2 .pos-section-head {
+        display: grid;
+        align-items: stretch;
+    }
+
+    body.pos-ui-v2 .pos-filter-row {
+        width: 100%;
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    body.pos-ui-v2 .pos-form-grid {
+        grid-template-columns: 1fr;
+    }
+
+    body.pos-ui-v2 .pos-module-app > .pos-page-topbar {
+        align-items: stretch;
+        flex-direction: column;
     }
 }

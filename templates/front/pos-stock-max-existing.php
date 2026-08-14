@@ -8,96 +8,86 @@ $current_blog_id = get_current_blog_id();
 $is_warehouse = TGS_POS_Stock_Max_Helper::is_warehouse_blog($current_blog_id);
 $current_name = TGS_POS_Stock_Max_Helper::current_blog_name();
 
-include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-sidebar.php';
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
 tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
-    <div class="tgs-smr-app tgs-smr-existing-app" id="tgs-smr-existing-app" data-is-warehouse="<?php echo esc_attr($is_warehouse ? '1' : '0'); ?>">
+<main class="pos-stock-max-page flex-1 overflow-y-auto p-2 md:p-3">
+    <div class="pos-module-app pos-stock-max-existing-app" id="pos-stock-max-existing-app" data-is-warehouse="<?php echo esc_attr($is_warehouse ? '1' : '0'); ?>">
 
         <!-- Header -->
-        <div class="flex items-center justify-between mb-4">
+        <div class="pos-page-topbar flex items-center justify-between gap-3">
             <div class="flex items-center gap-3">
-                <button id="mobile-menu-toggle"
-                    class="w-10 h-10 bg-cyan-600 text-white rounded-lg flex items-center justify-center lg:hidden"
-                    style="background-color: var(--pos-accent);" onclick="toggleMobileMenu()">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-                    </svg>
-                </button>
                 <div>
-                    <h1 class="text-xl font-bold pos-accent mb-0">Đăng ký Max cho sản phẩm đã có mã hàng</h1>
+                    <h1 class="pos-page-title mb-0">Đăng ký Max cho sản phẩm đã có mã hàng</h1>
                     <div class="text-xs text-gray-500"><?php echo esc_html($current_name); ?> · Blog ID <?php echo esc_html((string) $current_blog_id); ?></div>
                 </div>
             </div>
-            <div class="flex gap-2">
+            <div class="pos-page-topbar-actions flex gap-2">
                 <?php if (!$is_warehouse): ?>
                     <button type="button" class="pos-btn pos-btn-primary" id="smreOpenCreateBtn">
                         <i class="bx bx-plus-circle"></i> Tạo phiếu đăng ký
                     </button>
                 <?php endif; ?>
-                <button type="button" class="px-3 py-2 rounded-lg text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50" id="smreReloadBtn">
+                <button type="button" class="pos-btn pos-btn-secondary" id="smreReloadBtn">
                     <i class="bx bx-refresh"></i> Tải lại
                 </button>
             </div>
         </div>
 
         <!-- Tabs -->
-        <div class="flex gap-2 mb-4 border-b border-gray-200">
-            <button type="button" class="tgs-smr-tab active px-4 py-2 text-sm font-medium border-b-2 border-transparent hover:border-gray-300" data-smre-tab="requests">
+        <div class="pos-tabs">
+            <button type="button" class="pos-tab active" data-stock-max-tab="requests">
                 <i class="bx bx-list-ul"></i> Danh sách phiếu
             </button>
             <?php if (!$is_warehouse): ?>
-                <button type="button" class="tgs-smr-tab px-4 py-2 text-sm font-medium border-b-2 border-transparent hover:border-gray-300" data-smre-tab="create">
+                <button type="button" class="pos-tab" data-stock-max-tab="create">
                     <i class="bx bx-edit"></i> Tạo phiếu
                 </button>
             <?php endif; ?>
-            <button type="button" class="tgs-smr-tab px-4 py-2 text-sm font-medium border-b-2 border-transparent hover:border-gray-300 hidden" data-smre-tab="detail" id="smreDetailTab">
+            <button type="button" class="pos-tab hidden" data-stock-max-tab="detail" id="smreDetailTab">
                 <i class="bx bx-check-square"></i> Rà soát phiếu
             </button>
         </div>
 
         <!-- Panel: Danh sách phiếu -->
-        <section class="tgs-smr-panel active" data-smre-panel="requests">
-            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
-                    <div>
-                        <h5 class="text-base font-semibold text-gray-900">Phiếu cập nhật Max</h5>
-                        <p class="text-sm text-gray-600 mt-1">
-                            <?php echo $is_warehouse ? 'Kho xem phiếu shop con gửi lên, ưu tiên phiếu chờ duyệt ở đầu danh sách.' : 'Shop tạo và theo dõi trạng thái cập nhật Max của chính shop hiện tại.'; ?>
-                        </p>
-                    </div>
-                    <div class="flex gap-2">
-                        <input type="search" class="px-3 py-2 border border-gray-300 rounded-lg text-sm w-full md:w-64" id="smreRequestSearch" placeholder="Tìm mã phiếu, SKU, tên hàng, ghi chú...">
-                        <select class="px-3 py-2 border border-gray-300 rounded-lg text-sm" id="smreRequestStatus">
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="submitted">Chờ kho duyệt</option>
-                            <option value="approved">Đã duyệt</option>
-                            <option value="applied">Đã cập nhật max</option>
-                            <option value="cancelled">Đã hủy</option>
-                        </select>
-                    </div>
+        <section class="pos-panel pos-page-card active" data-stock-max-panel="requests" data-pos-filter-panel="off">
+            <div class="pos-section-head">
+                <div>
+                    <h5 class="text-base font-semibold text-gray-900">Phiếu cập nhật Max</h5>
+                    <p class="text-sm text-gray-600 mt-1">
+                        <?php echo $is_warehouse ? 'Kho xem phiếu shop con gửi lên, ưu tiên phiếu chờ duyệt ở đầu danh sách.' : 'Shop tạo và theo dõi trạng thái cập nhật Max của chính shop hiện tại.'; ?>
+                    </p>
                 </div>
-                <div class="tgs-smr-list" id="smreRequestList"></div>
+                <div class="pos-filter-row">
+                    <input type="search" class="pos-filter-input" id="smreRequestSearch" placeholder="Tìm mã phiếu, SKU, tên hàng, ghi chú...">
+                    <select class="pos-filter-input" id="smreRequestStatus">
+                        <option value="">Tất cả trạng thái</option>
+                        <option value="submitted">Chờ kho duyệt</option>
+                        <option value="approved">Đã duyệt</option>
+                        <option value="applied">Đã cập nhật max</option>
+                        <option value="cancelled">Đã hủy</option>
+                    </select>
+                </div>
             </div>
+            <div class="pos-record-list" id="smreRequestList"></div>
         </section>
 
         <!-- Panel: Tạo phiếu -->
         <?php if (!$is_warehouse): ?>
-            <section class="tgs-smr-panel hidden" data-smre-panel="create">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
-                    <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 mb-4">
+            <section class="pos-panel hidden" data-stock-max-panel="create">
+                <div class="pos-page-card">
+                    <div class="pos-section-head">
                         <div>
                             <h5 class="text-base font-semibold text-gray-900">Tạo phiếu đăng ký Max</h5>
                             <p class="text-sm text-gray-600 mt-1">Fill toàn bộ sản phẩm hoặc tìm nhanh theo SKU/tên hàng. Dòng trống hoặc Max mới không đổi sẽ tự bỏ qua khi tạo phiếu.</p>
                         </div>
                         <div class="flex gap-2">
-                            <button type="button" class="px-3 py-2 rounded-lg text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50" id="smreFillAllBtn">
+                            <button type="button" class="pos-btn pos-btn-secondary" id="smreFillAllBtn">
                                 <i class="bx bx-grid-alt"></i> Fill toàn bộ sản phẩm
                             </button>
-                            <button type="button" class="px-3 py-2 rounded-lg text-sm text-white" style="background-color: var(--pos-accent);" id="smreCreateSubmitBtn">
+                            <button type="button" class="pos-btn pos-btn-primary" id="smreCreateSubmitBtn">
                                 <i class="bx bx-send"></i> Tạo phiếu
                             </button>
                         </div>
@@ -119,14 +109,14 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                             <i class="bx bx-search absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400"></i>
                             <input type="search" class="w-full pl-10 pr-3 py-2 border border-gray-300 rounded-lg text-sm" id="smreProductSearch" placeholder="Tìm SKU, tên hàng, barcode...">
                         </div>
-                        <button type="button" class="px-3 py-2 rounded-lg text-sm border border-gray-300 bg-white text-gray-700 hover:bg-gray-50" id="smreSearchProductsBtn">
+                        <button type="button" class="pos-btn pos-btn-secondary" id="smreSearchProductsBtn">
                             <i class="bx bx-search-alt"></i> Tìm
                         </button>
                         <span class="text-sm text-gray-500 py-2" id="smreProductCount">Chưa tải sản phẩm</span>
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="min-w-full text-sm" id="smreProductTable" data-smart-grid-filters="false" data-smart-grid-sort="false">
+                        <table class="min-w-full text-sm" id="smreProductTable" data-smart-grid-filters="false" data-smart-grid-sort="false" data-pos-excel-tools="off">
                             <thead class="bg-gray-50 border-b">
                                 <tr>
                                     <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Mã hàng</th>
@@ -149,8 +139,8 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
         <?php endif; ?>
 
         <!-- Panel: Rà soát phiếu -->
-        <section class="tgs-smr-panel hidden" data-smre-panel="detail">
-            <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <section class="pos-panel hidden" data-stock-max-panel="detail">
+            <div class="pos-page-card">
                 <!-- Header với actions -->
                 <div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4 mb-6 pb-4 border-b border-gray-200">
                     <div class="flex-1">
@@ -177,7 +167,7 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
                 <div class="mb-6">
                     <h6 class="text-sm font-semibold text-gray-700 mb-3">📦 Chi tiết sản phẩm</h6>
                     <div class="overflow-x-auto border border-gray-200 rounded-lg">
-                        <table class="min-w-full text-sm" id="smreDetailTable">
+                        <table class="min-w-full text-sm" id="smreDetailTable" data-pos-excel-tools="off">
                             <thead class="bg-gray-50 border-b border-gray-200">
                                 <tr>
                                     <th class="px-4 py-3 text-left text-xs font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">Mã hàng</th>
@@ -206,7 +196,7 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
 
         <div id="smreToast" class="hidden fixed bottom-4 right-4 px-4 py-3 rounded-lg text-sm text-white shadow-lg z-50"></div>
     </div>
-</div>
+</main>
 
 <!-- Modal Chi tiết tốc độ bán -->
 <div id="smreSellSpeedModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
@@ -236,7 +226,7 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
             </div>
             <h4 class="text-sm font-semibold text-gray-700 mb-3">📊 Bán theo ngày</h4>
             <div class="overflow-x-auto">
-                <table class="min-w-full text-sm">
+                <table class="min-w-full text-sm" data-pos-excel-tools="off">
                     <thead class="bg-gray-50 border-b">
                         <tr>
                             <th class="px-3 py-2 text-left text-xs font-medium text-gray-500 uppercase">Ngày</th>
@@ -250,71 +240,9 @@ tgs_pos_layout_header('POS Stock Max Existing', 'stock_max_existing');
     </div>
 </div>
 
-<div class="mobile-menu-overlay" id="mobile-menu-overlay" onclick="closeMobileMenu()"></div>
-
-<style>
-/* Override font size for this page only */
-html {
-    font-size: 14px !important;
-}
-
-.tgs-smr-tab.active {
-    color: var(--pos-accent);
-    border-bottom-color: var(--pos-accent);
-}
-.tgs-smr-panel {
-    display: none;
-}
-.tgs-smr-panel.active {
-    display: block;
-}
-#smreToast.show {
-    display: block !important;
-    background-color: #059669;
-}
-.mobile-menu-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    z-index: 40;
-}
-.mobile-menu-overlay.active {
-    display: block;
-}
-@media (max-width: 1024px) {
-    .sidebar-panel {
-        position: fixed !important;
-        left: 0;
-        top: 0;
-        height: 100vh;
-        transform: translateX(-100%);
-        transition: transform 0.3s ease;
-        z-index: 50;
-    }
-    .sidebar-panel.open {
-        transform: translateX(0);
-    }
-}
-</style>
-
 <script>
 const smrNonce = '<?php echo esc_js($nonce); ?>';
 const smrAjaxUrl = '<?php echo esc_js(admin_url('admin-ajax.php')); ?>';
-
-function toggleMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (sidebar) sidebar.classList.add('open');
-    if (overlay) overlay.classList.add('active');
-}
-
-function closeMobileMenu() {
-    const sidebar = document.querySelector('.sidebar-panel');
-    const overlay = document.getElementById('mobile-menu-overlay');
-    if (sidebar) sidebar.classList.remove('open');
-    if (overlay) overlay.classList.remove('active');
-}
 </script>
 
 <?php tgs_pos_layout_footer(); ?>

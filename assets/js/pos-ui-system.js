@@ -81,6 +81,7 @@
 
     root.querySelectorAll("section, .pos-page-card, .pos-standard-card").forEach(function (panel) {
       if (panel.closest("[id*='modal'], [class*='modal']")) return;
+      if (panel.dataset.posFilterPanel === "off") return;
       if (panel.querySelector("input, select") && !panel.querySelector("tbody input, tbody select")) {
         panel.classList.add("pos-filter-panel");
       }
@@ -95,7 +96,7 @@
       normalizeButton(button, false);
     });
     root.querySelectorAll("button, a").forEach(function (button) {
-      if (button.closest("thead, tbody, [id*='modal'], [class*='modal']") || button.classList.contains("tgs-smr-tab")) return;
+      if (button.closest("thead, tbody, [id*='modal'], [class*='modal']") || button.classList.contains("pos-tab")) return;
       var label = String(button.textContent || "").replace(/\s+/g, " ").trim().toLowerCase();
       if (/^(tạo|lưu|gửi|xác nhận|xuất excel|áp dụng)/.test(label) || /submit|save|create/i.test(button.id || "")) {
         normalizeButton(button, true);

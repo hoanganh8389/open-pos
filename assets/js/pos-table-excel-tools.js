@@ -242,6 +242,7 @@
 
   function shouldSkipAutoAttach(table) {
     if (!table) return true;
+    if (table.dataset.posExcelTools === "off" || table.querySelector("tbody input, tbody select, tbody textarea")) return true;
     if (table.closest("[data-pos-excel-tools='1']")) return true;
     if (table.closest(".fixed, [id*='modal'], [class*='modal']")) return true;
     if (table.id && document.querySelector("[data-pos-excel-tools='1'][data-table-id='" + table.id + "']")) return true;

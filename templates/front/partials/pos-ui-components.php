@@ -400,9 +400,8 @@ if (!function_exists('tgs_pos_render_date_filter_card')) {
         $reset_text = isset($config['reset_text']) ? $config['reset_text'] : 'Hôm nay';
         $extra_html = isset($config['extra_html']) ? $config['extra_html'] : '';
 ?>
-<div class="pos-page-card mb-4" data-pos-date-filter-card="1"
-    data-start-id="<?php echo esc_attr($start_id); ?>" data-end-id="<?php echo esc_attr($end_id); ?>"
-    data-reset-id="<?php echo esc_attr($reset_id); ?>">
+<div class="pos-page-card mb-4" data-pos-date-filter-card="1" data-start-id="<?php echo esc_attr($start_id); ?>"
+    data-end-id="<?php echo esc_attr($end_id); ?>" data-reset-id="<?php echo esc_attr($reset_id); ?>">
     <div class="pos-filter-grid">
         <label class="pos-filter-label">
             <span class="pos-filter-label-text">Từ ngày</span>
@@ -556,11 +555,13 @@ if (!function_exists('tgs_pos_render_form_section_start')) {
 <section class="pos-form-section <?php echo esc_attr($class); ?>">
     <?php if ($title !== '' || $description !== ''): ?>
     <header class="mb-3 border-b border-slate-300 pb-2">
-        <?php if ($title !== ''): ?><h2 class="text-lg font-bold text-slate-900"><?php echo esc_html($title); ?></h2><?php endif; ?>
-        <?php if ($description !== ''): ?><p class="mt-1 text-sm text-slate-600"><?php echo esc_html($description); ?></p><?php endif; ?>
+        <?php if ($title !== ''): ?><h2 class="text-lg font-bold text-slate-900"><?php echo esc_html($title); ?></h2>
+        <?php endif; ?>
+        <?php if ($description !== ''): ?><p class="mt-1 text-sm text-slate-600"><?php echo esc_html($description); ?>
+        </p><?php endif; ?>
     </header>
     <?php endif; ?>
-<?php
+    <?php
     }
 }
 
@@ -578,7 +579,8 @@ if (!function_exists('tgs_pos_render_form_actions')) {
     {
 ?>
 <div class="pos-form-actions">
-    <?php if ($feedback_id !== ''): ?><div id="<?php echo esc_attr($feedback_id); ?>" class="mr-auto hidden" role="alert" aria-live="polite"></div><?php endif; ?>
+    <?php if ($feedback_id !== ''): ?><div id="<?php echo esc_attr($feedback_id); ?>" class="mr-auto hidden"
+        role="alert" aria-live="polite"></div><?php endif; ?>
     <?php echo $actions_html; ?>
 </div>
 <?php
