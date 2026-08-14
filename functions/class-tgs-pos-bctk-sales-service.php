@@ -10,6 +10,119 @@ final class TGS_POS_BCTK_Sales_Service
 {
     private const APPROVED = 1;
 
+    /**
+     * Stock ledger for the current POS shop only.
+     * The classification mirrors bctk-ledger but does not load tgs-bc-tk.
+     */
+    public static function ledger($from, $to, $search = '')
+    {
+        global $wpdb;
+
+        $tables = self::tables();
+        if (!$tables) return [];
+
+        [$from, $to] = self::dates($from, $to);
+        $date_from = $from . ' 00:00:00';
+        $date_to = $to . ' 23:59:59';
+        $item_import = 1;
+        $item_export = 2;
+        $item_return = 3;
+        $item_purchase_order = 9;
+        $item_adjustment = 21;
+        $delta = "CASE
+                    WHEN li.local_ledger_item_type = {$item_import} THEN ABS(li.quantity)
+                    WHEN li.local_ledger_item_type = {$item_export} THEN -ABS(li.quantity)
+                    ELSE COALESCE(li.quantity, 0)
+                  END";
+        $in_range = 'li.created_at BETWEEN %s AND %s';
+
+        $sql = "SELECT li.local_product_sku AS sku,
+                       COALESCE(SUM(CASE WHEN {$in_range} THEN {$delta} ELSE 0 END), 0) AS net_period,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_import}
+                           AND l.local_ledger_parent_id IS NULL
+                           THEN ABS(li.quantity) ELSE 0 END), 0) AS nhap,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_return}
+                           THEN ABS(li.quantity) ELSE 0 END), 0) AS nhap_lai,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_import}
+                           AND p.local_ledger_type = 13
+                           THEN ABS(li.quantity) ELSE 0 END), 0) AS nhap_nb,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_export}
+                           AND p.local_ledger_type = 10
+                           THEN ABS(li.quantity) ELSE 0 END), 0) AS xuat_ban,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_export}
+                           AND p.local_ledger_type = 12
+                           THEN ABS(li.quantity) ELSE 0 END), 0) AS xuat_nb,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_export}
+                           AND p.local_ledger_type = 16
+                           THEN ABS(li.quantity) ELSE 0 END), 0) AS xuat_tra,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_export}
+                           AND l.local_ledger_parent_id IS NULL
+                           THEN ABS(li.quantity) ELSE 0 END), 0) AS xuat_dc,
+                       COALESCE(SUM(CASE WHEN {$in_range}
+                           AND li.local_ledger_item_type = {$item_adjustment}
+                           THEN COALESCE(li.quantity, 0) ELSE 0 END), 0) AS dc_signed,
+                       COALESCE(SUM(CASE WHEN li.created_at <= %s THEN {$delta} ELSE 0 END), 0) AS ton_cuoi
+                  FROM {$tables['item']} li
+                  LEFT JOIN {$tables['ledger']} l ON l.local_ledger_id = li.local_ledger_id
+                  LEFT JOIN {$tables['ledger']} p ON p.local_ledger_id = l.local_ledger_parent_id
+                 WHERE li.local_product_sku IS NOT NULL
+                   AND li.local_product_sku <> ''
+                   AND (li.is_deleted = 0 OR li.is_deleted IS NULL)
+                   AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+                   AND (li.local_ledger_item_type IS NULL OR li.local_ledger_item_type <> {$item_purchase_order})
+                   AND l.local_ledger_approver_status = %d
+                 GROUP BY li.local_product_sku";
+
+        $params = [];
+        for ($index = 0; $index < 9; $index++) {
+            $params[] = $date_from;
+            $params[] = $date_to;
+        }
+        $params[] = $date_to;
+        $params[] = self::APPROVED;
+        $rows = $wpdb->get_results($wpdb->prepare($sql, ...$params), ARRAY_A) ?: [];
+        $products = self::product_info(array_column($rows, 'sku'));
+        $out = [];
+
+        foreach ($rows as $row) {
+            $sku = (string) $row['sku'];
+            $ton_cuoi = (float) $row['ton_cuoi'];
+            $net = (float) $row['net_period'];
+            $classified = (float) $row['nhap'] + (float) $row['nhap_lai'] + (float) $row['nhap_nb']
+                - (float) $row['xuat_nb'] - (float) $row['xuat_ban'] - (float) $row['xuat_tra']
+                - (float) $row['xuat_dc'] + (float) $row['dc_signed'];
+            $product = $products[$sku] ?? [];
+            $out[] = [
+                'sku' => $sku,
+                'ten' => (string) ($product['name'] ?? ''),
+                'ton_dau' => $ton_cuoi - $net,
+                'nhap' => (float) $row['nhap'],
+                'nhap_lai' => (float) $row['nhap_lai'],
+                'nhap_nb' => (float) $row['nhap_nb'],
+                'xuat_nb' => (float) $row['xuat_nb'],
+                'xuat_ban' => (float) $row['xuat_ban'],
+                'xuat_tra' => (float) $row['xuat_tra'],
+                'xuat_dc' => (float) $row['xuat_dc'],
+                'dc_signed' => (float) $row['dc_signed'],
+                'khac' => $net - $classified,
+                'ton_cuoi' => $ton_cuoi,
+                'dvt' => (string) ($product['unit'] ?? ''),
+            ];
+        }
+
+        usort($out, static function ($left, $right) {
+            return $right['ton_cuoi'] <=> $left['ton_cuoi'];
+        });
+        return self::filter($out, $search, ['sku', 'ten', 'dvt']);
+    }
+
     public static function cskh($from, $to, $search = '')
     {
         global $wpdb;

@@ -3,6 +3,25 @@ defined('ABSPATH') || exit;
 
 $report_type = $report_type ?? 'cskh';
 $report_config = [
+    'ledger' => [
+        'title' => 'Sổ kho theo mặt hàng', 'action' => 'tgs_pos_stock_ledger_report', 'count' => 'mặt hàng',
+        'columns' => [
+            ['key' => 'sku', 'label' => 'Mã hàng'], ['key' => 'ten', 'label' => 'Tên hàng'],
+            ['key' => 'ton_dau', 'label' => 'Tồn đầu', 'number' => true],
+            ['key' => 'nhap', 'label' => 'Nhập', 'number' => true],
+            ['key' => 'nhap_lai', 'label' => 'Nhập lại', 'number' => true],
+            ['key' => 'nhap_nb', 'label' => 'Nhập nội bộ', 'number' => true],
+            ['key' => 'xuat_nb', 'label' => 'Xuất nội bộ', 'number' => true],
+            ['key' => 'xuat_ban', 'label' => 'Xuất bán', 'number' => true],
+            ['key' => 'xuat_tra', 'label' => 'Xuất trả', 'number' => true],
+            ['key' => 'xuat_dc', 'label' => 'Xuất điều chỉnh', 'number' => true],
+            ['key' => 'dc_signed', 'label' => 'SL điều chỉnh (±)', 'number' => true],
+            ['key' => 'khac', 'label' => 'Khác', 'number' => true],
+            ['key' => 'ton_cuoi', 'label' => 'Tồn cuối', 'number' => true],
+            ['key' => 'dvt', 'label' => 'ĐVT'],
+        ],
+        'totals' => ['ton_dau', 'nhap', 'nhap_lai', 'nhap_nb', 'xuat_nb', 'xuat_ban', 'xuat_tra', 'xuat_dc', 'dc_signed', 'khac', 'ton_cuoi'],
+    ],
     'cskh' => [
         'title' => 'Sổ chăm sóc khách hàng', 'action' => 'tgs_pos_cskh_report', 'count' => 'khách hàng',
         'columns' => [

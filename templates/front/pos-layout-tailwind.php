@@ -3322,6 +3322,7 @@ if (
                                 'money_transfer' => 'warehouse',
                                 'adjustment_export' => 'warehouse',
                                 'stock_report' => 'reports',
+                                'stock_ledger' => 'reports',
                                 'cskh_log' => 'reports',
                                 'sales_report' => 'reports',
                                 'sales_summary' => 'reports',

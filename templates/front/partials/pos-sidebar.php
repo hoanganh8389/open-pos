@@ -32,6 +32,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'section' => 'Báo cáo',
                 'items' => [
                     ['key' => 'stock_report', 'label' => 'Báo cáo tồn kho', 'url' => home_url('pos-stock-report'), 'icon' => 'layers'],
+                    ['key' => 'stock_ledger', 'label' => 'Sổ kho theo mặt hàng', 'url' => home_url('pos-stock-ledger'), 'icon' => 'book-open'],
                     ['key' => 'cskh_log', 'label' => 'Sổ chăm sóc khách hàng', 'url' => home_url('pos-cskh-log'), 'icon' => 'users'],
                     ['key' => 'sales_report', 'label' => 'Báo cáo bán hàng', 'url' => home_url('pos-sales-report'), 'icon' => 'receipt'],
                     ['key' => 'sales_summary', 'label' => 'Tổng hợp bán hàng', 'url' => home_url('pos-sales-summary'), 'icon' => 'chart'],

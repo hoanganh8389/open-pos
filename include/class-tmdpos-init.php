@@ -384,7 +384,7 @@ if (!class_exists('Tmdpos_Init')) {
                               'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
-                              'pos-return-history', 'pos-stock-report', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-stock-max-existing', 'pos-stock-max-new',
+                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-stock-max-existing', 'pos-stock-max-new',
                               'pos-expiring', 'pos-training');
 
             if (is_page($pos_pages)) {
@@ -429,7 +429,7 @@ if (!class_exists('Tmdpos_Init')) {
                     'nonce' => wp_create_nonce('tmd_pos_nonce'),
                 ));
             }
-            if (is_page(array('pos-cskh-log', 'pos-sales-report', 'pos-sales-summary'))) {
+            if (is_page(array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary'))) {
                 wp_enqueue_script('tmdpos-bctk-reports-js', TMDPOS_PLUGIN_URL . 'assets/js/pos-bctk-reports.js', array(), (string) filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-bctk-reports.js'), true);
                 wp_localize_script('tmdpos-bctk-reports-js', 'posBctkReports', array(
                     'ajaxUrl' => admin_url('admin-ajax.php'),
@@ -704,6 +704,7 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
             foreach (array(
+                'pos-stock-ledger' => 'Pos Sổ kho theo mặt hàng',
                 'pos-cskh-log' => 'Pos Sổ chăm sóc khách hàng',
                 'pos-sales-report' => 'Pos Báo cáo bán hàng',
                 'pos-sales-summary' => 'Pos Tổng hợp bán hàng',
@@ -1007,7 +1008,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Money Transfer', 'Pos Money Transfer Create', 'Pos Return History', 'Pos Stock Report', 'Pos Sổ chăm sóc khách hàng', 'Pos Báo cáo bán hàng', 'Pos Tổng hợp bán hàng', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Money Transfer', 'Pos Money Transfer Create', 'Pos Return History', 'Pos Stock Report', 'Pos Sổ kho theo mặt hàng', 'Pos Sổ chăm sóc khách hàng', 'Pos Báo cáo bán hàng', 'Pos Tổng hợp bán hàng', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -1020,7 +1021,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-cskh-log', 'pos-sales-report', 'pos-sales-summary') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1149,6 +1150,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             foreach (array(
+                'pos-stock-ledger' => array('Pos Sổ kho theo mặt hàng', 'pos-stock-ledger.php'),
                 'pos-cskh-log' => array('Pos Sổ chăm sóc khách hàng', 'pos-cskh-log.php'),
                 'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
                 'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),

@@ -9,6 +9,7 @@ final class TGS_POS_Ajax_BCTK_Sales
         add_action('wp_ajax_tgs_pos_cskh_report', [__CLASS__, 'cskh']);
         add_action('wp_ajax_tgs_pos_sales_report', [__CLASS__, 'sales']);
         add_action('wp_ajax_tgs_pos_sales_summary_report', [__CLASS__, 'summary']);
+        add_action('wp_ajax_tgs_pos_stock_ledger_report', [__CLASS__, 'ledger']);
     }
 
     private static function input()
@@ -39,6 +40,12 @@ final class TGS_POS_Ajax_BCTK_Sales
     {
         [$from, $to, $kind, $search] = self::input();
         wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::sales_summary($from, $to, $kind, $search)]);
+    }
+
+    public static function ledger()
+    {
+        [$from, $to, , $search] = self::input();
+        wp_send_json_success(['rows' => TGS_POS_BCTK_Sales_Service::ledger($from, $to, $search)]);
     }
 }
 
