@@ -1,0 +1,857 @@
+/*
+ * Màn hình "Phiếu nội bộ" của POS.
+ *
+ * Toàn bộ dữ liệu lấy qua AJAX và phân trang ở phía server — một shop có thể có
+ * hàng nghìn phiếu, mỗi phiếu vài trăm mã hàng, không đổ hết ra trình duyệt.
+ *
+ * Tài liệu nghiệp vụ: docs/phieu-noi-bo.md
+ */
+(function () {
+    'use strict';
+
+    var cfg = window.posInternalTransferConfig || {};
+
+    var state = {
+        direction: 'all',
+        status: 'all',
+        search: '',
+        dateFrom: '',
+        dateTo: '',
+        page: 1,
+        perPage: 20,
+        reqId: 0
+    };
+
+    var current = null;      // phiếu đang mở trong hộp thoại
+    var searchTimer = null;
+    var toastTimer = null;
+
+    /* ------------------------------------------------------------------ */
+    /* Tiện ích                                                            */
+    /* ------------------------------------------------------------------ */
+
+    function $(id) {
+        return document.getElementById(id);
+    }
+
+    function esc(value) {
+        return String(value === null || value === undefined ? '' : value).replace(/[&<>"']/g, function (ch) {
+            return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+        });
+    }
+
+    function num(value) {
+        var n = Number(value || 0);
+        // Số lượng lưu DECIMAL(15,3): bỏ phần .000 cho đỡ rối mắt.
+        return n.toLocaleString('vi-VN', { maximumFractionDigits: 3 });
+    }
+
+    function money(value) {
+        return Number(value || 0).toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + ' đ';
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Ô ngày                                                              */
+    /* ------------------------------------------------------------------ */
+
+    /*
+     * Gắn flatpickr cho hai ô ngày: bấm lịch chọn được, mà gõ tay cũng được
+     * (allowInput). Khung POS có sẵn flatpickr + gói tiếng Việt, nhưng nó chỉ
+     * tự gắn cho input[type=date] với allowInput:false — nên ở đây tự gắn.
+     *
+     * Ô gốc luôn giữ Y-m-d để gửi lên server; ô người dùng nhìn thấy hiển thị
+     * theo định dạng ngày cài trong WordPress.
+     */
+    function initDatePickers(onPicked) {
+        var display = cfg.dateFormat || 'd/m/Y';
+
+        document.querySelectorAll('.pit-date').forEach(function (input) {
+            if (!window.flatpickr) {
+                // CDN không tải được thì vẫn phải gõ tay được, đừng để ô chết.
+                input.placeholder = display.toLowerCase().replace('y', 'yyyy');
+                input.addEventListener('change', onPicked);
+                return;
+            }
+
+            var locale = (window.flatpickr.l10ns &&
+                (window.flatpickr.l10ns.vn || window.flatpickr.l10ns.vi)) || 'vn';
+
+            window.flatpickr(input, {
+                locale: locale,
+                dateFormat: 'Y-m-d',
+                altInput: true,
+                altFormat: display,
+                allowInput: true,
+                disableMobile: true,
+                onChange: onPicked,
+                onClose: onPicked
+            });
+        });
+    }
+
+    /**
+     * Giá trị ISO của ô ngày.
+     *
+     * Có flatpickr thì input.value đã là Y-m-d. Không có thì tự đọc chữ người
+     * dùng gõ — nhận 14/08/2026, 14-8-2026, 14082026 và 14/08 (năm nay).
+     */
+    function readDate(input) {
+        if (input._flatpickr) {
+            return input.value || '';
+        }
+
+        var value = input.value.trim();
+        if (!value) return '';
+
+        var parts = value.split(/[/.\- ]+/).filter(Boolean);
+        var d, mo, y;
+
+        if (parts.length >= 3) {
+            d = +parts[0]; mo = +parts[1]; y = +parts[2];
+        } else if (parts.length === 2) {
+            d = +parts[0]; mo = +parts[1]; y = new Date().getFullYear();
+        } else if (/^\d{6,8}$/.test(value)) {
+            y = +value.slice(-4);
+            var head = value.slice(0, -4);
+            d = +head.slice(0, head.length > 3 ? 2 : 1);
+            mo = +head.slice(head.length > 3 ? 2 : 1);
+        } else {
+            return '';
+        }
+
+        if (!d || !mo || !y) return '';
+        if (y < 100) y += 2000;
+
+        var probe = new Date(y, mo - 1, d);
+        if (probe.getFullYear() !== y || probe.getMonth() !== mo - 1 || probe.getDate() !== d) {
+            return ''; // 31/02 chẳng hạn
+        }
+
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return y + '-' + pad(mo) + '-' + pad(d);
+    }
+
+    function clearDate(input) {
+        if (input._flatpickr) {
+            input._flatpickr.clear();
+        } else {
+            input.value = '';
+        }
+    }
+
+    function toast(message, tone) {
+        var el = $('pit-toast');
+        if (!el) return;
+
+        el.textContent = message;
+        el.className = 'pit-toast is-open' + (tone ? ' is-' + tone : '');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+            el.className = 'pit-toast';
+        }, tone === 'error' ? 7000 : 4000);
+    }
+
+    function post(action, payload) {
+        var body = new FormData();
+        body.append('action', action);
+        body.append('nonce', cfg.nonce || '');
+        Object.keys(payload || {}).forEach(function (key) {
+            body.append(key, payload[key]);
+        });
+
+        return fetch(cfg.ajaxUrl, { method: 'POST', body: body, credentials: 'same-origin' })
+            .then(function (response) {
+                return response.json().catch(function () {
+                    throw new Error('Máy chủ trả về dữ liệu không đọc được. Thử tải lại trang.');
+                });
+            })
+            .then(function (json) {
+                if (!json || !json.success) {
+                    throw new Error((json && json.data && json.data.message) || 'Thao tác không thành công.');
+                }
+                return json.data;
+            });
+    }
+
+    var ICON_IN = '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 3a1 1 0 0 1 1 1v8.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4L9 12.6V4a1 1 0 0 1 1-1Z"/></svg>';
+    var ICON_OUT = '<svg viewBox="0 0 20 20" fill="currentColor"><path d="M10 17a1 1 0 0 1-1-1V7.4l-3.3 3.3a1 1 0 0 1-1.4-1.4l5-5a1 1 0 0 1 1.4 0l5 5a1 1 0 1 1-1.4 1.4L11 7.4V16a1 1 0 0 1-1 1Z"/></svg>';
+
+    /* ------------------------------------------------------------------ */
+    /* Hộp thoại xác nhận                                                  */
+    /* ------------------------------------------------------------------ */
+
+    /*
+     * Thay cho confirm()/prompt() của trình duyệt. Trang này chạy trong iframe
+     * "Tiện ích" nên popup hệ thống nhảy ra giữa màn hình, tách rời khỏi phiếu
+     * đang thao tác và không tôn trọng giao diện POS.
+     *
+     * Trả về Promise: resolve chuỗi người dùng nhập (rỗng nếu không hỏi lý do),
+     * hoặc null khi bấm quay lại / Esc.
+     */
+    function ask(options) {
+        var opts = options || {};
+
+        return new Promise(function (resolve) {
+            var box = $('pit-ask');
+            var input = $('pit-ask-input');
+            var field = $('pit-ask-field');
+            var error = $('pit-ask-error');
+            var okBtn = $('pit-ask-ok');
+
+            $('pit-ask-title').textContent = opts.title || 'Xác nhận';
+            $('pit-ask-message').textContent = opts.message || '';
+            okBtn.textContent = opts.confirmLabel || 'Xác nhận';
+            okBtn.classList.toggle('pos-btn-danger', !!opts.danger);
+            okBtn.classList.toggle('pos-btn-primary', !opts.danger);
+
+            var needsReason = !!opts.reasonLabel;
+            field.style.display = needsReason ? '' : 'none';
+            $('pit-ask-label').textContent = opts.reasonLabel || '';
+            input.value = '';
+            input.placeholder = opts.reasonPlaceholder || '';
+            error.textContent = '';
+            error.classList.remove('is-shown');
+
+            box.classList.add('is-open');
+            setTimeout(function () {
+                (needsReason ? input : okBtn).focus();
+            }, 30);
+
+            function cleanup() {
+                box.classList.remove('is-open');
+                okBtn.removeEventListener('click', onOk);
+                input.removeEventListener('keydown', onKey);
+                document.removeEventListener('keydown', onEsc);
+                closers.forEach(function (el) {
+                    el.removeEventListener('click', onCancel);
+                });
+            }
+
+            function onOk() {
+                var value = input.value.trim();
+                if (needsReason && !value) {
+                    error.textContent = 'Nhập lý do thì mới gửi được.';
+                    error.classList.add('is-shown');
+                    input.focus();
+                    return;
+                }
+                cleanup();
+                resolve(value);
+            }
+
+            function onCancel() {
+                cleanup();
+                resolve(null);
+            }
+
+            function onKey(event) {
+                // Ctrl/Cmd+Enter để gửi, vì ô lý do là textarea nhiều dòng.
+                if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                    onOk();
+                }
+            }
+
+            function onEsc(event) {
+                if (event.key === 'Escape') {
+                    event.stopPropagation();
+                    onCancel();
+                }
+            }
+
+            var closers = Array.prototype.slice.call(box.querySelectorAll('[data-pit-ask-close]'));
+            okBtn.addEventListener('click', onOk);
+            input.addEventListener('keydown', onKey);
+            document.addEventListener('keydown', onEsc);
+            closers.forEach(function (el) {
+                el.addEventListener('click', onCancel);
+            });
+        });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Danh sách                                                           */
+    /* ------------------------------------------------------------------ */
+
+    function readFilters() {
+        state.direction = $('pit-f-direction').value;
+        state.status = $('pit-f-status').value;
+        state.search = $('pit-f-search').value.trim();
+        state.dateFrom = readDate($('pit-f-from'));
+        state.dateTo = readDate($('pit-f-to'));
+        state.perPage = parseInt($('pit-f-perpage').value, 10) || 20;
+    }
+
+    function load(resetPage) {
+        if (resetPage) {
+            state.page = 1;
+        }
+
+        var reqId = ++state.reqId;
+        state.loading = true;
+        renderLoading();
+
+        post('tgs_pos_internal_transfer_list', {
+            direction: state.direction,
+            status: state.status,
+            search: state.search,
+            date_from: state.dateFrom,
+            date_to: state.dateTo,
+            page: state.page,
+            per_page: state.perPage
+        })
+            .then(function (data) {
+                // Bỏ qua kết quả cũ về sau kết quả mới (gõ nhanh trong ô tìm kiếm).
+                if (reqId !== state.reqId) return;
+
+                state.loading = false;
+                renderStats(data.summary || {});
+                renderList(data.items || []);
+                renderPager(data.pagination || {});
+            })
+            .catch(function (error) {
+                if (reqId !== state.reqId) return;
+                state.loading = false;
+                renderError(error.message);
+            });
+    }
+
+    function renderLoading() {
+        $('pit-list').innerHTML =
+            '<div class="pit-placeholder"><strong>Đang tải phiếu…</strong>Chờ một chút nhé.</div>';
+    }
+
+    function renderError(message) {
+        $('pit-list').innerHTML =
+            '<div class="pit-placeholder"><strong>Không tải được danh sách</strong>' + esc(message) + '</div>';
+        $('pit-pager').innerHTML = '';
+    }
+
+    function renderStats(summary) {
+        function set(id, value) {
+            var el = $(id);
+            if (el) el.textContent = value;
+        }
+
+        set('pit-stat-in-value', num(summary.in_total || 0));
+        set('pit-stat-in-hint', (summary.in_pending || 0) + ' phiếu chờ duyệt');
+        set('pit-stat-out-value', num(summary.out_total || 0));
+        set('pit-stat-out-hint', (summary.out_pending || 0) + ' phiếu chờ duyệt');
+        set('pit-stat-todo-value', num((summary.in_pending || 0) + (summary.out_pending || 0)));
+    }
+
+    /** "Vĩnh Tường" + mã 2001 -> "Vĩnh Tường (2001)" */
+    function partnerLabel(item) {
+        return esc(item.partner_name) +
+            (item.partner_code ? ' <span class="pit-code-tag">' + esc(item.partner_code) + '</span>' : '');
+    }
+
+    function renderList(items) {
+        var host = $('pit-list');
+
+        if (!items.length) {
+            host.innerHTML =
+                '<div class="pit-placeholder"><strong>Không có phiếu nào</strong>' +
+                'Thử bỏ bớt bộ lọc hoặc chọn lại khoảng ngày.</div>';
+            return;
+        }
+
+        host.innerHTML = items.map(cardHtml).join('');
+    }
+
+    function cardHtml(item) {
+        var isIn = item.direction === 'in';
+
+        // data-pos-ui-keep giữ pos-ui-system.js khỏi dán lại class nút cho trang này.
+        var keep = ' data-pos-ui-keep="1"';
+        var actions = '';
+        if (item.can_approve) {
+            actions +=
+                '<button type="button" class="pos-btn pos-btn-primary" data-act="approve" data-id="' +
+                item.ledger_id + '"' + keep + '>' + esc(item.action_label) + '</button>';
+        }
+        if (item.can_reject) {
+            actions +=
+                '<button type="button" class="pos-btn pit-btn-cancel" data-act="reject" data-id="' +
+                item.ledger_id + '"' + keep + '>Hủy phiếu</button>';
+        }
+        actions +=
+            '<button type="button" class="pos-btn pos-btn-secondary" data-act="detail" data-id="' +
+            item.ledger_id + '"' + keep + '>Chi tiết</button>';
+
+        var meta = [
+            'Ngày <b>' + esc(item.ticket_date) + '</b>',
+            '<b>' + num(item.line_count) + '</b> mặt hàng',
+            'Tổng SL <b>' + num(item.total_quantity) + '</b>'
+        ];
+        if (item.code_source) {
+            meta.push('Chứng từ <b>' + esc(item.code_source) + '</b>');
+        }
+
+        return '' +
+            '<article class="pit-card pit-card-' + (isIn ? 'in' : 'out') + '">' +
+                '<div class="pit-card-main">' +
+                    '<div class="pit-row-top">' +
+                        '<span class="pit-dir pit-dir-' + (isIn ? 'in' : 'out') + '">' +
+                            (isIn ? ICON_IN : ICON_OUT) + (isIn ? 'Nhận về' : 'Xuất đi') +
+                        '</span>' +
+                        '<span class="pit-code">' + esc(item.code) + '</span>' +
+                        '<span class="pit-badge pit-badge-' + esc(item.state_tone) + '">' + esc(item.state_label) + '</span>' +
+                    '</div>' +
+                    '<div class="pit-flow">' + esc(item.flow) + ': <strong>' + partnerLabel(item) + '</strong>' +
+                        (item.partner_role ? '<span class="pit-partner-role">' + esc(item.partner_role) + '</span>' : '') +
+                    '</div>' +
+                    '<div class="pit-meta">' + meta.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>' +
+                    (item.note ? '<div class="pit-note">' + esc(item.note) + '</div>' : '') +
+                '</div>' +
+                '<div class="pit-card-actions">' + actions + '</div>' +
+            '</article>';
+    }
+
+    function renderPager(pagination) {
+        var host = $('pit-pager');
+        var pages = pagination.pages || 1;
+        var page = pagination.page || 1;
+
+        if (!pagination.total) {
+            host.innerHTML = '';
+            return;
+        }
+
+        var buttons = '<button type="button" class="pit-page-num" data-page="' + (page - 1) + '"' +
+            (page <= 1 ? ' disabled' : '') + '>‹</button>';
+
+        // Chỉ vẽ cửa sổ quanh trang hiện tại — shop lâu năm có thể vài trăm trang.
+        var from = Math.max(1, page - 2);
+        var to = Math.min(pages, from + 4);
+        from = Math.max(1, to - 4);
+
+        if (from > 1) {
+            buttons += '<button type="button" class="pit-page-num" data-page="1">1</button>';
+            if (from > 2) buttons += '<span class="pit-pager-gap">…</span>';
+        }
+
+        for (var i = from; i <= to; i++) {
+            buttons += '<button type="button" class="pit-page-num' + (i === page ? ' is-active' : '') +
+                '" data-page="' + i + '">' + i + '</button>';
+        }
+
+        if (to < pages) {
+            if (to < pages - 1) buttons += '<span class="pit-pager-gap">…</span>';
+            buttons += '<button type="button" class="pit-page-num" data-page="' + pages + '">' + pages + '</button>';
+        }
+
+        buttons += '<button type="button" class="pit-page-num" data-page="' + (page + 1) + '"' +
+            (page >= pages ? ' disabled' : '') + '>›</button>';
+
+        host.innerHTML =
+            '<div>Hiện <b>' + pagination.from + '–' + pagination.to + '</b> trong <b>' + pagination.total + '</b> phiếu</div>' +
+            '<div class="pit-pager-buttons">' + buttons + '</div>';
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Chi tiết phiếu                                                      */
+    /* ------------------------------------------------------------------ */
+
+    function openModal() {
+        $('pit-modal').classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+        $('pit-modal').classList.remove('is-open');
+        document.body.style.overflow = '';
+        current = null;
+    }
+
+    function openDetail(ledgerId) {
+        current = null;
+        openModal();
+
+        $('pit-m-title').textContent = 'Đang mở phiếu…';
+        $('pit-m-subtitle').textContent = '';
+        $('pit-m-body').innerHTML = '<div class="pit-placeholder"><strong>Đang tải chi tiết…</strong></div>';
+        $('pit-m-actions').innerHTML = '';
+        $('pit-m-msg').textContent = '';
+
+        post('tgs_pos_internal_transfer_detail', { ledger_id: ledgerId })
+            .then(function (data) {
+                current = data.ticket;
+                renderDetail(data.ticket, data.items || []);
+            })
+            .catch(function (error) {
+                $('pit-m-title').textContent = 'Không mở được phiếu';
+                $('pit-m-body').innerHTML = '<div class="pit-placeholder"><strong>Lỗi</strong>' + esc(error.message) + '</div>';
+            });
+    }
+
+    function renderDetail(ticket, items) {
+        var isIn = ticket.direction === 'in';
+
+        var partner = ticket.partner_name + (ticket.partner_code ? ' · mã ' + ticket.partner_code : '');
+
+        $('pit-m-title').textContent = (isIn ? 'Phiếu nhận hàng ' : 'Phiếu xuất hàng ') + ticket.code;
+        $('pit-m-subtitle').textContent = ticket.flow + ': ' + partner +
+            (ticket.partner_role ? ' (' + ticket.partner_role + ')' : '');
+
+        var toneClass = ticket.state_tone === 'danger'
+            ? 'pit-hint pit-hint-danger'
+            : (ticket.state_tone === 'warning' ? 'pit-hint pit-hint-warning' : 'pit-hint');
+
+        var summary = [
+            ['Hướng phiếu', (isIn ? 'Hàng về shop' : 'Hàng xuất khỏi shop')],
+            ['Nơi đối ứng', partner + (ticket.partner_role ? ' · ' + ticket.partner_role : '')],
+            ['Ngày phiếu', ticket.ticket_date || '—'],
+            ['Trạng thái duyệt', ticket.state_label],
+            ['Số mặt hàng', num(ticket.line_count) + ' dòng · tổng SL ' + num(ticket.total_quantity)],
+            ['Giá trị phiếu', money(ticket.total_amount)],
+            ['Chứng từ', ticket.code_source || '—']
+        ];
+
+        var canEdit = !!ticket.can_edit_note;
+
+        var html =
+            '<div class="' + toneClass + '">' + esc(ticket.state_hint) + '</div>' +
+            '<div class="pit-summary">' +
+                summary.map(function (row) {
+                    return '<div class="pit-summary-item">' +
+                        '<div class="pit-summary-label">' + esc(row[0]) + '</div>' +
+                        '<div class="pit-summary-value">' + esc(row[1]) + '</div>' +
+                    '</div>';
+                }).join('') +
+            '</div>' +
+            '<div class="pit-items-toolbar">' +
+                '<span>Danh sách hàng hóa</span>' +
+                '<input type="search" id="pit-item-search" class="pos-control pit-items-search" ' +
+                    'placeholder="Lọc theo mã / tên hàng…">' +
+            '</div>' +
+            '<div class="pit-items-wrap">' +
+                '<table class="pit-items">' +
+                    '<thead><tr>' +
+                        '<th style="width:44px">#</th>' +
+                        '<th>Mã hàng</th>' +
+                        '<th>Tên hàng</th>' +
+                        '<th style="width:70px">ĐVT</th>' +
+                        '<th style="width:90px;text-align:right">Số lượng</th>' +
+                        '<th style="width:110px">Lô / HSD</th>' +
+                        '<th style="width:230px">Ghi chú dòng</th>' +
+                    '</tr></thead>' +
+                    '<tbody id="pit-item-rows">' + itemRowsHtml(items, canEdit) + '</tbody>' +
+                '</table>' +
+            '</div>' +
+            '<div class="pit-note-box">' +
+                '<label class="pit-summary-label" for="pit-note">Ghi chú chung của phiếu</label>' +
+                '<textarea id="pit-note" class="pos-control" rows="2" ' + (canEdit ? '' : 'disabled') +
+                    ' placeholder="Ví dụ: thiếu 1 thùng sữa, đã báo kho">' + esc(ticket.note) + '</textarea>' +
+            '</div>';
+
+        $('pit-m-body').innerHTML = html;
+        renderDetailActions(ticket);
+
+        var search = $('pit-item-search');
+        if (search) {
+            search.addEventListener('input', function () {
+                var keyword = search.value.trim().toLowerCase();
+                Array.prototype.forEach.call($('pit-item-rows').rows, function (row) {
+                    row.style.display = !keyword || (row.dataset.search || '').indexOf(keyword) >= 0 ? '' : 'none';
+                });
+            });
+        }
+    }
+
+    function itemRowsHtml(items, canEdit) {
+        if (!items.length) {
+            return '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:1.5rem">Phiếu chưa có dòng hàng nào.</td></tr>';
+        }
+
+        return items.map(function (item, index) {
+            var lot = [item.lot_code, item.exp_date ? 'HSD ' + item.exp_date : '']
+                .filter(Boolean).join(' · ');
+            if (!lot && item.lot_count > 0) {
+                lot = item.lot_count + ' lô';
+            }
+
+            var searchKey = (item.sku + ' ' + item.name).toLowerCase();
+
+            return '<tr data-search="' + esc(searchKey) + '">' +
+                '<td>' + (index + 1) + '</td>' +
+                '<td>' + esc(item.sku) + '</td>' +
+                '<td>' + esc(item.name) + (item.is_gift ? '<span class="pit-gift">Tặng</span>' : '') + '</td>' +
+                '<td>' + esc(item.unit) + '</td>' +
+                '<td class="pit-num">' + num(item.quantity) + '</td>' +
+                '<td>' + esc(lot || '—') + '</td>' +
+                '<td><input type="text" class="pit-item-note" data-item="' + item.item_id + '" ' +
+                    (canEdit ? '' : 'disabled') + ' value="' + esc(item.note) + '"></td>' +
+            '</tr>';
+        }).join('');
+    }
+
+    function renderDetailActions(ticket) {
+        var keep = ' data-pos-ui-keep="1"';
+        var buttons = '';
+
+        if (ticket.can_edit_note) {
+            buttons += '<button type="button" class="pos-btn pos-btn-secondary" data-mact="save-notes"' + keep + '>Lưu ghi chú</button>';
+        }
+        if (ticket.can_reject) {
+            buttons += '<button type="button" class="pos-btn pit-btn-cancel" data-mact="reject"' + keep + '>Hủy phiếu</button>';
+        }
+        if (ticket.can_approve) {
+            buttons += '<button type="button" class="pos-btn pos-btn-primary" data-mact="approve"' + keep + '>' +
+                esc(ticket.action_label) + '</button>';
+        }
+
+        $('pit-m-actions').innerHTML = buttons;
+        $('pit-m-msg').textContent = buttons ? '' : 'Phiếu này không cần thao tác thêm.';
+    }
+
+    function collectNotes() {
+        var notes = {};
+        document.querySelectorAll('#pit-item-rows input[data-item]').forEach(function (input) {
+            notes[input.dataset.item] = input.value;
+        });
+        return notes;
+    }
+
+    function saveNotes(silent) {
+        if (!current) return Promise.resolve();
+
+        var noteEl = $('pit-note');
+
+        return post('tgs_pos_internal_transfer_save_notes', {
+            ledger_id: current.ledger_id,
+            note: noteEl ? noteEl.value : '',
+            item_notes: JSON.stringify(collectNotes())
+        }).then(function (data) {
+            if (!silent) {
+                toast(data.message || 'Đã lưu ghi chú.', 'ok');
+            }
+        });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Duyệt / hủy                                                         */
+    /* ------------------------------------------------------------------ */
+
+    function busy(on) {
+        document.querySelectorAll('.pit-page .pos-btn, .pit-modal .pos-btn').forEach(function (button) {
+            button.disabled = on;
+        });
+    }
+
+    /** Thông tin ngắn về phiếu để nhắc lại trong hộp thoại xác nhận. */
+    function ticketLine(ledgerId) {
+        if (current && String(current.ledger_id) === String(ledgerId)) {
+            return current.code + ' · ' + current.flow + ': ' + current.partner_name;
+        }
+
+        var card = document.querySelector('[data-act][data-id="' + ledgerId + '"]');
+        var host = card ? card.closest('.pit-card') : null;
+        if (!host) return '';
+
+        var code = host.querySelector('.pit-code');
+        var flow = host.querySelector('.pit-flow');
+        return [code && code.textContent, flow && flow.textContent.replace(/\s+/g, ' ').trim()]
+            .filter(Boolean).join(' · ');
+    }
+
+    function approve(ledgerId, fromModal) {
+        var isOut = document.querySelector('.pit-card-out [data-act][data-id="' + ledgerId + '"]') !== null
+            || (current && String(current.ledger_id) === String(ledgerId) && current.direction === 'out');
+        var line = ticketLine(ledgerId);
+
+        ask({
+            title: isOut ? 'Duyệt xuất hàng?' : 'Duyệt nhận hàng?',
+            message: (line ? line + '\n\n' : '') + (isOut
+                ? 'Sau khi duyệt, hàng bị trừ khỏi tồn kho của shop.'
+                : 'Sau khi duyệt, hàng được cộng vào tồn kho của shop.'),
+            confirmLabel: isOut ? 'Duyệt xuất hàng' : 'Duyệt nhận hàng'
+        }).then(function (answer) {
+            if (answer === null) return;
+
+            busy(true);
+
+            // Ghi chú đang gõ dở phải xuống DB trước khi duyệt, không thì mất.
+            var before = fromModal && current && current.can_edit_note
+                ? saveNotes(true).catch(function () { /* mất ghi chú không được chặn duyệt */ })
+                : Promise.resolve();
+
+            return before
+                .then(function () {
+                    return post('tgs_pos_internal_transfer_approve', { ledger_id: ledgerId, note: '' });
+                })
+                .then(function (data) {
+                    var message = data.message || 'Đã duyệt phiếu.';
+                    if (data.warnings && data.warnings.length) {
+                        message += '\n\n' + data.warnings.join('\n');
+                    }
+                    toast(message, data.warnings && data.warnings.length ? 'error' : 'ok');
+                    if (fromModal) closeModal();
+                    load(false);
+                })
+                .catch(function (error) {
+                    toast(error.message, 'error');
+                })
+                .then(function () {
+                    busy(false);
+                });
+        });
+    }
+
+    function reject(ledgerId, fromModal) {
+        var line = ticketLine(ledgerId);
+
+        ask({
+            title: 'Hủy phiếu này?',
+            message: (line ? line + '\n\n' : '') + 'Phiếu bị hủy thì hàng không vào/ra tồn kho. Quản lý sẽ đọc lý do bên dưới.',
+            confirmLabel: 'Hủy phiếu',
+            danger: true,
+            reasonLabel: 'Lý do hủy',
+            reasonPlaceholder: 'Ví dụ: hàng bị móp, giao thiếu 1 thùng…'
+        }).then(function (reason) {
+            if (reason === null) return;
+
+            busy(true);
+
+            return post('tgs_pos_internal_transfer_reject', { ledger_id: ledgerId, reason: reason })
+                .then(function (data) {
+                    toast(data.message || 'Đã hủy phiếu.', 'ok');
+                    if (fromModal) closeModal();
+                    load(false);
+                })
+                .catch(function (error) {
+                    toast(error.message, 'error');
+                })
+                .then(function () {
+                    busy(false);
+                });
+        });
+    }
+
+    /* ------------------------------------------------------------------ */
+    /* Gắn sự kiện                                                         */
+    /* ------------------------------------------------------------------ */
+
+    /** Tô sáng ô tổng hợp nào đang khớp với bộ lọc hiện tại. */
+    function syncQuickCards() {
+        document.querySelectorAll('[data-dir]').forEach(function (el) {
+            var same = el.dataset.dir === state.direction &&
+                (el.dataset.status || 'all') === state.status;
+            el.classList.toggle('is-active', same);
+        });
+    }
+
+    /*
+     * Bấm ô tổng hợp đang sáng thì bỏ lọc, quay về xem tất cả. Trước đây bấm
+     * "Hàng xuất đi" rồi là kẹt luôn, phải xóa hết bộ lọc mới ra được.
+     */
+    function applyQuickFilter(el) {
+        var alreadyOn = el.classList.contains('is-active');
+
+        state.direction = alreadyOn ? 'all' : (el.dataset.dir || 'all');
+        state.status = alreadyOn ? 'all' : (el.dataset.status || 'all');
+
+        $('pit-f-direction').value = state.direction;
+        $('pit-f-status').value = state.status;
+
+        syncQuickCards();
+        load(true);
+    }
+
+    function bind() {
+        document.querySelectorAll('[data-dir]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                applyQuickFilter(el);
+            });
+        });
+
+        ['pit-f-direction', 'pit-f-status', 'pit-f-perpage'].forEach(function (id) {
+            $(id).addEventListener('change', function () {
+                readFilters();
+                syncQuickCards();
+                load(true);
+            });
+        });
+
+        initDatePickers(function () {
+            readFilters();
+            load(true);
+        });
+
+        $('pit-f-search').addEventListener('input', function () {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(function () {
+                readFilters();
+                load(true);
+            }, 300);
+        });
+
+        $('pit-f-clear').addEventListener('click', function () {
+            $('pit-f-direction').value = 'all';
+            $('pit-f-status').value = 'all';
+            $('pit-f-search').value = '';
+            clearDate($('pit-f-from'));
+            clearDate($('pit-f-to'));
+            readFilters();
+            syncQuickCards();
+            load(true);
+        });
+
+        $('pit-refresh').addEventListener('click', function () {
+            load(false);
+        });
+
+        $('pit-list').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-act]');
+            if (!button) return;
+
+            var id = button.dataset.id;
+            if (button.dataset.act === 'detail') openDetail(id);
+            else if (button.dataset.act === 'approve') approve(id, false);
+            else if (button.dataset.act === 'reject') reject(id, false);
+        });
+
+        $('pit-pager').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-page]');
+            if (!button || button.disabled) return;
+
+            var page = parseInt(button.dataset.page, 10);
+            if (page >= 1) {
+                state.page = page;
+                load(false);
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+        });
+
+        $('pit-m-actions').addEventListener('click', function (event) {
+            var button = event.target.closest('[data-mact]');
+            if (!button || !current) return;
+
+            if (button.dataset.mact === 'save-notes') {
+                saveNotes(false).catch(function (error) {
+                    toast(error.message, 'error');
+                });
+            } else if (button.dataset.mact === 'approve') {
+                approve(current.ledger_id, true);
+            } else if (button.dataset.mact === 'reject') {
+                reject(current.ledger_id, true);
+            }
+        });
+
+        document.querySelectorAll('[data-pit-close]').forEach(function (el) {
+            el.addEventListener('click', closeModal);
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && $('pit-modal').classList.contains('is-open')) {
+                closeModal();
+            }
+        });
+    }
+
+    document.addEventListener('DOMContentLoaded', function () {
+        bind();
+        readFilters();
+        syncQuickCards();
+        load(true);
+    });
+})();

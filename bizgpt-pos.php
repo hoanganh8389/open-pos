@@ -52,6 +52,13 @@ require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php';
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-data-migration.php';
 TGS_POS_Data_Migration::init();
 
+/*
+ * Phiếu luân chuyển nội bộ (xuất 12 / nhận 13). Đọc và duyệt thẳng trên bảng
+ * dữ liệu nên nạp ở đây, không đợi tgs_shop_management hay
+ * tgs-transfer-management. Xem docs/phieu-noi-bo.md.
+ */
+require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-internal-transfer-service.php';
+
 if (!function_exists('tmdpos_run_installers')) {
     /**
      * Install POS pages on activation.
