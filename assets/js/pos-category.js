@@ -518,8 +518,8 @@ window.posCategoryMethods = {
         product.has_children_hsd &&
         typeof this.prepareHsdChildSelection === "function"
       ) {
-        if (typeof this.enrichProductWithSaleUnits === "function") {
-          await this.enrichProductWithSaleUnits(product);
+        if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+          this.enrichProductWithSaleUnitsSync(product);
         }
         await this.prepareHsdChildSelection({
           ...product,
@@ -530,12 +530,21 @@ window.posCategoryMethods = {
       }
 
       if (shouldAutoAddFromSearch) {
-        await this.addProductWithNearestLot({
+        // KHÔNG await enrich ở đây: Enter / double-click phải vào giỏ 0 giây.
+        // addProductWithNearestLot() tự dựng ĐVT từ dữ liệu sẵn có.
+        const added = await this.addProductWithNearestLot({
           ...product,
           isTracking: false,
           _refocusProductSearchAfterAdd: shouldRefocusProductSearchAfterAdd,
           _keepProductSearchOpen: shouldKeepProductSearchOpen,
         });
+
+        // Không thêm được (hết tồn / giỏ đã ôm hết) → giữ danh sách tìm kiếm
+        // để thu ngân chọn mã khác, và ĐỪNG báo "đã thêm".
+        if (added === false) {
+          return false;
+        }
+
         if (typeof this.notifyProductAdded === "function") {
           this.notifyProductAdded(product, 1);
         }
@@ -544,8 +553,8 @@ window.posCategoryMethods = {
 
       this.isPreparingQuantityModal = true;
       try {
-        if (typeof this.enrichProductWithSaleUnits === "function") {
-          await this.enrichProductWithSaleUnits(product);
+        if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+          this.enrichProductWithSaleUnitsSync(product);
         }
 
         this.selectedProductForQty = {
@@ -561,8 +570,8 @@ window.posCategoryMethods = {
       }
       return true;
     } else {
-      if (typeof this.enrichProductWithSaleUnits === "function") {
-        await this.enrichProductWithSaleUnits(product);
+      if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+        this.enrichProductWithSaleUnitsSync(product);
       }
       await this.prepareTrackingProductSelection({
         ...product,
@@ -591,8 +600,16 @@ window.posCategoryMethods = {
       !!product?._refocusProductSearchAfterAdd;
     const shouldKeepProductSearchOpen = !!product?._keepProductSearchOpen;
 
-    if (typeof this.enrichProductWithSaleUnits === "function") {
-      await this.enrichProductWithSaleUnits(product);
+    /*
+     * Dựng ĐVT + giá NGAY, không chờ mạng.
+     *
+     * Trước đây chỗ này `await enrichProductWithSaleUnits()` — một request lấy
+     * cấu hình ĐVT. Mạng chậm là thu ngân bấm Enter rồi ngồi nhìn, hàng chưa
+     * vào giỏ. Nay dùng dữ liệu đã có trên dòng tìm kiếm (đã kèm ĐVT bán chính
+     * + giá), vào giỏ tức thì; đồng bộ nền chỉnh lại sau nếu có lệch.
+     */
+    if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+      this.enrichProductWithSaleUnitsSync(product);
     }
 
     const tgs_product_id = product.tgs_product_id || product.id;
@@ -603,10 +620,49 @@ window.posCategoryMethods = {
 
     if (product.stockQty <= 0) {
       this.showToast("warning", "Sản phẩm đã hết hàng");
-      return;
+      return false;
     }
 
     const saleUnitRatio = Number(product.selectedSaleUnitRatio || 1) || 1;
+
+    /*
+     * CHẶN NGAY tại chỗ nếu giỏ đã ôm hết tồn.
+     *
+     * Trước đây chỉ kiểm tra stockQty > 0 nên bấm Enter liên tục vẫn thêm vượt
+     * tồn (tồn 8 mà giỏ lên 9), rồi 1,2 giây sau đồng bộ nền mới kéo về 8 —
+     * nhìn như hệ thống "nhận rồi lại nhả", thu ngân tưởng treo.
+     * Kiểm tra này thuần local, không hỏi mạng nên vẫn 0 giây.
+     */
+    const usedAll = typeof this.getUsedQuantityForProduct === "function"
+      ? this.getUsedQuantityForProduct(tgs_product_id)
+      : 0;
+    const available = Math.max(0, Number(product.stockQty || 0) - usedAll);
+
+    if (available < saleUnitRatio) {
+      const unitName = String(product.selectedSaleUnit || product.unit || "đơn vị");
+      const held = typeof this.describeOtherTabsHolding === "function"
+        ? this.describeOtherTabsHolding(tgs_product_id)
+        : "";
+
+      // Nói rõ CON SỐ để thu ngân hiểu ngay vì sao không thêm được nữa,
+      // thay vì chỉ thấy dropdown đứng im.
+      if (available <= 0) {
+        this.showToast(
+          "warning",
+          held
+            ? `Giỏ đang có ${usedAll}/${product.stockQty} — đã lấy hết tồn (${held})`
+            : `Giỏ đang có ${usedAll}/${product.stockQty} — đã lấy hết tồn`,
+        );
+      } else {
+        this.showToast(
+          "warning",
+          `Còn ${available} ${this.getBaseUnitLabel ? this.getBaseUnitLabel(product) : ""}`.trim()
+            + `, không đủ 1 ${unitName}`,
+        );
+      }
+      return false;
+    }
+
     for (let i = 0; i < saleUnitRatio; i++) {
       const dummyBarcode = `NO_TRACK_${tgs_product_id}_${Date.now()}_${Math.random()
         .toString(36)
@@ -662,8 +718,8 @@ window.posCategoryMethods = {
     const quantity = parseInt(this.quantityToAdd) || 1;
     const tgs_product_id = product.tgs_product_id || product.id;
 
-    if (typeof this.enrichProductWithSaleUnits === "function") {
-      await this.enrichProductWithSaleUnits(product);
+    if (typeof this.enrichProductWithSaleUnitsSync === "function") {
+      this.enrichProductWithSaleUnitsSync(product);
     }
 
     this.showQuantityModal = false;

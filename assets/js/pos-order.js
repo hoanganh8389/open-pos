@@ -19,7 +19,20 @@ window.posOrderMethods = {
     return !this.isReceiptLoading && !!(this.lastOrderInfo && this.lastOrderInfo.order_id);
   },
 
-  submitOrder() {
+  /**
+   * CỔNG DUY NHẤT ra đơn — mọi đường (nút Thanh toán, phím tắt, chia tiền)
+   * đều đi qua đây, nên chốt kiểm tra tồn/giá ngay tại đầu vào.
+   *
+   * Tồn & giá ở màn tìm kiếm cố tình hiển thị nhanh từ bộ nhớ nạp sẵn nên có
+   * thể là số cũ. ensureCartReady() đối chiếu lại với server, tự hạ ĐVT / kẹp
+   * số lượng / cập nhật giá rồi mới cho đi tiếp. Xem pos-cart-verify.js.
+   */
+  async submitOrder() {
+    if (typeof this.ensureCartReady === "function") {
+      const ready = await this.ensureCartReady({ actionLabel: "thanh toán" });
+      if (!ready) return;
+    }
+
     const isSplitCheckout = this.paymentMethod === "split";
     if (isSplitCheckout) {
       if (typeof this.openSplitPaymentModal === "function") {

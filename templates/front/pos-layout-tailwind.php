@@ -189,6 +189,10 @@ if (
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-cart.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!-- Cổng kiểm tra tồn/giá trước khi ra đơn — phải nạp sau pos-cart.js -->
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-cart-verify.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-customer.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
@@ -965,6 +969,63 @@ if (
     .pos-compact-searchbox__icon:hover {
         background: #E4EDFB;
         border-color: var(--pos-c-primary);
+    }
+
+    /* Chấm báo "đang đối chiếu tồn/giá ở nền".
+       Cố ý chỉ là chấm nhỏ nhấp nháy, KHÔNG khoá nút: quầy đông quét chục món
+       mà bắt chờ đồng bộ xong mới bấm được thì không bán được hàng. */
+    .pos-sync-dot {
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: currentColor;
+        opacity: .5;
+        animation: posSyncDotPulse 1.1s ease-in-out infinite;
+    }
+
+    @keyframes posSyncDotPulse {
+        0%, 100% { opacity: .2; }
+        50%      { opacity: .85; }
+    }
+
+    /* Dòng vừa được đồng bộ nền tự sửa (đổi ĐVT / kẹp SL / đổi giá).
+       Chỉ là dấu nhỏ + tooltip, không phải cảnh báo to — nhân viên liếc là
+       biết dòng nào vừa đổi mà không bị gián đoạn thao tác. */
+    .pos-line-synced {
+        margin-left: 4px;
+        color: #d97706;
+        font-size: 11px;
+        cursor: help;
+        user-select: none;
+    }
+
+    .pos-line-blocked {
+        margin-left: 4px;
+        color: #dc2626;
+        font-size: 11px;
+        cursor: help;
+        user-select: none;
+    }
+
+    /* Số đang bị hoá đơn khác giữ — cùng ĐVT với cột SL tồn.
+       Cố ý để nhạt, không nền: chỉ là chú thích, không được cạnh tranh
+       thị giác với con số tồn chính. */
+    .pos-stock-held {
+        margin-left: 4px;
+        color: #94a3b8;
+        font-size: 11px;
+        font-weight: 500;
+        cursor: help;
+    }
+
+    /* ── Dấu hiệu "dữ liệu chưa mới" ────────────────────────────────────
+       Sản phẩm phải lên NGAY nên tồn/giá lấy từ bộ nhớ nạp sẵn rồi mới hỏi
+       server. Ô chưa được cập nhật thì làm mờ + gạch chân chấm: nhân viên
+       nhìn ra ngay đây là số tham khảo, còn số chốt là lúc thanh toán. */
+    .pos-cell-stale {
+        opacity: .55;
+        text-decoration: underline dotted currentColor 1px;
+        text-underline-offset: 3px;
     }
 
     .pos-compact-search-actions {
@@ -3280,10 +3341,17 @@ if (
                                                         x-text="product.large_unit || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
                                                     </td>
                                                     <td data-search-key="stock"
-                                                        :class="Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : ''"
+                                                        :class="[
+                                                            Number(product.stock_qty || 0) <= 0 ? 'text-red-600 font-semibold' : '',
+                                                            product._priceFresh ? '' : 'pos-cell-stale'
+                                                        ]"
+                                                        :title="product._priceFresh ? '' : 'Số tồn nạp sẵn từ đầu phiên, đang cập nhật lại…'"
                                                         x-html="formatSearchStock(product)">
                                                     </td>
-                                                    <td data-search-key="price" class="text-right"
+                                                    <td data-search-key="price"
+                                                        class="text-right"
+                                                        :class="product._priceFresh ? '' : 'pos-cell-stale'"
+                                                        :title="product._priceFresh ? '' : 'Đơn giá nạp sẵn từ đầu phiên, đang cập nhật lại…'"
                                                         x-text="formatNumber(product.large_unit_price || product.price || 0)">
                                                     </td>
                                                 </tr>
@@ -3450,8 +3518,17 @@ if (
                                                 <span x-text="index + 1"></span>
                                             </span>
                                         </td>
-                                        <td data-cell-key="sku"
-                                            x-text="item.sku || item.barcodeMain || item.productId || '—'"></td>
+                                        <td data-cell-key="sku">
+                                            <span x-text="item.sku || item.barcodeMain || item.productId || '—'"></span>
+                                            <!-- Dòng vừa được đồng bộ nền tự sửa / hoặc đã hết tồn.
+                                                 Dấu nhỏ + tooltip thay cho hộp cảnh báo chắn màn hình. -->
+                                            <span x-show="item._syncNote && !item._syncBlocked"
+                                                  class="pos-line-synced"
+                                                  :title="'Vừa cập nhật: ' + item._syncNote">↻</span>
+                                            <span x-show="item._syncBlocked"
+                                                  class="pos-line-blocked"
+                                                  :title="item._syncNote">✕</span>
+                                        </td>
                                         <td data-cell-key="name" class="text-left" x-text="item.name"></td>
                                         <td data-cell-key="qty" class="pos-compact-qty-cell">
                                             <template x-if="!isCompactQtyEditing(item)">
@@ -3493,7 +3570,16 @@ if (
                                         </td>
                                         <td data-cell-key="price" x-text="formatNumber(getDisplayPriceByUnit(item))">
                                         </td>
-                                        <td data-cell-key="stock" x-text="formatNumber(getDisplayStockByUnit(item))">
+                                        <td data-cell-key="stock" :title="getStockHoldTooltip(item)">
+                                            <span x-text="formatNumber(getDisplayStockByUnit(item))"></span>
+                                            <!-- Tồn dùng chung mọi hoá đơn đang mở: chỉ rõ đang bị
+                                                 hoá đơn khác giữ bao nhiêu, nếu không thu ngân bấm "+"
+                                                 mà số không lên sẽ không hiểu vì sao.
+                                                 Số này CÙNG ĐVT với cột SL tồn. -->
+                                            <span x-show="getOtherTabsHoldingQty(item) > 0"
+                                                  class="pos-stock-held"
+                                                  :title="getStockHoldTooltip(item)"
+                                                  x-text="'(−' + getOtherTabsHoldingQty(item) + ')'"></span>
                                         </td>
                                         <td data-cell-key="tax" x-text="item.tax || 0"></td>
                                         <td data-cell-key="discount_percent"
@@ -3893,17 +3979,29 @@ if (
                             </div>
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
                                 :class="shouldFlashCompactPromotionButton() ? 'pos-compact-promo-trigger is-alert' : ''"
-                                x-on:click="openCompactPromotionModal()">
-                                <span>Khuyến mãi</span>
+                                x-on:click="openCompactPromotionModalChecked()">
+                                <span class="inline-flex items-center gap-1.5">
+                                    Khuyến mãi
+                                    <span x-show="isWaitingStockSync()" class="pos-sync-dot"
+                                          title="Đang đối chiếu tồn & giá mới nhất — vẫn bấm được"></span>
+                                </span>
                                 <span x-show="hasCompactPromotionRows()"
                                     class="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px]"
                                     x-text="promotionSelectionRows.length"></span>
                             </button>
                             <button type="button" class="pos-compact-submit" :disabled="!canStartCompactCheckout()"
                                 x-on:click="handleCompactCheckout()">
-                                <span x-show="!isCompactCheckoutBusy()">Thanh toán</span>
-                                <span x-show="isCompactCheckoutBusy()" class="inline-flex items-center justify-center"
-                                    aria-label="Đang tải chính sách">
+                                <span x-show="!isCompactCheckoutBusy()" class="inline-flex items-center justify-center gap-1.5">
+                                    Thanh toán
+                                    <!-- Đang đối chiếu tồn/giá ở nền: CHỈ là chấm nhỏ báo hiệu,
+                                         nút vẫn bấm được bình thường. Bấm lúc này thì
+                                         ensureCartReady() chờ hộ rồi mới chốt đơn. -->
+                                    <span x-show="isWaitingStockSync()" class="pos-sync-dot"
+                                          title="Đang đối chiếu tồn & giá mới nhất — vẫn bấm được"></span>
+                                </span>
+                                <span x-show="isCompactCheckoutBusy()" class="inline-flex items-center justify-center gap-2"
+                                    aria-label="Đang xử lý">
+                                    <span x-show="isVerifyingCart">Đang kiểm tra tồn…</span>
                                     <svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"
                                         xmlns="http://www.w3.org/2000/svg">
                                         <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-opacity="0.25"
@@ -8549,6 +8647,69 @@ if (
                     x-on:click="closeSplitPaymentModal()">Hủy (Esc)</button>
                 <button type="button" class="flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600"
                     x-on:click="confirmCompactSplitPayment()">Xác nhận &amp; Thanh toán (Enter)</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ══════════════════════════════════════════════════════════════════
+         Modal: Kết quả kiểm tra giỏ trước khi ra đơn
+         Mở khi hệ thống phát hiện tồn/giá đã đổi so với lúc thêm vào giỏ.
+         Xem pos-cart-verify.js
+         ══════════════════════════════════════════════════════════════════ -->
+    <div x-show="showCartVerifyModal" class="fixed inset-0 z-[60] flex items-center justify-center p-4" x-cloak>
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeCartVerifyModal()"></div>
+        <div class="relative bg-white rounded-2xl w-full max-w-2xl shadow-xl overflow-hidden">
+
+            <div class="px-6 py-4 border-b"
+                 :class="cartVerifyReport.blockers.length > 0 ? 'bg-red-50' : 'bg-amber-50'">
+                <h3 class="text-lg font-bold"
+                    :class="cartVerifyReport.blockers.length > 0 ? 'text-red-700' : 'text-amber-700'"
+                    x-text="cartVerifyReport.blockers.length > 0
+                        ? 'Có mặt hàng không bán được'
+                        : 'Tồn kho / giá vừa thay đổi'"></h3>
+                <p class="text-sm text-gray-600 mt-1"
+                   x-text="cartVerifyReport.blockers.length > 0
+                        ? 'Bỏ những dòng dưới đây ra khỏi giỏ rồi thanh toán tiếp.'
+                        : 'Hệ thống đã tự cập nhật lại giỏ theo số mới nhất. Xem qua rồi bấm Thanh toán lần nữa.'"></p>
+            </div>
+
+            <div class="px-6 py-4 max-h-[52vh] overflow-y-auto space-y-2">
+
+                <template x-for="(b, i) in cartVerifyReport.blockers" :key="'blk' + i">
+                    <div class="flex gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2">
+                        <span class="mt-0.5 text-red-500">✕</span>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-gray-800 truncate" x-text="b.name || b.sku"></div>
+                            <div class="text-xs text-gray-500" x-text="b.sku"></div>
+                            <div class="text-sm text-red-700" x-text="b.message"></div>
+                        </div>
+                    </div>
+                </template>
+
+                <template x-for="(c, i) in cartVerifyReport.changes" :key="'chg' + i">
+                    <div class="flex gap-3 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2">
+                        <span class="mt-0.5 text-amber-500">↻</span>
+                        <div class="min-w-0">
+                            <div class="font-semibold text-gray-800 truncate" x-text="c.name || c.sku"></div>
+                            <div class="text-xs text-gray-500" x-text="c.sku"></div>
+                            <div class="text-sm text-amber-800" x-text="c.message"></div>
+                        </div>
+                    </div>
+                </template>
+
+            </div>
+
+            <div class="px-6 py-4 border-t flex justify-end gap-2">
+                <button type="button" class="px-4 py-2.5 rounded-xl bg-gray-100 font-semibold hover:bg-gray-200"
+                        x-on:click="closeCartVerifyModal()">Để tôi xem lại giỏ</button>
+                <button type="button"
+                        x-show="cartVerifyReport.blockers.length > 0"
+                        class="px-4 py-2.5 rounded-xl bg-red-600 text-white font-bold hover:bg-red-700"
+                        x-on:click="removeBlockedCartLines()">Bỏ hàng hết tồn khỏi giỏ</button>
+                <button type="button"
+                        x-show="cartVerifyReport.blockers.length === 0"
+                        class="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700"
+                        x-on:click="closeCartVerifyModal()">Đã hiểu, tiếp tục</button>
             </div>
         </div>
     </div>

@@ -16,6 +16,7 @@
 7. [Nơi đã đấu nối](#7-nơi-đã-đấu-nối)
 8. [Preload sản phẩm đầu phiên](#8-preload-sản-phẩm-đầu-phiên)
 9. [Troubleshooting](#9-troubleshooting)
+10. [Cổng kiểm tra giỏ trước khi ra đơn](#10-cổng-kiểm-tra-giỏ-trước-khi-ra-đơn)
 
 ---
 
@@ -280,3 +281,253 @@ JOIN wp_global_htsoft_price_list l
   ON l.global_htsoft_price_list_id = b.global_htsoft_price_list_id
 WHERE (b.is_deleted = 0 OR b.is_deleted IS NULL);
 ```
+
+---
+
+## 10. CỔNG KIỂM TRA GIỎ TRƯỚC KHI RA ĐƠN
+
+> Bổ sung 14/08/2026 · `assets/js/pos-cart-verify.js`
+
+### 10.1. Vì sao cần
+
+Màn tìm kiếm cố tình hiện sản phẩm **ngay** từ bộ nhớ nạp sẵn đầu phiên, rồi
+mới hỏi server tồn & giá thật (xem mục 8). Đổi lại tốc độ, ta chấp nhận số tồn
+và đơn giá lúc thêm vào giỏ **có thể là số cũ**. Nếu cứ thế chốt đơn:
+
+- Bán quá tồn — hàng đã hết ở kho mà giỏ vẫn cho bán
+- Sai tiền — bảng giá vừa đổi
+- Dòng đang chọn ĐVT lớn (Thùng ×24) nhưng tồn còn 8 lon → **không bán nổi 1
+  thùng**, phải hạ về ĐVT nhỏ hơn
+
+### 10.2. Dấu hiệu "dữ liệu cũ" trên màn tìm kiếm
+
+Mỗi dòng kết quả mang cờ `_priceFresh`:
+
+| Nguồn kết quả | `_priceFresh` |
+|---|---|
+| Bộ nhớ nạp sẵn (preload) / cache cũ | `false` — ô **tồn** và **đơn giá** làm mờ + gạch chân chấm |
+| Hỏi thẳng server (fallback tìm kiếm) | `true` |
+| Sau khi `mergeRealtimeStockForResults()` patch xong | `true` |
+
+Dưới bảng có dòng trạng thái: *đang cập nhật* (chấm nhấp nháy) → *ô mờ là số
+nạp sẵn* → *đã là số mới nhất*. Nhân viên nhìn ra ngay đâu là số tham khảo.
+
+### 10.3. `ensureCartReady()` — gọi ở mọi thao tác chốt đơn
+
+```js
+const ready = await this.ensureCartReady({ actionLabel: "thanh toán" });
+if (!ready) return;   // modal cảnh báo đã tự mở
+```
+
+Đang gắn ở:
+- `submitOrder()` (pos-order.js) — **cổng duy nhất** ra đơn, phủ cả nút Thanh
+  toán, phím tắt và chia tiền
+- `openCompactPromotionModalChecked()` (pos-ui.js) — khuyến mãi tính theo số
+  lượng & giá nên cũng phải chốt lại trước
+
+Thêm thao tác chốt đơn mới ⇒ gọi hàm này đầu tiên.
+
+### 10.4. Nó làm gì
+
+2 request song song (tồn realtime + cấu hình ĐVT/giá theo bảng giá, ép bỏ
+cache), rồi với từng dòng giỏ:
+
+| Tình huống | Xử lý |
+|---|---|
+| ĐVT đang chọn không còn trong bảng giá | Chuyển về **ĐVT bán chính** |
+| Tồn = 0 | **Chặn** — liệt kê ở modal đỏ, có nút bỏ dòng khỏi giỏ |
+| Tỷ lệ ĐVT > tồn (không đủ 1 đơn vị) | Hạ xuống ĐVT lớn nhất mà tồn bán được |
+| Số lượng > tồn | Kẹp về số bán được, quy tròn theo ĐVT |
+| Giá theo ĐVT đã đổi | Cập nhật + báo giá cũ → giá mới |
+
+**Nguyên tắc:** tự sửa hết những gì sửa được rồi báo lại một lượt; chỉ chặn khi
+thật sự không bán được. Có thay đổi thì modal hiện ra và nhân viên bấm Thanh
+toán lần nữa — để không chốt đơn với con số khác con số vừa nhìn.
+
+Chi tiết giữ trải nghiệm mượt:
+- **TTL 4 giây** (`CART_VERIFY_TTL`): bấm 2 lần liên tiếp không phải chờ 2 lần
+- **Mất mạng thì không chặn bán** — báo toast rồi cho đi tiếp
+- Hàng **tracking** không bị đụng số lượng: lô đã quét là lô đã quét
+
+### 10.5. Kiểm thử
+
+`node verifytest.js` (bộ test mô phỏng 8 tình huống: tồn 0, hạ ĐVT 2 cấp, kẹp
+số lượng, đổi giá, ĐVT biến mất, hàng tracking, và trường hợp không có gì đổi).
+
+### 10.6. Tồn dùng chung giữa các hoá đơn đang mở
+
+Nhiều tab hoá đơn cùng ăn **một kho**. Hoá đơn 1 giữ 1 lon thì hoá đơn 2 chỉ còn
+bán được 7 dù cột "SL tồn" vẫn hiện 8.
+
+Trước đây `setQtyByUnit()` **kẹp số im lặng** ngay tại chỗ, nên
+`setQtyNonTracking()` không bao giờ nhận được giá trị vượt ngưỡng và cảnh báo
+sẵn có của nó không bao giờ chạy → thu ngân bấm "+" mà số không nhúc nhích,
+không hiểu vì sao.
+
+Nay có 2 lớp báo:
+
+1. **Ngay trên dòng giỏ** — ô SL tồn kèm chú thích xám nhạt `(−1)`, hover ra
+   tooltip đầy đủ: *"Tồn dùng chung cho mọi hoá đơn đang mở. Hóa đơn 1 đang giữ
+   1 Lốc_4. Hoá đơn này còn bán được 18 Lốc_4."*
+
+   > **Con số này CÙNG ĐVT với cột SL tồn.** Cột hiển thị 19 Lốc_4 thì phần bị
+   > giữ cũng phải tính theo Lốc_4. Bản đầu đếm theo đơn vị nhỏ nhất nên cùng
+   > một tình huống mà hoá đơn này ghi −4, hoá đơn kia ghi −12 — không đối chiếu
+   > được với cột bên cạnh.
+   >
+   > Công thức lấy hiệu của chính 2 số đang hiển thị nên luôn khớp:
+   > `bị giữ = getDisplayStockByUnit() − getMaxSaleQtyByUnit()`.
+   > Hoá đơn kia giữ số lẻ không chia chẵn ĐVT thì tooltip mô tả theo đơn vị
+   > nhỏ nhất ("đang giữ 3 Lon").
+2. **Khi bấm vượt ngưỡng** — toast nêu đích danh:
+   *"Chỉ bán được 7 Lon — Hóa đơn 1 đang giữ 1"*.
+   Không có tab nào giữ thì báo theo tồn: *"Tồn chỉ còn 8 Lon"*.
+
+Hàm dùng lại (pos-cart.js):
+
+```js
+getOtherTabsHoldingProduct(productId)  // [{label: 'Hóa đơn 1', qty: 1}]
+describeOtherTabsHolding(productId)    // "Hóa đơn 1 đang giữ 1"
+getOtherTabsHoldingQty(item)           // 1  — theo ĐVT đang hiển thị
+getOtherTabsHoldingBaseQty(item)       // 4  — theo đơn vị nhỏ nhất
+getStockHoldTooltip(item)              // câu đầy đủ cho tooltip
+```
+
+
+### 10.7. Đồng bộ NỀN sau mỗi thao tác giỏ
+
+Bản đầu chỉ kiểm tra lúc bấm Thanh toán → nhân viên thao tác xong mới bị dội
+cảnh báo, mà màn POS vốn đã nhiều cảnh báo. Nay đẩy việc kiểm lên **ngay lúc
+thao tác giỏ**:
+
+```js
+scheduleCartFreshnessCheck()   // debounce 500ms, gọi sau mỗi thay đổi giỏ
+refreshAllTabsFreshness()      // đối chiếu TOÀN BỘ hoá đơn đang mở
+```
+
+Đang gắn ở: `addToCartWithLot()`, `removeFromCart()`, `changeSaleUnit()`.
+
+**Vì sao quét tất cả các tab:** tồn dùng chung. Bỏ hàng ở hoá đơn 1 là nhả tồn
+cho hoá đơn 2, nên phải tính lại cả hai. Các tab xử lý tuần tự và
+`getUsedQuantityForProduct()` đọc dữ liệu sống, nên tab kẹp trước sẽ nhả chỗ cho
+tab sau — không bị kẹp chồng (tồn 8, hai tab mỗi tab 7 → ra 1 + 7, không phải
+1 + 1).
+
+**Cách báo — cố ý nhẹ, không chắn màn hình:**
+
+| Nơi | Hiển thị |
+|---|---|
+| Nút Thanh toán & Khuyến mãi | Chấm nhỏ nhấp nháy — **KHÔNG khoá nút** |
+| Dòng vừa được tự sửa | Dấu `↻` cam cạnh mã hàng, tooltip = nội dung đã sửa |
+| Dòng hết tồn | Dấu `✕` đỏ, tooltip = lý do |
+| Tổng kết | 1 toast gọn: *"Đã cập nhật N dòng theo tồn & giá mới nhất"* |
+
+Không có gì đổi thì **im lặng hoàn toàn** — không toast, không dấu.
+
+`item._syncNote` / `item._syncBlocked` là 2 field điều khiển dấu trên dòng; hết
+lệch thì tự xoá để nhân viên không hiểu nhầm là vẫn đang sai.
+
+Modal `showCartVerifyModal` giờ chỉ còn là lưới an toàn cuối: vì dữ liệu đã được
+làm mới ngay lúc thao tác, đến lúc bấm Thanh toán gần như không còn gì để báo.
+
+
+### 10.8. Tuyệt đối không chặn thao tác
+
+Bản đầu khoá nút Thanh toán / Khuyến mãi trong lúc đồng bộ nền. Sai: quầy đông
+quét chục hộp sữa, mạng chậm, thu ngân phải đứng chờ chấm xoay mới bấm được —
+không bán được hàng.
+
+Nguyên tắc đã chốt:
+
+1. **`isCartSyncing` chỉ để hiện chấm báo hiệu.** Không bao giờ dùng nó trong
+   `:disabled` hay `canStartCompactCheckout()`.
+2. **Debounce 1,2 giây.** Quét 10 món liên tiếp chỉ hỏi server 1 lần, sau khi
+   thu ngân ngừng tay.
+3. **Bấm Thanh toán giữa chừng vẫn mượt.** `ensureCartReady()` thấy có lần đồng
+   bộ đang chạy (`_cartSyncPromise`) thì **chờ ké** kết quả đó, không bắn thêm
+   request. Đo thực tế: mạng 800ms → bấm giữa chừng chỉ chờ nốt phần còn lại
+   rồi chốt đơn.
+4. **Mất mạng không chặn bán** — bỏ qua lần đồng bộ đó, lần thao tác sau kiểm lại.
+
+> Bài học: đồng bộ nền là để *an toàn hơn mà không ai cảm thấy*. Hễ nó bắt người
+> dùng chờ thì đã hỏng mục đích.
+
+#### Ba lỗi đã sửa sau khi chạy thật
+
+1. **Xoá cache cấu hình ĐVT trước khi gọi server.** Đồng bộ nền cứ 1,2s lại làm
+   rỗng cache của mọi SKU trong giỏ (`force: true` xoá trước rồi mới fetch), nên
+   lần thêm hàng ngay sau đó `enrichProductWithSaleUnits()` không còn gì để dùng
+   và phải **chờ mạng mới thêm được vào giỏ**. Nay `force` chỉ có nghĩa "gọi lại
+   server", cache cũ giữ nguyên để dùng ngay, có kết quả mới thì ghi đè.
+   → Thêm hàng trong lúc đang đồng bộ: **0ms**.
+
+2. **Cờ `searchStockSyncing` kẹt `true`.** Chỉ tắt khi từ khoá không đổi, nên gõ
+   thêm một chữ là request cũ kết thúc mà cờ nằm lì → dòng *"Đang cập nhật tồn &
+   giá mới nhất…"* ở lại vĩnh viễn, nhân viên tưởng hệ thống đang bận. Nay
+   `finally` luôn tắt cờ.
+
+3. **Bỏ hẳn dòng chữ trạng thái dưới bảng tìm kiếm.** Nó gây hiểu nhầm là đang bị
+   khoá. Giữ lại đúng một tín hiệu: ô Tồn/Đơn giá làm mờ khi số chưa được làm
+   mới. Ít chữ, không ai tưởng mình phải chờ.
+
+### 10.9. Thêm vào giỏ phải 0 giây
+
+Thủ phạm cuối cùng: luồng thêm hàng `await enrichProductWithSaleUnits()` — một
+request lấy cấu hình ĐVT. Lần đầu chạm tới SKU nào là phải chờ mạng xong hàng
+mới vào giỏ. Enter, double-click, nút Chọn đều dính.
+
+**Cách sửa:** dòng tìm kiếm ĐÃ mang sẵn `unit` + `price` + `large_unit` /
+`large_unit_price` / `large_unit_ratio` — mà `large_unit` chính là **ĐVT bán
+chính** server lấy từ bảng giá. Đủ để vào giỏ đúng ĐVT, đúng giá, không cần
+hỏi lại.
+
+```js
+buildSaleUnitConfigsFromProduct(product)  // dựng configs từ chính dòng tìm kiếm
+enrichProductWithSaleUnitsSync(product)   // KHÔNG await, dùng cache nếu có
+```
+
+`enrichProductWithSaleUnitsSync()` = cache → nếu chưa có thì dựng tạm từ dòng
+tìm kiếm → **vẫn gọi server ở nền** để chỉnh lại. Mọi luồng thêm giỏ trong
+`pos-category.js` đã đổi sang bản sync này.
+
+Đo với mạng giả lập **3 giây**: dựng ĐVT 1ms, vào giỏ 1ms, chọn đúng `Lốc_4`,
+đủ 2 ĐVT để đổi, giá đơn vị nhỏ nhất đúng 6.500 (26.000/4).
+
+Chặn bán vẫn giữ nguyên: `stock_qty <= 0` lúc chọn thì không cho vào giỏ; đồng
+bộ nền phát hiện hết tồn sau đó thì đánh dấu ✕ và chặn ở bước thanh toán.
+
+> Nguyên tắc: **thao tác của thu ngân không bao giờ được chờ mạng.** Dữ liệu
+> hiển thị có thể cũ vài giây — đã có đồng bộ nền và cổng kiểm tra lúc chốt đơn
+> lo phần đúng sai.
+
+### 10.10. Chặn thêm vượt tồn NGAY, và nút Thanh toán phải nói mình đang làm gì
+
+**Lỗi 1 — thêm vượt tồn rồi mới bị kéo về.** `addProductWithNearestLot()` chỉ
+kiểm tra `stockQty > 0`, không trừ phần đã nằm trong giỏ. Tồn 8 mà bấm Enter
+liên tục vẫn lên 9, rồi 1,2 giây sau đồng bộ nền mới kéo về 8 — nhìn như hệ
+thống "nhận rồi lại nhả".
+
+Nay chặn ngay tại chỗ bằng phép tính **thuần local** (không hỏi mạng nên vẫn
+0 giây):
+
+```js
+available = stockQty − getUsedQuantityForProduct(id)   // trừ MỌI hoá đơn đang mở
+if (available < ratio) → không thêm, báo lý do, trả về false
+```
+
+Thông báo nêu đích danh: *"Đã lấy hết tồn vào giỏ — Hóa đơn 1 đang giữ 8"*.
+Trả `false` nên danh sách tìm kiếm ở lại để chọn mã khác, và **không** báo
+"đã thêm" nữa.
+
+**Lỗi 2 — bấm Thanh toán thì đơ, không biết đang chờ gì.** Hai nguyên nhân:
+
+1. `ensureCartReady()` chạy kiểm tra cuối nhưng `isVerifyingCart` không được
+   dùng ở đâu trên giao diện → nút đứng im như treo. Nay `isCompactCheckoutBusy()`
+   tính cả cờ này, nút hiện **"Đang kiểm tra tồn…"**.
+2. Nếu giỏ vừa đổi mà đồng bộ nền còn đang đếm ngược 1,2s, `ensureCartReady()`
+   **huỷ đồng hồ và chạy ngay** thay vì đợi hết giờ rồi mới bắt đầu.
+   Đo được: 265ms thay vì 1,2s + thời gian mạng.
+
+> Phân biệt hai loại chờ: chờ **nền** (thu ngân đang làm việc khác) thì chỉ
+> chấm nhỏ, không khoá gì; chờ **có chủ đích** (đã bấm Thanh toán) thì phải
+> hiện rõ đang làm gì.

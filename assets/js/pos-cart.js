@@ -202,7 +202,12 @@ window.posCartMethods = {
     return item;
   },
 
-  async fetchSaleUnitConfigsBySkus(skus = []) {
+  /**
+   * @param {string[]} skus
+   * @param {boolean}  force true = bỏ cache, hỏi lại server (dùng khi kiểm tra
+   *                   giỏ trước lúc chốt đơn — giá/ĐVT phải là số mới nhất)
+   */
+  async fetchSaleUnitConfigsBySkus(skus = [], force = false) {
     const cache = this._saleUnitConfigCache || {};
     this._saleUnitConfigCache = cache;
 
@@ -214,7 +219,18 @@ window.posCartMethods = {
       ),
     );
 
-    const missingSkus = safeSkus.filter((sku) => !(sku in cache));
+    /*
+     * force = lấy lại số mới, NHƯNG KHÔNG xoá cache trước.
+     *
+     * Bản đầu xoá sạch cache rồi mới gọi server. Hậu quả: đồng bộ nền cứ 1,2s
+     * lại làm rỗng cache của mọi SKU trong giỏ, nên lần thêm hàng ngay sau đó
+     * enrichProductWithSaleUnits() không còn gì để dùng và phải CHỜ MẠNG mới
+     * thêm được vào giỏ — mạng chậm là thấy đứng hình.
+     * Nay giữ nguyên giá trị cũ để dùng ngay, có kết quả mới thì ghi đè.
+     */
+    const missingSkus = force
+      ? safeSkus
+      : safeSkus.filter((sku) => !(sku in cache));
     if (missingSkus.length === 0) {
       return cache;
     }
@@ -243,6 +259,83 @@ window.posCartMethods = {
     }
 
     return cache;
+  },
+
+  /**
+   * Dựng cấu hình ĐVT NGAY từ dữ liệu đã có sẵn trên dòng tìm kiếm.
+   *
+   * Dòng tìm kiếm đã mang sẵn: đơn vị gốc + giá, và large_unit/large_unit_price/
+   * large_unit_ratio — chính là ĐVT BÁN CHÍNH do server lấy từ bảng giá. Đủ để
+   * thêm vào giỏ đúng ĐVT và đúng giá mà KHÔNG cần hỏi server lần nữa.
+   */
+  buildSaleUnitConfigsFromProduct(product) {
+    const baseUnit = String(product?.baseSaleUnit || product?.unit || "đơn vị").trim() || "đơn vị";
+    const basePrice = Number(product?.price || product?.db_price_after_tax || 0) || null;
+
+    const largeUnit = String(product?.large_unit || "").trim();
+    const largeRatio = Number(product?.large_unit_ratio || 0);
+    const largePrice = Number(product?.large_unit_price || 0);
+    const hasLarge = largeUnit !== "" && largeRatio > 0;
+
+    const configs = [{
+      unit: baseUnit,
+      ratio: 1,
+      unit_price: basePrice,
+      // Không có ĐVT lớn thì đơn vị gốc chính là ĐVT bán chính
+      is_default_unit: hasLarge ? 0 : 1,
+    }];
+
+    if (hasLarge && largeUnit.toLowerCase() !== baseUnit.toLowerCase()) {
+      configs.push({
+        unit: largeUnit,
+        ratio: largeRatio,
+        unit_price: largePrice > 0 ? largePrice : null,
+        is_default_unit: 1,
+      });
+    }
+
+    return configs;
+  },
+
+  /**
+   * Bản KHÔNG CHỜ MẠNG của enrichProductWithSaleUnits — dùng cho luồng thêm
+   * vào giỏ.
+   *
+   * Vì sao: thao tác Enter / double-click phải vào giỏ NGAY. Trước đây luồng
+   * này `await` một request lấy cấu hình ĐVT, mạng chậm là thu ngân đứng chờ.
+   * Nay lấy cache nếu có, không có thì dựng tạm từ chính dòng tìm kiếm (đã đủ
+   * ĐVT chính + giá), rồi để đồng bộ nền chỉnh lại sau nếu lệch.
+   */
+  enrichProductWithSaleUnitsSync(product) {
+    if (!product || typeof product !== "object") return product;
+
+    const sku = String(product.sku || "").trim();
+    const fallbackBaseUnit = String(product.unit || "đơn vị").trim() || "đơn vị";
+
+    const cache = this._saleUnitConfigCache || {};
+    const cached = sku && Array.isArray(cache[sku]) && cache[sku].length > 0 ? cache[sku] : null;
+    const rawConfigs = cached || this.buildSaleUnitConfigsFromProduct(product);
+
+    const saleUnitConfigs = this.normalizeSaleUnitConfigs(rawConfigs, fallbackBaseUnit);
+    const baseCfg = saleUnitConfigs.find((cfg) => Number(cfg.ratio) === 1) || saleUnitConfigs[0];
+    const preferredCfg = this.getPreferredSaleUnitConfig(saleUnitConfigs, fallbackBaseUnit);
+
+    product.saleUnitConfigs = saleUnitConfigs;
+    product.baseSaleUnit = baseCfg?.unit || fallbackBaseUnit;
+    product.baseUnitPriceAfterTax =
+      Number(product.baseUnitPriceAfterTax || product.db_price_after_tax || product.price || 0) || 0;
+    product.baseUnitPriceBeforeTax =
+      Number(product.baseUnitPriceBeforeTax || product.priceBeforeTax || product.price_before_tax || 0) || 0;
+    product.selectedSaleUnit = product.selectedSaleUnit || preferredCfg?.unit || product.baseSaleUnit;
+    product.selectedSaleUnitRatio = Number(product.selectedSaleUnitRatio || preferredCfg?.ratio || 1) || 1;
+    this.applySaleUnitPricing(product, preferredCfg);
+
+    // Chưa có cache thật → hỏi server ở NỀN, không chặn thao tác nào
+    if (!cached && sku) {
+      this.fetchSaleUnitConfigsBySkus([sku]).catch(() => {});
+    }
+
+    return product;
   },
 
   async enrichProductWithSaleUnits(product) {
@@ -368,6 +461,31 @@ window.posCartMethods = {
     const safeSaleQty = Math.min(parsedQty, maxSaleQty);
     const targetBaseQty = safeSaleQty * ratio;
 
+    /*
+     * Xin nhiều hơn mức bán được thì PHẢI nói lý do.
+     *
+     * Trước đây số bị kẹp im lặng ngay tại đây, nên setQtyNonTracking() không
+     * bao giờ thấy giá trị vượt ngưỡng và cảnh báo của nó không bao giờ chạy:
+     * thu ngân bấm "+" mà số không nhúc nhích, không hiểu vì sao.
+     */
+    if (parsedQty > maxSaleQty && typeof this.showToast === "function") {
+      const unit = this.getSelectedSaleUnit(item);
+      const held = typeof this.describeOtherTabsHolding === "function"
+        ? this.describeOtherTabsHolding(item?.productId || item?.tgsProductId)
+        : "";
+
+      if (held) {
+        this.showToast(
+          "warning",
+          `Chỉ bán được ${maxSaleQty} ${unit} — ${held}`,
+        );
+      } else if (maxSaleQty > 0) {
+        this.showToast("warning", `Tồn chỉ còn ${maxSaleQty} ${unit}`);
+      } else {
+        this.showToast("warning", `Không đủ tồn để bán 1 ${unit}`);
+      }
+    }
+
     await this.setQtyNonTracking(item, targetBaseQty);
   },
 
@@ -416,6 +534,10 @@ window.posCartMethods = {
     }
     if (typeof this.checkPromotions === "function") {
       this.checkPromotions();
+    }
+    // Đổi ĐVT → giá và số bán được đổi theo, kiểm lại cho chắc
+    if (typeof this.scheduleCartFreshnessCheck === "function") {
+      this.scheduleCartFreshnessCheck();
     }
   },
 
@@ -1474,6 +1596,103 @@ window.posCartMethods = {
     return totalQty;
   },
 
+  /**
+   * Các hoá đơn KHÁC đang giữ mã hàng này, kèm số lượng.
+   *
+   * Tồn kho dùng chung cho mọi tab đang mở, nên hoá đơn 1 giữ 1 lon là hoá đơn 2
+   * chỉ còn bán được 7. Trước đây thu ngân bấm "+" không lên số mà không hiểu
+   * vì sao — phải nói rõ đang bị giữ ở hoá đơn nào.
+   *
+   * @returns {{label: string, qty: number}[]}
+   */
+  getOtherTabsHoldingProduct(productId) {
+    const activeId = this.activeTabId;
+    const holders = [];
+
+    (this.orderTabs || []).forEach((tab, index) => {
+      if (!tab || tab.id === activeId || !Array.isArray(tab.cart)) return;
+
+      let qty = 0;
+      tab.cart.forEach((item) => {
+        if (item.productId === productId && Array.isArray(item.lotBarcodes)) {
+          qty += item.lotBarcodes.length;
+        }
+      });
+
+      if (qty > 0) {
+        holders.push({
+          label: typeof this.getTabDisplayLabel === "function"
+            ? this.getTabDisplayLabel(tab, index)
+            : "Hóa đơn " + (index + 1),
+          qty,
+        });
+      }
+    });
+
+    return holders;
+  },
+
+  /** Câu mô tả ngắn: "Hóa đơn 1 đang giữ 1" */
+  describeOtherTabsHolding(productId) {
+    const holders = this.getOtherTabsHoldingProduct(productId);
+    if (holders.length === 0) return "";
+    return holders.map((h) => `${h.label} đang giữ ${h.qty}`).join(", ");
+  },
+
+  /** Tổng số lượng mã hàng này đang bị giữ ở các hoá đơn khác — ĐƠN VỊ NHỎ NHẤT */
+  getOtherTabsHoldingBaseQty(item) {
+    const pid = item?.productId || item?.tgsProductId;
+    if (!pid) return 0;
+    return this.getOtherTabsHoldingProduct(pid).reduce((s, h) => s + h.qty, 0);
+  },
+
+  /**
+   * Số lượng bị hoá đơn khác giữ, quy về ĐÚNG ĐVT đang hiển thị ở dòng đó.
+   *
+   * Cột "SL tồn" hiển thị theo ĐVT (VD 19 Lốc_4), nên con số bị giữ cũng phải
+   * cùng đơn vị — trước đây đếm theo đơn vị nhỏ nhất nên cùng một tình huống
+   * mà hoá đơn này ghi −4, hoá đơn kia ghi −12, nhìn không hiểu gì.
+   *
+   * Lấy hiệu của chính 2 con số đang dùng để hiển thị nên luôn khớp:
+   *   tồn hiển thị − còn bán được = bị giữ
+   */
+  getOtherTabsHoldingQty(item) {
+    const shown = this.getDisplayStockByUnit(item);
+    const sellable = this.getMaxSaleQtyByUnit(item);
+    return Math.max(0, shown - sellable);
+  },
+
+  /** Tooltip cho ô SL tồn ở dòng giỏ */
+  getStockHoldTooltip(item) {
+    const pid = item?.productId || item?.tgsProductId;
+    if (!pid) return "";
+
+    const holders = this.getOtherTabsHoldingProduct(pid);
+    if (holders.length === 0) return "";
+
+    const unit = this.getSelectedSaleUnit(item);
+    const ratio = this.getSelectedSaleUnitRatio(item);
+
+    // Mô tả từng hoá đơn theo ĐVT của dòng này cho dễ đối chiếu
+    const parts = holders.map((h) => {
+      const inUnit = ratio > 0 ? h.qty / ratio : h.qty;
+      const label = Number.isInteger(inUnit)
+        ? `${inUnit} ${unit}`
+        : `${h.qty} ${this.getBaseUnitLabel(item)}`;
+      return `${h.label} đang giữ ${label}`;
+    });
+
+    return `Tồn dùng chung cho mọi hoá đơn đang mở. ${parts.join(", ")}. `
+         + `Hoá đơn này còn bán được ${this.getMaxSaleQtyByUnit(item)} ${unit}.`;
+  },
+
+  /** Tên đơn vị nhỏ nhất của dòng giỏ (để mô tả khi số lẻ, không chia chẵn ĐVT) */
+  getBaseUnitLabel(item) {
+    const configs = Array.isArray(item?.saleUnitConfigs) ? item.saleUnitConfigs : [];
+    const base = configs.find((c) => Number(c?.ratio) === 1);
+    return String(base?.unit || item?.baseSaleUnit || item?.unit || "đơn vị");
+  },
+
   addToCartWithLot(product, lotBarcode, lotDetail = null) {
     const tab = this.getCurrentTab();
     // Nâng cao mode + có targetCartKey: thêm barcode vào item hiện tại (openLotModalFromCart)
@@ -1601,6 +1820,10 @@ window.posCartMethods = {
       this.queueCartStateSave();
     }
     this.checkPromotions();
+    // Vừa thêm hàng → đối chiếu lại tồn/giá/ĐVT ở nền cho chắc
+    if (typeof this.scheduleCartFreshnessCheck === "function") {
+      this.scheduleCartFreshnessCheck();
+    }
   },
 
   getTotalLotCount() {
@@ -1783,9 +2006,14 @@ window.posCartMethods = {
     const maxAvailable = (rawItem.stockQty || item.stockQty) - usedInOtherTabs;
 
     if (newQty > maxAvailable) {
+      const held = typeof this.describeOtherTabsHolding === "function"
+        ? this.describeOtherTabsHolding(tgs_product_id)
+        : "";
       this.showToast(
         "warning",
-        `Tối đa ${maxAvailable} sản phẩm (${usedInOtherTabs} đang ở tab khác)`,
+        held
+          ? `Tối đa ${maxAvailable} — ${held}`
+          : `Tối đa ${maxAvailable} sản phẩm (tồn kho)`,
       );
       newQty = maxAvailable;
     }
@@ -1850,6 +2078,10 @@ window.posCartMethods = {
       this.queueCartStateSave();
     }
     this.checkPromotions();
+    // Bỏ hàng khỏi giỏ là nhả tồn cho hoá đơn khác → đồng bộ lại toàn bộ
+    if (typeof this.scheduleCartFreshnessCheck === "function") {
+      this.scheduleCartFreshnessCheck();
+    }
   },
 
   addQty(item, qty) {

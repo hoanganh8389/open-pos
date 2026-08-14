@@ -24,6 +24,9 @@ window.posBarcodeMethods = {
   totalSearchCount: 0, // Tổng số kết quả tìm được (hiển thị "10 trong 36")
   isSearching: false,
   isResolvingSearch: false,
+  // true khi đang hỏi server tồn & giá mới cho các dòng vừa hiện ra.
+  // Sản phẩm lên ngay từ bộ nhớ, còn tồn/giá thì cập nhật sau vài trăm ms.
+  searchStockSyncing: false,
   _pendingSearchOperations: 0,
   showCompactSearchModal: false,
   highlightedSearchIndex: 0,
@@ -795,6 +798,9 @@ window.posBarcodeMethods = {
     }
     this._mergeStockAbort = new AbortController();
 
+    // Bật cờ để bảng tìm kiếm hiện "đang cập nhật tồn & giá"
+    this.searchStockSyncing = true;
+
     try {
       const formData = new FormData();
       formData.append("action", "tgs_pos_get_stock_for_skus");
@@ -851,9 +857,20 @@ window.posBarcodeMethods = {
           item.large_unit_ratio = d.large_unit_ratio || null;
           if (d.price) item.price = d.price;
         }
+
+        // Dòng này đã có số mới → bỏ dấu "dữ liệu cũ" trên giao diện
+        item._priceFresh = true;
       }
     } catch (error) {
       // Silent — polling 30s vẫn sẽ đồng bộ lại
+    } finally {
+      /*
+       * LUÔN tắt cờ. Bản đầu chỉ tắt khi từ khoá không đổi, nên gõ tiếp một
+       * chữ là request cũ kết thúc mà cờ kẹt lại true → dòng "Đang cập nhật
+       * tồn & giá mới nhất…" nằm lì trên màn hình, nhân viên tưởng hệ thống
+       * đang bận và không dám thao tác.
+       */
+      this.searchStockSyncing = false;
     }
   },
 
@@ -902,6 +919,8 @@ window.posBarcodeMethods = {
         large_unit: p.large_unit || null,
         large_unit_price: p.large_unit_price || null,
         large_unit_ratio: p.large_unit_ratio || null,
+        // Nhánh này hỏi thẳng server nên tồn/giá đã là số mới nhất.
+        _priceFresh: true,
       }));
 
       this.searchResults = this.sortSearchResultsForSale(mapped, currentQuery);
@@ -980,6 +999,9 @@ window.posBarcodeMethods = {
         large_unit: p.large_unit || null,
         large_unit_price: p.large_unit_price || null,
         large_unit_ratio: p.large_unit_ratio || null,
+        // Tồn/giá đang là dữ liệu nạp sẵn từ đầu phiên → chưa chắc mới.
+        // mergeRealtimeStockForResults() sẽ bật cờ này lên true sau khi hỏi server.
+        _priceFresh: false,
       }));
 
       // Sort: Sản phẩm có tồn lên đầu, giữ nguyên thứ tự match score
@@ -1026,6 +1048,7 @@ window.posBarcodeMethods = {
             large_unit: p.large_unit || null,
             large_unit_price: p.large_unit_price || null,
             large_unit_ratio: p.large_unit_ratio || null,
+            _priceFresh: false, // cache cũ (TGS_POS_ProductDB) → cần merge lại
           })),
           currentQuery,
         );
@@ -1084,6 +1107,7 @@ window.posBarcodeMethods = {
           large_unit: p.large_unit || null,
           large_unit_price: p.large_unit_price || null,
           large_unit_ratio: p.large_unit_ratio || null,
+          _priceFresh: true, // lấy thẳng từ server
         }));
 
         const sortedProducts = this.sortSearchResultsForSale(

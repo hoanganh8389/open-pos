@@ -1,0 +1,563 @@
+/**
+ * POS Cart Verify — CỔNG KIỂM TRA DUY NHẤT TRƯỚC KHI RA ĐƠN
+ *
+ * Vì sao cần:
+ *   Màn tìm kiếm cố tình hiện sản phẩm NGAY từ bộ nhớ đã nạp sẵn (nhanh), rồi
+ *   mới hỏi server tồn & giá thật. Nghĩa là số tồn / đơn giá lúc thêm vào giỏ
+ *   có thể là số cũ. Nếu cứ thế thanh toán thì:
+ *     - Bán quá tồn (hàng đã hết ở kho nhưng giỏ vẫn cho bán)
+ *     - Sai tiền (giá bảng giá vừa đổi)
+ *     - Dòng đang chọn ĐVT lớn (VD Thùng) nhưng tồn chỉ còn 3 lon → không bán
+ *       nổi 1 thùng, phải hạ về ĐVT nhỏ hơn
+ *
+ * Nguyên tắc thiết kế:
+ *   - TỰ SỬA những gì sửa được (đổi ĐVT, kẹp số lượng, cập nhật giá) rồi báo
+ *     lại một lượt cho nhân viên — không bắt họ tự mò.
+ *   - CHỈ CHẶN khi thật sự không bán được (tồn = 0).
+ *   - Chạy nhanh: 2 request song song, có ngưỡng bỏ qua nếu vừa kiểm tra xong.
+ *
+ * Dùng ở: submitOrder(), mở modal khuyến mãi — và bất cứ thao tác nào chốt đơn.
+ */
+window.posCartVerifyMethods = {
+  /** Bỏ qua kiểm tra lại nếu lần trước cách đây chưa quá ngần này (ms) */
+  CART_VERIFY_TTL: 4000,
+
+  // ── State ────────────────────────────────────────────────────────────
+  isVerifyingCart: false,
+  showCartVerifyModal: false,
+  cartVerifyReport: { changes: [], blockers: [], refreshed: false },
+  _lastCartVerifyAt: 0,
+  _lastCartVerifyBlocked: false,
+
+  /** true khi đang đồng bộ nền — CHỈ để hiện chấm nhỏ, không khoá nút nào */
+  isCartSyncing: false,
+  _cartSyncTimer: null,
+  _cartSyncPromise: null,
+
+  /* ══════════════════════════════════════════════════════════════════════
+   * ĐỒNG BỘ NỀN SAU MỖI THAO TÁC GIỎ
+   *
+   * Triết lý: đừng để nhân viên bấm Thanh toán rồi mới dội cảnh báo. Cứ thêm
+   * / bớt / đổi ĐVT là âm thầm đối chiếu lại tồn - giá - ĐVT với server, tự
+   * sửa, đánh dấu nhẹ trên dòng bị đổi. Trong lúc đó khoá tạm nút chốt đơn
+   * cho an toàn. Đến lúc bấm Thanh toán thì số liệu đã đúng sẵn, modal cảnh
+   * báo gần như không còn phải bật.
+   * ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Gọi sau mỗi thay đổi giỏ.
+   *
+   * Debounce DÀI (1,2s) là có chủ ý: quầy đông quét liên tục chục món thì chỉ
+   * hỏi server 1 lần sau khi thu ngân ngừng tay, không phải mỗi món một lần.
+   * Đồng bộ chạy ngầm, KHÔNG chặn thao tác nào.
+   */
+  scheduleCartFreshnessCheck(delay = 1200) {
+    clearTimeout(this._cartSyncTimer);
+    this._cartSyncTimer = setTimeout(() => {
+      this.refreshAllTabsFreshness();
+    }, delay);
+  },
+
+  /**
+   * Chờ lần đồng bộ nền đang chạy (nếu có) thay vì bắn thêm request mới.
+   * Dùng khi thu ngân bấm Thanh toán đúng lúc đang đồng bộ.
+   */
+  async waitForCartSync() {
+    if (this._cartSyncPromise) {
+      try { await this._cartSyncPromise; } catch (e) { /* mặc kệ, có lưới ở dưới */ }
+    }
+  },
+
+  /**
+   * Đối chiếu lại TOÀN BỘ hoá đơn đang mở (không chỉ tab hiện tại) — vì tồn
+   * dùng chung, sửa tab này có thể mở ra chỗ trống cho tab kia.
+   */
+  refreshAllTabsFreshness() {
+    // Giữ promise để chỗ khác (ensureCartReady) chờ ké, không bắn request trùng
+    this._cartSyncPromise = this._doRefreshAllTabs().finally(() => {
+      this._cartSyncPromise = null;
+    });
+    return this._cartSyncPromise;
+  },
+
+  async _doRefreshAllTabs() {
+    const tabs = Array.isArray(this.orderTabs) ? this.orderTabs : [];
+    const allLines = [];
+    tabs.forEach((tab) => {
+      if (tab && Array.isArray(tab.cart)) {
+        tab.cart.forEach((it) => {
+          if (it && String(it.sku || "").trim() !== "") allLines.push(it);
+        });
+      }
+    });
+
+    if (allLines.length === 0) {
+      this.isCartSyncing = false;
+      return;
+    }
+
+    const skus = Array.from(new Set(allLines.map((it) => String(it.sku).trim())));
+
+    this.isCartSyncing = true;
+    let stockMap = {};
+    let configMap = {};
+
+    try {
+      [stockMap, configMap] = await Promise.all([
+        this.fetchStockMapForSkus(skus),
+        /*
+         * force = FALSE ở đồng bộ nền (khác lúc chốt đơn).
+         *
+         * Tồn thì đổi liên tục, còn cấu hình ĐVT + giá của bảng giá thì gần như
+         * đứng yên trong ca bán. Quét 10 món mà lần nào cũng nạp lại cấu hình
+         * là tự bắt trình duyệt xếp hàng 2 request/lần — mỗi host chỉ được ~6
+         * kết nối song song, đã có polling tồn + kiểm khuyến mãi tranh chỗ rồi.
+         * Lúc bấm Thanh toán mới ép nạp mới (force = true).
+         */
+        typeof this.fetchSaleUnitConfigsBySkus === "function"
+          ? this.fetchSaleUnitConfigsBySkus(skus)
+          : Promise.resolve({}),
+      ]);
+    } catch (e) {
+      // Mạng chập chờn thì thôi, lần thao tác sau kiểm lại. Không chặn bán.
+      this.isCartSyncing = false;
+      return;
+    }
+
+    const report = { changes: [], blockers: [], refreshed: true };
+
+    // Xử lý TỪNG TAB theo thứ tự: tab xử lý trước bị kẹp sẽ nhả tồn cho tab sau
+    tabs.forEach((tab) => {
+      if (!tab || !Array.isArray(tab.cart)) return;
+      tab.cart.forEach((item) => {
+        if (!item || String(item.sku || "").trim() === "") return;
+        this._verifyLine(item, stockMap, configMap, report, tab);
+      });
+    });
+
+    this.isCartSyncing = false;
+    this._lastCartVerifyAt = Date.now();
+    this._lastCartVerifyBlocked = report.blockers.length > 0;
+
+    if (typeof this.updateChange === "function") this.updateChange();
+
+    if (report.changes.length > 0 || report.blockers.length > 0) {
+      if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
+      if (typeof this.checkPromotions === "function") this.checkPromotions();
+      this._announceSilentSync(report);
+    }
+  },
+
+  /**
+   * Báo nhẹ nhàng: 1 toast gọn + dấu ↻ trên dòng bị sửa (đã gắn trong _verifyLine).
+   * Cố ý KHÔNG bật modal — dòng nào đổi thì nhìn thấy ngay trên bảng.
+   */
+  _announceSilentSync(report) {
+    if (typeof this.showToast !== "function") return;
+
+    if (report.blockers.length > 0) {
+      const names = report.blockers.map((b) => b.name || b.sku).slice(0, 2).join(", ");
+      this.showToast(
+        "warning",
+        `${names}${report.blockers.length > 2 ? "…" : ""} vừa hết tồn — cần bỏ khỏi giỏ`,
+      );
+      return;
+    }
+
+    this.showToast(
+      "info",
+      `Đã cập nhật ${report.changes.length} dòng theo tồn & giá mới nhất`,
+    );
+  },
+
+  /**
+   * Cổng chính. Trả về true nếu được phép đi tiếp.
+   *
+   * @param {Object} opts
+   *   - silent   : không hiện thông báo (dùng khi chạy nền)
+   *   - force    : bỏ qua TTL, luôn hỏi server
+   *   - actionLabel : tên thao tác để ghi trong thông báo
+   * @returns {Promise<boolean>}
+   */
+  async ensureCartReady(opts = {}) {
+    const { silent = false, force = false, actionLabel = "thanh toán" } = opts;
+
+    const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    if (!tab || !Array.isArray(tab.cart) || tab.cart.length === 0) {
+      return true;
+    }
+
+    /*
+     * Giỏ vừa đổi nhưng đồng bộ nền còn đang đếm ngược (debounce 1,2s) →
+     * chạy NGAY, đừng bắt thu ngân chờ hết đồng hồ rồi mới bắt đầu kiểm.
+     */
+    if (this._cartSyncTimer && !this._cartSyncPromise) {
+      clearTimeout(this._cartSyncTimer);
+      this._cartSyncTimer = null;
+      this.isVerifyingCart = true;
+      await this.refreshAllTabsFreshness();
+      this.isVerifyingCart = false;
+
+      if (this._lastCartVerifyBlocked) {
+        this.showCartVerifyModal = true;
+        return false;
+      }
+      return true;
+    }
+
+    // Đang có lần đồng bộ nền chạy dở → chờ nó xong rồi dùng luôn kết quả,
+    // không bắn thêm request. Bấm Thanh toán giữa chừng vẫn mượt.
+    if (this._cartSyncPromise) {
+      this.isVerifyingCart = true;
+      await this.waitForCartSync();
+      this.isVerifyingCart = false;
+
+      if (this._lastCartVerifyBlocked) {
+        this.showCartVerifyModal = true;
+        return false;
+      }
+      return true;
+    }
+
+    // Vừa kiểm tra xong thì đi tiếp luôn, tránh nhân viên bấm 2 lần phải chờ 2 lần
+    const now = Date.now();
+    if (!force && this._lastCartVerifyAt && now - this._lastCartVerifyAt < this.CART_VERIFY_TTL) {
+      return !this._lastCartVerifyBlocked;
+    }
+
+    this.isVerifyingCart = true;
+    let report;
+    try {
+      report = await this.verifyCartAgainstServer(tab);
+    } catch (e) {
+      console.warn("[POS] Kiểm tra giỏ thất bại:", e);
+      // Mất mạng thì không chặn bán — nhân viên vẫn phải làm việc được.
+      this.isVerifyingCart = false;
+      if (!silent && typeof this.showToast === "function") {
+        this.showToast("warning", "Không kiểm tra được tồn/giá mới nhất. Vẫn cho tiếp tục.");
+      }
+      return true;
+    }
+    this.isVerifyingCart = false;
+
+    this._lastCartVerifyAt = Date.now();
+    this._lastCartVerifyBlocked = report.blockers.length > 0;
+
+    if (report.blockers.length > 0) {
+      this.cartVerifyReport = report;
+      this.showCartVerifyModal = true;
+      return false;
+    }
+
+    if (report.changes.length > 0) {
+      // Có tự sửa → cho xem rồi bấm lại, tránh chốt đơn với số khác số vừa nhìn
+      this.cartVerifyReport = report;
+      this.showCartVerifyModal = true;
+      return false;
+    }
+
+    if (!silent && report.refreshed && typeof this.showToast === "function") {
+      // Không đổi gì: đi tiếp luôn, không làm phiền
+    }
+
+    return true;
+  },
+
+  /**
+   * Đối chiếu từng dòng giỏ với tồn & bảng giá mới nhất trên server.
+   * Tự sửa được thì sửa, ghi lại mọi thay đổi để báo cho nhân viên.
+   */
+  async verifyCartAgainstServer(tab) {
+    const report = { changes: [], blockers: [], refreshed: false };
+
+    const lines = tab.cart.filter((it) => it && String(it.sku || "").trim() !== "");
+    if (lines.length === 0) return report;
+
+    const skus = Array.from(new Set(lines.map((it) => String(it.sku).trim())));
+
+    // 2 request song song: tồn kho realtime + cấu hình ĐVT/giá theo bảng giá
+    const [stockMap, configMap] = await Promise.all([
+      this.fetchStockMapForSkus(skus),
+      typeof this.fetchSaleUnitConfigsBySkus === "function"
+        ? this.fetchSaleUnitConfigsBySkus(skus, true)
+        : Promise.resolve({}),
+    ]);
+
+    report.refreshed = true;
+
+    for (const item of lines) {
+      this._verifyLine(item, stockMap, configMap, report, tab);
+    }
+
+    // Giỏ vừa đổi số lượng/giá → tính lại tiền và khuyến mãi
+    if (report.changes.length > 0) {
+      if (typeof this.updateChange === "function") this.updateChange();
+      if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
+      if (typeof this.checkPromotions === "function") this.checkPromotions();
+    }
+
+    return report;
+  },
+
+  /**
+   * Xử lý MỘT dòng giỏ: cập nhật tồn, giá, ĐVT; tự sửa nếu bán không được.
+   * Dùng chung cho cả kiểm tra lúc chốt đơn lẫn đồng bộ nền sau mỗi thao tác.
+   *
+   * Mọi thay đổi đều ghi vào `item._syncNote` để hiện dấu ↻ ngay trên dòng.
+   */
+  _verifyLine(item, stockMap, configMap, report, tab) {
+    {
+      const sku = String(item.sku).trim();
+      const stockInfo = stockMap[sku];
+
+      // Server không trả về SKU này → giữ nguyên, không đoán bừa
+      if (!stockInfo) return;
+
+      const notes = [];
+      const freshStock = Number(stockInfo.qty || 0);
+      const oldStock = Number(item.stockQty || 0);
+      item.stockQty = freshStock;
+      item.stock_qty = freshStock;
+
+      // Chốt giá & ĐVT ĐANG hiển thị TRƯỚC khi thay bảng cấu hình mới,
+      // nếu không thì lát nữa so sánh giá cũ với chính nó → không phát hiện
+      // được là giá vừa đổi.
+      const oldUnit = String(item.selectedSaleUnit || item.unit || "");
+      const oldUnitPrice = this._verifyUnitPrice(item);
+
+      // ── 1. Cập nhật lại bảng ĐVT + giá theo bảng giá hiện hành ──────────
+      const rawConfigs = Array.isArray(configMap?.[sku]) ? configMap[sku] : [];
+      if (rawConfigs.length > 0 && typeof this.normalizeSaleUnitConfigs === "function") {
+        item.saleUnitConfigs = this.normalizeSaleUnitConfigs(
+          rawConfigs,
+          item.baseSaleUnit || item.unit || "đơn vị",
+        );
+      }
+
+      const configs = Array.isArray(item.saleUnitConfigs) ? item.saleUnitConfigs : [];
+
+      // ĐVT đang chọn còn tồn tại trong bảng giá không?
+      let cfg = typeof this.getSaleUnitConfig === "function"
+        ? this.getSaleUnitConfig(configs, oldUnit, item.selectedSaleUnitRatio || 1)
+        : null;
+
+      if (!cfg && configs.length > 0) {
+        cfg = typeof this.getPreferredSaleUnitConfig === "function"
+          ? this.getPreferredSaleUnitConfig(configs, item.unit || "đơn vị")
+          : configs[0];
+        this._verifyApplyUnit(item, cfg);
+        const msg = `ĐVT "${oldUnit}" không còn trong bảng giá → chuyển sang "${cfg.unit}"`;
+        notes.push(msg);
+        report.changes.push({ sku, name: item.name, type: "unit_gone", message: msg });
+      }
+
+      // ── 2. Tồn = 0 → không bán được, phải chặn ──────────────────────────
+      const usedOtherTabs = this._verifyUsedInOtherTabs(item);
+      const available = Math.max(0, freshStock - usedOtherTabs);
+
+      if (available <= 0) {
+        const msg = oldStock > 0
+          ? `Vừa hết hàng (trước đó hiển thị còn ${oldStock})`
+          : "Hết hàng";
+        item._syncNote = msg;
+        item._syncBlocked = true;
+        report.blockers.push({ sku, name: item.name, type: "out_of_stock", message: msg });
+        return;
+      }
+      item._syncBlocked = false;
+
+      // ── 3. ĐVT đang chọn quá lớn so với tồn → hạ về ĐVT bán được ────────
+      let ratio = Number(item.selectedSaleUnitRatio || 1) || 1;
+
+      if (ratio > available) {
+        const better = this._verifyPickSellableUnit(configs, available);
+        if (better && Number(better.ratio || 1) !== ratio) {
+          const beforeUnit = String(item.selectedSaleUnit || "");
+          this._verifyApplyUnit(item, better);
+          ratio = Number(item.selectedSaleUnitRatio || 1) || 1;
+          const msg = `Tồn còn ${available} → không đủ 1 "${beforeUnit}", chuyển sang "${better.unit}"`;
+          notes.push(msg);
+          report.changes.push({ sku, name: item.name, type: "unit_downgraded", message: msg });
+        }
+      }
+
+      // ── 4. Kẹp số lượng theo tồn thật ───────────────────────────────────
+      const baseQty = typeof this.getItemBaseQty === "function"
+        ? this.getItemBaseQty(item)
+        : Number(item.qty || 0);
+
+      if (baseQty > available) {
+        const maxSaleQty = Math.floor(available / ratio);
+        const newBaseQty = Math.max(0, maxSaleQty * ratio);
+
+        if (newBaseQty <= 0) {
+          const msg = `Tồn còn ${available}, không đủ 1 "${item.selectedSaleUnit}"`;
+          item._syncNote = msg;
+          item._syncBlocked = true;
+          report.blockers.push({ sku, name: item.name, type: "out_of_stock", message: msg });
+          return;
+        }
+
+        const oldSaleQty = Math.floor(baseQty / ratio);
+        this._verifySetBaseQty(item, newBaseQty);
+        const msg = `Số lượng ${oldSaleQty} → ${maxSaleQty} ${item.selectedSaleUnit} (tồn chỉ còn ${available})`;
+        notes.push(msg);
+        report.changes.push({ sku, name: item.name, type: "qty_clamped", message: msg });
+      }
+
+      // ── 5. Giá theo ĐVT có đổi không ────────────────────────────────────
+      if (typeof this.applySaleUnitPricing === "function") {
+        const matched = typeof this.getSaleUnitConfig === "function"
+          ? this.getSaleUnitConfig(
+              item.saleUnitConfigs || [],
+              item.selectedSaleUnit || "",
+              item.selectedSaleUnitRatio || 1,
+            )
+          : null;
+        // Xoá giá gốc đã ghim để tính lại theo cấu hình mới
+        item.baseUnitPriceAfterTax = 0;
+        item.baseUnitPriceBeforeTax = 0;
+        this.applySaleUnitPricing(item, matched);
+      }
+
+      const newUnitPrice = this._verifyUnitPrice(item);
+      if (oldUnitPrice > 0 && newUnitPrice > 0 && Math.abs(newUnitPrice - oldUnitPrice) >= 1) {
+        const msg = `Đơn giá ${this._verifyMoney(oldUnitPrice)} → ${this._verifyMoney(newUnitPrice)} / ${item.selectedSaleUnit}`;
+        notes.push(msg);
+        report.changes.push({ sku, name: item.name, type: "price_changed", message: msg });
+      }
+
+      // Dấu ↻ trên dòng + tooltip nói rõ vừa đổi gì. Không có gì đổi thì xoá
+      // dấu cũ để nhân viên không hiểu nhầm là vẫn đang lệch.
+      item._syncNote = notes.length > 0 ? notes.join(" · ") : "";
+    }
+  },
+
+  /** Hỏi server tồn kho realtime cho danh sách SKU */
+  async fetchStockMapForSkus(skus) {
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_get_stock_for_skus");
+    formData.append("skus", JSON.stringify(skus));
+    formData.append(
+      "nonce",
+      window.posTailwindConfig?.tgsNonce || window.posTailwindConfig?.nonce || "",
+    );
+
+    const res = await fetch(
+      window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+      { method: "POST", body: formData },
+    );
+    const data = await res.json();
+    return (data?.success && data.data?.inventory) ? data.data.inventory : {};
+  },
+
+  /* ── Trợ giúp nội bộ ─────────────────────────────────────────────────── */
+
+  /** Giá của trọn 1 ĐVT đang chọn */
+  _verifyUnitPrice(item) {
+    if (typeof this.getDisplayPriceByUnit === "function") {
+      return Number(this.getDisplayPriceByUnit(item) || 0);
+    }
+    const ratio = Number(item?.selectedSaleUnitRatio || 1) || 1;
+    return Number(item?.price || 0) * ratio;
+  },
+
+  _verifyMoney(n) {
+    return Number(n || 0).toLocaleString("vi-VN") + "đ";
+  },
+
+  /** Số lượng SKU này đang bị giữ ở các hoá đơn (tab) khác */
+  _verifyUsedInOtherTabs(item) {
+    if (typeof this.getUsedQuantityForProduct !== "function") return 0;
+    const pid = item.tgsProductId || item.productId;
+    if (!pid) return 0;
+    const currentBaseQty = typeof this.getItemBaseQty === "function"
+      ? this.getItemBaseQty(item)
+      : Number(item.qty || 0);
+    return Math.max(0, this.getUsedQuantityForProduct(pid) - currentBaseQty);
+  },
+
+  /**
+   * Chọn ĐVT lớn nhất mà tồn hiện tại vẫn bán được ít nhất 1 đơn vị.
+   * Không có thì lấy ĐVT nhỏ nhất (tỷ lệ 1).
+   */
+  _verifyPickSellableUnit(configs, available) {
+    const list = (Array.isArray(configs) ? configs : [])
+      .filter((c) => Number(c?.ratio || 0) > 0)
+      .sort((a, b) => Number(b.ratio) - Number(a.ratio));
+
+    const fit = list.find((c) => Number(c.ratio) <= available);
+    if (fit) return fit;
+
+    return list.find((c) => Number(c.ratio) === 1) || list[list.length - 1] || null;
+  },
+
+  /** Gán ĐVT mới cho dòng giỏ (kèm tính lại giá theo ĐVT đó) */
+  _verifyApplyUnit(item, cfg) {
+    if (!cfg) return;
+    item.selectedSaleUnit = String(cfg.unit || item.selectedSaleUnit || "");
+    item.selectedSaleUnitRatio = Number(cfg.ratio || 1) || 1;
+    item.baseUnitPriceAfterTax = 0;
+    item.baseUnitPriceBeforeTax = 0;
+    if (typeof this.applySaleUnitPricing === "function") {
+      this.applySaleUnitPricing(item, cfg);
+    }
+  },
+
+  /**
+   * Đặt lại số lượng (theo đơn vị nhỏ nhất) cho dòng KHÔNG tracking.
+   * Hàng tracking gắn với mã lô đã quét — không tự ý đụng vào.
+   */
+  _verifySetBaseQty(item, newBaseQty) {
+    if (item.isTracking) return;
+
+    if (!Array.isArray(item.lotBarcodes)) {
+      item.lotBarcodes = [];
+    }
+
+    const current = item.lotBarcodes.length;
+    if (newBaseQty === current) return;
+
+    if (newBaseQty < current) {
+      item.lotBarcodes.splice(newBaseQty);
+    } else {
+      const pid = item.tgsProductId || item.productId || "X";
+      for (let i = current; i < newBaseQty; i++) {
+        item.lotBarcodes.push(
+          `NO_TRACK_${pid}_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        );
+      }
+    }
+    item.qty = item.lotBarcodes.length;
+  },
+
+  /* ── Modal báo kết quả ───────────────────────────────────────────────── */
+
+  closeCartVerifyModal() {
+    this.showCartVerifyModal = false;
+  },
+
+  /** Bấm "Đã hiểu" ở modal: bỏ dòng hết hàng rồi cho bán tiếp */
+  removeBlockedCartLines() {
+    const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    const report = this.cartVerifyReport;
+    if (!tab || !report || report.blockers.length === 0) {
+      this.showCartVerifyModal = false;
+      return;
+    }
+
+    const blockedSkus = new Set(report.blockers.map((b) => String(b.sku)));
+    tab.cart = tab.cart.filter((it) => !blockedSkus.has(String(it.sku || "")));
+
+    if (typeof this.updateChange === "function") this.updateChange();
+    if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
+    if (typeof this.checkPromotions === "function") this.checkPromotions();
+
+    this._lastCartVerifyBlocked = false;
+    this.showCartVerifyModal = false;
+
+    if (typeof this.showToast === "function") {
+      this.showToast("info", `Đã bỏ ${blockedSkus.size} mặt hàng hết tồn khỏi giỏ`);
+    }
+  },
+};

@@ -371,6 +371,7 @@ function initPosApp() {
   const barcodeMethods = window.posBarcodeMethods || {};
   const categoryMethods = window.posCategoryMethods || {};
   const cartMethods = window.posCartMethods || {};
+  const cartVerifyMethods = window.posCartVerifyMethods || {};
   const customerMethods = window.posCustomerMethods || {};
   const promotionMethods = window.posPromotionMethods || {};
   const paymentMethods = window.posPaymentMethods || {};
@@ -390,6 +391,7 @@ function initPosApp() {
     ...barcodeMethods,
     ...categoryMethods,
     ...cartMethods,
+    ...cartVerifyMethods,
     ...customerMethods,
     ...promotionMethods,
     ...paymentMethods,

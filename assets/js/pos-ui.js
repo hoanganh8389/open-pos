@@ -730,6 +730,19 @@ window.posUiMethods = {
     return hasPending || (hasSelectableRows && selectedCount === 0);
   },
 
+  /**
+   * Khuyến mãi tính theo số lượng & giá của giỏ, nên cũng phải chốt lại
+   * tồn/giá trước khi mở — tránh chọn quà theo số liệu cũ.
+   * Chạy nền (silent) để không làm chậm thao tác mở modal.
+   */
+  async openCompactPromotionModalChecked() {
+    if (typeof this.ensureCartReady === "function") {
+      const ready = await this.ensureCartReady({ silent: true, actionLabel: "chọn khuyến mãi" });
+      if (!ready) return; // modal cảnh báo đã tự mở
+    }
+    this.openCompactPromotionModal();
+  },
+
   openCompactPromotionModal(markAcknowledged = true) {
     if (markAcknowledged) {
       this.compactPromoAcknowledged = true;
@@ -857,13 +870,28 @@ window.posUiMethods = {
     );
   },
 
+  /**
+   * Đang đối chiếu tồn/giá ở nền hay không.
+   *
+   * CHỈ để hiện chấm nhỏ báo hiệu — TUYỆT ĐỐI KHÔNG dùng để khoá nút.
+   * Quầy đông, quét chục món, mạng chậm mà cứ phải chờ đồng bộ xong mới bấm
+   * được thì không bán được hàng. Nếu thu ngân bấm Thanh toán đúng lúc đang
+   * đồng bộ thì ensureCartReady() sẽ chờ hộ ngay tại đó (xem pos-cart-verify).
+   */
+  isWaitingStockSync() {
+    return !!this.isCartSyncing;
+  },
+
   isCompactCheckoutBusy() {
     return !!(
       this.isPromotionCheckQueued ||
       this.isCheckingPromotions ||
       this.isSavingOrder ||
       this.isVerifyingBankTransfer ||
-      this.isReceiptLoading
+      this.isReceiptLoading ||
+      // Bấm Thanh toán xong hệ thống còn đối chiếu tồn/giá lần cuối. Đây là
+      // lúc thu ngân ĐANG chờ nên phải hiện rõ, không để nút đứng im như treo.
+      this.isVerifyingCart
     );
   },
 
