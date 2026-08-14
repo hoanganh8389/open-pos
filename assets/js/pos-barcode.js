@@ -97,6 +97,34 @@ window.posBarcodeMethods = {
     this.selectedSearchResultKeys = next;
     this.selectedSearchIndex = index;
     this.highlightedSearchIndex = index;
+
+    /*
+     * TRẢ CON TRỎ VỀ Ô TÌM KIẾM sau khi click chọn dòng.
+     *
+     * Phím Enter được bắt bằng x-on:keydown gắn TRÊN Ô INPUT. Click vào một
+     * dòng trong dropdown làm ô mất focus → bấm Enter không ai nhận, thu ngân
+     * tưởng hệ thống lỗi. Đưa focus về là Enter chạy lại bình thường, đồng thời
+     * gõ tiếp mã khác cũng không phải click lại vào ô.
+     */
+    this._refocusSearchAfterRowClick();
+  },
+
+  /** Đưa con trỏ về ô tìm kiếm mà KHÔNG bôi đen (giữ nguyên từ khoá đang gõ) */
+  _refocusSearchAfterRowClick() {
+    clearTimeout(this._refocusAfterRowClickTimer);
+    this._refocusAfterRowClickTimer = setTimeout(() => {
+      try {
+        // Trang có 2 thẻ trùng id="barcode-search-input" (layout compact +
+        // layout cũ) — lấy thẻ đang hiển thị, không dùng getElementById.
+        const inputs = Array.from(
+          document.querySelectorAll("#barcode-search-input"),
+        ).filter((el) => el && el.offsetParent !== null);
+        const input = inputs[0] || document.getElementById("barcode-search-input");
+        if (input) {
+          input.focus({ preventScroll: true });
+        }
+      } catch (e) {}
+    }, 0);
   },
 
   getSelectedCompactSearchProducts() {
@@ -129,7 +157,7 @@ window.posBarcodeMethods = {
   async addSelectedCompactSearchProducts(options = {}) {
     const products = this.getSelectedCompactSearchProducts();
     if (products.length === 0) {
-      return;
+      return 0;
     }
 
     const keepSearchOpen = options?.keepSearchOpen === true;
@@ -146,14 +174,21 @@ window.posBarcodeMethods = {
       autoClosableProducts.push(product);
     });
 
+    // Đếm số dòng THẬT SỰ vào giỏ để chỗ gọi biết có nên dọn ô tìm kiếm không.
+    // Hết tồn / ĐVT không còn giá → selectProductFromSearch trả false.
+    let addedCount = 0;
+
     for (let index = 0; index < autoClosableProducts.length; index += 1) {
       const product = autoClosableProducts[index];
       const isLastProduct = index === autoClosableProducts.length - 1;
 
-      await this.selectProductFromSearch(product, {
+      const ok = await this.selectProductFromSearch(product, {
         source: "search",
         keepSearchOpen: keepSearchOpen || !isLastProduct,
       });
+      if (ok !== false) {
+        addedCount += 1;
+      }
     }
 
     if (skippedProducts.length > 0) {
@@ -166,6 +201,8 @@ window.posBarcodeMethods = {
     if (keepSearchOpen) {
       this.clearCompactSearchSelection();
     }
+
+    return addedCount;
   },
 
   beginSearchLoading() {
@@ -795,13 +832,26 @@ window.posBarcodeMethods = {
    */
   mergeRealtimeStockForResults(queryAtRequest) {
     clearTimeout(this._mergeStockTimer);
+
+    /*
+     * Bật cờ NGAY từ lúc hẹn giờ, không đợi request chạy.
+     *
+     * Merge có debounce 350ms. Nếu chỉ bật cờ khi request bắt đầu thì dải trạng
+     * thái loé "Tồn & giá đã cập nhật" (màu xanh lá) rồi mới đổi sang "đang
+     * lấy" — nhìn như số đã chốt trong khi thực tế còn là số nạp sẵn.
+     */
+    this.searchStockSyncing = true;
+
     this._mergeStockTimer = setTimeout(() => {
       this._doMergeRealtimeStock(queryAtRequest);
     }, 350);
   },
 
   async _doMergeRealtimeStock(queryAtRequest) {
+    // Hai lối thoát sớm dưới đây PHẢI tắt cờ, nếu không dải trạng thái xoay mãi
+    // dù chẳng có request nào đang chạy.
     if (!Array.isArray(this.searchResults) || this.searchResults.length === 0) {
+      this.searchStockSyncing = false;
       return;
     }
 
@@ -809,7 +859,10 @@ window.posBarcodeMethods = {
     const skus = this.searchResults
       .map((item) => item.sku)
       .filter(Boolean);
-    if (skus.length === 0) return;
+    if (skus.length === 0) {
+      this.searchStockSyncing = false;
+      return;
+    }
 
     // Hủy request tồn/giá đang chạy (nếu có) — tránh xếp hàng chồng chất khi gõ nhanh
     if (this._mergeStockAbort) {
@@ -1256,24 +1309,29 @@ window.posBarcodeMethods = {
 
     if (e.key === "Enter") {
       e.preventDefault();
-      const product = this.searchResults[this.highlightedSearchIndex];
-      if (!product) return;
+      /*
+       * Enter = thêm ĐÚNG NHỮNG DÒNG ĐANG CHỌN, không chỉ dòng đang sáng.
+       *
+       * getSelectedCompactSearchProducts() xử lý sẵn cả 3 kiểu thao tác:
+       *   1. Tích nhiều dòng  → thêm hết
+       *   2. Click 1 dòng     → thêm dòng đó (trước đây phải double-click)
+       *   3. Chỉ ↑/↓ di chuột → thêm dòng đang sáng
+       *
+       * Trước đây Enter luôn lấy `searchResults[highlightedSearchIndex]` nên
+       * tích 5 dòng rồi Enter cũng chỉ vào giỏ 1 dòng.
+       */
+      const picked = typeof this.getSelectedCompactSearchProducts === "function"
+        ? this.getSelectedCompactSearchProducts()
+        : [];
+      if (!picked.length) return;
 
       Promise.resolve(
-        this.selectProductFromSearch(product, {
-          source: "search",
-          keepSearchOpen: true,
-        }),
-      ).then((ok) => {
-        // Chọn thành công (có tồn, đã thêm/đã mở modal số lượng) → đóng danh sách
-        // + xoá ô tìm kiếm để sẵn sàng gõ mã mới.
-        // Hết tồn / không chọn được (ok === false) → giữ danh sách để chọn mã khác.
-        if (ok === false) return;
-        this.keyword = "";
-        this.searchResults = [];
-        this.totalSearchCount = 0;
-        if (typeof this.closeCompactSearchModal === "function") {
-          this.closeCompactSearchModal();
+        this.addSelectedCompactSearchProducts({ keepSearchOpen: false }),
+      ).then((addedCount) => {
+        // Không thêm được dòng nào (hết tồn…) → giữ danh sách để chọn mã khác
+        if (!addedCount) return;
+        if (typeof this.finishAutoAddedSearch === "function") {
+          this.finishAutoAddedSearch();
         }
       });
     }

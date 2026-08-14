@@ -1028,6 +1028,92 @@ if (
         text-underline-offset: 3px;
     }
 
+    /* ── Dải trạng thái tồn/giá ──────────────────────────────────────────
+       Nằm TRONG khối ghim đáy chung với hàng nút (.pos-compact-search-foot),
+       không tự ghim riêng — trước đây sticky riêng ở bottom:44px nên nó đè
+       lên dòng cuối của bảng, chữ chồng chữ. */
+    .pos-search-freshness {
+        display: flex;
+        align-items: center;
+        padding: 5px 12px;
+        font-size: 12px;
+        font-weight: 600;
+        border-top: 1px solid rgba(15, 23, 42, .06);
+        transition: background .25s ease, color .25s ease;
+    }
+
+    /* Khối đáy: dải trạng thái + hàng nút, ghim cùng nhau */
+    .pos-compact-search-foot {
+        position: sticky;
+        bottom: 0;
+        z-index: 5;
+        background: #fff;
+    }
+
+    .pos-compact-search-foot .pos-compact-search-actions {
+        position: static;
+    }
+
+    .pos-search-freshness__line {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+    }
+
+    .pos-search-freshness em {
+        font-style: normal;
+        font-weight: 500;
+        opacity: .75;
+    }
+
+    .pos-search-freshness em::before {
+        content: "· ";
+    }
+
+    /* Đang hỏi server: xanh dương, có vòng xoay */
+    .pos-search-freshness.is-syncing {
+        background: linear-gradient(90deg, #eff6ff, #f8fbff);
+        color: #1d4ed8;
+    }
+
+    .pos-search-freshness__spinner {
+        width: 12px;
+        height: 12px;
+        border: 2px solid rgba(29, 78, 216, .25);
+        border-top-color: #1d4ed8;
+        border-radius: 50%;
+        animation: posFreshSpin .7s linear infinite;
+    }
+
+    @keyframes posFreshSpin {
+        to { transform: rotate(360deg); }
+    }
+
+    /* Đã cập nhật: xanh lá, dấu tích, tự mờ bớt cho đỡ chiếm mắt */
+    .pos-search-freshness.is-fresh {
+        background: #f0fdf4;
+        color: #15803d;
+    }
+
+    .pos-search-freshness__tick {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        background: #16a34a;
+        color: #fff;
+        font-size: 9px;
+        font-weight: 700;
+        animation: posFreshPop .3s ease;
+    }
+
+    @keyframes posFreshPop {
+        from { transform: scale(.4); opacity: 0; }
+        to   { transform: scale(1);  opacity: 1; }
+    }
+
     .pos-compact-search-actions {
         /* Ghim đáy vùng cuộn của dropdown, nếu không hàng nút sẽ cuộn theo
            bảng và bị cắt mất khi danh sách dài. */
@@ -3362,6 +3448,32 @@ if (
                                             </tr>
                                         </tbody>
                                     </table>
+
+                                    <!-- Khối đáy ghim chung: dải trạng thái + hàng nút -->
+                                    <div class="pos-compact-search-foot">
+
+                                    <!-- Dải trạng thái tồn/giá.
+                                         Sản phẩm lên ngay từ bộ nhớ nạp sẵn, tồn & giá hỏi server
+                                         sau vài trăm ms. Nói rõ đang ở trạng thái nào để thu ngân
+                                         biết số nào tham khảo, số nào đã chốt. -->
+                                    <div class="pos-search-freshness"
+                                         x-show="searchResults.length > 0"
+                                         :class="searchStockSyncing ? 'is-syncing' : 'is-fresh'">
+                                        <template x-if="searchStockSyncing">
+                                            <span class="pos-search-freshness__line">
+                                                <span class="pos-search-freshness__spinner" aria-hidden="true"></span>
+                                                Đang lấy tồn &amp; giá mới nhất…
+                                                <em>số đang hiện là tham khảo</em>
+                                            </span>
+                                        </template>
+                                        <template x-if="!searchStockSyncing">
+                                            <span class="pos-search-freshness__line">
+                                                <span class="pos-search-freshness__tick" aria-hidden="true">✓</span>
+                                                Tồn &amp; giá đã cập nhật
+                                            </span>
+                                        </template>
+                                    </div>
+
                                     <div class="pos-compact-search-actions"
                                         x-show="!isResolvingSearch && searchResults.length > 0">
                                         <button type="button"
@@ -3395,6 +3507,7 @@ if (
                                             <span>Thoát</span>
                                         </button>
                                     </div>
+                                    </div><!-- /.pos-compact-search-foot -->
                                 </div>
                             </div>
 
