@@ -555,9 +555,17 @@ xuất hiện → khâu kiểm tra tưởng ĐVT còn hợp lệ → giữ nguy�
 | Tình huống | Xử lý |
 |---|---|
 | ĐVT đang chọn không còn trong bảng giá | Tự chuyển sang **ĐVT bán chính**, ghi cảnh báo |
-| Bảng giá không còn ĐVT nào cho mã | **CHẶN** — `unit_missing` |
-| ĐVT còn nhưng chưa khai giá | **CHẶN** — `price_missing` |
+| Bảng giá không còn ĐVT nào cho mã | **Bán giá 0**, ghi chú nhẹ — KHÔNG chặn |
+| ĐVT còn nhưng chưa khai giá | **Bán giá 0**, ghi chú nhẹ — KHÔNG chặn |
 | ĐVT khớp và có giá | Im lặng, không làm phiền |
+
+> **Chỉ HẾT TỒN mới được chặn thanh toán.** Thiếu giá không phải lý do chặn:
+> hàng vẫn có tồn, vẫn xuất kho được, và nhiều vật tư bán kèm (túi, thìa…) cố ý
+> để giá 0. Bản đầu chặn ở đây là sai — mặt hàng còn tồn 75 vẫn bị báo "không
+> bán được / hết tồn", thu ngân đi tìm hàng trong kho rồi hoang mang.
+>
+> Thông báo cũng phải nêu **đúng lý do của chính dòng đó**, không gán tất cả
+> thành "hết tồn".
 
 > **Nguyên tắc: giá đi theo ĐVT.** ĐVT sai thì giá sai. Không có ĐVT hoặc ĐVT
 > chưa có giá thì KHÔNG được đoán — phải chặn và báo, vì bán sai giá là mất tiền

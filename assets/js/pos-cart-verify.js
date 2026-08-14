@@ -156,11 +156,20 @@ window.posCartVerifyMethods = {
     if (typeof this.showToast !== "function") return;
 
     if (report.blockers.length > 0) {
-      const names = report.blockers.map((b) => b.name || b.sku).slice(0, 2).join(", ");
-      this.showToast(
-        "warning",
-        `${names}${report.blockers.length > 2 ? "…" : ""} vừa hết tồn — cần bỏ khỏi giỏ`,
-      );
+      /*
+       * Nói ĐÚNG lý do, không gán tất cả thành "hết tồn".
+       *
+       * Bản trước ghi cứng "vừa hết tồn — cần bỏ khỏi giỏ" cho mọi loại chặn,
+       * nên mặt hàng còn tồn 75 mà chỉ thiếu giá cũng bị báo là hết tồn — thu
+       * ngân đi tìm hàng trong kho rồi hoang mang.
+       */
+      const first = report.blockers[0];
+      const name = first.name || first.sku;
+      const more = report.blockers.length > 1
+        ? ` (+${report.blockers.length - 1} mã khác)`
+        : "";
+
+      this.showToast("warning", `${name}${more}: ${first.message}`);
       return;
     }
 
@@ -375,12 +384,19 @@ window.posCartVerifyMethods = {
        */
       const rawConfigs = Array.isArray(configMap?.[sku]) ? configMap[sku] : [];
 
-      // Bảng giá không còn khai ĐVT nào cho mã này ⇒ không có cơ sở tính giá
+      /*
+       * Bảng giá chưa khai ĐVT nào cho mã này → GIÁ = 0, VẪN BÁN ĐƯỢC.
+       *
+       * KHÔNG chặn. Hàng vẫn có tồn, vẫn xuất kho được; chỉ là chưa khai giá
+       * nên bán giá 0 (đúng nguyên tắc "không khai trong bảng giá ⇒ để 0",
+       * xem docs/GIA_VA_DON_VI_TINH.md). Bản trước chặn ở đây là sai: mặt hàng
+       * còn tồn 75 vẫn bị báo "không bán được / hết tồn".
+       *
+       * Chỉ ghi chú nhẹ lên dòng để người quản trị biết mà bổ sung bảng giá.
+       */
       if (rawConfigs.length === 0) {
-        const msg = "Bảng giá không còn cấu hình ĐVT cho mã này — không xác định được giá";
-        item._syncNote = msg;
-        item._syncBlocked = true;
-        report.blockers.push({ sku, name: item.name, type: "unit_missing", message: msg });
+        item._syncBlocked = false;
+        item._syncNote = "Bảng giá chưa khai ĐVT cho mã này — đang bán giá 0";
         return;
       }
 
@@ -424,14 +440,16 @@ window.posCartVerifyMethods = {
         report.changes.push({ sku, name: item.name, type: "unit_gone", message: msg });
       }
 
-      // ĐVT có tồn tại nhưng bảng giá CHƯA KHAI GIÁ ⇒ không được bán mò
+      /*
+       * ĐVT có trong bảng giá nhưng CHƯA KHAI GIÁ → bán giá 0, KHÔNG chặn.
+       *
+       * Có mặt hàng bán kèm / vật tư (túi, thìa…) cố tình để giá 0. Chặn lại là
+       * quầy đứng hình dù hàng vẫn còn tồn.
+       */
       const cfgPrice = Number(cfg?.unit_price);
-      if (!Number.isFinite(cfgPrice) || cfgPrice <= 0) {
-        const msg = `ĐVT "${cfg?.unit || oldUnit}" chưa có giá trong bảng giá`;
-        item._syncNote = msg;
-        item._syncBlocked = true;
-        report.blockers.push({ sku, name: item.name, type: "price_missing", message: msg });
-        return;
+      const hasCfgPrice = Number.isFinite(cfgPrice) && cfgPrice > 0;
+      if (!hasCfgPrice) {
+        notes.push(`ĐVT "${cfg?.unit || oldUnit}" chưa khai giá — đang bán giá 0`);
       }
 
       // ── 2. Tồn = 0 → không bán được, phải chặn ──────────────────────────
