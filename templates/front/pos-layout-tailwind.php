@@ -3144,7 +3144,21 @@ if (
 
 <body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()">
 
-    <div id="pos-startup-splash" role="status" aria-live="polite" aria-label="Đang tải hệ thống POS">
+    <?php
+    /*
+     * Giao diện màn chờ có nhiều mẫu (mặc định / Trung Thu / …). Đổi mẫu ở
+     * templates/front/partials/splash/splash-config.php — chỉ một hằng số.
+     * Phần bán hàng phía dưới không liên quan gì tới khối này.
+     */
+    include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/splash/splash-config.php';
+    $pos_splash_theme = tgs_pos_splash_active_theme();
+    ?>
+
+    <div id="pos-startup-splash" class="<?php echo esc_attr($pos_splash_theme['wrap_class']); ?>" role="status"
+        aria-live="polite" aria-label="Đang tải hệ thống POS">
+
+        <?php tgs_pos_splash_render_theme_assets($pos_splash_theme); ?>
+
         <!-- Khối tròn trang trí nền -->
         <div class="pos-splash__decor pos-splash__decor--1"></div>
         <div class="pos-splash__decor pos-splash__decor--2"></div>
@@ -3156,9 +3170,9 @@ if (
                 <img class="pos-splash__logo" src="<?php echo esc_url($store_logo ?: $startup_logo); ?>"
                     alt="Logo cửa hàng">
             </div>
-            <h1 class="pos-splash__title">POS Bán Hàng</h1>
-            <p class="pos-splash__subtitle">Đang chuẩn bị mọi thứ cho bạn...</p>
-            <p class="pos-splash__subtitle-sm">Hệ thống sẽ sẵn sàng trong giây lát 💙</p>
+            <h1 class="pos-splash__title"><?php echo esc_html($pos_splash_theme['title']); ?></h1>
+            <p class="pos-splash__subtitle"><?php echo esc_html($pos_splash_theme['subtitle']); ?></p>
+            <p class="pos-splash__subtitle-sm"><?php echo esc_html($pos_splash_theme['subtitle_sm']); ?></p>
 
             <!-- 4 thẻ trạng thái -->
             <div class="pos-splash__cards">
@@ -3245,10 +3259,10 @@ if (
 
             <!-- Lời cảm ơn -->
             <div class="pos-splash__thanks">
-                <span class="pos-splash__thanks-emoji">👋</span>
+                <span class="pos-splash__thanks-emoji"><?php echo esc_html($pos_splash_theme['thanks_emoji']); ?></span>
                 <div class="pos-splash__thanks-text">
-                    <strong>Cảm ơn bạn đã kiên nhẫn chờ đợi!</strong>
-                    <span>Chúng tôi đang chuẩn bị trải nghiệm tốt nhất cho bạn.</span>
+                    <strong><?php echo esc_html($pos_splash_theme['thanks_title']); ?></strong>
+                    <span><?php echo esc_html($pos_splash_theme['thanks_text']); ?></span>
                 </div>
             </div>
 
