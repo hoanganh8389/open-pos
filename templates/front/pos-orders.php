@@ -39,6 +39,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <th class="py-2 px-2">SĐT</th>
                         <th class="py-2 px-2">Thanh toán</th>
                         <th class="py-2 px-2 text-right">Tổng tiền</th>
+                        <!-- Tiền THẬT đã thu (cộng mọi phiếu thu) và phần còn thiếu.
+                             Trước đây phiếu thu luôn ghi bằng tổng đơn nên hai cột
+                             này vô nghĩa; nay phiếu thu ghi đúng tiền vào két. -->
+                        <th class="py-2 px-2 text-right">Đã thu</th>
+                        <th class="py-2 px-2 text-right">Còn nợ</th>
                         <th class="py-2 px-2 text-right">Số món</th>
                         <th class="py-2 px-2">Ngày tạo</th>
                         <th class="py-2 px-2">Ghi chú</th>
@@ -55,6 +60,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
                                 placeholder="Lọc thanh toán"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="total" class="column-filter"
                                 placeholder="Lọc tiền"></th>
+                        <th class="py-2 px-2"></th>
+                        <th class="py-2 px-2"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="items" class="column-filter"
                                 placeholder="Lọc số món"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter"
@@ -65,7 +72,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </thead>
                 <tbody id="order-table-body">
                     <tr id="order-empty-row">
-                        <td colspan="9" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
+                        <td colspan="11" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
                     </tr>
                 </tbody>
                 <tfoot id="orders-table-footer" class="sticky bottom-0 z-20 border-t-2 border-gray-200 bg-gray-50">
@@ -73,6 +80,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <td class="py-2 px-2 text-center" id="orders-footer-count">0</td>
                         <td colspan="4" class="py-2 px-2"></td>
                         <td class="py-2 px-2 text-right" id="orders-footer-total">0đ</td>
+                        <td class="py-2 px-2 text-right" id="orders-footer-paid">0đ</td>
+                        <td class="py-2 px-2 text-right" id="orders-footer-debt">0đ</td>
                         <td class="py-2 px-2 text-right" id="orders-footer-items">0</td>
                         <td colspan="2" class="py-2 px-2"></td>
                     </tr>
@@ -105,6 +114,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
             <button onclick="markCurrentOrderPrinted()" id="mark-printed-btn"
                 class="flex-1 py-3 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600 hidden">
                 Đánh dấu đã in
+            </button>
+            <button onclick="tgsOpenPaymentHistory(Number((currentOrderDetail && currentOrderDetail.id) || 0))"
+                id="detail-payments-btn"
+                class="flex-1 py-3 bg-indigo-500 rounded-xl text-sm font-medium text-white hover:bg-indigo-600">
+                Lịch sử thanh toán
             </button>
             <button onclick="openOrderNoteFromDetail()" id="detail-note-btn"
                 class="flex-1 py-3 bg-slate-500 rounded-xl text-sm font-medium text-white hover:bg-slate-600">
@@ -176,6 +190,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
         </div>
     </div>
 </div>
+
+<?php include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-payment-history-modal.php'; ?>
 
 <div id="order-note-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
     <div class="fixed inset-0 bg-black bg-opacity-40" onclick="closeOrderNoteModal()"></div>
@@ -501,6 +517,8 @@ function getColumnValue(order, key) {
     if (key === 'payment') return order.payment_display_text || order.payment_method_label || getPaymentMethodText(order
         .payment_method);
     if (key === 'total') return `${formatNumber(order.total || 0)}đ`;
+    if (key === 'paid') return `${formatNumber(order.paid_total || 0)}đ`;
+    if (key === 'debt') return renderDebtText(order);
     if (key === 'items') return String(order.item_count || 0);
     if (key === 'created') return formatDateTime(order.created_at);
     return '';
@@ -642,16 +660,63 @@ function updateOrdersFooter() {
 
     const summary = filteredOrders.reduce((acc, order) => {
         acc.total += Number(order.total || 0);
+        acc.paid += Number(order.paid_total || 0);
+        acc.debt += Number(order.debt_total || 0);
         acc.items += Number(order.item_count || 0);
         return acc;
     }, {
         total: 0,
+        paid: 0,
+        debt: 0,
         items: 0
     });
 
     countEl.textContent = formatNumber(filteredOrders.length);
     totalEl.textContent = `${formatNumber(summary.total)}đ`;
     itemsEl.textContent = formatNumber(summary.items);
+
+    const paidEl = document.getElementById('orders-footer-paid');
+    const debtEl = document.getElementById('orders-footer-debt');
+    if (paidEl) {
+        paidEl.textContent = `${formatNumber(summary.paid)}đ`;
+    }
+    if (debtEl) {
+        const debt = Math.round(summary.debt);
+        debtEl.textContent = debt < 0 ? `+${formatNumber(Math.abs(debt))}đ` : `${formatNumber(debt)}đ`;
+        debtEl.className = 'py-2 px-2 text-right ' + (debt > 0
+            ? 'font-bold text-red-600'
+            : (debt < 0 ? 'font-semibold text-emerald-600' : 'text-gray-400'));
+    }
+}
+
+/*
+ * Cột "Còn nợ" đọc theo ba trạng thái, mỗi trạng thái một màu để nhìn lướt
+ * là biết ngay đơn nào cần xử lý:
+ *   = 0  → thu đủ, xanh xám
+ *   > 0  → khách còn thiếu, đỏ (phải thu thêm)
+ *   < 0  → thu dôi do làm tròn hoặc khách bo, xanh lá (công ty hưởng)
+ */
+function renderDebtText(order) {
+    const debt = Math.round(Number(order.debt_total || 0));
+
+    if (debt > 0) {
+        return `${formatNumber(debt)}đ`;
+    }
+
+    if (debt < 0) {
+        return `+${formatNumber(Math.abs(debt))}đ`;
+    }
+
+    return '0đ';
+}
+
+function renderDebtClass(order) {
+    const debt = Math.round(Number(order.debt_total || 0));
+
+    if (debt > 0) return 'font-bold text-red-600';
+    if (debt < 0) return 'font-semibold text-emerald-600';
+
+    return 'text-gray-400';
 }
 
 function renderOrdersTable() {
@@ -661,7 +726,7 @@ function renderOrdersTable() {
     if (isOrdersLoading) {
         tbody.innerHTML = `
                 <tr id="order-loading">
-                    <td colspan="9" class="py-8">
+                    <td colspan="11" class="py-8">
                         <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
                             <div class="spinner"></div>
                             <span>Đang tải...</span>
@@ -675,7 +740,7 @@ function renderOrdersTable() {
 
     if (!filteredOrders.length) {
         tbody.innerHTML =
-            '<tr id="order-empty-row"><td colspan="9" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
+            '<tr id="order-empty-row"><td colspan="11" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
         updateOrdersFooter();
         return;
     }
@@ -689,6 +754,8 @@ function renderOrdersTable() {
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.payment_display_text || order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.total || 0)}đ</td>
+                    <td class="py-1 px-1 text-right font-semibold text-emerald-700">${formatNumber(order.paid_total || 0)}đ</td>
+                    <td class="py-1 px-1 text-right ${renderDebtClass(order)}">${renderDebtText(order)}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.item_count || 0)}</td>
                     <td class="py-1 px-1">${escapeHtml(formatDateTime(order.created_at))}</td>
                     <td class="py-1 px-1">

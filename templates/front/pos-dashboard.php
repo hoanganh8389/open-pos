@@ -43,9 +43,17 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 
     <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
         <div class="dashboard-card">
-            <span class="dashboard-card__label">Tiền mặt</span>
+            <span class="dashboard-card__label">Tiền mặt thực thu</span>
             <strong id="dashboard-cash-revenue" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Tổng phiếu thu tiền mặt</span>
+            <!-- Đây là TIỀN THẬT trong két (cộng từ phiếu thu), khác với tiền
+                 hàng của đơn. Chênh lệch nằm ở thẻ bên cạnh. -->
+            <span class="dashboard-card__hint">Tiền thật trong két · cộng từ phiếu thu</span>
+        </div>
+        <div class="dashboard-card">
+            <span class="dashboard-card__label">Tiền hàng các đơn</span>
+            <strong id="dashboard-orders-amount" class="dashboard-card__value">0đ</strong>
+            <span class="dashboard-card__hint">Số phải thu theo hoá đơn
+                · <span id="dashboard-collected-diff" class="font-semibold">0đ</span></span>
         </div>
         <div class="dashboard-card">
             <span class="dashboard-card__label">Chuyển khoản/Thẻ</span>

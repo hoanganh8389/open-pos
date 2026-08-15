@@ -90,6 +90,10 @@ class TGS_POS_Ajax_Order
         // Đánh dấu đã in hóa đơn
         add_action('wp_ajax_tgs_pos_mark_order_printed', [__CLASS__, 'mark_order_printed']);
 
+        // Lịch sử thanh toán của một đơn + thu thêm phần còn thiếu
+        add_action('wp_ajax_tgs_pos_get_order_payments', [__CLASS__, 'get_order_payments']);
+        add_action('wp_ajax_tgs_pos_add_order_payment', [__CLASS__, 'add_order_payment']);
+
         // Danh sách đơn POS gần đây
         add_action('wp_ajax_tgs_pos_list_orders', [__CLASS__, 'list_orders']);
 
@@ -148,6 +152,8 @@ class TGS_POS_Ajax_Order
         $cash = self::normalize_money_amount($_POST['cash'] ?? 0);
         $change = self::normalize_money_amount($_POST['change'] ?? 0);
         $customer_cash_given = self::normalize_money_amount($_POST['customer_cash_given'] ?? 0);
+        // Tiền trả lại khách do nhân viên chốt ở modal thu tiền
+        $customer_cash_change = self::normalize_money_amount($_POST['customer_cash_change'] ?? 0);
         $receipt_no = sanitize_text_field($_POST['receipt_no'] ?? '');
         $order_note = sanitize_textarea_field($_POST['order_note'] ?? '');
         $customer_id = sanitize_text_field($_POST['customer_id'] ?? '');
@@ -229,7 +235,22 @@ class TGS_POS_Ajax_Order
             ));
         }
 
-        $payment_plan = self::build_payment_plan($payment_method, $total, $split_payments);
+        /*
+         * Tiền mặt thực nhận = khách đưa − tiền trả lại, đúng như nhân viên đã
+         * chốt ở modal thu tiền. Không nhập gì (bấm thẳng Thanh toán) thì coi
+         * như thu đủ theo hoá đơn.
+         */
+        $cash_received_for_plan = null;
+        if (self::is_cash_method($payment_method) && $customer_cash_given > 0) {
+            $cash_received_for_plan = max(0.0, $customer_cash_given - $customer_cash_change);
+        }
+
+        $payment_plan = self::build_payment_plan(
+            $payment_method,
+            $total,
+            $split_payments,
+            $cash_received_for_plan
+        );
         if (is_wp_error($payment_plan)) {
             wp_send_json_error(['message' => $payment_plan->get_error_message()]);
         }
@@ -359,6 +380,7 @@ class TGS_POS_Ajax_Order
             // lại nguyên trạng chứ không dựng lại bằng công thức lúc in bill.
             'cash' => $cash,
             'change' => $change,
+            'customer_cash_change' => $customer_cash_change,
             'wc_order_id' => $wc_order_id,
             'checkout_token' => $checkout_token,
         ];
@@ -578,7 +600,13 @@ class TGS_POS_Ajax_Order
      * Build payment plan từ payment method và split payments
      * (from main branch)
      */
-    private static function build_payment_plan($payment_method, $total, $split_payments = [])
+    /**
+     * @param float      $total          Số phải thu của đơn
+     * @param array      $split_payments Các dòng thanh toán hỗn hợp
+     * @param float|null $cash_received  Tiền mặt THỰC NHẬN (khách đưa − trả lại).
+     *                                   null = không phải thu tiền mặt tại quầy.
+     */
+    private static function build_payment_plan($payment_method, $total, $split_payments = [], $cash_received = null)
     {
         $payment_method = sanitize_text_field((string) $payment_method);
         $total = floatval($total);
@@ -680,18 +708,46 @@ class TGS_POS_Ajax_Order
 
         $single_label = self::get_payment_method_label($payment_method);
 
+        /*
+         * ─── PHIẾU THU GHI THEO TIỀN THẬT VÀO KÉT ───────────────────────────
+         *
+         * Trước đây luôn ghi bằng tổng đơn, bất kể nhân viên gõ gì ở màn thu
+         * tiền. Hậu quả: hoá đơn 345.222 mà khách đưa 346.000 thì quỹ vẫn ghi
+         * 345.222 — sổ không bao giờ khớp két; khách trả thiếu thì hệ thống
+         * tưởng đã thu đủ, không sinh công nợ.
+         *
+         * Nay tiền mặt tại quầy ghi ĐÚNG số thực nhận (khách đưa − trả lại).
+         * Chênh dương là phần công ty hưởng do làm tròn, chênh âm là khách còn
+         * nợ — cả hai đều hiện ra ở báo cáo thay vì bị giấu đi.
+         *
+         * Chuyển khoản/thẻ/QR giữ nguyên tổng đơn: khách trả đúng số, không có
+         * chuyện đưa thừa rồi thối lại.
+         */
+        $receipt_amount = $total;
+        if ($cash_received !== null && self::is_cash_method($payment_method)) {
+            $receipt_amount = max(0.0, (float) $cash_received);
+        }
+
         return [
             'payment_method' => $payment_method,
             'payment_method_label' => $single_label,
-            'initial_receipts' => $total > 0 ? [[
+            'initial_receipts' => $receipt_amount > 0 ? [[
                 'method' => $payment_method,
-                'amount' => $total,
+                'amount' => $receipt_amount,
                 'label' => $single_label,
             ]] : [],
             'pending_payment_receipts' => [],
             'is_split_payment' => 0,
             'online_gateway_id' => '',
         ];
+    }
+
+    /** Hình thức thanh toán có phải tiền mặt tại quầy không */
+    private static function is_cash_method($payment_method)
+    {
+        $method = strtolower(trim((string) $payment_method));
+
+        return $method === '' || $method === 'cash' || $method === 'tien_mat';
     }
 
     /**
@@ -1547,6 +1603,26 @@ class TGS_POS_Ajax_Order
             'is_split_payment' => $is_split_payment,
             'payment_sync_status' => sanitize_text_field($meta['payment_sync_status'] ?? (!empty($pending_payment_receipts) ? 'pending' : 'paid')),
         ];
+    }
+
+    /**
+     * Tổng tiền THẬT đã thu của một đơn — cộng mọi phiếu thu đã ghi nhận.
+     *
+     * Không dùng tổng đơn: từ nay phiếu thu ghi đúng số vào két, nên chỉ có
+     * cộng phiếu thu mới ra được con số đối chiếu với tiền trong ngăn kéo.
+     */
+    private static function sum_order_paid_amount($payment_receipts)
+    {
+        $total = 0.0;
+
+        foreach ((array) $payment_receipts as $receipt) {
+            if (!is_array($receipt)) {
+                continue;
+            }
+            $total += floatval($receipt['amount'] ?? 0);
+        }
+
+        return $total;
     }
 
     private static function build_payment_snapshot_from_receipt_rows(array $receipt_rows)
@@ -2594,6 +2670,16 @@ class TGS_POS_Ajax_Order
             'total_revenue' => 0,
             'cash_revenue' => 0,
             'transfer_revenue' => 0,
+            /*
+             * Hai con số phải tách bạch, trước đây bị lẫn làm một:
+             *   orders_amount    — tiền hàng của các đơn (số PHẢI thu)
+             *   collected_amount — tiền THẬT đã thu, cộng từ phiếu thu
+             *   collected_diff   — chênh: dương là thu dôi (làm tròn, khách bo),
+             *                      âm là đang có đơn khách còn nợ
+             */
+            'orders_amount' => 0,
+            'collected_amount' => 0,
+            'collected_diff' => 0,
             'total_orders' => count($orders),
             'promo_orders' => 0,
             'return_orders' => intval($return_summary['return_orders'] ?? 0),
@@ -2618,6 +2704,7 @@ class TGS_POS_Ajax_Order
 
         foreach ($orders as $order) {
             $summary['total_revenue'] += floatval($order['total'] ?? 0);
+            $summary['orders_amount'] += floatval($order['total'] ?? 0);
             $summary['promo_orders'] += intval($order['has_promotions'] ?? 0) === 1 ? 1 : 0;
             $payment_breakdown = self::get_dashboard_order_payment_breakdown($order);
             $summary['cash_revenue'] += floatval($payment_breakdown['cash'] ?? 0);
@@ -2649,6 +2736,10 @@ class TGS_POS_Ajax_Order
             0,
             $summary['cash_revenue'] + $summary['transfer_revenue'] - $summary['refund_amount']
         );
+
+        // Thực thu vs tiền hàng — chỗ nhân viên đối chiếu quỹ cuối ngày
+        $summary['collected_amount'] = $summary['cash_revenue'] + $summary['transfer_revenue'];
+        $summary['collected_diff'] = $summary['collected_amount'] - $summary['orders_amount'];
 
         $peak_hour = ['hour' => null, 'hour_label' => '', 'orders' => 0, 'revenue' => 0];
         foreach ($hourly_breakdown as $bucket) {
@@ -4361,6 +4452,223 @@ class TGS_POS_Ajax_Order
         return ['start' => null, 'end' => null];
     }
 
+    /*
+     * ═══════════════════════════════════════════════════════════════════════
+     * LỊCH SỬ THANH TOÁN & THU THÊM
+     * ═══════════════════════════════════════════════════════════════════════
+     *
+     * Một đơn có thể có nhiều phiếu thu: tiền mặt lúc bán, chuyển khoản/thẻ,
+     * rồi thu bổ sung phần còn thiếu. Muốn biết đơn đã thu đủ chưa thì phải
+     * CỘNG HẾT các phiếu thu đó, không nhìn mỗi tổng đơn.
+     */
+
+    /** Danh sách phiếu thu của một đơn bán + số liệu đối chiếu */
+    private static function collect_order_payments($order_id)
+    {
+        global $wpdb;
+
+        $order_id = intval($order_id);
+        if ($order_id <= 0) {
+            return null;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        $sale = $wpdb->get_row($wpdb->prepare(
+            "SELECT local_ledger_id, local_ledger_code, local_ledger_total_amount,
+                    local_ledger_person_id, created_at
+             FROM {$ledger_table}
+             WHERE local_ledger_id = %d
+               AND (is_deleted = 0 OR is_deleted IS NULL)
+             LIMIT 1",
+            $order_id
+        ), ARRAY_A);
+
+        if (empty($sale)) {
+            return null;
+        }
+
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT r.local_ledger_id, r.local_ledger_code, r.local_ledger_total_amount,
+                    r.local_ledger_note, r.created_at, r.user_id,
+                    m.local_ledger_meta_value AS receipt_meta_value
+             FROM {$ledger_table} r
+             LEFT JOIN {$meta_table} m ON m.local_ledger_meta_id = r.local_ledger_meta_id
+             WHERE r.local_ledger_parent_id = %d
+               AND r.local_ledger_type = %d
+               AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+             ORDER BY r.local_ledger_id ASC",
+            $order_id,
+            $type_receipt
+        ), ARRAY_A) ?: [];
+
+        $payments = [];
+        $paid_total = 0.0;
+
+        foreach ($rows as $row) {
+            $meta = json_decode((string) ($row['receipt_meta_value'] ?? ''), true);
+            $meta = is_array($meta) ? $meta : [];
+            $method = sanitize_text_field($meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash');
+            $amount = floatval($row['local_ledger_total_amount'] ?? 0);
+            $paid_total += $amount;
+
+            $cashier = '';
+            if (!empty($row['user_id'])) {
+                $user = get_userdata(intval($row['user_id']));
+                $cashier = $user ? ($user->display_name ?: $user->user_login) : '';
+            }
+
+            $payments[] = [
+                'receipt_id' => intval($row['local_ledger_id']),
+                'code' => (string) ($row['local_ledger_code'] ?? ''),
+                'amount' => $amount,
+                'method' => $method,
+                'method_label' => sanitize_text_field(
+                    $meta['payment_method_label'] ?? self::get_payment_method_label($method)
+                ),
+                'note' => sanitize_textarea_field($row['local_ledger_note'] ?? ''),
+                'created_at' => (string) ($row['created_at'] ?? ''),
+                'cashier_name' => $cashier,
+                'is_extra' => !empty($meta['is_extra_payment']) ? 1 : 0,
+            ];
+        }
+
+        $order_total = floatval($sale['local_ledger_total_amount'] ?? 0);
+
+        return [
+            'order_id' => $order_id,
+            'sale_code' => (string) ($sale['local_ledger_code'] ?? ''),
+            'customer_id' => intval($sale['local_ledger_person_id'] ?? 0),
+            'order_total' => $order_total,
+            'paid_total' => $paid_total,
+            'debt_total' => $order_total - $paid_total,
+            'payments' => $payments,
+        ];
+    }
+
+    /** AJAX: xem lịch sử thanh toán của đơn */
+    public static function get_order_payments()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        $result = self::collect_order_payments(intval($_POST['order_id'] ?? 0));
+        if ($result === null) {
+            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng.']);
+        }
+
+        wp_send_json_success($result);
+    }
+
+    /**
+     * AJAX: thu thêm phần còn thiếu của đơn.
+     *
+     * Tạo một phiếu thu con của phiếu bán, tự duyệt như phiếu thu lúc bán.
+     * Luôn kiểm tra lại TOÀN BỘ phiếu thu đã có trước khi cho thu — tránh
+     * hai máy cùng thu một khoản, hoặc thu quá số còn thiếu.
+     */
+    public static function add_order_payment()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        global $wpdb;
+
+        $order_id = intval($_POST['order_id'] ?? 0);
+        $amount = self::normalize_money_amount($_POST['amount'] ?? 0);
+        $method = sanitize_text_field($_POST['method'] ?? 'cash');
+        $note = sanitize_textarea_field($_POST['note'] ?? '');
+
+        $current = self::collect_order_payments($order_id);
+        if ($current === null) {
+            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng.']);
+        }
+
+        if ($amount <= 0) {
+            wp_send_json_error(['message' => 'Số tiền thu thêm phải lớn hơn 0.']);
+        }
+
+        $debt = $current['debt_total'];
+        if ($debt <= 0) {
+            wp_send_json_error([
+                'message' => 'Đơn ' . $current['sale_code'] . ' đã thu đủ, không cần thu thêm.',
+                'payments' => $current,
+            ]);
+        }
+
+        if ($amount - $debt >= 1) {
+            wp_send_json_error([
+                'message' => sprintf(
+                    'Đơn chỉ còn thiếu %sđ, không thu quá số này.',
+                    number_format($debt, 0, ',', '.')
+                ),
+                'payments' => $current,
+            ]);
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+        $now = current_time('mysql');
+        $employee_id = get_current_user_id();
+
+        $receipt_code = class_exists('TGS_POS_Order_Handler')
+            ? TGS_POS_Order_Handler::generate_public_ticket_code('PT')
+            : 'PT' . strtoupper(wp_generate_password(6, false, false));
+
+        $receipt_meta = [
+            'receipt_method' => $method,
+            'payment_method_label' => self::get_payment_method_label($method),
+            'sale_code' => $current['sale_code'],
+            // Cờ này để lịch sử thanh toán phân biệt được khoản thu bổ sung
+            'is_extra_payment' => 1,
+            'created_via' => 'pos_extra_payment',
+        ];
+
+        $wpdb->insert($meta_table, [
+            'local_ledger_meta_value' => wp_json_encode($receipt_meta, JSON_UNESCAPED_UNICODE),
+            'user_id' => $employee_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $meta_id = $wpdb->insert_id;
+
+        $inserted = $wpdb->insert($ledger_table, [
+            'local_ledger_code' => $receipt_code,
+            'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu thêm cho ' . $current['sale_code'] . ')',
+            'local_ledger_type' => $type_receipt,
+            'local_ledger_note' => $note !== '' ? $note : ('Thu thêm cho đơn ' . $current['sale_code']),
+            'local_ledger_total_amount' => $amount,
+            'local_ledger_person_id' => $current['customer_id'],
+            'local_ledger_parent_id' => $order_id,
+            'local_ledger_meta_id' => $meta_id,
+            'local_ledger_status' => 4,
+            'local_ledger_approver_status' => 1,
+            'local_ledger_approver_id' => $employee_id,
+            'user_id' => $employee_id,
+            'is_deleted' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        if (!$inserted) {
+            wp_send_json_error(['message' => 'Không tạo được phiếu thu bổ sung.']);
+        }
+
+        self::invalidate_dashboard_cache();
+
+        wp_send_json_success([
+            'message' => sprintf(
+                'Đã thu thêm %sđ cho đơn %s.',
+                number_format($amount, 0, ',', '.'),
+                $current['sale_code']
+            ),
+            'receipt_id' => intval($wpdb->insert_id),
+            'payments' => self::collect_order_payments($order_id),
+        ]);
+    }
+
     private static function format_list_order_row($row, $status_map, $receipt_payment_snapshots = [])
     {
         $order_id = intval($row['local_ledger_id'] ?? 0);
@@ -4516,6 +4824,16 @@ class TGS_POS_Ajax_Order
             'code' => $row['local_ledger_code'],
             'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
             'total' => floatval($row['local_ledger_total_amount']),
+            /*
+             * Ba con số để nhân viên đối chiếu quỹ:
+             *   total      — tiền hàng của đơn (số phải thu)
+             *   paid_total — tiền THẬT đã thu, cộng từ toàn bộ phiếu thu của đơn
+             *                (tiền mặt + chuyển khoản + thẻ + thu bổ sung)
+             *   debt_total — còn thiếu. Âm nghĩa là thu dôi (làm tròn/khách bo).
+             */
+            'paid_total' => self::sum_order_paid_amount($payment_receipts),
+            'debt_total' => floatval($row['local_ledger_total_amount'])
+                - self::sum_order_paid_amount($payment_receipts),
             'item_count' => floatval($row['item_count']),
             'created_at' => $row['created_at'],
             'updated_at' => $row['updated_at'],

@@ -578,6 +578,9 @@ function initPosApp() {
     // Cash input modal
     showCashInputModal: false,
     cashInputValue: "",
+    // Tiền trả lại khách do nhân viên chốt (bội số 1.000)
+    cashChangeValue: "",
+    customerCashChange: 0,
     customerCashGiven: 0,
     showSplitPaymentModal: false,
 

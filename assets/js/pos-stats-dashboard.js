@@ -34,6 +34,8 @@
     loading: document.getElementById("dashboard-loading-overlay"),
     rangeLabel: document.getElementById("dashboard-range-label"),
     cashRevenue: document.getElementById("dashboard-cash-revenue"),
+    ordersAmount: document.getElementById("dashboard-orders-amount"),
+    collectedDiff: document.getElementById("dashboard-collected-diff"),
     transferRevenue: document.getElementById("dashboard-transfer-revenue"),
     refundAmount: document.getElementById("dashboard-refund-amount"),
     netRevenue: document.getElementById("dashboard-net-revenue"),
@@ -282,6 +284,23 @@
     }
     if (elements.cashRevenue) {
       elements.cashRevenue.textContent = formatCurrency(summary.cash_revenue || 0);
+    }
+    if (elements.ordersAmount) {
+      elements.ordersAmount.textContent = formatCurrency(summary.orders_amount || 0);
+    }
+    if (elements.collectedDiff) {
+      /*
+       * Chênh giữa tiền THẬT đã thu và tiền hàng các đơn:
+       *   dương → thu dôi (làm tròn lên nghìn, khách bo) — công ty hưởng
+       *   âm    → đang có đơn khách còn nợ, cần vào Đơn hàng thu thêm
+       */
+      const diff = Math.round(Number(summary.collected_diff || 0));
+      elements.collectedDiff.textContent = diff > 0
+        ? `thu dôi +${formatCurrency(diff)}`
+        : (diff < 0 ? `còn nợ ${formatCurrency(Math.abs(diff))}` : "khớp");
+      elements.collectedDiff.style.color = diff > 0
+        ? "#047857"
+        : (diff < 0 ? "#dc2626" : "#64748b");
     }
     if (elements.transferRevenue) {
       elements.transferRevenue.textContent = formatCurrency(summary.transfer_revenue || 0);

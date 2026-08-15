@@ -141,17 +141,26 @@ tgs_pos_layout_header($config['title'], $report_type);
             </div>
             <div class="flex-1 overflow-y-auto">
                 <div id="order-detail-loading" class="px-4 py-10 text-center text-slate-500">Đang tải chi tiết...</div>
+                <!-- Nhắc phiếu cha ↔ phiếu tách mã Z, giống màn Đơn hàng -->
+                <div id="order-detail-related"
+                    class="hidden mx-4 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"></div>
                 <div id="order-detail-body" class="hidden"></div>
             </div>
-            <div class="flex gap-3 border-t border-slate-300 bg-slate-50 p-4">
-                <button type="button" id="reprint-btn" class="flex-1 rounded-xl bg-cyan-500 py-3 text-sm font-medium text-white hover:bg-cyan-600">In lại</button>
-                <button type="button" id="mark-printed-btn" class="hidden flex-1 rounded-xl bg-amber-500 py-3 text-sm font-medium text-white hover:bg-amber-600">Đánh dấu đã in</button>
-                <button type="button" id="detail-note-btn" class="flex-1 rounded-xl bg-slate-500 py-3 text-sm font-medium text-white hover:bg-slate-600">Ghi chú</button>
-                <button type="button" id="detail-return-btn" class="flex-1 rounded-xl bg-rose-500 py-3 text-sm font-medium text-white hover:bg-rose-600">Hoàn hàng</button>
-                <button type="button" class="flex-1 rounded-xl border border-slate-300 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100" data-order-detail-close>Đóng</button>
+            <!-- Bộ nút phải GIỐNG trang Đơn hàng: cùng một tờ bill thì thao tác
+                 phải như nhau, không thì nhân viên phải nhớ "trang này có nút
+                 kia, trang kia không có". -->
+            <div class="flex flex-wrap gap-2 border-t border-slate-300 bg-slate-50 p-4">
+                <button type="button" id="reprint-btn" class="flex-1 min-w-[110px] rounded-xl bg-cyan-500 py-3 text-sm font-medium text-white hover:bg-cyan-600">In lại</button>
+                <button type="button" id="mark-printed-btn" class="hidden flex-1 min-w-[110px] rounded-xl bg-amber-500 py-3 text-sm font-medium text-white hover:bg-amber-600">Đánh dấu đã in</button>
+                <button type="button" id="detail-payments-btn" class="flex-1 min-w-[110px] rounded-xl bg-indigo-500 py-3 text-sm font-medium text-white hover:bg-indigo-600">Lịch sử thanh toán</button>
+                <button type="button" id="detail-note-btn" class="flex-1 min-w-[110px] rounded-xl bg-slate-500 py-3 text-sm font-medium text-white hover:bg-slate-600">Ghi chú</button>
+                <button type="button" id="detail-return-btn" class="flex-1 min-w-[110px] rounded-xl bg-rose-500 py-3 text-sm font-medium text-white hover:bg-rose-600">Hoàn hàng</button>
+                <button type="button" class="flex-1 min-w-[110px] rounded-xl border border-slate-300 py-3 text-sm font-medium text-slate-700 hover:bg-slate-100" data-order-detail-close>Đóng</button>
             </div>
         </div>
     </div>
+
+    <?php include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-payment-history-modal.php'; ?>
 
     <div id="report-order-note-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true">
         <button type="button" class="fixed inset-0 bg-black bg-opacity-40" data-order-note-close aria-label="Đóng ghi chú"></button>

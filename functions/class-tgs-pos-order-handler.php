@@ -149,6 +149,7 @@ class TGS_POS_Order_Handler
         $customer_cash_given = floatval($args['customer_cash_given'] ?? 0);
         $cash_received = floatval($args['cash'] ?? 0);
         $change_amount = floatval($args['change'] ?? 0);
+        $customer_cash_change = floatval($args['customer_cash_change'] ?? 0);
         $delivery_method = sanitize_text_field($args['delivery_method'] ?? 'Tại chỗ');
         $checkout_token = sanitize_text_field($args['checkout_token'] ?? '');
         $source_type = intval($args['source_type'] ?? 1); // 1 = POS
@@ -236,7 +237,8 @@ class TGS_POS_Order_Handler
                 'total_amount' => $total,
                 'customer_paid' => $customer_cash_given,
                 'cash_received' => $cash_received,
-                'change_amount' => $change_amount,
+                // Ưu tiên số nhân viên chốt; chưa có thì mới dùng số máy tính ra
+                'change_amount' => $customer_cash_change > 0 ? $customer_cash_change : $change_amount,
                 'payment_plan' => $payment_plan,
                 'now' => $now,
             ]);
@@ -361,15 +363,49 @@ class TGS_POS_Order_Handler
             $customer_paid = $cash_received > 0 ? $cash_received : $total_amount;
         }
 
-        $change_amount = TGS_POS_Money::lam_tron_dong($args['change_amount'] ?? 0);
-        if ($change_amount <= 0) {
-            $change_amount = max(0, $customer_paid - $total_amount);
+        /*
+         * Tiền thối PHẢI bằng đúng "khách đưa − phải thu". Trình duyệt có gửi
+         * kèm số của nó, nhưng số đó tính theo tổng bên máy bán; tổng chuẩn là
+         * tổng máy chủ dựng lại từ các dòng hàng. Lệch nhau thì tin máy chủ —
+         * ba số lưu vào sổ luôn tự cộng trừ khớp, không bao giờ đẻ ra lẻ 1đ.
+         */
+        /*
+         * Tiền trả lại LẤY ĐÚNG SỐ NHÂN VIÊN CHỐT, không suy ra từ hiệu số.
+         *
+         * Hoá đơn 345.222, khách đưa 346.000, nhân viên không thối gì cả →
+         * trả lại = 0 và két thực nhận 346.000. Nếu suy ra hiệu số thì thành
+         * "thối 778đ" — sai cả thực tế lẫn sổ quỹ.
+         *
+         * Chỉ chặn trường hợp vô lý: thối nhiều hơn số khách đưa.
+         */
+        $change_amount = min(
+            TGS_POS_Money::lam_tron_dong($args['change_amount'] ?? 0),
+            $customer_paid
+        );
+        $change_amount = max(0, $change_amount);
+
+        // Tiền thật vào két của đơn này — nguồn cho phiếu thu ở bước sau (mảng B)
+        $actual_received = max(0, $customer_paid - $change_amount);
+
+        $snapshot_note = '';
+        if ($actual_received < $total_amount) {
+            $snapshot_note = sprintf(
+                'Thu thiếu %s so với hoá đơn.',
+                number_format($total_amount - $actual_received, 0, ',', '.')
+            );
+        } elseif ($actual_received > $total_amount) {
+            $snapshot_note = sprintf(
+                'Thu dôi %s (làm tròn / khách bo).',
+                number_format($actual_received - $total_amount, 0, ',', '.')
+            );
         }
 
         $snapshot = [
             'total_amount' => $total_amount,
             'customer_paid' => $customer_paid,
             'change_amount' => $change_amount,
+            'actual_received' => $actual_received,
+            'balance_diff' => $actual_received - $total_amount,
             'payment_method' => sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash')),
             'payment_method_label' => sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? '')),
             'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
@@ -377,6 +413,11 @@ class TGS_POS_Order_Handler
             'pending_receipts' => array_values(is_array($payment_plan['pending_payment_receipts'] ?? null) ? $payment_plan['pending_payment_receipts'] : []),
             'captured_at' => sanitize_text_field((string) ($args['now'] ?? current_time('mysql'))),
         ];
+
+        // Chỉ ghi khi thật sự có lệch, để sau này còn lần ra được nguyên nhân
+        if ($snapshot_note !== '') {
+            $snapshot['note'] = $snapshot_note;
+        }
 
         $existing_raw = $wpdb->get_var($wpdb->prepare(
             "SELECT local_ledger_advance_meta FROM {$ledger_table} WHERE local_ledger_id = %d",
@@ -1337,6 +1378,16 @@ class TGS_POS_Order_Handler
     /**
      * Generate ticket code
      */
+    /**
+     * Sinh mã chứng từ theo đúng quy ước của POS, cho luồng ngoài gọi vào
+     * (vd thu thêm tiền của khách ở màn Đơn hàng) — để mã phiếu thu bổ sung
+     * cùng dạng với phiếu thu lúc bán, không đẻ ra quy ước thứ hai.
+     */
+    public static function generate_public_ticket_code($prefix)
+    {
+        return self::generate_ticket_code($prefix);
+    }
+
     private static function generate_ticket_code($prefix)
     {
         global $wpdb;

@@ -106,8 +106,127 @@ window.posOrderMethods = {
     return Math.max(0, Math.round(this.getTotalWithTax() || 0));
   },
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * THU TIỀN MẶT: LÀM TRÒN LÊN NGHÌN, HAI CHIỀU ĐƯA — TRẢ LẠI
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Ngoài quầy không còn tờ 500đ, nên đơn lẻ như 345.222 thì khách đưa
+   * 346.000 rồi thôi. Hai điều quan trọng:
+   *
+   *   • TỔNG ĐƠN GIỮ NGUYÊN 345.222 — hoá đơn thuế và từng dòng hàng không
+   *     đụng tới. Chỗ làm tròn chỉ là số tiền mặt trao tay.
+   *   • Số nhân viên gõ ở đây quyết định PHIẾU THU (tiền thật vào két),
+   *     nên tiền khách đưa và tiền trả lại đều phải là bội số 1.000 —
+   *     không ai thối được 778đ.
+   *
+   * Thực nhận = khách đưa − trả lại. Chênh so với tổng đơn là phần công ty
+   * hưởng do làm tròn (hoặc khách còn nợ nếu đưa thiếu).
+   */
+  CASH_ROUNDING_STEP: 1000,
+
+  /** Làm tròn LÊN bội số 1.000 — không bao giờ làm tròn xuống để thiệt công ty */
+  roundCashUp(amount) {
+    const value = Math.max(0, Math.round(Number(amount) || 0));
+    const step = this.CASH_ROUNDING_STEP;
+    return Math.ceil(value / step) * step;
+  },
+
+  isCashMultipleOfStep(amount) {
+    const value = Math.max(0, Math.round(Number(amount) || 0));
+    return value % this.CASH_ROUNDING_STEP === 0;
+  },
+
+  /** Số tiền mặt gợi ý cho khách đưa: tổng đơn làm tròn lên nghìn */
+  getCashSuggestedAmount() {
+    return this.roundCashUp(this.getCashDueAmount());
+  },
+
+  /** Đơn có lẻ dưới 1.000 không — dùng để giải thích cho nhân viên */
+  hasCashRoundingGap() {
+    return this.getCashSuggestedAmount() > this.getCashDueAmount();
+  },
+
+  getCashRoundingGap() {
+    return Math.max(0, this.getCashSuggestedAmount() - this.getCashDueAmount());
+  },
+
+  getCashGivenAmount() {
+    return Math.max(0, this.parseCashInputValue(this.cashInputValue));
+  },
+
+  getCashChangeAmount() {
+    return Math.max(0, this.parseCashInputValue(this.cashChangeValue));
+  },
+
+  /** Tiền thật vào két của đơn này */
+  getCashActualReceived() {
+    return Math.max(0, this.getCashGivenAmount() - this.getCashChangeAmount());
+  },
+
+  /** Thực nhận − tổng đơn: dương là công ty hưởng, âm là khách còn nợ */
+  getCashBalanceDiff() {
+    return this.getCashActualReceived() - this.getCashDueAmount();
+  },
+
+  /** Tiền trả lại gợi ý theo số khách vừa đưa, đã làm tròn xuống nghìn */
+  getSuggestedChangeAmount() {
+    const raw = this.getCashGivenAmount() - this.getCashDueAmount();
+    if (raw <= 0) {
+      return 0;
+    }
+
+    // Thối cho khách thì làm tròn XUỐNG nghìn — phần lẻ công ty giữ
+    return Math.floor(raw / this.CASH_ROUNDING_STEP) * this.CASH_ROUNDING_STEP;
+  },
+
+  /** Gán số khách đưa và tự điền luôn tiền trả lại tương ứng */
+  setCashGivenAmount(amount) {
+    const given = this.roundCashUp(amount);
+    this.cashInputValue = this.formatCashInputValue(given);
+    this.cashChangeValue = this.formatCashInputValue(this.getSuggestedChangeAmount());
+  },
+
+  setCashChangeAmount(amount) {
+    this.cashChangeValue = this.formatCashInputValue(Math.max(0, Math.round(Number(amount) || 0)));
+  },
+
+  /** Cộng dồn mệnh giá khi bấm nút nhanh: khách đưa nhiều tờ */
+  addCashGivenPreset(amount) {
+    this.setCashGivenAmount(this.getCashGivenAmount() + Math.max(0, Number(amount) || 0));
+  },
+
+  addCashChangePreset(amount) {
+    this.setCashChangeAmount(this.getCashChangeAmount() + Math.max(0, Number(amount) || 0));
+  },
+
+  /** Câu chặn nếu số nhập chưa hợp lệ; rỗng nghĩa là cho đi tiếp */
+  getCashValidationError() {
+    const given = this.getCashGivenAmount();
+    const change = this.getCashChangeAmount();
+
+    if (given <= 0) {
+      return 'Chưa nhập số tiền khách đưa.';
+    }
+
+    if (!this.isCashMultipleOfStep(given)) {
+      return 'Tiền khách đưa phải chia hết 1.000đ — ngoài quầy không có tờ nhỏ hơn.';
+    }
+
+    if (!this.isCashMultipleOfStep(change)) {
+      return 'Tiền trả lại khách phải chia hết 1.000đ.';
+    }
+
+    if (change > given) {
+      return 'Tiền trả lại đang lớn hơn tiền khách đưa.';
+    }
+
+    return '';
+  },
+
   openCashInputModal() {
-    this.cashInputValue = this.formatCashInputValue(this.getCashDueAmount());
+    // Điền sẵn số đã làm tròn lên nghìn — thường khách đưa đúng số này
+    this.setCashGivenAmount(this.getCashDueAmount());
     this.customerCashGiven = 0;
     this.showCashInputModal = true;
     this.focusCashInputField();
@@ -175,15 +294,32 @@ window.posOrderMethods = {
   },
 
   confirmCashInput() {
-    const given = this.parseCashInputValue(this.cashInputValue);
-    const total = this.getCashDueAmount();
+    const error = this.getCashValidationError();
+    if (error) {
+      this.showToast('warning', error);
+      return;
+    }
 
-    // Chặn sự cố gõ nhầm ra số khổng lồ: tiền thối quá lớn thì hỏi lại,
-    // vì số này được lưu vào đơn và in lên hoá đơn.
+    const given = this.getCashGivenAmount();
+    const total = this.getCashDueAmount();
+    const received = this.getCashActualReceived();
+
+    // Chặn sự cố gõ nhầm ra số khổng lồ: số này đi thẳng vào phiếu thu
     if (given - total >= 10000000) {
       this.showConfirm(
         "Số tiền khách đưa có đúng không?",
-        `Khách đưa ${this.formatNumber(given)}đ cho hoá đơn ${this.formatNumber(total)}đ, phải trả lại ${this.formatNumber(given - total)}đ. Bạn chắc chắn chứ?`,
+        `Khách đưa ${this.formatNumber(given)}đ cho hoá đơn ${this.formatNumber(total)}đ. Bạn chắc chắn chứ?`,
+        () => this.finalizeCashInput(given),
+      );
+      return;
+    }
+
+    // Thu thiếu: xác nhận rõ ràng vì đơn sẽ treo công nợ
+    if (received < total) {
+      this.showConfirm(
+        "Khách trả thiếu — vẫn tạo đơn?",
+        `Thực nhận ${this.formatNumber(received)}đ, còn thiếu ${this.formatNumber(total - received)}đ so với hoá đơn ${this.formatNumber(total)}đ. `
+          + 'Đơn sẽ ghi nhận khoản còn nợ để thu thêm sau.',
         () => this.finalizeCashInput(given),
       );
       return;
@@ -195,6 +331,9 @@ window.posOrderMethods = {
   finalizeCashInput(given) {
     this.showCashInputModal = false;
     this.customerCashGiven = given;
+    // Tiền trả lại do nhân viên chốt, KHÔNG suy ra từ hiệu số — phần lẻ do
+    // làm tròn nằm lại trong két chứ không thối cho khách.
+    this.customerCashChange = this.getCashChangeAmount();
 
     const isGuestCheckout = !this.hasIdentifiedCustomer();
     if (isGuestCheckout) {
@@ -564,6 +703,12 @@ window.posOrderMethods = {
     formData.append("cash", this.cash);
     formData.append("change", this.change);
     formData.append("customer_cash_given", this.customerCashGiven || 0);
+    /*
+     * Tiền trả lại do NHÂN VIÊN CHỐT ở modal thu tiền, không suy ra từ hiệu số:
+     * hoá đơn lẻ 345.222, khách đưa 346.000 thì không thối 778đ — phần lẻ nằm
+     * lại trong két. Số này quyết định phiếu thu (tiền thật vào két).
+     */
+    formData.append("customer_cash_change", this.customerCashChange || 0);
     formData.append("receipt_no", this.receiptNo);
     formData.append("customer_id", orderCustomer?.id || "");
     formData.append("tgs_person_id", orderCustomer?.tgs_person_id || "");
