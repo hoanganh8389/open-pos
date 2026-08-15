@@ -40,10 +40,14 @@ if (!defined('ABSPATH')) {
 
         <?php if (!$can_edit) : ?>
 
+            <!--
+                Nhánh này gần như không bao giờ chạy: modal chỉ in ra khi đã
+                đăng nhập. Giữ lại để phòng trường hợp phiên hết hạn giữa chừng,
+                hoặc ai đó siết lại bằng filter tgs_pos_qr_can_submit.
+            -->
             <div class="tgs-qrm__scroll">
                 <div class="tgs-qrm__denied">
-                    Tài khoản của bạn chỉ xem được thông tin này. Vui lòng nhờ <strong>quản lý cửa hàng</strong>
-                    đăng nhập để tải ảnh lên.
+                    Phiên đăng nhập đã hết hạn. Vui lòng <strong>tải lại trang</strong> rồi gửi lại.
                 </div>
             </div>
 

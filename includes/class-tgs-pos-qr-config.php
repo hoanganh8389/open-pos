@@ -384,18 +384,32 @@ class TGS_POS_QR_Config
      * =================================================================== */
 
     /**
-     * Quyền tối thiểu để shop tự cấu hình QR của chính shop mình.
+     * Ai được gửi ảnh QR / phiếu: CHỈ CẦN ĐĂNG NHẬP, không xét vai trò.
      *
-     * 'read' = MỌI tài khoản đăng nhập được vào site đều gửi được ảnh. Đây là
-     * quyết định của nghiệp vụ: tài khoản nhân viên ngoài thực tế có vai trò rất
-     * lung tung, đặt ở edit_posts là nhiều shop không gửi nổi, mà tuần triển
-     * khai thì cần thu đủ 650 shop.
+     * ── Vì sao không dùng current_user_can() ────────────────────────────────
+     * Trong multisite này, tài khoản nhân viên shop hầu như KHÔNG CÓ VAI TRÒ
+     * trên site của shop: usermeta wp_<id>_capabilities trống trơn, quyền vào
+     * POS đi theo bảng riêng của TGS_POS_Site_Permission chứ không theo role
+     * WordPress.
      *
-     * Đổi lại, phần chặn nằm ở chỗ khác: chỉ nhận file ẢNH (kiểm bằng nội dung
-     * file chứ không tin phần mở rộng), tối đa 8MB, và vẫn phải đăng nhập.
+     * Mà current_user_can() với user không có vai trò trên blog hiện tại thì
+     * trả về false với MỌI capability - kể cả 'read'. Nên hạ mức quyền xuống
+     * thấp đến đâu cũng vô ích, phải bỏ hẳn phép thử theo vai trò.
      *
-     * Cần siết lại thì filter, đừng sửa vào đây:
-     *   add_filter('tgs_pos_qr_config_capability', fn() => 'edit_posts');
+     * Phần chặn thật nằm ở chỗ khác: phải đăng nhập, phải qua nonce, và file
+     * gửi lên bị kiểm theo NỘI DUNG (chỉ nhận ảnh, tối đa 8MB).
+     */
+    public static function can_submit()
+    {
+        return apply_filters('tgs_pos_qr_can_submit', is_user_logged_in());
+    }
+
+    /**
+     * Quyền để HIỆN MENU trong wp-admin.
+     *
+     * Chỗ này bắt buộc phải là chuỗi capability vì add_submenu_page() chỉ nhận
+     * chuỗi. Không sao: user không có vai trò trên blog thì cũng không vào được
+     * wp-admin của blog đó, họ đi lối modal trên giao diện POS.
      */
     public static function shop_capability()
     {
@@ -449,8 +463,8 @@ class TGS_POS_QR_Config
 
     public static function render_shop_page()
     {
-        if (!current_user_can(self::shop_capability())) {
-            wp_die('Bạn không có quyền truy cập trang này.');
+        if (!self::can_submit()) {
+            wp_die('Vui lòng đăng nhập để gửi thông tin.');
         }
 
         include TMDPOS_PLUGIN_PATH . 'includes/admin-views/qr-config-shop.php';
@@ -536,8 +550,8 @@ class TGS_POS_QR_Config
      */
     public static function handle_shop_save()
     {
-        if (!current_user_can(self::shop_capability())) {
-            wp_die('Bạn không có quyền thực hiện thao tác này.');
+        if (!self::can_submit()) {
+            wp_die('Vui lòng đăng nhập để gửi thông tin.');
         }
 
         check_admin_referer(self::NONCE_SAVE);

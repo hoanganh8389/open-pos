@@ -100,7 +100,7 @@ class TGS_POS_QR_Frontend
             'nonce'      => wp_create_nonce(self::NONCE),
             'sentinel'   => self::MENU_SENTINEL,
             'configured' => TGS_POS_QR_Config::is_configured(),
-            'canEdit'    => current_user_can(TGS_POS_QR_Config::shop_capability()),
+            'canEdit'    => TGS_POS_QR_Config::can_submit(),
             'shopName'   => get_bloginfo('name'),
 
             // Chỉ nhắc trên trang bán hàng chính. Mở menu ở trang khác vẫn dùng
@@ -118,7 +118,7 @@ class TGS_POS_QR_Frontend
 
         $config   = TGS_POS_QR_Config::get_shop_config();
         $banks    = TGS_POS_QR_Config::banks();
-        $can_edit = current_user_can(TGS_POS_QR_Config::shop_capability());
+        $can_edit = TGS_POS_QR_Config::can_submit();
         $has_qr   = $config['qr_image_url'] !== '';
         $has_bill = $config['bill_image_url'] !== '';
 
@@ -139,8 +139,8 @@ class TGS_POS_QR_Frontend
     {
         check_ajax_referer(self::NONCE, 'nonce');
 
-        if (!current_user_can(TGS_POS_QR_Config::shop_capability())) {
-            wp_send_json_error(array('message' => 'Tài khoản của bạn không có quyền cấu hình QR. Vui lòng nhờ quản lý cửa hàng thực hiện.'));
+        if (!TGS_POS_QR_Config::can_submit()) {
+            wp_send_json_error(array('message' => 'Phiên đăng nhập đã hết hạn. Vui lòng tải lại trang rồi gửi lại.'));
         }
 
         $result = TGS_POS_QR_Config::save_config($_POST);
