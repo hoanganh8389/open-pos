@@ -2818,7 +2818,16 @@ window.posPromotionMethods = {
       price: 0,
       db_price_after_tax: 0,
       priceBeforeTax: 0,
-      tax: 0,
+      /*
+       * Thuế suất vẫn là của MÃ HÀNG, không phải 0 chỉ vì dòng này 0đ.
+       *
+       * Ghi cứng 0 thì cứ mỗi lần đối chiếu với danh mục lại thấy "thuế suất
+       * 0% → 8%" và bật hộp "Tồn kho / giá vừa thay đổi", trong khi chẳng có
+       * đồng nào đổi (dòng quà giá 0 nên tiền thuế luôn bằng 0). Hoá đơn điện
+       * tử cũng khai dòng quà kèm thuế suất thật của mã đó.
+       */
+      tax: Number(matchedProduct.tax ?? 0) || 0,
+      taxMissing: !!(matchedProduct.tax_missing || matchedProduct.taxMissing),
       regularPrice: Number(matchedProduct.price || 0),
       qty,
       barcodeMain: matchedProduct.barcodeMain || matchedProduct.barcode_main || "",

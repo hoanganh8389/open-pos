@@ -382,8 +382,21 @@ window.posCartVerifyMethods = {
           item.tax = freshTax;
           item.taxMissing = freshTaxMissing;
           item.tax_missing = freshTaxMissing;
-          notes.push(msg);
-          report.changes.push({ sku, name: item.name, type: "tax_changed", message: msg });
+
+          /*
+           * Dòng quà 0đ: cập nhật im lặng, KHÔNG báo. Tiền hàng, tiền thuế,
+           * thành tiền đều bằng 0 dù thuế suất bao nhiêu, nên bắt thu ngân đọc
+           * hộp "giá vừa thay đổi" rồi bấm Thanh toán lại là làm phiền vô ích.
+           * (Vẫn phải chạy tiếp các bước kiểm tra tồn/ĐVT phía dưới cho dòng
+           * này, nên chỉ bỏ phần ghi nhận thay đổi.)
+           */
+          const isZeroGiftLine = typeof this.isZeroValueGiftCartItem === "function"
+            && this.isZeroValueGiftCartItem(item);
+
+          if (!isZeroGiftLine) {
+            notes.push(msg);
+            report.changes.push({ sku, name: item.name, type: "tax_changed", message: msg });
+          }
         }
       }
 
