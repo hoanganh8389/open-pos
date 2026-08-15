@@ -117,17 +117,15 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
     <?php
     $viettel_tax_tbody_html = <<<'HTML'
 <template x-for="item in (statusPanel.items || [])" :key="item.row_key || ('sale:' + item.sale_ledger_id)">
-    <tr class="border-b border-gray-100 align-middle">
+    <tr class="cursor-pointer border-b border-gray-100 align-middle"
+        x-on:dblclick="openLedgerDetail(item)"
+        title="Nhấn đúp để xem chi tiết chứng từ">
         <td class="px-2 py-1">
             <span class="inline-flex rounded-full border px-2 py-1 text-xs font-semibold"
                 :class="item.document_type === 'return_adjustment' ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-blue-300 bg-blue-50 text-blue-700'"
                 x-text="item.document_type_label || 'Hóa đơn bán'"></span>
         </td>
-        <td class="px-2 py-1 text-xs text-slate-600" x-text="item.document_type === 'return_adjustment' ? (item.return_scope_label || 'Hoàn một phần') : '-'"></td>
-        <td class="px-2 py-1 font-semibold text-slate-900" x-text="item.local_ledger_code || ('#' + item.sale_ledger_id)"></td>
-        <td class="px-2 py-1 text-slate-700" x-text="item.document_type === 'return_adjustment' ? (item.sale_code || ('#' + item.sale_ledger_id)) : '-'"></td>
-        <td class="px-2 py-1 text-slate-700" x-text="item.document_type === 'return_adjustment' ? (item.original_invoice_no || '-') : '-'"></td>
-        <td class="px-2 py-1 text-slate-700" x-text="item.invoice_no || '-'"></td>
+        <td class="px-2 py-1 font-semibold text-slate-900" x-text="item.local_ledger_code || '-'"></td>
         <td class="px-2 py-1 text-xs text-slate-600" x-text="item.updated_at || item.created_at || '-'"></td>
         <td class="px-2 py-1">
             <span class="inline-flex rounded-full border px-2 py-1 text-xs font-medium"
@@ -140,17 +138,12 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
             <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) !== 1" class="text-slate-500">Chỉ SP trên 24 tháng</span>
             <span x-show="item.document_type === 'return_adjustment'" class="text-slate-400">-</span>
         </td>
-        <td class="px-2 py-1 text-right font-medium" :class="Number(item.total_before_tax || 0) < 0 ? 'text-rose-700' : 'text-slate-700'" x-text="formatMoney(item.total_before_tax)"></td>
-        <td class="px-2 py-1 text-right font-medium" :class="Number(item.total_tax_amount || 0) < 0 ? 'text-rose-700' : 'text-slate-700'" x-text="formatMoney(item.total_tax_amount)"></td>
-        <td class="px-2 py-1 text-right font-semibold" :class="Number(item.total_after_tax || 0) < 0 ? 'text-rose-700' : 'text-slate-900'" x-text="formatMoney(item.total_after_tax)"></td>
-        <td class="px-2 py-1 text-center text-xs font-medium text-slate-600" x-text="item.issue_http_code || '-'"></td>
-        <td class="px-2 py-1 text-center text-xs font-medium text-slate-600" x-text="item.cqt_http_code || '-'"></td>
         <td class="pos-viettel-error-cell px-2 py-1 text-xs"
             :class="(statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? (statusPanel.actionResult?.type === 'success' ? 'text-emerald-700' : 'text-rose-600') : (item.error_message ? 'text-rose-600' : 'text-slate-400')"
-            :title="(statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? (statusPanel.actionResult?.message || '') : (item.error_message || '')"
-            x-text="(statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? (statusPanel.actionResult?.message || '-') : (item.error_message || '-')"></td>
+            :title="getFriendlyError(item, (statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? statusPanel.actionResult?.message : '')"
+            x-text="getFriendlyError(item, (statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? statusPanel.actionResult?.message : '')"></td>
         <td class="px-2 py-1">
-            <div class="flex items-center gap-1">
+            <div class="flex items-center gap-1" x-on:dblclick.stop>
                 <button type="button" x-show="item.document_type !== 'return_adjustment'" x-on:click="viewDetail(item)"
                     class="pos-btn pos-btn-sm pos-btn-secondary text-slate-700">
                     Xem chi tiết
@@ -193,19 +186,10 @@ HTML;
     $viettel_tax_colgroup_html = <<<'HTML'
 <colgroup>
     <col style="width: 125px;">
-    <col style="width: 105px;">
     <col style="width: 125px;">
-    <col style="width: 125px;">
-    <col style="width: 130px;">
-    <col style="width: 135px;">
     <col style="width: 145px;">
     <col style="width: 105px;">
     <col style="width: 145px;">
-    <col style="width: 110px;">
-    <col style="width: 95px;">
-    <col style="width: 110px;">
-    <col style="width: 65px;">
-    <col style="width: 65px;">
     <col style="width: 260px;">
     <col style="width: 270px;">
 </colgroup>
@@ -223,19 +207,10 @@ HTML;
         'colgroup_html' => $viettel_tax_colgroup_html,
         'columns' => [
             ['label' => 'Loại chứng từ', 'th_class' => 'pos-viettel-th'],
-            ['label' => 'Phạm vi hoàn', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Mã chứng từ', 'th_class' => 'pos-viettel-th'],
-            ['label' => 'Đơn bán gốc', 'th_class' => 'pos-viettel-th'],
-            ['label' => 'Hóa đơn gốc', 'th_class' => 'pos-viettel-th'],
-            ['label' => 'HĐ phát hành/điều chỉnh', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Thời gian', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Trạng thái', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Nhóm tuổi sữa', 'th_class' => 'pos-viettel-th'],
-            ['label' => 'Trước thuế', 'th_class' => 'pos-viettel-th text-right'],
-            ['label' => 'Tiền thuế', 'th_class' => 'pos-viettel-th text-right'],
-            ['label' => 'Sau thuế', 'th_class' => 'pos-viettel-th text-right'],
-            ['label' => 'Issue', 'th_class' => 'pos-viettel-th text-center'],
-            ['label' => 'CQT', 'th_class' => 'pos-viettel-th text-center'],
             ['label' => 'Lỗi', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Thao tác', 'th_class' => 'pos-viettel-th'],
         ],
@@ -260,7 +235,7 @@ HTML;
                     </svg>
                     <div>
                         <p class="text-sm font-bold text-white">Kiểm tra hàng trước khi gửi lại</p>
-                        <p class="text-xs text-blue-200">Đơn: <span class="font-semibold text-white" x-text="itemReview.saleCode || itemReview.saleLedgerId"></span><span class="opacity-70 ml-2">✓ Gửi lên &nbsp;✗ Bỏ qua</span></p>
+                        <p class="text-xs text-blue-200">Đơn: <span class="font-semibold text-white" x-text="itemReview.saleCode || 'Chưa có mã đơn'"></span><span class="opacity-70 ml-2">✓ Gửi lên &nbsp;✗ Bỏ qua</span></p>
                     </div>
                 </div>
                 <span class="flex-shrink-0 text-xs text-blue-200 bg-blue-900/40 border border-blue-700/40 rounded-full px-3 py-1 flex items-center gap-1.5">
@@ -763,9 +738,9 @@ HTML;
                 <div>
                     <h3 class="text-lg font-semibold text-slate-900">Xem file PDF hóa đơn</h3>
                     <p class="text-sm text-slate-600">
-                        Sale ID: <span class="font-medium" x-text="pdfPreview.saleLedgerId || '-'"></span>
+                        Mã đơn: <span class="font-medium" x-text="pdfPreview.saleCode || '-'"></span>
                         <span class="mx-2">·</span>
-                        InvoiceNo: <span class="font-medium" x-text="pdfPreview.invoiceNo || '-'"></span>
+                        Số hóa đơn: <span class="font-medium" x-text="pdfPreview.invoiceNo || '-'"></span>
                     </p>
                 </div>
                 <button type="button" x-on:click="closePdfPreview()" class="text-slate-400 hover:text-slate-700">
@@ -822,7 +797,7 @@ HTML;
         <div class="relative bg-white rounded-2xl w-full max-w-xl shadow-xl overflow-hidden">
             <div class="px-6 py-4 border-b bg-gray-50">
                 <h3 class="text-lg font-semibold text-gray-900">Chi tiết hóa đơn điện tử</h3>
-                <p class="text-sm text-gray-600 mt-1">Sale ID: <span class="font-medium" x-text="cqt.saleLedgerId || '-'"></span></p>
+                <p class="text-sm text-gray-600 mt-1">Mã đơn: <span class="font-medium" x-text="cqt.saleCode || '-'"></span></p>
             </div>
 
             <div class="p-6 space-y-4 overflow-y-auto" style="max-height: 65vh;">
@@ -919,6 +894,34 @@ HTML;
         </div>
     </div>
 
+    <div x-show="ledgerDetail.show" x-cloak
+        class="fixed inset-0 flex items-center justify-center p-4"
+        style="z-index: 1090;" role="dialog" aria-modal="true"
+        aria-labelledby="viettel-ledger-detail-title">
+        <button type="button" class="fixed inset-0 bg-black bg-opacity-50"
+            x-on:click="closeLedgerDetail()" aria-label="Đóng chi tiết chứng từ"></button>
+        <div class="relative flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+            style="max-height: 90vh;">
+            <div class="flex items-center justify-between border-b border-slate-300 bg-slate-50 px-4 py-3">
+                <h2 id="viettel-ledger-detail-title" class="text-base font-bold text-slate-900"
+                    x-text="ledgerDetail.title"></h2>
+                <button type="button" class="pos-btn pos-btn-secondary" x-on:click="closeLedgerDetail()">Đóng</button>
+            </div>
+            <div class="min-h-0 flex-1 overflow-y-auto">
+                <div x-show="ledgerDetail.isLoading" class="px-4 py-10 text-center text-slate-500">
+                    Đang tải chi tiết...
+                </div>
+                <div x-show="ledgerDetail.error" class="px-4 py-10 text-center text-rose-600"
+                    x-text="ledgerDetail.error"></div>
+                <div x-show="!ledgerDetail.isLoading && !ledgerDetail.error"
+                    x-html="ledgerDetail.html"></div>
+            </div>
+            <div class="flex justify-end border-t border-slate-300 bg-slate-50 p-4">
+                <button type="button" class="pos-btn pos-btn-secondary" x-on:click="closeLedgerDetail()">Đóng</button>
+            </div>
+        </div>
+    </div>
+
 </div><!-- #tgs-pos-viettel-tax-page -->
 
 <style>
@@ -965,8 +968,8 @@ HTML;
     min-height: 300px;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-table {
-    width: 2200px;
-    min-width: 2200px;
+    width: 1200px;
+    min-width: 1200px;
     table-layout: fixed;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-table th,
@@ -1074,6 +1077,21 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
     return { lines: lines, sumWithout: sw, sumTax: st, sumWith: swt, taxBreakdowns: breakdowns };
 };
 </script>
+<?php $receipt_template_path = TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-template.js'; ?>
+<script>
+window.posViettelTaxOrderConfig = <?php echo wp_json_encode([
+    'store' => [
+        'name' => get_bloginfo('name'),
+        'logo' => get_option('tgs_shop_logo', ''),
+        'defaultLogo' => TMDPOS_PLUGIN_URL . 'assets/images/logo.webp',
+        'phone' => get_option('tgs_shop_phone', '1900636605'),
+        'website' => get_option('tgs_shop_website', 'www.thegioisua.com'),
+        'address' => get_option('tgs_shop_address', ''),
+        'hours' => get_option('tgs_shop_hours', '7h - 21h30'),
+    ],
+]); ?>;
+</script>
+<script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo esc_attr(file_exists($receipt_template_path) ? filemtime($receipt_template_path) : '1'); ?>"></script>
 <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-viettel-tax.js'); ?>?ver=<?php echo intval($js_ver); ?>"></script>
 <?php
 tgs_pos_layout_footer();

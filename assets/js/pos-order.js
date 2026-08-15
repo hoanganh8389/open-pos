@@ -11,10 +11,6 @@ window.posOrderMethods = {
     return !this.isReceiptLoading;
   },
 
-  canPrintReceipt() {
-    return !this.isReceiptLoading;
-  },
-
   canFinalizeReceipt() {
     return !this.isReceiptLoading && !!(this.lastOrderInfo && this.lastOrderInfo.order_id);
   },
@@ -690,12 +686,6 @@ window.posOrderMethods = {
   },
 
   async printReceipt() {
-    this.receiptTaxSubmissionCompleted = true;
-    if (!this.receiptTaxSubmissionCompleted) {
-      this.showToast("warning", 'Cần bấm "Gửi lên cục thuế" trước khi in hóa đơn.');
-      return;
-    }
-
     const receiptTitle =
       this.receiptNo || this.lastOrderInfo?.sale_code || "Hóa đơn";
     const printHelper =
@@ -1004,12 +994,6 @@ window.posOrderMethods = {
   },
 
   markPrinted() {
-    this.receiptPrintStarted = true;
-    if (!this.receiptPrintStarted) {
-      this.showToast("warning", 'Cần in hóa đơn trước khi chọn "Đã in xong".');
-      return;
-    }
-
     if (!this.lastOrderInfo?.order_id) {
       this.showToast("warning", "Không tìm thấy mã phiếu để đánh dấu in");
       return;
@@ -1047,23 +1031,6 @@ window.posOrderMethods = {
         this.isReceiptLoading = false;
         this.showToast("error", "Không thể đánh dấu đã in");
       });
-  },
-
-  markNotPrinted() {
-    this.receiptPrintStarted = true;
-    if (!this.receiptPrintStarted) {
-      this.showToast("warning", 'Cần in hóa đơn trước khi chọn "Không in được".');
-      return;
-    }
-
-    this.isReceiptLoading = true;
-    this.isPrintPending = false;
-    this.closeReceiptModalAndMaybeCloseTab();
-    this.isReceiptLoading = false;
-    this.refreshProductStock();
-    this.$nextTick(() => {
-      this.showToast("warning", "Đã ghi nhận: chưa in được hóa đơn");
-    });
   },
 
   closeReceiptModalAndMaybeCloseTab() {

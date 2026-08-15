@@ -788,13 +788,15 @@ window.posPaymentMethods = {
 
     if (Number(this.viettelCQT?.statusSaleLedgerId || 0) === saleLedgerId) {
       const latest = this.viettelCQT?.latestInvoice;
+      const taxDone = !!latest && (
+        String(latest.invoice_state || "").toLowerCase() === "done"
+        || Number(latest.send_cqt_status || 0) === 1
+      );
+      this.receiptTaxSubmissionCompleted = taxDone;
       this.viettelCQT = {
         ...(this.viettelCQT || {}),
         isCheckingStatus: false,
-        cqtSentSuccess: !!latest && (
-          String(latest.invoice_state || "").toLowerCase() === "done"
-          || Number(latest.send_cqt_status || 0) === 1
-        ),
+        cqtSentSuccess: taxDone,
         statusMessage: statusTimedOut
           ? "Kiểm tra trạng thái hóa đơn quá thời gian. Backend vẫn sẽ kiểm tra chống gửi trùng khi thao tác."
           : (this.viettelCQT?.statusMessage || ""),
@@ -1001,7 +1003,7 @@ window.posPaymentMethods = {
       const excludedItemIds = allForExclude.filter(it => it.excluded).map(it => it.item_id);
 
       // Đóng review modal → mở CQT modal và tự động gửi ngay
-      this.receiptTaxSubmissionCompleted = true;
+      this.receiptTaxSubmissionCompleted = false;
       this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false, excludedItemIds };
       this.openViettelCQTModal({ autoSend: true });
     } catch (error) {
@@ -1194,6 +1196,7 @@ window.posPaymentMethods = {
       }
 
       const data = result?.data || {};
+      this.receiptTaxSubmissionCompleted = true;
       this.showToast(
         "success",
         data?.message || "Đã phát hành hóa đơn và gửi CQT thành công.",
@@ -1207,6 +1210,7 @@ window.posPaymentMethods = {
         cqtSentSuccess: true,
       };
     } catch (error) {
+      this.receiptTaxSubmissionCompleted = false;
       console.error("Send Viettel CQT error:", error);
       this.viettelCQT = {
         ...(this.viettelCQT || {}),

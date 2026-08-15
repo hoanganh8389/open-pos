@@ -9306,51 +9306,33 @@ if (
                     </div>
                 </div>
 
-                <!-- Row 1: in hóa đơn + đã in xong + không in được -->
+                <!-- Gửi thuế được đặt trước để nhân viên dễ thao tác theo đúng thứ tự. -->
                 <div class="flex w-full gap-2 mb-2">
-                    <button x-on:click="printReceipt()"
-                        class="flex-1 min-w-0 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
-                        In hóa đơn
-                    </button>
-                    <button x-on:click="markPrinted()"
-                        class="flex-1 min-w-0 py-3 rounded-xl text-sm font-medium text-white"
-                        style="background-color: #f97316;">Đã
-                        in xong</button>
-                    <button x-on:click="markNotPrinted()"
-                        class="flex-1 min-w-0 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">Không
-                        in được</button>
-                </div>
-
-                <!-- Bổ sung ghi chú tổng cho đơn vừa lên -->
-                <button type="button" x-on:click="openOrderNoteEditor()"
-                    class="w-full py-2.5 mb-2 border border-dashed border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
-                    </svg>
-                    <span
-                        x-text="getLastOrderNote().trim() ? 'Sửa ghi chú đơn hàng' : 'Bổ sung ghi chú đơn hàng'"></span>
-                </button>
-                <p x-show="getLastOrderNote().trim()" x-cloak
-                    class="text-xs text-slate-500 mb-2 whitespace-pre-line break-words text-left">
-                    Ghi chú: <span class="text-slate-700 font-medium" x-text="getLastOrderNote()"></span>
-                </p>
-
-                <!--
-                    [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Row 2: Gửi thuế
-
-                    Khối này từng để class "hidden" nên dù plugin hoá đơn có
-                    chèn nút, người dùng vẫn không thấy gì. Muốn ẩn lại thì
-                    thêm "hidden" vào đây — nhưng nhớ là hook vẫn chạy, chỉ có
-                    phần hiển thị bị giấu.
-                -->
-                <div class="flex gap-2 mt-2">
                     <?php
-                    // Hook để plugin tgs-viettel-invoice chèn nút gửi CQT.
                     do_action('tgs_pos_receipt_footer_buttons');
                     ?>
                 </div>
+
+                <!-- In hóa đơn là thao tác chính; ghi chú giữ kích thước nhỏ gọn. -->
+                <div class="flex w-full gap-2">
+                    <button x-on:click="printReceipt()"
+                        class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
+                        In hóa đơn
+                    </button>
+                    <button type="button" x-on:click="openOrderNoteEditor()"
+                        class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24"
+                            stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                        </svg>
+                        <span>Ghi chú</span>
+                    </button>
+                </div>
+                <p x-show="getLastOrderNote().trim()" x-cloak
+                    class="text-xs text-slate-500 mt-2 whitespace-pre-line break-words text-left">
+                    Ghi chú: <span class="text-slate-700 font-medium" x-text="getLastOrderNote()"></span>
+                </p>
             </div>
         </div>
     </div>
@@ -10224,8 +10206,8 @@ if (
             <div class="px-6 py-4 border-b bg-gray-50">
                 <h3 class="text-lg font-semibold text-gray-900"
                     x-text="viettelCQT.isViewOnly ? 'Chi tiết hóa đơn điện tử' : 'Đang gửi hóa đơn lên cục thuế'"></h3>
-                <p class="text-sm text-gray-600 mt-1">Sale ID: <span class="font-medium"
-                        x-text="viettelCQT.saleLedgerId || receiptNo || lastOrderInfo?.sale_code || ''"></span></p>
+                <p class="text-sm text-gray-600 mt-1">Mã đơn: <span class="font-medium"
+                        x-text="receiptNo || lastOrderInfo?.sale_code || '-'"></span></p>
             </div>
 
             <div class="p-6 space-y-4 max-h-[60vh] overflow-y-auto">

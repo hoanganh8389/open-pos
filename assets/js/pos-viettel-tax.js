@@ -24,6 +24,7 @@ function initViettelTaxPage() {
       show: false,
       isLoading: false,
       saleLedgerId: 0,
+      saleCode: '',
       invoiceNo: '',
       fileName: '',
       pdfDataUrl: '',
@@ -37,6 +38,7 @@ function initViettelTaxPage() {
       isSending: false,
       isLoadingLogs: false,
       saleLedgerId: 0,
+      saleCode: '',
       hasUnder24: false,
       under24Skus: [],
       forceUnder24: false,
@@ -47,6 +49,14 @@ function initViettelTaxPage() {
     },
 
     toast: { show: false, type: 'success', message: '' },
+
+    ledgerDetail: {
+      show: false,
+      isLoading: false,
+      title: 'Chi tiết chứng từ',
+      html: '',
+      error: '',
+    },
 
     // State cho review modal trước khi gửi lại (retry)
     itemReview: {
@@ -160,9 +170,182 @@ function initViettelTaxPage() {
       setTimeout(() => { this.toast = { show: false, type: 'success', message: '' }; }, 3500);
     },
 
-    formatMoney(value) {
-      const amount = Number(value || 0);
-      return amount.toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ';
+    _escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    },
+
+    _formatLedgerNumber(value) {
+      return Number(value || 0).toLocaleString('vi-VN');
+    },
+
+    _formatLedgerMoney(value) {
+      return this._formatLedgerNumber(Math.round(Number(value || 0))) + 'đ';
+    },
+
+    _formatLedgerDate(value) {
+      const raw = String(value || '').trim();
+      if (!raw) return '-';
+      const date = new Date(raw.includes('T') ? raw : raw.replace(' ', 'T'));
+      return Number.isNaN(date.getTime()) ? raw : date.toLocaleString('vi-VN');
+    },
+
+    _renderReturnLedger(payload) {
+      const header = payload?.header || {};
+      const items = Array.isArray(payload?.items) ? payload.items : [];
+      const esc = value => this._escapeHtml(value);
+      const itemHtml = items.length ? items.map(item => {
+        const quantity = Number(item.display_quantity ?? item.unit_quantity ?? item.quantity ?? 0);
+        const unit = String(item.unit_name || '').trim();
+        const unitPrice = Number(item.display_unit_price_after_tax ?? item.unit_price_after_tax ?? item.price ?? 0);
+        const lineTotal = Number(item.line_total_after_tax ?? (quantity * unitPrice));
+        return '<div class="border-t border-dashed border-slate-200 py-3 first:border-t-0">' +
+          '<div class="flex items-start justify-between gap-3">' +
+            '<div class="min-w-0">' +
+              '<div class="font-semibold text-slate-900">' + esc(item.product_name || 'Sản phẩm') + '</div>' +
+              '<div class="text-sm text-slate-500">' + esc(item.product_sku || '-') + ' · ' +
+                esc(this._formatLedgerNumber(quantity) + (unit ? ' ' + unit : '')) + '</div>' +
+            '</div>' +
+            '<div class="shrink-0 text-right text-sm">' +
+              '<div class="text-slate-500">' + esc(this._formatLedgerMoney(unitPrice)) + '</div>' +
+              '<div class="font-semibold text-slate-900">' + esc(this._formatLedgerMoney(lineTotal)) + '</div>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('') : '<div class="py-6 text-center text-sm text-slate-500">Không có sản phẩm trong phiếu hoàn.</div>';
+
+      return '<div class="p-5 text-sm">' +
+        '<div class="border-b border-slate-200 pb-4 text-center">' +
+          '<div class="text-xl font-bold text-slate-900">' + esc(header.code || 'Phiếu hoàn') + '</div>' +
+          '<div class="mt-1 text-slate-500">' + esc(this._formatLedgerDate(header.created_at)) + '</div>' +
+        '</div>' +
+        '<div class="grid grid-cols-2 gap-4 border-b border-slate-200 py-4">' +
+          '<div><div class="text-slate-500">Đơn bán gốc</div><strong>' + esc(header.sale_code || '-') + '</strong></div>' +
+          '<div><div class="text-slate-500">Thu ngân</div><strong>' + esc(header.cashier_name || '-') + '</strong></div>' +
+          '<div><div class="text-slate-500">Khách hàng</div><strong>' + esc(header.customer_name || 'Khách lẻ') + '</strong></div>' +
+          '<div><div class="text-slate-500">SĐT</div><strong>' + esc(header.customer_phone || '-') + '</strong></div>' +
+        '</div>' +
+        '<div class="py-4"><div class="mb-2 font-bold text-slate-900">Sản phẩm hoàn</div>' + itemHtml + '</div>' +
+        '<div class="space-y-2 border-t border-slate-200 pt-4">' +
+          '<div class="flex justify-between gap-4"><strong>Tổng tiền</strong><strong class="text-base">' + esc(this._formatLedgerMoney(header.total_amount)) + '</strong></div>' +
+          '<div class="flex justify-between gap-4"><strong>Lý do</strong><span class="text-right text-slate-700">' + esc(header.reason || '-') + '</span></div>' +
+        '</div>' +
+      '</div>';
+    },
+
+    async openLedgerDetail(item) {
+      const isReturn = item?.document_type === 'return_adjustment';
+      const ledgerId = Number(isReturn ? item?.return_ledger_id : item?.sale_ledger_id);
+      if (!ledgerId) {
+        this.showToast('error', isReturn ? 'Không xác định được phiếu hoàn.' : 'Không xác định được đơn bán.');
+        return;
+      }
+
+      this.ledgerDetail = {
+        show: true,
+        isLoading: true,
+        title: isReturn ? 'Chi tiết phiếu hoàn' : 'Chi tiết phiếu bán hàng',
+        html: '',
+        error: '',
+      };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', isReturn ? 'tgs_pos_get_return_detail' : 'tgs_pos_get_order_detail');
+        fd.append('nonce', this.nonce);
+        fd.append(isReturn ? 'return_id' : 'order_id', String(ledgerId));
+        fd.append('blog_id', String(this.blogId || ''));
+
+        const response = await fetch(this.ajaxUrl, {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+        });
+        const result = await response.json();
+        if (!result?.success || !result?.data) {
+          throw new Error(result?.data?.message || 'Không tải được chi tiết chứng từ.');
+        }
+
+        if (isReturn) {
+          this.ledgerDetail.title = 'Chi tiết phiếu hoàn' + (result.data?.header?.code ? ' · ' + result.data.header.code : '');
+          this.ledgerDetail.html = this._renderReturnLedger(result.data);
+        } else {
+          if (!window.TGSReceiptTemplate?.generate) {
+            throw new Error('Không tải được mẫu phiếu bán hàng.');
+          }
+          this.ledgerDetail.title = 'Chi tiết phiếu bán hàng' + (result.data.code ? ' · ' + result.data.code : '');
+          this.ledgerDetail.html = window.TGSReceiptTemplate.generate(
+            result.data,
+            window.posViettelTaxOrderConfig?.store || {}
+          );
+        }
+      } catch (error) {
+        this.ledgerDetail.error = error?.message || 'Không tải được chi tiết chứng từ.';
+      } finally {
+        this.ledgerDetail.isLoading = false;
+      }
+    },
+
+    closeLedgerDetail() {
+      this.ledgerDetail = {
+        show: false,
+        isLoading: false,
+        title: 'Chi tiết chứng từ',
+        html: '',
+        error: '',
+      };
+    },
+
+    getFriendlyError(item, overrideMessage = '') {
+      const state = String(item?.invoice_state || '').toLowerCase();
+      const raw = String(overrideMessage || item?.error_message || '').trim();
+      const text = raw.toLowerCase();
+
+      if (!raw) {
+        if (state === 'blocked') return 'Cần kiểm tra trạng thái hóa đơn gốc.';
+        if (['error', 'issue_error', 'cqt_error', 'validate_error'].includes(state)) {
+          return 'Gửi hóa đơn chưa thành công. Vui lòng kiểm tra và gửi lại.';
+        }
+        return '-';
+      }
+      if (text.includes('validate_adjusted_replace_invoice') || text.includes('chưa được cqt chấp nhận')) {
+        return 'Hóa đơn gốc chưa được CQT chấp nhận.';
+      }
+      if (text.includes('invoice_null') || text.includes('không tìm thấy hóa đơn')) {
+        return 'Không tìm thấy hóa đơn gốc trên Viettel.';
+      }
+      if (text.includes('tax_code') || text.includes('mã số thuế') || text.includes('tax code')) {
+        return 'Thông tin mã số thuế chưa hợp lệ.';
+      }
+      if (text.includes('thuế suất') || text.includes('taxpercentage') || text.includes('tax_percentage')) {
+        return 'Một số sản phẩm chưa có thuế suất hợp lệ.';
+      }
+      if (text.includes('curl') || text.includes('tls') || text.includes('ssl') || text.includes('unexpected eof')) {
+        return 'Không kết nối được Viettel. Vui lòng thử lại sau hoặc báo quản lý.';
+      }
+      if (text.includes('timeout') || text.includes('timed out') || text.includes('quá thời gian')) {
+        return 'Viettel phản hồi quá chậm. Vui lòng thử lại sau.';
+      }
+      if (text.includes('401') || text.includes('unauthorized') || text.includes('basic auth')) {
+        return 'Tài khoản kết nối Viettel chưa hợp lệ. Vui lòng báo quản lý.';
+      }
+      if (text.includes('duplicate') || text.includes('đã tồn tại') || text.includes('đã phát hành trước')) {
+        return 'Hóa đơn có thể đã được phát hành. Vui lòng kiểm tra trước khi gửi lại.';
+      }
+      if (text.includes('http 500') || text.includes('http 502') || text.includes('http 503')) {
+        return 'Hệ thống Viettel đang gặp sự cố. Vui lòng thử lại sau.';
+      }
+      if (text.includes('http 403') || text.includes('forbidden')) {
+        return 'Tài khoản chưa được phép thực hiện thao tác này. Vui lòng báo quản lý.';
+      }
+      if (text.includes('http 400') || /\b[A-Z][A-Z0-9_]{3,}\b/.test(raw)) {
+        return 'Dữ liệu hóa đơn chưa hợp lệ. Vui lòng kiểm tra lại.';
+      }
+      return raw;
     },
 
     getStateLabel(state) {
@@ -331,7 +514,7 @@ function initViettelTaxPage() {
         isLoading: true,
         isSaving: false,
         saleLedgerId,
-        saleCode: item.local_ledger_code || ('Sale #' + saleLedgerId),
+        saleCode: item.local_ledger_code || '',
         hasUnder24Main: false,
         under24MainSkus: [],
         giftItems: [],
@@ -518,6 +701,7 @@ function initViettelTaxPage() {
         showModal: true,
         isViewOnly: true,
         saleLedgerId,
+        saleCode: item?.local_ledger_code || '',
         isSending: false,
         isLoadingLogs: true,
         hasUnder24: false,
@@ -573,7 +757,7 @@ function initViettelTaxPage() {
       if (targetEmail === null) return;
       const email = String(targetEmail || '').trim();
       if (!email) { this.showToast('error', 'Email không được để trống.'); return; }
-      if (!confirm('Gửi email PDF hóa đơn "' + (item.local_ledger_code || 'Sale #' + saleLedgerId) + '" tới ' + email + '?')) return;
+      if (!confirm('Gửi email PDF hóa đơn "' + (item.local_ledger_code || 'đơn hàng này') + '" tới ' + email + '?')) return;
 
       this.statusPanel.emailSendingSaleLedgerId = saleLedgerId;
       this.statusPanel.actionResult = {
@@ -620,7 +804,7 @@ function initViettelTaxPage() {
       const saleLedgerId = Number(item?.sale_ledger_id || 0);
       if (!saleLedgerId) return;
 
-      this.pdfPreview = { show: true, isLoading: true, saleLedgerId, invoiceNo: item?.invoice_no || '', fileName: '', pdfDataUrl: '', message: 'Đang lấy file PDF từ Viettel...', apiHttpCode: 0 };
+      this.pdfPreview = { show: true, isLoading: true, saleLedgerId, saleCode: item?.local_ledger_code || '', invoiceNo: item?.invoice_no || '', fileName: '', pdfDataUrl: '', message: 'Đang lấy file PDF từ Viettel...', apiHttpCode: 0 };
 
       try {
         const fd = new FormData();
@@ -642,7 +826,7 @@ function initViettelTaxPage() {
         if (!base64) throw new Error('Server không trả về dữ liệu PDF.');
 
         this.pdfPreview = {
-          show: true, isLoading: false, saleLedgerId,
+          show: true, isLoading: false, saleLedgerId, saleCode: item?.local_ledger_code || '',
           invoiceNo: d.invoice_no || item?.invoice_no || '',
           fileName: d.file_name || 'invoice.pdf',
           pdfDataUrl: 'data:application/pdf;base64,' + base64,
@@ -656,7 +840,7 @@ function initViettelTaxPage() {
     },
 
     closePdfPreview() {
-      this.pdfPreview = { show: false, isLoading: false, saleLedgerId: 0, invoiceNo: '', fileName: '', pdfDataUrl: '', message: '', apiHttpCode: 0 };
+      this.pdfPreview = { show: false, isLoading: false, saleLedgerId: 0, saleCode: '', invoiceNo: '', fileName: '', pdfDataUrl: '', message: '', apiHttpCode: 0 };
     },
   };
 }
