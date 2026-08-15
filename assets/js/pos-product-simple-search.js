@@ -166,7 +166,20 @@ window.posProductSimpleSearch = {
     // → ["q","00120144","z"], mà token 1 ký tự chỉ được dò trong TÊN → mất hết kết quả.
     // Nên ngoài luật token, luôn thử khớp NGUYÊN cụm (bỏ khoảng trắng) vào SKU/barcode.
     const qCompact = q.replace(/\s+/g, "");
-    const canMatchCode = qCompact.length >= 3;
+
+    /*
+     * Gõ SỐ NGẮN (1 cụm, vd "95") vẫn phải dò được MÃ HÀNG + BARCODE.
+     *
+     * Luật cũ: token dưới 3 ký tự chỉ dò trong TÊN. Hậu quả thật tại quầy: gõ
+     * "95" thì SP mã 170954004 bị loại, chỉ còn "Túi xe đua mã 3L090-95" khớp
+     * theo tên → thành kết quả DUY NHẤT → tự nhảy vào giỏ, thu ngân không gõ
+     * tiếp được ký tự nào.
+     *
+     * Luật cũ vẫn giữ cho query NHIỀU TỪ ("bim 1"), vì ở đó "1" là mảnh vụn,
+     * dò vào SKU sẽ lôi nhầm hàng loạt.
+     */
+    const isSingleCodeToken = startsWithDigit && tokens.length === 1;
+    const canMatchCode = qCompact.length >= 3 || isSingleCodeToken;
 
     const scored = [];
     for (const product of this.allProducts) {
@@ -189,7 +202,7 @@ window.posProductSimpleSearch = {
         let allMatch = true;
         for (const t of tokens) {
           const hit =
-            t.length >= 3
+            (t.length >= 3 || isSingleCodeToken)
               ? (name.includes(t) || sku.includes(t) || barcode.includes(t))
               : name.includes(t);
           if (!hit) {
