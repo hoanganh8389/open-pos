@@ -717,8 +717,13 @@ class TGS_POS_QR_Config
 
         $file = $_FILES[$file_key];
 
+        // Gọi tên đúng tấm ảnh đang lỗi: form có HAI ô ảnh, báo chung chung thì
+        // shop không biết phải chụp lại cái nào.
+        $label = ($file_key === 'bill_image') ? 'Ảnh phiếu bán hàng' : 'Ảnh mã QR';
+        $name  = isset($file['name']) ? ' ("' . sanitize_file_name($file['name']) . '")' : '';
+
         if (!empty($file['error']) && $file['error'] !== UPLOAD_ERR_OK) {
-            return new WP_Error('upload_error', 'Tải ảnh lên không thành công (mã lỗi ' . intval($file['error']) . ').');
+            return new WP_Error('upload_error', $label . $name . ': tải lên không thành công (mã lỗi ' . intval($file['error']) . ').');
         }
 
         // Chỉ nhận ảnh. Kiểm bằng nội dung file chứ không tin phần mở rộng.
@@ -726,12 +731,16 @@ class TGS_POS_QR_Config
         $allowed = array('image/jpeg', 'image/png', 'image/webp', 'image/gif');
 
         if (empty($check['type']) || !in_array($check['type'], $allowed, true)) {
-            return new WP_Error('bad_type', 'Chỉ nhận ảnh JPG, PNG, WEBP hoặc GIF. Vui lòng chụp lại màn hình mã QR.');
+            return new WP_Error(
+                'bad_type',
+                $label . $name . ': chỉ nhận ảnh JPG, PNG, WEBP hoặc GIF. Nếu chụp bằng iPhone, '
+                . 'vào Cài đặt > Camera > Định dạng và chọn "Tương thích nhất", rồi chụp lại.'
+            );
         }
 
-        // Ảnh QR chụp từ điện thoại thường 1-3MB, 8MB là quá thoải mái
+        // Ảnh chụp từ điện thoại thường 1-3MB, 8MB là quá thoải mái
         if ($file['size'] > 8 * 1024 * 1024) {
-            return new WP_Error('too_big', 'Ảnh lớn hơn 8MB. Vui lòng chụp lại hoặc giảm dung lượng ảnh.');
+            return new WP_Error('too_big', $label . $name . ': lớn hơn 8MB. Vui lòng chụp lại hoặc giảm dung lượng ảnh.');
         }
 
         $attachment_id = media_handle_upload($file_key, 0);

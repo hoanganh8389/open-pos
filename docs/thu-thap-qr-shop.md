@@ -134,26 +134,38 @@ hàng trăm lần khi nhập sang phần mềm VietQR.
 
 ## 4. QUYỀN
 
-| Trang | Quyền |
+| Việc | Điều kiện |
 |---|---|
-| Cấu hình QR và bill (phía shop) | `read` — **mọi tài khoản đăng nhập** |
-| QR các shop (tổng hợp) | `manage_network` |
+| Gửi ảnh QR / phiếu (phía shop) | **Chỉ cần đăng nhập** — `TGS_POS_QR_Config::can_submit()` |
+| Hiện menu trong wp-admin | `read` (chỉ để `add_submenu_page()` có chuỗi capability) |
+| Trang tổng hợp QR các shop | `manage_network` |
 
-Để `read` là quyết định của nghiệp vụ: tài khoản nhân viên ngoài thực tế có vai trò rất lung tung
-(nhiều shop chỉ có tài khoản mức subscriber), đặt ở `edit_posts` là nhiều shop không gửi nổi — như
-shop 8030 gặp phải, chỉ thấy dòng "Tài khoản của bạn chỉ xem được thông tin này".
+### ⚠ Đừng thay `can_submit()` bằng `current_user_can()`
 
-Đánh đổi: bất kỳ ai đăng nhập được vào site shop đều đẩy được file lên. Phần chặn nằm ở chỗ khác —
-ảnh bị kiểm theo **nội dung file** (`wp_check_filetype_and_ext`) chứ không tin phần mở rộng, chỉ
-nhận JPG / PNG / WEBP / GIF, tối đa 8MB, và vẫn phải đăng nhập.
+Trong multisite này, tài khoản nhân viên shop **hầu như không có vai trò trên site của shop**:
+`usermeta wp_<id>_capabilities` trống trơn, quyền vào POS đi theo bảng riêng của
+`TGS_POS_Site_Permission` chứ không theo role WordPress.
 
-Sau đợt triển khai, nếu muốn siết lại thì dùng filter, đừng sửa mã nguồn:
+Mà `current_user_can()` với user không có vai trò trên blog hiện tại thì trả về `false` với **mọi**
+capability — **kể cả `read`**. Nên hạ mức quyền xuống thấp đến đâu cũng vô ích; đây chính là lỗi làm
+shop 8030 và 18010 chỉ thấy dòng "Tài khoản của bạn chỉ xem được thông tin này". Phải bỏ hẳn phép
+thử theo vai trò, chỉ xét đã đăng nhập hay chưa.
+
+Phần chặn thật nằm ở chỗ khác: phải đăng nhập, phải qua nonce, và file bị kiểm theo **nội dung**
+(`wp_check_filetype_and_ext`) chứ không tin phần mở rộng — chỉ nhận JPG / PNG / WEBP / GIF, tối đa
+8MB mỗi ảnh.
+
+Muốn siết lại sau đợt triển khai thì dùng filter, đừng sửa mã nguồn:
 
 ```php
-add_filter('tgs_pos_qr_config_capability', function () {
-    return 'edit_posts';   // hoặc 'manage_options' nếu chỉ cho quản lý cửa hàng
+add_filter('tgs_pos_qr_can_submit', function ($ok) {
+    return $ok && current_user_can('manage_options');
 });
 ```
+
+> Multisite còn một lớp chặn nữa ở tầng mạng: site option `upload_filetypes`. Hiện đang có
+> `jpg jpeg png gif webp ...` nên đủ dùng. **`.heic` của iPhone không nằm trong danh sách** — thông
+> báo lỗi đã hướng dẫn shop đổi Cài đặt > Camera > Định dạng sang "Tương thích nhất".
 
 ---
 
