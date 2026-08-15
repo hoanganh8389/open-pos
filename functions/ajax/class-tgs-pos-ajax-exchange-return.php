@@ -122,6 +122,10 @@ class TGS_POS_Ajax_Exchange_Return
             wp_send_json_error(['message' => $result->get_error_message()], 400);
         }
 
+        if (class_exists('TGS_POS_Ajax_Order')) {
+            TGS_POS_Ajax_Order::invalidate_dashboard_cache();
+        }
+
         wp_send_json_success($result);
     }
 }

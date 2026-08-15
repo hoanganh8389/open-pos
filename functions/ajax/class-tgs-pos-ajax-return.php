@@ -381,6 +381,10 @@ class TGS_POS_Ajax_Return
             wp_send_json_error(['message' => 'Lỗi không xác định khi tạo phiếu hoàn.'], 500);
         }
 
+        if (class_exists('TGS_POS_Ajax_Order')) {
+            TGS_POS_Ajax_Order::invalidate_dashboard_cache();
+        }
+
         wp_send_json_success($result);
     }
 

@@ -6,6 +6,15 @@ window.posCartMethods = {
     return !!(item?.promotionGiftShadow || item?.isPromotionGiftShadow);
   },
 
+  isZeroValueGiftCartItem(item) {
+    return !!(
+      this.isPromotionGiftCartItem(item) ||
+      Number(item?.gift_type || 0) === 1 ||
+      item?.is_gift === true ||
+      Number(item?.is_gift || 0) === 1
+    );
+  },
+
   getBackendCartItems(cartItems = null) {
     const sourceItems = Array.isArray(cartItems)
       ? cartItems
@@ -199,6 +208,22 @@ window.posCartMethods = {
 
   applySaleUnitPricing(item, unitConfig = null) {
     if (!item || typeof item !== "object") {
+      return item;
+    }
+
+    /*
+     * Giá trong bảng giá chỉ áp cho HÀNG BÁN. Quà khuyến mãi vẫn cần mang SKU,
+     * ĐVT và tồn kho thật để xuất kho, nhưng giá giao dịch của dòng đó luôn là
+     * 0. Cổng kiểm tra giỏ trước thanh toán cũng gọi hàm này, nên chặn ngay tại
+     * nguồn để không có đường nào vô tình biến quà thành hàng thu tiền.
+     */
+    if (this.isZeroValueGiftCartItem(item)) {
+      item.price = 0;
+      item.priceBeforeTax = 0;
+      item.price_before_tax = 0;
+      item.db_price_after_tax = 0;
+      item.baseUnitPriceAfterTax = 0;
+      item.baseUnitPriceBeforeTax = 0;
       return item;
     }
 
@@ -2212,6 +2237,9 @@ window.posCartMethods = {
     const tab = this.getCurrentTab();
     if (this.htSoftImportMode) {
       return tab.cart.reduce((total, item) => {
+        if (this.isZeroValueGiftCartItem(item)) {
+          return total;
+        }
         const qty = item.qty || item.lotBarcodes?.length || 0;
         const price = parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
@@ -2219,6 +2247,9 @@ window.posCartMethods = {
       }, 0);
     }
     return tab.cart.reduce((total, item) => {
+      if (this.isZeroValueGiftCartItem(item)) {
+        return total;
+      }
       const qty = item.lotBarcodes?.length || item.qty || 0;
       const price = parseFloat(item.price || 0);
       if (item.htsoft_discount != null) {
@@ -2233,6 +2264,9 @@ window.posCartMethods = {
     // Trích VAT từ tổng thành tiền các dòng (cả htSoftImportMode — VAT đã nằm trong price_with_tax)
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
+      if (this.isZeroValueGiftCartItem(item)) {
+        return total;
+      }
       const qty = item.lotBarcodes?.length || item.qty || 0;
       if (item.htsoft_discount != null) {
         // HTSoft: price = price_with_tax (VAT included) → trích VAT từ thành tiền sau CK
@@ -2254,6 +2288,9 @@ window.posCartMethods = {
       // price = price_with_tax (VAT included) → tính phần trước thuế từng dòng
       const tab = this.getCurrentTab();
       return tab.cart.reduce((total, item) => {
+        if (this.isZeroValueGiftCartItem(item)) {
+          return total;
+        }
         const qty = item.lotBarcodes?.length || item.qty || 0;
         const price = parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
@@ -2265,6 +2302,9 @@ window.posCartMethods = {
     }
     const tab = this.getCurrentTab();
     return tab.cart.reduce((total, item) => {
+      if (this.isZeroValueGiftCartItem(item)) {
+        return total;
+      }
       const qty = item.lotBarcodes?.length || item.qty || 0;
       if (item.htsoft_discount != null) {
         const priceBeforeTax =
@@ -2293,6 +2333,9 @@ window.posCartMethods = {
   },
 
   getItemTax(item) {
+    if (this.isZeroValueGiftCartItem(item)) {
+      return 0;
+    }
     const qty = item.lotBarcodes?.length || item.qty || 0;
     const priceAfterTax = parseFloat(item.price || 0);
     const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
@@ -2300,6 +2343,9 @@ window.posCartMethods = {
   },
 
   getItemTotalWithTax(item) {
+    if (this.isZeroValueGiftCartItem(item)) {
+      return 0;
+    }
     const qty = item.lotBarcodes?.length || item.qty || 0;
     return qty * item.price;
   },

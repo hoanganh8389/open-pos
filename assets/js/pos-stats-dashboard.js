@@ -5,12 +5,15 @@
   }
 
   const config = window.posCommonConfig || {};
+  const DASHBOARD_VERSION_POLL_MS = 10000;
   const today = new Date();
   const state = {
     startDate: formatDateInput(today),
     endDate: formatDateInput(today),
     productsTab: "all",
     isLoading: false,
+    isVersionCheckInFlight: false,
+    dataVersion: "",
     selectedStrategicGroups: [],
     productFilters: {
       index: "",
@@ -61,6 +64,7 @@
   bindEvents();
   syncDateInputsFromState();
   loadDashboard();
+  startDashboardVersionPolling();
 
   function bindEvents() {
     if (elements.applyButton) {
@@ -167,14 +171,16 @@
     });
   }
 
-  async function loadDashboard() {
+  async function loadDashboard({ silent = false } = {}) {
     if (state.isLoading) {
       return;
     }
 
     state.isLoading = true;
-    state.selectedStrategicGroups = [];
-    if (elements.loading) {
+    if (!silent) {
+      state.selectedStrategicGroups = [];
+    }
+    if (!silent && elements.loading) {
       elements.loading.classList.remove("hidden");
       elements.loading.classList.add("flex");
     }
@@ -197,18 +203,70 @@
         throw new Error(json.data?.message || "Không thể tải thống kê");
       }
 
-      renderDashboard(json.data || {});
+      const data = json.data || {};
+      state.dataVersion = String(data.data_version || state.dataVersion || "");
+      renderDashboard(data);
     } catch (error) {
-      renderDashboard({});
-      if (elements.rangeLabel) {
+      if (!silent) {
+        renderDashboard({});
+      }
+      if (!silent && elements.rangeLabel) {
         elements.rangeLabel.textContent = error.message || "Không thể tải thống kê.";
       }
     } finally {
       state.isLoading = false;
-      if (elements.loading) {
+      if (!silent && elements.loading) {
         elements.loading.classList.add("hidden");
         elements.loading.classList.remove("flex");
       }
+    }
+  }
+
+  function startDashboardVersionPolling() {
+    window.setInterval(checkDashboardVersion, DASHBOARD_VERSION_POLL_MS);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        checkDashboardVersion();
+      }
+    });
+    window.addEventListener("focus", checkDashboardVersion);
+  }
+
+  async function checkDashboardVersion() {
+    if (document.hidden || state.isLoading || state.isVersionCheckInFlight) {
+      return;
+    }
+
+    state.isVersionCheckInFlight = true;
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_get_dashboard_version");
+      formData.append("nonce", config.nonce || "");
+
+      const response = await fetch(config.ajaxUrl || "/wp-admin/admin-ajax.php", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await response.json();
+      if (!json.success) {
+        return;
+      }
+
+      const nextVersion = String(json.data?.data_version || "");
+      if (!nextVersion) {
+        return;
+      }
+      if (!state.dataVersion) {
+        state.dataVersion = nextVersion;
+        return;
+      }
+      if (nextVersion !== state.dataVersion) {
+        await loadDashboard({ silent: true });
+      }
+    } catch (error) {
+      // Giữ nguyên số liệu đang hiển thị; lần kiểm tra tiếp theo sẽ tự thử lại.
+    } finally {
+      state.isVersionCheckInFlight = false;
     }
   }
 

@@ -33,6 +33,9 @@
 5. **tgs_pos KHÔNG phụ thuộc plugin `tgs_htsoft_stock_converter`.** Plugin kia chỉ
    là màn hình cấu hình (chạy ở hub, ghi thẳng vào DB). POS tự truy vấn bằng
    `TGS_POS_Price_List` — shop không cài plugin đó vẫn bán bình thường.
+6. **Quà tặng khuyến mãi là ngoại lệ có chủ đích: giá giao dịch luôn = 0.** POS
+   vẫn lấy ĐVT và kiểm tra tồn thật để xuất kho, nhưng tuyệt đối không áp lại
+   giá bảng vào dòng có cờ quà tặng và không cộng dòng đó vào tổng phải thu.
 
 ---
 
@@ -339,6 +342,7 @@ cache), rồi với từng dòng giỏ:
 | Tỷ lệ ĐVT > tồn (không đủ 1 đơn vị) | Hạ xuống ĐVT lớn nhất mà tồn bán được |
 | Số lượng > tồn | Kẹp về số bán được, quy tròn theo ĐVT |
 | Giá theo ĐVT đã đổi | Cập nhật + báo giá cũ → giá mới |
+| Dòng quà tặng | Kiểm tra tồn + ĐVT, luôn giữ giá 0 và không cộng vào tổng thanh toán |
 
 **Nguyên tắc:** tự sửa hết những gì sửa được rồi báo lại một lượt; chỉ chặn khi
 thật sự không bán được. Có thay đổi thì modal hiện ra và nhân viên bấm Thanh
@@ -568,8 +572,8 @@ xuất hiện → khâu kiểm tra tưởng ĐVT còn hợp lệ → giữ nguy�
 > thành "hết tồn".
 
 > **Nguyên tắc: giá đi theo ĐVT.** ĐVT sai thì giá sai. Không có ĐVT hoặc ĐVT
-> chưa có giá thì KHÔNG được đoán — phải chặn và báo, vì bán sai giá là mất tiền
-> thật.
+> chưa có giá thì KHÔNG được đoán từ nguồn khác; bán giá 0 và ghi cảnh báo nhẹ.
+> Riêng dòng quà tặng luôn giữ giá giao dịch 0 dù SKU đó có giá trong bảng giá.
 
 ### 10.12. Đơn vị gốc ẢO không được lọt ra ô chọn ĐVT
 

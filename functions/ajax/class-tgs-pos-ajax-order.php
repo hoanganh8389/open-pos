@@ -29,6 +29,27 @@ if (!class_exists('TGS_POS_Order_Handler')) {
 
 class TGS_POS_Ajax_Order
 {
+    private const DASHBOARD_CACHE_VERSION_OPTION = 'tgs_pos_dashboard_cache_version';
+
+    /**
+     * Cache stats uses this token in its key, so old entries are bypassed as
+     * soon as a sale, payment, or return changes dashboard data.
+     */
+    public static function get_dashboard_cache_version()
+    {
+        $version = get_option(self::DASHBOARD_CACHE_VERSION_OPTION, '1');
+
+        return is_scalar($version) && $version !== '' ? (string) $version : '1';
+    }
+
+    public static function invalidate_dashboard_cache()
+    {
+        $version = sprintf('%.6F-%s', microtime(true), wp_generate_uuid4());
+        update_option(self::DASHBOARD_CACHE_VERSION_OPTION, $version, false);
+
+        return $version;
+    }
+
     private static function normalize_money_amount($amount)
     {
         return (float) round((float) $amount, 0);
@@ -74,6 +95,7 @@ class TGS_POS_Ajax_Order
 
         // Dashboard thống kê POS
         add_action('wp_ajax_tgs_pos_get_dashboard_stats', [__CLASS__, 'dashboard_stats']);
+        add_action('wp_ajax_tgs_pos_get_dashboard_version', [__CLASS__, 'dashboard_version']);
 
         // Xuất danh sách đơn POS theo bộ lọc hiện tại
         add_action('wp_ajax_tgs_pos_export_orders', [__CLASS__, 'export_orders']);
@@ -156,6 +178,29 @@ class TGS_POS_Ajax_Order
 
         if (empty($products_data)) {
             wp_send_json_error(['message' => 'Không có sản phẩm']);
+        }
+
+        /*
+         * Không tin tổng tiền do trình duyệt gửi lên. Dựng lại từ đúng các
+         * dòng sẽ được lưu vào phiếu xuất: giá/CK đều trước thuế, tax_amount là
+         * tiền thuế sau CK của cả dòng. Quà tặng luôn đóng góp 0đ dù client có
+         * vô tình (hoặc cố ý) gửi kèm giá bán trong bảng giá.
+         *
+         * Đây cũng là nguồn dùng để tạo payment plan/phiếu thu, nhờ đó tổng
+         * phiếu bán, phiếu thu và tổng các dòng không thể lệch nhau.
+         */
+        $client_total = $total;
+        $total = self::calculate_order_total_from_products($products_data);
+        if ($total === null) {
+            wp_send_json_error(['message' => 'Không tính được tổng tiền từ danh sách sản phẩm']);
+        }
+
+        if (abs($client_total - $total) >= 1) {
+            error_log(sprintf(
+                '[TGS POS] Corrected client order total from %.2f to %.2f before payment plan.',
+                $client_total,
+                $total
+            ));
         }
 
         $payment_plan = self::build_payment_plan($payment_method, $total, $split_payments);
@@ -470,6 +515,7 @@ class TGS_POS_Ajax_Order
         }
 
         self::release_reserved_sale_code($sale_code);
+        self::invalidate_dashboard_cache();
 
         // Format response
         return [
@@ -934,6 +980,7 @@ class TGS_POS_Ajax_Order
             'payment_paid_at' => current_time('mysql'),
         ];
         self::merge_order_meta($sale_ledger_id, $meta_updates);
+        self::invalidate_dashboard_cache();
 
         $snapshot = self::get_payment_snapshot_from_meta(array_merge($meta, $meta_updates), $meta['payment_method'] ?? 'cash');
         $snapshot['payment_synced'] = true;
@@ -2475,6 +2522,7 @@ class TGS_POS_Ajax_Order
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
         $date_range = self::get_dashboard_date_range_from_request();
+        $cache_version = self::get_dashboard_cache_version();
         if (class_exists('TGS_POS_Index_Helper')) {
             TGS_POS_Index_Helper::ensure_dashboard_indexes();
         }
@@ -2483,7 +2531,8 @@ class TGS_POS_Ajax_Order
             get_current_blog_id(),
             (string) ($date_range['start'] ?? ''),
             (string) ($date_range['end'] ?? ''),
-            'v3',
+            $cache_version,
+            'v4',
         ]));
         $cached_payload = get_transient($cache_key);
         if (is_array($cached_payload)) {
@@ -2574,6 +2623,7 @@ class TGS_POS_Ajax_Order
         }
 
         $payload = [
+            'data_version' => $cache_version,
             'date_range' => $date_range,
             'range_label' => $date_range['label'],
             'summary' => $summary,
@@ -2585,6 +2635,75 @@ class TGS_POS_Ajax_Order
 
         set_transient($cache_key, $payload, 60);
         wp_send_json_success($payload);
+    }
+
+    /**
+     * Endpoint nhỏ cho dashboard đang mở kiểm tra có dữ liệu mới hay không.
+     */
+    public static function dashboard_version()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        wp_send_json_success([
+            'data_version' => self::get_dashboard_cache_version(),
+        ]);
+    }
+
+    /**
+     * Tính số phải thu từ payload dòng hàng đã chuẩn hóa cho Order Handler.
+     *
+     * @return float|null Tổng làm tròn tới đồng, hoặc null nếu không có dòng
+     *                    hàng hợp lệ để tạo đơn.
+     */
+    private static function calculate_order_total_from_products(array $products_data)
+    {
+        $total = 0.0;
+        $valid_lines = 0;
+
+        foreach ($products_data as $product) {
+            if (!is_array($product)) {
+                continue;
+            }
+
+            $product_id = intval($product['tgs_product_id'] ?? $product['product_id'] ?? 0);
+            $quantity = floatval($product['quantity'] ?? 0);
+            if ($product_id <= 0 || $quantity <= 0) {
+                continue;
+            }
+
+            $valid_lines++;
+
+            if (!empty($product['is_gift']) || intval($product['gift_type'] ?? 0) === 1) {
+                continue;
+            }
+
+            $price = max(0.0, floatval($product['price'] ?? 0));
+            $gross_before_tax = $price * $quantity;
+            $discount_amount = max(0.0, floatval($product['discount_amount'] ?? 0));
+
+            if ($discount_amount <= 0 && floatval($product['discount_value'] ?? 0) > 0) {
+                $discount_amount = TGS_POS_Money::discount_to_amount(
+                    $quantity,
+                    $price,
+                    floatval($product['discount_value']),
+                    sanitize_text_field($product['discount_type'] ?? 'percent')
+                );
+            }
+
+            $discount_amount = min($discount_amount, $gross_before_tax);
+            $after_discount_before_tax = max(0.0, $gross_before_tax - $discount_amount);
+
+            if (array_key_exists('tax_amount', $product)) {
+                $tax_amount = max(0.0, floatval($product['tax_amount']));
+            } else {
+                $tax_percent = max(0.0, min(100.0, floatval($product['tax_percent'] ?? 0)));
+                $tax_amount = $after_discount_before_tax * $tax_percent / 100;
+            }
+
+            $total += $after_discount_before_tax + $tax_amount;
+        }
+
+        return $valid_lines > 0 ? self::normalize_money_amount($total) : null;
     }
 
     private static function get_list_order_filters_from_request()
