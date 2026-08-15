@@ -123,6 +123,20 @@ if (file_exists($recon_gate_file)) {
     TGS_POS_Recon_Gate::init();
 }
 
+// Load QR Config (shop tự cấu hình QR nhận tiền + trang tổng hợp toàn hệ thống)
+$qr_config_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-config.php';
+if (file_exists($qr_config_file)) {
+    require_once $qr_config_file;
+    TGS_POS_QR_Config::init();
+
+    // Đầu giao diện POS: menu Thiết lập -> Cấu hình QR, và modal nhắc shop chưa khai báo
+    $qr_frontend_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-qr-frontend.php';
+    if (file_exists($qr_frontend_file)) {
+        require_once $qr_frontend_file;
+        TGS_POS_QR_Frontend::init();
+    }
+}
+
 // Load Activity Logger (JSONL logging system)
 $activity_logger_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-logger.php';
 if (file_exists($activity_logger_file)) {
