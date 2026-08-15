@@ -32,6 +32,26 @@ if (!defined('ABSPATH')) {
 class TGS_POS_Money
 {
     /**
+     * Làm tròn về ĐỒNG — đơn vị tiền nhỏ nhất thật sự tồn tại.
+     *
+     * ⚠️ QUY TẮC: LÀM TRÒN TỪNG DÒNG RỒI MỚI CỘNG, không bao giờ cộng thô cả
+     * phiếu rồi mới làm tròn một lần.
+     *
+     * Đơn giá theo ĐVCB gần như luôn lẻ (23.000đ/lốc 3 lon → 7.666,6667đ/lon;
+     * giá trước thuế 23.000 ÷ 1,08 = 21.296,2963). Cộng thô rồi làm tròn cuối
+     * thì phần lẻ của từng dòng dồn lại: đã gặp hoá đơn 46.000 + 36.000 +
+     * 36.000 + 64.000 = 182.000 mà tổng phải thu ra 182.001, khách trả đúng
+     * 182.000 nên phiếu treo "chưa thanh toán 1đ" — sai cả đối chiếu quỹ lẫn
+     * số liệu gửi cơ quan thuế.
+     *
+     * Xem mo-hinh-tien-va-bang-local-ledger-item.md, mục 2.
+     */
+    public static function lam_tron_dong($amount)
+    {
+        return round((float) $amount, 0);
+    }
+
+    /**
      * Tính đầy đủ các con số tiền của MỘT dòng hàng.
      *
      * @param float $qty      Số lượng, theo ĐƠN VỊ NHỎ NHẤT (ĐVCB)
@@ -215,6 +235,11 @@ class TGS_POS_Money
      *
      * ⚠️ Tiền thuế của phiếu là TỔNG THUẾ TỪNG DÒNG, không phải tổng tiền hàng
      * nhân một thuế suất chung — mỗi mã hàng có thể một thuế suất khác nhau.
+     *
+     * `thanh_tien_dong` = SỐ PHẢI THU của phiếu: từng dòng làm tròn về đồng rồi
+     * mới cộng, nên luôn bằng đúng tổng cột Thành tiền in trên bill. Dùng con
+     * số này cho phiếu thu / công nợ / đối chiếu quỹ. `thanh_tien` giữ nguyên
+     * phần thập phân cho các phép tính trung gian.
      */
     public static function total($items)
     {
@@ -223,13 +248,16 @@ class TGS_POS_Money
             'tien_hang_sau_ck'   => 0.0,
             'thue'               => 0.0,
             'thanh_tien'         => 0.0,
+            'thanh_tien_dong'    => 0.0,
         ];
 
         foreach ((array) $items as $item) {
             $line = self::from_item($item);
-            foreach ($t as $k => $v) {
-                $t[$k] += $line[$k];
-            }
+            $t['tien_hang_truoc_ck'] += $line['tien_hang_truoc_ck'];
+            $t['tien_hang_sau_ck']   += $line['tien_hang_sau_ck'];
+            $t['thue']               += $line['thue'];
+            $t['thanh_tien']         += $line['thanh_tien'];
+            $t['thanh_tien_dong']    += self::lam_tron_dong($line['thanh_tien']);
         }
 
         return $t;

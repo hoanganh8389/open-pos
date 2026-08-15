@@ -1247,24 +1247,47 @@ window.posOrderMethods = {
       ? payload.gift_products
       : [];
 
+    /*
+     * Bảng này phải ĐỌC LẠI đúng con số máy chủ đã chốt cho từng dòng, không
+     * tự nhân lại:
+     *   - `qty` là số lượng theo ĐVCB còn `price` là đơn giá theo ĐVT ĐÃ BÁN,
+     *     nhân hai cái đó với nhau thì mọi dòng bán theo lốc/thùng bị thổi lên
+     *     đúng bằng tỉ lệ quy đổi.
+     *   - Thuế của POS đã nằm TRONG đơn giá, nên tiền thuế phải BÓC NGƯỢC từ
+     *     thành tiền, không phải nhân thêm thuế suất.
+     * Nhờ vậy cột Thành tiền ở đây cộng lại luôn khớp bill và khớp tổng phiếu.
+     */
     const saleRows = saleItems.map((item, index) => {
-      const qty = Number(item?.qty || 0);
-      const price = Number(item?.price || 0);
-      const discountAmount = Number(item?.discount_amount || 0);
+      const displayQty = Number(item?.unit_quantity || 0) > 0
+        ? Number(item.unit_quantity)
+        : Number(item?.qty || 0);
+      const price = Number(item?.display_price_after_tax || item?.price || 0);
+      const grossTotal = Number(item?.display_gross_line_total || 0) > 0
+        ? Number(item.display_gross_line_total)
+        : Math.round(displayQty * price);
+      const discountAmount = Number(item?.display_discount_amount || 0) > 0
+        ? Number(item.display_discount_amount)
+        : Math.max(0, Number(item?.discount_amount || 0));
+      const lineTotal = Number(item?.display_line_total || 0) > 0
+        ? Number(item.display_line_total)
+        : Math.max(0, grossTotal - discountAmount);
+      const taxPercent = Math.max(0, Number(item?.tax || 0));
       const taxAmount =
         Number(item?.item_tax_amount || 0) ||
-        Math.max(0, Number(item?.tax || 0)) * qty * price / 100;
+        (taxPercent > 0
+          ? lineTotal - Math.round((lineTotal * 100) / (100 + taxPercent))
+          : 0);
 
       return {
         rowKey: `sale_${index}_${item?.sku || ""}`,
         sku: item?.sku || "",
         name: item?.name || "",
-        qty,
-        unit: item?.unit || "",
+        qty: displayQty,
+        unit: item?.unit_name || item?.unit || "",
         price,
         discount: discountAmount,
         taxAmount,
-        total: Math.max(0, qty * price - discountAmount),
+        total: lineTotal,
         note: item?.note || "",
         isGift: false,
       };

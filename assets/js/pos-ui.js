@@ -532,28 +532,35 @@ window.posUiMethods = {
       : cartItems;
   },
 
+  /*
+   * Ba hàm dưới đọc chung một nguồn với tổng tiền của hoá đơn
+   * (getCartLineGrossBeforeDiscount / getCartLineGrossTotal bên pos-cart.js) để
+   * "đơn giá × SL − CK = thành tiền" và "cộng cột Thành tiền = tổng phải thu"
+   * luôn khớp đến từng đồng. Trước đây mỗi chỗ tự nhân chia nên cộng cột lên
+   * lại lệch với dòng TỔNG THANH TOÁN.
+   */
   getCompactCartLineTotal(item) {
     if (!item) return 0;
-    const qty = Number(item.qty || 0);
-    const unitPrice = Number(item.price || 0);
-    const lineTotal = Math.round(qty * unitPrice);
-    const discount = typeof this.getCartItemPromotionDiscount === "function"
-      ? Math.round(this.getCartItemPromotionDiscount(item) || 0)
-      : 0;
-    return Math.max(0, lineTotal - discount);
+    return Math.max(
+      0,
+      this.getCartLineGrossBeforeDiscount(item) - this.getCompactCartDiscountValue(item),
+    );
   },
 
   getCompactCartDiscountValue(item) {
-    if (!item || typeof this.getCartItemPromotionDiscount !== "function") {
-      return 0;
-    }
-    return Math.max(0, Math.round(this.getCartItemPromotionDiscount(item) || 0));
+    if (!item) return 0;
+
+    const promotionDiscount = typeof this.getCartItemPromotionDiscount === "function"
+      ? Math.round(this.getCartItemPromotionDiscount(item) || 0)
+      : 0;
+
+    // CK% của phiếu HTSoft cũng là chiết khấu của dòng — không hiện ra cột CK
+    // thì cột Thành tiền tự nhiên hụt đi một khoản không giải thích được.
+    return Math.max(0, promotionDiscount + this.getCartLineHtsoftDiscount(item));
   },
 
   getCompactCartDiscountPercent(item) {
-    const qty = Number(item?.qty || 0);
-    const unitPrice = Number(item?.price || 0);
-    const base = qty * unitPrice;
+    const base = this.getCartLineGrossBeforeDiscount(item);
     if (!(base > 0)) return 0;
     return Math.round((this.getCompactCartDiscountValue(item) / base) * 10000) / 100;
   },

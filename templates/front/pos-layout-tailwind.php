@@ -9680,28 +9680,39 @@ if (
             for (var i = 0; i < under24Skus.length; i++) u24[under24Skus[i]] = true;
         }
 
-        function unitPrice(it) {
+        /*
+         * ⚠️ BẢN XEM TRƯỚC PHẢI RA ĐÚNG SỐ SẼ GỬI ĐI.
+         *
+         * Ba hàm dưới dựng lại y hệt cách server dựng payload
+         * (TGS_Viettel_Invoice_Flow_Service::build_issue_payload_from_filtered):
+         *
+         *   tiền hàng sau CK = SL × giá gốc − CK cả dòng   (trước thuế)
+         *   đơn giá gửi thuế = tiền hàng sau CK ÷ SL       — công thức (3)
+         *   tiền dòng gồm thuế = làm tròn(tiền hàng sau CK × (1 + thuế%))
+         *   tiền thuế = tiền dòng gồm thuế − tiền hàng sau CK đã làm tròn
+         *
+         * KHÔNG đọc `price_after_discount` (bẫy 7.1: cột đó vẫn là giá TRƯỚC
+         * CK), KHÔNG đọc `discount_value`/`discount_type` (cột ngừng dùng, dữ
+         * liệu cũ lẫn lộn % với tiền). Xem mo-hinh-tien-va-bang-local-ledger-item.md
+         */
+        function lineAfterDiscount(it, qty) {
             if (it.is_gift) return 0;
-            var pad = parseFloat(it.price_after_discount) || 0;
-            if (pad > 0) return pad;
-            var p = parseFloat(it.price) || 0,
-                dv = parseFloat(it.discount_value) || 0,
-                dt = it.discount_type || 'percent';
-            if (dv <= 0) return p;
-            return dt === 'percent' ? Math.max(0, p * (1 - dv / 100)) : Math.max(0, p - dv);
-        }
-
-        function lineWithoutTax(it, qty, up) {
-            var rawSubtotal = qty * (parseFloat(it.price) || 0);
+            var gross = qty * (parseFloat(it.price) || 0);
             var discountAmount = parseFloat(it.discount_amount) || 0;
-            if (discountAmount > 0 && !it.is_gift) return Math.max(0, Math.round(rawSubtotal - discountAmount));
-            return Math.round(qty * up);
+            return Math.max(0, gross - discountAmount);
         }
 
-        function lineTaxAmount(it, lineWithout, taxPct) {
-            var stored = parseFloat(it.tax_amount);
-            if (!isNaN(stored) && stored > 0) return Math.round(stored);
-            return Math.round(lineWithout * taxPct / 100);
+        function unitPrice(it) {
+            var qty = parseFloat(it.quantity) || 0;
+            return qty > 0 ? lineAfterDiscount(it, qty) / qty : 0;
+        }
+
+        function lineWithoutTax(it, qty) {
+            return Math.round(lineAfterDiscount(it, qty));
+        }
+
+        function lineWithTax(it, qty, taxPct) {
+            return Math.round(lineAfterDiscount(it, qty) * (1 + (parseFloat(taxPct) || 0) / 100));
         }
 
         function lineDiscountText(it) {
@@ -9745,9 +9756,9 @@ if (
                 taxMissing = it.tax_percent === null || it.tax_percent === '' || isNaN(parsedTax),
                 tp = taxMissing ? null : parsedTax;
 
-            var lw = lineWithoutTax(it, qty, up),
-                ta = lineTaxAmount(it, lw, taxMissing ? 0 : tp),
-                lwt = lw + ta;
+            var lw = lineWithoutTax(it, qty),
+                lwt = lineWithTax(it, qty, taxMissing ? 0 : tp),
+                ta = Math.max(0, lwt - lw);
             sw += lw;
             st += ta;
             swt += lwt;

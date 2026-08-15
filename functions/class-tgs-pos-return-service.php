@@ -691,7 +691,15 @@ class TGS_POS_Return_Service
                     : 0.0,
                 'total' => max(0.0, floatval($line['thanh_tien'] ?? 0)),
             ];
-            $total_return_amount += TGS_POS_Money::refund($orig, $return_qty);
+            /*
+             * Tiền hoàn phải TRÒN ĐỒNG THEO TỪNG DÒNG rồi mới cộng — đúng quy
+             * tắc ở mo-hinh-tien-va-bang-local-ledger-item.md, mục 2. Cộng thô
+             * rồi để nguyên thì phiếu chi ghi 45.999,5926đ, quầy trả tay tròn
+             * số nên quỹ không bao giờ khớp.
+             */
+            $total_return_amount += TGS_POS_Money::lam_tron_dong(
+                TGS_POS_Money::refund($orig, $return_qty)
+            );
         }
 
         // ═════════════════════════════════════════════════════════════════════

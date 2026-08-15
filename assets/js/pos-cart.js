@@ -2255,89 +2255,108 @@ window.posCartMethods = {
 
   // === CART TOTALS ===
 
-  getTotalPrice() {
-    const tab = this.getCurrentTab();
-    if (this.htSoftImportMode) {
-      return tab.cart.reduce((total, item) => {
-        if (this.isZeroValueGiftCartItem(item)) {
-          return total;
-        }
-        const qty = item.qty || item.lotBarcodes?.length || 0;
-        const price = parseFloat(item.price || 0);
-        const ck = parseFloat(item.htsoft_discount || 0);
-        return total + Math.round(price * qty * (1 - ck / 100));
-      }, 0);
-    }
-    return tab.cart.reduce((total, item) => {
-      if (this.isZeroValueGiftCartItem(item)) {
-        return total;
-      }
-      const qty = item.lotBarcodes?.length || item.qty || 0;
-      const price = parseFloat(item.price || 0);
-      if (item.htsoft_discount != null) {
-        const ck = parseFloat(item.htsoft_discount || 0);
-        return total + Math.round(price * qty * (1 - ck / 100));
-      }
-      return total + qty * price;
-    }, 0);
+  /*
+   * ĐỒNG LÀ ĐƠN VỊ NHỎ NHẤT — LÀM TRÒN TỪNG DÒNG, RỒI MỚI CỘNG.
+   *
+   * Đơn giá theo ĐVCB gần như luôn có phần thập phân (23.000đ/lốc 3 lon →
+   * 7.666,6667đ/lon), nên cộng thô cả giỏ rồi mới làm tròn MỘT LẦN thì phần lẻ
+   * của từng dòng dồn lại và đội tổng lên 1đ so với tổng các dòng in trên bill.
+   * Đã gặp thật: bill 46.000 + 36.000 + 36.000 + 64.000 = 182.000 nhưng tổng
+   * phải thu ra 182.001, khách trả 182.000 → phiếu treo "chưa thanh toán 1đ".
+   *
+   * Quy tắc: TỔNG PHIẾU = TỔNG TIỀN CỦA TỪNG DÒNG, mỗi dòng đã tròn đồng.
+   * Xem mo-hinh-tien-va-bang-local-ledger-item.md, mục 2.
+   */
+  getCartLineQty(item) {
+    return this.htSoftImportMode
+      ? (item?.qty || item?.lotBarcodes?.length || 0)
+      : (item?.lotBarcodes?.length || item?.qty || 0);
   },
 
-  getTotalTax() {
-    // Trích VAT từ tổng thành tiền các dòng (cả htSoftImportMode — VAT đã nằm trong price_with_tax)
+  /** Tiền hàng của dòng theo ĐƠN GIÁ, chưa trừ chiết khấu nào — tròn đồng */
+  getCartLineGrossBeforeDiscount(item) {
+    if (!item || this.isZeroValueGiftCartItem(item)) {
+      return 0;
+    }
+
+    return Math.round(parseFloat(item.price || 0) * this.getCartLineQty(item));
+  },
+
+  /** CK% của phiếu nhập HTSoft, quy ra tiền cả dòng (tròn đồng) */
+  getCartLineHtsoftDiscount(item) {
+    if (!item || item.htsoft_discount == null || this.isZeroValueGiftCartItem(item)) {
+      return 0;
+    }
+
+    const ck = parseFloat(item.htsoft_discount || 0);
+    if (!(ck > 0)) {
+      return 0;
+    }
+
+    const qty = this.getCartLineQty(item);
+    const price = parseFloat(item.price || 0);
+
+    return Math.max(
+      0,
+      this.getCartLineGrossBeforeDiscount(item) - Math.round(price * qty * (1 - ck / 100)),
+    );
+  },
+
+  getCartLineGrossTotal(item) {
+    return Math.max(
+      0,
+      this.getCartLineGrossBeforeDiscount(item) - this.getCartLineHtsoftDiscount(item),
+    );
+  },
+
+  /** Tiền hàng TRƯỚC thuế của một dòng, cũng đã tròn đồng */
+  getCartLineGrossBeforeTax(item) {
+    if (!item || this.isZeroValueGiftCartItem(item)) {
+      return 0;
+    }
+
+    const qty = this.getCartLineQty(item);
+
+    if (item.htsoft_discount != null) {
+      // HTSoft: price đã gồm thuế → bóc ngược từ thành tiền sau CK của dòng
+      // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
+      const taxRate = parseFloat(item.tax ?? 8) || 0;
+      return Math.round((this.getCartLineGrossTotal(item) * 100) / (100 + taxRate));
+    }
+
+    const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
+    return Math.round(priceBeforeTax * qty);
+  },
+
+  getTotalPrice() {
     const tab = this.getCurrentTab();
-    return tab.cart.reduce((total, item) => {
-      if (this.isZeroValueGiftCartItem(item)) {
-        return total;
-      }
-      const qty = item.lotBarcodes?.length || item.qty || 0;
-      if (item.htsoft_discount != null) {
-        // HTSoft: price = price_with_tax (VAT included) → trích VAT từ thành tiền sau CK
-        const price = parseFloat(item.price || 0);
-        const ck = parseFloat(item.htsoft_discount || 0);
-        // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
-        const taxRate = parseFloat(item.tax ?? 8) || 0;
-        const lineTotal = Math.round(price * qty * (1 - ck / 100));
-        return total + Math.round(lineTotal * taxRate / (100 + taxRate));
-      }
-      const priceAfterTax = parseFloat(item.price || 0);
-      const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
-      return total + (priceAfterTax - priceBeforeTax) * qty;
-    }, 0);
+    return tab.cart.reduce(
+      (total, item) => total + this.getCartLineGrossTotal(item),
+      0,
+    );
+  },
+
+  /*
+   * Thuế = tiền dòng đã tròn đồng − tiền hàng trước thuế đã tròn đồng, cộng
+   * theo từng dòng. Cách này bảo đảm "tiền hàng trước thuế + thuế = tổng tiền
+   * hàng" khớp đến từng đồng; tính hai vế bằng hai công thức riêng thì có ngày
+   * lệch nhau 1đ ngay trên màn hình.
+   */
+  getTotalTax() {
+    const tab = this.getCurrentTab();
+    return tab.cart.reduce(
+      (total, item) =>
+        total + (this.getCartLineGrossTotal(item) - this.getCartLineGrossBeforeTax(item)),
+      0,
+    );
   },
 
   getSubtotalBeforeTax() {
-    if (this.htSoftImportMode) {
-      // price = price_with_tax (VAT included) → tính phần trước thuế từng dòng
-      const tab = this.getCurrentTab();
-      return tab.cart.reduce((total, item) => {
-        if (this.isZeroValueGiftCartItem(item)) {
-          return total;
-        }
-        const qty = item.lotBarcodes?.length || item.qty || 0;
-        const price = parseFloat(item.price || 0);
-        const ck = parseFloat(item.htsoft_discount || 0);
-        // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
-        const taxRate = parseFloat(item.tax ?? 8) || 0;
-        const lineTotal = Math.round(price * qty * (1 - ck / 100));
-        return total + Math.round(lineTotal * 100 / (100 + taxRate));
-      }, 0);
-    }
     const tab = this.getCurrentTab();
-    return tab.cart.reduce((total, item) => {
-      if (this.isZeroValueGiftCartItem(item)) {
-        return total;
-      }
-      const qty = item.lotBarcodes?.length || item.qty || 0;
-      if (item.htsoft_discount != null) {
-        const priceBeforeTax =
-          parseFloat(item.priceBeforeTax || item.price_before_tax || 0) ||
-          parseFloat(item.price || 0);
-        const ck = parseFloat(item.htsoft_discount || 0);
-        return total + Math.round(priceBeforeTax * qty * (1 - ck / 100));
-      }
-      const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
-      return total + priceBeforeTax * qty;
-    }, 0);
+    return tab.cart.reduce(
+      (total, item) => total + this.getCartLineGrossBeforeTax(item),
+      0,
+    );
   },
 
   getTotalWithTax() {
@@ -2355,20 +2374,10 @@ window.posCartMethods = {
   },
 
   getItemTax(item) {
-    if (this.isZeroValueGiftCartItem(item)) {
-      return 0;
-    }
-    const qty = item.lotBarcodes?.length || item.qty || 0;
-    const priceAfterTax = parseFloat(item.price || 0);
-    const priceBeforeTax = parseFloat(item.priceBeforeTax || item.price || 0);
-    return (priceAfterTax - priceBeforeTax) * qty;
+    return this.getCartLineGrossTotal(item) - this.getCartLineGrossBeforeTax(item);
   },
 
   getItemTotalWithTax(item) {
-    if (this.isZeroValueGiftCartItem(item)) {
-      return 0;
-    }
-    const qty = item.lotBarcodes?.length || item.qty || 0;
-    return qty * item.price;
+    return this.getCartLineGrossTotal(item);
   },
 };

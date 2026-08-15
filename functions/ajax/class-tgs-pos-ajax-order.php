@@ -2652,6 +2652,13 @@ class TGS_POS_Ajax_Order
     /**
      * Tính số phải thu từ payload dòng hàng đã chuẩn hóa cho Order Handler.
      *
+     * ⚠️ LÀM TRÒN TỪNG DÒNG RỒI MỚI CỘNG — xem TGS_POS_Money::lam_tron_dong().
+     * Bản cũ cộng thô cả phiếu rồi mới làm tròn một lần: `price` gửi lên là giá
+     * trước thuế CÒN THẬP PHÂN (21.296,2963), trong khi `discount_amount` và
+     * `tax_amount` lại được tính từ tiền hàng ĐÃ LÀM TRÒN, nên mỗi dòng dôi/hụt
+     * dưới 0,5đ. Bốn dòng cộng lại vượt 0,5 là tổng đội lên 1đ so với tổng các
+     * dòng in trên bill → khách trả đủ mà phiếu vẫn treo "chưa thanh toán 1đ".
+     *
      * @return float|null Tổng làm tròn tới đồng, hoặc null nếu không có dòng
      *                    hàng hợp lệ để tạo đơn.
      */
@@ -2678,7 +2685,6 @@ class TGS_POS_Ajax_Order
             }
 
             $price = max(0.0, floatval($product['price'] ?? 0));
-            $gross_before_tax = $price * $quantity;
             $discount_amount = max(0.0, floatval($product['discount_amount'] ?? 0));
 
             if ($discount_amount <= 0 && floatval($product['discount_value'] ?? 0) > 0) {
@@ -2690,17 +2696,20 @@ class TGS_POS_Ajax_Order
                 );
             }
 
-            $discount_amount = min($discount_amount, $gross_before_tax);
-            $after_discount_before_tax = max(0.0, $gross_before_tax - $discount_amount);
+            // CK không được vượt tiền hàng, nếu không dòng ra tiền âm và kéo
+            // tụt tổng phiếu.
+            $discount_amount = min($discount_amount, $price * $quantity);
 
-            if (array_key_exists('tax_amount', $product)) {
-                $tax_amount = max(0.0, floatval($product['tax_amount']));
-            } else {
-                $tax_percent = max(0.0, min(100.0, floatval($product['tax_percent'] ?? 0)));
-                $tax_amount = $after_discount_before_tax * $tax_percent / 100;
-            }
+            $tax_percent = max(0.0, min(100.0, floatval($product['tax_percent'] ?? 0)));
+            $line = TGS_POS_Money::line($quantity, $price, $discount_amount, $tax_percent);
 
-            $total += $after_discount_before_tax + $tax_amount;
+            // Client gửi kèm tiền thuế thì tôn trọng con số đã chốt lúc bán;
+            // thiếu thì lấy theo công thức của mô hình tiền.
+            $tax_amount = array_key_exists('tax_amount', $product)
+                ? max(0.0, floatval($product['tax_amount']))
+                : $line['thue'];
+
+            $total += TGS_POS_Money::lam_tron_dong($line['tien_hang_sau_ck'] + $tax_amount);
         }
 
         return $valid_lines > 0 ? self::normalize_money_amount($total) : null;

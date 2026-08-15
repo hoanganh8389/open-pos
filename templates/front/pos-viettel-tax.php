@@ -1027,24 +1027,28 @@ window.tgsFmtInvoiceDate = function(s) {
 window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
     var u24 = {};
     if (Array.isArray(under24MainSkus)) { for (var i = 0; i < under24MainSkus.length; i++) u24[under24MainSkus[i]] = true; }
-    function unitPrice(it) {
+    /*
+     * ⚠️ Bản xem trước phải ra ĐÚNG số sẽ gửi đi — dựng lại y hệt
+     * TGS_Viettel_Invoice_Flow_Service::build_issue_payload_from_filtered():
+     * tiền hàng sau CK = SL × giá gốc − CK cả dòng; đơn giá gửi thuế = chia SL;
+     * tiền dòng gồm thuế làm tròn từ (sau CK × (1 + thuế%)); thuế là phần hiệu.
+     * KHÔNG đọc price_after_discount (bẫy 7.1) hay discount_value (cột ngừng dùng).
+     */
+    function lineAfterDiscount(it, qty) {
         if (it.is_gift) return 0;
-        var pad = parseFloat(it.price_after_discount) || 0;
-        if (pad > 0) return pad;
-        var p = parseFloat(it.price) || 0, dv = parseFloat(it.discount_value) || 0, dt = it.discount_type || 'percent';
-        if (dv <= 0) return p;
-        return dt === 'percent' ? Math.max(0, p * (1 - dv / 100)) : Math.max(0, p - dv);
-    }
-    function lineWithoutTax(it, qty, up) {
-        var rawSubtotal = qty * (parseFloat(it.price) || 0);
+        var gross = qty * (parseFloat(it.price) || 0);
         var discountAmount = parseFloat(it.discount_amount) || 0;
-        if (discountAmount > 0 && !it.is_gift) return Math.max(0, Math.round(rawSubtotal - discountAmount));
-        return Math.round(qty * up);
+        return Math.max(0, gross - discountAmount);
     }
-    function lineTaxAmount(it, lineWithout, taxPct) {
-        var stored = parseFloat(it.tax_amount);
-        if (!isNaN(stored) && stored > 0) return Math.round(stored);
-        return Math.round(lineWithout * taxPct / 100);
+    function unitPrice(it) {
+        var qty = parseFloat(it.quantity) || 0;
+        return qty > 0 ? lineAfterDiscount(it, qty) / qty : 0;
+    }
+    function lineWithoutTax(it, qty) {
+        return Math.round(lineAfterDiscount(it, qty));
+    }
+    function lineWithTax(it, qty, taxPct) {
+        return Math.round(lineAfterDiscount(it, qty) * (1 + (parseFloat(taxPct) || 0) / 100));
     }
     function lineDiscountText(it) {
         var dv = parseFloat(it.discount_value) || 0;
@@ -1065,7 +1069,7 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
     var lines = sorted.map(function(it, idx) {
         var parsedTax = parseFloat(it.tax_percent), taxMissing = it.tax_percent === null || it.tax_percent === '' || isNaN(parsedTax);
         var qty = parseFloat(it.quantity) || 0, up = unitPrice(it), tp = taxMissing ? null : parsedTax;
-        var lw = lineWithoutTax(it, qty, up), ta = lineTaxAmount(it, lw, taxMissing ? 0 : tp), lwt = lw + ta;
+        var lw = lineWithoutTax(it, qty), lwt = lineWithTax(it, qty, taxMissing ? 0 : tp), ta = Math.max(0, lwt - lw);
         sw += lw; st += ta; swt += lwt;
         var bk = taxMissing ? 'missing' : String(tp);
         if (!breakdownMap[bk]) { breakdownMap[bk] = { taxPct: tp, taxableAmount: 0, taxAmount: 0 }; }
