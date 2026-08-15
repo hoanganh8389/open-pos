@@ -690,15 +690,26 @@ window.posPaymentMethods = {
     return "border-gray-300 text-gray-700 bg-gray-50";
   },
 
-  getViettelReceiptAction() {
-    const saleLedgerId = Number(
-      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
+  getViettelSaleLedgerId() {
+    return Number(
+      this.lastOrderInfo?.sale_ledger_id
+      || this.lastOrderInfo?.order_id
+      || this.lastOrderInfo?.local_ledger_id
+      || this.qrSaleLedgerId
+      || 0,
     );
+  },
+
+  getViettelReceiptAction() {
+    const saleLedgerId = this.getViettelSaleLedgerId();
     const state = this.viettelCQT || {};
 
-    if (!saleLedgerId || state.isCheckingStatus || Number(state.statusSaleLedgerId || 0) !== saleLedgerId) {
-      return "loading";
-    }
+    if (!saleLedgerId) return "unavailable";
+
+    // Kiểm tra trạng thái chỉ là tác vụ nền. Khi chưa có kết quả, vẫn để nút ở
+    // trạng thái gửi ban đầu; backend mới là lớp quyết định và chặn gửi trùng.
+    // Không khóa giao diện chỉ vì request kiểm tra trạng thái bị chậm/kẹt.
+    if (Number(state.statusSaleLedgerId || 0) !== saleLedgerId) return "send";
 
     const invoice = state.latestInvoice;
     if (!invoice) return "send";
@@ -722,7 +733,7 @@ window.posPaymentMethods = {
     if (action === "processing") return "Đang xử lý hóa đơn";
     if (action === "retry_cqt") return "Gửi lại CQT";
     if (action === "retry_invoice") return "Gửi lại hóa đơn";
-    if (action === "loading") return "Đang kiểm tra...";
+    if (action === "unavailable") return "Chưa có mã đơn";
     return "Gửi lên cục thuế";
   },
 
@@ -733,7 +744,7 @@ window.posPaymentMethods = {
       || this.viettelItemReview?.isSaving
       || action === "done"
       || action === "processing"
-      || action === "loading";
+      || action === "unavailable";
   },
 
   async refreshViettelReceiptStatus(saleLedgerId, force = false) {
@@ -762,7 +773,18 @@ window.posPaymentMethods = {
       cqtSentSuccess: false,
     };
 
-    await this.fetchViettelCQTLogs();
+    let statusTimedOut = false;
+    let statusTimeoutId = null;
+    await Promise.race([
+      this.fetchViettelCQTLogs(),
+      new Promise((resolve) => {
+        statusTimeoutId = window.setTimeout(() => {
+          statusTimedOut = true;
+          resolve();
+        }, 8000);
+      }),
+    ]);
+    if (statusTimeoutId !== null) window.clearTimeout(statusTimeoutId);
 
     if (Number(this.viettelCQT?.statusSaleLedgerId || 0) === saleLedgerId) {
       const latest = this.viettelCQT?.latestInvoice;
@@ -773,15 +795,22 @@ window.posPaymentMethods = {
           String(latest.invoice_state || "").toLowerCase() === "done"
           || Number(latest.send_cqt_status || 0) === 1
         ),
+        statusMessage: statusTimedOut
+          ? "Kiểm tra trạng thái hóa đơn quá thời gian. Backend vẫn sẽ kiểm tra chống gửi trùng khi thao tác."
+          : (this.viettelCQT?.statusMessage || ""),
       };
     }
   },
 
   async handleViettelReceiptButton() {
-    const saleLedgerId = Number(
-      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
-    );
-    if (!saleLedgerId || this.isViettelReceiptButtonDisabled()) return;
+    const saleLedgerId = this.getViettelSaleLedgerId();
+    if (!saleLedgerId
+      || this.isReceiptLoading
+      || this.viettelCQT?.isSending
+      || this.viettelItemReview?.isSaving
+      || ["done", "processing"].includes(this.getViettelReceiptAction())) {
+      return;
+    }
 
     await this.refreshViettelReceiptStatus(saleLedgerId, true);
     const action = this.getViettelReceiptAction();
@@ -803,9 +832,7 @@ window.posPaymentMethods = {
 
   // Mở modal review items trước khi gửi CQT (entry point mới khi bấm "Gửi lên thuế").
   async openItemReviewModal() {
-    const saleLedgerId = Number(
-      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
-    );
+    const saleLedgerId = this.getViettelSaleLedgerId();
 
     if (!saleLedgerId) {
       this.showToast("error", "Không tìm thấy mã đơn bán để gửi cục thuế.");
@@ -989,9 +1016,7 @@ window.posPaymentMethods = {
 
   // Mở popup theo dõi gửi CQT từ popup in hóa đơn POS.
   openViettelCQTModal(options = {}) {
-    const saleLedgerId = Number(
-      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
-    );
+    const saleLedgerId = this.getViettelSaleLedgerId();
 
     if (!saleLedgerId) {
       this.showToast("error", "Không tìm thấy mã đơn bán để gửi cục thuế.");

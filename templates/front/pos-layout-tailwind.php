@@ -159,7 +159,9 @@ if (
     // liệt kê tay và thiếu pos-barcode.js / pos-category.js / pos-ui.js, nên sửa các
     // file đó xong trình duyệt vẫn nạp bản cache cũ.
     $pos_js_files = glob(TMDPOS_PLUGIN_PATH . 'assets/js/*.js') ?: [];
-    $pos_js_ver = $pos_js_files ? max(array_map('filemtime', $pos_js_files)) : filemtime(__FILE__);
+    $pos_js_mtime = $pos_js_files ? max(array_map('filemtime', $pos_js_files)) : filemtime(__FILE__);
+    // Ghép phiên bản plugin để vẫn phá cache khi công cụ deploy giữ nguyên mtime của file.
+    $pos_js_ver = TMDPOS_PLUGIN_VERSION . '-' . $pos_js_mtime;
     ?>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-persistence.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
