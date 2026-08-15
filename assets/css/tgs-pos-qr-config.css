@@ -426,6 +426,9 @@
 }
 
 .tgs-qro-stat.is-sent { border-left-color: var(--qr-blue); }
+.tgs-qro-stat.is-full { border-left-color: var(--qr-green); }
+.tgs-qro-stat.is-noqr { border-left-color: var(--qr-amber); }
+.tgs-qro-stat.is-nobill { border-left-color: #c2410c; }
 .tgs-qro-stat.is-missing { border-left-color: var(--qr-red); }
 .tgs-qro-stat.is-approved { border-left-color: var(--qr-green); }
 .tgs-qro-stat.is-rejected { border-left-color: var(--qr-amber); }
@@ -490,12 +493,13 @@
     padding: 12px 10px;
 }
 
-.tgs-qro-table .col-code { width: 190px; }
-.tgs-qro-table .col-qr { width: 130px; }
-.tgs-qro-table .col-bank { width: 220px; }
-.tgs-qro-table .col-who { width: 170px; }
-.tgs-qro-table .col-status { width: 150px; }
-.tgs-qro-table .col-act { width: 120px; }
+.tgs-qro-table .col-code { width: 165px; }
+.tgs-qro-table .col-img { width: 110px; }
+.tgs-qro-table .col-bill { width: 190px; }
+.tgs-qro-table .col-bank { width: 175px; }
+.tgs-qro-table .col-who { width: 165px; }
+.tgs-qro-table .col-status { width: 130px; }
+.tgs-qro-table .col-act { width: 110px; }
 
 /* Dòng shop chưa gửi - phải đập vào mắt, đây là nhóm cần đi đòi */
 .tgs-qro-row.is-missing {
@@ -630,6 +634,55 @@
 .tgs-qro-badge.is-pending {
     background: var(--qr-amber-pale);
     color: var(--qr-amber);
+}
+
+/* Nộp được một nửa - chưa đủ để duyệt, nhưng cũng không phải chưa gửi gì */
+.tgs-qro-badge.is-partial {
+    background: #fdeeda;
+    color: #c2410c;
+    border: 1px solid #fdba74;
+}
+
+.tgs-qro-billname {
+    display: block;
+    font-weight: 600;
+    font-size: 12.5px;
+    text-transform: uppercase;
+}
+
+.tgs-qro-billaddr {
+    display: block;
+    font-size: 11.5px;
+    color: var(--qr-grey);
+    margin-top: 2px;
+    line-height: 1.4;
+}
+
+.tgs-qro-role {
+    display: block;
+    font-size: 11.5px;
+    color: var(--qr-blue);
+    font-weight: 600;
+    margin-top: 1px;
+}
+
+.tgs-qro-confirmed {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: 3px;
+    padding: 1px 7px;
+    border-radius: 10px;
+    background: var(--qr-green-pale);
+    color: var(--qr-green);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.tgs-qro-confirmed .dashicons {
+    font-size: 13px;
+    width: 13px;
+    height: 13px;
 }
 
 .tgs-qro-badge.is-approved {

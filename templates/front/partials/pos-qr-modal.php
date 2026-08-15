@@ -1,15 +1,15 @@
 <?php
 /**
- * Modal khai báo QR trên giao diện POS.
+ * Modal khai báo QR + phiếu bán hàng trên giao diện POS.
  *
  * In ở wp_footer bởi TGS_POS_QR_Frontend. Mở bằng hai cách: menu Thiết lập →
- * Cấu hình QR, hoặc tự bật khi shop chưa gửi ảnh QR.
+ * Cấu hình QR, hoặc tự bật mỗi lần vào trang bán hàng khi shop chưa nộp đủ.
  *
  * Bố cục cố định 3 tầng: đầu - phần cuộn - chân. Chỉ phần giữa cuộn, nên hai
  * nút ở chân LUÔN nhìn thấy, kể cả khi các chị để màn hình 125% hay dùng laptop
  * màn thấp.
  *
- * Biến có sẵn từ nơi gọi: $config, $banks, $can_edit, $has_qr
+ * Biến có sẵn từ nơi gọi: $config, $banks, $can_edit, $has_qr, $has_bill, $missing
  */
 
 if (!defined('ABSPATH')) {
@@ -32,7 +32,7 @@ if (!defined('ABSPATH')) {
                 </svg>
             </div>
             <div class="tgs-qrm__head-text">
-                <h2 id="tgsQrModalTitle">Gửi ảnh mã QR của cửa hàng</h2>
+                <h2 id="tgsQrModalTitle">Gửi ảnh mã QR và phiếu bán hàng</h2>
                 <p class="tgs-qrm__shop"><?php echo esc_html(get_bloginfo('name')); ?></p>
             </div>
             <button type="button" class="tgs-qrm__close" data-qrm-close aria-label="Đóng">&times;</button>
@@ -43,7 +43,7 @@ if (!defined('ABSPATH')) {
             <div class="tgs-qrm__scroll">
                 <div class="tgs-qrm__denied">
                     Tài khoản của bạn chỉ xem được thông tin này. Vui lòng nhờ <strong>quản lý cửa hàng</strong>
-                    đăng nhập để tải ảnh QR lên.
+                    đăng nhập để tải ảnh lên.
                 </div>
             </div>
 
@@ -58,22 +58,33 @@ if (!defined('ABSPATH')) {
             <!-- Tầng 2: phần cuộn -->
             <div class="tgs-qrm__scroll">
 
-                <!-- Lời nhắc, chỉ khi chưa gửi ảnh -->
-                <div class="tgs-qrm__alert" id="tgsQrmAlert" <?php echo $has_qr ? 'hidden' : ''; ?>>
+                <!-- Lời nhắc: nói thẳng đang thiếu đúng những gì -->
+                <div class="tgs-qrm__alert" id="tgsQrmAlert" <?php echo empty($missing) ? 'hidden' : ''; ?>>
                     <strong>Sắp triển khai phần mềm mới</strong>
-                    <p>Đề nghị cửa hàng tải lên ảnh mã QR <strong>đang dán tại quầy cho khách quét</strong>.</p>
-                    <p class="tgs-qrm__alert-warn">Gửi nhầm QR cá nhân hoặc QR cửa hàng khác sẽ làm tiền khách chuyển vào sai tài khoản.</p>
+                    <p>Đề nghị cửa hàng gửi <strong>ảnh mã QR</strong> đang dán tại quầy và <strong>ảnh một phiếu bán hàng</strong> của cửa hàng.</p>
+
+                    <?php if (!empty($missing)) : ?>
+                        <p class="tgs-qrm__missing">
+                            Còn thiếu:
+                            <?php foreach ($missing as $label) : ?>
+                                <span class="tgs-qrm__missing-tag"><?php echo esc_html($label); ?></span>
+                            <?php endforeach; ?>
+                        </p>
+                    <?php endif; ?>
+
+                    <p class="tgs-qrm__alert-warn">Chụp thật nét, đọc được chữ. Gửi nhầm QR cá nhân hoặc QR cửa hàng khác sẽ làm tiền khách chuyển vào sai tài khoản.</p>
                 </div>
 
-                <!-- Xác nhận đã gửi -->
-                <div class="tgs-qrm__done" id="tgsQrmDone" <?php echo $has_qr ? '' : 'hidden'; ?>>
+                <!-- Xác nhận đã nộp đủ -->
+                <div class="tgs-qrm__done" id="tgsQrmDone" <?php echo empty($missing) ? '' : 'hidden'; ?>>
                     <span class="tgs-qrm__done-tick" aria-hidden="true">&#10003;</span>
                     <div class="tgs-qrm__done-text">
-                        <strong>Cửa hàng đã gửi ảnh QR</strong>
+                        <strong>Cửa hàng đã gửi đủ thông tin</strong>
                         <p id="tgsQrmDoneMeta">
                             <?php
-                            if ($config['submitted_by_name'] !== '') {
-                                echo 'Người gửi: ' . esc_html($config['submitted_by_name']);
+                            if ($config['submitter_name'] !== '' || $config['submitted_by_name'] !== '') {
+                                $who = $config['submitter_name'] !== '' ? $config['submitter_name'] : $config['submitted_by_name'];
+                                echo 'Người gửi: ' . esc_html($who);
                                 if ($config['submitted_at'] !== '') {
                                     echo ' &middot; ' . esc_html(mysql2date('H:i d/m/Y', $config['submitted_at']));
                                 }
@@ -83,49 +94,145 @@ if (!defined('ABSPATH')) {
                     </div>
                 </div>
 
-                <!-- Việc chính: ảnh QR -->
-                <div class="tgs-qrm__main">
-                    <div class="tgs-qrm__preview" id="tgsQrmPreview">
-                        <?php if ($has_qr) : ?>
-                            <img src="<?php echo esc_url($config['qr_image_url']); ?>" alt="Mã QR cửa hàng">
-                        <?php else : ?>
-                            <div class="tgs-qrm__ph">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-                                    <path stroke-linecap="round" stroke-linejoin="round"
-                                          d="M4 16.5V18a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-1.5M12 15V4m0 0L8 8m4-4 4 4" />
-                                </svg>
-                                <span>Chưa có ảnh QR</span>
-                            </div>
-                        <?php endif; ?>
-                    </div>
+                <!-- ============ Việc chính: HAI tấm ảnh ============ -->
+                <div class="tgs-qrm__uploads">
 
-                    <div class="tgs-qrm__main-side">
+                    <!-- Ảnh QR -->
+                    <div class="tgs-qrm__upload <?php echo $has_qr ? 'is-done' : ''; ?>" id="tgsQrmBoxQr">
+                        <div class="tgs-qrm__upload-head">
+                            <span class="tgs-qrm__upload-title">1. Ảnh mã QR <span class="tgs-qrm__req">*</span></span>
+                            <span class="tgs-qrm__upload-state" data-role="state"><?php echo $has_qr ? 'Đã có' : 'Chưa có'; ?></span>
+                        </div>
+
+                        <div class="tgs-qrm__preview" id="tgsQrmPreview">
+                            <?php if ($has_qr) : ?>
+                                <img src="<?php echo esc_url($config['qr_image_url']); ?>" alt="Mã QR cửa hàng">
+                            <?php else : ?>
+                                <div class="tgs-qrm__ph">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                              d="M4.75 4.75h5v5h-5v-5Zm9.5 0h5v5h-5v-5Zm-9.5 9.5h5v5h-5v-5Zm9.5 1.5h1.5m3 0h-1.5m-3 3.5h5" />
+                                    </svg>
+                                    <span>Mã QR khách quét</span>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
                         <label class="tgs-qrm__file" for="tgsQrmImage">
                             <?php echo $has_qr ? 'Chọn ảnh khác' : 'Chọn ảnh mã QR'; ?>
                         </label>
-                        <input type="file" id="tgsQrmImage" name="qr_image"
+                        <input type="file" id="tgsQrmImage" name="qr_image" class="tgs-qrm__fileinput"
                                accept="image/png, image/jpeg, image/webp, image/gif">
+                        <p class="tgs-qrm__filename" data-role="filename" hidden></p>
+                    </div>
 
-                        <p class="tgs-qrm__hint">
-                            Chụp rõ toàn bộ ô vuông QR, không mờ, không khuất góc. Tối đa 8MB.
-                        </p>
-                        <p class="tgs-qrm__filename" id="tgsQrmFileName" hidden></p>
+                    <!-- Ảnh phiếu bán hàng -->
+                    <div class="tgs-qrm__upload <?php echo $has_bill ? 'is-done' : ''; ?>" id="tgsQrmBoxBill">
+                        <div class="tgs-qrm__upload-head">
+                            <span class="tgs-qrm__upload-title">2. Ảnh phiếu bán hàng <span class="tgs-qrm__req">*</span></span>
+                            <span class="tgs-qrm__upload-state" data-role="state"><?php echo $has_bill ? 'Đã có' : 'Chưa có'; ?></span>
+                        </div>
+
+                        <div class="tgs-qrm__preview" id="tgsQrmPreviewBill">
+                            <?php if ($has_bill) : ?>
+                                <img src="<?php echo esc_url($config['bill_image_url']); ?>" alt="Phiếu bán hàng">
+                            <?php else : ?>
+                                <div class="tgs-qrm__ph">
+                                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                              d="M7 4.75h10a1 1 0 0 1 1 1v12.5l-2-1.25-2 1.25-2-1.25-2 1.25-2-1.25-2 1.25V5.75a1 1 0 0 1 1-1Zm2.25 4h5.5m-5.5 3h5.5" />
+                                    </svg>
+                                    <span>Phiếu bán hàng</span>
+                                </div>
+                            <?php endif; ?>
+                        </div>
+
+                        <label class="tgs-qrm__file" for="tgsQrmBillImage">
+                            <?php echo $has_bill ? 'Chọn ảnh khác' : 'Chọn ảnh phiếu'; ?>
+                        </label>
+                        <input type="file" id="tgsQrmBillImage" name="bill_image" class="tgs-qrm__fileinput"
+                               accept="image/png, image/jpeg, image/webp, image/gif">
+                        <p class="tgs-qrm__filename" data-role="filename" hidden></p>
                     </div>
                 </div>
 
-                <!-- Phần phụ: gấp lại cho gọn, shop nào biết thì mở ra điền -->
+                <p class="tgs-qrm__hint tgs-qrm__hint--center">
+                    <strong>Chụp thật nét</strong> — phần đầu phiếu phải đọc rõ được
+                    <strong>tên cửa hàng, địa chỉ và số điện thoại</strong>. Nhận JPG, PNG, WEBP, GIF, tối đa 8MB mỗi ảnh.
+                </p>
+
+                <!-- ============ Người điền ============ -->
+                <div class="tgs-qrm__block">
+                    <div class="tgs-qrm__block-title">3. Người điền phiếu <span class="tgs-qrm__req">*</span></div>
+
+                    <div class="tgs-qrm__fields">
+                        <div class="tgs-qrm__field">
+                            <label for="tgsQrmSubName">Họ và tên</label>
+                            <input type="text" id="tgsQrmSubName" name="submitter_name" class="tgs-qrm__input"
+                                   autocomplete="off" value="<?php echo esc_attr($config['submitter_name']); ?>"
+                                   placeholder="VD: Nguyễn Thị Hoa">
+                        </div>
+
+                        <div class="tgs-qrm__field">
+                            <label for="tgsQrmPhone">Số điện thoại / Zalo</label>
+                            <input type="text" id="tgsQrmPhone" name="contact_phone" class="tgs-qrm__input"
+                                   inputmode="tel" autocomplete="off"
+                                   value="<?php echo esc_attr($config['contact_phone']); ?>"
+                                   placeholder="Để triển khai gọi lại khi cần">
+                        </div>
+
+                        <div class="tgs-qrm__field tgs-qrm__field--wide">
+                            <label for="tgsQrmRole">Chức vụ tại cửa hàng</label>
+                            <input type="text" id="tgsQrmRole" name="submitter_role" class="tgs-qrm__input"
+                                   autocomplete="off" list="tgsQrmRoleList"
+                                   value="<?php echo esc_attr($config['submitter_role']); ?>"
+                                   placeholder="VD: Cửa hàng trưởng">
+                            <datalist id="tgsQrmRoleList">
+                                <option value="Cửa hàng trưởng"></option>
+                                <option value="Quản lý cửa hàng"></option>
+                                <option value="Nhân viên bán hàng"></option>
+                                <option value="Thu ngân"></option>
+                                <option value="Chủ cửa hàng"></option>
+                            </datalist>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ============ Phần phụ, gấp lại ============ -->
                 <details class="tgs-qrm__more">
                     <summary>
-                        Thông tin tài khoản ngân hàng
+                        Thông tin trên phiếu &amp; tài khoản ngân hàng
                         <span class="tgs-qrm__optional">không bắt buộc</span>
                     </summary>
 
                     <div class="tgs-qrm__more-body">
                         <p class="tgs-qrm__more-hint">
-                            Không biết thì cứ để trống, bộ phận triển khai tự đọc từ ảnh QR.
+                            Biết thì điền giúp cho nhanh, không biết cứ để trống — bộ phận triển khai tự đọc từ ảnh.
                         </p>
 
                         <div class="tgs-qrm__fields">
+                            <div class="tgs-qrm__field tgs-qrm__field--wide">
+                                <label for="tgsQrmBillName">Tên cửa hàng in trên phiếu</label>
+                                <input type="text" id="tgsQrmBillName" name="bill_shop_name" class="tgs-qrm__input"
+                                       autocomplete="off" value="<?php echo esc_attr($config['bill_shop_name']); ?>"
+                                       placeholder="VD: THẾ GIỚI SỮA TỨ TRƯNG">
+                            </div>
+
+                            <div class="tgs-qrm__field tgs-qrm__field--wide">
+                                <label for="tgsQrmBillAddr">Địa chỉ in trên phiếu</label>
+                                <input type="text" id="tgsQrmBillAddr" name="bill_address" class="tgs-qrm__input"
+                                       autocomplete="off" value="<?php echo esc_attr($config['bill_address']); ?>"
+                                       placeholder="VD: Thôn Văn Trưng, huyện Vĩnh Tường, tỉnh Phú Thọ">
+                            </div>
+
+                            <div class="tgs-qrm__field">
+                                <label for="tgsQrmBillPhone">SĐT in trên phiếu</label>
+                                <input type="text" id="tgsQrmBillPhone" name="bill_phone" class="tgs-qrm__input"
+                                       inputmode="tel" autocomplete="off"
+                                       value="<?php echo esc_attr($config['bill_phone']); ?>"
+                                       placeholder="VD: 0868934199">
+                            </div>
+
                             <div class="tgs-qrm__field">
                                 <label for="tgsQrmBank">Ngân hàng</label>
                                 <select id="tgsQrmBank" name="bank_pick" class="tgs-qrm__input">
@@ -150,27 +257,27 @@ if (!defined('ABSPATH')) {
                             <div class="tgs-qrm__field">
                                 <label for="tgsQrmHolder">Tên chủ tài khoản</label>
                                 <input type="text" id="tgsQrmHolder" name="account_holder" class="tgs-qrm__input"
-                                       autocomplete="off"
-                                       value="<?php echo esc_attr($config['account_holder']); ?>"
+                                       autocomplete="off" value="<?php echo esc_attr($config['account_holder']); ?>"
                                        placeholder="VD: NGUYEN VAN A">
                             </div>
 
-                            <div class="tgs-qrm__field">
-                                <label for="tgsQrmPhone">SĐT / Zalo người gửi</label>
-                                <input type="text" id="tgsQrmPhone" name="contact_phone" class="tgs-qrm__input"
-                                       autocomplete="off"
-                                       value="<?php echo esc_attr($config['contact_phone']); ?>"
-                                       placeholder="Để triển khai gọi lại khi cần">
-                            </div>
-
                             <div class="tgs-qrm__field tgs-qrm__field--wide">
-                                <label for="tgsQrmNote">Ghi chú</label>
+                                <label for="tgsQrmNote">Ghi chú / mong muốn thêm</label>
                                 <textarea id="tgsQrmNote" name="shop_note" rows="2" class="tgs-qrm__input"
-                                          placeholder="VD: QR đứng tên chủ nhà..."><?php echo esc_textarea($config['shop_note']); ?></textarea>
+                                          placeholder="Cửa hàng có góp ý hay mong muốn gì thì viết ở đây..."><?php echo esc_textarea($config['shop_note']); ?></textarea>
                             </div>
                         </div>
                     </div>
                 </details>
+
+                <!-- ============ Bước cam kết ============ -->
+                <label class="tgs-qrm__confirm" for="tgsQrmConfirm">
+                    <input type="checkbox" id="tgsQrmConfirm" name="confirm" value="1">
+                    <span>
+                        Tôi xác nhận các thông tin và hình ảnh trên là <strong>đúng của cửa hàng</strong>,
+                        mã QR gửi lên đúng là mã khách đang quét tại quầy.
+                    </span>
+                </label>
 
                 <div class="tgs-qrm__msg" id="tgsQrmMsg" hidden></div>
             </div>
@@ -179,7 +286,7 @@ if (!defined('ABSPATH')) {
             <div class="tgs-qrm__foot">
                 <button type="button" class="tgs-qrm__btn tgs-qrm__btn--ghost" data-qrm-close>Để sau</button>
                 <button type="submit" class="tgs-qrm__btn tgs-qrm__btn--primary" id="tgsQrmSubmit">
-                    <?php echo $has_qr ? 'Gửi lại' : 'Gửi ảnh QR'; ?>
+                    <?php echo empty($missing) ? 'Gửi lại' : 'Gửi thông tin'; ?>
                 </button>
             </div>
         </form>

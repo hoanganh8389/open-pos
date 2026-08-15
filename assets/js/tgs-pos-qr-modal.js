@@ -105,42 +105,65 @@
      * Chọn ảnh + xem trước
      * ------------------------------------------------------------------ */
 
-    var $file     = $('#tgsQrmImage');
-    var $preview  = $('#tgsQrmPreview');
-    var $msg      = $('#tgsQrmMsg');
-    var $fileName = $('#tgsQrmFileName');
+    var $msg = $('#tgsQrmMsg');
 
     function showMsg(type, text) {
         $msg.removeClass('is-error is-success').addClass('is-' + type).text(text).prop('hidden', false);
     }
 
-    $file.on('change', function () {
-        var file = this.files && this.files[0];
+    /*
+     * Hai ô ảnh hoạt động y hệt nhau nên mô tả một lần rồi lắp chung, khỏi viết
+     * hai đoạn gần giống nhau rồi sau sửa sót một bên.
+     *   box     - khung ngoài, dùng để đổi màu viền + chữ "Đã có"
+     *   input   - ô chọn file
+     *   preview - chỗ hiện ảnh
+     *   label   - nhãn để báo đang thiếu ảnh nào
+     */
+    var BOXES = [
+        { box: '#tgsQrmBoxQr',   input: '#tgsQrmImage',     preview: '#tgsQrmPreview',     label: 'ảnh mã QR' },
+        { box: '#tgsQrmBoxBill', input: '#tgsQrmBillImage', preview: '#tgsQrmPreviewBill', label: 'ảnh phiếu bán hàng' }
+    ];
 
-        if (!file) {
-            return;
-        }
+    BOXES.forEach(function (cfg) {
+        var $box     = $(cfg.box);
+        var $input   = $(cfg.input);
+        var $preview = $(cfg.preview);
 
-        if (!/^image\//.test(file.type)) {
-            showMsg('error', 'File vừa chọn không phải ảnh. Vui lòng chọn ảnh chụp mã QR.');
-            $file.val('');
-            return;
-        }
+        // Đã có ảnh từ lần gửi trước thì coi như ô này xong rồi
+        cfg.done = $box.hasClass('is-done');
 
-        if (file.size > 8 * 1024 * 1024) {
-            showMsg('error', 'Ảnh lớn hơn 8MB, vui lòng chụp lại hoặc giảm dung lượng ảnh.');
-            $file.val('');
-            return;
-        }
+        $input.on('change', function () {
+            var file = this.files && this.files[0];
 
-        $msg.prop('hidden', true);
-        $fileName.text('Đã chọn: ' + file.name).prop('hidden', false);
+            if (!file) {
+                return;
+            }
 
-        var reader = new FileReader();
-        reader.onload = function (ev) {
-            $preview.html($('<img>', { src: ev.target.result, alt: 'Mã QR vừa chọn' }));
-        };
-        reader.readAsDataURL(file);
+            if (!/^image\//.test(file.type)) {
+                showMsg('error', 'File vừa chọn không phải ảnh. Vui lòng chọn ' + cfg.label + '.');
+                $input.val('');
+                return;
+            }
+
+            if (file.size > 8 * 1024 * 1024) {
+                showMsg('error', 'Ảnh lớn hơn 8MB, vui lòng chụp lại hoặc giảm dung lượng ảnh.');
+                $input.val('');
+                return;
+            }
+
+            $msg.prop('hidden', true);
+
+            var reader = new FileReader();
+            reader.onload = function (ev) {
+                $preview.html($('<img>', { src: ev.target.result, alt: cfg.label }));
+            };
+            reader.readAsDataURL(file);
+
+            cfg.done = true;
+            $box.addClass('is-done');
+            $box.find('[data-role="state"]').text('Đã chọn');
+            $box.find('[data-role="filename"]').text(file.name).prop('hidden', false);
+        });
     });
 
     /* ------------------------------------------------------------------
@@ -154,16 +177,33 @@
         var form    = this;
 
         /*
-         * Ảnh QR là thứ bắt buộc duy nhất. Chặn ngay ở đây cho nhân viên biết
-         * liền, khỏi phải đợi một vòng lên máy chủ mới báo lỗi. Máy chủ vẫn kiểm
-         * lại lần nữa - đây chỉ là để nhanh, không phải chốt chặn.
-         *
-         * Đã gửi ảnh từ trước rồi thì lần này sửa mấy ô chữ mà không chọn ảnh
-         * mới vẫn cho lưu.
+         * Kiểm tại chỗ cho nhân viên biết liền, khỏi đợi một vòng lên máy chủ.
+         * Máy chủ vẫn kiểm lại lần nữa - đây chỉ để nhanh, không phải chốt chặn.
          */
-        if (!tgsPosQrModal.configured && !(($file[0].files || []).length)) {
-            showMsg('error', 'Bắt buộc phải tải lên ảnh mã QR. Bấm "Chọn ảnh mã QR" để chọn ảnh.');
-            $file.trigger('focus');
+        var missing = [];
+
+        BOXES.forEach(function (cfg) {
+            if (!cfg.done) {
+                missing.push(cfg.label);
+            }
+        });
+
+        if (!$.trim($('#tgsQrmSubName').val())) { missing.push('họ tên người điền'); }
+        if (!$.trim($('#tgsQrmPhone').val()))   { missing.push('số điện thoại'); }
+        if (!$.trim($('#tgsQrmRole').val()))    { missing.push('chức vụ tại cửa hàng'); }
+
+        if (missing.length) {
+            showMsg('error', 'Còn thiếu: ' + missing.join(', ') + '.');
+            return;
+        }
+
+        // Bước cam kết - nháy đỏ ô tick cho thấy còn thiếu bước này
+        var $confirm = $('#tgsQrmConfirm');
+
+        if (!$confirm.is(':checked')) {
+            var $wrap = $('.tgs-qrm__confirm').addClass('is-invalid');
+            setTimeout(function () { $wrap.removeClass('is-invalid'); }, 1200);
+            showMsg('error', 'Vui lòng tích vào ô cam kết các thông tin trên là đúng.');
             return;
         }
 
@@ -198,10 +238,6 @@
                 'Người gửi: <strong>' + escapeHtml(res.data.submitted_by) + '</strong> &middot; ' +
                 escapeHtml(res.data.submitted_at)
             );
-
-            if (res.data.qr_image_url) {
-                $preview.html($('<img>', { src: res.data.qr_image_url, alt: 'Mã QR cửa hàng' }));
-            }
 
             tgsPosQrModal.configured = true;
             originalLabel = 'Gửi lại';

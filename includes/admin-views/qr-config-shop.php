@@ -18,9 +18,12 @@ $notice    = TGS_POS_QR_Config::pull_notice();
 $banks     = TGS_POS_QR_Config::banks();
 $site_name = get_bloginfo('name');
 
-$has_qr      = $config['qr_image_url'] !== '';
-$has_account = $config['account_number'] !== '';
-$is_done     = $has_qr || $has_account;
+$has_qr   = $config['qr_image_url'] !== '';
+$has_bill = $config['bill_image_url'] !== '';
+
+// Còn thiếu gì thì nói thẳng ra, thay vì để nhân viên tự dò xem ô nào trống
+$missing = TGS_POS_QR_Config::missing_items();
+$is_done = empty($missing);
 
 // Mã shop để nhân viên đọc cho bộ phận triển khai khi gọi điện hỏi
 $site_code = '';
@@ -37,7 +40,7 @@ if (TGS_POS_QR_Config::site_code_column_exists()) {
 
     <h1 class="tgs-qr-title">
         <span class="dashicons dashicons-camera-alt"></span>
-        Cấu hình mã QR nhận tiền
+        Cấu hình QR &amp; phiếu bán hàng
     </h1>
 
     <p class="tgs-qr-sub">
@@ -117,6 +120,35 @@ if (TGS_POS_QR_Config::site_code_column_exists()) {
                     Nhận ảnh JPG, PNG, WEBP, GIF - tối đa 8MB.
                     Chụp sao cho <strong>thấy rõ toàn bộ ô vuông QR</strong>, không bị mờ hoặc khuất góc.
                     Phải đúng mã QR đang dán tại quầy cho khách quét.
+                </p>
+
+                <hr style="margin:18px 0;">
+
+                <h2><span class="dashicons dashicons-media-document"></span> Ảnh phiếu bán hàng <span class="tgs-qr-req">*</span></h2>
+
+                <div class="tgs-qr-preview" id="tgsBillPreview">
+                    <?php if ($has_bill) : ?>
+                        <img src="<?php echo esc_url($config['bill_image_url']); ?>" alt="Phiếu bán hàng">
+                    <?php else : ?>
+                        <div class="tgs-qr-placeholder">
+                            <span class="dashicons dashicons-media-document"></span>
+                            <p>Chưa có ảnh phiếu</p>
+                        </div>
+                    <?php endif; ?>
+                </div>
+
+                <label class="tgs-qr-file-label" for="tgsBillImage">
+                    <span class="dashicons dashicons-upload"></span>
+                    <?php echo $has_bill ? 'Chọn ảnh khác để thay thế' : 'Chọn ảnh phiếu bán hàng'; ?>
+                </label>
+                <input type="file"
+                       name="bill_image"
+                       id="tgsBillImage"
+                       accept="image/png, image/jpeg, image/webp, image/gif">
+
+                <p class="tgs-qr-hint">
+                    Chụp <strong>thật nét phần đầu phiếu</strong> - phải đọc rõ được
+                    <strong>tên cửa hàng, địa chỉ và số điện thoại</strong>.
                 </p>
             </div>
 

@@ -181,9 +181,19 @@
             $row.find('.tgs-qro-approve').toggleClass('is-on', isApproved);
             $row.find('.tgs-qro-reject').toggleClass('is-on', !isApproved);
 
-            // Cập nhật nhóm lọc để dòng này nhảy đúng thẻ số liệu ngay lập tức
-            var groups = ['sent', isApproved ? 'approved' : 'rejected'];
-            $row.attr('data-groups', groups.join(' ')).data('groups', groups.join(' '));
+            /*
+             * Cập nhật nhóm lọc để dòng này nhảy đúng thẻ số liệu ngay lập tức.
+             * Giữ nguyên các nhóm nói về ẢNH (full / no_qr / no_bill) vì duyệt
+             * không làm shop có thêm hay mất đi tấm ảnh nào - chỉ thay nhóm nói
+             * về kết quả duyệt.
+             */
+            var keep = ($row.attr('data-groups') || '').split(' ').filter(function (g) {
+                return g === 'full' || g === 'no_qr' || g === 'no_bill' || g === 'missing';
+            });
+
+            keep.push(isApproved ? 'approved' : 'rejected');
+
+            $row.attr('data-groups', keep.join(' ')).data('groups', keep.join(' '));
 
             refreshStats();
         }).fail(function () {
@@ -199,14 +209,16 @@
 
     /** Đếm lại các thẻ số liệu sau khi duyệt, khỏi phải tải lại trang */
     function refreshStats() {
-        var count = { all: $rows.length, sent: 0, missing: 0, approved: 0, rejected: 0 };
+        var count = { all: $rows.length, full: 0, no_qr: 0, no_bill: 0, missing: 0, approved: 0, rejected: 0 };
 
         $rows.each(function () {
             var groups = ' ' + $(this).attr('data-groups') + ' ';
-            if (groups.indexOf(' sent ') !== -1) { count.sent++; }
-            if (groups.indexOf(' missing ') !== -1) { count.missing++; }
-            if (groups.indexOf(' approved ') !== -1) { count.approved++; }
-            if (groups.indexOf(' rejected ') !== -1) { count.rejected++; }
+
+            ['full', 'no_qr', 'no_bill', 'missing', 'approved', 'rejected'].forEach(function (key) {
+                if (groups.indexOf(' ' + key + ' ') !== -1) {
+                    count[key]++;
+                }
+            });
         });
 
         $('.tgs-qro-stat').each(function () {
@@ -306,6 +318,8 @@
 
     function statusLabel(shop) {
         if (!shop.has_data) { return 'CHƯA GỬI'; }
+        if (!shop.has_qr)   { return 'THIẾU ẢNH QR'; }
+        if (!shop.has_bill) { return 'THIẾU ẢNH PHIẾU'; }
         if (shop.admin_status === 'approved') { return 'ĐÃ ĐỒNG Ý'; }
         if (shop.admin_status === 'rejected') { return 'YÊU CẦU GỬI LẠI'; }
         return 'CHỜ DUYỆT';
@@ -314,6 +328,8 @@
     /** Màu nền của cả dòng theo trạng thái - nhìn phát ra ngay nhóm cần xử lý */
     function statusStyle(shop) {
         if (!shop.has_data) { return { fill: C.redFill, color: C.redText }; }
+        // Nộp được một nửa: chưa đủ để duyệt nhưng cũng không phải chưa gửi gì
+        if (!shop.has_qr || !shop.has_bill) { return { fill: C.orangeFill, color: C.orangeText }; }
         if (shop.admin_status === 'approved') { return { fill: C.green, color: C.greenText }; }
         if (shop.admin_status === 'rejected') { return { fill: C.orangeFill, color: C.orangeText }; }
         return { fill: C.amberFill, color: C.amberText };
@@ -333,20 +349,26 @@
     var COLUMNS = [
         { key: 'stt',        label: 'STT',              width: 6 },
         { key: 'site_code',  label: 'Mã shop',          width: 11 },
-        { key: 'site_name',  label: 'Tên shop',         width: 30 },
-        { key: 'status',     label: 'Trạng thái',       width: 17 },
-        { key: 'bank_name',  label: 'Ngân hàng',        width: 22 },
+        { key: 'site_name',  label: 'Tên shop',         width: 28 },
+        { key: 'status',     label: 'Trạng thái',       width: 18 },
+        { key: 'bill_shop_name', label: 'Tên shop trên phiếu', width: 30 },
+        { key: 'bill_address',   label: 'Địa chỉ trên phiếu',  width: 38 },
+        { key: 'bill_phone',     label: 'SĐT trên phiếu',      width: 15 },
+        { key: 'bank_name',  label: 'Ngân hàng',        width: 20 },
         { key: 'bank_bin',   label: 'BIN',              width: 9 },
         { key: 'account_number', label: 'Số tài khoản', width: 20 },
         { key: 'account_holder', label: 'Chủ tài khoản', width: 24 },
-        { key: 'submitted_by_name', label: 'Người gửi', width: 18 },
-        { key: 'contact_phone', label: 'SĐT/Zalo',      width: 14 },
-        { key: 'submitted_at',  label: 'Thời gian gửi', width: 17 },
-        { key: 'submit_count',  label: 'Số lần sửa',    width: 10 },
-        { key: 'shop_note',     label: 'Ghi chú của shop',    width: 30 },
-        { key: 'admin_note',    label: 'Ghi chú quản trị',    width: 30 },
+        { key: 'submitter_name', label: 'Người gửi',    width: 20 },
+        { key: 'submitter_role', label: 'Chức vụ',      width: 18 },
+        { key: 'contact_phone',  label: 'SĐT người gửi', width: 15 },
+        { key: 'submitted_at',   label: 'Thời gian gửi', width: 17 },
+        { key: 'confirmed',      label: 'Đã cam kết',    width: 12 },
+        { key: 'submit_count',   label: 'Số lần sửa',    width: 10 },
+        { key: 'shop_note',      label: 'Ghi chú / mong muốn của shop', width: 32 },
+        { key: 'admin_note',     label: 'Ghi chú quản trị',   width: 30 },
         { key: 'reviewed_by_name', label: 'Người duyệt',      width: 18 },
-        { key: 'qr_image_url',  label: 'Link ảnh QR',   width: 40 }
+        { key: 'qr_image_url',   label: 'Link ảnh QR',       width: 38 },
+        { key: 'bill_image_url', label: 'Link ảnh phiếu',    width: 38 }
     ];
 
     /**
@@ -462,6 +484,14 @@
                         style.alignment.horizontal = 'center';
                         break;
 
+                    case 'confirmed':
+                        value = shop.confirmed_at ? 'Có' : '';
+                        style.alignment.horizontal = 'center';
+                        if (shop.confirmed_at) {
+                            style.font = { bold: true, sz: 10, color: { rgb: C.greenText } };
+                        }
+                        break;
+
                     default:
                         value = shop[col.key] || '';
                 }
@@ -469,16 +499,27 @@
                 set(r, idx, value, style);
             });
 
-            // Link ảnh QR bấm mở được thẳng từ Excel
-            if (shop.qr_image_url) {
-                var addr = XLSX.utils.encode_cell({ r: r, c: COLUMNS.length - 1 });
-                if (ws[addr]) {
-                    ws[addr].l = { Target: shop.qr_image_url, Tooltip: 'Mở ảnh QR của shop ' + shop.site_code };
-                    ws[addr].s = $.extend(true, {}, ws[addr].s, {
-                        font: { sz: 9, color: { rgb: C.blue }, underline: true }
-                    });
+            // Hai cột link ảnh - bấm mở được thẳng từ Excel
+            COLUMNS.forEach(function (col, idx) {
+                if (col.key !== 'qr_image_url' && col.key !== 'bill_image_url') {
+                    return;
                 }
-            }
+
+                var url = shop[col.key];
+                if (!url) {
+                    return;
+                }
+
+                var addr = XLSX.utils.encode_cell({ r: r, c: idx });
+                if (!ws[addr]) {
+                    return;
+                }
+
+                ws[addr].l = { Target: url, Tooltip: col.label + ' - shop ' + shop.site_code };
+                ws[addr].s = $.extend(true, {}, ws[addr].s, {
+                    font: { sz: 9, color: { rgb: C.blue }, underline: true }
+                });
+            });
         });
 
         var lastRow = headRow + shops.length;
@@ -510,30 +551,30 @@
         try {
             var wb = XLSX.utils.book_new();
 
-            var sent    = shops.filter(function (s) { return s.has_data; });
-            var missing = shops.filter(function (s) { return !s.has_data; });
+            var full    = shops.filter(function (s) { return s.has_qr && s.has_bill; });
+            var lacking = shops.filter(function (s) { return !s.has_qr || !s.has_bill; });
 
             XLSX.utils.book_append_sheet(
                 wb,
-                buildSheet(shops, 'TỔNG HỢP QR NHẬN TIỀN CỦA CÁC SHOP', C.navy),
+                buildSheet(shops, 'TỔNG HỢP QR VÀ PHIẾU BÁN HÀNG CỦA CÁC SHOP', C.navy),
                 'TỔNG HỢP'
             );
 
             // Tách riêng 2 tab hay dùng nhất: một tab để nhập liệu VietQR,
             // một tab để đi đòi những shop còn thiếu.
-            if (sent.length) {
+            if (full.length) {
                 XLSX.utils.book_append_sheet(
                     wb,
-                    buildSheet(sent, 'SHOP ĐÃ GỬI QR - DỮ LIỆU ĐẤU NỐI VIETQR', C.blue),
-                    'ĐÃ GỬI'
+                    buildSheet(full, 'SHOP ĐÃ GỬI ĐỦ - DỮ LIỆU ĐẤU NỐI VIETQR', C.blue),
+                    'ĐÃ GỬI ĐỦ'
                 );
             }
 
-            if (missing.length) {
+            if (lacking.length) {
                 XLSX.utils.book_append_sheet(
                     wb,
-                    buildSheet(missing, 'SHOP CHƯA GỬI QR - CẦN LIÊN HỆ NHẮC', 'C00000'),
-                    'CHƯA GỬI'
+                    buildSheet(lacking, 'SHOP CÒN THIẾU ẢNH - CẦN LIÊN HỆ NHẮC', 'C00000'),
+                    'CÒN THIẾU'
                 );
             }
 

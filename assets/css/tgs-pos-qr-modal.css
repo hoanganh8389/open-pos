@@ -232,13 +232,75 @@
     line-height: 1.6;
 }
 
-/* ---------- Việc chính: ảnh QR ---------- */
+/* ---------- Danh sách thứ còn thiếu ---------- */
 
-.tgs-qrm__main {
+.tgs-qrm__missing {
+    margin-top: 7px !important;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    align-items: center;
+}
+
+.tgs-qrm__missing-tag {
+    display: inline-block;
+    padding: 2px 9px;
+    border-radius: 10px;
+    background: #fee2e2;
+    border: 1px solid #fca5a5;
+    color: #b91c1c;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* ---------- Việc chính: HAI tấm ảnh ---------- */
+
+.tgs-qrm__uploads {
     display: grid;
-    grid-template-columns: 170px 1fr;
-    gap: 16px;
-    align-items: start;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+}
+
+.tgs-qrm__upload {
+    padding: 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 11px;
+    background: #fff;
+}
+
+/* Ô nào xong thì viền xanh - nhìn phát biết còn phải chụp cái nào */
+.tgs-qrm__upload.is-done {
+    border-color: #6ee7b7;
+    background: #f6fffb;
+}
+
+.tgs-qrm__upload-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 9px;
+}
+
+.tgs-qrm__upload-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.tgs-qrm__upload-state {
+    flex-shrink: 0;
+    padding: 2px 9px;
+    border-radius: 10px;
+    background: #fee2e2;
+    color: #b91c1c;
+    font-size: 11.5px;
+    font-weight: 700;
+}
+
+.tgs-qrm__upload.is-done .tgs-qrm__upload-state {
+    background: #d1fae5;
+    color: #047857;
 }
 
 .tgs-qrm__preview {
@@ -274,21 +336,18 @@
     height: 34px;
 }
 
-.tgs-qrm__main-side {
-    min-width: 0;
-}
-
 /* Input file gốc quá bé để chạm trên điện thoại - ẩn đi, dùng nhãn làm nút */
 .tgs-qrm__file {
     display: block;
     width: 100%;
-    padding: 12px;
+    margin-top: 10px;
+    padding: 10px;
     text-align: center;
     background: #2563eb;
     color: #fff;
-    font-size: 14.5px;
+    font-size: 13.5px;
     font-weight: 600;
-    border-radius: 9px;
+    border-radius: 8px;
     cursor: pointer;
     box-sizing: border-box;
     transition: background 0.15s;
@@ -298,7 +357,17 @@
     background: #1d4ed8;
 }
 
-#tgsQrmImage {
+.tgs-qrm__upload.is-done .tgs-qrm__file {
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    color: #475569;
+}
+
+.tgs-qrm__upload.is-done .tgs-qrm__file:hover {
+    background: #f1f5f9;
+}
+
+.tgs-qrm__fileinput {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -312,9 +381,16 @@
     color: #64748b;
 }
 
+.tgs-qrm__hint--center {
+    text-align: center;
+    padding: 9px 12px;
+    background: #f8fafc;
+    border-radius: 8px;
+}
+
 .tgs-qrm__filename {
     margin: 7px 0 0;
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
     color: #047857;
     word-break: break-all;
@@ -322,6 +398,63 @@
 
 .tgs-qrm__filename[hidden] {
     display: none;
+}
+
+/* ---------- Khối người điền ---------- */
+
+.tgs-qrm__block {
+    margin-top: 14px;
+    padding: 13px 14px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.tgs-qrm__block-title {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 10px;
+}
+
+/* ---------- Bước cam kết ---------- */
+
+.tgs-qrm__confirm {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    margin-top: 14px;
+    padding: 13px 14px;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 10px;
+    cursor: pointer;
+    font-size: 13px;
+    line-height: 1.55;
+    color: #1e3a5f;
+}
+
+.tgs-qrm__confirm input {
+    flex-shrink: 0;
+    width: 19px;
+    height: 19px;
+    margin: 1px 0 0;
+    cursor: pointer;
+    accent-color: #2563eb;
+}
+
+/* Bấm Gửi mà chưa tick thì nháy đỏ cho thấy còn thiếu bước này */
+.tgs-qrm__confirm.is-invalid {
+    background: #fef2f2;
+    border-color: #fca5a5;
+    color: #b91c1c;
+    animation: tgsQrmShake 0.3s;
+}
+
+@keyframes tgsQrmShake {
+    0%, 100% { transform: translateX(0); }
+    25%      { transform: translateX(-5px); }
+    75%      { transform: translateX(5px); }
 }
 
 /* ---------- Phần phụ, gấp lại ---------- */
@@ -485,13 +618,12 @@ textarea.tgs-qrm__input {
         padding: 10px;
     }
 
-    .tgs-qrm__main {
+    .tgs-qrm__uploads {
         grid-template-columns: 1fr;
     }
 
     .tgs-qrm__preview {
-        max-width: 200px;
-        margin: 0 auto;
+        max-height: 190px;
     }
 
     .tgs-qrm__fields {
@@ -505,11 +637,13 @@ textarea.tgs-qrm__input {
 
 /*
  * Màn thấp (laptop 768px, hoặc màn thường khi phóng 125-150%): ô xem trước ảnh
- * chiếm quá nhiều chiều cao, thu nhỏ lại để phần cuộn còn chỗ thở.
+ * chiếm quá nhiều chiều cao, bỏ tỉ lệ vuông và giới hạn chiều cao để phần cuộn
+ * còn chỗ thở.
  */
-@media (max-height: 700px) {
-    .tgs-qrm__main {
-        grid-template-columns: 130px 1fr;
+@media (max-height: 760px) {
+    .tgs-qrm__preview {
+        aspect-ratio: auto;
+        height: 130px;
     }
 
     .tgs-qrm__head {

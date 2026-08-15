@@ -116,10 +116,15 @@ class TGS_POS_QR_Frontend
             return;
         }
 
-        $config    = TGS_POS_QR_Config::get_shop_config();
-        $banks     = TGS_POS_QR_Config::banks();
-        $can_edit  = current_user_can(TGS_POS_QR_Config::shop_capability());
-        $has_qr    = $config['qr_image_url'] !== '';
+        $config   = TGS_POS_QR_Config::get_shop_config();
+        $banks    = TGS_POS_QR_Config::banks();
+        $can_edit = current_user_can(TGS_POS_QR_Config::shop_capability());
+        $has_qr   = $config['qr_image_url'] !== '';
+        $has_bill = $config['bill_image_url'] !== '';
+
+        // Danh sách thứ còn thiếu - modal nói thẳng ra để shop bổ sung đúng cái
+        // đang thiếu, không bắt làm lại từ đầu
+        $missing = TGS_POS_QR_Config::missing_items();
 
         require TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-qr-modal.php';
     }
@@ -145,10 +150,11 @@ class TGS_POS_QR_Frontend
         }
 
         wp_send_json_success(array(
-            'message'      => 'Đã gửi thông tin QR. Cảm ơn cửa hàng!',
-            'qr_image_url' => $result['qr_image_url'],
-            'submitted_by' => $result['submitted_by_name'],
-            'submitted_at' => mysql2date('H:i d/m/Y', $result['submitted_at']),
+            'message'        => 'Đã gửi đủ thông tin. Cảm ơn cửa hàng!',
+            'qr_image_url'   => $result['qr_image_url'],
+            'bill_image_url' => $result['bill_image_url'],
+            'submitted_by'   => $result['submitter_name'] !== '' ? $result['submitter_name'] : $result['submitted_by_name'],
+            'submitted_at'   => mysql2date('H:i d/m/Y', $result['submitted_at']),
         ));
     }
 }

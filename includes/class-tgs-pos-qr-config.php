@@ -37,8 +37,11 @@ class TGS_POS_QR_Config
     /** Option lưu ở TỪNG SITE - bản gốc của dữ liệu */
     const OPTION_KEY = 'tgs_pos_qr_config';
 
-    /** Version bảng global, đổi số này thì dbDelta chạy lại */
-    const DB_VERSION        = '1.0.0';
+    /**
+     * Version bảng global, đổi số này thì dbDelta chạy lại.
+     * 1.1.0 - thêm ảnh phiếu bán hàng, thông tin người điền, bước xác nhận.
+     */
+    const DB_VERSION        = '1.1.0';
     const OPTION_DB_VERSION = 'tgs_pos_qr_db_version';
 
     const NONCE_SAVE   = 'tgs_pos_qr_save';
@@ -116,13 +119,21 @@ class TGS_POS_QR_Config
             qr_image_url VARCHAR(500) NOT NULL DEFAULT '' COMMENT 'Ảnh QR nằm trong uploads của chính shop',
             qr_attachment_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
             qr_type VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'dynamic = QR động, static = QR tĩnh',
+            bill_image_url VARCHAR(500) NOT NULL DEFAULT '' COMMENT 'Ảnh phiếu bán hàng, để đọc tên/địa chỉ/SĐT in ở đầu bill',
+            bill_attachment_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+            bill_shop_name VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'Tên shop in trên bill, shop tự gõ nếu biết',
+            bill_address VARCHAR(255) NOT NULL DEFAULT '',
+            bill_phone VARCHAR(50) NOT NULL DEFAULT '',
             bank_bin VARCHAR(20) NOT NULL DEFAULT '' COMMENT 'Mã BIN NAPAS, thứ VietQR cần',
             bank_code VARCHAR(30) NOT NULL DEFAULT '',
             bank_name VARCHAR(190) NOT NULL DEFAULT '',
             account_number VARCHAR(50) NOT NULL DEFAULT '',
             account_holder VARCHAR(190) NOT NULL DEFAULT '',
-            contact_phone VARCHAR(50) NOT NULL DEFAULT '',
-            shop_note TEXT NULL COMMENT 'Ghi chú do shop viết khi gửi',
+            submitter_name VARCHAR(190) NOT NULL DEFAULT '' COMMENT 'Họ tên người điền phiếu',
+            submitter_role VARCHAR(120) NOT NULL DEFAULT '' COMMENT 'Chức vụ tại cửa hàng',
+            contact_phone VARCHAR(50) NOT NULL DEFAULT '' COMMENT 'SĐT người điền phiếu',
+            confirmed_at DATETIME NULL COMMENT 'Lúc shop tick cam kết thông tin là đúng',
+            shop_note TEXT NULL COMMENT 'Ghi chú / mong muốn thêm do shop viết',
             submitted_by BIGINT UNSIGNED NOT NULL DEFAULT 0,
             submitted_by_name VARCHAR(190) NOT NULL DEFAULT '',
             submitted_at DATETIME NULL,
@@ -151,21 +162,75 @@ class TGS_POS_QR_Config
     public static function empty_config()
     {
         return array(
-            'qr_image_url'      => '',
-            'qr_attachment_id'  => 0,
-            'qr_type'           => '',
-            'bank_bin'          => '',
-            'bank_code'         => '',
-            'bank_name'         => '',
-            'account_number'    => '',
-            'account_holder'    => '',
-            'contact_phone'     => '',
-            'shop_note'         => '',
-            'submitted_by'      => 0,
-            'submitted_by_name' => '',
-            'submitted_at'      => '',
-            'submit_count'      => 0,
+            // Ảnh mã QR nhận tiền
+            'qr_image_url'       => '',
+            'qr_attachment_id'   => 0,
+            'qr_type'            => '',
+
+            // Ảnh phiếu bán hàng - lấy tên shop / địa chỉ / SĐT in ở đầu bill
+            'bill_image_url'     => '',
+            'bill_attachment_id' => 0,
+            'bill_shop_name'     => '',
+            'bill_address'       => '',
+            'bill_phone'         => '',
+
+            // Tài khoản ngân hàng (không bắt buộc)
+            'bank_bin'           => '',
+            'bank_code'          => '',
+            'bank_name'          => '',
+            'account_number'     => '',
+            'account_holder'     => '',
+
+            // Người điền phiếu - để gọi lại khi thông tin có vấn đề
+            'submitter_name'     => '',
+            'submitter_role'     => '',
+            'contact_phone'      => '',
+
+            'shop_note'          => '',
+            'confirmed_at'       => '' ,
+
+            'submitted_by'       => 0,
+            'submitted_by_name'  => '',
+            'submitted_at'       => '',
+            'submit_count'       => 0,
         );
+    }
+
+    /**
+     * Những thứ BẮT BUỘC mà shop còn thiếu.
+     *
+     * Dùng cho cả hai việc: quyết định có nhắc nữa không, và nói thẳng ra shop
+     * đang thiếu cái gì. Lần sau vào mà thiếu ảnh nào thì bắt bổ sung đúng ảnh
+     * đó, không bắt làm lại từ đầu.
+     *
+     * @return array Danh sách nhãn những thứ còn thiếu, rỗng = đã đủ
+     */
+    public static function missing_items($blog_id = 0)
+    {
+        $config  = self::get_shop_config($blog_id);
+        $missing = array();
+
+        if ($config['qr_image_url'] === '') {
+            $missing['qr_image'] = 'Ảnh mã QR';
+        }
+
+        if ($config['bill_image_url'] === '') {
+            $missing['bill_image'] = 'Ảnh phiếu bán hàng';
+        }
+
+        if ($config['submitter_name'] === '') {
+            $missing['submitter_name'] = 'Họ tên người điền';
+        }
+
+        if ($config['contact_phone'] === '') {
+            $missing['contact_phone'] = 'Số điện thoại người điền';
+        }
+
+        if ($config['submitter_role'] === '') {
+            $missing['submitter_role'] = 'Chức vụ tại cửa hàng';
+        }
+
+        return $missing;
     }
 
     /**
@@ -215,16 +280,24 @@ class TGS_POS_QR_Config
             'site_code'         => $meta['site_code'],
             'site_name'         => $meta['site_name'],
             'site_url'          => $meta['site_url'],
-            'qr_image_url'      => (string) $config['qr_image_url'],
-            'qr_attachment_id'  => intval($config['qr_attachment_id']),
-            'qr_type'           => (string) $config['qr_type'],
-            'bank_bin'          => (string) $config['bank_bin'],
-            'bank_code'         => (string) $config['bank_code'],
-            'bank_name'         => (string) $config['bank_name'],
-            'account_number'    => (string) $config['account_number'],
-            'account_holder'    => (string) $config['account_holder'],
-            'contact_phone'     => (string) $config['contact_phone'],
-            'shop_note'         => (string) $config['shop_note'],
+            'qr_image_url'       => (string) $config['qr_image_url'],
+            'qr_attachment_id'   => intval($config['qr_attachment_id']),
+            'qr_type'            => (string) $config['qr_type'],
+            'bill_image_url'     => (string) $config['bill_image_url'],
+            'bill_attachment_id' => intval($config['bill_attachment_id']),
+            'bill_shop_name'     => (string) $config['bill_shop_name'],
+            'bill_address'       => (string) $config['bill_address'],
+            'bill_phone'         => (string) $config['bill_phone'],
+            'bank_bin'           => (string) $config['bank_bin'],
+            'bank_code'          => (string) $config['bank_code'],
+            'bank_name'          => (string) $config['bank_name'],
+            'account_number'     => (string) $config['account_number'],
+            'account_holder'     => (string) $config['account_holder'],
+            'submitter_name'     => (string) $config['submitter_name'],
+            'submitter_role'     => (string) $config['submitter_role'],
+            'contact_phone'      => (string) $config['contact_phone'],
+            'confirmed_at'       => $config['confirmed_at'] !== '' ? $config['confirmed_at'] : null,
+            'shop_note'          => (string) $config['shop_note'],
             'submitted_by'      => intval($config['submitted_by']),
             'submitted_by_name' => (string) $config['submitted_by_name'],
             'submitted_at'      => $config['submitted_at'] !== '' ? $config['submitted_at'] : null,
@@ -511,8 +584,18 @@ class TGS_POS_QR_Config
         $config['qr_type']        = 'static';
         $config['account_number'] = preg_replace('/[^0-9A-Za-z]/', '', $get('account_number'));
         $config['account_holder'] = $get('account_holder');
-        $config['contact_phone']  = $get('contact_phone');
         $config['shop_note']      = $get('shop_note', true);
+
+        // Người điền phiếu - bắt buộc, để còn gọi lại khi thông tin có vấn đề
+        $config['submitter_name'] = $get('submitter_name');
+        $config['submitter_role'] = $get('submitter_role');
+        $config['contact_phone']  = $get('contact_phone');
+
+        // Thông tin in trên bill - shop nào đọc được thì gõ, không thì thôi,
+        // bộ phận triển khai tự đọc từ ảnh
+        $config['bill_shop_name'] = $get('bill_shop_name');
+        $config['bill_address']   = $get('bill_address');
+        $config['bill_phone']     = $get('bill_phone');
 
         // Ngân hàng chọn từ danh sách: 1 ô select gói cả BIN, mã và tên để shop
         // khỏi gõ tay sai chính tả, gây lệch khi đấu VietQR. Bỏ chọn thì xoá cả
@@ -531,32 +614,64 @@ class TGS_POS_QR_Config
             }
         }
 
-        // Ảnh QR - chỉ xử lý khi shop thực sự chọn file mới
-        if (!empty($_FILES[$file_key]['name'])) {
-            $upload = self::handle_qr_upload($file_key);
+        /*
+         * Hai ảnh, xử lý y hệt nhau: chỉ đụng tới khi shop thực sự chọn file
+         * mới. Đã gửi từ lần trước mà lần này không chọn lại thì giữ nguyên ảnh
+         * cũ - shop chỉ cần bổ sung đúng thứ còn thiếu, không phải làm lại từ đầu.
+         */
+        $uploads = array(
+            $file_key    => array('qr_image_url', 'qr_attachment_id'),
+            'bill_image' => array('bill_image_url', 'bill_attachment_id'),
+        );
+
+        foreach ($uploads as $key => $targets) {
+            if (empty($_FILES[$key]['name'])) {
+                continue;
+            }
+
+            $upload = self::handle_qr_upload($key);
 
             if (is_wp_error($upload)) {
                 return $upload;
             }
 
-            $config['qr_image_url']     = $upload['url'];
-            $config['qr_attachment_id'] = $upload['attachment_id'];
+            $config[$targets[0]] = $upload['url'];
+            $config[$targets[1]] = $upload['attachment_id'];
         }
 
         /*
-         * Ảnh QR là thứ DUY NHẤT bắt buộc. Số tài khoản, tên chủ TK, ngân hàng
-         * đều để trống được: shop nào biết thì điền, không thì bộ phận triển
-         * khai tự đọc từ ảnh. Ép điền hết chỉ khiến shop bỏ dở giữa chừng.
+         * Bắt buộc: hai tấm ảnh + ba ô thông tin người điền. Ngân hàng, số tài
+         * khoản, thông tin trên bill và ghi chú đều để trống được - shop nào
+         * biết thì điền, không thì bộ phận triển khai tự đọc từ ảnh.
          *
-         * Đã có ảnh từ lần gửi trước thì lần sau sửa chữ mà không chọn ảnh mới
-         * vẫn lưu được - lúc đó qr_image_url giữ nguyên giá trị cũ.
+         * missing_items() đọc từ option đã lưu, nên phải ghi tạm $config vào chỗ
+         * nó đọc được. Ở đây kiểm thẳng trên $config cho gọn và không đụng DB.
          */
-        if ($config['qr_image_url'] === '') {
+        $missing = array();
+
+        if ($config['qr_image_url'] === '')   { $missing[] = 'ảnh mã QR'; }
+        if ($config['bill_image_url'] === '') { $missing[] = 'ảnh phiếu bán hàng'; }
+        if ($config['submitter_name'] === '') { $missing[] = 'họ tên người điền'; }
+        if ($config['contact_phone'] === '')  { $missing[] = 'số điện thoại'; }
+        if ($config['submitter_role'] === '') { $missing[] = 'chức vụ tại cửa hàng'; }
+
+        if ($missing) {
             return new WP_Error(
-                'no_image',
-                'Bắt buộc phải tải lên ảnh mã QR của cửa hàng.'
+                'missing',
+                'Còn thiếu: ' . implode(', ', $missing) . '.'
             );
         }
+
+        // Bước cam kết: phải tick thì mới nhận. Có mốc thời gian để sau này còn
+        // biết ai đã xác nhận thông tin này là đúng, vào lúc nào.
+        if (empty($input['confirm'])) {
+            return new WP_Error(
+                'not_confirmed',
+                'Vui lòng tích vào ô cam kết các thông tin trên là đúng.'
+            );
+        }
+
+        $config['confirmed_at'] = current_time('mysql');
 
         $user                        = wp_get_current_user();
         $config['submitted_by']      = intval($user->ID);
@@ -770,8 +885,12 @@ class TGS_POS_QR_Config
                     {$code_col} AS site_code,
                     b.domain,
                     b.path,
-                    q.qr_image_url, q.qr_type, q.bank_bin, q.bank_code, q.bank_name,
-                    q.account_number, q.account_holder, q.contact_phone, q.shop_note,
+                    q.qr_image_url, q.qr_type,
+                    q.bill_image_url, q.bill_shop_name, q.bill_address, q.bill_phone,
+                    q.bank_bin, q.bank_code, q.bank_name,
+                    q.account_number, q.account_holder,
+                    q.submitter_name, q.submitter_role, q.contact_phone,
+                    q.confirmed_at, q.shop_note,
                     q.submitted_by_name, q.submitted_at, q.submit_count,
                     q.admin_status, q.admin_note, q.reviewed_by_name, q.reviewed_at,
                     q.site_name AS cached_name
@@ -789,7 +908,12 @@ class TGS_POS_QR_Config
 
         $shops = array();
         foreach ($rows as $row) {
-            $has_data = !empty($row->qr_image_url) || !empty($row->account_number);
+            $has_qr   = !empty($row->qr_image_url);
+            $has_bill = !empty($row->bill_image_url);
+
+            // "Đã gửi" = có bất kỳ dấu vết nào, kể cả mới nộp một nửa. Nhóm nộp
+            // thiếu vẫn phải hiện ra để còn đi đòi nốt phần còn lại.
+            $has_data = $has_qr || $has_bill || !empty($row->account_number);
 
             // Tên shop: ưu tiên bản đã lưu trong bảng QR (luôn mới nhất tại thời
             // điểm shop bấm lưu), thiếu thì lấy từ bản đồ tên đã cache.
@@ -804,14 +928,23 @@ class TGS_POS_QR_Config
                 'site_url'          => 'https://' . untrailingslashit($row->domain) . $row->path,
                 'admin_url'         => get_admin_url($row->blog_id, 'admin.php?page=' . self::PAGE_SHOP),
                 'has_data'          => $has_data,
+                'has_qr'            => $has_qr,
+                'has_bill'          => $has_bill,
                 'qr_image_url'      => (string) $row->qr_image_url,
                 'qr_type'           => (string) $row->qr_type,
+                'bill_image_url'    => (string) $row->bill_image_url,
+                'bill_shop_name'    => (string) $row->bill_shop_name,
+                'bill_address'      => (string) $row->bill_address,
+                'bill_phone'        => (string) $row->bill_phone,
                 'bank_bin'          => (string) $row->bank_bin,
                 'bank_code'         => (string) $row->bank_code,
                 'bank_name'         => (string) $row->bank_name,
                 'account_number'    => (string) $row->account_number,
                 'account_holder'    => (string) $row->account_holder,
+                'submitter_name'    => (string) $row->submitter_name,
+                'submitter_role'    => (string) $row->submitter_role,
                 'contact_phone'     => (string) $row->contact_phone,
+                'confirmed_at'      => (string) $row->confirmed_at,
                 'shop_note'         => (string) $row->shop_note,
                 'submitted_by_name' => (string) $row->submitted_by_name,
                 'submitted_at'      => (string) $row->submitted_at,
@@ -956,17 +1089,14 @@ class TGS_POS_QR_Config
      * =================================================================== */
 
     /**
-     * Shop này đã gửi ảnh QR chưa.
+     * Shop này đã nộp đủ chưa.
      *
-     * Modal nhắc nhở trên giao diện POS dựa vào đúng câu hỏi này. Xét riêng ẢNH,
-     * không xét số tài khoản: thứ cần thu là ảnh QR, shop mới điền mỗi số TK thì
-     * vẫn phải nhắc tiếp.
+     * Modal nhắc nhở trên giao diện POS dựa vào đúng câu hỏi này: còn thiếu một
+     * thứ bắt buộc nào là vẫn nhắc tiếp, và nhắc đúng thứ đang thiếu.
      */
     public static function is_configured($blog_id = 0)
     {
-        $config = self::get_shop_config($blog_id);
-
-        return $config['qr_image_url'] !== '';
+        return count(self::missing_items($blog_id)) === 0;
     }
 
     /**
