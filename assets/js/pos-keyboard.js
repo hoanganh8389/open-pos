@@ -193,7 +193,20 @@ window.posKeyboardMethods = {
       return;
     }
 
+    // Giữ Enter là bàn phím tự lặp — không phải thu ngân bấm nhiều lần
+    if (typeof this.isEnterAutoRepeat === "function" && this.isEnterAutoRepeat(event)) {
+      return;
+    }
+
+    // Nhịp nghỉ giữa hai lần Enter, tránh chốt đơn hai lần khi bấm vù vù
+    if (typeof this.canAcceptEnterAction === "function" && !this.canAcceptEnterAction(600)) {
+      return;
+    }
+
     event.preventDefault();
+    if (typeof this.blockEnterFor === "function") {
+      this.blockEnterFor(800);
+    }
     this.handleCompactCheckout();
   },
 

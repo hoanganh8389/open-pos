@@ -546,6 +546,9 @@ function initViettelTaxPage() {
         return;
       }
 
+      // Enter vừa dùng ở danh sách không được kích hoạt luôn nút gửi lại
+      this._lastItemReviewEnterAt = Date.now();
+
       this.itemReview = {
         showModal: true,
         isLoading: true,
@@ -725,12 +728,21 @@ function initViettelTaxPage() {
         return;
       }
 
+      // Giữ Enter là bàn phím tự lặp, không phải người bấm nhiều lần
+      if (event?.repeat) {
+        return;
+      }
+
       if (event && typeof event.preventDefault === 'function') {
         event.preventDefault();
       }
 
+      /*
+       * Bước này gọi lên cơ quan thuế nên phải có nhịp nghỉ như người thật bấm:
+       * bấm dồn là gửi trùng, mà hoá đơn phát hành rồi thì không thu hồi được.
+       */
       const now = Date.now();
-      if (now - Number(this._lastItemReviewEnterAt || 0) < 350) {
+      if (now - Number(this._lastItemReviewEnterAt || 0) < 900) {
         return;
       }
       this._lastItemReviewEnterAt = now;

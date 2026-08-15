@@ -83,6 +83,52 @@ window.posUiMethods = {
     );
   },
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * ĐIỀU TIẾT PHÍM ENTER Ở CÁC BƯỚC CHỐT ĐƠN
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Thu ngân quen tay bấm Enter liên tục cho nhanh: Enter thanh toán → Enter
+   * khuyến mãi → Enter gửi thuế → Enter phiếu mới. Nếu nhận hết thì một cú
+   * giữ phím có thể chạy xuyên 3-4 bước trong vài chục mili giây, trong khi
+   * mỗi bước đều có việc chạy nền (lưu đơn, gọi cơ quan thuế, in bill).
+   * Hậu quả tiềm ẩn: gửi trùng, in trùng, hoặc bấm vào màn chưa kịp dựng xong.
+   *
+   * Ba lớp điều tiết, đều rất rẻ:
+   *   1. Bỏ qua phím TỰ LẶP khi giữ Enter (event.repeat)
+   *   2. Hai lần Enter được nhận phải cách nhau tối thiểu — như người thật bấm
+   *   3. Màn mới mở có "thời gian tĩnh": Enter của màn trước không kích hoạt
+   *      luôn màn sau
+   */
+  isEnterAutoRepeat(event) {
+    return !!(event && event.repeat);
+  },
+
+  /** Khoá Enter thêm một khoảng, gọi khi vừa mở một màn chốt đơn */
+  blockEnterFor(ms = 700) {
+    this._enterGuardUntil = Date.now() + Math.max(0, Number(ms) || 0);
+  },
+
+  /**
+   * Có nhận cú Enter này không.
+   *
+   * @param {number} cooldownMs Khoảng cách tối thiểu giữa hai lần Enter
+   */
+  canAcceptEnterAction(cooldownMs = 700) {
+    const now = Date.now();
+
+    if (now < Number(this._enterGuardUntil || 0)) {
+      return false;
+    }
+
+    if (now - Number(this._lastEnterActionAt || 0) < Math.max(0, Number(cooldownMs) || 0)) {
+      return false;
+    }
+
+    this._lastEnterActionAt = now;
+    return true;
+  },
+
   goToCheckoutStep2() {
     const tab = this.getCurrentTab();
     if (tab.cart.length === 0) return;
@@ -793,6 +839,8 @@ window.posUiMethods = {
 
     this.showPromotionDetails = true;
     this.showCompactPromotionModal = true;
+    // Enter vừa dùng để mở màn này không được kích hoạt luôn nút bên trong
+    this.blockEnterFor(700);
   },
 
   shouldShowPromoReminderOnCheckout() {
@@ -830,17 +878,20 @@ window.posUiMethods = {
       return;
     }
 
+    if (this.isEnterAutoRepeat(event)) {
+      return;
+    }
+
     if (event && typeof event.preventDefault === "function") {
       event.preventDefault();
     }
 
-    // Giữ Enter / gõ nhanh không được bắn hai lần vào luồng thanh toán
-    const now = Date.now();
-    if (now - Number(this._lastPromotionEnterAt || 0) < 350) {
+    if (!this.canAcceptEnterAction(600)) {
       return;
     }
-    this._lastPromotionEnterAt = now;
 
+    // Bước sau (review thuế) mở ra ngay — chặn Enter thêm một nhịp cho màn kịp dựng
+    this.blockEnterFor(800);
     this.closeCompactPromotionModal();
     this.handleCompactCheckout();
   },

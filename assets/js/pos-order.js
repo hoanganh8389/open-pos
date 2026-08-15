@@ -1097,8 +1097,17 @@ window.posOrderMethods = {
       return;
     }
 
+    if (typeof this.isEnterAutoRepeat === 'function' && this.isEnterAutoRepeat(event)) {
+      return;
+    }
+
     if (event && typeof event.preventDefault === 'function') {
       event.preventDefault();
+    }
+
+    // Bước cuối: in xong mới đóng bill, đừng để Enter dồn đóng luôn màn kế tiếp
+    if (typeof this.canAcceptEnterAction === 'function' && !this.canAcceptEnterAction(800)) {
+      return;
     }
 
     this.closeReceiptModalAndMaybeCloseTab();

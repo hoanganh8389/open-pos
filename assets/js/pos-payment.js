@@ -704,6 +704,12 @@ window.posPaymentMethods = {
    * Chỉ tự mở khi plugin Viettel thực sự đã render nút tích hợp trong receipt.
    */
   openPaidReceiptWithViettelReview() {
+    // Màn hoá đơn vừa bật lên: cho tĩnh một nhịp rồi mới nhận Enter, tránh
+    // Enter của bước thanh toán đóng luôn bill vừa hiện ra.
+    if (typeof this.blockEnterFor === 'function') {
+      this.blockEnterFor(900);
+    }
+
     this.isPrintPending = true;
     this.showReceiptModal = true;
 
@@ -867,6 +873,9 @@ window.posPaymentMethods = {
       this.showToast("error", "Không tìm thấy mã đơn bán để gửi cục thuế.");
       return;
     }
+
+    // Enter vừa dùng ở màn trước không được kích hoạt luôn nút gửi thuế
+    this.blockEnterFor(900);
 
     this.viettelItemReview = {
       showModal: true,
@@ -1092,16 +1101,23 @@ window.posPaymentMethods = {
       return;
     }
 
+    if (this.isEnterAutoRepeat(event)) {
+      return;
+    }
+
     if (event && typeof event.preventDefault === 'function') {
       event.preventDefault();
     }
 
-    const now = Date.now();
-    if (now - Number(this._lastItemReviewEnterAt || 0) < 350) {
+    /*
+     * Bước này gọi cơ quan thuế rồi in bill nên để nhịp dài hơn: bấm dồn ở đây
+     * là gửi trùng hoặc in trùng.
+     */
+    if (!this.canAcceptEnterAction(900)) {
       return;
     }
-    this._lastItemReviewEnterAt = now;
 
+    this.blockEnterFor(1000);
     this.proceedItemReview();
   },
 
