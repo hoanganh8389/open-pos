@@ -205,6 +205,17 @@ window.posOrderMethods = {
     const given = this.getCashGivenAmount();
     const change = this.getCashChangeAmount();
 
+    /*
+     * HOÁ ĐƠN 0đ VẪN PHẢI THANH TOÁN ĐƯỢC.
+     *
+     * Đơn toàn hàng tặng (mã Z, quà khuyến mãi) có tổng đúng bằng 0 — không thu
+     * của khách đồng nào, nên "chưa nhập tiền khách đưa" là ĐÚNG chứ không phải
+     * lỗi. Chặn ở đây thì phiếu quà không bao giờ ra được đơn.
+     */
+    if (this.getCashDueAmount() <= 0) {
+      return '';
+    }
+
     if (given <= 0) {
       return 'Chưa nhập số tiền khách đưa.';
     }
