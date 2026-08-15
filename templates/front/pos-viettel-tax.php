@@ -67,11 +67,21 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
             </label>
 
             <label class="pos-viettel-filter-field">
+                <span>Loại chứng từ</span>
+                <select x-model="statusPanel.documentFilter" x-on:change="setDocumentFilter($event.target.value)">
+                    <option value="all">Tất cả chứng từ</option>
+                    <option value="sale">Hóa đơn bán</option>
+                    <option value="return_adjustment">Điều chỉnh hoàn hàng</option>
+                </select>
+            </label>
+
+            <label class="pos-viettel-filter-field">
                 <span>Trạng thái gửi thuế</span>
                 <select x-model="statusPanel.filter" x-on:change="setStatusFilter($event.target.value)">
                     <option value="all">Tất cả</option>
                     <option value="success">Thành công</option>
                     <option value="failed">Lỗi</option>
+                    <option value="pending">Chờ xử lý</option>
                     <option value="unsent">Chưa gửi</option>
                 </select>
             </label>
@@ -106,64 +116,73 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
     <!-- ── Invoice table ──────────────────────────────────────────────── -->
     <?php
     $viettel_tax_tbody_html = <<<'HTML'
-<template x-for="item in (statusPanel.items || [])" :key="item.sale_ledger_id">
-    <tr class="border-b border-gray-100 align-top">
-        <td class="py-2 px-2">
-            <p class="font-semibold text-slate-900" x-text="item.local_ledger_code || ('Sale #' + item.sale_ledger_id)"></p>
+<template x-for="item in (statusPanel.items || [])" :key="item.row_key || ('sale:' + item.sale_ledger_id)">
+    <tr class="border-b border-gray-100 align-middle">
+        <td class="px-2 py-1">
+            <span class="inline-flex rounded-full border px-2 py-1 text-xs font-semibold"
+                :class="item.document_type === 'return_adjustment' ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-blue-300 bg-blue-50 text-blue-700'"
+                x-text="item.document_type_label || 'Hóa đơn bán'"></span>
         </td>
-        <td class="py-2 px-2 text-xs text-slate-600" x-text="item.updated_at || item.created_at || '-'"></td>
-        <td class="py-2 px-2">
-            <span class="inline-flex text-xs px-2 py-1 rounded-full border font-medium"
+        <td class="px-2 py-1 text-xs text-slate-600" x-text="item.document_type === 'return_adjustment' ? (item.return_scope_label || 'Hoàn một phần') : '-'"></td>
+        <td class="px-2 py-1 font-semibold text-slate-900" x-text="item.local_ledger_code || ('#' + item.sale_ledger_id)"></td>
+        <td class="px-2 py-1 text-slate-700" x-text="item.document_type === 'return_adjustment' ? (item.sale_code || ('#' + item.sale_ledger_id)) : '-'"></td>
+        <td class="px-2 py-1 text-slate-700" x-text="item.document_type === 'return_adjustment' ? (item.original_invoice_no || '-') : '-'"></td>
+        <td class="px-2 py-1 text-slate-700" x-text="item.invoice_no || '-'"></td>
+        <td class="px-2 py-1 text-xs text-slate-600" x-text="item.updated_at || item.created_at || '-'"></td>
+        <td class="px-2 py-1">
+            <span class="inline-flex rounded-full border px-2 py-1 text-xs font-medium"
                 :class="getStateClass(item.invoice_state)"
                 x-text="getStateLabel(item.invoice_state)"></span>
         </td>
-        <td class="py-2 px-2">
-            <span x-show="Number(item.contains_under24_main_item) === 1"
-                class="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-2 py-1 text-xs font-medium text-amber-700">
-                Có SP dưới 24 tháng
-            </span>
-            <span x-show="Number(item.contains_under24_main_item) !== 1"
-                class="text-xs text-slate-500">Chỉ SP trên 24 tháng</span>
+        <td class="px-2 py-1 text-xs">
+            <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) === 1"
+                class="inline-flex rounded-full border border-amber-300 bg-amber-50 px-2 py-1 font-medium text-amber-700">Có SP dưới 24 tháng</span>
+            <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) !== 1" class="text-slate-500">Chỉ SP trên 24 tháng</span>
+            <span x-show="item.document_type === 'return_adjustment'" class="text-slate-400">-</span>
         </td>
-        <td class="py-2 px-2 text-xs text-slate-600">
-            <div>Issue: <span class="font-semibold" x-text="item.issue_http_code || '-'"></span></div>
-            <div>CQT: <span class="font-semibold" x-text="item.cqt_http_code || '-'"></span></div>
-        </td>
-        <td class="py-2 px-2">
-            <p x-show="item.error_message" class="text-xs text-rose-600 leading-snug" x-text="item.error_message" x-cloak></p>
-            <p x-show="!item.error_message" class="text-xs text-slate-400">-</p>
-            <div x-show="statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)"
-                class="mt-2 rounded-lg border px-2 py-2 text-xs"
-                :class="statusPanel.actionResult?.type === 'success' ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'" x-cloak>
-                <div class="font-semibold" x-text="statusPanel.actionResult?.title || 'Kết quả'"></div>
-                <div class="mt-1 whitespace-pre-wrap break-words" x-text="statusPanel.actionResult?.message || ''"></div>
-            </div>
-        </td>
-        <td class="py-2 px-2">
-            <div class="flex flex-wrap gap-2">
-                <button type="button" x-on:click="viewDetail(item)"
+        <td class="px-2 py-1 text-right font-medium" :class="Number(item.total_before_tax || 0) < 0 ? 'text-rose-700' : 'text-slate-700'" x-text="formatMoney(item.total_before_tax)"></td>
+        <td class="px-2 py-1 text-right font-medium" :class="Number(item.total_tax_amount || 0) < 0 ? 'text-rose-700' : 'text-slate-700'" x-text="formatMoney(item.total_tax_amount)"></td>
+        <td class="px-2 py-1 text-right font-semibold" :class="Number(item.total_after_tax || 0) < 0 ? 'text-rose-700' : 'text-slate-900'" x-text="formatMoney(item.total_after_tax)"></td>
+        <td class="px-2 py-1 text-center text-xs font-medium text-slate-600" x-text="item.issue_http_code || '-'"></td>
+        <td class="px-2 py-1 text-center text-xs font-medium text-slate-600" x-text="item.cqt_http_code || '-'"></td>
+        <td class="pos-viettel-error-cell px-2 py-1 text-xs"
+            :class="(statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? (statusPanel.actionResult?.type === 'success' ? 'text-emerald-700' : 'text-rose-600') : (item.error_message ? 'text-rose-600' : 'text-slate-400')"
+            :title="(statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? (statusPanel.actionResult?.message || '') : (item.error_message || '')"
+            x-text="(statusPanel.actionResult && Number(statusPanel.actionResult.saleLedgerId) === Number(item.sale_ledger_id)) ? (statusPanel.actionResult?.message || '-') : (item.error_message || '-')"></td>
+        <td class="px-2 py-1">
+            <div class="flex items-center gap-1">
+                <button type="button" x-show="item.document_type !== 'return_adjustment'" x-on:click="viewDetail(item)"
                     class="pos-btn pos-btn-sm pos-btn-secondary text-slate-700">
                     Xem chi tiết
                 </button>
                 <button type="button"
-                    x-show="item.invoice_state !== 'done'"
+                    x-show="item.document_type !== 'return_adjustment' && item.invoice_state !== 'done'"
                     x-on:click="retryInvoice(item)"
                     class="pos-btn pos-btn-sm border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100">
                     Gửi lại
                 </button>
                 <button type="button"
-                    x-show="item.invoice_state === 'done' && item.invoice_no"
+                    x-show="item.document_type !== 'return_adjustment' && item.invoice_state === 'done' && item.invoice_no"
                     x-on:click="previewPdf(item)"
                     class="pos-btn pos-btn-sm border border-sky-400 bg-sky-50 text-sky-700 hover:bg-sky-100">
                     PDF xem nhanh
                 </button>
                 <button type="button"
-                    x-show="item.invoice_state === 'done' && item.invoice_no"
+                    x-show="item.document_type !== 'return_adjustment' && item.invoice_state === 'done' && item.invoice_no"
                     x-on:click="sendEmail(item)"
                     :disabled="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)"
                     class="pos-btn pos-btn-sm border border-emerald-400 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 disabled:opacity-60">
                     <span x-show="statusPanel.emailSendingSaleLedgerId !== Number(item.sale_ledger_id)">Gửi email</span>
                     <span x-show="statusPanel.emailSendingSaleLedgerId === Number(item.sale_ledger_id)">Đang gửi...</span>
+                </button>
+                <button type="button"
+                    x-show="item.document_type === 'return_adjustment'"
+                    x-on:click="openReturnAdjustment(item)"
+                    :disabled="statusPanel.returnLoadingQueueId === Number(item.queue_id)"
+                    class="pos-btn pos-btn-sm border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-60">
+                    <span x-show="statusPanel.returnLoadingQueueId !== Number(item.queue_id)"
+                        x-text="item.invoice_state === 'done' ? 'Xem chi tiết' : (item.invoice_state === 'error' ? 'Kiểm tra & gửi lại' : (item.invoice_state === 'blocked' ? 'Kiểm tra hóa đơn gốc' : 'Xem preview'))"></span>
+                    <span x-show="statusPanel.returnLoadingQueueId === Number(item.queue_id)">Đang tải...</span>
                 </button>
             </div>
         </td>
@@ -173,13 +192,22 @@ HTML;
 
     $viettel_tax_colgroup_html = <<<'HTML'
 <colgroup>
-    <col style="width: 128px;">
-    <col style="width: 138px;">
-    <col style="width: 112px;">
-    <col style="width: 150px;">
-    <col style="width: 88px;">
-    <col style="width: 240px;">
-    <col style="width: 250px;">
+    <col style="width: 125px;">
+    <col style="width: 105px;">
+    <col style="width: 125px;">
+    <col style="width: 125px;">
+    <col style="width: 130px;">
+    <col style="width: 135px;">
+    <col style="width: 145px;">
+    <col style="width: 105px;">
+    <col style="width: 145px;">
+    <col style="width: 110px;">
+    <col style="width: 95px;">
+    <col style="width: 110px;">
+    <col style="width: 65px;">
+    <col style="width: 65px;">
+    <col style="width: 260px;">
+    <col style="width: 270px;">
 </colgroup>
 HTML;
 
@@ -194,11 +222,20 @@ HTML;
         'render_filter_row' => false,
         'colgroup_html' => $viettel_tax_colgroup_html,
         'columns' => [
-            ['label' => 'Mã đơn', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Loại chứng từ', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Phạm vi hoàn', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Mã chứng từ', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Đơn bán gốc', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Hóa đơn gốc', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'HĐ phát hành/điều chỉnh', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Thời gian', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Trạng thái', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Nhóm tuổi sữa', 'th_class' => 'pos-viettel-th'],
-            ['label' => 'HTTP', 'th_class' => 'pos-viettel-th'],
+            ['label' => 'Trước thuế', 'th_class' => 'pos-viettel-th text-right'],
+            ['label' => 'Tiền thuế', 'th_class' => 'pos-viettel-th text-right'],
+            ['label' => 'Sau thuế', 'th_class' => 'pos-viettel-th text-right'],
+            ['label' => 'Issue', 'th_class' => 'pos-viettel-th text-center'],
+            ['label' => 'CQT', 'th_class' => 'pos-viettel-th text-center'],
             ['label' => 'Lỗi', 'th_class' => 'pos-viettel-th'],
             ['label' => 'Thao tác', 'th_class' => 'pos-viettel-th'],
         ],
@@ -893,7 +930,7 @@ HTML;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-filter-grid {
     display: grid;
-    grid-template-columns: 145px 145px 220px 220px;
+    grid-template-columns: 145px 145px minmax(175px, 1fr) minmax(185px, 1fr) minmax(185px, 1fr);
     align-items: end;
     gap: 8px;
 }
@@ -927,6 +964,27 @@ HTML;
     max-height: calc(100vh - 210px);
     min-height: 300px;
 }
+#tgs-pos-viettel-tax-page .pos-viettel-table {
+    width: 2200px;
+    min-width: 2200px;
+    table-layout: fixed;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table th,
+#tgs-pos-viettel-tax-page .pos-viettel-table td {
+    overflow: hidden;
+    padding-top: 5px;
+    padding-bottom: 5px;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    vertical-align: middle;
+    white-space: nowrap;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table tbody tr {
+    height: 39px;
+}
+#tgs-pos-viettel-tax-page .pos-viettel-table .pos-viettel-error-cell {
+    max-width: 260px;
+}
 #tgs-pos-viettel-tax-page .pos-viettel-table p,
 #tgs-pos-viettel-tax-page .pos-viettel-table div,
 #tgs-pos-viettel-tax-page .pos-viettel-table span {
@@ -940,6 +998,7 @@ HTML;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-table .flex {
     flex-wrap: nowrap;
+    overflow: visible;
 }
 #tgs-pos-viettel-tax-page .pos-viettel-table .pos-btn {
     height: 28px;

@@ -44,6 +44,7 @@
 
   function previewModal(adjustment) {
     var preview = adjustment.preview || {};
+    var isDone = adjustment.status === "done";
     var rows = Array.isArray(preview.items) ? preview.items : [];
     var totals = preview.totals || {};
     var bodyRows = rows.map(function (item) {
@@ -59,12 +60,13 @@
     return '<div style="padding:22px 24px 16px">' +
       '<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start">' +
         '<div><h3 style="margin:0;font-size:20px;color:#0f172a">Preview hóa đơn điều chỉnh giảm</h3>' +
-        '<p style="margin:5px 0 0;color:#64748b">Kiểm tra kỹ trước khi gửi Viettel và CQT.</p></div>' +
+        '<p style="margin:5px 0 0;color:#64748b">' + (isDone ? 'Hóa đơn điều chỉnh đã gửi Viettel/CQT thành công.' : 'Kiểm tra kỹ trước khi gửi Viettel và CQT.') + '</p></div>' +
         '<span style="background:#dbeafe;color:#1d4ed8;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;white-space:nowrap">' + esc(preview.return_scope_label || "Hoàn một phần hóa đơn") + '</span>' +
       '</div>' +
       '<div style="margin-top:16px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px">' +
         '<div><span style="color:#64748b">Hóa đơn gốc:</span> <strong>' + esc(preview.original_invoice_no || "--") + '</strong></div>' +
         '<div><span style="color:#64748b">Nghiệp vụ:</span> <strong>' + esc(preview.adjustment_label || "Điều chỉnh giảm") + '</strong></div>' +
+        (adjustment.invoice_no ? '<div style="grid-column:1/-1"><span style="color:#64748b">Hóa đơn điều chỉnh:</span> <strong>' + esc(adjustment.invoice_no) + '</strong></div>' : '') +
         '<div style="grid-column:1/-1"><span style="color:#64748b">Tham chiếu:</span> ' + esc(preview.reference || "") + '</div>' +
       '</div>' +
       '<div style="margin-top:16px;overflow:auto;max-height:42vh;border:1px solid #e2e8f0;border-radius:10px">' +
@@ -92,8 +94,9 @@
     modal.id = "tgs-return-tax-preview-modal";
     modal.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.66)";
     var canConfirm = adjustment.status === "preview_required" && Number(adjustment.id || 0) > 0;
+    var hasPreview = adjustment.preview && Array.isArray(adjustment.preview.items);
     modal.innerHTML = '<div role="dialog" aria-modal="true" style="width:min(960px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3)">' +
-      (canConfirm ? previewModal(adjustment) : statusModal(adjustment)) +
+      (hasPreview ? previewModal(adjustment) : statusModal(adjustment)) +
       '<div style="position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;background:#fff;border-top:1px solid #e2e8f0">' +
         '<button type="button" data-tax-close style="padding:10px 18px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-weight:700">Đóng</button>' +
         (canConfirm ? '<button type="button" data-tax-confirm style="padding:10px 18px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-weight:700">Xác nhận gửi Viettel/CQT</button>' : '') +

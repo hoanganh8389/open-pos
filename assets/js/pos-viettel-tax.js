@@ -5,6 +5,7 @@ function initViettelTaxPage() {
     statusPanel: {
       isLoading: false,
       ageFilter: 'all',
+      documentFilter: 'all',
       filter: 'all',
       datePreset: 'today',
       dateFrom: '',
@@ -15,6 +16,7 @@ function initViettelTaxPage() {
       message: '',
       debugInfo: '',
       emailSendingSaleLedgerId: 0,
+      returnLoadingQueueId: 0,
       actionResult: null,
     },
 
@@ -158,11 +160,18 @@ function initViettelTaxPage() {
       setTimeout(() => { this.toast = { show: false, type: 'success', message: '' }; }, 3500);
     },
 
+    formatMoney(value) {
+      const amount = Number(value || 0);
+      return amount.toLocaleString('vi-VN', { maximumFractionDigits: 0 }) + 'đ';
+    },
+
     getStateLabel(state) {
       const n = String(state || '').toLowerCase();
       if (n === 'done') return 'Thành công';
       if (n === 'issued') return 'Đã phát hành';
       if (n === 'pending') return 'Đang xử lý';
+      if (n === 'processing') return 'Đang xử lý';
+      if (n === 'blocked') return 'Chờ kế toán';
       if (n === 'unsent') return 'Chưa gửi';
       if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'Lỗi';
       return n || 'Chưa rõ';
@@ -172,7 +181,7 @@ function initViettelTaxPage() {
       const n = String(state || '').toLowerCase();
       if (n === 'done') return 'border-emerald-300 text-emerald-700 bg-emerald-50';
       if (n === 'unsent') return 'border-slate-300 text-slate-700 bg-slate-50';
-      if (n === 'issued' || n === 'pending') return 'border-amber-300 text-amber-700 bg-amber-50';
+      if (n === 'issued' || n === 'pending' || n === 'processing' || n === 'blocked') return 'border-amber-300 text-amber-700 bg-amber-50';
       if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'border-red-300 text-red-700 bg-red-50';
       return 'border-gray-300 text-gray-700 bg-gray-50';
     },
@@ -187,6 +196,7 @@ function initViettelTaxPage() {
         const fd = new FormData();
         fd.append('action', 'tgs_viettel_pos_list_statuses');
         fd.append('age_filter', this.statusPanel.ageFilter);
+        fd.append('document_type', this.statusPanel.documentFilter);
         fd.append('status', this.statusPanel.filter);
         fd.append('date_from', this.statusPanel.dateFrom || '');
         fd.append('date_to', this.statusPanel.dateTo || '');
@@ -264,6 +274,51 @@ function initViettelTaxPage() {
     async setStatusFilter(filter) {
       this.statusPanel.filter = filter;
       await this.fetchList();
+    },
+
+    async setDocumentFilter(documentFilter) {
+      this.statusPanel.documentFilter = documentFilter;
+      await this.fetchList();
+    },
+
+    async openReturnAdjustment(item) {
+      const queueId = Number(item?.queue_id || 0);
+      if (!queueId || this.statusPanel.returnLoadingQueueId) return;
+
+      this.statusPanel.returnLoadingQueueId = queueId;
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_viettel_preview_return_adjustment');
+        fd.append('queue_id', String(queueId));
+        fd.append('nonce', this.nonce);
+        fd.append('blog_id', String(this.blogId || ''));
+
+        const response = await fetch(this.ajaxUrl, {
+          method: 'POST',
+          body: fd,
+          credentials: 'same-origin',
+        });
+        const rawText = await response.text();
+        let result = null;
+        try {
+          result = rawText ? JSON.parse(rawText) : null;
+        } catch (error) {
+          throw new Error('Phản hồi preview không hợp lệ từ server.');
+        }
+        if (!result?.success) {
+          throw new Error(result?.data?.message || 'Không dựng được preview hóa đơn điều chỉnh.');
+        }
+        if (!window.TGSReturnTaxPreview?.open) {
+          throw new Error('Chưa tải được giao diện preview hóa đơn điều chỉnh.');
+        }
+
+        this.statusPanel.returnLoadingQueueId = 0;
+        await window.TGSReturnTaxPreview.open(result.data || {});
+        await this.fetchList();
+      } catch (error) {
+        this.statusPanel.returnLoadingQueueId = 0;
+        this.showToast('error', error?.message || 'Không xem được hóa đơn điều chỉnh.');
+      }
     },
 
     // ── Retry (entry point: mở review modal trước) ────────────────────────
