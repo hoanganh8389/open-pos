@@ -3992,17 +3992,17 @@ if (
                                                   :title="getStockHoldTooltip(item)"
                                                   x-text="'(−' + getOtherTabsHoldingQty(item) + ')'"></span>
                                         </td>
-                                        <!-- Chưa khai thuế suất thì nói thẳng ở ô thuế: hiện "0"
-                                             là thu ngân tưởng hàng miễn thuế, bán xong mới vỡ. -->
+                                        <!-- Cột thuế ĐỂ TRỐNG khi mã hàng đã khai thuế suất: đơn giá
+                                             POS vốn đã gồm VAT nên con số này không giúp gì cho việc
+                                             bán, chỉ làm rối bảng.
+                                             Chỉ hiện khi CHƯA khai — lúc đó nó không phải "thuế suất"
+                                             mà là lý do dòng này không ra đơn được. -->
                                         <td data-cell-key="tax">
                                             <template x-if="isCartItemTaxMissing(item)">
                                                 <span class="pos-cart-tax-missing"
                                                     title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
                                                     chưa khai
                                                 </span>
-                                            </template>
-                                            <template x-if="!isCartItemTaxMissing(item)">
-                                                <span x-text="item.tax || 0"></span>
                                             </template>
                                         </td>
                                         <td data-cell-key="discount_percent"
