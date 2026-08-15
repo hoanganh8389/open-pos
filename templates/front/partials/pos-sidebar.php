@@ -24,11 +24,18 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'expiring', 'label' => 'Tồn kho', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
                     ['key' => 'internal_transfers', 'label' => 'Phiếu nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
                     ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
+                    ['key' => 'adjustment_export', 'label' => 'Xuất điều chỉnh', 'url' => home_url('pos-adjustment-export'), 'icon' => 'arrow-up-box'],
+                ],
+            ],
+            [
+                // Tiền bạc tách hẳn khỏi kho vận: hai việc khác nhau hoàn toàn,
+                // người làm quỹ không đi tìm nó trong menu phiếu kho.
+                'section' => 'Quỹ tiền',
+                'items' => [
                     // 'highlight' => menu nhấp nháy. Chỉ dùng cho tính năng mới mà
                     // shop chưa có thói quen vào; bỏ cờ này khi mọi người đã quen.
                     ['key' => 'cash_fund', 'label' => 'Quản lý quỹ', 'url' => home_url('pos-cash-fund'), 'icon' => 'safe', 'highlight' => true],
                     ['key' => 'money_transfer', 'label' => 'Chuyển quỹ', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],
-                    ['key' => 'adjustment_export', 'label' => 'Xuất điều chỉnh', 'url' => home_url('pos-adjustment-export'), 'icon' => 'arrow-up-box'],
                 ],
             ],
             [

@@ -3647,6 +3647,7 @@ if (
                                 'overview' => ['label' => 'Tổng quan', 'icon' => 'chart', 'items' => []],
                                 'sales' => ['label' => 'Bán hàng', 'icon' => 'shopping-bag', 'items' => []],
                                 'warehouse' => ['label' => 'Kho & Phiếu', 'icon' => 'swap', 'items' => []],
+                                'fund' => ['label' => 'Quỹ tiền', 'icon' => 'safe', 'items' => []],
                                 'reports' => ['label' => 'Báo cáo', 'icon' => 'chart', 'items' => []],
                                 'settings' => ['label' => 'Thiết lập', 'icon' => 'settings', 'items' => []],
                             ];
@@ -3658,8 +3659,8 @@ if (
                                 'return_history' => 'sales',
                                 'internal_transfers' => 'warehouse',
                                 'transfer_request' => 'warehouse',
-                                'cash_fund' => 'warehouse',
-                                'money_transfer' => 'warehouse',
+                                'cash_fund' => 'fund',
+                                'money_transfer' => 'fund',
                                 'adjustment_export' => 'warehouse',
                                 'stock_report' => 'reports',
                                 'stock_ledger' => 'reports',
