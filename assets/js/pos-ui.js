@@ -814,6 +814,37 @@ window.posUiMethods = {
     return true;
   },
 
+  /**
+   * Enter ở modal khuyến mãi = bấm "Tiến hành thanh toán".
+   *
+   * Cho phép cả khi con trỏ đang ở ô lọc: ô đó lọc ngay lúc gõ nên Enter
+   * không còn nghĩa nào khác, mà thu ngân thì gõ mã xong là muốn đi tiếp luôn.
+   */
+  handleCompactPromotionEnter(event) {
+    if (!this.showCompactPromotionModal) {
+      return;
+    }
+
+    // Nút đang mờ (giỏ trống, đang đồng bộ…) thì Enter cũng không được đi tiếp
+    if (typeof this.canStartCompactCheckout === "function" && !this.canStartCompactCheckout()) {
+      return;
+    }
+
+    if (event && typeof event.preventDefault === "function") {
+      event.preventDefault();
+    }
+
+    // Giữ Enter / gõ nhanh không được bắn hai lần vào luồng thanh toán
+    const now = Date.now();
+    if (now - Number(this._lastPromotionEnterAt || 0) < 350) {
+      return;
+    }
+    this._lastPromotionEnterAt = now;
+
+    this.closeCompactPromotionModal();
+    this.handleCompactCheckout();
+  },
+
   closeCompactPromotionModal() {
     // Lần tick cuối có thể còn đang chờ tính lại; đóng modal xong là màn hình
     // chính đọc ngay số tiền nên phải chốt trước.

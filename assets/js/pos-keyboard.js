@@ -168,7 +168,57 @@ window.posKeyboardMethods = {
       if (typeof this.confirmCompactSplitPayment === "function") {
         this.confirmCompactSplitPayment();
       }
+      return;
     }
+
+    /*
+     * ─── ENTER Ở MÀN BÁN = BẤM "THANH TOÁN" ─────────────────────────────────
+     *
+     * Quét hàng xong là Enter chốt đơn luôn, khỏi rê chuột xuống góc phải.
+     *
+     * An toàn được là nhờ ba lớp chặn:
+     *   • Đang gõ trong ô nhập (tìm hàng, khách, ghi chú) thì handler này
+     *     không chạy — máy quét mã vạch cũng kết thúc bằng Enter TRONG ô tìm
+     *     hàng nên không bao giờ chốt đơn nhầm.
+     *   • Còn bất kỳ lớp phủ nào đang mở thì nhường lớp đó xử lý.
+     *   • Nút Thanh toán đang mờ thì Enter cũng không đi tiếp.
+     */
+    if (this._hasBlockingOverlayOpen()) {
+      return;
+    }
+
+    if (typeof this.handleCompactCheckout !== "function"
+      || typeof this.canStartCompactCheckout !== "function"
+      || !this.canStartCompactCheckout()) {
+      return;
+    }
+
+    event.preventDefault();
+    this.handleCompactCheckout();
+  },
+
+  /** Có lớp phủ nào đang mở không — Enter phải nhường cho lớp trên cùng */
+  _hasBlockingOverlayOpen() {
+    return !!(
+      this.showConfirmModal
+      || this.showCashInputModal
+      || this.showSplitPaymentModal
+      || this.showReceiptModal
+      || this.showQRModal
+      || this.showLotSelectionModal
+      || this.showQuantityModal
+      || this.showCustomerModal
+      || this.showRewardsModal
+      || this.showCompactPromotionModal
+      || this.showCompactSearchModal
+      || this.showCartNoteModal
+      || this.showCartVerifyModal
+      || this.showOrderHistoryModal
+      || this.showExchangeReturnModal
+      || this.showSessionExpiredModal
+      || this.viettelItemReview?.showModal
+      || this.viettelCQT?.showModal
+    );
   },
 
   _closeTopModal() {

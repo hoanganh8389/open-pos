@@ -4468,6 +4468,7 @@ if (
         </div>
 
         <div x-show="showCompactPromotionModal" x-cloak
+            x-on:keydown.window.enter="handleCompactPromotionEnter($event)"
             class="fixed inset-0 flex items-center justify-center p-4 pos-compact-promo-modal">
             <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.35);"
                 x-on:click="closeCompactPromotionModal()"></div>
@@ -4636,7 +4637,11 @@ if (
                     </div>
                 </div>
                 <div class="pos-compact-search-modal__footer">
-                    <span></span>
+                    <span class="hidden sm:flex items-center gap-2 rounded-xl border-2 border-orange-400 bg-orange-50 px-3 py-1.5">
+                        <kbd
+                            class="px-2.5 py-1 rounded-lg bg-orange-500 text-white font-sans text-sm font-extrabold shadow-sm">Enter</kbd>
+                        <span class="text-sm font-bold text-orange-900">để tiến hành thanh toán</span>
+                    </span>
                     <div class="flex gap-2">
                         <button type="button" class="pos-compact-submit px-4 text-sm"
                             style="background:#f97316; font-size: 13px; min-height:44px;font-weight: 600;"
