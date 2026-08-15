@@ -90,6 +90,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <div class="spinner mx-auto mb-2"></div>
                 <span>Đang tải chi tiết...</span>
             </div>
+            <!-- Nhắc phiếu liên quan ngay trên bill: nhân viên hay bấm Hoàn hàng
+                 thẳng từ màn này, phải biết đơn còn phiếu tách mã Z hay không. -->
+            <div id="order-detail-related"
+                class="hidden mx-4 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"></div>
             <div id="order-detail-body" class="hidden"></div>
         </div>
 
@@ -129,6 +133,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
             <button type="button" onclick="closeReturnModal()"
                 class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500 text-xl leading-none">✕</button>
         </div>
+
+        <!-- Gợi ý phiếu liên quan: đơn có tách bill mã Z thì hoàn một phiếu
+             thường chưa đủ. Chỉ NHẮC, nhân viên tự mở phiếu kia thao tác. -->
+        <div id="return-modal-related"
+            class="hidden mx-5 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"></div>
 
         <div id="return-modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-3"></div>
 
@@ -810,6 +819,39 @@ function updateOrderDetailActions() {
     }
 }
 
+/** Dải nhắc phiếu cha ↔ phiếu tách mã Z ở màn xem lại bill */
+function renderOrderDetailRelatedTickets(detail) {
+    const box = document.getElementById('order-detail-related');
+    if (!box) return;
+
+    const child = detail && detail.promo_split ? detail.promo_split : null;
+    const parent = detail && detail.parent_sale ? detail.parent_sale : null;
+
+    if (!child && !parent) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+    }
+
+    const parts = [];
+    if (child) {
+        parts.push(
+            '<div><span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span> ' +
+            '<span class="font-mono font-semibold">' + escapeHtml(child.sale_code || '') + '</span>' +
+            ' — hoàn hàng thì nhớ xem cả phiếu đó.</div>'
+        );
+    }
+    if (parent) {
+        parts.push(
+            '<div><span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span> Phiếu bán gốc là ' +
+            '<span class="font-mono font-semibold">' + escapeHtml(parent.sale_code || '') + '</span>.</div>'
+        );
+    }
+
+    box.innerHTML = parts.join('');
+    box.classList.remove('hidden');
+}
+
 function viewOrderDetail(orderId) {
     const modal = document.getElementById('order-detail-modal');
     modal.classList.remove('hidden');
@@ -827,6 +869,7 @@ function viewOrderDetail(orderId) {
         document.getElementById('order-detail-body').innerHTML = renderReceiptContent(detail);
         document.getElementById('order-detail-loading').classList.add('hidden');
         document.getElementById('order-detail-body').classList.remove('hidden');
+        renderOrderDetailRelatedTickets(detail);
         updateOrderDetailActions();
     }).catch((err) => {
         document.getElementById('order-detail-loading').classList.add('hidden');
@@ -845,6 +888,11 @@ function closeOrderDetail() {
     const modal = document.getElementById('order-detail-modal');
     modal.classList.add('hidden');
     modal.classList.remove('flex');
+    const relatedBox = document.getElementById('order-detail-related');
+    if (relatedBox) {
+        relatedBox.classList.add('hidden');
+        relatedBox.innerHTML = '';
+    }
     currentOrderDetail = null;
     updateOrderDetailActions();
 }
@@ -946,6 +994,7 @@ async function openReturnModal(saleLedgerId) {
         const data = await res.json();
         if (!data.success) throw new Error(data?.data?.message || 'Không tải được dữ liệu đơn');
         returnModalItems = data.data.items || [];
+        renderReturnRelatedTickets(data.data);
         body.innerHTML = renderReturnItems(returnModalItems);
         submitBtn.disabled = returnModalItems.every(item => Number(item.remaining_qty || 0) <= 0);
     } catch (err) {
@@ -963,7 +1012,49 @@ function openReturnModalFromDetail() {
     openReturnModal(orderId);
 }
 
+/**
+ * Dải nhắc phiếu cha ↔ phiếu tách mã Z ở đầu modal hoàn.
+ * Đơn tách bill mà chỉ hoàn một phiếu là sót hàng, nên nhắc ngay chỗ thao tác.
+ */
+function renderReturnRelatedTickets(payload) {
+    const box = document.getElementById('return-modal-related');
+    if (!box) return;
+
+    const child = payload?.promo_split || null;
+    const parent = payload?.parent_sale || null;
+
+    if (!child && !parent) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+    }
+
+    const parts = [];
+    if (child) {
+        parts.push(
+            '<div><span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span> ' +
+            '<span class="font-mono font-semibold">' + escapeHtml(child.sale_code || '') + '</span>' +
+            ' — nếu khách trả lại cả hàng tặng thì mở phiếu đó hoàn thêm.</div>'
+        );
+    }
+    if (parent) {
+        parts.push(
+            '<div><span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span> Phiếu bán gốc là ' +
+            '<span class="font-mono font-semibold">' + escapeHtml(parent.sale_code || '') + '</span>' +
+            ' — cân nhắc hoàn cả phiếu gốc nếu khách trả hàng chính.</div>'
+        );
+    }
+
+    box.innerHTML = parts.join('');
+    box.classList.remove('hidden');
+}
+
 function closeReturnModal() {
+    const relatedBox = document.getElementById('return-modal-related');
+    if (relatedBox) {
+        relatedBox.classList.add('hidden');
+        relatedBox.innerHTML = '';
+    }
     document.getElementById('return-modal').classList.add('hidden');
     document.getElementById('return-modal').classList.remove('flex');
     document.getElementById('return-modal-error').classList.add('hidden');

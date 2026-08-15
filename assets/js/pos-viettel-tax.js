@@ -20,6 +20,18 @@ function initViettelTaxPage() {
       actionResult: null,
     },
 
+    // Xem lại bill hàng ngay trên màn gửi thuế
+    billModal: {
+      show: false,
+      isLoading: false,
+      loadingSaleLedgerId: 0,
+      saleLedgerId: 0,
+      saleCode: '',
+      html: '',
+      error: '',
+      promoNote: '',
+    },
+
     pdfPreview: {
       show: false,
       isLoading: false,
@@ -509,6 +521,18 @@ function initViettelTaxPage() {
       const saleLedgerId = item?.sale_ledger_id;
       if (!saleLedgerId) return;
 
+      /*
+       * Chặn lần hai ở đây, không chỉ dựa vào nút bị mờ: hàng mã Z không được
+       * kèm lên hoá đơn, mà hoá đơn phát hành rồi thì không thu hồi được.
+       */
+      if (this.isPromoOnlyRow(item)) {
+        this.showToast(
+          'warning',
+          'Đơn ' + (item?.local_ledger_code || '') + ': ' + this.getPromoBlockMessage(item),
+        );
+        return;
+      }
+
       this.itemReview = {
         showModal: true,
         isLoading: true,
@@ -693,6 +717,149 @@ function initViettelTaxPage() {
     },
 
     // ── Log detail modal ───────────────────────────────────────────────────
+    /**
+     * Đơn KHÔNG phát hành hoá đơn được: toàn bộ dòng là mã Z, hoặc bản thân
+     * phiếu là phiếu tách <mã>Z. Dùng cho cả nhãn cảnh báo lẫn khoá nút gửi.
+     */
+    /**
+     * Đơn KHÔNG được phát hành hoá đơn: có BẤT KỲ dòng nào mã Z, hoặc bản thân
+     * phiếu là phiếu tách <mã>Z.
+     *
+     * Cố ý lấy "có bất kỳ" chứ không phải "toàn bộ": hàng mã Z phải nằm ở phiếu
+     * tách riêng, còn sót một dòng trong phiếu chính nghĩa là đơn có vấn đề —
+     * phải xem lại chứ không được gửi.
+     */
+    isPromoOnlyRow(item) {
+      return Number(item?.has_promo_item || 0) === 1
+        || Number(item?.is_promo_only || 0) === 1
+        || Number(item?.is_promo_split_ticket || 0) === 1;
+    },
+
+    /** Toàn bộ đơn là mã Z — khác với "lọt vài dòng mã Z" */
+    isPromoOnlySale(item) {
+      return Number(item?.is_promo_only || 0) === 1
+        || Number(item?.is_promo_split_ticket || 0) === 1;
+    },
+
+    /** Câu cảnh báo hiện ở danh sách và tooltip nút gửi */
+    getPromoBlockMessage(item) {
+      if (!this.isPromoOnlyRow(item)) {
+        return '';
+      }
+
+      const skus = Array.isArray(item?.promo_skus) ? item.promo_skus.slice(0, 3).join(', ') : '';
+
+      if (this.isPromoOnlySale(item)) {
+        return 'Đơn toàn hàng mã Z — không phát hành hoá đơn thuế cho phiếu này.';
+      }
+
+      return 'Phát hiện mã hàng đuôi Z trong đơn'
+        + (skus ? ' (' + skus + ')' : '')
+        + ' — hàng mã Z phải ở phiếu tách riêng, cần xem lại đơn trước khi gửi.';
+    },
+
+    /**
+     * Xem lại bill hàng của phiếu bán — dựng bằng đúng mẫu bill POS đang in,
+     * để nhân viên đối chiếu hàng hoá mà không phải mở sang trang Đơn hàng.
+     */
+    async viewSaleBill(item) {
+      const saleLedgerId = Number(item?.sale_ledger_id || 0);
+      if (!saleLedgerId) return;
+
+      this.billModal = {
+        ...this.billModal,
+        show: true,
+        isLoading: true,
+        loadingSaleLedgerId: saleLedgerId,
+        saleLedgerId,
+        saleCode: item?.local_ledger_code || '',
+        html: '',
+        error: '',
+        promoNote: '',
+      };
+
+      try {
+        const fd = new FormData();
+        fd.append('action', 'tgs_pos_get_order_detail');
+        fd.append('order_id', String(saleLedgerId));
+        fd.append('nonce', this.nonce);
+
+        const res = await fetch(this.ajaxUrl, { method: 'POST', body: fd });
+        const result = await res.json();
+        if (!result?.success) {
+          throw new Error(result?.data?.message || 'Không đọc được dữ liệu bill.');
+        }
+
+        const order = result.data || {};
+        const helper = window.TGSReceiptTemplate;
+        if (!helper || typeof helper.generate !== 'function') {
+          throw new Error('Thiếu mẫu bill để hiển thị.');
+        }
+
+        // Nhắc phiếu liên quan ngay trên bill, giống màn Đơn hàng
+        let promoNote = '';
+        if (order.promo_split?.sale_code) {
+          promoNote = 'Đơn này có phiếu khuyến mãi tách riêng: ' + order.promo_split.sale_code
+            + ' — hàng mã Z nằm ở phiếu đó và không lên hoá đơn thuế.';
+        } else if (order.parent_sale?.sale_code) {
+          promoNote = 'Đây là phiếu khuyến mãi (mã Z). Phiếu bán gốc là ' + order.parent_sale.sale_code + '.';
+        }
+
+        this.billModal = {
+          ...this.billModal,
+          isLoading: false,
+          loadingSaleLedgerId: 0,
+          html: helper.generate(order, this.getBillStoreConfig()),
+          promoNote,
+        };
+      } catch (error) {
+        this.billModal = {
+          ...this.billModal,
+          isLoading: false,
+          loadingSaleLedgerId: 0,
+          error: error?.message || 'Không xem được bill.',
+        };
+      }
+    },
+
+    closeSaleBill() {
+      this.billModal = {
+        ...this.billModal,
+        show: false,
+        isLoading: false,
+        loadingSaleLedgerId: 0,
+        html: '',
+        error: '',
+        promoNote: '',
+      };
+    },
+
+    async printSaleBill() {
+      const helper = window.TGSReceiptTemplate;
+      if (!helper || !this.billModal?.html) return;
+
+      await helper.printHtmlContent(this.billModal.html, {
+        title: this.billModal.saleCode || 'Bill hàng',
+        waitForPrintCompletion: true,
+      });
+    },
+
+    getBillStoreConfig() {
+      // Trang này không có posTailwindConfig (chỉ màn bán hàng mới có), nên
+      // thông tin cửa hàng được nhúng riêng ở posBillStoreConfig.
+      const store = window.posBillStoreConfig || {};
+      const cfg = window.posTailwindConfig || {};
+      return {
+        name: store.name || cfg.storeName || '',
+        phone: store.phone || cfg.storePhone || '',
+        website: store.website || cfg.storeWebsite || '',
+        address: store.address || cfg.storeAddress || '',
+        hours: store.hours || cfg.storeHours || '',
+        logo: store.logo || cfg.storeLogo || '',
+        defaultLogo: cfg.defaultLogo || '',
+      };
+    },
+
     async viewDetail(item) {
       const saleLedgerId = item?.sale_ledger_id;
       if (!saleLedgerId) return;

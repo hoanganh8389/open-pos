@@ -1027,6 +1027,31 @@ window.posPaymentMethods = {
   },
 
   /**
+   * Còn dòng mã Z NẰM TRONG chính phiếu đang gửi thuế (chưa được tách ra).
+   *
+   * Bình thường không bao giờ xảy ra vì POS tách ngay lúc thanh toán. Còn sót
+   * nghĩa là đơn cũ hoặc có gì bất thường — cơ quan thuế thì không nhận hàng
+   * mã Z, nên chặn tại chỗ thay vì gửi lên rồi nhận lỗi.
+   */
+  getReviewUnsplitPromoItems() {
+    return (this.viettelItemReview?.promoBillItems || []).filter(
+      (it) => !it.from_split_ticket,
+    );
+  },
+
+  hasReviewUnsplitPromoItems() {
+    return this.getReviewUnsplitPromoItems().length > 0;
+  },
+
+  getReviewUnsplitPromoLabel() {
+    return this.getReviewUnsplitPromoItems()
+      .map((it) => String(it.sku || it.name || '').trim())
+      .filter(Boolean)
+      .slice(0, 3)
+      .join(', ');
+  },
+
+  /**
    * Bấm vào một dòng: không đổi được gì, chỉ nói rõ phải báo ai.
    * Đây là chỗ thay cho ô tick cũ.
    */
@@ -1129,6 +1154,49 @@ window.posPaymentMethods = {
     const review = this.viettelItemReview;
     const saleLedgerId = review?.saleLedgerId;
     if (!saleLedgerId) return;
+
+    /*
+     * KHÔNG CÓ DÒNG NÀO ĐỂ KHAI thì đừng gọi lên cơ quan thuế.
+     *
+     * Đơn toàn hàng mã Z (bán bù quà hỏng, đổi quà) rơi vào đây: mã Z không
+     * được kèm hoá đơn, mà gọi API rồi nhận lỗi thì nhân viên tưởng máy hỏng.
+     * Bill vẫn in bình thường cho khách.
+     */
+    /*
+     * Còn mã Z nằm chung trong phiếu này thì KHÔNG gửi. Máy chủ cũng chặn
+     * (filter_and_sort_items_for_tax), nhưng chặn sớm ở đây để nhân viên nhận
+     * đúng câu hướng dẫn thay vì một lỗi API khó hiểu.
+     */
+    if (this.hasReviewUnsplitPromoItems()) {
+      const label = this.getReviewUnsplitPromoLabel();
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isSaving: false,
+        confirmStep: false,
+        sendState: 'blocked',
+        message: 'Phát hiện mã hàng đuôi Z còn nằm trong phiếu này'
+          + (label ? ' (' + label + ')' : '')
+          + '. Hàng mã Z phải ở phiếu tách riêng — báo bộ phận cấu hình chính sách kiểm tra đơn này, '
+          + 'chưa gửi lên cơ quan thuế được.',
+      };
+      this.showToast('error', 'Đơn còn mã Z chưa tách — không gửi thuế được.');
+      return;
+    }
+
+    if (this.getReviewTaxBillCount() === 0) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isSaving: false,
+        showModal: false,
+        confirmStep: false,
+        sendState: 'skipped',
+        message: '',
+      };
+      this.receiptTaxSubmissionCompleted = false;
+      await this.printAllBillsAfterTax();
+      this.showToast('info', 'Đơn toàn hàng mã Z — không phát hành hoá đơn thuế. Đã in bill cho khách.');
+      return;
+    }
 
     this.viettelItemReview = {
       ...this.viettelItemReview,

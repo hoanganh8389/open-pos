@@ -13,7 +13,23 @@ tgs_pos_layout_header('DS Gửi Thuế', 'viettel_tax');
 
 $nonce    = wp_create_nonce('tmd_pos_nonce');
 $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
+
+/*
+ * Thông tin cửa hàng cho phần "Xem bill" — lấy đúng các option mà màn bán hàng
+ * dùng, để bill xem ở đây giống hệt bill in ngoài quầy.
+ */
+$bill_store_config = [
+    'name'    => get_bloginfo('name'),
+    'address' => get_option('tgs_shop_address', get_bloginfo('description')),
+    'phone'   => get_option('tgs_shop_phone', '1900636605'),
+    'website' => get_option('tgs_shop_website', 'www.thegioisua.com'),
+    'hours'   => get_option('tgs_shop_hours', '7h - 21h30'),
+    'logo'    => get_option('tgs_shop_logo', ''),
+];
 ?>
+<script>
+    window.posBillStoreConfig = <?php echo wp_json_encode($bill_store_config); ?>;
+</script>
 
 <div id="tgs-pos-viettel-tax-page" class="pos-page-shell pos-viettel-report"
     x-data="initViettelTaxPage()"
@@ -131,6 +147,12 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
             <span class="inline-flex rounded-full border px-2 py-1 text-xs font-medium"
                 :class="getStateClass(item.invoice_state)"
                 x-text="getStateLabel(item.invoice_state)"></span>
+            <!-- Đơn toàn mã Z / phiếu tách: KHÔNG phát hành hoá đơn được.
+                 Nói ngay ở cột trạng thái, đừng để nhân viên bấm Gửi lại rồi mới biết. -->
+            <span x-show="isPromoOnlyRow(item)" x-cloak
+                class="mt-1 inline-flex rounded-full border border-purple-300 bg-purple-50 px-2 py-1 text-[11px] font-semibold text-purple-800"
+                :title="getPromoBlockMessage(item)"
+                x-text="isPromoOnlySale(item) ? 'Mã Z · không gửi thuế' : 'Có mã Z · cần xem lại'"></span>
         </td>
         <td class="px-2 py-1 text-xs">
             <span x-show="item.document_type !== 'return_adjustment' && Number(item.contains_under24_main_item) === 1"
@@ -151,8 +173,19 @@ $js_ver   = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-viettel-tax.js');
                 <button type="button"
                     x-show="item.document_type !== 'return_adjustment' && item.invoice_state !== 'done'"
                     x-on:click="retryInvoice(item)"
-                    class="pos-btn pos-btn-sm border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100">
+                    :disabled="isPromoOnlyRow(item)"
+                    :title="isPromoOnlyRow(item) ? getPromoBlockMessage(item) : 'Gửi lại hóa đơn lên cơ quan thuế'"
+                    class="pos-btn pos-btn-sm border border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:cursor-not-allowed disabled:opacity-50">
                     Gửi lại
+                </button>
+
+                <!-- Xem lại bill hàng — dùng chung mẫu bill của POS -->
+                <button type="button" x-show="item.document_type !== 'return_adjustment'"
+                    x-on:click="viewSaleBill(item)"
+                    :disabled="billModal.loadingSaleLedgerId === Number(item.sale_ledger_id)"
+                    class="pos-btn pos-btn-sm border border-slate-300 bg-white text-slate-700 hover:bg-slate-100 disabled:opacity-60">
+                    <span x-show="billModal.loadingSaleLedgerId !== Number(item.sale_ledger_id)">Xem bill</span>
+                    <span x-show="billModal.loadingSaleLedgerId === Number(item.sale_ledger_id)">Đang tải...</span>
                 </button>
                 <button type="button"
                     x-show="item.document_type !== 'return_adjustment' && item.invoice_state === 'done' && item.invoice_no"
@@ -890,6 +923,41 @@ HTML;
                     class="px-5 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100">
                     Đóng
                 </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ─── XEM LẠI BILL HÀNG ───
+         Dùng lại đúng mẫu bill của POS (TGSReceiptTemplate) để nhân viên đối
+         chiếu hàng hoá ngay trên màn gửi thuế, khỏi phải mở sang trang Đơn hàng. -->
+    <div x-show="billModal.show" x-cloak class="fixed inset-0 flex items-center justify-center p-4"
+        style="z-index: 1092;" role="dialog" aria-modal="true">
+        <button type="button" class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeSaleBill()"
+            aria-label="Đóng bill"></button>
+        <div class="relative flex w-full max-w-md flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+            style="max-height: 90vh;">
+            <div class="flex items-center justify-between border-b border-slate-300 bg-slate-50 px-4 py-3">
+                <div class="min-w-0">
+                    <h2 class="text-base font-bold text-slate-900">Bill hàng</h2>
+                    <p class="text-xs text-slate-500 font-mono truncate" x-text="billModal.saleCode || ''"></p>
+                </div>
+                <button type="button" class="pos-btn pos-btn-secondary" x-on:click="closeSaleBill()">Đóng</button>
+            </div>
+
+            <div x-show="billModal.promoNote" x-cloak
+                class="mx-4 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"
+                x-text="billModal.promoNote"></div>
+
+            <div class="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                <div x-show="billModal.isLoading" class="py-10 text-center text-slate-500">Đang tải bill...</div>
+                <div x-show="billModal.error" x-cloak class="py-10 text-center text-rose-600" x-text="billModal.error">
+                </div>
+                <div x-show="!billModal.isLoading && !billModal.error" x-html="billModal.html"></div>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-4 py-3">
+                <button type="button" class="pos-btn pos-btn-secondary" x-on:click="printSaleBill()"
+                    :disabled="billModal.isLoading || !!billModal.error">In bill</button>
             </div>
         </div>
     </div>

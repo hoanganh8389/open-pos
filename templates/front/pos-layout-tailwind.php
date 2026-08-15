@@ -10110,6 +10110,18 @@ if (
                                     </p>
                                 </div>
 
+                                <!-- Bất thường: còn mã Z nằm chung phiếu chính -->
+                                <div x-show="hasReviewUnsplitPromoItems()" x-cloak
+                                    class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3">
+                                    <p class="text-sm font-bold text-red-900">⚠ Có mã hàng đuôi Z chưa được tách khỏi
+                                        phiếu này</p>
+                                    <p class="text-xs text-red-800 mt-1">
+                                        <span x-text="getReviewUnsplitPromoLabel()"></span>
+                                        — hàng mã Z phải nằm ở phiếu tách riêng. Không gửi thuế được;
+                                        báo bộ phận cấu hình chính sách kiểm tra đơn này.
+                                    </p>
+                                </div>
+
                                 <!-- Đơn TOÀN mã Z: không phải gửi thuế -->
                                 <div x-show="viettelItemReview.isPromoSplitSale || (getReviewTaxBillCount() === 0 && getReviewPromoBillCount() > 0)"
                                     class="rounded-xl border-2 border-purple-400 bg-purple-50 px-4 py-3">
@@ -10412,11 +10424,12 @@ if (
                 <span class="hidden sm:flex items-center gap-2 rounded-xl border-2 border-blue-500 bg-blue-50 px-3 py-1.5">
                     <kbd
                         class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-sans text-sm font-extrabold shadow-sm">Enter</kbd>
-                    <span class="text-sm font-bold text-blue-900">để gửi thuế &amp; in bill</span>
+                    <span class="text-sm font-bold text-blue-900"
+                        x-text="getReviewTaxBillCount() > 0 ? 'để gửi thuế & in bill' : 'để in bill (đơn mã Z không gửi thuế)'"></span>
                 </span>
                 <div class="flex flex-wrap gap-2 ml-auto">
                     <button type="button" x-show="!viettelItemReview.isLoading" x-on:click="proceedItemReview()"
-                        :disabled="viettelItemReview.isSaving"
+                        :disabled="viettelItemReview.isSaving || hasReviewUnsplitPromoItems()"
                         :style="viettelItemReview.confirmStep ? 'background:#ea580c;' : 'background:#2563eb;'"
                         class="px-4 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60 flex items-center gap-2">
                         <svg x-show="viettelItemReview.isSaving" class="animate-spin h-4 w-4"
@@ -10428,8 +10441,13 @@ if (
                         <span x-show="viettelItemReview.isSaving">Đang gửi thuế &amp; in bill...</span>
                         <span x-show="!viettelItemReview.isSaving && viettelItemReview.confirmStep">Đã kiểm tra — gửi
                             thuế &amp; in bill</span>
-                        <span x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep">Gửi thuế &amp; in
-                            bill →</span>
+                        <span
+                            x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep && getReviewTaxBillCount() > 0">Gửi
+                            thuế &amp; in bill →</span>
+                        <!-- Đơn toàn mã Z: không có gì để khai, chỉ in bill -->
+                        <span
+                            x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep && getReviewTaxBillCount() === 0"
+                            x-cloak>In bill →</span>
                     </button>
                 </div>
             </div>
