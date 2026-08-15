@@ -611,6 +611,17 @@ window.posExchangeReturnMethods = {
       }
 
       this.exchangeReturn.lastResult = result.data || {};
+      const taxAdjustment = result.data?.return_result?.tax_adjustment || null;
+      if (taxAdjustment && taxAdjustment.status !== "not_required") {
+        if (window.TGSReturnTaxPreview?.open) {
+          await window.TGSReturnTaxPreview.open(taxAdjustment);
+        } else if (taxAdjustment.message) {
+          this.showToast?.(
+            taxAdjustment.status === "blocked" || taxAdjustment.status === "error" ? "warning" : "info",
+            taxAdjustment.message,
+          );
+        }
+      }
       if (result.data?.partial_success) {
         this.exchangeReturn.error =
           result.data?.replacement_error || "Phiếu hoàn đã tạo nhưng đơn đổi chưa tạo được.";
