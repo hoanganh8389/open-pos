@@ -293,6 +293,13 @@ window.posOrderMethods = {
     this.confirmCashInput();
   },
 
+  /**
+   * Chốt modal thu tiền mặt.
+   *
+   * MỌI cảnh báo gom vào ĐÚNG MỘT modal xác nhận, không hỏi nối tiếp nhau.
+   * Hỏi nối tiếp vừa bắt NVBH bấm Enter thêm một nhịp ở đúng khâu cuối, vừa
+   * dễ sinh lỗi chồng modal (đã từng làm đơn không được tạo).
+   */
   confirmCashInput() {
     const error = this.getCashValidationError();
     if (error) {
@@ -304,28 +311,38 @@ window.posOrderMethods = {
     const total = this.getCashDueAmount();
     const received = this.getCashActualReceived();
 
-    // Chặn sự cố gõ nhầm ra số khổng lồ: số này đi thẳng vào phiếu thu
-    if (given - total >= 10000000) {
-      this.showConfirm(
-        "Số tiền khách đưa có đúng không?",
-        `Khách đưa ${this.formatNumber(given)}đ cho hoá đơn ${this.formatNumber(total)}đ. Bạn chắc chắn chứ?`,
-        () => this.finalizeCashInput(given),
-      );
-      return;
-    }
+    let title = '';
+    const notes = [];
 
-    // Thu thiếu: xác nhận rõ ràng vì đơn sẽ treo công nợ
+    // Thu thiếu: nói rõ vì đơn sẽ treo công nợ
     if (received < total) {
-      this.showConfirm(
-        "Khách trả thiếu — vẫn tạo đơn?",
-        `Thực nhận ${this.formatNumber(received)}đ, còn thiếu ${this.formatNumber(total - received)}đ so với hoá đơn ${this.formatNumber(total)}đ. `
-          + 'Đơn sẽ ghi nhận khoản còn nợ để thu thêm sau.',
-        () => this.finalizeCashInput(given),
+      title = 'Khách trả thiếu — vẫn tạo đơn?';
+      notes.push(
+        `Thực nhận ${this.formatNumber(received)}đ, còn thiếu ${this.formatNumber(total - received)}đ `
+          + `so với hoá đơn ${this.formatNumber(total)}đ. Đơn sẽ ghi nhận khoản còn nợ để thu thêm sau.`
       );
+    } else if (given - total >= 10000000) {
+      // Chặn sự cố gõ nhầm ra số khổng lồ: số này đi thẳng vào phiếu thu
+      title = 'Số tiền khách đưa có đúng không?';
+      notes.push(
+        `Khách đưa ${this.formatNumber(given)}đ cho hoá đơn ${this.formatNumber(total)}đ. Bạn chắc chắn chứ?`
+      );
+    }
+
+    if (!this.hasIdentifiedCustomer()) {
+      title = title || 'Thanh toán cho khách lẻ?';
+      notes.push(
+        'Đơn này đang để khách lẻ. Nếu cần tích điểm, áp ưu đãi theo khách hoặc lưu đúng lịch sử mua, '
+          + 'hãy bấm Hủy để nhập SĐT trước.'
+      );
+    }
+
+    if (!notes.length) {
+      this.finalizeCashInput(given);
       return;
     }
 
-    this.finalizeCashInput(given);
+    this.showConfirm(title, notes.join(' '), () => this.finalizeCashInput(given));
   },
 
   finalizeCashInput(given) {
@@ -335,16 +352,7 @@ window.posOrderMethods = {
     // làm tròn nằm lại trong két chứ không thối cho khách.
     this.customerCashChange = this.getCashChangeAmount();
 
-    const isGuestCheckout = !this.hasIdentifiedCustomer();
-    if (isGuestCheckout) {
-      this.showConfirm(
-        'Thanh toán cho khách lẻ?',
-        'Đơn này đang để khách lẻ. Nếu cần tích điểm, áp ưu đãi theo khách hoặc lưu đúng lịch sử mua, hãy bấm Hủy để nhập SĐT trước. Vẫn muốn tiếp tục thanh toán?',
-        () => this.processSubmitOrder()
-      );
-    } else {
-      this.processSubmitOrder();
-    }
+    this.processSubmitOrder();
   },
 
   parseCashInputValue(value) {

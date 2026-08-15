@@ -9197,109 +9197,129 @@ if (
 
     <div x-show="showCashInputModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-md shadow-xl p-5 max-h-[92vh] overflow-y-auto">
-            <h3 class="text-lg font-bold text-gray-800 mb-1">Thu tiền mặt</h3>
-            <p class="text-sm text-gray-500 mb-3">
-                Hoá đơn:
-                <span class="font-bold text-cyan-600" x-text="formatNumber(getCashDueAmount())"></span>đ
-            </p>
+        <!--
+            Bố cục 3 tầng: đầu · thân cuộn · chân cố định.
 
-            <!-- Đơn lẻ dưới 1.000: nói rõ vì sao số gợi ý lại cao hơn hoá đơn -->
-            <div x-show="hasCashRoundingGap()" x-cloak
-                class="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-                Hoá đơn lẻ <strong x-text="formatNumber(getCashRoundingGap())"></strong>đ dưới 1.000.
-                Ngoài quầy không có tờ nhỏ hơn nên thu tròn
-                <strong x-text="formatNumber(getCashSuggestedAmount())"></strong>đ.
-                Tổng đơn và hoá đơn thuế vẫn giữ nguyên
-                <strong x-text="formatNumber(getCashDueAmount())"></strong>đ.
+            Chiều cao đặt bằng inline style vì Tailwind ở đây là bản build sẵn
+            (class kiểu max-h-[92vh] phải khai tay ở pos-tailwind-utilities.css).
+
+            KHỐI TỔNG KẾT NẰM Ở CHÂN, KHÔNG NẰM TRONG PHẦN CUỘN: "Thực nhận vào
+            két" là con số nhân viên phải nhìn trước khi bấm Xác nhận — để nó
+            trôi theo nội dung thì màn hình thấp là mất hút.
+        -->
+        <div class="relative bg-white rounded-2xl w-full max-w-md shadow-xl flex flex-col"
+            style="max-height: 92vh;">
+
+            <div class="px-5 pt-4 pb-2 flex-shrink-0 flex items-baseline justify-between gap-2">
+                <h3 class="text-lg font-bold text-gray-800">Thu tiền mặt</h3>
+                <p class="text-sm text-gray-500">Hoá đơn
+                    <span class="font-bold text-cyan-600" x-text="formatNumber(getCashDueAmount())"></span>đ
+                </p>
             </div>
 
-            <!-- ── CHIỀU 1: KHÁCH ĐƯA ─────────────────────────────────── -->
-            <div class="rounded-xl border-2 border-cyan-200 bg-cyan-50/40 p-3 mb-3">
-                <label class="flex items-center justify-between text-xs font-bold text-cyan-800 mb-1.5">
-                    <span>① Khách đưa</span>
-                    <button type="button" class="text-[11px] font-semibold text-cyan-700 underline"
-                        x-on:click="setCashGivenAmount(getCashDueAmount())">
-                        Đúng tiền (<span x-text="formatNumber(getCashSuggestedAmount())"></span>)
-                    </button>
-                </label>
-                <input type="text" inputmode="numeric"
-                    class="w-full border border-cyan-300 rounded-xl px-4 py-2.5 text-lg font-bold text-right bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                    placeholder="0" :value="cashInputValue" x-on:input="handleCashInputChange($event)"
-                    x-on:focus="$event.target.select()" x-on:keydown.enter="handleCashInputEnter()"
-                    x-ref="cashInputField" />
-                <!-- Bấm là CỘNG DỒN mệnh giá: khách đưa nhiều tờ thì bấm nhiều lần -->
-                <div class="grid grid-cols-3 gap-1.5 mt-2">
-                    <template x-for="preset in [5000, 10000, 20000, 50000, 100000, 200000]" :key="'give_' + preset">
-                        <button type="button"
-                            class="py-1.5 text-xs rounded-lg border border-cyan-200 bg-white hover:bg-cyan-100 text-cyan-800 font-semibold"
-                            x-on:click="addCashGivenPreset(preset)" x-text="'+' + formatNumber(preset)"></button>
-                    </template>
+            <div class="flex-1 overflow-y-auto px-5 pb-2" style="min-height: 0;">
+                <!-- Hoá đơn lẻ dưới 1.000: nói rõ vì sao số gợi ý cao hơn -->
+                <div x-show="hasCashRoundingGap()" x-cloak
+                    class="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                    Hoá đơn lẻ <strong x-text="formatNumber(getCashRoundingGap())"></strong>đ dưới 1.000.
+                    Gợi ý thu <strong x-text="formatNumber(getCashSuggestedAmount())"></strong>đ —
+                    phần dôi ra được ghi rõ ở dòng "Thu dôi", không sửa hoá đơn.
                 </div>
-            </div>
 
-            <!-- ── CHIỀU 2: TRẢ LẠI KHÁCH ─────────────────────────────── -->
-            <div class="rounded-xl border-2 border-emerald-200 bg-emerald-50/40 p-3 mb-3">
-                <label class="flex items-center justify-between text-xs font-bold text-emerald-800 mb-1.5">
-                    <span>② Trả lại khách</span>
-                    <button type="button" class="text-[11px] font-semibold text-emerald-700 underline"
-                        x-on:click="setCashChangeAmount(getSuggestedChangeAmount())">
-                        Gợi ý (<span x-text="formatNumber(getSuggestedChangeAmount())"></span>)
-                    </button>
-                </label>
-                <input type="text" inputmode="numeric"
-                    class="w-full border border-emerald-300 rounded-xl px-4 py-2.5 text-lg font-bold text-right bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                    placeholder="0" :value="cashChangeValue"
-                    x-on:input="cashChangeValue = formatCashInputValue($event.target.value)"
-                    x-on:focus="$event.target.select()" x-on:keydown.enter="handleCashInputEnter()" />
-                <div class="grid grid-cols-3 gap-1.5 mt-2">
-                    <template x-for="preset in [5000, 10000, 20000, 50000, 100000, 200000]" :key="'back_' + preset">
-                        <button type="button"
-                            class="py-1.5 text-xs rounded-lg border border-emerald-200 bg-white hover:bg-emerald-100 text-emerald-800 font-semibold"
-                            x-on:click="addCashChangePreset(preset)" x-text="'+' + formatNumber(preset)"></button>
-                    </template>
+                <!-- ① Khách đưa -->
+                <div class="rounded-xl border-2 border-cyan-200 bg-cyan-50/40 p-2.5 mb-2">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="flex items-center gap-1.5 text-xs font-bold text-cyan-800">
+                            <span class="inline-block h-2 w-2 rounded-full bg-cyan-500"></span>
+                            Khách đưa
+                        </span>
+                        <button type="button" class="text-[11px] font-semibold text-cyan-700 underline"
+                            x-on:click="setCashGivenAmount(getCashDueAmount())">
+                            Đúng tiền (<span x-text="formatNumber(getCashSuggestedAmount())"></span>)
+                        </button>
+                    </div>
+                    <input type="text" inputmode="numeric"
+                        class="w-full border border-cyan-300 rounded-lg px-3 py-2 text-lg font-bold text-right bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
+                        placeholder="0" :value="cashInputValue" x-on:input="handleCashInputChange($event)"
+                        x-on:focus="$event.target.select()" x-on:keydown.enter="handleCashInputEnter()"
+                        x-ref="cashInputField" />
+                    <!-- Bấm là CỘNG DỒN: khách đưa nhiều tờ thì bấm nhiều lần -->
+                    <!-- Có cả 1k/2k: nhiều chỗ khách trả lẻ tới hàng nghìn, thiếu hai
+                         mệnh giá này là phải gõ tay. 8 nút chia 2 hàng cho dễ bấm. -->
+                    <div class="grid grid-cols-4 gap-1 mt-1.5">
+                        <template x-for="preset in [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000]"
+                            :key="'give_' + preset">
+                            <button type="button"
+                                class="py-1 text-[11px] rounded-md border border-cyan-200 bg-white hover:bg-cyan-100 text-cyan-800 font-semibold"
+                                x-on:click="addCashGivenPreset(preset)"
+                                x-text="'+' + (preset / 1000) + 'k'"></button>
+                        </template>
+                    </div>
                 </div>
-            </div>
 
-            <!-- ── KẾT QUẢ: TIỀN THẬT VÀO KÉT ─────────────────────────── -->
-            <div class="rounded-xl bg-gray-50 border border-gray-200 px-4 py-3 mb-3 space-y-1 text-sm">
-                <div class="flex justify-between">
-                    <span class="text-gray-500">Hoá đơn</span>
-                    <span class="font-semibold" x-text="formatNumber(getCashDueAmount())"></span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-500">Khách đưa</span>
-                    <span class="font-semibold text-cyan-700" x-text="formatNumber(getCashGivenAmount())"></span>
-                </div>
-                <div class="flex justify-between">
-                    <span class="text-gray-500">Trả lại khách</span>
-                    <span class="font-semibold text-emerald-700" x-text="formatNumber(getCashChangeAmount())"></span>
-                </div>
-                <div class="flex justify-between border-t border-gray-300 pt-1.5 mt-1.5">
-                    <span class="font-bold text-gray-800">Thực nhận vào két</span>
-                    <span class="font-extrabold text-gray-900" x-text="formatNumber(getCashActualReceived())"></span>
-                </div>
-                <!-- Chênh lệch: dương là công ty hưởng, âm là khách còn nợ -->
-                <div x-show="getCashBalanceDiff() > 0" x-cloak class="flex justify-between text-emerald-700">
-                    <span>Chênh lệch (công ty hưởng)</span>
-                    <span class="font-bold" x-text="'+' + formatNumber(getCashBalanceDiff())"></span>
-                </div>
-                <div x-show="getCashBalanceDiff() < 0" x-cloak class="flex justify-between text-red-600">
-                    <span>Khách còn thiếu</span>
-                    <span class="font-bold" x-text="formatNumber(Math.abs(getCashBalanceDiff()))"></span>
+                <!-- ② Trả lại khách -->
+                <div class="rounded-xl border-2 border-emerald-200 bg-emerald-50/40 p-2.5">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <span class="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
+                            <span class="inline-block h-2 w-2 rounded-full bg-emerald-500"></span>
+                            Trả lại khách
+                        </span>
+                        <button type="button" class="text-[11px] font-semibold text-emerald-700 underline"
+                            x-on:click="setCashChangeAmount(getSuggestedChangeAmount())">
+                            Gợi ý (<span x-text="formatNumber(getSuggestedChangeAmount())"></span>)
+                        </button>
+                    </div>
+                    <input type="text" inputmode="numeric"
+                        class="w-full border border-emerald-300 rounded-lg px-3 py-2 text-lg font-bold text-right bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
+                        placeholder="0" :value="cashChangeValue"
+                        x-on:input="cashChangeValue = formatCashInputValue($event.target.value)"
+                        x-on:focus="$event.target.select()" x-on:keydown.enter="handleCashInputEnter()" />
+                    <div class="grid grid-cols-4 gap-1 mt-1.5">
+                        <template x-for="preset in [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000]"
+                            :key="'back_' + preset">
+                            <button type="button"
+                                class="py-1 text-[11px] rounded-md border border-emerald-200 bg-white hover:bg-emerald-100 text-emerald-800 font-semibold"
+                                x-on:click="addCashChangePreset(preset)"
+                                x-text="'+' + (preset / 1000) + 'k'"></button>
+                        </template>
+                    </div>
                 </div>
             </div>
 
-            <div x-show="getCashValidationError()" x-cloak
-                class="mb-3 rounded-xl border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700"
-                x-text="getCashValidationError()"></div>
+            <div class="flex-shrink-0 px-5 pb-4 pt-2 border-t border-gray-100 bg-white rounded-b-2xl">
+                <!-- Tổng kết luôn nhìn thấy -->
+                <div class="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2 mb-2 text-sm">
+                    <div class="flex justify-between text-xs text-gray-500">
+                        <span>Khách đưa <strong class="text-cyan-700"
+                                x-text="formatNumber(getCashGivenAmount())"></strong></span>
+                        <span>Trả lại <strong class="text-emerald-700"
+                                x-text="formatNumber(getCashChangeAmount())"></strong></span>
+                    </div>
+                    <div class="flex justify-between items-baseline mt-1 pt-1 border-t border-gray-200">
+                        <span class="font-bold text-gray-800">Thực nhận vào két</span>
+                        <span class="font-extrabold text-lg text-gray-900"
+                            x-text="formatNumber(getCashActualReceived())"></span>
+                    </div>
+                    <div x-show="getCashBalanceDiff() !== 0" x-cloak class="flex justify-between text-xs mt-0.5">
+                        <span :class="getCashBalanceDiff() > 0 ? 'text-emerald-700' : 'text-red-600'"
+                            x-text="getCashBalanceDiff() > 0 ? 'Thu dôi so với hoá đơn' : 'Khách còn thiếu'"></span>
+                        <span class="font-bold"
+                            :class="getCashBalanceDiff() > 0 ? 'text-emerald-700' : 'text-red-600'"
+                            x-text="(getCashBalanceDiff() > 0 ? '+' : '') + formatNumber(getCashBalanceDiff())"></span>
+                    </div>
+                </div>
 
-            <div class="flex gap-3">
-                <button class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
-                    x-on:click="showCashInputModal = false">Hủy (Esc)</button>
-                <button class="flex-1 py-3 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600 disabled:opacity-50"
-                    :disabled="!!getCashValidationError()"
-                    x-on:click="confirmCashInput()">Xác nhận &amp; Thanh toán (Enter)</button>
+                <div x-show="getCashValidationError()" x-cloak
+                    class="mb-2 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"
+                    x-text="getCashValidationError()"></div>
+
+                <div class="flex gap-3">
+                    <button class="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
+                        x-on:click="showCashInputModal = false">Hủy (Esc)</button>
+                    <button class="flex-1 py-2.5 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600 disabled:opacity-50"
+                        :disabled="!!getCashValidationError()"
+                        x-on:click="confirmCashInput()">Xác nhận &amp; Thanh toán (Enter)</button>
+                </div>
             </div>
         </div>
     </div>

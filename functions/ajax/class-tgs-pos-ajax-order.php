@@ -5871,6 +5871,10 @@ class TGS_POS_Ajax_Order
             }
         }
 
+        // Loại phiếu hoàn phải khai ngay tại đây: trước đó câu đếm dùng biến
+        // chưa tồn tại trong hàm này -> NULL -> đơn nào cũng ra 0 phiếu hoàn.
+        $return_type = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
+
         $return_count = intval($wpdb->get_var($wpdb->prepare(
             "SELECT COUNT(*)
              FROM $ledger_table

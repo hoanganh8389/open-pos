@@ -394,8 +394,14 @@ class TGS_POS_Order_Handler
                 number_format($total_amount - $actual_received, 0, ',', '.')
             );
         } elseif ($actual_received > $total_amount) {
+            /*
+             * Ghi rõ khoản thu dôi: đây là tiền công ty thực nhận nhiều hơn hoá
+             * đơn (khách không lấy tiền lẻ, hoặc bo thêm). KHÔNG gọi là "làm
+             * tròn" — công ty không có chính sách làm tròn hoá đơn, hoá đơn vẫn
+             * nguyên số lẻ; chỗ chênh phải nêu đúng tên để còn đối chiếu quỹ.
+             */
             $snapshot_note = sprintf(
-                'Thu dôi %s (làm tròn / khách bo).',
+                'Thu dôi %s so với hoá đơn.',
                 number_format($actual_received - $total_amount, 0, ',', '.')
             );
         }

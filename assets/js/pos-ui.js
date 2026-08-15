@@ -538,12 +538,24 @@ window.posUiMethods = {
     });
   },
 
+  /**
+   * Chốt modal xác nhận.
+   *
+   * PHẢI lấy callback ra và dọn state TRƯỚC khi chạy callback: có những luồng
+   * mà callback lại mở tiếp một modal xác nhận khác (thu thiếu -> hỏi tiếp
+   * "đơn đang để khách lẻ?"). Nếu dọn state sau khi chạy thì chính dòng dọn đó
+   * xoá mất callback của modal vừa mở => modal thứ hai bấm Xác nhận không làm
+   * gì, mọi thứ đóng lại và đơn không được tạo.
+   */
   confirmAction() {
+    const callback = this.confirmModalCallback;
+
     this.showConfirmModal = false;
-    if (typeof this.confirmModalCallback === "function") {
-      this.confirmModalCallback();
-    }
     this.confirmModalCallback = null;
+
+    if (typeof callback === "function") {
+      callback();
+    }
   },
 
   cancelConfirm() {
