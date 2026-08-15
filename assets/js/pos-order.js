@@ -367,8 +367,7 @@ window.posOrderMethods = {
 
           this.showQRModal = true;
         } else {
-          this.isPrintPending = true;
-          this.showReceiptModal = true;
+          this.openPaidReceiptWithViettelReview();
         }
 
         if (this.isMobile && this.mobileCartExpanded) {

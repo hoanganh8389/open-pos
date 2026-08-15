@@ -616,6 +616,7 @@ function initPosApp() {
     isReceiptLoading: false,
     receiptTaxSubmissionCompleted: false,
     receiptPrintStarted: false,
+    autoOpenedViettelReviewSaleLedgerId: 0,
 
     // [TGS-VIETTEL-INVOICE::POS-INTEGRATION] START
     // Nhóm state riêng cho phần tích hợp POS <-> tgs-viettel-invoice.

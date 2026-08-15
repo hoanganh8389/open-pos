@@ -507,8 +507,7 @@ window.posPaymentMethods = {
 
     this.stopPaymentAutoCheck();
     this.showQRModal = false;
-    this.isPrintPending = true;
-    this.showReceiptModal = true;
+    this.openPaidReceiptWithViettelReview();
   },
 
   /**
@@ -698,6 +697,34 @@ window.posPaymentMethods = {
       || this.qrSaleLedgerId
       || 0,
     );
+  },
+
+  /**
+   * Mở phiếu bán hàng sau khi thanh toán, sau đó đặt modal review thuế lên trên.
+   * Chỉ tự mở khi plugin Viettel thực sự đã render nút tích hợp trong receipt.
+   */
+  openPaidReceiptWithViettelReview() {
+    this.isPrintPending = true;
+    this.showReceiptModal = true;
+
+    this.$nextTick(() => {
+      const saleLedgerId = this.getViettelSaleLedgerId();
+      const hasViettelIntegration = document.querySelector(
+        "[data-viettel-receipt-action]",
+      );
+
+      if (
+        !this.showReceiptModal
+        || !saleLedgerId
+        || !hasViettelIntegration
+        || Number(this.autoOpenedViettelReviewSaleLedgerId || 0) === saleLedgerId
+      ) {
+        return;
+      }
+
+      this.autoOpenedViettelReviewSaleLedgerId = saleLedgerId;
+      this.openItemReviewModal();
+    });
   },
 
   getViettelReceiptAction() {
