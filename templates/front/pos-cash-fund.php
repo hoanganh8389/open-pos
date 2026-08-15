@@ -145,6 +145,98 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
     margin-top: 8px;
 }
 
+/* ── Ô LỌC NGÀY ──────────────────────────────────────────────────────────
+   Gom hai ô ngày vào một khối có viền, có nhãn, có nút chọn nhanh. Flatpickr
+   sao chép class của input gốc sang ô hiển thị nên .quy-filter__input vẫn ăn. */
+.quy-filter {
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    padding: 6px 8px;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+}
+
+.quy-filter__field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.quy-filter__field label {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+    margin: 0;
+}
+
+/* Neo theo cả thẻ input bên trong: flatpickr dựng thêm một ô hiển thị mới,
+   ô đó không chắc mang lại class gốc. Cách này thì kiểu gì cũng ăn style. */
+.quy-filter__field input,
+.quy-filter__input {
+    height: 34px;
+    width: 132px;
+    padding: 0 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+    background: #f8fafc;
+}
+
+.quy-filter__field input:focus,
+.quy-filter__input:focus {
+    outline: none;
+    border-color: #0891b2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(8, 145, 178, .14);
+}
+
+.quy-filter__arrow {
+    padding-bottom: 8px;
+    color: #94a3b8;
+}
+
+.quy-filter__quick {
+    display: flex;
+    gap: 4px;
+    padding-bottom: 1px;
+}
+
+.quy-filter__quick button {
+    height: 34px;
+    padding: 0 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #f8fafc;
+    font-size: 12px;
+    font-weight: 600;
+    color: #475569;
+}
+
+.quy-filter__quick button:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+.quy-filter__go {
+    height: 34px;
+    padding: 0 16px;
+    border-radius: 8px;
+    background: #0f172a;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.quy-filter__go:hover {
+    background: #1e293b;
+}
+
 .quy-modal {
     position: fixed;
     inset: 0;
@@ -171,11 +263,26 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
             </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-            <input type="date" id="quy-from" class="h-10 rounded-lg border border-gray-300 px-3 text-sm">
-            <span class="text-sm text-gray-400">→</span>
-            <input type="date" id="quy-to" class="h-10 rounded-lg border border-gray-300 px-3 text-sm">
-            <button type="button" onclick="quyReload()"
-                class="h-10 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50">Xem</button>
+            <!-- Hai ô ngày dùng lịch tiếng Việt (flatpickr) mà khung POS đã nạp sẵn
+                 cho mọi input[type=date]. Có nhãn hẳn hoi: trước đó là hai ô trắng
+                 trơn, không ai đoán được ô nào là "từ", ô nào là "đến". -->
+            <div class="quy-filter">
+                <div class="quy-filter__field">
+                    <label for="quy-from">Từ ngày</label>
+                    <input type="date" id="quy-from" class="quy-filter__input">
+                </div>
+                <span class="quy-filter__arrow">→</span>
+                <div class="quy-filter__field">
+                    <label for="quy-to">Đến ngày</label>
+                    <input type="date" id="quy-to" class="quy-filter__input">
+                </div>
+                <div class="quy-filter__quick">
+                    <button type="button" onclick="quyQuickRange('today')">Hôm nay</button>
+                    <button type="button" onclick="quyQuickRange('7')">7 ngày</button>
+                    <button type="button" onclick="quyQuickRange('30')">30 ngày</button>
+                </div>
+                <button type="button" onclick="quyReload()" class="quy-filter__go">Xem</button>
+            </div>
             <button type="button" onclick="quyOpenEntryModal()"
                 class="h-10 rounded-lg bg-cyan-600 px-4 text-sm font-bold text-white hover:bg-cyan-700">+ Ghi sổ quỹ</button>
             <button type="button" onclick="quyExport()"
@@ -244,7 +351,11 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
             <span class="text-[11px] text-gray-400" id="quy-book-count"></span>
         </div>
         <div class="overflow-x-auto" style="max-height: 420px;">
-            <table class="quy-book min-w-full text-sm">
+            <!-- data-pos-excel-tools="off": khung POS tự gắn thanh "Xuất Excel"
+                 cho mọi bảng, mà nút đó chỉ đổ đúng bảng đang thấy. Nút Xuất
+                 Excel ở đầu trang mới là bản đầy đủ (sổ theo ngày + bút toán +
+                 phiếu chuyển quỹ), nên tắt cái tự gắn đi cho khỏi hai nút. -->
+            <table class="quy-book min-w-full text-sm" data-pos-excel-tools="off">
                 <thead>
                     <tr>
                         <th class="text-left">Ngày</th>
@@ -402,6 +513,40 @@ function quyVnDate(value) {
     return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : String(value || '');
 }
 
+/*
+ * Ô ngày trong POS bị flatpickr thay bằng một ô hiển thị khác (altInput), ô
+ * gốc bị ẩn đi. Gán thẳng input.value chỉ đổi ô ẩn — người dùng nhìn thấy ô
+ * TRẮNG TRƠN dù dữ liệu đã có. Phải đi qua helper của khung để lịch cập nhật
+ * theo. Không có helper (trang lỗi thư viện) thì lùi về gán thẳng.
+ */
+function quySetDate(inputId, value) {
+    if (typeof window.posSetDateInputValue === 'function') {
+        window.posSetDateInputValue(inputId, value);
+        return;
+    }
+
+    const input = document.getElementById(inputId);
+    if (input) input.value = value || '';
+}
+
+function quyGetDate(inputId) {
+    const input = document.getElementById(inputId);
+    return input ? input.value || '' : '';
+}
+
+/** Chọn nhanh khoảng ngày rồi xem luôn — đỡ phải bấm lịch hai lần. */
+function quyQuickRange(kind) {
+    const today = (quyState && quyState.today) || new Date().toISOString().slice(0, 10);
+    const days = kind === '7' ? 6 : (kind === '30' ? 29 : 0);
+
+    const from = new Date(today + 'T00:00:00');
+    from.setDate(from.getDate() - days);
+
+    quySetDate('quy-from', from.toISOString().slice(0, 10));
+    quySetDate('quy-to', today);
+    quyReload();
+}
+
 function quyParseAmount(value) {
     return Number(String(value || '').replace(/\D/g, '')) || 0;
 }
@@ -420,8 +565,8 @@ async function quyPost(action, extra) {
     const fd = new FormData();
     fd.append('action', action);
     fd.append('nonce', quyNonce);
-    fd.append('from', document.getElementById('quy-from').value || '');
-    fd.append('to', document.getElementById('quy-to').value || '');
+    fd.append('from', quyGetDate('quy-from'));
+    fd.append('to', quyGetDate('quy-to'));
     Object.keys(extra || {}).forEach((key) => fd.append(key, extra[key]));
 
     const res = await fetch(quyAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
@@ -437,8 +582,8 @@ async function quyPost(action, extra) {
 function quyRender(state) {
     quyState = state;
 
-    document.getElementById('quy-from').value = state.from;
-    document.getElementById('quy-to').value = state.to;
+    quySetDate('quy-from', state.from);
+    quySetDate('quy-to', state.to);
     document.getElementById('quy-open-date').textContent = quyVnDate(state.open_date);
 
     document.getElementById('quy-balance').textContent = quyFmt(state.balance);
@@ -629,7 +774,7 @@ function quyOpenEntryModal() {
     document.getElementById('quy-entry-error').classList.add('hidden');
     document.getElementById('quy-amount').value = '';
     document.getElementById('quy-note').value = '';
-    document.getElementById('quy-entry-date').value = (quyState && quyState.today) || '';
+    quySetDate('quy-entry-date', (quyState && quyState.today) || '');
 
     quyRenderTypeOptions();
     quyUpdateEntryHint();
@@ -670,7 +815,7 @@ async function quySubmitEntry() {
         const data = await quyPost('tgs_pos_cash_fund_add_entry', {
             entry_type: quySelectedType,
             amount: String(amount),
-            entry_date: document.getElementById('quy-entry-date').value || '',
+            entry_date: quyGetDate('quy-entry-date'),
             note: document.getElementById('quy-note').value || '',
         });
         quyRender(data.state);
@@ -703,7 +848,7 @@ function quyOpenSettingsModal() {
     if (!quyState) return;
 
     document.getElementById('quy-settings-error').classList.add('hidden');
-    document.getElementById('quy-set-open-date').value = quyState.open_date;
+    quySetDate('quy-set-open-date', quyState.open_date);
     document.getElementById('quy-set-alert-amount').value = Number(quyState.settings.alert_amount || 0).toLocaleString('vi-VN');
     document.getElementById('quy-set-alert-days').value = quyState.settings.alert_days || 3;
     document.getElementById('quy-settings-modal').classList.add('is-open');
@@ -719,7 +864,7 @@ async function quySaveSettings() {
 
     try {
         const data = await quyPost('tgs_pos_cash_fund_save_settings', {
-            open_date: document.getElementById('quy-set-open-date').value || '',
+            open_date: quyGetDate('quy-set-open-date'),
             alert_amount: String(quyParseAmount(document.getElementById('quy-set-alert-amount').value)),
             alert_days: String(document.getElementById('quy-set-alert-days').value || 3),
         });
@@ -746,8 +891,8 @@ function quyExport() {
     const params = new URLSearchParams({
         action: 'tgs_pos_cash_fund_export',
         nonce: quyNonce,
-        from: document.getElementById('quy-from').value || '',
-        to: document.getElementById('quy-to').value || '',
+        from: quyGetDate('quy-from'),
+        to: quyGetDate('quy-to'),
     });
     window.location.href = `${quyAjaxUrl}?${params.toString()}`;
 }
