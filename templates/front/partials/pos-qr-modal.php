@@ -261,14 +261,23 @@ if (!defined('ABSPATH')) {
                                        placeholder="VD: NGUYEN VAN A">
                             </div>
 
-                            <div class="tgs-qrm__field tgs-qrm__field--wide">
-                                <label for="tgsQrmNote">Ghi chú / mong muốn thêm</label>
-                                <textarea id="tgsQrmNote" name="shop_note" rows="2" class="tgs-qrm__input"
-                                          placeholder="Cửa hàng có góp ý hay mong muốn gì thì viết ở đây..."><?php echo esc_textarea($config['shop_note']); ?></textarea>
-                            </div>
                         </div>
                     </div>
                 </details>
+
+                <!--
+                    Ghi chú để HẲN RA NGOÀI, không gấp vào khối phụ: đây là chỗ
+                    duy nhất shop nói được ý của mình. Nhét vào trong khối gấp
+                    thì gần như không ai mở ra, coi như mất kênh góp ý.
+                -->
+                <div class="tgs-qrm__block">
+                    <div class="tgs-qrm__block-title">
+                        4. Ghi chú / mong muốn của cửa hàng
+                        <span class="tgs-qrm__optional">không bắt buộc</span>
+                    </div>
+                    <textarea id="tgsQrmNote" name="shop_note" rows="3" class="tgs-qrm__input"
+                              placeholder="Cửa hàng có góp ý, thắc mắc hay mong muốn gì về phần mềm mới thì viết ở đây..."><?php echo esc_textarea($config['shop_note']); ?></textarea>
+                </div>
 
                 <!-- ============ Bước cam kết ============ -->
                 <label class="tgs-qrm__confirm" for="tgsQrmConfirm">

@@ -403,8 +403,8 @@ class TGS_POS_QR_Config
     {
         add_submenu_page(
             'bizgpt-tmd-pos',
-            'Cấu hình QR',
-            'Cấu hình QR',
+            'Cấu hình QR và bill bán hàng',
+            'Cấu hình QR và bill',
             self::shop_capability(),
             self::PAGE_SHOP,
             array(__CLASS__, 'render_shop_page')

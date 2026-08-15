@@ -62,10 +62,13 @@ if (TGS_POS_QR_Config::site_code_column_exists()) {
         <span class="dashicons dashicons-<?php echo $is_done ? 'yes-alt' : 'info'; ?>"></span>
         <div>
             <?php if ($is_done) : ?>
-                <strong>Cửa hàng đã gửi thông tin QR</strong>
+                <strong>Cửa hàng đã gửi đủ thông tin</strong>
                 <p>
                     Người gửi gần nhất:
-                    <strong><?php echo esc_html($config['submitted_by_name'] !== '' ? $config['submitted_by_name'] : '—'); ?></strong>
+                    <strong><?php echo esc_html($config['submitter_name'] !== '' ? $config['submitter_name'] : '—'); ?></strong>
+                    <?php if ($config['submitter_role'] !== '') : ?>
+                        (<?php echo esc_html($config['submitter_role']); ?>)
+                    <?php endif; ?>
                     <?php if ($config['submitted_at'] !== '') : ?>
                         lúc <strong><?php echo esc_html(mysql2date('H:i - d/m/Y', $config['submitted_at'])); ?></strong>
                     <?php endif; ?>
@@ -73,10 +76,15 @@ if (TGS_POS_QR_Config::site_code_column_exists()) {
                         (đã cập nhật <?php echo intval($config['submit_count']); ?> lần)
                     <?php endif; ?>
                 </p>
-                <p class="tgs-qr-status-hint">Cần đổi sang QR khác thì chọn ảnh mới rồi bấm Lưu lại, thông tin cũ sẽ được thay thế.</p>
+                <p class="tgs-qr-status-hint">Cần đổi ảnh khác thì chọn ảnh mới rồi bấm Lưu lại, thông tin cũ sẽ được thay thế.</p>
             <?php else : ?>
-                <strong>Cửa hàng chưa gửi ảnh QR</strong>
-                <p>Chụp mã QR nhận tiền đang dán tại quầy, chọn ảnh vào ô bên dưới rồi bấm <strong>Lưu lại</strong>.</p>
+                <strong>Cửa hàng chưa gửi đủ</strong>
+                <p>
+                    Còn thiếu:
+                    <?php foreach ($missing as $label) : ?>
+                        <span class="tgs-qr-missing-tag"><?php echo esc_html($label); ?></span>
+                    <?php endforeach; ?>
+                </p>
             <?php endif; ?>
         </div>
     </div>
@@ -152,8 +160,87 @@ if (TGS_POS_QR_Config::site_code_column_exists()) {
                 </p>
             </div>
 
-            <!-- ================= Cột tài khoản ================= -->
+            <!-- ================= Cột thông tin ================= -->
             <div class="tgs-qr-card">
+                <h2><span class="dashicons dashicons-admin-users"></span> Người điền phiếu <span class="tgs-qr-req">*</span></h2>
+
+                <div class="tgs-qr-field">
+                    <label for="tgsQrSubName">Họ và tên</label>
+                    <input type="text"
+                           name="submitter_name"
+                           id="tgsQrSubName"
+                           autocomplete="off"
+                           value="<?php echo esc_attr($config['submitter_name']); ?>"
+                           placeholder="VD: Nguyễn Thị Hoa">
+                </div>
+
+                <div class="tgs-qr-field">
+                    <label for="tgsQrPhone">Số điện thoại / Zalo</label>
+                    <input type="text"
+                           name="contact_phone"
+                           id="tgsQrPhone"
+                           autocomplete="off"
+                           value="<?php echo esc_attr($config['contact_phone']); ?>"
+                           placeholder="Để bộ phận triển khai gọi lại khi cần">
+                </div>
+
+                <div class="tgs-qr-field">
+                    <label for="tgsQrRole">Chức vụ tại cửa hàng</label>
+                    <input type="text"
+                           name="submitter_role"
+                           id="tgsQrRole"
+                           autocomplete="off"
+                           list="tgsQrRoleList"
+                           value="<?php echo esc_attr($config['submitter_role']); ?>"
+                           placeholder="VD: Cửa hàng trưởng">
+                    <datalist id="tgsQrRoleList">
+                        <option value="Cửa hàng trưởng"></option>
+                        <option value="Quản lý cửa hàng"></option>
+                        <option value="Nhân viên bán hàng"></option>
+                        <option value="Thu ngân"></option>
+                        <option value="Chủ cửa hàng"></option>
+                    </datalist>
+                </div>
+
+                <hr style="margin:18px 0;">
+
+                <h2>
+                    <span class="dashicons dashicons-media-document"></span> Thông tin in trên phiếu
+                    <span class="tgs-qr-optional">không bắt buộc</span>
+                </h2>
+
+                <div class="tgs-qr-field">
+                    <label for="tgsQrBillName">Tên cửa hàng in trên phiếu</label>
+                    <input type="text"
+                           name="bill_shop_name"
+                           id="tgsQrBillName"
+                           autocomplete="off"
+                           value="<?php echo esc_attr($config['bill_shop_name']); ?>"
+                           placeholder="VD: THẾ GIỚI SỮA TỨ TRƯNG">
+                </div>
+
+                <div class="tgs-qr-field">
+                    <label for="tgsQrBillAddr">Địa chỉ in trên phiếu</label>
+                    <input type="text"
+                           name="bill_address"
+                           id="tgsQrBillAddr"
+                           autocomplete="off"
+                           value="<?php echo esc_attr($config['bill_address']); ?>"
+                           placeholder="VD: Thôn Văn Trưng, huyện Vĩnh Tường, tỉnh Phú Thọ">
+                </div>
+
+                <div class="tgs-qr-field">
+                    <label for="tgsQrBillPhone">SĐT in trên phiếu</label>
+                    <input type="text"
+                           name="bill_phone"
+                           id="tgsQrBillPhone"
+                           autocomplete="off"
+                           value="<?php echo esc_attr($config['bill_phone']); ?>"
+                           placeholder="VD: 0868934199">
+                </div>
+
+                <hr style="margin:18px 0;">
+
                 <h2>
                     <span class="dashicons dashicons-bank"></span> Tài khoản ngân hàng
                     <span class="tgs-qr-optional">không bắt buộc</span>
@@ -198,24 +285,23 @@ if (TGS_POS_QR_Config::site_code_column_exists()) {
                 </div>
 
                 <div class="tgs-qr-field">
-                    <label for="tgsQrPhone">Số điện thoại / Zalo người gửi</label>
-                    <input type="text"
-                           name="contact_phone"
-                           id="tgsQrPhone"
-                           autocomplete="off"
-                           value="<?php echo esc_attr($config['contact_phone']); ?>"
-                           placeholder="Để bộ phận triển khai gọi lại khi cần">
-                </div>
-
-                <div class="tgs-qr-field">
-                    <label for="tgsQrNote">Ghi chú</label>
+                    <label for="tgsQrNote">Ghi chú / mong muốn thêm</label>
                     <textarea name="shop_note"
                               id="tgsQrNote"
                               rows="3"
-                              placeholder="VD: tài khoản đứng tên chủ nhà, QR dùng chung với cửa hàng bên cạnh..."><?php echo esc_textarea($config['shop_note']); ?></textarea>
+                              placeholder="Cửa hàng có góp ý hay mong muốn gì thì viết ở đây..."><?php echo esc_textarea($config['shop_note']); ?></textarea>
                 </div>
             </div>
         </div>
+
+        <!-- Bước cam kết - phải tick thì máy chủ mới nhận -->
+        <label class="tgs-qr-confirm" for="tgsQrConfirm">
+            <input type="checkbox" name="confirm" id="tgsQrConfirm" value="1">
+            <span>
+                Tôi xác nhận các thông tin và hình ảnh trên là <strong>đúng của cửa hàng</strong>,
+                mã QR gửi lên đúng là mã khách đang quét tại quầy.
+            </span>
+        </label>
 
         <div class="tgs-qr-actions">
             <button type="submit" class="button button-primary button-hero" id="tgsQrSubmit">
@@ -223,7 +309,8 @@ if (TGS_POS_QR_Config::site_code_column_exists()) {
                 Lưu lại
             </button>
             <span class="tgs-qr-actions-hint">
-                Bắt buộc phải có <strong>ảnh mã QR</strong>. Các ô còn lại để trống cũng lưu được.
+                Bắt buộc: <strong>ảnh mã QR</strong>, <strong>ảnh phiếu bán hàng</strong> và
+                <strong>thông tin người điền</strong>. Các ô còn lại để trống cũng lưu được.
             </span>
         </div>
     </form>

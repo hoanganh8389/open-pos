@@ -130,6 +130,7 @@ $percent = $total > 0 ? round($full / $total * 100) : 0;
         </div>
     <?php else : ?>
 
+    <div class="tgs-qro-tablewrap">
     <table class="widefat striped tgs-qro-table" id="tgsQroTable">
         <thead>
             <tr>
@@ -318,9 +319,15 @@ $percent = $total > 0 ? round($full / $total * 100) : 0;
 
                 <td class="col-note">
                     <?php if ($shop['shop_note'] !== '') : ?>
-                        <span class="tgs-qro-shopnote" title="Ghi chú / mong muốn của shop">
-                            <span class="dashicons dashicons-store"></span><?php echo esc_html($shop['shop_note']); ?>
-                        </span>
+                        <!-- Bấm vào mở popup đọc trọn ghi chú: cột hẹp nên ghi chú
+                             dài luôn bị cắt, mà đây lại là kênh góp ý của shop -->
+                        <button type="button" class="tgs-qro-shopnote" data-role="shop-note"
+                                data-note="<?php echo esc_attr($shop['shop_note']); ?>"
+                                data-shop="<?php echo esc_attr($shop['site_code'] . ' - ' . $shop['site_name']); ?>"
+                                title="Bấm để đọc trọn ghi chú của shop">
+                            <span class="dashicons dashicons-store"></span>
+                            <span class="tgs-qro-shopnote-text"><?php echo esc_html($shop['shop_note']); ?></span>
+                        </button>
                     <?php endif; ?>
 
                     <textarea class="tgs-qro-adminnote"
@@ -348,6 +355,7 @@ $percent = $total > 0 ? round($full / $total * 100) : 0;
         <?php endforeach; ?>
         </tbody>
     </table>
+    </div>
 
     <div class="tgs-qro-noresult" id="tgsQroNoResult" hidden>
         <span class="dashicons dashicons-search"></span>
@@ -379,4 +387,19 @@ $percent = $total > 0 ? round($full / $total * 100) : 0;
         <img src="" alt="" id="tgsQroLightboxImg">
         <figcaption id="tgsQroLightboxCap"></figcaption>
     </figure>
+</div>
+
+<!-- Đọc trọn ghi chú của shop -->
+<div class="tgs-qro-notebox" id="tgsQroNoteBox" hidden>
+    <div class="tgs-qro-notebox-panel">
+        <div class="tgs-qro-notebox-head">
+            <span class="dashicons dashicons-store"></span>
+            <div>
+                <strong>Ghi chú / mong muốn của cửa hàng</strong>
+                <span id="tgsQroNoteShop"></span>
+            </div>
+            <button type="button" class="tgs-qro-notebox-close" aria-label="Đóng">&times;</button>
+        </div>
+        <div class="tgs-qro-notebox-body" id="tgsQroNoteText"></div>
+    </div>
 </div>

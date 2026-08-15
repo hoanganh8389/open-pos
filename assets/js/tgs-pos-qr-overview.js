@@ -112,9 +112,43 @@
         }
     });
 
+    /* =====================================================================
+     * Đọc trọn ghi chú của shop
+     *
+     * Cột ghi chú chỉ hiện được 2 dòng, mà đây là kênh góp ý duy nhất của shop
+     * nên phải mở ra đọc được đầy đủ.
+     * ===================================================================== */
+
+    var $noteBox = $('#tgsQroNoteBox');
+
+    $('#tgsQroTable').on('click', '[data-role="shop-note"]', function () {
+        // .text() nên nội dung shop gõ vào luôn là chữ, không thành thẻ HTML
+        $('#tgsQroNoteText').text($(this).data('note'));
+        $('#tgsQroNoteShop').text($(this).data('shop'));
+        $noteBox.prop('hidden', false);
+    });
+
+    function closeNoteBox() {
+        $noteBox.prop('hidden', true);
+    }
+
+    $noteBox.on('click', function (e) {
+        if (e.target === this || $(e.target).hasClass('tgs-qro-notebox-close')) {
+            closeNoteBox();
+        }
+    });
+
     $(document).on('keyup', function (e) {
-        if (e.key === 'Escape' && !$lightbox.prop('hidden')) {
+        if (e.key !== 'Escape') {
+            return;
+        }
+
+        if (!$lightbox.prop('hidden')) {
             closeLightbox();
+        }
+
+        if (!$noteBox.prop('hidden')) {
+            closeNoteBox();
         }
     });
 

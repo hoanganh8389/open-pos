@@ -21,14 +21,28 @@ Shop đổi QR về sau vẫn vào đúng chỗ cũ, chọn ảnh mới rồi b�
 
 ### Bắt buộc những gì
 
-**Chỉ ảnh mã QR.** Ngân hàng, số tài khoản, tên chủ TK, SĐT, ghi chú đều để trống được — trong
-modal chúng nằm trong khối gấp lại, có nhãn "không bắt buộc". Ép shop điền hết chỉ khiến họ bỏ dở
-giữa chừng, mà số tài khoản thì đọc được từ chính ảnh QR.
+| Bắt buộc | Không bắt buộc |
+|---|---|
+| **Ảnh mã QR** đang dán tại quầy | Ngân hàng, số tài khoản, tên chủ TK |
+| **Ảnh phiếu bán hàng** (chụp nét phần đầu phiếu) | Tên shop / địa chỉ / SĐT in trên phiếu |
+| Họ tên người điền | Ghi chú, mong muốn thêm |
+| Số điện thoại người điền | |
+| Chức vụ tại cửa hàng | |
+| **Tích ô cam kết** thông tin là đúng | |
 
-Không hỏi shop loại QR động hay tĩnh nữa: hỏi thì nhân viên đoán bừa, mà QR dán tại quầy thực tế đều
-là QR tĩnh. Hệ thống tự ghi `qr_type = 'static'`.
+Ảnh phiếu bán hàng dùng để đọc **tên cửa hàng, địa chỉ, số điện thoại in ở đầu bill** — ba thứ này
+cần cho phần mềm mới. Shop nào tự gõ được thì điền giúp vào các ô "trên phiếu" cho nhanh, không thì
+bộ phận triển khai tự đọc từ ảnh.
 
-Đã gửi ảnh từ trước rồi thì lần sau sửa mấy ô chữ mà không chọn ảnh mới vẫn lưu được.
+Ô cam kết là bắt buộc ở **cả JS lẫn PHP** — không tích thì máy chủ trả lỗi, không chỉ chặn ở giao
+diện. Lúc lưu ghi mốc `confirmed_at` để sau còn biết ai đã xác nhận, vào lúc nào.
+
+Không hỏi shop loại QR động hay tĩnh: hỏi thì nhân viên đoán bừa, mà QR dán tại quầy thực tế đều là
+QR tĩnh. Hệ thống tự ghi `qr_type = 'static'`.
+
+**Nộp thiếu thì lần sau chỉ bắt bổ sung đúng phần thiếu.** `missing_items()` trả về danh sách những
+thứ còn thiếu; modal in thẳng ra thành các nhãn đỏ. Ảnh đã gửi lần trước được giữ nguyên, shop không
+phải chụp lại từ đầu.
 
 ### Modal nhắc nhở tự bật
 
@@ -67,13 +81,18 @@ phải sửa vòng lặp render menu, và mục này chạy giống nhau ở c�
 **Bản gốc — option của từng site:** `tgs_pos_qr_config`
 
 ```
-qr_image_url, qr_attachment_id, qr_type,   ← qr_type luôn = 'static', không hỏi shop nữa
-bank_bin, bank_code, bank_name,
-account_number, account_holder, contact_phone, shop_note,
+qr_image_url, qr_attachment_id, qr_type      ← qr_type luôn 'static', không hỏi shop nữa
+bill_image_url, bill_attachment_id           ← ảnh phiếu bán hàng
+bill_shop_name, bill_address, bill_phone     ← thông tin in trên phiếu (shop tự gõ, không bắt buộc)
+bank_bin, bank_code, bank_name
+account_number, account_holder
+submitter_name, submitter_role, contact_phone ← người điền phiếu (bắt buộc)
+confirmed_at                                  ← lúc tick ô cam kết
+shop_note
 submitted_by, submitted_by_name, submitted_at, submit_count
 ```
 
-Ảnh QR đi vào **thư viện media của chính site đó**, nên đường dẫn ảnh nằm trên tên miền của shop.
+Cả hai ảnh đi vào **thư viện media của chính site đó**, nên đường dẫn ảnh nằm trên tên miền của shop.
 
 **Bản tổng hợp — bảng global:** `wp_global_shop_qr` (1 dòng = 1 shop, khoá theo `blog_id`)
 
@@ -99,14 +118,17 @@ Quét chạy theo lô 50 site mỗi lượt vì 650 site trong một request là
 | Trạng thái | Nghĩa |
 |---|---|
 | **Chưa gửi** (nền đỏ) | Shop chưa nhập gì. Đây là danh sách cần đi đòi. |
-| **Chờ duyệt** | Shop đã gửi, quản trị chưa xem. |
+| **Thiếu ảnh QR** / **Thiếu ảnh phiếu** | Nộp được một nửa — chưa đủ để duyệt. |
+| **Chờ duyệt** | Đã đủ 2 ảnh, quản trị chưa xem. |
 | **Đã đồng ý** | Quản trị đã xác nhận dùng được. |
-| **Yêu cầu gửi lại** | QR mờ / sai số TK — ghi lý do vào ô ghi chú quản trị. |
+| **Yêu cầu gửi lại** | Ảnh mờ / sai thông tin — ghi lý do vào ô ghi chú quản trị. |
 
 **Shop sửa lại thông tin thì trạng thái tự quay về Chờ duyệt**, kể cả đã đồng ý trước đó — vì bản
 đã duyệt không còn là bản đang lưu nữa.
 
-Bấm vào các thẻ số liệu ở đầu trang để lọc nhanh theo từng nhóm. Bấm vào số tài khoản là sao chép luôn.
+Sáu thẻ số liệu ở đầu trang bấm được để lọc: *Tổng số / Đã gửi đủ 2 ảnh / Thiếu ảnh QR / Thiếu ảnh
+phiếu / Chưa gửi gì / Đã đồng ý*. Bấm vào số tài khoản, SĐT là sao chép luôn — thao tác này lặp lại
+hàng trăm lần khi nhập sang phần mềm VietQR.
 
 ---
 
@@ -142,8 +164,11 @@ Nút **Xuất Excel** trên trang tổng hợp tạo file 3 tab, tô màu theo t
 | Tab | Nội dung |
 |---|---|
 | **TỔNG HỢP** | Toàn bộ shop |
-| **ĐÃ GỬI** | Chỉ shop đã gửi — bảng dùng để nhập vào phần mềm VietQR |
-| **CHƯA GỬI** | Chỉ shop còn thiếu — danh sách đi nhắc |
+| **ĐÃ GỬI ĐỦ** | Shop có đủ 2 ảnh — bảng dùng để nhập vào phần mềm VietQR |
+| **CÒN THIẾU** | Shop thiếu ảnh QR hoặc ảnh phiếu — danh sách đi nhắc |
+
+File có sẵn cột **Tên shop / Địa chỉ / SĐT trên phiếu**, **Người gửi / Chức vụ / SĐT**, **Đã cam
+kết**, và **hai cột link ảnh** (QR + phiếu) bấm mở được thẳng từ Excel.
 
 Cột **BIN** là mã NAPAS của ngân hàng — thứ VietQR định danh ngân hàng, không phải tên ngân hàng.
 Danh sách BIN nằm ở `TGS_POS_QR_Config::banks()`. Bảng `wp_global_bank` của `tgs_bank_manager` là

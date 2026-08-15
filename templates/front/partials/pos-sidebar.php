@@ -48,7 +48,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     // Không trỏ tới trang nào: JS của tgs-pos-qr-modal bắt đúng
                     // chuỗi '#tgs-qr-config' này rồi mở modal khai báo QR ngay
                     // tại chỗ. Xem TGS_POS_QR_Frontend::MENU_SENTINEL.
-                    ['key' => 'qr_config', 'label' => 'Cấu hình QR', 'url' => '#tgs-qr-config', 'icon' => 'qr'],
+                    ['key' => 'qr_config', 'label' => 'Cấu hình QR và bill bán hàng', 'url' => '#tgs-qr-config', 'icon' => 'qr'],
                     ['key' => 'settings', 'label' => 'Cài đặt', 'url' => home_url('pos-settings'), 'icon' => 'settings'],
                 ],
             ],
