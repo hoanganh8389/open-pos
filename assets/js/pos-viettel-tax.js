@@ -544,7 +544,11 @@ function initViettelTaxPage() {
         giftItems: [],
         mainItems: [],
         allItems: [],
-        activeTab: 'gift',
+        // Hai khối bill thay cho hai tab KM/chính — đồng bộ với màn bán hàng
+        taxBillItems: [],
+        promoBillItems: [],
+        promoSplit: null,
+        isPromoSplitSale: false,
         statZSkuCount: 0,
         statDangerFlaggedCount: 0,
         statZMainCount: 0,
@@ -562,7 +566,8 @@ function initViettelTaxPage() {
           phone: '',
           email: '',
         },
-        showCustomerForm: true,
+        // Khối khách hàng mặc định ĐÓNG cho gọn màn, bấm mới mở
+        showCustomerForm: false,
       };
 
       try {
@@ -585,6 +590,7 @@ function initViettelTaxPage() {
         const _mi = Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [];
         const _u24 = Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [];
         const cust = data.customer || {};
+        const bills = this.buildReviewBills(_gi, _mi, data.promo_split || null);
         this.itemReview = {
           ...this.itemReview,
           isLoading: false,
@@ -593,14 +599,19 @@ function initViettelTaxPage() {
           giftItems: _gi,
           mainItems: _mi,
           allItems: Array.isArray(data.all_items) ? data.all_items : [],
-          activeTab: (_gi.length > 0) ? 'gift' : 'main',
+          taxBillItems: bills.taxBillItems,
+          promoBillItems: bills.promoBillItems,
+          promoSplit: data.promo_split || null,
+          isPromoSplitSale: !!data.is_promo_split_sale,
           statZSkuCount: Number(data.stat_z_sku_count || 0),
           statDangerFlaggedCount: Number(data.stat_danger_flagged_count || 0),
           statZMainCount: Number(data.stat_z_main_count || 0),
           sale_code: String(data.sale_code || ''),
           sale_date: String(data.sale_date || ''),
           customer: cust,
-          _preview: window.tgsCalcInvoicePreview ? window.tgsCalcInvoicePreview(_gi, _mi, _u24) : null,
+          _preview: window.tgsCalcInvoicePreview
+            ? window.tgsCalcInvoicePreview([], bills.taxBillItems, _u24)
+            : null,
           customerForm: {
             tax_code: cust.tax_code || '',
             customer_name: cust.name || '',
@@ -609,11 +620,109 @@ function initViettelTaxPage() {
             phone: cust.phone || '',
             email: cust.email || '',
           },
-          showCustomerForm: true,
+          showCustomerForm: false,
         };
       } catch (err) {
         this.itemReview = { ...this.itemReview, isLoading: false, message: err.message || 'Không thể tải dữ liệu sản phẩm.' };
       }
+    },
+
+    /*
+     * ═══════════════════════════════════════════════════════════════════════
+     * MÀN GỬI LẠI = XEM LẠI HAI BILL, KHÔNG PHẢI ĐỂ TICK
+     * ═══════════════════════════════════════════════════════════════════════
+     *
+     * Dùng đúng cách trình bày của màn kiểm tra lúc bán để nhân viên không
+     * phải học hai giao diện cho cùng một việc. Hàng mã Z đã được tách sang
+     * phiếu riêng ngay lúc thanh toán, ở đây chỉ xem lại rồi gửi.
+     */
+    buildReviewBills(giftItems = [], mainItems = [], promoSplit = null) {
+      const all = [...(giftItems || []), ...(mainItems || [])];
+      const taxBillItems = all.filter((it) => !it.excluded);
+      const promoBillItems = [];
+
+      if (promoSplit && Array.isArray(promoSplit.items)) {
+        promoSplit.items.forEach((it) => {
+          promoBillItems.push({ ...it, excluded: true, from_split_ticket: true });
+        });
+      }
+
+      // Đơn cũ: dòng mã Z còn nằm chung phiếu này
+      all.filter((it) => it.excluded).forEach((it) => {
+        promoBillItems.push({ ...it, from_split_ticket: false });
+      });
+
+      return { taxBillItems, promoBillItems };
+    },
+
+    getReviewTaxBillCount() {
+      return (this.itemReview?.taxBillItems || []).length;
+    },
+
+    getReviewPromoBillCount() {
+      return (this.itemReview?.promoBillItems || []).length;
+    },
+
+    getReviewBillCount() {
+      return this.getReviewPromoBillCount() > 0 ? 2 : 1;
+    },
+
+    /**
+     * Còn dòng mã Z NẰM TRONG chính phiếu sắp gửi. Máy chủ cũng chặn, nhưng
+     * chặn sớm ở đây để nhân viên nhận đúng câu hướng dẫn.
+     */
+    getReviewUnsplitPromoItems() {
+      return (this.itemReview?.promoBillItems || []).filter((it) => !it.from_split_ticket);
+    },
+
+    hasReviewUnsplitPromoItems() {
+      return this.getReviewUnsplitPromoItems().length > 0;
+    },
+
+    getReviewUnsplitPromoLabel() {
+      return this.getReviewUnsplitPromoItems()
+        .map((it) => String(it.sku || it.name || '').trim())
+        .filter(Boolean)
+        .slice(0, 3)
+        .join(', ');
+    },
+
+    /** Bấm vào một dòng: không đổi được gì, chỉ nói rõ phải báo ai */
+    explainReviewLineLocked(item) {
+      const label = String(item?.sku || item?.name || 'Dòng này').trim();
+
+      if (item?.excluded) {
+        this.showToast('info', label + ' là hàng mã Z nên không lên hoá đơn thuế. Thấy sai thì báo bộ phận cấu hình chính sách.');
+        return;
+      }
+
+      this.showToast('info', label + ' sẽ lên hoá đơn thuế. Nếu lẽ ra đây phải là hàng mã Z, báo bộ phận cấu hình chính sách.');
+    },
+
+    /** Enter ở màn gửi lại = bấm nút chính */
+    handleItemReviewEnter(event) {
+      const review = this.itemReview;
+      if (!review?.showModal || review.isLoading || review.isSaving) {
+        return;
+      }
+
+      const target = event?.target || document.activeElement;
+      const tag = String(target?.tagName || '').toUpperCase();
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+        return;
+      }
+
+      if (event && typeof event.preventDefault === 'function') {
+        event.preventDefault();
+      }
+
+      const now = Date.now();
+      if (now - Number(this._lastItemReviewEnterAt || 0) < 350) {
+        return;
+      }
+      this._lastItemReviewEnterAt = now;
+
+      this.proceedItemReview();
     },
 
     closeItemReview() {
@@ -624,14 +733,42 @@ function initViettelTaxPage() {
       const review = this.itemReview;
       if (!review?.saleLedgerId) return;
 
-      const allReviewItems = [...(review.giftItems || []), ...(review.mainItems || [])];
-      const hasExcluded = allReviewItems.some(it => it.excluded);
-      if (hasExcluded && !review.confirmStep) {
+      /*
+       * ─── KHÔNG GỬI NẾU CÒN BẤT KỲ MÃ Z NÀO TRONG PHIẾU ──────────────────
+       *
+       * Hàng mã Z phải nằm ở phiếu tách riêng. Còn sót trong phiếu sắp gửi
+       * nghĩa là dữ liệu có vấn đề — phải để bộ phận cấu hình chính sách xử lý
+       * mã hàng, không được "gửi đại" rồi tính sau: hoá đơn phát hành xong thì
+       * không thu hồi được. Máy chủ chặn lần nữa ở filter_and_sort_items_for_tax().
+       */
+      if (this.hasReviewUnsplitPromoItems()) {
+        const label = this.getReviewUnsplitPromoLabel();
+        this.itemReview = {
+          ...this.itemReview,
+          confirmStep: false,
+          message: 'Phát hiện mã hàng đuôi Z còn nằm trong phiếu này'
+            + (label ? ' (' + label + ')' : '')
+            + '. Không gửi lên cơ quan thuế được — cần bộ phận cấu hình chính sách xử lý mã hàng trước.',
+        };
+        this.showToast('error', 'Đơn còn mã Z — không gửi thuế được.');
+        return;
+      }
+
+      if (this.getReviewTaxBillCount() === 0) {
+        this.itemReview = {
+          ...this.itemReview,
+          confirmStep: false,
+          message: 'Đơn này không có dòng hàng nào được khai trên hoá đơn thuế.',
+        };
+        return;
+      }
+
+      // Chỉ dừng hỏi lại ở đúng thứ đáng để ý: hàng dưới 24 tháng
+      if (review.hasUnder24Main && !review.confirmStep) {
         this.itemReview = { ...this.itemReview, confirmStep: true, message: '' };
         return;
       }
 
-      // Lưu flags rồi gửi lại
       await this._saveItemReviewFlagsAndRetry();
     },
 

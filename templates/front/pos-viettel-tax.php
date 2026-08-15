@@ -253,7 +253,8 @@ HTML;
     ?>
 
     <!-- ── Item Review Modal (trước khi gửi lại / retry) ──────────────── -->
-    <div x-show="itemReview.showModal" class="fixed inset-0 flex flex-col" style="z-index:1080;" x-cloak>
+    <div x-show="itemReview.showModal" class="fixed inset-0 flex flex-col" style="z-index:1080;" x-cloak
+        x-on:keydown.window.enter="handleItemReviewEnter($event)" tabindex="-1">
         <!-- Overlay -->
         <div class="absolute inset-0 bg-black bg-opacity-70" style="z-index:-1;"></div>
 
@@ -304,11 +305,9 @@ HTML;
                                     <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-sky-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                                         <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                     </svg>
-                                    <span class="text-sm font-semibold text-sky-800">Thông tin khách hàng</span>
-                                    <span x-show="itemReview.customerForm.customer_name || itemReview.customerForm.tax_code"
-                                        class="text-xs text-sky-600 truncate max-w-[180px]">
-                                        <span x-text="itemReview.customerForm.customer_name || itemReview.customerForm.tax_code || ''"></span>
-                                    </span>
+                                    <span class="text-sm font-semibold text-sky-800">Khách xuất hoá đơn</span>
+                                    <span class="text-xs text-sky-700 truncate max-w-[200px]"
+                                        x-text="[itemReview.customerForm.customer_name, itemReview.customerForm.phone, itemReview.customerForm.tax_code].filter(Boolean).join(' · ') || 'Khách lẻ — bấm để điền'"></span>
                                 </div>
                                 <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-sky-500 flex-shrink-0 transition-transform"
                                     :class="itemReview.showCustomerForm ? 'rotate-180' : ''" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
@@ -370,205 +369,126 @@ HTML;
                             </div>
                         </div>
 
-                        <!-- Tabs: KM | Chính -->
-                        <div class="grid grid-cols-2 border-b-2 border-gray-200 -mx-4 px-0">
-                            <!-- Tab KM -->
-                            <button type="button" x-on:click="itemReview.activeTab = 'gift'"
-                                class="py-2.5 text-center border-b-2 -mb-0.5 transition-colors"
-                                :style="itemReview.activeTab==='gift' ? 'border-color:#059669;background:#f0fdf4;' : 'border-color:transparent;background:transparent;'">
-                                <p class="text-sm font-semibold leading-tight" :style="itemReview.activeTab==='gift' ? 'color:#059669;' : 'color:#6b7280;'">🏷 Hàng KM</p>
-                                <div class="flex items-center justify-center gap-1.5 mt-1">
-                                    <span class="text-xs px-1.5 py-0.5 rounded-full font-bold"
-                                        :style="itemReview.activeTab==='gift' ? 'background:#059669;color:#fff;' : 'background:#e5e7eb;color:#374151;'"
-                                        x-text="(itemReview.giftItems||[]).length"></span>
-                                    <span x-show="(itemReview.giftItems||[]).filter(g=>g.excluded).length>0"
-                                        class="text-xs px-1.5 py-0.5 rounded-full font-bold bg-red-100 text-red-600">
-                                        ✗<span x-text="(itemReview.giftItems||[]).filter(g=>g.excluded).length"></span>
-                                    </span>
-                                </div>
-                            </button>
-                            <!-- Tab Chính -->
-                            <button type="button" x-on:click="itemReview.activeTab = 'main'"
-                                class="py-2.5 text-center border-b-2 border-l border-l-gray-200 -mb-0.5 transition-colors"
-                                :style="itemReview.activeTab==='main' ? 'border-bottom-color:#2563eb;background:#eff6ff;' : 'border-bottom-color:transparent;background:transparent;'">
-                                <p class="text-sm font-semibold leading-tight" :style="itemReview.activeTab==='main' ? 'color:#1e40af;' : 'color:#6b7280;'">📦 Hàng chính</p>
-                                <div class="flex items-center justify-center gap-1.5 mt-1">
-                                    <span class="text-xs px-1.5 py-0.5 rounded-full font-bold"
-                                        :style="itemReview.activeTab==='main' ? 'background:#2563eb;color:#fff;' : 'background:#e5e7eb;color:#374151;'"
-                                        x-text="(itemReview.mainItems||[]).length"></span>
-                                    <span x-show="itemReview.statZMainCount>0"
-                                        class="text-xs px-1.5 py-0.5 rounded-full font-bold bg-orange-100 text-orange-700">
-                                        Z<span x-text="itemReview.statZMainCount"></span>
-                                    </span>
-                                    <span x-show="(itemReview.mainItems||[]).filter(g=>g.excluded).length>0"
-                                        class="text-xs px-1.5 py-0.5 rounded-full font-bold bg-red-100 text-red-600">
-                                        ✗<span x-text="(itemReview.mainItems||[]).filter(g=>g.excluded).length"></span>
-                                    </span>
-                                </div>
-                            </button>
-                        </div>
-
-                        <!-- ─── Tab: Hàng KM ─── -->
-                        <div x-show="itemReview.activeTab === 'gift'">
-                            <div x-show="(itemReview.giftItems || []).length > 0" class="flex flex-wrap gap-1.5 text-xs mb-2">
-                                <span x-show="itemReview.statZSkuCount > 0"
-                                    class="px-2 py-0.5 rounded-full border border-purple-300 bg-purple-50 text-purple-800 font-medium">
-                                    Đuôi Z: <span x-text="itemReview.statZSkuCount"></span>
-                                </span>
-                                <span x-show="itemReview.statDangerFlaggedCount > 0"
-                                    class="px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 font-medium">
-                                    Hệ thống cờ: <span x-text="itemReview.statDangerFlaggedCount"></span>
-                                </span>
-                                <span class="px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-medium">
-                                    Sẽ bỏ: <span x-text="(itemReview.giftItems || []).filter(g => g.excluded).length"></span>/<span x-text="(itemReview.giftItems || []).length"></span>
-                                </span>
-                            </div>
-
-                            <template x-if="!Array.isArray(itemReview.giftItems) || itemReview.giftItems.length === 0">
-                                <div class="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center">
-                                    <p class="text-sm text-gray-500">Đơn hàng này không có hàng khuyến mãi.</p>
-                                </div>
-                            </template>
-
-                            <template x-if="Array.isArray(itemReview.giftItems) && itemReview.giftItems.length > 0">
-                                <div class="space-y-2">
-                                    <template x-for="gift in itemReview.giftItems" :key="gift.item_id">
-                                        <div class="rounded-lg border px-3 py-2.5 flex items-start gap-3"
-                                             :style="gift.excluded
-                                                 ? 'border-color:#fca5a5;background:#fff1f2;'
-                                                 : 'border-color:#6ee7b7;background:#f0fdf4;'">
-                                            <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
-                                                <span class="text-lg font-bold leading-none"
-                                                    :style="gift.excluded ? 'color:#dc2626;' : 'color:#059669;'"
-                                                    x-text="gift.excluded ? '✗' : '✓'"></span>
-                                                <input type="checkbox"
-                                                    x-model="gift.excluded"
-                                                    :disabled="!gift.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
-                                                    :class="!gift.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
-                                                    :title="!gift.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
-                                                    class="h-3.5 w-3.5 rounded border-gray-300">
-                                            </div>
-                                            <div class="flex-1 min-w-0">
-                                                <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <p class="text-sm font-medium text-gray-800 truncate mb-0" x-text="gift.name || ('Item #' + gift.item_id)"></p>
-                                                    <span x-show="gift.sku" class="px-1 py-0 text-xs bg-white border border-gray-200 text-gray-500 rounded font-mono flex-shrink-0" x-text="gift.sku"></span>
-                                                    <span x-show="gift.is_sku_ends_z" class="px-1.5 py-0.5 text-xs bg-purple-100 border border-purple-300 text-purple-800 rounded font-bold flex-shrink-0">Z</span>
-                                                </div>
-                                                <p class="text-xs text-gray-500 mt-0.5">
-                                                    SL: <span class="font-medium" x-text="gift.quantity"></span>
-                                                    · <span class="font-medium" x-text="Number(gift.price).toLocaleString('vi-VN') + 'đ'"></span>
-                                                </p>
-                                                <div x-show="gift.is_sku_ends_z"
-                                                     class="mt-1 text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded px-2 py-0.5">
-                                                    Mã đuôi Z — mặc định bỏ qua gửi thuế
-                                                </div>
-                                                <div x-show="gift.is_under24_promo_danger && !gift.is_sku_ends_z"
-                                                     class="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
-                                                    Hệ thống gợi ý loại bỏ (KM của SP dưới 24 tháng)
-                                                </div>
-                                            </div>
-                                            <div class="flex-shrink-0 self-center">
-                                                <span class="px-2 py-0.5 text-xs font-bold rounded-full"
-                                                    :style="gift.excluded
-                                                        ? 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;'
-                                                        : 'background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;'"
-                                                    x-text="gift.excluded ? 'Bỏ qua' : 'Gửi lên'"></span>
-                                            </div>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-                        </div>
-
-                        <!-- ─── Tab: Hàng chính ─── -->
-                        <div x-show="itemReview.activeTab === 'main'">
-                            <div x-show="itemReview.statZMainCount > 0"
-                                 class="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-xs text-orange-800 mb-2 flex items-center gap-2">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                </svg>
-                                Phát hiện <strong x-text="itemReview.statZMainCount"></strong> hàng chính có SKU đuôi Z — đã mặc định đánh dấu bỏ qua.
-                            </div>
-
-                            <div x-show="(itemReview.mainItems || []).length > 0" class="flex flex-wrap gap-1.5 text-xs mb-2">
-                                <span class="px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-medium">
-                                    Sẽ bỏ: <span x-text="(itemReview.mainItems || []).filter(g => g.excluded).length"></span>/<span x-text="(itemReview.mainItems || []).length"></span>
-                                </span>
-                            </div>
-
-                            <template x-if="!Array.isArray(itemReview.mainItems) || itemReview.mainItems.length === 0">
-                                <div class="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center">
-                                    <p class="text-sm text-gray-500">Không có hàng chính nào.</p>
-                                </div>
-                            </template>
-
-                            <template x-if="Array.isArray(itemReview.mainItems) && itemReview.mainItems.length > 0">
-                                <div class="space-y-2">
-                                    <template x-for="item in itemReview.mainItems" :key="item.item_id">
-                                        <div class="rounded-lg border px-3 py-2.5 flex items-start gap-3"
-                                             :style="item.excluded
-                                                 ? 'border-color:#fca5a5;background:#fff1f2;'
-                                                 : 'border-color:#bfdbfe;background:#eff6ff;'">
-                                            <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
-                                                <span class="text-lg font-bold leading-none"
-                                                    :style="item.excluded ? 'color:#dc2626;' : 'color:#2563eb;'"
-                                                    x-text="item.excluded ? '✗' : '✓'"></span>
-                                                <input type="checkbox"
-                                                    x-model="item.excluded"
-                                                    :disabled="!item.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
-                                                    :class="!item.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
-                                                    :title="!item.excluded && [...(itemReview.giftItems||[]), ...(itemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
-                                                    class="h-3.5 w-3.5 rounded border-gray-300">
-                                            </div>
-                                            <div class="flex-1 min-w-0">
-                                                <div class="flex items-center gap-1.5 flex-wrap">
-                                                    <p class="text-sm font-medium text-gray-800 truncate" x-text="item.name || ('Item #' + item.item_id)"></p>
-                                                    <span x-show="item.sku" class="px-1 py-0 text-xs bg-white border border-gray-200 text-gray-500 rounded font-mono flex-shrink-0" x-text="item.sku"></span>
-                                                    <span x-show="item.is_sku_ends_z" class="px-1.5 py-0.5 text-xs bg-orange-100 border border-orange-300 text-orange-800 rounded font-bold flex-shrink-0">Z</span>
-                                                    <span x-show="item.is_under24_promo_danger"
-                                                        class="px-1.5 py-0.5 text-xs bg-red-100 border border-red-300 text-red-800 rounded font-semibold flex-shrink-0">
-                                                        &lt;24m
-                                                    </span>
-                                                </div>
-                                                <p class="text-xs text-gray-500 mt-0.5">
-                                                    SL: <span class="font-medium" x-text="item.quantity"></span>
-                                                    · <span class="font-medium" x-text="Number(item.price).toLocaleString('vi-VN') + 'đ'"></span>
-                                                </p>
-                                                <div x-show="item.is_sku_ends_z"
-                                                     class="mt-1 text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-0.5">
-                                                    Mã đuôi Z — mặc định bỏ qua gửi thuế
-                                                </div>
-                                            </div>
-                                            <div class="flex-shrink-0 self-center">
-                                                <span class="px-2 py-0.5 text-xs font-bold rounded-full"
-                                                    :style="item.excluded
-                                                        ? 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;'
-                                                        : 'background:#dbeafe;color:#1e40af;border:1px solid #bfdbfe;'"
-                                                    x-text="item.excluded ? 'Bỏ qua' : 'Gửi lên'"></span>
-                                            </div>
-                                        </div>
-                                    </template>
-                                </div>
-                            </template>
-                        </div>
-
-                        <!-- Bước xác nhận (step 2) -->
-                        <div x-show="itemReview.confirmStep" class="rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-4">
-                            <p class="text-sm font-bold text-orange-900 flex items-center gap-2">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                </svg>
-                                Xác nhận: Các hàng sau sẽ KHÔNG gửi lên cục thuế
+                        <!-- ─── HAI BILL CỦA ĐƠN NÀY ───
+                             Giống hệt màn kiểm tra lúc bán: chỉ để XEM LẠI, không tick.
+                             Mặt hàng nào được kèm hoá đơn là do bộ phận cấu hình chính
+                             sách quyết định, không phải quyết định ở màn gửi lại. -->
+                        <div class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 flex items-center gap-2">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-500 flex-shrink-0"
+                                fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                            </svg>
+                            <p class="text-xs text-gray-600">
+                                Đơn này gồm <strong class="text-gray-900" x-text="getReviewBillCount()"></strong> bill
+                                <span x-show="getReviewPromoBillCount() > 0">— hàng mã Z nằm ở bill riêng</span>
                             </p>
-                            <ul class="mt-2 space-y-1">
-                                <template x-for="it in [...(itemReview.giftItems || []), ...(itemReview.mainItems || [])].filter(x => x.excluded)" :key="it.item_id">
-                                    <li class="flex items-center gap-2 text-sm text-orange-800">
-                                        <span class="font-bold text-red-600">✗</span>
-                                        <span x-text="(it.name || ('Item #' + it.item_id)) + (it.sku ? ' (' + it.sku + ')' : '') + (it.is_gift ? '' : ' [Chính]')"></span>
-                                    </li>
+                        </div>
+
+                        <!-- BILL 1: gửi lên thuế -->
+                        <div class="rounded-xl border-2 border-blue-300 bg-white overflow-hidden">
+                            <div class="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-blue-900 flex items-center gap-1.5">
+                                        <span class="inline-block h-2 w-2 rounded-full bg-blue-600"></span>
+                                        Bill gửi cơ quan thuế
+                                    </p>
+                                    <p class="text-xs text-blue-700 font-mono truncate" x-text="itemReview.sale_code || ''"></p>
+                                </div>
+                                <span class="flex-shrink-0 text-xs font-bold text-white bg-blue-600 rounded-full px-2.5 py-0.5"
+                                    x-text="getReviewTaxBillCount() + ' dòng'"></span>
+                            </div>
+                            <div class="divide-y divide-gray-100">
+                                <template x-for="it in (itemReview.taxBillItems || [])" :key="'tax_' + it.item_id">
+                                    <button type="button" x-on:click="explainReviewLineLocked(it)"
+                                        class="w-full text-left px-3 py-2 hover:bg-blue-50/60 flex items-start gap-2">
+                                        <span class="text-blue-600 font-bold text-sm mt-0.5">✓</span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-sm text-gray-800 truncate"
+                                                x-text="it.name || ('Item #' + it.item_id)"></span>
+                                            <span class="block text-xs text-gray-500 font-mono"
+                                                x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
+                                        </span>
+                                        <span x-show="it.is_gift"
+                                            class="flex-shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 rounded px-1.5 py-0.5">TẶNG 0đ</span>
+                                    </button>
                                 </template>
-                            </ul>
-                            <p class="mt-3 text-xs text-orange-700 font-semibold">Nhân viên chịu trách nhiệm. Bấm "Xác nhận & Gửi lại" để lưu và tiến hành gửi lại.</p>
+                                <p x-show="getReviewTaxBillCount() === 0" class="px-3 py-3 text-sm text-gray-400 italic">
+                                    Không có dòng nào lên hoá đơn thuế.</p>
+                            </div>
+                        </div>
+
+                        <!-- BILL 2: hàng mã Z -->
+                        <div x-show="getReviewPromoBillCount() > 0" x-cloak
+                            class="rounded-xl border-2 border-purple-300 bg-white overflow-hidden">
+                            <div class="px-3 py-2 bg-purple-50 border-b border-purple-200 flex items-center justify-between gap-2">
+                                <div class="min-w-0">
+                                    <p class="text-sm font-bold text-purple-900 flex items-center gap-1.5">
+                                        <span class="inline-block h-2 w-2 rounded-full bg-purple-600"></span>
+                                        Bill khuyến mãi (mã Z) — KHÔNG gửi thuế
+                                    </p>
+                                    <p class="text-xs text-purple-700 font-mono truncate"
+                                        x-text="itemReview.promoSplit ? itemReview.promoSplit.sale_code : 'Chưa tách phiếu (đơn cũ)'"></p>
+                                </div>
+                                <span class="flex-shrink-0 text-xs font-bold text-white bg-purple-600 rounded-full px-2.5 py-0.5"
+                                    x-text="getReviewPromoBillCount() + ' dòng'"></span>
+                            </div>
+                            <div class="divide-y divide-gray-100">
+                                <template x-for="it in (itemReview.promoBillItems || [])" :key="'promo_' + it.item_id">
+                                    <button type="button" x-on:click="explainReviewLineLocked(it)"
+                                        class="w-full text-left px-3 py-2 hover:bg-purple-50/60 flex items-start gap-2">
+                                        <span class="text-purple-500 font-bold text-sm mt-0.5">✗</span>
+                                        <span class="min-w-0 flex-1">
+                                            <span class="block text-sm text-gray-800 truncate"
+                                                x-text="it.name || ('Item #' + it.item_id)"></span>
+                                            <span class="block text-xs text-gray-500 font-mono"
+                                                x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
+                                        </span>
+                                        <span x-show="!it.from_split_ticket"
+                                            class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
+                                    </button>
+                                </template>
+                            </div>
+                            <p class="px-3 py-2 text-xs text-purple-700 bg-purple-50/60 border-t border-purple-200">
+                                Phiếu này vẫn in bill cho khách và vẫn nằm trong sổ, chỉ không kèm lên hoá đơn thuế.
+                            </p>
+                        </div>
+
+                        <!-- CHẶN: còn mã Z nằm chung phiếu gửi thuế -->
+                        <div x-show="hasReviewUnsplitPromoItems()" x-cloak
+                            class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3">
+                            <p class="text-sm font-bold text-red-900">⚠ Có mã hàng đuôi Z chưa được tách khỏi phiếu này</p>
+                            <p class="text-xs text-red-800 mt-1">
+                                <span x-text="getReviewUnsplitPromoLabel()"></span>
+                                — không gửi lên cơ quan thuế được. Cần bộ phận cấu hình chính sách xử lý mã hàng
+                                rồi mới gửi lại.
+                            </p>
+                        </div>
+
+                        <!-- Đơn TOÀN mã Z -->
+                        <div x-show="itemReview.isPromoSplitSale || (getReviewTaxBillCount() === 0 && getReviewPromoBillCount() > 0)"
+                            x-cloak class="rounded-xl border-2 border-purple-400 bg-purple-50 px-4 py-3">
+                            <p class="text-sm font-bold text-purple-900">Đơn hàng mã Z — không cần qua thuế</p>
+                            <p class="text-xs text-purple-800 mt-1">
+                                Toàn bộ đơn là hàng mã Z nên không phát hành hoá đơn.
+                            </p>
+                        </div>
+
+                        <!-- Bước xác nhận: CHỈ hỏi lại khi có hàng dưới 24 tháng -->
+                        <div x-show="itemReview.confirmStep" x-cloak
+                            class="rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-4">
+                            <p class="text-sm font-bold text-orange-900 flex items-center gap-2">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 flex-shrink-0" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+                                </svg>
+                                Đơn có sản phẩm dưới 24 tháng — kiểm tra lại rồi Enter lần nữa
+                            </p>
+                            <p class="mt-2 text-xs text-orange-800">
+                                Hoá đơn gửi lại vẫn chỉ gồm <strong x-text="getReviewTaxBillCount()"></strong> dòng của
+                                bill thuế; hàng mã Z không kèm theo.
+                            </p>
                         </div>
 
                         <div x-show="itemReview.message" class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2" x-text="itemReview.message"></div>
@@ -735,7 +655,11 @@ HTML;
 
             <!-- ── FOOTER ── -->
             <div class="flex-shrink-0 flex items-center justify-between px-5 py-3 border-t bg-white gap-2">
-                <span class="text-xs text-gray-400 hidden sm:block">Preview không lưu backend · Xác nhận để gửi lại lên CQT</span>
+                <span class="hidden sm:flex items-center gap-2 rounded-xl border-2 border-blue-500 bg-blue-50 px-3 py-1.5">
+                    <kbd class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-sans text-sm font-extrabold shadow-sm">Enter</kbd>
+                    <span class="text-sm font-bold text-blue-900"
+                        x-text="hasReviewUnsplitPromoItems() ? 'không gửi được — đơn còn mã Z' : 'để gửi lại lên cơ quan thuế'"></span>
+                </span>
                 <div class="flex flex-wrap gap-2 ml-auto">
                     <button type="button" x-on:click="closeItemReview()" :disabled="itemReview.isSaving"
                         class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60">
@@ -746,6 +670,7 @@ HTML;
                         Quay lại điều chỉnh
                     </button>
                     <button type="button" x-show="!itemReview.isLoading" x-on:click="proceedItemReview()" :disabled="itemReview.isSaving"
+                        :disabled="itemReview.isSaving || hasReviewUnsplitPromoItems() || getReviewTaxBillCount() === 0"
                         :style="itemReview.confirmStep ? 'background:#ea580c;' : 'background:#2563eb;'"
                         class="px-4 py-2 rounded-lg text-sm font-semibold text-white hover:opacity-90 disabled:opacity-60 flex items-center gap-2">
                         <svg x-show="itemReview.isSaving" class="animate-spin h-4 w-4" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
@@ -753,8 +678,14 @@ HTML;
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
                         </svg>
                         <span x-show="itemReview.isSaving">Đang xử lý...</span>
-                        <span x-show="!itemReview.isSaving && itemReview.confirmStep">Xác nhận &amp; Gửi lại</span>
-                        <span x-show="!itemReview.isSaving && !itemReview.confirmStep">Tiếp tục →</span>
+                        <span x-show="!itemReview.isSaving && itemReview.confirmStep">Đã kiểm tra — gửi lại lên
+                            thuế</span>
+                        <span
+                            x-show="!itemReview.isSaving && !itemReview.confirmStep && !hasReviewUnsplitPromoItems()">Gửi
+                            lại lên cơ quan thuế →</span>
+                        <!-- Còn mã Z: nút bị khoá, nói luôn lý do trên mặt nút -->
+                        <span x-show="!itemReview.isSaving && !itemReview.confirmStep && hasReviewUnsplitPromoItems()"
+                            x-cloak>Đơn còn mã Z — không gửi được</span>
                     </button>
                 </div>
             </div>
