@@ -386,17 +386,20 @@ class TGS_POS_QR_Config
     /**
      * Quyền tối thiểu để shop tự cấu hình QR của chính shop mình.
      *
-     * Chọn 'edit_posts' chứ không phải 'read' như các submenu POS khác, vì trang
-     * này CÓ UPLOAD FILE: để 'read' thì mọi tài khoản subscriber trên site đều
-     * đẩy được file lên. Vai trò tmd_pos_user (nhân viên bán hàng) có sẵn
-     * edit_posts nên vẫn vào bình thường; 'upload_files' thì ngược lại, đúng
-     * nghĩa hơn nhưng tmd_pos_user KHÔNG có, dùng là khoá cửa chính shop.
+     * 'read' = MỌI tài khoản đăng nhập được vào site đều gửi được ảnh. Đây là
+     * quyết định của nghiệp vụ: tài khoản nhân viên ngoài thực tế có vai trò rất
+     * lung tung, đặt ở edit_posts là nhiều shop không gửi nổi, mà tuần triển
+     * khai thì cần thu đủ 650 shop.
      *
-     * Cần nới hay siết thì filter lại, không sửa vào đây.
+     * Đổi lại, phần chặn nằm ở chỗ khác: chỉ nhận file ẢNH (kiểm bằng nội dung
+     * file chứ không tin phần mở rộng), tối đa 8MB, và vẫn phải đăng nhập.
+     *
+     * Cần siết lại thì filter, đừng sửa vào đây:
+     *   add_filter('tgs_pos_qr_config_capability', fn() => 'edit_posts');
      */
     public static function shop_capability()
     {
-        return apply_filters('tgs_pos_qr_config_capability', 'edit_posts');
+        return apply_filters('tgs_pos_qr_config_capability', 'read');
     }
 
     public static function add_shop_menu()

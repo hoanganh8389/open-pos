@@ -136,23 +136,24 @@ hàng trăm lần khi nhập sang phần mềm VietQR.
 
 | Trang | Quyền |
 |---|---|
-| Cấu hình QR (phía shop) | `edit_posts` |
+| Cấu hình QR và bill (phía shop) | `read` — **mọi tài khoản đăng nhập** |
 | QR các shop (tổng hợp) | `manage_network` |
 
-Chọn `edit_posts` chứ không phải `read` như các submenu POS khác vì trang này **có upload file**:
-để `read` thì mọi tài khoản subscriber trên site đều đẩy được file lên. Vai trò `tmd_pos_user`
-(nhân viên bán hàng) có sẵn `edit_posts` nên vẫn vào bình thường.
+Để `read` là quyết định của nghiệp vụ: tài khoản nhân viên ngoài thực tế có vai trò rất lung tung
+(nhiều shop chỉ có tài khoản mức subscriber), đặt ở `edit_posts` là nhiều shop không gửi nổi — như
+shop 8030 gặp phải, chỉ thấy dòng "Tài khoản của bạn chỉ xem được thông tin này".
 
-Cần nới hoặc siết thì dùng filter, đừng sửa vào mã nguồn:
+Đánh đổi: bất kỳ ai đăng nhập được vào site shop đều đẩy được file lên. Phần chặn nằm ở chỗ khác —
+ảnh bị kiểm theo **nội dung file** (`wp_check_filetype_and_ext`) chứ không tin phần mở rộng, chỉ
+nhận JPG / PNG / WEBP / GIF, tối đa 8MB, và vẫn phải đăng nhập.
+
+Sau đợt triển khai, nếu muốn siết lại thì dùng filter, đừng sửa mã nguồn:
 
 ```php
 add_filter('tgs_pos_qr_config_capability', function () {
-    return 'manage_options';   // chỉ quản lý cửa hàng mới cấu hình được
+    return 'edit_posts';   // hoặc 'manage_options' nếu chỉ cho quản lý cửa hàng
 });
 ```
-
-Ảnh upload lên bị chặn theo **nội dung file** (`wp_check_filetype_and_ext`) chứ không tin phần mở
-rộng: chỉ nhận JPG / PNG / WEBP / GIF, tối đa 8MB.
 
 ---
 
