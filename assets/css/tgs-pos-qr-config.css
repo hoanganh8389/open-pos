@@ -1,0 +1,766 @@
+/**
+ * Giao diện 2 trang cấu hình / tổng hợp QR shop.
+ *
+ * Dùng chung 1 file cho cả 2 trang vì cùng bảng màu, cùng kiểu thẻ. Bám theo
+ * admin WordPress (dashicons, .wrap, .button) chứ không kéo Bootstrap vào:
+ * trang này nằm trong wp-admin thuần, không phải trong khung tgs-shop-management.
+ */
+
+:root {
+    --qr-navy: #1f3864;
+    --qr-blue: #2e75b6;
+    --qr-blue-pale: #f2f7fc;
+    --qr-green: #1e7b46;
+    --qr-green-pale: #e6f6ec;
+    --qr-amber: #9a6700;
+    --qr-amber-pale: #fff8e1;
+    --qr-red: #b32d2e;
+    --qr-red-pale: #fdecea;
+    --qr-grey: #646970;
+    --qr-line: #dcdcde;
+}
+
+/* ==========================================================================
+   TRANG SHOP - Cấu hình QR
+   ========================================================================== */
+
+.tgs-qr-wrap {
+    max-width: 1080px;
+}
+
+.tgs-qr-title {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 24px;
+    margin-bottom: 4px;
+}
+
+.tgs-qr-title .dashicons {
+    font-size: 28px;
+    width: 28px;
+    height: 28px;
+    color: var(--qr-blue);
+}
+
+.tgs-qr-sub {
+    color: var(--qr-grey);
+    font-size: 14px;
+    margin: 0 0 16px;
+}
+
+.tgs-qr-code-chip {
+    display: inline-block;
+    margin-left: 8px;
+    padding: 2px 10px;
+    border-radius: 20px;
+    background: var(--qr-blue-pale);
+    color: var(--qr-navy);
+    font-weight: 600;
+    font-size: 13px;
+}
+
+.tgs-qr-notice {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 16px;
+    border-radius: 6px;
+    border-left: 4px solid;
+    margin-bottom: 16px;
+    font-size: 14px;
+}
+
+.tgs-qr-notice.is-success {
+    background: var(--qr-green-pale);
+    border-color: var(--qr-green);
+    color: var(--qr-green);
+}
+
+.tgs-qr-notice.is-error {
+    background: var(--qr-red-pale);
+    border-color: var(--qr-red);
+    color: var(--qr-red);
+}
+
+/* Khối trạng thái - phần nhân viên đọc đầu tiên */
+.tgs-qr-status {
+    display: flex;
+    gap: 14px;
+    padding: 16px 20px;
+    border-radius: 8px;
+    margin-bottom: 20px;
+    border: 1px solid var(--qr-line);
+}
+
+.tgs-qr-status .dashicons {
+    font-size: 26px;
+    width: 26px;
+    height: 26px;
+    flex-shrink: 0;
+}
+
+.tgs-qr-status p {
+    margin: 4px 0 0;
+    font-size: 14px;
+}
+
+.tgs-qr-status strong {
+    font-size: 16px;
+}
+
+.tgs-qr-status.is-done {
+    background: var(--qr-green-pale);
+    border-color: #a7d7ba;
+}
+
+.tgs-qr-status.is-done .dashicons {
+    color: var(--qr-green);
+}
+
+.tgs-qr-status.is-todo {
+    background: var(--qr-amber-pale);
+    border-color: #f0d68a;
+}
+
+.tgs-qr-status.is-todo .dashicons {
+    color: var(--qr-amber);
+}
+
+.tgs-qr-status-hint {
+    color: var(--qr-grey);
+    font-size: 13px !important;
+}
+
+.tgs-qr-grid {
+    display: grid;
+    grid-template-columns: minmax(300px, 380px) 1fr;
+    gap: 20px;
+    align-items: start;
+}
+
+@media (max-width: 900px) {
+    .tgs-qr-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.tgs-qr-card {
+    background: #fff;
+    border: 1px solid var(--qr-line);
+    border-radius: 8px;
+    padding: 20px;
+}
+
+.tgs-qr-card h2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 16px;
+    margin: 0 0 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--qr-line);
+    color: var(--qr-navy);
+}
+
+.tgs-qr-card h2 .dashicons {
+    color: var(--qr-blue);
+}
+
+.tgs-qr-req {
+    color: #dc2626;
+}
+
+/* Nhãn "không bắt buộc" - nói thẳng ra để shop không tưởng phải điền hết mới lưu được */
+.tgs-qr-optional {
+    margin-left: auto;
+    padding: 2px 9px;
+    border-radius: 10px;
+    background: #eef2f6;
+    color: var(--qr-grey);
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+/* Ô xem trước ảnh QR - vuông để ảnh QR không bị bóp méo */
+.tgs-qr-preview {
+    aspect-ratio: 1;
+    border: 2px dashed var(--qr-line);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    background: #fafafa;
+    margin-bottom: 14px;
+}
+
+.tgs-qr-preview img {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+}
+
+.tgs-qr-placeholder {
+    text-align: center;
+    color: #a7aaad;
+}
+
+.tgs-qr-placeholder .dashicons {
+    font-size: 48px;
+    width: 48px;
+    height: 48px;
+}
+
+.tgs-qr-placeholder p {
+    margin: 8px 0 0;
+    font-size: 14px;
+}
+
+/* Nút chọn file: input file gốc quá bé trên điện thoại nên ẩn đi, thay bằng
+   một vùng bấm to cho nhân viên dễ chạm. */
+.tgs-qr-file-label {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    width: 100%;
+    padding: 12px;
+    border-radius: 6px;
+    background: var(--qr-blue);
+    color: #fff;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+    box-sizing: border-box;
+}
+
+.tgs-qr-file-label:hover {
+    background: var(--qr-navy);
+}
+
+#tgsQrImage {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+    overflow: hidden;
+}
+
+.tgs-qr-hint {
+    display: block;
+    color: var(--qr-grey);
+    font-size: 12.5px;
+    margin: 8px 0 0;
+    line-height: 1.5;
+}
+
+.tgs-qr-field {
+    margin-top: 16px;
+}
+
+.tgs-qr-field label {
+    display: block;
+    font-weight: 600;
+    font-size: 13.5px;
+    margin-bottom: 5px;
+    color: #1d2327;
+}
+
+.tgs-qr-field input[type="text"],
+.tgs-qr-field select,
+.tgs-qr-field textarea {
+    width: 100%;
+    max-width: none;
+    box-sizing: border-box;
+}
+
+.tgs-qr-field input[type="text"] {
+    font-size: 15px;
+    padding: 7px 10px;
+}
+
+.tgs-qr-actions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-top: 20px;
+    padding: 18px 20px;
+    background: #fff;
+    border: 1px solid var(--qr-line);
+    border-radius: 8px;
+}
+
+.tgs-qr-actions .button-hero {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.tgs-qr-actions-hint {
+    color: var(--qr-grey);
+    font-size: 13px;
+}
+
+/* ==========================================================================
+   TRANG QUẢN TRỊ - Tổng hợp QR toàn hệ thống
+   ========================================================================== */
+
+.tgs-qro-wrap {
+    max-width: 1600px;
+}
+
+.tgs-qro-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.tgs-qro-head h1 {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 24px;
+    margin-bottom: 4px;
+}
+
+.tgs-qro-head h1 .dashicons {
+    font-size: 28px;
+    width: 28px;
+    height: 28px;
+    color: var(--qr-blue);
+}
+
+.tgs-qro-sub {
+    color: var(--qr-grey);
+    font-size: 13.5px;
+    margin: 0;
+}
+
+.tgs-qro-head-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.tgs-qro-head-actions .button {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.tgs-qro-rescan-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--qr-blue-pale);
+    border: 1px solid #bcd6ef;
+    border-radius: 6px;
+    margin-bottom: 16px;
+    font-size: 13.5px;
+    color: var(--qr-navy);
+}
+
+.tgs-qro-rescan-track {
+    flex: 1;
+    height: 8px;
+    background: #fff;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.tgs-qro-rescan-fill {
+    height: 100%;
+    width: 0;
+    background: var(--qr-blue);
+    transition: width 0.2s;
+}
+
+/* Thẻ số liệu kiêm nút lọc */
+.tgs-qro-stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.tgs-qro-stat {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 14px 16px;
+    background: #fff;
+    border: 1px solid var(--qr-line);
+    border-left: 4px solid var(--qr-grey);
+    border-radius: 6px;
+    cursor: pointer;
+    text-align: left;
+    transition: box-shadow 0.15s, transform 0.15s;
+}
+
+.tgs-qro-stat:hover {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+    transform: translateY(-1px);
+}
+
+.tgs-qro-stat.is-active {
+    box-shadow: 0 0 0 2px var(--qr-navy) inset;
+}
+
+.tgs-qro-stat-num {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.1;
+    color: #1d2327;
+}
+
+.tgs-qro-stat-label {
+    font-size: 13px;
+    color: var(--qr-grey);
+}
+
+.tgs-qro-stat.is-sent { border-left-color: var(--qr-blue); }
+.tgs-qro-stat.is-missing { border-left-color: var(--qr-red); }
+.tgs-qro-stat.is-approved { border-left-color: var(--qr-green); }
+.tgs-qro-stat.is-rejected { border-left-color: var(--qr-amber); }
+
+.tgs-qro-progress {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 16px;
+    font-size: 13.5px;
+    color: var(--qr-grey);
+}
+
+.tgs-qro-progress-track {
+    flex: 1;
+    max-width: 480px;
+    height: 10px;
+    background: #e8e8e8;
+    border-radius: 5px;
+    overflow: hidden;
+}
+
+.tgs-qro-progress-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--qr-blue), var(--qr-green));
+    border-radius: 5px;
+}
+
+.tgs-qro-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 12px;
+}
+
+.tgs-qro-search {
+    flex: 1;
+    max-width: 480px;
+    padding: 7px 12px;
+    font-size: 14px;
+}
+
+.tgs-qro-count {
+    color: var(--qr-grey);
+    font-size: 13px;
+}
+
+/* ---------- Bảng ---------- */
+
+.tgs-qro-table {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.tgs-qro-table th {
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.tgs-qro-table td {
+    vertical-align: top;
+    padding: 12px 10px;
+}
+
+.tgs-qro-table .col-code { width: 190px; }
+.tgs-qro-table .col-qr { width: 130px; }
+.tgs-qro-table .col-bank { width: 220px; }
+.tgs-qro-table .col-who { width: 170px; }
+.tgs-qro-table .col-status { width: 150px; }
+.tgs-qro-table .col-act { width: 120px; }
+
+/* Dòng shop chưa gửi - phải đập vào mắt, đây là nhóm cần đi đòi */
+.tgs-qro-row.is-missing {
+    background: var(--qr-red-pale) !important;
+}
+
+.tgs-qro-shopcode {
+    display: block;
+    font-size: 15px;
+    color: var(--qr-navy);
+}
+
+.tgs-qro-shopname {
+    display: block;
+    font-size: 12.5px;
+    color: var(--qr-grey);
+    margin-top: 1px;
+}
+
+.tgs-qro-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-size: 12px;
+    margin-top: 5px;
+    text-decoration: none;
+}
+
+.tgs-qro-link .dashicons {
+    font-size: 13px;
+    width: 13px;
+    height: 13px;
+}
+
+.tgs-qro-thumb {
+    width: 96px;
+    height: 96px;
+    object-fit: contain;
+    background: #fff;
+    border: 1px solid var(--qr-line);
+    border-radius: 6px;
+    cursor: zoom-in;
+    display: block;
+    transition: box-shadow 0.15s;
+}
+
+.tgs-qro-thumb:hover {
+    box-shadow: 0 0 0 2px var(--qr-blue);
+}
+
+.tgs-qro-noqr {
+    display: inline-block;
+    padding: 30px 0;
+    color: #b32d2e;
+    font-size: 12.5px;
+    font-style: italic;
+}
+
+.tgs-qro-bank {
+    display: block;
+    font-weight: 600;
+    font-size: 13px;
+}
+
+/* Số TK bấm phát là copy - thao tác lặp 650 lần khi nhập sang phần mềm VietQR */
+.tgs-qro-acc {
+    display: inline-block;
+    margin-top: 3px;
+    font-family: Consolas, Monaco, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    color: var(--qr-navy);
+    background: var(--qr-blue-pale);
+    padding: 2px 8px;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.tgs-qro-acc.is-copied {
+    background: var(--qr-green-pale);
+    color: var(--qr-green);
+}
+
+.tgs-qro-holder {
+    display: block;
+    margin-top: 3px;
+    font-size: 12.5px;
+    text-transform: uppercase;
+}
+
+.tgs-qro-bin {
+    display: block;
+    margin-top: 2px;
+    font-size: 11px;
+    color: var(--qr-grey);
+}
+
+.tgs-qro-time,
+.tgs-qro-phone,
+.tgs-qro-times {
+    display: block;
+    font-size: 12px;
+    color: var(--qr-grey);
+    margin-top: 2px;
+}
+
+.tgs-qro-times {
+    color: var(--qr-amber);
+    font-style: italic;
+}
+
+.tgs-qro-muted {
+    color: #a7aaad;
+    font-size: 12.5px;
+}
+
+.tgs-qro-badge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 12px;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.tgs-qro-badge.is-missing {
+    background: var(--qr-red-pale);
+    color: var(--qr-red);
+}
+
+.tgs-qro-badge.is-pending {
+    background: var(--qr-amber-pale);
+    color: var(--qr-amber);
+}
+
+.tgs-qro-badge.is-approved {
+    background: var(--qr-green-pale);
+    color: var(--qr-green);
+}
+
+.tgs-qro-badge.is-rejected {
+    background: #fdeeda;
+    color: #c2410c;
+}
+
+.tgs-qro-shopnote {
+    display: block;
+    font-size: 12.5px;
+    color: #3c434a;
+    background: var(--qr-amber-pale);
+    border-radius: 4px;
+    padding: 5px 8px;
+    margin-bottom: 6px;
+}
+
+.tgs-qro-shopnote .dashicons {
+    font-size: 14px;
+    width: 14px;
+    height: 14px;
+    vertical-align: -2px;
+    margin-right: 3px;
+    color: var(--qr-amber);
+}
+
+.tgs-qro-adminnote {
+    width: 100%;
+    font-size: 12.5px;
+    min-height: 46px;
+    box-sizing: border-box;
+}
+
+.col-act .button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    width: 100%;
+    margin-bottom: 5px;
+}
+
+.col-act .button .dashicons {
+    font-size: 15px;
+    width: 15px;
+    height: 15px;
+}
+
+.tgs-qro-approve.is-on {
+    background: var(--qr-green);
+    border-color: var(--qr-green);
+    color: #fff;
+}
+
+.tgs-qro-reject.is-on {
+    background: #c2410c;
+    border-color: #c2410c;
+    color: #fff;
+}
+
+.tgs-qro-empty,
+.tgs-qro-noresult {
+    text-align: center;
+    padding: 48px 20px;
+    color: var(--qr-grey);
+    background: #fff;
+    border: 1px solid var(--qr-line);
+    border-radius: 8px;
+}
+
+.tgs-qro-empty .dashicons,
+.tgs-qro-noresult .dashicons {
+    font-size: 40px;
+    width: 40px;
+    height: 40px;
+    color: #c3c4c7;
+}
+
+/* ---------- Xem ảnh QR phóng to ---------- */
+
+.tgs-qro-lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 160000;
+    background: rgba(0, 0, 0, 0.82);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 40px;
+}
+
+.tgs-qro-lightbox[hidden] {
+    display: none;
+}
+
+.tgs-qro-lightbox figure {
+    margin: 0;
+    text-align: center;
+    max-width: 92vw;
+    max-height: 88vh;
+}
+
+.tgs-qro-lightbox img {
+    max-width: 100%;
+    max-height: 78vh;
+    background: #fff;
+    padding: 12px;
+    border-radius: 8px;
+    object-fit: contain;
+}
+
+.tgs-qro-lightbox figcaption {
+    color: #fff;
+    margin-top: 12px;
+    font-size: 15px;
+    font-weight: 600;
+}
+
+.tgs-qro-lightbox-close {
+    position: absolute;
+    top: 16px;
+    right: 24px;
+    background: transparent;
+    border: 0;
+    color: #fff;
+    font-size: 40px;
+    line-height: 1;
+    cursor: pointer;
+}

@@ -3353,6 +3353,7 @@ if (
                                 'stock_max_new' => 'settings',
                                 'selling_policies' => 'settings',
                                 'viettel_tax' => 'settings',
+                                'qr_config' => 'settings',
                             ];
                             foreach ($compact_sidebar_groups as $sidebar_group) {
                                 foreach (($sidebar_group['items'] ?? []) as $item) {

@@ -45,6 +45,10 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'stock_max_new', 'label' => 'Đăng ký max hàng mới', 'url' => home_url('pos-stock-max-new'), 'icon' => 'spark-box'],
                     ['key' => 'selling_policies', 'label' => 'Chính sách bán hàng', 'url' => home_url('pos-selling-policies'), 'icon' => 'shield-doc'],
                     ['key' => 'viettel_tax', 'label' => 'Gửi thuế', 'url' => home_url('pos-viettel-tax'), 'icon' => 'paper-plane'],
+                    // Không trỏ tới trang nào: JS của tgs-pos-qr-modal bắt đúng
+                    // chuỗi '#tgs-qr-config' này rồi mở modal khai báo QR ngay
+                    // tại chỗ. Xem TGS_POS_QR_Frontend::MENU_SENTINEL.
+                    ['key' => 'qr_config', 'label' => 'Cấu hình QR', 'url' => '#tgs-qr-config', 'icon' => 'qr'],
                     ['key' => 'settings', 'label' => 'Cài đặt', 'url' => home_url('pos-settings'), 'icon' => 'settings'],
                 ],
             ],
@@ -84,6 +88,8 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="m4.75 11.5 13.5-5.5-3.75 12-3.25-4-4 .75 2-3.25-4.5-1Z" />';
             case 'settings':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5Zm7 3.75-.96.56a1.2 1.2 0 0 0-.56 1.36l.2 1.08-1.9 1.1-.78-.8a1.2 1.2 0 0 0-1.34-.26l-1.04.42a1.2 1.2 0 0 0-.76 1.13V18h-2v-1.41a1.2 1.2 0 0 0-.76-1.13l-1.04-.42a1.2 1.2 0 0 0-1.34.26l-.78.8-1.9-1.1.2-1.08a1.2 1.2 0 0 0-.56-1.36L5 12l.96-.56a1.2 1.2 0 0 0 .56-1.36l-.2-1.08 1.9-1.1.78.8a1.2 1.2 0 0 0 1.34.26l1.04-.42a1.2 1.2 0 0 0 .76-1.13V6h2v1.41a1.2 1.2 0 0 0 .76 1.13l1.04.42a1.2 1.2 0 0 0 1.34-.26l.78-.8 1.9 1.1-.2 1.08a1.2 1.2 0 0 0 .56 1.36L19 12Z" />';
+            case 'qr':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.75 4.75h4.5v4.5h-4.5v-4.5Zm10 0h4.5v4.5h-4.5v-4.5Zm-10 10h4.5v4.5h-4.5v-4.5Zm10 0h1.75m2.75 0h-1m-3.5 2.5v2m3.5-2h1.75m-1.75 2h-1.75" />';
             case 'bank':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.75 9.25 12 5l7.25 4.25M6.5 10.5V17m3.75-6.5V17m3.5-6.5V17m3.75-6.5V17M4.75 19h14.5" />';
             case 'book-open':
