@@ -37,7 +37,6 @@ $store_website = get_option('tgs_shop_website', 'www.thegioisua.com');
 $store_hours = get_option('tgs_shop_hours', '7h - 21h30');
 $store_logo = get_option('tgs_shop_logo', '');
 $startup_logo = TMDPOS_PLUGIN_URL . 'assets/images/logo.webp';
-$default_tax_percent = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
 
 if (!function_exists('tgs_pos_normalize_current_site_logo_url')) {
     function tgs_pos_normalize_current_site_logo_url($logo_url)
@@ -127,7 +126,6 @@ if (
     <script>
     window.posTailwindConfig = {
         ajaxUrl: '<?php echo admin_url('admin-ajax.php'); ?>',
-        defaultTaxPercent: <?php echo wp_json_encode($default_tax_percent); ?>,
         nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
         tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
         dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',
@@ -1537,6 +1535,32 @@ if (
     .pos-compact-table td[data-cell-key="price"] .pos-cart-free {
         font-weight: 800;
         color: #106B3C;
+    }
+
+    /* Dòng chưa khai thuế suất: chặn ra đơn, nên phải thấy từ xa */
+    .pos-cart-tax-missing {
+        display: inline-flex;
+        align-items: center;
+        padding: 1px 7px;
+        border-radius: 999px;
+        border: 1px solid #F0B3B3;
+        background: #FDECEC;
+        color: #9B1C1C;
+        font-size: 11px;
+        font-weight: 800;
+        white-space: nowrap;
+    }
+
+    .pos-compact-table tbody tr.is-tax-missing td {
+        background: #FEF2F2;
+    }
+
+    .pos-compact-table tbody tr.is-tax-missing:hover td {
+        background: #FDE3E3;
+    }
+
+    .pos-compact-table tbody tr.is-tax-missing td:first-child {
+        box-shadow: inset 3px 0 0 #DC2626;
     }
 
     .pos-compact-table tbody tr.pos-compact-cart-flash td {
@@ -3968,7 +3992,19 @@ if (
                                                   :title="getStockHoldTooltip(item)"
                                                   x-text="'(−' + getOtherTabsHoldingQty(item) + ')'"></span>
                                         </td>
-                                        <td data-cell-key="tax" x-text="item.tax || 0"></td>
+                                        <!-- Chưa khai thuế suất thì nói thẳng ở ô thuế: hiện "0"
+                                             là thu ngân tưởng hàng miễn thuế, bán xong mới vỡ. -->
+                                        <td data-cell-key="tax">
+                                            <template x-if="isCartItemTaxMissing(item)">
+                                                <span class="pos-cart-tax-missing"
+                                                    title="Mã hàng này chưa khai thuế suất trong danh mục — không ra đơn được">
+                                                    chưa khai
+                                                </span>
+                                            </template>
+                                            <template x-if="!isCartItemTaxMissing(item)">
+                                                <span x-text="item.tax || 0"></span>
+                                            </template>
+                                        </td>
                                         <td data-cell-key="discount_percent"
                                             x-text="getCompactCartDiscountPercent(item)"></td>
                                         <td data-cell-key="discount_value"

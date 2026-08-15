@@ -639,7 +639,10 @@ window.posUiMethods = {
   getCompactCartRowClass(item) {
     const classes = [];
 
-    if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
+    // Chưa khai thuế suất là dòng chặn ra đơn → ưu tiên cao nhất, tô đỏ
+    if (this.isCartItemTaxMissing && this.isCartItemTaxMissing(item)) {
+      classes.push("is-tax-missing");
+    } else if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
       classes.push("is-promo-gift");
     } else if (this.getCompactCartDiscountValue(item) > 0) {
       // Dòng đang được giảm tiền: tô cam để tách hẳn với dòng quà 0đ (xanh lá)
@@ -669,6 +672,17 @@ window.posUiMethods = {
     if (typeof this.showToast === "function") {
       const productName = String(product?.name || product?.product_name || "Sản phẩm").trim();
       const suffix = quantity > 1 ? ` x${quantity}` : "";
+
+      // Báo NGAY lúc thêm, đừng để tới lúc bấm thanh toán mới biết không bán
+      // được — khách đang đứng chờ ở quầy.
+      if (product?.tax_missing || product?.taxMissing) {
+        this.showToast(
+          "error",
+          `${productName} chưa khai thuế suất — thêm được vào giỏ nhưng KHÔNG ra đơn được.`,
+        );
+        return;
+      }
+
       this.showToast("success", `Đã thêm ${productName}${suffix}`);
     }
   },

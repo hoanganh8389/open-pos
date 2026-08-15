@@ -365,6 +365,28 @@ window.posCartVerifyMethods = {
       item.stockQty = freshStock;
       item.stock_qty = freshStock;
 
+      /*
+       * Thuế suất cũng phải là số mới nhất của danh mục: quản trị vừa khai
+       * thuế cho mã đang nằm trong giỏ thì lần kiểm tra này tự mở khoá, và
+       * ngược lại — mã bị xoá thuế suất là chặn ngay, không để lọt ra đơn.
+       */
+      if (Object.prototype.hasOwnProperty.call(stockInfo, "tax_missing")) {
+        const freshTax = Number(stockInfo.tax || 0) || 0;
+        const freshTaxMissing = Number(stockInfo.tax_missing || 0) === 1;
+        const oldTaxMissing = !!(item.taxMissing || item.tax_missing);
+
+        if (freshTaxMissing !== oldTaxMissing || freshTax !== Number(item.tax || 0)) {
+          const msg = freshTaxMissing
+            ? "Mã này CHƯA khai thuế suất — không ra đơn được"
+            : `Thuế suất ${Number(item.tax || 0)}% → ${freshTax}%`;
+          item.tax = freshTax;
+          item.taxMissing = freshTaxMissing;
+          item.tax_missing = freshTaxMissing;
+          notes.push(msg);
+          report.changes.push({ sku, name: item.name, type: "tax_changed", message: msg });
+        }
+      }
+
       // Chốt giá & ĐVT ĐANG hiển thị TRƯỚC khi thay bảng cấu hình mới,
       // nếu không thì lát nữa so sánh giá cũ với chính nó → không phát hiện
       // được là giá vừa đổi.

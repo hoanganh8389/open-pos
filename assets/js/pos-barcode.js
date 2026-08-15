@@ -729,6 +729,7 @@ window.posBarcodeMethods = {
             price: p.price,
             priceBeforeTax: p.price_before_tax || p.price,
             tax: p.tax || 0,
+            tax_missing: !!(p.tax_missing || p.taxMissing),
             image: p.image,
             barcode_main: p.barcode_main || '',
             barcodeMain: p.barcode_main || '',

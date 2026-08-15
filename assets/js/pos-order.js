@@ -29,6 +29,15 @@ window.posOrderMethods = {
       this.flushPromotionSelectionSync();
     }
 
+    /*
+     * Cổng thuế đặt ngay đầu submitOrder vì đây là chỗ mọi hình thức thanh
+     * toán (tiền mặt, chuyển khoản, QR, chia tiền) đều đi qua. Server cũng
+     * chặn lần nữa — chỗ này chỉ để thu ngân biết sớm, khỏi thao tác thừa.
+     */
+    if (typeof this.ensureCartTaxDeclared === "function" && !this.ensureCartTaxDeclared()) {
+      return;
+    }
+
     if (typeof this.ensureCartReady === "function") {
       /*
        * force: true — BẮT BUỘC hỏi lại server, KHÔNG dùng kết quả cũ.
@@ -418,8 +427,8 @@ window.posOrderMethods = {
         const priceWithTax = parseFloat(item.price || 0);
         const ck = parseFloat(item.htsoft_discount || 0);
         const qty = parseFloat(item.qty || 0);
-        // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
-        const taxPct = parseFloat(item.tax ?? 8) || 0;
+        // Thuế suất đi theo mã hàng (global_product_tax), không có mặc định 8%.
+        const taxPct = parseFloat(item.tax ?? 0) || 0;
         const divisor = 1 + taxPct / 100;
         const priceBeforeTax = Math.round(priceWithTax / divisor);
         const priceAfterDiscBefore = Math.round(priceBeforeTax * (1 - ck / 100));
@@ -454,13 +463,15 @@ window.posOrderMethods = {
         const saleUnitName =
           item.selectedSaleUnit || item.baseSaleUnit || item.unit || "";
         const priceWithTax = parseFloat(item.price || 0);
-        const configuredDefaultTax = Number(window.posTailwindConfig?.defaultTaxPercent ?? 8);
-        const rawTax = item.tax;
-        const parsedTax = rawTax === null || rawTax === undefined || rawTax === ""
-          ? configuredDefaultTax
-          : Number(rawTax);
-        // 0% là hợp lệ; chỉ dữ liệu thiếu/không hợp lệ mới nhận mặc định.
-        const taxPct = Number.isFinite(parsedTax) ? parsedTax : configuredDefaultTax;
+        /*
+         * Thuế suất đi theo mã hàng, lấy từ `global_product_tax` lúc nạp danh
+         * sách sản phẩm. KHÔNG có mặc định 8%: dòng thiếu thuế suất đã bị
+         * ensureCartTaxDeclared() chặn từ đầu submitOrder, và server chặn lần
+         * nữa. Số 0 ở đây chỉ là giá trị an toàn cho phép tính, không phải
+         * "đoán 0%".
+         */
+        const parsedTax = Number(item.tax);
+        const taxPct = Number.isFinite(parsedTax) ? parsedTax : 0;
         const divisor = 1 + taxPct / 100;
         const lineTotalWithTax = Math.round(priceWithTax * qty);
         const lineDiscountWithTax = Math.max(

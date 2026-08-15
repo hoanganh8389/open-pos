@@ -181,6 +181,32 @@ class TGS_POS_Ajax_Order
         }
 
         /*
+         * ─── CỔNG THUẾ: KHÔNG CÓ THUẾ SUẤT THÌ KHÔNG RA ĐƠN ─────────────────
+         *
+         * Thuế suất chỉ có một nguồn: `global_product_tax` của catalog. Chặn
+         * NGAY TẠI ĐÂY, trước khi tạo bất kỳ phiếu nào — báo lỗi sạch cho thu
+         * ngân, thay vì để rơi xuống transaction rồi rollback nửa chừng.
+         *
+         * Vì sao phải chặn thay vì đoán 8%: thuế suất theo từng mã hàng (dữ
+         * liệu thật có cả 8%, 0% và chưa khai). Đoán sai là số sai đi thẳng vào
+         * phiếu bán, báo cáo doanh thu và hoá đơn điện tử — hoá đơn phát hành
+         * rồi thì không sửa được.
+         */
+        $catalog_tax_map = self::get_catalog_tax_map($products_data);
+        $tax_blockers = self::find_products_missing_catalog_tax($products_data, $catalog_tax_map);
+        if (!empty($tax_blockers)) {
+            wp_send_json_error([
+                'message' => 'Chưa khai thuế suất cho ' . count($tax_blockers) . ' mã hàng nên không lưu được đơn: '
+                    . implode(', ', array_map(static function ($blocker) {
+                        return $blocker['sku'] . ' (' . $blocker['reason'] . ')';
+                    }, $tax_blockers))
+                    . '. Vào danh mục sản phẩm khai thuế suất rồi bán lại.',
+                'code' => 'missing_product_tax',
+                'missing_tax_items' => $tax_blockers,
+            ]);
+        }
+
+        /*
          * Không tin tổng tiền do trình duyệt gửi lên. Dựng lại từ đúng các
          * dòng sẽ được lưu vào phiếu xuất: giá/CK đều trước thuế, tax_amount là
          * tiền thuế sau CK của cả dòng. Quà tặng luôn đóng góp 0đ dù client có
@@ -190,7 +216,7 @@ class TGS_POS_Ajax_Order
          * phiếu bán, phiếu thu và tổng các dòng không thể lệch nhau.
          */
         $client_total = $total;
-        $total = self::calculate_order_total_from_products($products_data);
+        $total = self::calculate_order_total_from_products($products_data, $catalog_tax_map);
         if ($total === null) {
             wp_send_json_error(['message' => 'Không tính được tổng tiền từ danh sách sản phẩm']);
         }
@@ -2650,6 +2676,105 @@ class TGS_POS_Ajax_Order
     }
 
     /**
+     * Đọc thuế suất trong catalog cho đúng các mã hàng của đơn.
+     *
+     * Một truy vấn cho cả đơn, chứ không hỏi từng dòng: quầy đông thì mỗi lần
+     * ra đơn thêm chục truy vấn là thấy ngay.
+     *
+     * @return array [product_id => ['sku' => string, 'tax' => float|null]]
+     *               `tax === null` nghĩa là CHƯA KHAI (khác hẳn thuế suất 0%).
+     */
+    private static function get_catalog_tax_map(array $products_data)
+    {
+        global $wpdb;
+
+        $ids = [];
+        foreach ($products_data as $product) {
+            if (!is_array($product)) {
+                continue;
+            }
+            $id = intval($product['tgs_product_id'] ?? $product['product_id'] ?? 0);
+            if ($id > 0) {
+                $ids[$id] = $id;
+            }
+        }
+
+        if (empty($ids)) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT global_product_name_id, global_product_sku, global_product_tax
+                 FROM wp_global_product_name
+                 WHERE global_product_name_id IN ({$placeholders})",
+                ...array_values($ids)
+            ),
+            ARRAY_A
+        );
+
+        $map = [];
+        foreach ((array) $rows as $row) {
+            $raw_tax = $row['global_product_tax'] ?? null;
+            $map[intval($row['global_product_name_id'])] = [
+                'sku' => (string) ($row['global_product_sku'] ?? ''),
+                'tax' => ($raw_tax === null || $raw_tax === '')
+                    ? null
+                    : max(0.0, min(100.0, (float) $raw_tax)),
+            ];
+        }
+
+        return $map;
+    }
+
+    /**
+     * Những dòng KHÔNG được phép ra đơn: mã không có trong catalog, hoặc có
+     * nhưng chưa khai thuế suất.
+     *
+     * Mã không có trong catalog cũng phải chặn: Order Handler bỏ qua dòng đó
+     * (`continue`), nên đơn vẫn lưu nhưng thiếu hàng — khách trả tiền một đằng,
+     * phiếu ghi một nẻo.
+     */
+    private static function find_products_missing_catalog_tax(array $products_data, array $catalog_tax_map)
+    {
+        $blockers = [];
+
+        foreach ($products_data as $product) {
+            if (!is_array($product)) {
+                continue;
+            }
+
+            $id = intval($product['tgs_product_id'] ?? $product['product_id'] ?? 0);
+            $qty = floatval($product['quantity'] ?? 0);
+            if ($id <= 0 || $qty <= 0) {
+                continue;
+            }
+
+            $sku = (string) ($product['sku'] ?? '');
+
+            if (!array_key_exists($id, $catalog_tax_map)) {
+                $blockers[$id] = [
+                    'product_id' => $id,
+                    'sku' => $sku !== '' ? $sku : ('#' . $id),
+                    'reason' => 'không có trong danh mục sản phẩm',
+                ];
+                continue;
+            }
+
+            if ($catalog_tax_map[$id]['tax'] === null) {
+                $blockers[$id] = [
+                    'product_id' => $id,
+                    'sku' => $catalog_tax_map[$id]['sku'] !== '' ? $catalog_tax_map[$id]['sku'] : ($sku !== '' ? $sku : ('#' . $id)),
+                    'reason' => 'chưa khai thuế suất',
+                ];
+            }
+        }
+
+        return array_values($blockers);
+    }
+
+    /**
      * Tính số phải thu từ payload dòng hàng đã chuẩn hóa cho Order Handler.
      *
      * ⚠️ LÀM TRÒN TỪNG DÒNG RỒI MỚI CỘNG — xem TGS_POS_Money::lam_tron_dong().
@@ -2662,7 +2787,7 @@ class TGS_POS_Ajax_Order
      * @return float|null Tổng làm tròn tới đồng, hoặc null nếu không có dòng
      *                    hàng hợp lệ để tạo đơn.
      */
-    private static function calculate_order_total_from_products(array $products_data)
+    private static function calculate_order_total_from_products(array $products_data, array $catalog_tax_map = [])
     {
         $total = 0.0;
         $valid_lines = 0;
@@ -2700,12 +2825,24 @@ class TGS_POS_Ajax_Order
             // tụt tổng phiếu.
             $discount_amount = min($discount_amount, $price * $quantity);
 
-            $tax_percent = max(0.0, min(100.0, floatval($product['tax_percent'] ?? 0)));
+            /*
+             * Thuế suất phải lấy Y HỆT Order Handler (catalog trước, payload
+             * chỉ để đối chiếu). Hai bên tính bằng hai thuế suất khác nhau thì
+             * tổng phiếu không còn bằng tổng các dòng đã lưu.
+             */
+            $catalog_tax = $catalog_tax_map[$product_id]['tax'] ?? null;
+            $payload_tax = $product['tax_percent'] ?? null;
+            $tax_percent = $catalog_tax !== null
+                ? $catalog_tax
+                : max(0.0, min(100.0, floatval($payload_tax ?? 0)));
+
             $line = TGS_POS_Money::line($quantity, $price, $discount_amount, $tax_percent);
 
-            // Client gửi kèm tiền thuế thì tôn trọng con số đã chốt lúc bán;
-            // thiếu thì lấy theo công thức của mô hình tiền.
-            $tax_amount = array_key_exists('tax_amount', $product)
+            // Chỉ nhận tiền thuế client gửi kèm khi thuế suất của nó khớp
+            // catalog; lệch nhau là tính lại theo mô hình tiền.
+            $payload_tax_matches = $payload_tax !== null && $payload_tax !== ''
+                && abs(floatval($payload_tax) - $tax_percent) < 0.00001;
+            $tax_amount = (array_key_exists('tax_amount', $product) && $payload_tax_matches)
                 ? max(0.0, floatval($product['tax_amount']))
                 : $line['thue'];
 

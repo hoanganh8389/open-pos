@@ -1034,11 +1034,22 @@ if (!class_exists('TGS_POS_Global_Products')) {
             $is_tracking = (int) ($product['global_product_is_tracking'] ?? 0) === 1;
             $image = !empty($product['global_product_thumbnail']) ? (string) $product['global_product_thumbnail'] : self::default_image();
             $is_under24 = array_key_exists('is_under_24m', $options) ? (int) $options['is_under_24m'] : (int) ($product['is_under_24m'] ?? self::is_under24_sku($sku));
+            /*
+             * ─── THUẾ SUẤT CHỈ LẤY TỪ CATALOG, KHÔNG CÓ MẶC ĐỊNH ────────────
+             *
+             * Trước đây mã chưa khai `global_product_tax` được lặng lẽ gán 8%.
+             * Thuế suất theo TỪNG MÃ HÀNG (dữ liệu thật đã có 8% · 0% · chưa
+             * khai), nên đoán 8% là ghi số sai vào phiếu và vào dữ liệu kê khai
+             * mà không ai biết.
+             *
+             * Nay: chưa khai ⇒ đánh dấu `tax_missing`, POS cảnh báo và CHẶN
+             * không cho ra đơn cho tới khi quản trị khai thuế suất cho mã đó.
+             * Số 0 vẫn là một thuế suất hợp lệ (hàng miễn thuế), khác hẳn
+             * "chưa khai".
+             */
             $raw_tax = $product['global_product_tax'] ?? null;
-            $default_tax = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
-            $tax = ($raw_tax === null || $raw_tax === '')
-                ? $default_tax
-                : max(0.0, min(100.0, (float) $raw_tax));
+            $tax_missing = ($raw_tax === null || $raw_tax === '');
+            $tax = $tax_missing ? 0.0 : max(0.0, min(100.0, (float) $raw_tax));
 
             return [
                 'id' => $id,
@@ -1056,8 +1067,9 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     ? round($price_after_tax / (1 + $tax / 100), 4)
                     : $price_after_tax,
                 'has_price' => $has_list_price,
-                // Chỉ dùng mặc định khi chưa khai; giá trị 0 là thuế suất hợp lệ.
+                // 0 là thuế suất hợp lệ; `tax_missing` mới là "chưa khai".
                 'tax' => $tax,
+                'tax_missing' => $tax_missing ? 1 : 0,
                 'image' => $image,
                 'is_tracking' => $is_tracking,
                 'stock_qty' => $stock,
@@ -1303,15 +1315,18 @@ if (!class_exists('TGS_POS_Global_Products')) {
                 : [];
 
             // Chuẩn hóa dữ liệu
-            $default_tax = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
-            $products = array_map(static function ($row) use ($default_tax, $pricing) {
+            $products = array_map(static function ($row) use ($pricing) {
                 $raw_tax = $row['tax'] ?? null;
                 $sku     = (string) ($row['sku'] ?? '');
                 $price   = $pricing[$sku] ?? null;
 
-                $tax = ($raw_tax === null || $raw_tax === '')
-                    ? $default_tax
-                    : max(0.0, min(100.0, (float) $raw_tax));
+                /*
+                 * Thuế suất chỉ lấy từ `global_product_tax`. KHÔNG có mặc định
+                 * 8%: mã chưa khai bị đánh dấu để POS chặn ra đơn — xem chú
+                 * thích dài ở product_to_pos().
+                 */
+                $tax_missing = ($raw_tax === null || $raw_tax === '');
+                $tax = $tax_missing ? 0.0 : max(0.0, min(100.0, (float) $raw_tax));
 
                 $base_price = $price ? (float) $price['price'] : 0.0;
 
@@ -1330,6 +1345,7 @@ if (!class_exists('TGS_POS_Global_Products')) {
                     'unit' => (string) ($row['unit'] ?? ''),
                     // NULL/rỗng là chưa khai; số 0 là một thuế suất hợp lệ.
                     'tax' => $tax,
+                    'tax_missing' => $tax_missing ? 1 : 0,
                     'has_price' => $price ? (bool) $price['has_price'] : false,
                 ];
 

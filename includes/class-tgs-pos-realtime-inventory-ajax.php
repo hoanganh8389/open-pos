@@ -49,11 +49,20 @@ class TGS_POS_Realtime_Inventory_Ajax {
         // 2) Giá + ĐVT từ bảng quy đổi (chỉ cho các SKU này)
         $price_map = self::get_price_unit_map($skus);
 
+        // 3) Thuế suất theo catalog — để giỏ hàng luôn cầm số mới nhất: quản trị
+        //    vừa khai thuế cho mã đang nằm trong giỏ thì lần kiểm tra trước khi
+        //    thanh toán tự mở khoá, không bắt thu ngân xoá dòng thêm lại.
+        $tax_map = self::get_tax_map($skus);
+
         $result = [];
         foreach ($skus as $sku) {
             $row = [
                 'qty' => isset($inv[$sku]) ? round($inv[$sku]['qty'], 2) : 0,
             ];
+            if (array_key_exists($sku, $tax_map)) {
+                $row['tax'] = $tax_map[$sku] === null ? 0 : $tax_map[$sku];
+                $row['tax_missing'] = $tax_map[$sku] === null ? 1 : 0;
+            }
             if (isset($price_map[$sku])) {
                 $row['large_unit'] = $price_map[$sku]['large_unit'];
                 $row['large_unit_price'] = $price_map[$sku]['large_unit_price'];
@@ -64,6 +73,43 @@ class TGS_POS_Realtime_Inventory_Ajax {
         }
 
         wp_send_json_success(['inventory' => $result]);
+    }
+
+    /**
+     * Thuế suất của từng SKU theo danh mục sản phẩm.
+     *
+     * NULL trong mảng trả về nghĩa là CHƯA KHAI — khác hẳn thuế suất 0% (hàng
+     * miễn thuế). POS chặn ra đơn với mã chưa khai, xem TGS_POS_Ajax_Order.
+     *
+     * @return array [sku => float|null]
+     */
+    private static function get_tax_map(array $skus) {
+        global $wpdb;
+
+        if (empty($skus)) {
+            return [];
+        }
+
+        $placeholders = implode(',', array_fill(0, count($skus), '%s'));
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT global_product_sku, global_product_tax
+                 FROM wp_global_product_name
+                 WHERE global_product_sku IN ({$placeholders})",
+                ...array_values($skus)
+            ),
+            ARRAY_A
+        );
+
+        $map = [];
+        foreach ((array) $rows as $row) {
+            $raw = $row['global_product_tax'] ?? null;
+            $map[(string) $row['global_product_sku']] = ($raw === null || $raw === '')
+                ? null
+                : max(0.0, min(100.0, (float) $raw));
+        }
+
+        return $map;
     }
 
     /**

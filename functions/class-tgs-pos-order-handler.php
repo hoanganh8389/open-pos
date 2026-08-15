@@ -553,21 +553,28 @@ class TGS_POS_Order_Handler
             }
 
             /*
-             * Catalog là nguồn chuẩn. NULL/rỗng nghĩa là chưa khai và dùng mặc
-             * định 8%; số 0 vẫn là thuế suất hợp lệ, tuyệt đối không đổi thành 8.
-             * Payload chỉ là dự phòng cho các luồng nhập ngoài catalog.
+             * ─── THUẾ SUẤT: CHỈ CATALOG, KHÔNG ĐOÁN ─────────────────────────
+             *
+             * `global_product_tax` là nguồn duy nhất. Chưa khai thì DỪNG cả
+             * phiếu, không rơi về 8% và cũng không nhận thuế suất do trình
+             * duyệt gửi lên: đơn ra rồi mà thuế đoán sai thì số đã đi vào phiếu
+             * bán, vào báo cáo và vào hoá đơn điện tử — không sửa lại được.
+             *
+             * Số 0 vẫn là thuế suất hợp lệ (hàng miễn thuế), khác "chưa khai".
              */
             $catalog_tax = $product_obj->global_product_tax ?? null;
-            $payload_tax = $product['tax_percent'] ?? null;
-            $default_tax = max(0.0, min(100.0, (float) apply_filters('tgs_pos_default_tax_percent', 8.0)));
-
-            if ($catalog_tax !== null && $catalog_tax !== '') {
-                $tax_percent = max(0.0, min(100.0, floatval($catalog_tax)));
-            } elseif ($payload_tax !== null && $payload_tax !== '' && floatval($payload_tax) > 0) {
-                $tax_percent = max(0.0, min(100.0, floatval($payload_tax)));
-            } else {
-                $tax_percent = $default_tax;
+            if ($catalog_tax === null || $catalog_tax === '') {
+                return new WP_Error(
+                    'missing_product_tax',
+                    sprintf(
+                        'Mã hàng %s chưa khai thuế suất (global_product_tax). '
+                            . 'Khai thuế suất cho mã này rồi mới ra đơn được.',
+                        (string) ($product_obj->global_product_sku ?: $product_id)
+                    )
+                );
             }
+
+            $tax_percent = max(0.0, min(100.0, floatval($catalog_tax)));
 
             /*
              * Công thức tiền của dòng lấy từ TGS_POS_Money — một nơi duy nhất,
@@ -575,12 +582,13 @@ class TGS_POS_Order_Handler
              */
             $line_money = TGS_POS_Money::line($quantity, $price, $discount_amount, $tax_percent);
 
+            $payload_tax = $product['tax_percent'] ?? null;
             $payload_has_tax = $payload_tax !== null && $payload_tax !== '';
             $payload_tax_matches = $payload_has_tax
                 && abs(floatval($payload_tax) - $tax_percent) < 0.00001;
 
-            // Nếu trình duyệt cũ gửi 0% cho mặt hàng chưa khai, phải tính lại tiền
-            // thuế theo 8% đã chốt ở server; không nhận tax_amount=0 đi kèm.
+            // Trình duyệt gửi thuế suất khác catalog (giá/thuế vừa đổi giữa chừng)
+            // thì bỏ luôn tiền thuế đi kèm, tính lại theo thuế suất của catalog.
             $tax_amount = array_key_exists('tax_amount', $product) && $payload_tax_matches
                 ? max(0.0, floatval($product['tax_amount']))
                 : max(0.0, $line_money['thue']);

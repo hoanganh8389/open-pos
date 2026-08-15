@@ -6,6 +6,57 @@ window.posCartMethods = {
     return !!(item?.promotionGiftShadow || item?.isPromotionGiftShadow);
   },
 
+  /*
+   * ─── THUẾ SUẤT: KHÔNG CÓ THÌ KHÔNG RA ĐƠN ────────────────────────────────
+   *
+   * Thuế suất lấy từ `global_product_tax` của danh mục, mã nào chưa khai thì
+   * server gắn cờ `tax_missing`. POS chặn ngay tại quầy để thu ngân biết mà
+   * gọi quản trị khai, thay vì bán xong mới phát hiện phiếu ghi thuế sai —
+   * lúc đó tiền đã thu, hoá đơn điện tử cũng không phát hành được.
+   *
+   * Dòng quà tặng 0đ cũng phải có thuế suất: luồng hoá đơn điện tử vẫn khai
+   * dòng đó (0đ) và sẽ từ chối nếu thiếu thuế suất.
+   */
+  isCartItemTaxMissing(item) {
+    return !!(item?.taxMissing || item?.tax_missing);
+  },
+
+  getCartItemsMissingTax() {
+    const tab = this.getCurrentTab();
+    const cart = Array.isArray(tab?.cart) ? tab.cart : [];
+
+    return cart.filter((item) => this.isCartItemTaxMissing(item));
+  },
+
+  hasCartItemsMissingTax() {
+    return this.getCartItemsMissingTax().length > 0;
+  },
+
+  getCartMissingTaxLabel() {
+    const skus = this.getCartItemsMissingTax()
+      .map((item) => String(item?.sku || item?.name || "").trim())
+      .filter(Boolean);
+
+    return Array.from(new Set(skus)).join(", ");
+  },
+
+  /** Trả về false + báo lỗi khi còn dòng chưa khai thuế suất */
+  ensureCartTaxDeclared() {
+    if (!this.hasCartItemsMissingTax()) {
+      return true;
+    }
+
+    const label = this.getCartMissingTaxLabel();
+    if (typeof this.showToast === "function") {
+      this.showToast(
+        "error",
+        `Chưa khai thuế suất cho ${label} — không ra đơn được. Khai thuế suất trong danh mục sản phẩm rồi bán lại.`,
+      );
+    }
+
+    return false;
+  },
+
   isZeroValueGiftCartItem(item) {
     return !!(
       this.isPromotionGiftCartItem(item) ||
@@ -1292,6 +1343,7 @@ window.posCartMethods = {
         price: child.price,
         priceBeforeTax: child.price_before_tax || child.price,
         tax: child.tax || 0,
+        tax_missing: !!(child.tax_missing || child.taxMissing),
         image: child.image,
         barcodeMain: child.barcode_main || "",
         sku: child.sku || "",
@@ -1893,6 +1945,12 @@ window.posCartMethods = {
         baseUnitPriceBeforeTax:
           Number(product.baseUnitPriceBeforeTax || product.priceBeforeTax || product.price_before_tax || 0) || 0,
         tax: product.tax ?? 0,
+        /*
+         * Thuế suất chưa khai trong danh mục (`global_product_tax` rỗng).
+         * KHÔNG được đoán 8%: cờ này theo dòng đến tận lúc thanh toán để chặn
+         * ra đơn, vì thuế sai là sai luôn phiếu bán, báo cáo và hoá đơn điện tử.
+         */
+        taxMissing: !!(product.tax_missing || product.taxMissing),
         regularPrice: product.regularPrice || product.price,
         salePrice: product.salePrice,
         qty: lotBarcode ? 1 : 0,
@@ -2319,8 +2377,8 @@ window.posCartMethods = {
 
     if (item.htsoft_discount != null) {
       // HTSoft: price đã gồm thuế → bóc ngược từ thành tiền sau CK của dòng
-      // `|| 8` sẽ nuốt mất thuế 0%: mã hàng không chịu thuế bị tính thành 8%.
-      const taxRate = parseFloat(item.tax ?? 8) || 0;
+      // Thuế suất đi theo mã hàng (global_product_tax), không có mặc định 8%.
+      const taxRate = parseFloat(item.tax ?? 0) || 0;
       return Math.round((this.getCartLineGrossTotal(item) * 100) / (100 + taxRate));
     }
 
