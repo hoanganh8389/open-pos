@@ -690,6 +690,117 @@ window.posPaymentMethods = {
     return "border-gray-300 text-gray-700 bg-gray-50";
   },
 
+  getViettelReceiptAction() {
+    const saleLedgerId = Number(
+      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
+    );
+    const state = this.viettelCQT || {};
+
+    if (!saleLedgerId || state.isCheckingStatus || Number(state.statusSaleLedgerId || 0) !== saleLedgerId) {
+      return "loading";
+    }
+
+    const invoice = state.latestInvoice;
+    if (!invoice) return "send";
+
+    const invoiceState = String(invoice.invoice_state || "").toLowerCase();
+    if (invoiceState === "done" || Number(invoice.send_cqt_status || 0) === 1) {
+      return "done";
+    }
+    if (invoiceState === "pending") {
+      return "processing";
+    }
+    if (Number(invoice.issue_status || 0) === 1 && invoice.issue_transaction_uuid) {
+      return "retry_cqt";
+    }
+    return "retry_invoice";
+  },
+
+  getViettelReceiptButtonText() {
+    const action = this.getViettelReceiptAction();
+    if (action === "done") return "Đã gửi CQT";
+    if (action === "processing") return "Đang xử lý hóa đơn";
+    if (action === "retry_cqt") return "Gửi lại CQT";
+    if (action === "retry_invoice") return "Gửi lại hóa đơn";
+    if (action === "loading") return "Đang kiểm tra...";
+    return "Gửi lên cục thuế";
+  },
+
+  isViettelReceiptButtonDisabled() {
+    const action = this.getViettelReceiptAction();
+    return this.isReceiptLoading
+      || this.viettelCQT?.isSending
+      || this.viettelItemReview?.isSaving
+      || action === "done"
+      || action === "processing"
+      || action === "loading";
+  },
+
+  async refreshViettelReceiptStatus(saleLedgerId, force = false) {
+    saleLedgerId = Number(saleLedgerId || 0);
+    if (!saleLedgerId) {
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        latestInvoice: null,
+        statusSaleLedgerId: 0,
+        isCheckingStatus: false,
+        cqtSentSuccess: false,
+      };
+      return;
+    }
+
+    if (!force && Number(this.viettelCQT?.statusSaleLedgerId || 0) === saleLedgerId) {
+      return;
+    }
+
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      saleLedgerId,
+      statusSaleLedgerId: saleLedgerId,
+      isCheckingStatus: true,
+      latestInvoice: null,
+      cqtSentSuccess: false,
+    };
+
+    await this.fetchViettelCQTLogs();
+
+    if (Number(this.viettelCQT?.statusSaleLedgerId || 0) === saleLedgerId) {
+      const latest = this.viettelCQT?.latestInvoice;
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        isCheckingStatus: false,
+        cqtSentSuccess: !!latest && (
+          String(latest.invoice_state || "").toLowerCase() === "done"
+          || Number(latest.send_cqt_status || 0) === 1
+        ),
+      };
+    }
+  },
+
+  async handleViettelReceiptButton() {
+    const saleLedgerId = Number(
+      this.lastOrderInfo?.sale_ledger_id || this.lastOrderInfo?.order_id || 0,
+    );
+    if (!saleLedgerId || this.isViettelReceiptButtonDisabled()) return;
+
+    await this.refreshViettelReceiptStatus(saleLedgerId, true);
+    const action = this.getViettelReceiptAction();
+    if (action === "done") {
+      this.showToast("info", "Hóa đơn của đơn này đã được gửi CQT.");
+      return;
+    }
+    if (action === "processing") {
+      this.showToast("warning", "Hóa đơn đang được xử lý. Vui lòng kiểm tra lại sau.");
+      return;
+    }
+    if (action === "retry_cqt" || action === "retry_invoice") {
+      this.openViettelCQTModal({ autoRetry: true });
+      return;
+    }
+
+    this.openItemReviewModal();
+  },
+
   // Mở modal review items trước khi gửi CQT (entry point mới khi bấm "Gửi lên thuế").
   async openItemReviewModal() {
     const saleLedgerId = Number(
@@ -888,6 +999,7 @@ window.posPaymentMethods = {
     }
 
     const autoSend = !!options?.autoSend;
+    const autoRetry = !!options?.autoRetry;
     const under24Skus = Array.isArray(this.lastOrderInfo?.under24_main_skus)
       ? this.lastOrderInfo.under24_main_skus
       : [];
@@ -906,12 +1018,22 @@ window.posPaymentMethods = {
       logs: [],
       showDevLogs: false,
       cqtSentSuccess: false,
+      statusSaleLedgerId: saleLedgerId,
+      isCheckingStatus: false,
     };
 
     this.fetchViettelCQTLogs();
 
     // Sau khi nhân viên xác nhận ở modal review, hệ thống tự gửi luôn để giảm thao tác.
-    if (autoSend) {
+    if (autoRetry) {
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        statusMessage: "Đang gửi lại hóa đơn, hệ thống sẽ không tạo trùng hóa đơn đã phát hành...",
+      };
+      setTimeout(() => {
+        this.retryViettelCQT();
+      }, 0);
+    } else if (autoSend) {
       this.viettelCQT = {
         ...(this.viettelCQT || {}),
         statusMessage: "Đang tự động gửi hóa đơn lên cục thuế...",
@@ -964,17 +1086,25 @@ window.posPaymentMethods = {
       }
 
       const payload = result?.data || {};
+      const latestInvoice = payload?.latest_invoice || null;
       this.viettelCQT = {
         ...(this.viettelCQT || {}),
         isLoadingLogs: false,
-        latestInvoice: payload?.latest_invoice || null,
+        isCheckingStatus: false,
+        statusSaleLedgerId: saleLedgerId,
+        latestInvoice,
         logs: Array.isArray(payload?.logs) ? payload.logs : [],
+        cqtSentSuccess: !!latestInvoice && (
+          String(latestInvoice.invoice_state || "").toLowerCase() === "done"
+          || Number(latestInvoice.send_cqt_status || 0) === 1
+        ),
       };
     } catch (error) {
       console.error("Fetch Viettel CQT logs error:", error);
       this.viettelCQT = {
         ...(this.viettelCQT || {}),
         isLoadingLogs: false,
+        isCheckingStatus: false,
         statusMessage: error?.message || "Không thể tải log gửi thuế.",
       };
     }
@@ -1063,6 +1193,75 @@ window.posPaymentMethods = {
         error?.message || "Không thể gửi dữ liệu lên cục thuế.",
       );
       this.fetchViettelCQTLogs();
+    }
+  },
+
+  // Gửi lại theo trạng thái đã lưu: nếu đã issue thì chỉ gửi lại CQT;
+  // chỉ phát hành lại khi lần trước chưa issue thành công.
+  async retryViettelCQT() {
+    const saleLedgerId = Number(this.viettelCQT?.saleLedgerId || 0);
+    if (!saleLedgerId || this.viettelCQT?.isSending) return;
+
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      isSending: true,
+      statusMessage: "Đang gửi lại hóa đơn...",
+    };
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_viettel_pos_retry_invoice");
+      formData.append("sale_ledger_id", String(saleLedgerId));
+      formData.append(
+        "excluded_item_ids",
+        JSON.stringify(this.viettelItemReview?.excludedItemIds || []),
+      );
+
+      const cf = this.viettelItemReview?.customerForm || {};
+      const customerOverride = {};
+      if (cf.tax_code) customerOverride.customer_tax_code = cf.tax_code;
+      if (cf.customer_name) customerOverride.customer_name = cf.customer_name;
+      if (cf.company_name) customerOverride.customer_company_name = cf.company_name;
+      if (cf.address) customerOverride.customer_address = cf.address;
+      if (cf.phone) customerOverride.customer_phone = cf.phone;
+      if (cf.email) customerOverride.customer_email = cf.email;
+      if (Object.keys(customerOverride).length > 0) {
+        formData.append("customer_override", JSON.stringify(customerOverride));
+      }
+
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("blog_id", String(window.posTailwindConfig?.blogId || ""));
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const result = await response.json();
+      if (!result?.success) {
+        throw new Error(result?.data?.message || "Không thể gửi lại hóa đơn.");
+      }
+
+      const message = result?.data?.message || "Đã gửi lại hóa đơn thành công.";
+      await this.fetchViettelCQTLogs();
+      this.receiptTaxSubmissionCompleted = true;
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        isViewOnly: true,
+        isSending: false,
+        statusMessage: message,
+        cqtSentSuccess: true,
+      };
+      this.showToast("success", message);
+    } catch (error) {
+      this.receiptTaxSubmissionCompleted = false;
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        isSending: false,
+        statusMessage: error?.message || "Không thể gửi lại hóa đơn.",
+        cqtSentSuccess: false,
+      };
+      this.showToast("error", error?.message || "Không thể gửi lại hóa đơn.");
+      await this.fetchViettelCQTLogs();
     }
   },
 

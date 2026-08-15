@@ -632,6 +632,9 @@ function initPosApp() {
       latestInvoice: null,
       logs: [],
       showDevLogs: false,
+      cqtSentSuccess: false,
+      isCheckingStatus: false,
+      statusSaleLedgerId: 0,
     },
     viettelItemReview: {
       showModal: false,
