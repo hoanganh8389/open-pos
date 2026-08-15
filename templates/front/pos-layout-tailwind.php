@@ -1480,12 +1480,63 @@ if (
         box-shadow: inset 3px 0 0 var(--pos-c-primary);
     }
 
+    /* Ngôn ngữ màu dùng chung với modal khuyến mãi:
+       XANH LÁ = hàng tặng 0đ · CAM = dòng đang được giảm tiền.
+       Thu ngân nhìn màu dòng là biết loại ưu đãi, không phải đọc ghi chú. */
     .pos-compact-table tbody tr.is-promo-gift td {
-        background: #fff9e8;
+        background: #ECFDF3;
     }
 
     .pos-compact-table tbody tr.is-promo-gift:hover td {
-        background: #fff2cc;
+        background: #DCF7E6;
+    }
+
+    .pos-compact-table tbody tr.is-promo-gift td:first-child {
+        box-shadow: inset 3px 0 0 #34A853;
+    }
+
+    .pos-compact-table tbody tr.is-promo-discount td {
+        background: #FFF7ED;
+    }
+
+    .pos-compact-table tbody tr.is-promo-discount:hover td {
+        background: #FFEDD5;
+    }
+
+    .pos-compact-table tbody tr.is-promo-discount td:first-child {
+        box-shadow: inset 3px 0 0 #F59E0B;
+    }
+
+    /* Nhãn cạnh tên hàng — thay cho icon quà ở đầu dòng, đọc là hiểu ngay */
+    .pos-cart-tag {
+        display: inline-flex;
+        align-items: center;
+        margin-right: 6px;
+        padding: 1px 7px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        vertical-align: 1px;
+        white-space: nowrap;
+    }
+
+    .pos-cart-tag--gift {
+        border-color: #A7E0BE;
+        background: #D8F5E4;
+        color: #106B3C;
+    }
+
+    .pos-cart-tag--sale {
+        border-color: #F6CE95;
+        background: #FFEBD2;
+        color: #A2500A;
+    }
+
+    .pos-compact-table td[data-cell-key="price"] .pos-cart-free {
+        font-weight: 800;
+        color: #106B3C;
     }
 
     .pos-compact-table tbody tr.pos-compact-cart-flash td {
@@ -1644,15 +1695,6 @@ if (
         display: inline-flex;
         align-items: center;
         gap: 4px;
-    }
-
-    .pos-compact-gift-icon {
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        width: 14px;
-        height: 14px;
-        flex: 0 0 14px;
     }
 
     .pos-compact-editable-select {
@@ -2370,7 +2412,7 @@ if (
 
     .pos-compact-table--promo {
         width: 100% !important;
-        min-width: 780px !important;
+        min-width: 880px !important;
         max-width: none !important;
         table-layout: auto !important;
         font-size: 13px;
@@ -2401,29 +2443,105 @@ if (
         background: #F4F8FE;
     }
 
+    /* Cột: 1 Chọn · 2 Loại · 3 Mã hàng · 4 Tên hàng · 5 ĐVT · 6 SL tặng ·
+       7 SL tồn · 8 Giá bán lẻ · 9 Giá KM · 10 Đã chọn */
+
     /* Tên hàng là mốc nhận diện chính: cho nó co giãn và không bó chiều ngang */
-    .pos-compact-table--promo td:nth-child(3) {
+    .pos-compact-table--promo td:nth-child(4) {
         white-space: normal;
         min-width: 220px !important;
         font-weight: 600;
     }
 
-    .pos-compact-table--promo td:nth-child(2) {
+    .pos-compact-table--promo td:nth-child(3) {
         font-weight: 600;
         color: var(--pos-c-text-muted);
         font-variant-numeric: tabular-nums;
     }
 
-    .pos-compact-table--promo td:nth-child(7),
     .pos-compact-table--promo td:nth-child(8),
-    .pos-compact-table--promo td:nth-child(9) {
+    .pos-compact-table--promo td:nth-child(9),
+    .pos-compact-table--promo td:nth-child(10) {
         font-variant-numeric: tabular-nums;
     }
 
     /* Giá KM là con số NVBH cần đối chiếu nhanh nhất trong bảng này */
-    .pos-compact-table--promo td:nth-child(8) {
+    .pos-compact-table--promo td:nth-child(9) {
         font-weight: 700;
         color: var(--pos-c-success-dark);
+    }
+
+    /* Nhãn phân loại: quà tặng (xanh lá) vs giảm giá (cam) — mắt bắt được
+       loại ưu đãi trước cả khi đọc tên hàng. */
+    .pos-promo-tag {
+        display: inline-flex;
+        align-items: center;
+        padding: 3px 9px;
+        border-radius: 999px;
+        border: 1px solid transparent;
+        font-size: 11.5px;
+        font-weight: 800;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+    }
+
+    .pos-promo-tag--gift {
+        border-color: #A7E0BE;
+        background: #E8F8EF;
+        color: #106B3C;
+    }
+
+    .pos-promo-tag--sale {
+        border-color: #F6CE95;
+        background: #FFF3E2;
+        color: #A2500A;
+    }
+
+    /* Hết tồn thì nói thẳng "HẾT TỒN": để nhãn "TẶNG 2" màu xanh trên dòng
+       không tick được là thu ngân cứ bấm mà không hiểu vì sao không ăn. */
+    .pos-promo-tag--off {
+        border-color: #F0B3B3;
+        background: #FDECEC;
+        color: #9B1C1C;
+    }
+
+    /* 0đ của dòng quà: phải nổi hơn mọi con số khác trên cùng dòng */
+    .pos-promo-free {
+        font-weight: 800;
+        color: #106B3C;
+    }
+
+    .pos-promo-old-price {
+        color: #94A3B8;
+        text-decoration: line-through;
+    }
+
+    /* Vạch màu đầu dòng theo loại ưu đãi: nhóm quà và nhóm giảm giá tách
+       thành hai khối nhìn thấy được, khỏi lẫn khi bảng dài. */
+    .pos-compact-table--promo tbody tr.is-promo-kind-gift td:first-child {
+        box-shadow: inset 3px 0 0 #34A853;
+    }
+
+    .pos-compact-table--promo tbody tr.is-promo-kind-sale td:first-child {
+        box-shadow: inset 3px 0 0 #F59E0B;
+    }
+
+    .pos-compact-table--promo tbody tr.is-promo-pickable {
+        cursor: pointer;
+    }
+
+    /* Dòng đã tick: nền xanh + viền đậm, nhìn phát biết đang áp cho đơn này */
+    .pos-compact-table--promo tbody tr.is-promo-selected td {
+        background: #ECFDF3;
+        border-color: #C6EBD5;
+    }
+
+    .pos-compact-table--promo tbody tr.is-promo-selected:hover td {
+        background: #DFF7E8;
+    }
+
+    .pos-compact-table--promo tbody tr.is-promo-selected td:nth-child(4) {
+        color: #0B5D34;
     }
 
     .pos-promo-chip {
@@ -2556,9 +2674,111 @@ if (
     }
 
     .pos-promo-check.is-checked {
-        border-color: var(--pos-c-primary);
-        background: var(--pos-c-primary);
+        border-color: #12864A;
+        background: #12864A;
         color: #fff;
+    }
+
+    .pos-promo-check.is-locked {
+        border-style: dashed;
+        border-color: #C7D0DA;
+        background: #F1F4F8;
+    }
+
+    /* Dải báo kết quả tick/bỏ tick — nằm trong chính modal khuyến mãi */
+    .pos-promo-alert {
+        display: flex;
+        align-items: flex-start;
+        gap: 10px;
+        padding: 10px 12px;
+        border: 1px solid transparent;
+        border-radius: 12px;
+        font-size: 13px;
+    }
+
+    .pos-promo-alert__icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 22px;
+        width: 22px;
+        height: 22px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.75);
+        font-size: 14px;
+        font-weight: 800;
+        line-height: 1;
+    }
+
+    .pos-promo-alert__body {
+        flex: 1 1 auto;
+        min-width: 0;
+    }
+
+    .pos-promo-alert__title {
+        font-size: 13.5px;
+        font-weight: 800;
+    }
+
+    .pos-promo-alert__desc {
+        margin-top: 2px;
+        font-size: 12.5px;
+        font-weight: 500;
+        line-height: 1.45;
+    }
+
+    .pos-promo-alert__actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        flex: 0 0 auto;
+    }
+
+    .pos-promo-alert__btn {
+        min-height: 30px;
+        padding: 0 12px;
+        border: 1px solid currentColor;
+        border-radius: 8px;
+        background: #fff;
+        color: inherit;
+        font-size: 12.5px;
+        font-weight: 700;
+        cursor: pointer;
+    }
+
+    .pos-promo-alert__close {
+        width: 26px;
+        height: 26px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: inherit;
+        font-size: 18px;
+        line-height: 1;
+        cursor: pointer;
+        opacity: 0.65;
+    }
+
+    .pos-promo-alert__close:hover {
+        opacity: 1;
+    }
+
+    .pos-promo-alert--ok {
+        border-color: #A7E0BE;
+        background: #ECFDF3;
+        color: #0B5D34;
+    }
+
+    .pos-promo-alert--warn {
+        border-color: #F3B98A;
+        background: #FFF4EA;
+        color: #9A3412;
+    }
+
+    .pos-promo-alert--stop {
+        border-color: #F2B4B4;
+        background: #FEF2F2;
+        color: #9B1C1C;
     }
 
     .pos-promo-check svg {
@@ -3668,16 +3888,6 @@ if (
                                     <tr :class="getCompactCartRowClass(item)">
                                         <td data-cell-key="stt">
                                             <span class="pos-compact-cell-badge">
-                                                <span x-show="isPromotionGiftCartItem(item)"
-                                                    class="pos-compact-gift-icon" title="Dòng quà tặng">
-                                                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 57 57"
-                                                        class="h-3.5 w-3.5" aria-hidden="true">
-                                                        <rect x="1" y="13.002" fill="#CB465F" width="55" height="12" />
-                                                        <rect x="6" y="25.002" fill="#EF4D4D" width="46" height="30" />
-                                                        <path fill="#EBBA16"
-                                                            d="M56,12.002H41.741C42.556,10.837,43,9.453,43,7.995c0-1.875-0.726-3.633-2.043-4.95c-2.729-2.729-7.17-2.729-9.899,0l-2.829,2.829l-2.828-2.829c-2.729-2.729-7.17-2.729-9.899,0c-1.317,1.317-2.043,3.075-2.043,4.95c0,1.458,0.444,2.842,1.259,4.007H1c-0.552,0-1,0.447-1,1s0.448,1,1,1h27v24H6c-0.552,0-1,0.447-1,1s0.448,1,1,1h22v15c0,0.553,0.448,1,1,1s1-0.447,1-1v-15h22c0.552,0,1-0.447,1-1s-0.448-1-1-1H30v-24h26c0.552,0,1-0.447,1-1S56.552,12.002,56,12.002z M32.472,4.459c1.95-1.949,5.122-1.949,7.071,0C40.482,5.399,41,6.654,41,7.995c0,1.34-0.518,2.596-1.457,3.535l-0.472,0.472H24.929l4.006-4.006l0.001-0.001l0.001-0.001L32.472,4.459z M16.916,11.53c-0.939-0.939-1.457-2.195-1.457-3.535c0-1.341,0.518-2.596,1.457-3.536c1.95-1.949,5.122-1.949,7.071,0l2.828,2.829l-3.536,3.536c-0.331,0.331-0.622,0.735-0.898,1.179h-4.994L16.916,11.53z" />
-                                                    </svg>
-                                                </span>
                                                 <span x-text="index + 1"></span>
                                             </span>
                                         </td>
@@ -3692,7 +3902,19 @@ if (
                                                   class="pos-line-blocked"
                                                   :title="item._syncNote">✕</span>
                                         </td>
-                                        <td data-cell-key="name" class="text-left" x-text="item.name"></td>
+                                        <!-- Nhãn ưu đãi đứng ngay trước tên hàng: "TẶNG" (0đ) hay
+                                             "KM -x" (được giảm tiền) — thay cho icon ở cột STT vì
+                                             icon chỉ nói có ưu đãi, không nói ưu đãi kiểu gì. -->
+                                        <td data-cell-key="name" class="text-left">
+                                            <span x-show="isPromotionGiftCartItem(item)" x-cloak
+                                                class="pos-cart-tag pos-cart-tag--gift"
+                                                title="Hàng tặng, đơn giá 0đ">TẶNG</span>
+                                            <span x-show="!isPromotionGiftCartItem(item) && getCompactCartDiscountValue(item) > 0"
+                                                x-cloak class="pos-cart-tag pos-cart-tag--sale"
+                                                :title="'Đang giảm ' + formatPrice(getCompactCartDiscountValue(item)) + ' cho dòng này'"
+                                                x-text="'KM -' + formatNumber(getCompactCartDiscountValue(item))"></span>
+                                            <span x-text="item.name"></span>
+                                        </td>
                                         <td data-cell-key="qty" class="pos-compact-qty-cell">
                                             <template x-if="!isCompactQtyEditing(item)">
                                                 <div class="pos-compact-qty-control">
@@ -3731,7 +3953,9 @@ if (
                                                     class="pos-compact-edit-cue" aria-hidden="true">▼</span>
                                             </div>
                                         </td>
-                                        <td data-cell-key="price" x-text="formatNumber(getDisplayPriceByUnit(item))">
+                                        <td data-cell-key="price">
+                                            <span :class="isPromotionGiftCartItem(item) ? 'pos-cart-free' : ''"
+                                                x-text="formatNumber(getDisplayPriceByUnit(item))"></span>
                                         </td>
                                         <td data-cell-key="stock" :title="getStockHoldTooltip(item)">
                                             <span x-text="formatNumber(getDisplayStockByUnit(item))"></span>
@@ -4238,6 +4462,30 @@ if (
                             </span>
                         </div>
 
+                        <!-- Kết quả của cú tick vừa rồi. Đặt ngay đầu modal vì
+                             toast ở góc màn hình bị chính modal này che, thu ngân
+                             tick xong không biết đã ăn khuyến mãi hay chưa. -->
+                        <div x-show="promotionSelectionNotice" x-cloak class="pos-promo-alert"
+                            :class="{
+                                'pos-promo-alert--ok': promotionSelectionNotice && promotionSelectionNotice.action === 'applied',
+                                'pos-promo-alert--warn': promotionSelectionNotice && promotionSelectionNotice.action === 'removed',
+                                'pos-promo-alert--stop': promotionSelectionNotice && promotionSelectionNotice.action === 'blocked'
+                            }">
+                            <span class="pos-promo-alert__icon" aria-hidden="true"
+                                x-text="promotionSelectionNotice && promotionSelectionNotice.action === 'applied' ? '✓' : '!'"></span>
+                            <div class="pos-promo-alert__body">
+                                <div class="pos-promo-alert__title" x-text="getPromotionSelectionNoticeTitle()"></div>
+                                <div class="pos-promo-alert__desc" x-text="getPromotionSelectionNoticeDetail()"></div>
+                            </div>
+                            <div class="pos-promo-alert__actions">
+                                <button type="button" class="pos-promo-alert__btn"
+                                    x-show="promotionSelectionNotice && promotionSelectionNotice.action === 'removed'"
+                                    x-on:click="undoPromotionSelectionNotice()">Chọn lại</button>
+                                <button type="button" class="pos-promo-alert__close" title="Bỏ qua"
+                                    x-on:click="dismissPromotionSelectionNotice()">×</button>
+                            </div>
+                        </div>
+
                         <div class="pos-promo-search">
                             <span class="pos-promo-search__icon" aria-hidden="true">
                                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
@@ -4259,6 +4507,7 @@ if (
                                 <thead>
                                     <tr>
                                         <th>Chọn</th>
+                                        <th class="text-left">Loại</th>
                                         <th class="text-left">Mã hàng</th>
                                         <th class="text-left">Tên hàng</th>
                                         <th class="text-left">ĐVT</th>
@@ -4270,21 +4519,34 @@ if (
                                     </tr>
                                 </thead>
                                 <tbody>
+                                    <!-- Bấm cả dòng cũng tick được: ô tick 18px giữa bảng vài chục
+                                         dòng quá nhỏ, thu ngân bấm trượt tưởng máy đơ. -->
                                     <template x-for="row in getVisiblePromotionSelectionRows()"
                                         :key="'compact_promo_row_' + row.rowKey">
-                                        <tr
-                                            :class="row.outOfStock ? 'is-promo-out' : (row.disabled ? 'is-promo-off' : '')">
+                                        <tr :class="[
+                                                row.rowType === 'gift' ? 'is-promo-kind-gift' : 'is-promo-kind-sale',
+                                                row.selected ? 'is-promo-selected' : '',
+                                                row.outOfStock ? 'is-promo-out' : (row.disabled ? 'is-promo-off' : 'is-promo-pickable')
+                                            ]"
+                                            :title="row.outOfStock ? 'Hết tồn — không xuất quà được' : (row.disabled ? 'Trùng sản phẩm với khuyến mãi đã tick' : 'Bấm vào dòng để chọn / bỏ chọn')"
+                                            x-on:click="togglePromotionSelectionRow(row.rowKey)">
                                             <td class="text-center">
-                                                <button type="button" :disabled="row.disabled"
-                                                    @click="togglePromotionSelectionRow(row.rowKey)"
-                                                    class="pos-promo-check" :class="row.selected ? 'is-checked' : ''">
+                                                <span class="pos-promo-check" aria-hidden="true"
+                                                    :class="[row.selected ? 'is-checked' : '', row.disabled ? 'is-locked' : '']">
                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
                                                         fill="currentColor" class="h-3.5 w-3.5">
                                                         <path fill-rule="evenodd"
                                                             d="M16.704 5.29a1 1 0 010 1.42l-7.2 7.2a1 1 0 01-1.415 0l-3.2-3.2a1 1 0 111.414-1.42l2.493 2.494 6.493-6.494a1 1 0 011.415 0z"
                                                             clip-rule="evenodd" />
                                                     </svg>
-                                                </button>
+                                                </span>
+                                            </td>
+                                            <!-- "TẶNG 2" / "GIẢM 30%": đọc nhãn là biết loại ưu đãi và
+                                                 mức ưu đãi, khỏi phải dò hai cột giá. -->
+                                            <td class="text-left">
+                                                <span class="pos-promo-tag"
+                                                    :class="row.outOfStock ? 'pos-promo-tag--off' : (row.rowType === 'gift' ? 'pos-promo-tag--gift' : 'pos-promo-tag--sale')"
+                                                    x-text="row.outOfStock ? 'HẾT TỒN' : getPromotionSelectionRowTypeLabel(row)"></span>
                                             </td>
                                             <td class="text-left" x-text="row.sku"></td>
                                             <td class="text-left" x-text="row.productName"></td>
@@ -4293,20 +4555,30 @@ if (
                                             <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
                                                 x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
                                             </td>
-                                            <td x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
+                                            <!-- Hàng tặng: 0đ, KHÔNG hiện giá bán lẻ của mã đó -->
+                                            <td>
+                                                <template x-if="row.rowType === 'gift'">
+                                                    <span class="pos-promo-free">0đ</span>
+                                                </template>
+                                                <template x-if="row.rowType !== 'gift'">
+                                                    <span
+                                                        :class="row.promoPrice !== '' && row.promoPrice < row.retailPrice ? 'pos-promo-old-price' : ''"
+                                                        x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></span>
+                                                </template>
+                                            </td>
                                             <td x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
                                             <td x-text="formatNumber(row.selectedQty || 0)"></td>
                                         </tr>
                                     </template>
                                     <tr x-show="promotionSelectionRows.length === 0">
-                                        <td colspan="9" class="pos-compact-table__empty">Không có lựa chọn khuyến mãi
+                                        <td colspan="10" class="pos-compact-table__empty">Không có lựa chọn khuyến mãi
                                             cần xác nhận.</td>
                                     </tr>
                                     <!-- Có khuyến mãi nhưng bộ lọc không khớp: phải báo khác hẳn
                                          trường hợp trên, nếu không NVBH tưởng đơn hết khuyến mãi. -->
                                     <tr x-show="promotionSelectionRows.length > 0 && getVisiblePromotionSelectionRows().length === 0"
                                         x-cloak>
-                                        <td colspan="9" class="pos-compact-table__empty">
+                                        <td colspan="10" class="pos-compact-table__empty">
                                             Không có dòng nào khớp
                                             "<span class="font-semibold" x-text="promotionSearchKeyword"></span>".
                                             <button type="button" class="pos-promo-clear-link"
@@ -4880,7 +5152,7 @@ if (
                                                         x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
                                                     </td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
-                                                        x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''">
+                                                        x-text="row.rowType === 'gift' ? '0đ' : (row.retailPrice > 0 ? formatPrice(row.retailPrice) : '')">
                                                     </td>
                                                     <td class="px-2 py-1 text-right text-cyan-700"
                                                         x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''">
@@ -6090,7 +6362,7 @@ if (
                                                         x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
                                                     </td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
-                                                        x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''">
+                                                        x-text="row.rowType === 'gift' ? '0đ' : (row.retailPrice > 0 ? formatPrice(row.retailPrice) : '')">
                                                     </td>
                                                     <td class="px-2 py-1 text-right text-cyan-700"
                                                         x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''">
@@ -7175,7 +7447,7 @@ if (
                                                 x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
                                             </td>
                                             <td class="px-2 py-1 text-right text-slate-700"
-                                                x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></td>
+                                                x-text="row.rowType === 'gift' ? '0đ' : (row.retailPrice > 0 ? formatPrice(row.retailPrice) : '')"></td>
                                             <td class="px-2 py-1 text-right text-cyan-700"
                                                 x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
                                             <td class="px-2 py-1 text-right font-medium text-slate-700"

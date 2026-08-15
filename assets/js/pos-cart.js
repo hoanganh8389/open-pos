@@ -622,7 +622,25 @@ window.posCartMethods = {
     }
   },
 
+  /**
+   * Dòng quà tặng đã chốt 0đ ngay từ lúc thêm vào giỏ (item.price = 0).
+   * Nhưng bảng giá theo ĐVT của chính mã đó vẫn có unit_price, nên nhánh
+   * "ưu tiên giá cấu hình" bên dưới trả về giá bán lẻ: cột Đơn giá hiện
+   * 60.000 trong khi Thành tiền là 0 — thu ngân tưởng máy tính sai, và bill
+   * in ra cũng lấy đúng con số sai này (getReceiptDisplayUnitPrice).
+   *
+   * Chỉ chặn khi giá dòng thật sự bằng 0; dòng quà nhập từ HTSoft có giá thì
+   * vẫn hiển thị theo giá của dòng.
+   */
+  isGiftLineWithZeroPrice(item) {
+    return this.isZeroValueGiftCartItem(item) && !(Number(item?.price || 0) > 0);
+  },
+
   getDisplayPriceByUnit(item) {
+    if (this.isGiftLineWithZeroPrice(item)) {
+      return 0;
+    }
+
     const matchedConfig = this.getSaleUnitConfig(
       item?.saleUnitConfigs || [],
       item?.selectedSaleUnit || item?.baseSaleUnit || item?.unit || "",
@@ -638,6 +656,10 @@ window.posCartMethods = {
   },
 
   getDisplayDbPriceByUnit(item) {
+    if (this.isGiftLineWithZeroPrice(item)) {
+      return 0;
+    }
+
     const matchedConfig = this.getSaleUnitConfig(
       item?.saleUnitConfigs || [],
       item?.selectedSaleUnit || item?.baseSaleUnit || item?.unit || "",

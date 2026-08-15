@@ -24,6 +24,11 @@ window.posOrderMethods = {
    * số lượng / cập nhật giá rồi mới cho đi tiếp. Xem pos-cart-verify.js.
    */
   async submitOrder() {
+    // Chốt lần tick khuyến mãi cuối cùng nếu phần tính lại còn đang chờ.
+    if (typeof this.flushPromotionSelectionSync === "function") {
+      this.flushPromotionSelectionSync();
+    }
+
     if (typeof this.ensureCartReady === "function") {
       /*
        * force: true — BẮT BUỘC hỏi lại server, KHÔNG dùng kết quả cũ.

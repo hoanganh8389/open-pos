@@ -599,6 +599,9 @@ function initPosApp() {
     // Lọc bảng trong modal Khuyến mãi (chỉ lọc hiển thị, không đụng lựa chọn)
     promotionSearchKeyword: "",
 
+    // Dải báo kết quả thao tác tick/bỏ tick, hiện NGAY trong modal khuyến mãi
+    promotionSelectionNotice: null,
+
     // Receipt
     showReceiptModal: false,
     receiptNo: null,

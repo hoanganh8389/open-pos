@@ -634,6 +634,9 @@ window.posUiMethods = {
 
     if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
       classes.push("is-promo-gift");
+    } else if (this.getCompactCartDiscountValue(item) > 0) {
+      // Dòng đang được giảm tiền: tô cam để tách hẳn với dòng quà 0đ (xanh lá)
+      classes.push("is-promo-discount");
     }
 
     const itemProductId =
@@ -765,6 +768,7 @@ window.posUiMethods = {
     // Mở lại là xem từ đầu: giữ từ khoá cũ thì lần sau mở ra thấy bảng lọc
     // sẵn, dễ tưởng đơn không còn khuyến mãi nào.
     this.promotionSearchKeyword = "";
+    this.promotionSelectionNotice = null;
 
     this.showPromotionDetails = true;
     this.showCompactPromotionModal = true;
@@ -790,6 +794,11 @@ window.posUiMethods = {
   },
 
   closeCompactPromotionModal() {
+    // Lần tick cuối có thể còn đang chờ tính lại; đóng modal xong là màn hình
+    // chính đọc ngay số tiền nên phải chốt trước.
+    if (typeof this.flushPromotionSelectionSync === "function") {
+      this.flushPromotionSelectionSync();
+    }
     this.showCompactPromotionModal = false;
   },
 
@@ -851,6 +860,12 @@ window.posUiMethods = {
   },
 
   handleCompactCheckout() {
+    // Tick khuyến mãi xong bấm thanh toán ngay: chốt phần tính lại còn treo,
+    // không thì đơn đi theo state trước cú tick cuối.
+    if (typeof this.flushPromotionSelectionSync === "function") {
+      this.flushPromotionSelectionSync();
+    }
+
     if (this.isCompactCheckoutBusy()) {
       return;
     }

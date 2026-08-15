@@ -118,6 +118,9 @@ window.posPromotionMethods = {
   restorePromotionStateFromTab(tab = null) {
     const state = this.ensureTabPromotionState(tab);
 
+    // Dải báo tick/bỏ tick nói về hóa đơn vừa thao tác, đổi hóa đơn là bỏ.
+    this.promotionSelectionNotice = null;
+
     this.availablePromotions = state.availablePromotions;
     this.appliedPromotions = state.appliedPromotions;
     this.promotionSelectionRows = state.promotionSelectionRows || [];
@@ -621,6 +624,13 @@ window.posPromotionMethods = {
           : (parseFloat(row.promoPrice) || 0),
         selectedQty: parseFloat(row.selectedQty || 0) || 0,
       };
+      // Hàng tặng thì đơn giá là 0đ, KHÔNG phải giá bán lẻ được giảm về 0.
+      // Để nguyên giá bán lẻ ở dòng quà là NVBH đọc bảng xong tưởng vẫn phải
+      // thu tiền món đó. Giá gốc vẫn giữ ở listPrice để đối chiếu giá trị quà.
+      normalizedRow.listPrice = normalizedRow.retailPrice;
+      if (normalizedRow.rowType === "gift") {
+        normalizedRow.retailPrice = 0;
+      }
       normalizedRow.displayStock = Number.isFinite(normalizedRow.stockQty)
         ? Math.max(
           0,
@@ -948,21 +958,36 @@ window.posPromotionMethods = {
   },
 
   isPromotionSelectionRowDisabled(rowKey, selectedLookup = null, rows = null) {
+    return this.getPromotionSelectionRowDisabledReason(rowKey, selectedLookup, rows) !== "";
+  },
+
+  /**
+   * VÌ SAO dòng không tick được — "" nghĩa là tick được.
+   *
+   * Phải tách khỏi isPromotionSelectionRowDisabled() vì hai lý do chặn đòi hai
+   * cách xử lý khác hẳn nhau: hết tồn thì phải chọn quà khác / nhập hàng, còn
+   * trùng chương trình thì chỉ cần bỏ tick dòng kia. Báo nhầm lý do là thu ngân
+   * đi sửa nhầm chỗ.
+   *
+   *   "out_of_stock" — quà hết tồn
+   *   "conflict"     — trùng sản phẩm với dòng đã tick, không cho áp cùng lúc
+   */
+  getPromotionSelectionRowDisabledReason(rowKey, selectedLookup = null, rows = null) {
     const sourceRows = Array.isArray(rows)
       ? rows
       : (Array.isArray(this.promotionSelectionRows) ? this.promotionSelectionRows : []);
     const lookup = selectedLookup || this.selectedPromotionRowKeys || {};
     const targetRow = sourceRows.find((row) => row.rowKey === rowKey);
     if (!targetRow) {
-      return false;
+      return "";
     }
 
     if (this.isPromotionSelectionRowOutOfStock(targetRow)) {
-      return true;
+      return "out_of_stock";
     }
 
     if (lookup[rowKey]) {
-      return false;
+      return "";
     }
 
     const targetScopeSkus = Array.isArray(targetRow.scopeSkus)
@@ -970,10 +995,10 @@ window.posPromotionMethods = {
       : [];
     const targetProductKey = this._getPromotionSelectionProductKey(targetRow);
     if (!targetProductKey && targetScopeSkus.length === 0) {
-      return false;
+      return "";
     }
 
-    return sourceRows.some((row) => {
+    const hasConflict = sourceRows.some((row) => {
       if (!row || !lookup[row.rowKey] || row.rowKey === rowKey) {
         return false;
       }
@@ -993,6 +1018,8 @@ window.posPromotionMethods = {
 
       return !(row.allowStack && targetRow.allowStack);
     });
+
+    return hasConflict ? "conflict" : "";
   },
 
   normalizeSelectedPromotionRowKeys(selectedLookup = null, rows = null) {
@@ -1531,16 +1558,26 @@ window.posPromotionMethods = {
   },
 
   togglePromotionSelectionRow(rowKey) {
-    if (this.isPromotionSelectionRowDisabled(rowKey)) {
-      if (typeof this.showToast === "function") {
-        this.showToast("warning", "Dòng này không thể chọn cùng sản phẩm đã tick do cấu hình áp dụng đồng thời.");
+    const blockedReason = this.getPromotionSelectionRowDisabledReason(rowKey);
+    if (blockedReason !== "") {
+      const blockedRow = (this.promotionSelectionRows || []).find(
+        (candidate) => candidate.rowKey === rowKey,
+      );
+      // Cảnh báo phải nằm NGAY trong modal khuyến mãi: toast góc màn hình bị
+      // chính modal che, thu ngân bấm mãi mà không hiểu vì sao không tick được.
+      this.setPromotionSelectionNotice(blockedRow, "blocked", blockedReason);
+
+      // Bảng khuyến mãi ở giao diện cũ không có dải cảnh báo này → vẫn cần toast
+      if (!this.showCompactPromotionModal && typeof this.showToast === "function") {
+        this.showToast("warning", this.getPromotionSelectionNoticeDetail());
       }
       return;
     }
 
     const next = { ...(this.selectedPromotionRowKeys || {}) };
     const row = (this.promotionSelectionRows || []).find((candidate) => candidate.rowKey === rowKey);
-    if (next[rowKey]) {
+    const wasSelected = !!next[rowKey];
+    if (wasSelected) {
       delete next[rowKey];
     } else {
       if (this._isPromotionSelectionChoiceRow(row)) {
@@ -1557,19 +1594,187 @@ window.posPromotionMethods = {
     }
     this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(next);
     this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
+    this.setPromotionSelectionNotice(row, wasSelected ? "removed" : "applied");
+
+    // Ô tick phải đổi màu NGAY. Phần tính lại khuyến mãi + dựng lại dòng quà
+    // trong giỏ nặng hơn nhiều, để nguyên trong handler thì trình duyệt chỉ vẽ
+    // lại sau khi chạy xong — thu ngân thấy như "bấm mãi mới ăn" nên bấm tiếp,
+    // hoá ra tick rồi lại bỏ tick.
+    this._schedulePromotionSelectionSync();
+  },
+
+  _schedulePromotionSelectionSync() {
+    if (window.__tgs_promo_selection_sync) {
+      clearTimeout(window.__tgs_promo_selection_sync);
+    }
+
+    window.__tgs_promo_selection_sync = setTimeout(() => {
+      window.__tgs_promo_selection_sync = null;
+      this._applyPromotionSelectionSync();
+    }, 0);
+  },
+
+  _cancelPromotionSelectionSync() {
+    if (!window.__tgs_promo_selection_sync) {
+      return false;
+    }
+
+    clearTimeout(window.__tgs_promo_selection_sync);
+    window.__tgs_promo_selection_sync = null;
+    return true;
+  },
+
+  /**
+   * Chốt phần tính toán còn treo. Gọi trước mọi việc đọc kết quả khuyến mãi
+   * (đóng modal, thanh toán) để không bao giờ chốt đơn theo state cũ.
+   */
+  flushPromotionSelectionSync() {
+    if (this._cancelPromotionSelectionSync()) {
+      this._applyPromotionSelectionSync();
+    }
+  },
+
+  _applyPromotionSelectionSync() {
     this.syncAppliedPromotionsFromSelections();
-    this.promotionPickerOpen = this.promotionSelectionRows.length > 0;
+    this.promotionPickerOpen = (this.promotionSelectionRows || []).length > 0;
     this.togglePromotionDetails(true);
+  },
+
+  /**
+   * Bảng khuyến mãi có hàng chục mã na ná nhau, tick xong dòng chìm giữa bảng
+   * là không biết đã ăn hay chưa. Ghi lại thao tác vừa rồi để hiện dải thông
+   * báo ngay đầu modal — nhất là khi BỎ tick, vì lúc đó quà bị gỡ khỏi giỏ.
+   */
+  setPromotionSelectionNotice(row, action, blockedReason = "") {
+    if (!row || typeof row !== "object") {
+      this.promotionSelectionNotice = null;
+      return;
+    }
+
+    const isGift = String(row.rowType || "") === "gift";
+    const qty = Number(row.giftQty || 0);
+    const unitName = String(row.unitName || "").trim();
+
+    this.promotionSelectionNotice = {
+      action,
+      blockedReason,
+      stockText: isGift
+        ? this.formatNumber(this.getPromotionSelectionRowDisplayStock(row))
+        : "",
+      rowKey: row.rowKey,
+      isGift,
+      sku: String(row.sku || ""),
+      productName: String(row.productName || ""),
+      qtyText: qty > 0 ? `${this.formatNumber(qty)}${unitName ? " " + unitName : ""}` : "",
+      promoPriceText:
+        row.promoPrice === "" || row.promoPrice === null || row.promoPrice === undefined
+          ? ""
+          : this.formatPrice(row.promoPrice),
+      listPriceText: Number(row.listPrice || 0) > 0 ? this.formatPrice(row.listPrice) : "",
+    };
+  },
+
+  dismissPromotionSelectionNotice() {
+    this.promotionSelectionNotice = null;
+  },
+
+  /** Bỏ nhầm thì tick lại được ngay tại dải cảnh báo, khỏi dò lại giữa bảng. */
+  undoPromotionSelectionNotice() {
+    const rowKey = this.promotionSelectionNotice?.rowKey;
+    if (!rowKey) {
+      return;
+    }
+
+    this.togglePromotionSelectionRow(rowKey);
+  },
+
+  getPromotionSelectionNoticeTitle() {
+    const notice = this.promotionSelectionNotice;
+    if (!notice) {
+      return "";
+    }
+
+    if (notice.action === "blocked") {
+      return notice.blockedReason === "out_of_stock"
+        ? "Hết tồn — không tặng được"
+        : "Trùng khuyến mãi — không chọn được";
+    }
+
+    if (notice.action === "removed") {
+      return notice.isGift ? "ĐÃ BỎ quà tặng" : "ĐÃ BỎ giá khuyến mãi";
+    }
+
+    return notice.isGift ? "Đã áp dụng quà tặng" : "Đã áp dụng giá khuyến mãi";
+  },
+
+  getPromotionSelectionNoticeDetail() {
+    const notice = this.promotionSelectionNotice;
+    if (!notice) {
+      return "";
+    }
+
+    const label = [notice.sku, notice.productName].filter(Boolean).join(" · ");
+
+    if (notice.action === "blocked") {
+      if (notice.blockedReason === "out_of_stock") {
+        return `${label} — kho đang còn ${notice.stockText || 0}, không đủ để xuất quà. Chọn mã quà khác trong danh sách (dòng nào SL tồn > 0) hoặc nhập thêm hàng rồi mở lại.`;
+      }
+
+      return `${label} — trùng sản phẩm với khuyến mãi đã tick và hai chương trình không cho áp dụng cùng lúc. Bỏ tick dòng kia trước.`;
+    }
+
+    if (notice.isGift) {
+      const qtyPart = notice.qtyText ? ` (${notice.qtyText})` : "";
+      return notice.action === "removed"
+        ? `${label}${qtyPart} — dòng quà đã bị xóa khỏi giỏ, khách KHÔNG còn được tặng. Bấm "Chọn lại" nếu bỏ nhầm.`
+        : `${label}${qtyPart} — đã thêm vào giỏ với đơn giá 0đ. Kiểm tra dòng nền xanh trong giỏ hàng.`;
+    }
+
+    const pricePart = notice.promoPriceText
+      ? ` — giá KM ${notice.promoPriceText}${notice.listPriceText ? ` (giá bán lẻ ${notice.listPriceText})` : ""}`
+      : "";
+
+    return notice.action === "removed"
+      ? `${label} — giỏ hàng quay lại giá bán lẻ${notice.listPriceText ? ` ${notice.listPriceText}` : ""}.`
+      : `${label}${pricePart}. Xem lại cột CK(VNĐ) và Thành tiền trong giỏ.`;
+  },
+
+  /**
+   * Nhãn phân loại đọc là biết ngay: "TẶNG 2" hay "GIẢM 30%". Trong bảng vài
+   * chục dòng, phân biệt quà với giảm giá bằng con số cụ thể nhanh hơn nhiều
+   * so với dò từng cột giá.
+   */
+  getPromotionSelectionRowTypeLabel(row) {
+    if (String(row?.rowType || "") === "gift") {
+      const qty = Number(row?.giftQty || 0);
+      return qty > 0 ? `TẶNG ${this.formatNumber(qty)}` : "TẶNG";
+    }
+
+    const listPrice = Number(row?.listPrice || row?.retailPrice || 0);
+    const promoPrice =
+      row?.promoPrice === "" || row?.promoPrice === null || row?.promoPrice === undefined
+        ? null
+        : Number(row.promoPrice);
+
+    if (listPrice > 0 && promoPrice !== null && promoPrice < listPrice) {
+      const percent = Math.round(((listPrice - promoPrice) / listPrice) * 100);
+      if (percent > 0) {
+        return `GIẢM ${percent}%`;
+      }
+    }
+
+    return "GIÁ KM";
   },
 
   confirmPromotionSelections() {
+    this._cancelPromotionSelectionSync();
     this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
-    this.syncAppliedPromotionsFromSelections();
-    this.promotionPickerOpen = this.promotionSelectionRows.length > 0;
-    this.togglePromotionDetails(true);
+    this._applyPromotionSelectionSync();
   },
 
   cancelPromotionSelections() {
+    this._cancelPromotionSelectionSync();
+    this.promotionSelectionNotice = null;
     this.selectedPromotionRowKeys = {};
     this.refreshPromotionSelectionRowStates(this.promotionSelectionRows, this.selectedPromotionRowKeys);
     this.syncAppliedPromotionsFromSelections();
