@@ -620,3 +620,30 @@ cho dữ liệu cũ chỉ lưu tỷ lệ).
 
 > Tên ĐVT là khoá chính, tỷ lệ chỉ là thuộc tính. Đừng bao giờ dùng tỷ lệ để
 > nhận dạng ĐVT — nhiều ĐVT trùng tỷ lệ là chuyện bình thường.
+
+### 10.14. Gõ "95" là hàng tự nhảy vào giỏ (ca thật ở cửa hàng)
+
+Thu ngân muốn tìm mã `954004`, gõ tới `95` thì "Túi xe đua mã 3L090-95" tự vào
+giỏ, ô tìm kiếm bị dọn → **không gõ thêm được ký tự nào**.
+
+**Hai nguyên nhân cộng lại:**
+
+1. **Tìm kiếm bỏ sót mã hàng.** Token dưới 3 ký tự chỉ được dò trong TÊN, nên
+   `95` không khớp mã `170954004`. Còn lại đúng 1 kết quả khớp theo tên.
+2. **Tự thêm quá nhạy.** Cứ đúng 1 kết quả là vào giỏ, bất kể khớp bằng gì.
+
+**Sửa:**
+
+| | Luật mới |
+|---|---|
+| Gõ số 1 cụm (vd `95`) | Dò cả **tên + mã hàng + barcode** (trước chỉ tên) |
+| Query nhiều từ (`bim 1`) | Giữ luật cũ — token ngắn chỉ dò tên, tránh lôi nhầm hàng loạt |
+| Tự thêm vào giỏ | **CHỈ khi khớp BARCODE** |
+| Khớp tên / mã hàng | Chỉ hiện gợi ý, thu ngân tự chọn |
+
+Barcode trùng khít thì nhận ngay. Barcode chỉ *chứa* từ khoá thì phải dài
+≥ `AUTO_ADD_BARCODE_MIN_LEN` (mặc định **6**) — để vài ký tự gõ tay không vô
+tình khớp trúng một barcode nào đó.
+
+> Máy quét bắn nguyên mã barcode → ra 1 kết quả là đúng món khách đưa, vào giỏ
+> luôn. Người gõ tay thì đang dò dần, phải cho họ nhìn danh sách rồi tự chọn.

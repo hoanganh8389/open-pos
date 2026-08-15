@@ -305,6 +305,34 @@ window.posBarcodeMethods = {
     return this.hasRecentHandledScan(query) || this.hasInflightScan(query);
   },
 
+  /**
+   * Từ khoá có phải là BARCODE của sản phẩm này không.
+   *
+   * - Trùng khít barcode  → đúng là quét máy, nhận ngay dù mã ngắn.
+   * - Barcode CHỨA từ khoá → vẫn nhận, nhưng phải đủ dài (>= AUTO_ADD_MIN_LEN)
+   *   để vài ký tự lẻ gõ tay không vô tình khớp trúng một barcode nào đó.
+   */
+  AUTO_ADD_BARCODE_MIN_LEN: 6,
+
+  queryMatchesBarcode(product, query = "") {
+    const q = this.normalizeSearchCode(query).replace(/\s+/g, "");
+    if (!q) return false;
+
+    const barcodes = [product?.barcode_main, product?.barcodeMain, product?.barcode]
+      .map((b) => this.normalizeSearchCode(b).replace(/\s+/g, ""))
+      .filter(Boolean);
+
+    if (barcodes.some((b) => b === q)) {
+      return true;
+    }
+
+    if (q.length < this.AUTO_ADD_BARCODE_MIN_LEN) {
+      return false;
+    }
+
+    return barcodes.some((b) => b.includes(q));
+  },
+
   async autoSelectSingleSearchResult(product, query = "") {
     if (!product || typeof this.selectProductFromSearch !== "function") {
       return false;
@@ -321,6 +349,23 @@ window.posBarcodeMethods = {
      * 1 kết quả mà vẫn phải mở dropdown bấm tay — chính là lỗi đang gặp.
      */
     if (this.hasInflightScan(normalizedQuery)) {
+      return false;
+    }
+
+    /*
+     * CHỈ BARCODE MỚI ĐƯỢC TỰ VÀO GIỎ.
+     *
+     * Khớp theo TÊN hay MÃ HÀNG thì chỉ hiện gợi ý, để thu ngân nhìn rồi tự
+     * chọn. Lý do: gõ dở mã hàng cũng có lúc ra đúng 1 kết quả — như ca thật ở
+     * cửa hàng, gõ "95" ra mỗi "Túi xe đua mã 3L090-95" (khớp TÊN) là hàng tự
+     * nhảy vào giỏ, thu ngân không gõ thêm được ký tự nào để tìm mã 954004.
+     *
+     * Quét barcode thì khác: máy bắn ra nguyên mã, ra đúng 1 kết quả nghĩa là
+     * đúng món khách đưa → vào giỏ luôn cho nhanh.
+     */
+    if (!this.queryMatchesBarcode(product, query)) {
+      this.showCompactSearchModal = true;
+      this.highlightedSearchIndex = 0;
       return false;
     }
 
