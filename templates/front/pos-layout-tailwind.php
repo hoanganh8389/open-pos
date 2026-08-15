@@ -207,6 +207,9 @@ if (
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js'); ?>">
+    </script>
+    <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-exchange-return.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>">

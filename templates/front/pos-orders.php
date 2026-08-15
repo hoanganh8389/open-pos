@@ -1050,11 +1050,14 @@ async function submitReturn() {
         if (!data.success) throw new Error(data?.data?.message || 'Hoàn hàng thất bại');
 
         closeReturnModal();
-        const taxStatus = data?.data?.tax_adjustment?.status || 'not_required';
+        const taxAdjustment = data?.data?.tax_adjustment || { status: 'not_required' };
+        const taxStatus = taxAdjustment.status || 'not_required';
         const message = data?.data?.message || 'Đã hoàn hàng thành công.';
-        if (taxStatus === 'error' || taxStatus === 'blocked') {
+        if (taxStatus !== 'not_required' && window.TGSReturnTaxPreview?.open) {
+            await window.TGSReturnTaxPreview.open(taxAdjustment);
+        } else if (taxStatus === 'error' || taxStatus === 'blocked') {
             alert(message + '\n\nLưu ý: kho và tiền đã hoàn thành; kế toán cần xử lý trạng thái hóa đơn nêu trên.');
-        } else {
+        } else if (taxStatus !== 'preview_required') {
             alert(message);
         }
     } catch (err) {

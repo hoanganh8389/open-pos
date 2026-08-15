@@ -355,12 +355,17 @@
             .then(function (response) {
                 if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Hoàn hàng thất bại.');
                 delete detailCache[returnSaleLedgerId];
-                var taxStatus = response.data && response.data.tax_adjustment ? response.data.tax_adjustment.status : 'not_required';
+                var taxAdjustment = response.data && response.data.tax_adjustment ? response.data.tax_adjustment : { status: 'not_required' };
+                var taxStatus = taxAdjustment.status || 'not_required';
                 var message = response.data.message || 'Đã hoàn hàng thành công.';
                 closeReturnModal();
-                alert((taxStatus === 'error' || taxStatus === 'blocked')
-                    ? message + '\n\nLưu ý: kho và tiền đã hoàn thành; kế toán cần xử lý trạng thái hóa đơn nêu trên.'
-                    : message);
+                if (taxStatus !== 'not_required' && window.TGSReturnTaxPreview && typeof window.TGSReturnTaxPreview.open === 'function') {
+                    window.TGSReturnTaxPreview.open(taxAdjustment);
+                } else {
+                    alert((taxStatus === 'error' || taxStatus === 'blocked')
+                        ? message + '\n\nLưu ý: kho và tiền đã hoàn thành; kế toán cần xử lý trạng thái hóa đơn nêu trên.'
+                        : message);
+                }
                 load();
             })
             .catch(function (error) {

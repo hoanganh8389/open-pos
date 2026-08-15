@@ -38,6 +38,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui-system.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-ui-system.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-table-excel-tools.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-smart-grid.js')); ?>" defer></script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js')); ?>" defer></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/vn.js"></script>
             <?php tgs_pos_render_theme_accent_bootstrap(); ?>
