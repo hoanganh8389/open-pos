@@ -526,10 +526,23 @@ function initViettelTaxPage() {
        * kèm lên hoá đơn, mà hoá đơn phát hành rồi thì không thu hồi được.
        */
       if (this.isPromoOnlyRow(item)) {
-        this.showToast(
-          'warning',
-          'Đơn ' + (item?.local_ledger_code || '') + ': ' + this.getPromoBlockMessage(item),
-        );
+        const message = this.getPromoBlockMessage(item);
+
+        /*
+         * Báo hai chỗ: toast để thấy ngay, và ghim vào cột Lỗi của đúng dòng
+         * đó để lát nữa nhìn lại vẫn còn — nhân viên hay bấm rồi quay đi làm
+         * việc khác, toast bay mất là coi như chưa báo.
+         */
+        this.showToast('warning', 'Đơn ' + (item?.local_ledger_code || '') + ': ' + message);
+        this.statusPanel = {
+          ...this.statusPanel,
+          actionResult: {
+            saleLedgerId: Number(item?.sale_ledger_id || 0),
+            type: 'error',
+            title: 'Không gửi được hóa đơn',
+            message,
+          },
+        };
         return;
       }
 
@@ -872,10 +885,44 @@ function initViettelTaxPage() {
         || Number(item?.is_promo_split_ticket || 0) === 1;
     },
 
+    /**
+     * Đơn đã phát hành và có số hoá đơn ⇒ bấm vào dòng là xem được PDF ngay.
+     */
+    canQuickViewPdf(item) {
+      return item?.document_type !== 'return_adjustment'
+        && item?.invoice_state === 'done'
+        && !!item?.invoice_no;
+    },
+
+    /**
+     * Bấm vào dòng: đã phát hành thì mở PDF hoá đơn thuế, chưa thì mở chi tiết
+     * chứng từ. Các nút trong cột Thao tác đã chặn nổi bọt nên vẫn giữ đúng
+     * chức năng riêng của từng nút.
+     */
+    openRowQuickView(item) {
+      if (this.canQuickViewPdf(item)) {
+        this.previewPdf(item);
+        return;
+      }
+
+      this.openLedgerDetail(item);
+    },
+
     /** Toàn bộ đơn là mã Z — khác với "lọt vài dòng mã Z" */
     isPromoOnlySale(item) {
       return Number(item?.is_promo_only || 0) === 1
         || Number(item?.is_promo_split_ticket || 0) === 1;
+    },
+
+    /** Câu ngắn hiện thẳng ở cột Lỗi — đọc là hiểu, không cần rê chuột */
+    getPromoBlockShortLabel(item) {
+      if (!this.isPromoOnlyRow(item)) {
+        return '';
+      }
+
+      return this.isPromoOnlySale(item)
+        ? 'Đơn mã Z — không gửi thuế'
+        : 'Có mã Z — cần xem lại đơn';
     },
 
     /** Câu cảnh báo hiện ở danh sách và tooltip nút gửi */
