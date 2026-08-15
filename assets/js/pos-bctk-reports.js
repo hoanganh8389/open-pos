@@ -17,6 +17,38 @@
     var detailTitle = document.getElementById('order-detail-title');
     var detailCache = {};
     var currentOrderDetail = null;
+
+    /**
+     * Dải nhắc phiếu cha ↔ phiếu tách mã Z, giống hệt màn Đơn hàng.
+     * Đơn có tách bill mà chỉ hoàn/đối chiếu một phiếu là sót hàng.
+     */
+    function renderRelatedTickets(detail) {
+        var box = document.getElementById('order-detail-related');
+        if (!box) return;
+
+        var child = detail && detail.promo_split ? detail.promo_split : null;
+        var parent = detail && detail.parent_sale ? detail.parent_sale : null;
+
+        if (!child && !parent) {
+            box.classList.add('hidden');
+            box.innerHTML = '';
+            return;
+        }
+
+        var parts = [];
+        if (child) {
+            parts.push('<div><span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span> '
+                + '<span class="font-mono font-semibold">' + String(child.sale_code || '') + '</span>'
+                + ' — hoàn hàng thì nhớ xem cả phiếu đó.</div>');
+        }
+        if (parent) {
+            parts.push('<div><span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span> Phiếu bán gốc là '
+                + '<span class="font-mono font-semibold">' + String(parent.sale_code || '') + '</span>.</div>');
+        }
+
+        box.innerHTML = parts.join('');
+        box.classList.remove('hidden');
+    }
     var noteModal = document.getElementById('report-order-note-modal');
     var returnModal = document.getElementById('report-return-modal');
     var returnItems = [];
@@ -154,6 +186,7 @@
         detailModal.classList.remove('hidden');
         detailModal.classList.add('flex');
         currentOrderDetail = null;
+        renderRelatedTickets(null);
         updateOrderActions();
         if (detailTitle) detailTitle.textContent = 'Chi tiết phiếu bán hàng';
         detailLoading.textContent = 'Đang tải chi tiết...';
@@ -170,6 +203,7 @@
             }
             currentOrderDetail = detail;
             detailBody.innerHTML = window.TGSReceiptTemplate.generate(detail, config.store || {});
+            renderRelatedTickets(detail);
             detailLoading.classList.add('hidden');
             detailBody.classList.remove('hidden');
             updateOrderActions();
@@ -426,6 +460,14 @@
         });
         document.getElementById('reprint-btn').addEventListener('click', reprintOrder);
         document.getElementById('mark-printed-btn').addEventListener('click', markOrderPrinted);
+        var paymentsButton = document.getElementById('detail-payments-btn');
+        if (paymentsButton) {
+            // Dùng modal chung ở partial pos-payment-history-modal.php
+            paymentsButton.addEventListener('click', function () {
+                if (typeof window.tgsOpenPaymentHistory !== 'function' || !currentOrderDetail) return;
+                window.tgsOpenPaymentHistory(Number(currentOrderDetail.id || 0));
+            });
+        }
         document.getElementById('detail-note-btn').addEventListener('click', openOrderNote);
         document.getElementById('detail-return-btn').addEventListener('click', openReturnFromDetail);
         document.getElementById('report-order-note-save').addEventListener('click', saveOrderNote);

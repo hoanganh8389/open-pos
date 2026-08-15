@@ -27,7 +27,11 @@ if (defined('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED')) {
 }
 define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
 ?>
-<div id="tgs-payment-history-modal" class="fixed inset-0 z-[60] items-center justify-center p-4 hidden">
+<!-- z-index đặt thẳng bằng style: bản Tailwind của POS là file build sẵn, class
+     kiểu z-[60] không có trong đó nên modal sẽ không có z-index và bị màn xem
+     bill (z-50) đè lên. Số 1200 nằm trên mọi modal đang dùng trong POS. -->
+<div id="tgs-payment-history-modal" class="fixed inset-0 items-center justify-center p-4 hidden"
+    style="z-index: 1200;">
     <button type="button" class="fixed inset-0 bg-black bg-opacity-50" onclick="tgsClosePaymentHistory()"
         aria-label="Đóng lịch sử thanh toán"></button>
     <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
