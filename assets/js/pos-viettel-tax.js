@@ -766,6 +766,20 @@ function initViettelTaxPage() {
        * mã hàng, không được "gửi đại" rồi tính sau: hoá đơn phát hành xong thì
        * không thu hồi được. Máy chủ chặn lần nữa ở filter_and_sort_items_for_tax().
        */
+      /*
+       * Đơn TOÀN mã Z: xét trước nhánh "chưa tách" bên dưới. Đơn kiểu này không
+       * có gì để tách nên không phải dữ liệu hỏng — chỉ là đơn không thuộc diện
+       * gửi thuế. Xét sau thì nó ăn báo đỏ "còn mã Z" gây hiểu nhầm.
+       */
+      if (this.getReviewTaxBillCount() === 0) {
+        this.itemReview = {
+          ...this.itemReview,
+          confirmStep: false,
+          message: 'Đơn này toàn hàng mã Z nên không phát hành hoá đơn thuế. Bill vẫn in bình thường cho khách.',
+        };
+        return;
+      }
+
       if (this.hasReviewUnsplitPromoItems()) {
         const label = this.getReviewUnsplitPromoLabel();
         this.itemReview = {
@@ -776,15 +790,6 @@ function initViettelTaxPage() {
             + '. Không gửi lên cơ quan thuế được — cần bộ phận cấu hình chính sách xử lý mã hàng trước.',
         };
         this.showToast('error', 'Đơn còn mã Z — không gửi thuế được.');
-        return;
-      }
-
-      if (this.getReviewTaxBillCount() === 0) {
-        this.itemReview = {
-          ...this.itemReview,
-          confirmStep: false,
-          message: 'Đơn này không có dòng hàng nào được khai trên hoá đơn thuế.',
-        };
         return;
       }
 

@@ -10219,8 +10219,14 @@ if (
                                                 <span class="inline-block h-2 w-2 rounded-full bg-purple-600"></span>
                                                 Bill khuyến mãi (mã Z) — KHÔNG gửi thuế
                                             </p>
+                                            <!-- Đơn TOÀN mã Z thì không có gì để tách, đừng gọi nó
+                                                 là "chưa tách" — nhân viên tưởng đơn hỏng. -->
                                             <p class="text-xs text-purple-700 font-mono truncate"
-                                                x-text="viettelItemReview.promoSplit ? viettelItemReview.promoSplit.sale_code : 'Chưa tách phiếu (đơn cũ)'"></p>
+                                                x-text="viettelItemReview.promoSplit
+                                                    ? viettelItemReview.promoSplit.sale_code
+                                                    : (getReviewTaxBillCount() === 0
+                                                        ? 'Đơn toàn hàng mã Z — chỉ in bill'
+                                                        : 'Chưa tách phiếu (đơn cũ)')"></p>
                                         </div>
                                         <span class="flex-shrink-0 text-xs font-bold text-white bg-purple-600 rounded-full px-2.5 py-0.5"
                                             x-text="getReviewPromoBillCount() + ' dòng'"></span>
@@ -10236,7 +10242,9 @@ if (
                                                     <span class="block text-xs text-gray-500 font-mono"
                                                         x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
                                                 </span>
-                                                <span x-show="!it.from_split_ticket"
+                                                <!-- Chỉ cảnh báo khi phiếu này CÓ hàng thường mà mã Z
+                                                     vẫn nằm lẫn vào. Đơn toàn mã Z là chuyện bình thường. -->
+                                                <span x-show="!it.from_split_ticket && getReviewTaxBillCount() > 0"
                                                     class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
                                             </button>
                                         </template>
@@ -10246,8 +10254,10 @@ if (
                                     </p>
                                 </div>
 
-                                <!-- Bất thường: còn mã Z nằm chung phiếu chính -->
-                                <div x-show="hasReviewUnsplitPromoItems()" x-cloak
+                                <!-- Bất thường: còn mã Z nằm chung phiếu chính.
+                                     Chỉ là bất thường khi phiếu CÓ hàng thường; đơn toàn mã Z
+                                     thì không có gì để tách nên đã có khối tím bên dưới lo. -->
+                                <div x-show="hasReviewUnsplitPromoItems() && getReviewTaxBillCount() > 0" x-cloak
                                     class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3">
                                     <p class="text-sm font-bold text-red-900">⚠ Có mã hàng đuôi Z chưa được tách khỏi
                                         phiếu này</p>

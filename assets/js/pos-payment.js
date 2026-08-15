@@ -1183,6 +1183,30 @@ window.posPaymentMethods = {
      * (filter_and_sort_items_for_tax), nhưng chặn sớm ở đây để nhân viên nhận
      * đúng câu hướng dẫn thay vì một lỗi API khó hiểu.
      */
+    /*
+     * ĐƠN TOÀN HÀNG MÃ Z — bỏ qua bước gửi thuế, đi thẳng in bill.
+     *
+     * Phải xét TRƯỚC nhánh "còn mã Z chưa tách" bên dưới. Đơn kiểu này không có
+     * gì để tách (tách ra thì phiếu cha rỗng) nên dòng mã Z nằm ngay trong
+     * phiếu là ĐÚNG, không phải bất thường. Xét sau thì nó rơi vào nhánh chặn,
+     * hiện báo đỏ "chưa tách" và nhân viên không ra được bill — trong khi thực
+     * tế chỉ cần in bill cho khách là xong.
+     */
+    if (this.getReviewTaxBillCount() === 0) {
+      this.viettelItemReview = {
+        ...this.viettelItemReview,
+        isSaving: false,
+        showModal: false,
+        confirmStep: false,
+        sendState: 'skipped',
+        message: '',
+      };
+      this.receiptTaxSubmissionCompleted = false;
+      await this.printAllBillsAfterTax();
+      this.showToast('info', 'Đơn toàn hàng mã Z — không phát hành hoá đơn thuế. Đã in bill cho khách.');
+      return;
+    }
+
     if (this.hasReviewUnsplitPromoItems()) {
       const label = this.getReviewUnsplitPromoLabel();
       this.viettelItemReview = {
@@ -1196,21 +1220,6 @@ window.posPaymentMethods = {
           + 'chưa gửi lên cơ quan thuế được.',
       };
       this.showToast('error', 'Đơn còn mã Z chưa tách — không gửi thuế được.');
-      return;
-    }
-
-    if (this.getReviewTaxBillCount() === 0) {
-      this.viettelItemReview = {
-        ...this.viettelItemReview,
-        isSaving: false,
-        showModal: false,
-        confirmStep: false,
-        sendState: 'skipped',
-        message: '',
-      };
-      this.receiptTaxSubmissionCompleted = false;
-      await this.printAllBillsAfterTax();
-      this.showToast('info', 'Đơn toàn hàng mã Z — không phát hành hoá đơn thuế. Đã in bill cho khách.');
       return;
     }
 

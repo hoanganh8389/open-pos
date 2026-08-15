@@ -440,7 +440,7 @@ HTML;
                                         Bill khuyến mãi (mã Z) — KHÔNG gửi thuế
                                     </p>
                                     <p class="text-xs text-purple-700 font-mono truncate"
-                                        x-text="itemReview.promoSplit ? itemReview.promoSplit.sale_code : 'Chưa tách phiếu (đơn cũ)'"></p>
+                                        x-text="itemReview.promoSplit ? itemReview.promoSplit.sale_code : (getReviewTaxBillCount() === 0 ? 'Đơn toàn hàng mã Z — không gửi thuế' : 'Chưa tách phiếu (đơn cũ)')"></p>
                                 </div>
                                 <span class="flex-shrink-0 text-xs font-bold text-white bg-purple-600 rounded-full px-2.5 py-0.5"
                                     x-text="getReviewPromoBillCount() + ' dòng'"></span>
@@ -456,7 +456,7 @@ HTML;
                                             <span class="block text-xs text-gray-500 font-mono"
                                                 x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
                                         </span>
-                                        <span x-show="!it.from_split_ticket"
+                                        <span x-show="!it.from_split_ticket && getReviewTaxBillCount() > 0"
                                             class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
                                     </button>
                                 </template>
@@ -467,7 +467,7 @@ HTML;
                         </div>
 
                         <!-- CHẶN: còn mã Z nằm chung phiếu gửi thuế -->
-                        <div x-show="hasReviewUnsplitPromoItems()" x-cloak
+                        <div x-show="hasReviewUnsplitPromoItems() && getReviewTaxBillCount() > 0" x-cloak
                             class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3">
                             <p class="text-sm font-bold text-red-900">⚠ Có mã hàng đuôi Z chưa được tách khỏi phiếu này</p>
                             <p class="text-xs text-red-800 mt-1">
@@ -670,7 +670,7 @@ HTML;
                 <span class="hidden sm:flex items-center gap-2 rounded-xl border-2 border-blue-500 bg-blue-50 px-3 py-1.5">
                     <kbd class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-sans text-sm font-extrabold shadow-sm">Enter</kbd>
                     <span class="text-sm font-bold text-blue-900"
-                        x-text="hasReviewUnsplitPromoItems() ? 'không gửi được — đơn còn mã Z' : 'để gửi lại lên cơ quan thuế'"></span>
+                        x-text="getReviewTaxBillCount() === 0 ? 'đơn toàn mã Z — không thuộc diện gửi thuế' : (hasReviewUnsplitPromoItems() ? 'không gửi được — đơn còn mã Z' : 'để gửi lại lên cơ quan thuế')"></span>
                 </span>
                 <div class="flex flex-wrap gap-2 ml-auto">
                     <button type="button" x-on:click="closeItemReview()" :disabled="itemReview.isSaving"
