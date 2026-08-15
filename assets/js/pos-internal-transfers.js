@@ -76,7 +76,7 @@
             var locale = (window.flatpickr.l10ns &&
                 (window.flatpickr.l10ns.vn || window.flatpickr.l10ns.vi)) || 'vn';
 
-            window.flatpickr(input, {
+            var picker = window.flatpickr(input, {
                 locale: locale,
                 dateFormat: 'Y-m-d',
                 altInput: true,
@@ -86,6 +86,12 @@
                 onChange: onPicked,
                 onClose: onPicked
             });
+
+            // Ô hiển thị là thẻ mới do flatpickr dựng ra, chép lại gợi ý gõ tay
+            // sang đó để nhân viên biết ô này gõ được chứ không chỉ bấm lịch.
+            if (picker && picker.altInput && input.placeholder) {
+                picker.altInput.placeholder = input.placeholder;
+            }
         });
     }
 
@@ -137,6 +143,36 @@
         } else {
             input.value = '';
         }
+    }
+
+    /**
+     * Đổ ngày vào ô.
+     *
+     * Có flatpickr thì phải đi qua setDate, gán thẳng .value chỉ đổi ô ẩn còn ô
+     * người dùng nhìn thấy vẫn trống. Tham số false = đừng kích hoạt onChange,
+     * nếu không nút chọn nhanh sẽ gọi tải lại tới hai lần.
+     */
+    function writeDate(input, isoDate) {
+        if (!input) return;
+
+        if (input._flatpickr) {
+            input._flatpickr.setDate(isoDate || '', false, 'Y-m-d');
+        } else {
+            input.value = isoDate || '';
+        }
+    }
+
+    function isoToday() {
+        var now = new Date();
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
+    }
+
+    function isoDaysAgo(days) {
+        var date = new Date();
+        date.setDate(date.getDate() - days);
+        var pad = function (n) { return String(n).padStart(2, '0'); };
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
     }
 
     function toast(message, tone) {
@@ -288,7 +324,7 @@
 
         var reqId = ++state.reqId;
         state.loading = true;
-        renderLoading();
+        setLoading(true);
 
         post('tgs_pos_internal_transfer_list', {
             direction: state.direction,
@@ -304,6 +340,7 @@
                 if (reqId !== state.reqId) return;
 
                 state.loading = false;
+                setLoading(false);
                 renderStats(data.summary || {});
                 renderList(data.items || []);
                 renderPager(data.pagination || {});
@@ -311,13 +348,38 @@
             .catch(function (error) {
                 if (reqId !== state.reqId) return;
                 state.loading = false;
+                setLoading(false);
                 renderError(error.message);
             });
     }
 
-    function renderLoading() {
-        $('pit-list').innerHTML =
-            '<div class="pit-placeholder"><strong>Đang tải phiếu…</strong>Chờ một chút nhé.</div>';
+    /*
+     * Đang tải thì KHÔNG xoá danh sách đi nữa.
+     *
+     * Trước đây mỗi lần lọc là danh sách bị thay bằng chữ "Đang tải phiếu…",
+     * màn hình trắng bốp rồi mới hiện lại — đổi ngày liên tục thì nhấp nháy
+     * rất khó chịu. Giờ giữ nguyên kết quả cũ, chỉ làm mờ và quay đèn báo.
+     * Lần đầu vào trang chưa có gì để giữ thì mới hiện chữ chờ.
+     */
+    function setLoading(isOn) {
+        var chip = $('pit-loading');
+        var list = $('pit-list');
+
+        if (chip) chip.classList.toggle('is-on', isOn);
+        if (!list) return;
+
+        if (!isOn) {
+            list.classList.remove('is-loading');
+            return;
+        }
+
+        if (!list.children.length) {
+            list.innerHTML =
+                '<div class="pit-placeholder"><strong>Đang tải phiếu…</strong>Chờ một chút nhé.</div>';
+            return;
+        }
+
+        list.classList.add('is-loading');
     }
 
     function renderError(message) {
@@ -332,11 +394,23 @@
             if (el) el.textContent = value;
         }
 
+        var pending = (summary.in_pending || 0) + (summary.out_pending || 0);
+
         set('pit-stat-in-value', num(summary.in_total || 0));
         set('pit-stat-in-hint', (summary.in_pending || 0) + ' phiếu chờ duyệt');
         set('pit-stat-out-value', num(summary.out_total || 0));
         set('pit-stat-out-hint', (summary.out_pending || 0) + ' phiếu chờ duyệt');
-        set('pit-stat-todo-value', num((summary.in_pending || 0) + (summary.out_pending || 0)));
+        set('pit-stat-todo-value', num(pending));
+
+        /*
+         * Chỗ nhấn mạnh duy nhất: còn phiếu chờ thì ô "Đang chờ duyệt" chuyển
+         * hổ phách. Không dựng thêm dải màu to phía trên nữa — đã thử và nó chỉ
+         * lặp lại đúng con số này, làm trang dài ra chứ không nói thêm gì.
+         */
+        var todoCard = document.querySelector('[data-status="pending"]');
+        if (todoCard) {
+            todoCard.classList.toggle('is-alert', pending > 0);
+        }
     }
 
     /** "Vĩnh Tường" + mã 2001 -> "Vĩnh Tường (2001)" */
@@ -731,6 +805,22 @@
     /* Gắn sự kiện                                                         */
     /* ------------------------------------------------------------------ */
 
+    /**
+     * Tô sáng nút chọn nhanh nào đang đúng với khoảng ngày trong hai ô.
+     * Gõ tay hay bấm lịch ra đúng khoảng đó thì nút cũng phải sáng, chứ không
+     * chỉ sáng khi bấm vào nó.
+     */
+    function syncQuickRange() {
+        var today = isoToday();
+
+        document.querySelectorAll('[data-range]').forEach(function (el) {
+            var kind = el.dataset.range;
+            var days = kind === '7' ? 6 : (kind === '30' ? 29 : 0);
+            var same = state.dateFrom === isoDaysAgo(days) && state.dateTo === today;
+            el.classList.toggle('is-active', same);
+        });
+    }
+
     /** Tô sáng ô tổng hợp nào đang khớp với bộ lọc hiện tại. */
     function syncQuickCards() {
         document.querySelectorAll('[data-dir]').forEach(function (el) {
@@ -774,8 +864,25 @@
 
         initDatePickers(function () {
             readFilters();
+            syncQuickRange();
             load(true);
         });
+
+        // Chọn nhanh khoảng ngày: đổ ngày vào hai ô rồi lọc luôn
+        document.querySelectorAll('[data-range]').forEach(function (el) {
+            el.addEventListener('click', function () {
+                var kind = el.dataset.range;
+                var days = kind === '7' ? 6 : (kind === '30' ? 29 : 0);
+
+                writeDate($('pit-f-from'), isoDaysAgo(days));
+                writeDate($('pit-f-to'), isoToday());
+
+                readFilters();
+                syncQuickRange();
+                load(true);
+            });
+        });
+
 
         $('pit-f-search').addEventListener('input', function () {
             clearTimeout(searchTimer);
@@ -793,6 +900,7 @@
             clearDate($('pit-f-to'));
             readFilters();
             syncQuickCards();
+            syncQuickRange();
             load(true);
         });
 
@@ -852,6 +960,7 @@
         bind();
         readFilters();
         syncQuickCards();
+        syncQuickRange();
         load(true);
     });
 })();

@@ -59,7 +59,13 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
         <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
     </div>
 
-    <!-- Ô tổng hợp, bấm được để lọc nhanh. Bấm lại lần nữa là bỏ lọc. -->
+    <!--
+      Ô tổng hợp, bấm được để lọc nhanh. Bấm lại lần nữa là bỏ lọc.
+
+      KHÔNG thêm dải tiêu điểm to ở trên: đã thử và con số "phiếu chờ duyệt"
+      hiện hai lần (dải lớn + ô này), màn hình dài ra mà chẳng nói thêm điều gì.
+      Cần nhấn mạnh thì tô chính ô "Đang chờ duyệt" khi còn phiếu là đủ.
+    -->
     <div class="pit-stats">
         <button type="button" class="pit-stat" data-dir="in" data-status="all" data-pos-ui-keep="1">
             <span class="pit-stat-icon pit-icon-in">
@@ -133,15 +139,25 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
               input[type=date] với allowInput:false, nhân viên không gõ tay được.
               Ở đây tự bind flatpickr với allowInput:true — vừa bấm lịch chọn
               được, vừa gõ tay được. Định dạng lấy theo cài đặt của WordPress.
-            -->
-            <div class="pit-field">
-                <label for="pit-f-from">Từ ngày</label>
-                <input type="text" id="pit-f-from" class="pos-control pit-date" autocomplete="off">
-            </div>
 
-            <div class="pit-field">
-                <label for="pit-f-to">Đến ngày</label>
-                <input type="text" id="pit-f-to" class="pos-control pit-date" autocomplete="off">
+              Hai ô ngày đi liền nhau trên một hàng, chỉ một nhãn "Khoảng ngày"
+              cho cả cụm. Từng ô đeo thêm nhãn con nữa thì thành hai tầng chữ
+              chồng nhau — gợi ý dd/mm/yyyy trong ô là đủ hiểu.
+            -->
+            <div class="pit-field pit-field--range">
+                <label for="pit-f-from">Khoảng ngày</label>
+                <div class="pit-daterange">
+                    <input type="text" id="pit-f-from" class="pit-date" autocomplete="off"
+                        placeholder="dd/mm/yyyy">
+                    <span class="pit-daterange__arrow">→</span>
+                    <input type="text" id="pit-f-to" class="pit-date" autocomplete="off"
+                        placeholder="dd/mm/yyyy">
+                    <span class="pit-daterange__quick">
+                        <button type="button" data-range="today" data-pos-ui-keep="1">Hôm nay</button>
+                        <button type="button" data-range="7" data-pos-ui-keep="1">7 ngày</button>
+                        <button type="button" data-range="30" data-pos-ui-keep="1">30 ngày</button>
+                    </span>
+                </div>
             </div>
 
             <div class="pit-field">
@@ -155,7 +171,10 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
         </div>
 
         <div class="pit-filter-actions">
-            <span class="pit-muted">Mặc định hiện tất cả phiếu, mới nhất lên trước.</span>
+            <span class="pit-muted">Đổi ngày là tự lọc lại, không cần bấm gì thêm. Mới nhất lên trước.</span>
+            <span class="pit-loading" id="pit-loading" aria-live="polite">
+                <span class="pit-spinner"></span>Đang lấy dữ liệu…
+            </span>
             <button type="button" id="pit-f-clear" class="pos-btn pos-btn-secondary pos-btn-sm">Xóa bộ lọc</button>
         </div>
     </div>
