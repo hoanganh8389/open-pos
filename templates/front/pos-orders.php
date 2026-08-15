@@ -289,6 +289,37 @@ select.column-filter {
     background: #fff;
 }
 
+/* ── CẢNH BÁO CÒN NỢ ─────────────────────────────────────────────────────
+   Chọn ID + class để chắc chắn thắng luật `#orders-table td { color: … }`
+   ngay bên dưới; luật đó có ID nên class Tailwind không bao giờ đè nổi. */
+#orders-table td.order-debt--short {
+    color: #b91c1c !important;
+    font-weight: 700;
+    background: #fef2f2 !important;
+}
+
+#orders-table td.order-debt--extra {
+    color: #15803d !important;
+    font-weight: 600;
+    background: #f0fdf4 !important;
+}
+
+#orders-table td.order-debt--zero {
+    color: #9ca3af !important;
+}
+
+/* Dòng tổng ở chân bảng có nền riêng nên phải khai lại, nếu không ô tổng
+   "còn nợ" lại xám trong khi từng dòng đã đỏ. */
+#orders-table tfoot td.order-debt--short {
+    color: #b91c1c !important;
+    font-weight: 700;
+}
+
+#orders-table tfoot td.order-debt--extra {
+    color: #15803d !important;
+    font-weight: 700;
+}
+
 #orders-table th,
 #orders-table td {
     font-size: 13px;
@@ -731,9 +762,10 @@ function updateOrdersFooter() {
     if (debtEl) {
         const debt = Math.round(summary.debt);
         debtEl.textContent = debt < 0 ? `+${formatNumber(Math.abs(debt))}đ` : `${formatNumber(debt)}đ`;
-        debtEl.className = 'py-2 px-2 text-right ' + (debt > 0
-            ? 'font-bold text-red-600'
-            : (debt < 0 ? 'font-semibold text-emerald-600' : 'text-gray-400'));
+        // Dùng đúng bộ class như từng dòng, để tổng và dòng không nói hai màu
+        debtEl.className = 'py-2 px-2 text-right order-debt ' + (debt > 0
+            ? 'order-debt--short'
+            : (debt < 0 ? 'order-debt--extra' : 'order-debt--zero'));
     }
 }
 
@@ -758,13 +790,24 @@ function renderDebtText(order) {
     return '0đ';
 }
 
+/*
+ * Màu cột "Còn nợ" là CẢNH BÁO, không phải trang trí:
+ *
+ *   thiếu (> 0)  đỏ, nền đỏ nhạt   — khách còn nợ, phải đi đòi
+ *   thừa  (< 0)  xanh lá nhạt      — thu dôi, không mất gì, chỉ để biết
+ *   khớp  (= 0)  xám mờ            — không có gì phải xem
+ *
+ * Dùng class riêng chứ không dùng class Tailwind: luật `#orders-table td`
+ * của trang có ID nên luôn thắng class, viết text-red-600 vào đây là bị nó
+ * nhuộm xám lại hết — đúng cảnh "màu nào cũng như màu nào".
+ */
 function renderDebtClass(order) {
     const debt = Math.round(Number(order.debt_total || 0));
 
-    if (debt > 0) return 'font-bold text-red-600';
-    if (debt < 0) return 'font-semibold text-emerald-600';
+    if (debt > 0) return 'order-debt order-debt--short';
+    if (debt < 0) return 'order-debt order-debt--extra';
 
-    return 'text-gray-400';
+    return 'order-debt order-debt--zero';
 }
 
 function renderOrdersTable() {
