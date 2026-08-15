@@ -1605,6 +1605,22 @@ class TGS_POS_Internal_Transfer_Service
                 $row = $item;
                 unset($row['local_ledger_item_id']);
                 $row['local_ledger_id'] = $child_id;
+
+                /*
+                 * ĐỔI CHIỀU DÒNG HÀNG — KHÔNG ĐƯỢC CHÉP NGUYÊN.
+                 *
+                 * Tồn kho của shop tính bằng chính cột này: item_type = 1 thì
+                 * CỘNG, = 2 thì TRỪ (xem truy vấn actual_stock ở
+                 * class-tgs-pos-ajax-product.php). Dòng bên nơi xuất mang
+                 * item_type = 2; chép y nguyên sang phiếu nhận thì nơi nhận
+                 * duyệt xong bị TRỪ tồn thay vì cộng — hàng về mà kho lại hụt
+                 * đúng hai lần số lượng.
+                 *
+                 * Phiếu bên này là phiếu NHẬP, nên dòng hàng của nó phải là
+                 * dòng nhập, khớp với local_ledger_type của phiếu con.
+                 */
+                $row['local_ledger_item_type'] = self::type_purchase();
+
                 $row['is_deleted']      = 0;
                 $row['created_at']      = $now;
                 $row['updated_at']      = $now;

@@ -35,7 +35,7 @@ if (!defined('ABSPATH')) {
 class TGS_POS_Data_Migration
 {
     /** Phiên bản dữ liệu mong muốn. Bằng số thứ tự bước cuối cùng. */
-    const VERSION = 4;
+    const VERSION = 5;
 
     /** Danh sách dòng đáng ngờ mà máy KHÔNG được tự quyết — người xem. */
     const OPTION_CANH_BAO = 'tgs_pos_data_canh_bao';
@@ -99,6 +99,7 @@ class TGS_POS_Data_Migration
             2 => 'step_2_tach_lai_gia_va_thue_bi_lech',
             3 => 'step_3_bu_tien_thue_con_thieu',
             4 => 'step_4_soi_chiet_khau_dang_ngo',
+            5 => 'step_5_dong_hang_phieu_nhan_noi_bo_bi_nguoc_chieu',
         );
     }
 
@@ -386,6 +387,59 @@ class TGS_POS_Data_Migration
         }
 
         return count($rows);
+    }
+
+    /**
+     * BƯỚC 5 — Dòng hàng của phiếu NHẬN nội bộ bị ghi là dòng XUẤT.
+     *
+     * ── LỖI ─────────────────────────────────────────────────────────────────
+     * Khi nơi xuất duyệt phiếu, hệ thống chép dòng hàng sang shop nhận và chép
+     * luôn cột `local_ledger_item_type` = 2 (xuất) của bên gửi. Trong khi tồn
+     * kho tính đúng bằng cột này: 1 thì cộng, 2 thì trừ.
+     *
+     * Hậu quả ở shop nhận: duyệt phiếu nhận xong tồn bị TRỪ thay vì cộng — tức
+     * lệch gấp đôi số lượng của phiếu. Code đã vá ở
+     * TGS_POS_Internal_Transfer_Service::ensure_destination_receipt(), bước này
+     * lo phần dữ liệu đã trót ghi sai.
+     *
+     * ── CHỈ ĐỘNG ĐÚNG DÒNG MANG DẤU HIỆU LỖI ────────────────────────────────
+     * Dòng phải nằm trong phiếu nhập tự động (local_ledger_type = 1) mà phiếu
+     * cha là phiếu NHẬN nội bộ (13). Ràng buộc hai tầng cha–con như vậy thì
+     * không thể chạm nhầm vào phiếu nhập mua hàng hay phiếu xuất bán.
+     */
+    private static function step_5_dong_hang_phieu_nhan_noi_bo_bi_nguoc_chieu()
+    {
+        global $wpdb;
+
+        $item_table   = $wpdb->prefix . 'local_ledger_item';
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        if (!self::table_exists($item_table) || !self::table_exists($ledger_table)) {
+            return 0;
+        }
+
+        $type_import   = defined('TGS_LEDGER_TYPE_TRANSFER_IMPORT') ? (int) TGS_LEDGER_TYPE_TRANSFER_IMPORT : 13;
+        $type_purchase = defined('TGS_LEDGER_TYPE_PURCHASE') ? (int) TGS_LEDGER_TYPE_PURCHASE : 1;
+        $type_sale     = defined('TGS_LEDGER_TYPE_SALE') ? (int) TGS_LEDGER_TYPE_SALE : 2;
+
+        return (int) $wpdb->query($wpdb->prepare(
+            "UPDATE {$item_table} li
+               INNER JOIN {$ledger_table} con
+                       ON con.local_ledger_id = li.local_ledger_id
+                      AND con.local_ledger_type = %d
+               INNER JOIN {$ledger_table} cha
+                       ON cha.local_ledger_id = con.local_ledger_parent_id
+                      AND cha.local_ledger_type = %d
+                SET li.local_ledger_item_type = %d,
+                    li.updated_at = %s
+              WHERE li.local_ledger_item_type = %d
+                AND (li.is_deleted = 0 OR li.is_deleted IS NULL)",
+            $type_purchase,
+            $type_import,
+            $type_purchase,
+            current_time('mysql'),
+            $type_sale
+        ));
     }
 
     /* =================================================================
