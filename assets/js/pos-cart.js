@@ -7,6 +7,47 @@ window.posCartMethods = {
   },
 
   /*
+   * ─── HÀNG MÃ Z LUÔN 0đ ──────────────────────────────────────────────────
+   *
+   * Công ty đặt SKU đuôi "Z" cho hàng tặng khách: xuất nội bộ, không bán lấy
+   * tiền, và không bao giờ được lên hoá đơn thuế — nên lúc thanh toán nó được
+   * tách sang một phiếu riêng.
+   *
+   * Bảng giá đôi khi vẫn trả về giá cho mã Z, và chỉ cần MỘT dòng Z có giá là
+   * hỏng cả dây chuyền: đơn không tách phiếu, rồi cả đơn kẹt ở màn gửi thuế
+   * (đơn HD1_RU7RT đã dính đúng vệt này). Vậy nên ép 0đ ngay tại giỏ hàng —
+   * thu ngân nhìn thấy 0đ TRƯỚC khi thu tiền, chứ không phải thu xong mới biết.
+   *
+   * Server còn một lớp ép nữa (force_promo_split_lines_free) phòng khi trình
+   * duyệt chạy bản JS cũ.
+   */
+  isPromoSplitSku(sku) {
+    const value = String(sku || "").trim().toUpperCase();
+    return value !== "" && value.endsWith("Z");
+  },
+
+  /** Xoá sạch mọi trường giá của một dòng hàng mã Z. */
+  applyPromoSplitFreePrice(item) {
+    if (!item || !this.isPromoSplitSku(item.sku)) {
+      return item;
+    }
+
+    item.price = 0;
+    item.db_price_after_tax = 0;
+    item.baseUnitPriceAfterTax = 0;
+    item.priceBeforeTax = 0;
+    item.baseUnitPriceBeforeTax = 0;
+    item.regularPrice = 0;
+    item.salePrice = 0;
+    item.discountValue = 0;
+    item.discountAmount = 0;
+    // Cờ để giao diện gọi tên đúng: đây là hàng tặng, không phải hàng giảm 100%
+    item.isPromoSplitGift = true;
+
+    return item;
+  },
+
+  /*
    * ─── THUẾ SUẤT: KHÔNG CÓ THÌ KHÔNG RA ĐƠN ────────────────────────────────
    *
    * Thuế suất lấy từ `global_product_tax` của danh mục, mã nào chưa khai thì
@@ -1850,6 +1891,16 @@ window.posCartMethods = {
 
   addToCartWithLot(product, lotBarcode, lotDetail = null) {
     const tab = this.getCurrentTab();
+
+    /*
+     * Hàng mã Z vào giỏ là 0đ, không cần biết bảng giá trả về bao nhiêu.
+     * Làm trên BẢN SAO để không sửa luôn giá trong danh sách sản phẩm đang
+     * hiển thị (cùng một object được nhiều chỗ dùng chung).
+     */
+    if (this.isPromoSplitSku(product?.sku)) {
+      product = this.applyPromoSplitFreePrice({ ...product });
+    }
+
     // Nâng cao mode + có targetCartKey: thêm barcode vào item hiện tại (openLotModalFromCart)
     if (this.htSoftImportMode && this._htSoftTargetCartKey && lotBarcode) {
       const targetItem = tab.cart.find(i => i.cartKey === this._htSoftTargetCartKey);
@@ -1970,6 +2021,9 @@ window.posCartMethods = {
         parentProductId: product.parentProductId || null,
         isUnder24m: product.is_under_24m == 1 || product.isUnder24m || false,
       });
+
+      // Dòng vừa tạo cũng phải mang cờ hàng tặng mã Z, không chỉ mỗi giá 0
+      this.applyPromoSplitFreePrice(tab.cart[tab.cart.length - 1]);
 
       if (this.isMobile && !this.mobileCartExpanded) {
         this.expandMobileCart();

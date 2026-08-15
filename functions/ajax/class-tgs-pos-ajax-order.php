@@ -187,6 +187,13 @@ class TGS_POS_Ajax_Order
         }
 
         /*
+         * Hàng mã Z về 0đ trước mọi việc khác: tổng đơn, phiếu thu và việc tách
+         * phiếu đều đọc từ danh sách này, nên phải sửa ở đây chứ không phải sửa
+         * ở từng nơi. Xem force_promo_split_lines_free().
+         */
+        $products_data = self::force_promo_split_lines_free($products_data);
+
+        /*
          * ─── CỔNG THUẾ: KHÔNG CÓ THUẾ SUẤT THÌ KHÔNG RA ĐƠN ─────────────────
          *
          * Thuế suất chỉ có một nguồn: `global_product_tax` của catalog. Chặn
@@ -2890,6 +2897,68 @@ class TGS_POS_Ajax_Order
      * @return float|null Tổng làm tròn tới đồng, hoặc null nếu không có dòng
      *                    hàng hợp lệ để tạo đơn.
      */
+    /**
+     * HÀNG MÃ Z LUÔN LÀ 0đ — ép về 0 ngay khi nhận payload.
+     *
+     * ── VÌ SAO CẦN ─────────────────────────────────────────────────────────
+     * Công ty không cho bán hàng đuôi Z lấy tiền: nó là hàng tặng, xuất nội bộ,
+     * và không bao giờ được lên hoá đơn thuế — nên mới phải tách sang phiếu
+     * riêng. Nhưng bảng giá vẫn có thể trả về một mức giá cho mã đó, và chỉ cần
+     * MỘT dòng Z mang giá là hỏng cả dây chuyền:
+     *
+     *   tiền hàng mã Z > 0
+     *     -> TGS_POS_Order_Handler bỏ qua việc tách phiếu (điều kiện $promo_total <= 0)
+     *     -> phiếu bán lẫn cả hàng Z
+     *     -> màn gửi thuế chặn nguyên đơn, shop không xuất được hoá đơn nào
+     *
+     * Đơn HD1_RU7RT đã dính đúng vệt này: dòng Q00120119Z giá 74.074 (80.000 đã
+     * gồm thuế), gift_type = 0, nên đơn không tách và kẹt luôn ở bước gửi thuế.
+     *
+     * Chuẩn hoá đặt Ở ĐÂY, trước cổng thuế và trước khi tính tổng, để mọi thứ
+     * phía sau (tổng đơn, phiếu thu, phiếu xuất, tách phiếu) đều nhìn thấy đúng
+     * một sự thật: dòng Z bằng 0đ.
+     */
+    private static function force_promo_split_lines_free(array $products_data)
+    {
+        if (!class_exists('TGS_POS_Order_Handler')) {
+            return $products_data;
+        }
+
+        foreach ($products_data as $index => $product) {
+            if (!is_array($product)) {
+                continue;
+            }
+
+            if (!TGS_POS_Order_Handler::is_promo_split_sku($product['sku'] ?? '')) {
+                continue;
+            }
+
+            $old_price = floatval($product['price'] ?? 0);
+            $had_price = $old_price > 0 || floatval($product['discount_amount'] ?? 0) > 0;
+
+            $product['price'] = 0;
+            $product['price_before_tax'] = 0;
+            $product['discount_value'] = 0;
+            $product['discount_amount'] = 0;
+            $product['tax_amount'] = 0;
+            // Đánh dấu quà để mọi chỗ đọc payload đều hiểu dòng này không thu tiền
+            $product['is_gift'] = 1;
+            $product['gift_type'] = 1;
+
+            $products_data[$index] = $product;
+
+            if ($had_price) {
+                error_log(sprintf(
+                    '[TGS POS] Ep hang ma Z ve 0d: SKU %s (client gui gia %s).',
+                    (string) ($product['sku'] ?? ''),
+                    (string) $old_price
+                ));
+            }
+        }
+
+        return $products_data;
+    }
+
     private static function calculate_order_total_from_products(array $products_data, array $catalog_tax_map = [])
     {
         $total = 0.0;
