@@ -534,6 +534,62 @@ function quyGetDate(inputId) {
     return input ? input.value || '' : '';
 }
 
+/*
+ * Cho GÕ TAY ngày, vẫn giữ nguyên cái lịch tiếng Việt.
+ *
+ * Khung POS tự gắn flatpickr cho mọi input[type=date] nhưng để allowInput:false
+ * — tức chỉ bấm lịch chọn được, gõ thì ô trơ ra. Người quen sổ sách gõ nhanh
+ * hơn bấm nhiều. Nên gỡ bản tự gắn rồi gắn lại đúng ô của trang này với
+ * allowInput:true (giống cách trang Phiếu nội bộ đang làm).
+ *
+ * Ô gốc vẫn giữ Y-m-d để gửi lên server, ô nhìn thấy hiển thị d/m/Y.
+ */
+function quyEnableDateTyping() {
+    const ids = ['quy-from', 'quy-to', 'quy-entry-date', 'quy-set-open-date'];
+
+    if (!window.flatpickr) {
+        // CDN chết thì ô ngày mặc định của trình duyệt vẫn gõ được, không đụng vào
+        return;
+    }
+
+    const locale = (window.flatpickr.l10ns
+        && (window.flatpickr.l10ns.vn || window.flatpickr.l10ns.vi)) || 'vn';
+
+    ids.forEach((id) => {
+        const input = document.getElementById(id);
+        if (!input) return;
+
+        // Gỡ bản khung POS gắn sẵn, không thì thành hai lịch chồng nhau
+        if (input._flatpickr) {
+            input._flatpickr.destroy();
+        }
+
+        const picker = window.flatpickr(input, {
+            locale: locale,
+            dateFormat: 'Y-m-d',
+            altInput: true,
+            altFormat: 'd/m/Y',
+            allowInput: true,
+            disableMobile: true,
+        });
+
+        if (!picker || !picker.altInput) return;
+
+        picker.altInput.setAttribute('placeholder', 'dd/mm/yyyy');
+
+        // Gõ xong bấm Enter là xem luôn, khỏi với tay sang nút Xem
+        if (id === 'quy-from' || id === 'quy-to') {
+            picker.altInput.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                picker.close();
+                picker.setDate(picker.altInput.value, true, 'd/m/Y');
+                quyReload();
+            });
+        }
+    });
+}
+
 /** Chọn nhanh khoảng ngày rồi xem luôn — đỡ phải bấm lịch hai lần. */
 function quyQuickRange(kind) {
     const today = (quyState && quyState.today) || new Date().toISOString().slice(0, 10);
@@ -904,6 +960,9 @@ document.addEventListener('keydown', function (event) {
 });
 
 document.addEventListener('DOMContentLoaded', function () {
+    // Gắn lại lịch TRƯỚC khi tải dữ liệu: quyRender còn đổ ngày vào ô,
+    // đổ vào bản lịch cũ vừa bị gỡ thì lại trắng ô như trước.
+    quyEnableDateTyping();
     quyReload();
 
     // Doanh thu tiền mặt phải nhích theo từng đơn bán ngay trong ca, nên tự
