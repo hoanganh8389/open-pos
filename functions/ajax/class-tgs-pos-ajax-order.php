@@ -543,10 +543,18 @@ class TGS_POS_Ajax_Order
         self::release_reserved_sale_code($sale_code);
         self::invalidate_dashboard_cache();
 
+        /*
+         * Phiếu tách hàng mã Z (nếu có) phải đi kèm phản hồi: màn review thuế
+         * và bước in bill cần biết đơn này ra MẤY phiếu, mã nào.
+         */
+        $promo_split = is_array($result['promo_split'] ?? null) ? $result['promo_split'] : null;
+
         // Format response
         return [
             'order_id' => $result['order_id'],
             'sale_code' => $result['sale_code'],
+            'promo_split' => $promo_split,
+            'has_promo_split' => $promo_split ? 1 : 0,
             // Trả về để màn hình hóa đơn biết đơn đã có ghi chú hay chưa —
             // this.orderNote phía POS đã bị xóa cùng giỏ hàng ở bước này.
             'order_note' => (string) ($args['order_note'] ?? ''),
@@ -5579,7 +5587,71 @@ class TGS_POS_Ajax_Order
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
             'printed' => $printed,
+            /*
+             * Quan hệ phiếu cha ↔ phiếu tách (mã Z). Màn hoàn hàng dựa vào đây
+             * để nhắc nhân viên: hoàn ở phiếu chính thì thường phải hoàn cả quà
+             * kèm theo, và ngược lại. Chỉ GỢI Ý, không tự động hoàn hộ.
+             */
+            'promo_split' => self::get_promo_split_link($order_id, 'child'),
+            'parent_sale' => self::get_promo_split_link($order_id, 'parent'),
         ]);
+    }
+
+    /**
+     * Phiếu liên quan của một phiếu bán: phiếu tách con (mã Z) hoặc phiếu cha.
+     *
+     * @param string $direction 'child' | 'parent'
+     * @return array|null
+     */
+    private static function get_promo_split_link($order_id, $direction = 'child')
+    {
+        global $wpdb;
+
+        $order_id = intval($order_id);
+        if ($order_id <= 0) {
+            return null;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+
+        if ($direction === 'parent') {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT p.local_ledger_id, p.local_ledger_code, p.local_ledger_total_amount, p.created_at
+                 FROM {$ledger_table} c
+                 INNER JOIN {$ledger_table} p ON p.local_ledger_id = c.local_ledger_parent_id
+                 WHERE c.local_ledger_id = %d
+                   AND p.local_ledger_type = %d
+                   AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                 LIMIT 1",
+                $order_id,
+                $type_sale_order
+            ), ARRAY_A);
+        } else {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_id, local_ledger_code, local_ledger_total_amount, created_at
+                 FROM {$ledger_table}
+                 WHERE local_ledger_parent_id = %d
+                   AND local_ledger_type = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 ORDER BY local_ledger_id ASC
+                 LIMIT 1",
+                $order_id,
+                $type_sale_order
+            ), ARRAY_A);
+        }
+
+        if (empty($row)) {
+            return null;
+        }
+
+        return [
+            'order_id' => intval($row['local_ledger_id']),
+            'sale_code' => (string) ($row['local_ledger_code'] ?? ''),
+            'total' => floatval($row['local_ledger_total_amount'] ?? 0),
+            'created_at' => (string) ($row['created_at'] ?? ''),
+            'relation' => $direction === 'parent' ? 'parent' : 'child',
+        ];
     }
 
     /**

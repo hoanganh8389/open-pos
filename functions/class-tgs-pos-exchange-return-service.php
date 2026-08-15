@@ -302,6 +302,16 @@ class TGS_POS_Exchange_Return_Service
         $prepared['return_deadline'] = $deadline ? $deadline->format('Y-m-d H:i:s') : '';
         $prepared['return_deadline_label'] = $deadline ? $deadline->format('d/m/Y H:i') : '';
 
+        /*
+         * Phiếu liên quan để GỢI Ý cho nhân viên, không tự hoàn hộ:
+         *   • Đang hoàn phiếu chính mà đơn có phiếu tách mã Z → nhắc hoàn cả quà
+         *   • Đang hoàn phiếu mã Z → nhắc phiếu bán gốc
+         * Hàng mã Z là mã độc lập của công ty, hoàn thiếu/hoàn thừa đều phải
+         * giải trình, nên thà nhắc thừa còn hơn để sót.
+         */
+        $prepared['promo_split'] = self::find_related_sale_ticket($sale_ledger_id, 'child');
+        $prepared['parent_sale'] = self::find_related_sale_ticket($sale_ledger_id, 'parent');
+
         return $prepared;
     }
 
@@ -427,5 +437,61 @@ class TGS_POS_Exchange_Return_Service
 
         $response['replacement_result'] = $replacement_result;
         return $response;
+    }
+
+    /**
+     * Phiếu bán liên quan: phiếu tách mã Z (child) hoặc phiếu gốc (parent).
+     *
+     * @return array|null
+     */
+    private static function find_related_sale_ticket($sale_ledger_id, $direction = 'child')
+    {
+        global $wpdb;
+
+        $sale_ledger_id = (int) $sale_ledger_id;
+        if ($sale_ledger_id <= 0) {
+            return null;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $type_sale_order = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+
+        if ($direction === 'parent') {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT p.local_ledger_id, p.local_ledger_code, p.local_ledger_total_amount, p.created_at
+                 FROM {$ledger_table} c
+                 INNER JOIN {$ledger_table} p ON p.local_ledger_id = c.local_ledger_parent_id
+                 WHERE c.local_ledger_id = %d
+                   AND p.local_ledger_type = %d
+                   AND (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                 LIMIT 1",
+                $sale_ledger_id,
+                $type_sale_order
+            ), ARRAY_A);
+        } else {
+            $row = $wpdb->get_row($wpdb->prepare(
+                "SELECT local_ledger_id, local_ledger_code, local_ledger_total_amount, created_at
+                 FROM {$ledger_table}
+                 WHERE local_ledger_parent_id = %d
+                   AND local_ledger_type = %d
+                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                 ORDER BY local_ledger_id ASC
+                 LIMIT 1",
+                $sale_ledger_id,
+                $type_sale_order
+            ), ARRAY_A);
+        }
+
+        if (empty($row)) {
+            return null;
+        }
+
+        return [
+            'order_id' => (int) $row['local_ledger_id'],
+            'sale_code' => (string) ($row['local_ledger_code'] ?? ''),
+            'total' => (float) ($row['local_ledger_total_amount'] ?? 0),
+            'created_at' => (string) ($row['created_at'] ?? ''),
+            'relation' => $direction === 'parent' ? 'parent' : 'child',
+        ];
     }
 }

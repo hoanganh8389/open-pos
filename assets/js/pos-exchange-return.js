@@ -8,6 +8,9 @@ window.posExchangeReturnMethods = {
       selectedSale: null,
       selectedSaleId: 0,
       selectedSaleCode: "",
+      // Phiếu tách mã Z / phiếu gốc của đơn đang hoàn — chỉ để gợi ý
+      promoSplit: null,
+      parentSale: null,
       exportLedgerId: 0,
       saleItems: [],
       reason: "",
@@ -329,6 +332,9 @@ window.posExchangeReturnMethods = {
       };
       this.exchangeReturn.selectedSaleId = this.exchangeReturn.selectedSale.id;
       this.exchangeReturn.selectedSaleCode = this.exchangeReturn.selectedSale.code;
+      // Phiếu tách mã Z / phiếu gốc — chỉ để gợi ý cho nhân viên
+      this.exchangeReturn.promoSplit = payload.promo_split || null;
+      this.exchangeReturn.parentSale = payload.parent_sale || null;
       this.exchangeReturn.exportLedgerId = Number(payload.export_ledger_id || 0);
       this.exchangeReturn.saleItems = (Array.isArray(payload.items) ? payload.items : []).map((item, index) =>
         this.normalizeExchangeReturnItem(

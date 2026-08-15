@@ -1008,6 +1008,33 @@ window.posOrderMethods = {
     }
   },
 
+  /**
+   * Đánh dấu đã in cho MỘT phiếu bất kỳ, không đụng gì tới màn hình.
+   *
+   * Dùng cho bill phiếu tách (mã Z) in tự động kèm bill chính: markPrinted()
+   * còn đóng modal hóa đơn và làm mới tồn kho, gọi nó ở đây là cắt ngang luồng
+   * đang chạy.
+   */
+  markPrintedByOrderId(orderId) {
+    const ledgerId = Number(orderId || 0);
+    if (!ledgerId) {
+      return Promise.resolve(false);
+    }
+
+    const formData = new FormData();
+    formData.append("action", "tgs_pos_mark_order_printed");
+    formData.append("nonce", window.posTailwindConfig?.nonce || "");
+    formData.append("ledger_id", String(ledgerId));
+
+    return fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
+      method: "POST",
+      body: formData,
+    })
+      .then((res) => res.json())
+      .then((data) => !!data?.success)
+      .catch(() => false);
+  },
+
   markPrinted() {
     if (!this.lastOrderInfo?.order_id) {
       this.showToast("warning", "Không tìm thấy mã phiếu để đánh dấu in");
@@ -1046,6 +1073,38 @@ window.posOrderMethods = {
         this.isReceiptLoading = false;
         this.showToast("error", "Không thể đánh dấu đã in");
       });
+  },
+
+  /**
+   * Enter ở màn hoá đơn = xong đơn này, mở phiếu bán mới.
+   *
+   * Bill đã in tự động ngay sau khi gửi thuế, nên tới màn này nhân viên chỉ
+   * còn một việc: quay lại bán tiếp. Bỏ được một cú rê chuột mỗi đơn.
+   */
+  handleReceiptModalEnter(event) {
+    if (!this.showReceiptModal || this.isReceiptLoading || this.isMarkingPrinted) {
+      return;
+    }
+
+    // Đang mở modal khác chồng lên (review thuế, CQT) thì để modal đó xử lý
+    if (this.viettelItemReview?.showModal || this.viettelCQT?.showModal) {
+      return;
+    }
+
+    const target = event?.target || document.activeElement;
+    const tag = String(target?.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      return;
+    }
+
+    if (event && typeof event.preventDefault === 'function') {
+      event.preventDefault();
+    }
+
+    this.closeReceiptModalAndMaybeCloseTab();
+    if (typeof this.addNewTab === 'function' && Array.isArray(this.orderTabs) && this.orderTabs.length === 0) {
+      this.addNewTab();
+    }
   },
 
   closeReceiptModalAndMaybeCloseTab() {

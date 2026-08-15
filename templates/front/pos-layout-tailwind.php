@@ -9314,6 +9314,29 @@ if (
                                 </div>
                             </div>
 
+                            <!-- Gợi ý phiếu liên quan: đơn có tách bill mã Z thì hoàn một phiếu
+                                 thường chưa đủ. Chỉ NHẮC, nhân viên tự vào phiếu kia thao tác. -->
+                            <div x-show="exchangeReturn.promoSplit || exchangeReturn.parentSale" x-cloak
+                                class="mx-3 mt-2 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-[12px] text-purple-900">
+                                <template x-if="exchangeReturn.promoSplit">
+                                    <div>
+                                        <span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span>
+                                        <span class="font-mono font-semibold"
+                                            x-text="exchangeReturn.promoSplit.sale_code"></span>
+                                        — nếu khách trả lại cả hàng tặng thì vào phiếu đó hoàn thêm.
+                                    </div>
+                                </template>
+                                <template x-if="exchangeReturn.parentSale">
+                                    <div>
+                                        <span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span>
+                                        Phiếu bán gốc là
+                                        <span class="font-mono font-semibold"
+                                            x-text="exchangeReturn.parentSale.sale_code"></span>
+                                        — cân nhắc hoàn cả phiếu gốc nếu khách trả hàng chính.
+                                    </div>
+                                </template>
+                            </div>
+
                             <div x-show="exchangeReturn.orderPickerError"
                                 class="mx-3 mt-2 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-sm text-rose-700"
                                 x-text="exchangeReturn.orderPickerError"></div>
@@ -9595,7 +9618,8 @@ if (
         </div>
     </div>
 
-    <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
+    <div x-show="showReceiptModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak
+        x-on:keydown.window.enter="handleReceiptModalEnter($event)">
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] overflow-hidden flex flex-col">
             <div x-ref="receiptModalScroller"
@@ -9844,7 +9868,8 @@ if (
     </script>
 
     <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Item Review Modal (trước khi gửi CQT) -->
-    <div x-show="viettelItemReview.showModal" class="fixed inset-0 flex flex-col" style="z-index:1075;" x-cloak>
+    <div x-show="viettelItemReview.showModal" class="fixed inset-0 flex flex-col" style="z-index:1075;" x-cloak
+        x-on:keydown.window.enter="handleItemReviewEnter($event)" tabindex="-1">
         <!-- Overlay -->
         <div class="absolute inset-0 bg-black bg-opacity-70" style="z-index:-1;"></div>
 
@@ -9911,13 +9936,11 @@ if (
                                                 <path stroke-linecap="round" stroke-linejoin="round"
                                                     d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
                                             </svg>
-                                            <span class="text-sm font-semibold text-sky-800">Thông tin khách hàng</span>
-                                            <span
-                                                x-show="viettelItemReview.customerForm.customer_name || viettelItemReview.customerForm.tax_code"
-                                                class="text-xs text-sky-600 truncate max-w-[180px]">
-                                                <span
-                                                    x-text="viettelItemReview.customerForm.customer_name || viettelItemReview.customerForm.tax_code || ''"></span>
-                                            </span>
+                                            <span class="text-sm font-semibold text-sky-800">Khách xuất hoá đơn</span>
+                                            <!-- Tóm tắt đủ dùng: tên · SĐT · MST. Không có gì thì nói luôn
+                                                 là khách lẻ, khỏi phải mở ra xem cho mất thao tác. -->
+                                            <span class="text-xs text-sky-700 truncate max-w-[200px]"
+                                                x-text="[viettelItemReview.customerForm.customer_name, viettelItemReview.customerForm.phone, viettelItemReview.customerForm.tax_code].filter(Boolean).join(' · ') || 'Khách lẻ — bấm để điền'"></span>
                                         </div>
                                         <svg xmlns="http://www.w3.org/2000/svg"
                                             class="h-4 w-4 text-sky-500 flex-shrink-0 transition-transform"
@@ -9995,204 +10018,103 @@ if (
                                     </div>
                                 </div>
 
-                                <!-- Tabs: KM | Chính -->
-                                <div class="grid grid-cols-2 border-b-2 border-gray-200 -mx-4 px-0">
-                                    <!-- Tab KM -->
-                                    <button type="button" x-on:click="viettelItemReview.activeTab = 'gift'"
-                                        class="py-2.5 text-center border-b-2 -mb-0.5 transition-colors"
-                                        :style="viettelItemReview.activeTab==='gift' ? 'border-color:#059669;background:#f0fdf4;' : 'border-color:transparent;background:transparent;'">
-                                        <p class="text-sm font-semibold leading-tight"
-                                            :style="viettelItemReview.activeTab==='gift' ? 'color:#059669;' : 'color:#6b7280;'">
-                                            🏷 Hàng KM</p>
-                                        <div class="flex items-center justify-center gap-1.5 mt-1">
-                                            <span class="text-xs px-1.5 py-0.5 rounded-full font-bold"
-                                                :style="viettelItemReview.activeTab==='gift' ? 'background:#059669;color:#fff;' : 'background:#e5e7eb;color:#374151;'"
-                                                x-text="(viettelItemReview.giftItems||[]).length"></span>
-                                            <span
-                                                x-show="(viettelItemReview.giftItems||[]).filter(g=>g.excluded).length>0"
-                                                class="text-xs px-1.5 py-0.5 rounded-full font-bold bg-red-100 text-red-600">
-                                                ✗<span
-                                                    x-text="(viettelItemReview.giftItems||[]).filter(g=>g.excluded).length"></span>
-                                            </span>
-                                        </div>
-                                    </button>
-                                    <!-- Tab Chính -->
-                                    <button type="button" x-on:click="viettelItemReview.activeTab = 'main'"
-                                        class="py-2.5 text-center border-b-2 border-l border-l-gray-200 -mb-0.5 transition-colors"
-                                        :style="viettelItemReview.activeTab==='main' ? 'border-bottom-color:#2563eb;background:#eff6ff;' : 'border-bottom-color:transparent;background:transparent;'">
-                                        <p class="text-sm font-semibold leading-tight"
-                                            :style="viettelItemReview.activeTab==='main' ? 'color:#1e40af;' : 'color:#6b7280;'">
-                                            📦 Hàng chính</p>
-                                        <div class="flex items-center justify-center gap-1.5 mt-1">
-                                            <span class="text-xs px-1.5 py-0.5 rounded-full font-bold"
-                                                :style="viettelItemReview.activeTab==='main' ? 'background:#2563eb;color:#fff;' : 'background:#e5e7eb;color:#374151;'"
-                                                x-text="(viettelItemReview.mainItems||[]).length"></span>
-                                            <span x-show="viettelItemReview.statZMainCount>0"
-                                                class="text-xs px-1.5 py-0.5 rounded-full font-bold bg-orange-100 text-orange-700">
-                                                Z<span x-text="viettelItemReview.statZMainCount"></span>
-                                            </span>
-                                            <span
-                                                x-show="(viettelItemReview.mainItems||[]).filter(g=>g.excluded).length>0"
-                                                class="text-xs px-1.5 py-0.5 rounded-full font-bold bg-red-100 text-red-600">
-                                                ✗<span
-                                                    x-text="(viettelItemReview.mainItems||[]).filter(g=>g.excluded).length"></span>
-                                            </span>
-                                        </div>
-                                    </button>
+                                <!-- ─── HAI BILL CỦA ĐƠN NÀY ───
+                                     Đơn đã được tách ngay lúc thanh toán, màn này chỉ để XEM LẠI.
+                                     Không còn tick/bỏ tick: mặt hàng nào được kèm hoá đơn là do
+                                     bộ phận cấu hình chính sách quyết định. -->
+                                <div class="rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 flex items-center gap-2">
+                                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 text-gray-500 flex-shrink-0"
+                                        fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                        <path stroke-linecap="round" stroke-linejoin="round"
+                                            d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+                                    </svg>
+                                    <p class="text-xs text-gray-600">
+                                        Đơn này in ra
+                                        <strong class="text-gray-900" x-text="getReviewBillCount()"></strong> bill
+                                        <span x-show="getReviewPromoBillCount() > 0">— đã tách sẵn, không sửa ở đây được</span>
+                                    </p>
                                 </div>
 
-                                <!-- ─── Tab: Hàng KM ─── -->
-                                <div x-show="viettelItemReview.activeTab === 'gift'">
-                                    <div x-show="(viettelItemReview.giftItems || []).length > 0"
-                                        class="flex flex-wrap gap-1.5 text-xs mb-2">
-                                        <span x-show="viettelItemReview.statZSkuCount > 0"
-                                            class="px-2 py-0.5 rounded-full border border-purple-300 bg-purple-50 text-purple-800 font-medium">
-                                            Đuôi Z: <span x-text="viettelItemReview.statZSkuCount"></span>
-                                        </span>
-                                        <span x-show="viettelItemReview.statDangerFlaggedCount > 0"
-                                            class="px-2 py-0.5 rounded-full border border-amber-300 bg-amber-50 text-amber-800 font-medium">
-                                            Hệ thống cờ: <span x-text="viettelItemReview.statDangerFlaggedCount"></span>
-                                        </span>
-                                        <span
-                                            class="px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-medium">
-                                            Sẽ bỏ: <span
-                                                x-text="(viettelItemReview.giftItems || []).filter(g => g.excluded).length"></span>/<span
-                                                x-text="(viettelItemReview.giftItems || []).length"></span>
-                                        </span>
+                                <!-- BILL 1: gửi lên thuế -->
+                                <div class="rounded-xl border-2 border-blue-300 bg-white overflow-hidden">
+                                    <div class="px-3 py-2 bg-blue-50 border-b border-blue-200 flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-bold text-blue-900 flex items-center gap-1.5">
+                                                <span class="inline-block h-2 w-2 rounded-full bg-blue-600"></span>
+                                                Bill gửi cơ quan thuế
+                                            </p>
+                                            <p class="text-xs text-blue-700 font-mono truncate"
+                                                x-text="viettelItemReview.sale_code || ''"></p>
+                                        </div>
+                                        <span class="flex-shrink-0 text-xs font-bold text-white bg-blue-600 rounded-full px-2.5 py-0.5"
+                                            x-text="getReviewTaxBillCount() + ' dòng'"></span>
                                     </div>
-                                    <template
-                                        x-if="!Array.isArray(viettelItemReview.giftItems) || viettelItemReview.giftItems.length === 0">
-                                        <div
-                                            class="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center">
-                                            <p class="text-sm text-gray-500">Đơn hàng này không có hàng khuyến mãi.</p>
-                                        </div>
-                                    </template>
-                                    <template
-                                        x-if="Array.isArray(viettelItemReview.giftItems) && viettelItemReview.giftItems.length > 0">
-                                        <div class="space-y-2">
-                                            <template x-for="gift in viettelItemReview.giftItems" :key="gift.item_id">
-                                                <div class="rounded-lg border px-3 py-2.5 flex items-start gap-3"
-                                                    :style="gift.excluded ? 'border-color:#fca5a5;background:#fff1f2;' : 'border-color:#6ee7b7;background:#f0fdf4;'">
-                                                    <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
-                                                        <span class="text-lg font-bold leading-none"
-                                                            :style="gift.excluded ? 'color:#dc2626;' : 'color:#059669;'"
-                                                            x-text="gift.excluded ? '✗' : '✓'"></span>
-                                                        <input type="checkbox" x-model="gift.excluded"
-                                                            :disabled="!gift.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
-                                                            :class="!gift.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
-                                                            :title="!gift.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
-                                                            class="h-3.5 w-3.5 rounded border-gray-300">
-                                                    </div>
-                                                    <div class="flex-1 min-w-0">
-                                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                                            <p class="text-sm font-medium text-gray-800 truncate"
-                                                                x-text="gift.name || ('Item #' + gift.item_id)"></p>
-                                                            <span x-show="gift.sku"
-                                                                class="px-1 py-0 text-xs bg-white border border-gray-200 text-gray-500 rounded font-mono flex-shrink-0"
-                                                                x-text="gift.sku"></span>
-                                                            <span x-show="gift.is_sku_ends_z"
-                                                                class="px-1.5 py-0.5 text-xs bg-purple-100 border border-purple-300 text-purple-800 rounded font-bold flex-shrink-0">Z</span>
-                                                        </div>
-                                                        <p class="text-xs text-gray-500 mt-0.5">SL: <span
-                                                                class="font-medium" x-text="gift.quantity"></span> ·
-                                                            <span class="font-medium"
-                                                                x-text="Number(gift.price).toLocaleString('vi-VN') + 'đ'"></span>
-                                                        </p>
-                                                        <div x-show="gift.is_sku_ends_z"
-                                                            class="mt-1 text-xs text-purple-700 bg-purple-50 border border-purple-200 rounded px-2 py-0.5">
-                                                            Mã đuôi Z — mặc định bỏ qua gửi thuế</div>
-                                                        <div x-show="gift.is_under24_promo_danger && !gift.is_sku_ends_z"
-                                                            class="mt-1 text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-0.5">
-                                                            Hệ thống gợi ý loại bỏ (KM của SP dưới 24 tháng)</div>
-                                                    </div>
-                                                    <div class="flex-shrink-0 self-center">
-                                                        <span class="px-2 py-0.5 text-xs font-bold rounded-full"
-                                                            :style="gift.excluded ? 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;' : 'background:#d1fae5;color:#065f46;border:1px solid #6ee7b7;'"
-                                                            x-text="gift.excluded ? 'Bỏ qua' : 'Gửi lên'"></span>
-                                                    </div>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </template>
+                                    <div class="divide-y divide-gray-100">
+                                        <template x-for="it in (viettelItemReview.taxBillItems || [])" :key="'tax_' + it.item_id">
+                                            <button type="button" x-on:click="explainReviewLineLocked(it)"
+                                                class="w-full text-left px-3 py-2 hover:bg-blue-50/60 flex items-start gap-2">
+                                                <span class="text-blue-600 font-bold text-sm mt-0.5">✓</span>
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="block text-sm text-gray-800 truncate"
+                                                        x-text="it.name || ('Item #' + it.item_id)"></span>
+                                                    <span class="block text-xs text-gray-500 font-mono"
+                                                        x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
+                                                </span>
+                                                <span x-show="it.is_gift"
+                                                    class="flex-shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 rounded px-1.5 py-0.5">TẶNG 0đ</span>
+                                            </button>
+                                        </template>
+                                        <p x-show="getReviewTaxBillCount() === 0"
+                                            class="px-3 py-3 text-sm text-gray-400 italic">Không có dòng nào lên hoá đơn thuế.</p>
+                                    </div>
                                 </div>
 
-                                <!-- ─── Tab: Hàng chính ─── -->
-                                <div x-show="viettelItemReview.activeTab === 'main'">
-                                    <div x-show="viettelItemReview.statZMainCount > 0"
-                                        class="rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-xs text-orange-800 mb-2 flex items-center gap-2">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 flex-shrink-0"
-                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
-                                            <path stroke-linecap="round" stroke-linejoin="round"
-                                                d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
-                                        </svg>
-                                        Phát hiện <strong x-text="viettelItemReview.statZMainCount"></strong> hàng chính
-                                        có SKU đuôi Z — đã mặc định đánh dấu bỏ qua.
-                                    </div>
-                                    <div x-show="(viettelItemReview.mainItems || []).length > 0"
-                                        class="flex flex-wrap gap-1.5 text-xs mb-2">
-                                        <span
-                                            class="px-2 py-0.5 rounded-full border border-red-200 bg-red-50 text-red-700 font-medium">
-                                            Sẽ bỏ: <span
-                                                x-text="(viettelItemReview.mainItems || []).filter(g => g.excluded).length"></span>/<span
-                                                x-text="(viettelItemReview.mainItems || []).length"></span>
-                                        </span>
-                                    </div>
-                                    <template
-                                        x-if="!Array.isArray(viettelItemReview.mainItems) || viettelItemReview.mainItems.length === 0">
-                                        <div
-                                            class="rounded-lg border border-dashed border-gray-300 bg-gray-50 px-4 py-6 text-center">
-                                            <p class="text-sm text-gray-500">Không có hàng chính nào.</p>
+                                <!-- BILL 2: hàng mã Z, không gửi thuế -->
+                                <div x-show="getReviewPromoBillCount() > 0"
+                                    class="rounded-xl border-2 border-purple-300 bg-white overflow-hidden">
+                                    <div class="px-3 py-2 bg-purple-50 border-b border-purple-200 flex items-center justify-between gap-2">
+                                        <div class="min-w-0">
+                                            <p class="text-sm font-bold text-purple-900 flex items-center gap-1.5">
+                                                <span class="inline-block h-2 w-2 rounded-full bg-purple-600"></span>
+                                                Bill khuyến mãi (mã Z) — KHÔNG gửi thuế
+                                            </p>
+                                            <p class="text-xs text-purple-700 font-mono truncate"
+                                                x-text="viettelItemReview.promoSplit ? viettelItemReview.promoSplit.sale_code : 'Chưa tách phiếu (đơn cũ)'"></p>
                                         </div>
-                                    </template>
-                                    <template
-                                        x-if="Array.isArray(viettelItemReview.mainItems) && viettelItemReview.mainItems.length > 0">
-                                        <div class="space-y-2">
-                                            <template x-for="item in viettelItemReview.mainItems" :key="item.item_id">
-                                                <div class="rounded-lg border px-3 py-2.5 flex items-start gap-3"
-                                                    :style="item.excluded ? 'border-color:#fca5a5;background:#fff1f2;' : 'border-color:#bfdbfe;background:#eff6ff;'">
-                                                    <div class="flex-shrink-0 flex flex-col items-center gap-1 mt-0.5">
-                                                        <span class="text-lg font-bold leading-none"
-                                                            :style="item.excluded ? 'color:#dc2626;' : 'color:#2563eb;'"
-                                                            x-text="item.excluded ? '✗' : '✓'"></span>
-                                                        <input type="checkbox" x-model="item.excluded"
-                                                            :disabled="!item.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1"
-                                                            :class="!item.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'cursor-not-allowed opacity-40' : 'cursor-pointer'"
-                                                            :title="!item.excluded && [...(viettelItemReview.giftItems||[]), ...(viettelItemReview.mainItems||[])].filter(x=>!x.excluded).length<=1 ? 'Phải giữ ít nhất 1 hàng!' : 'Tích = bỏ qua khi gửi thuế'"
-                                                            class="h-3.5 w-3.5 rounded border-gray-300">
-                                                    </div>
-                                                    <div class="flex-1 min-w-0">
-                                                        <div class="flex items-center gap-1.5 flex-wrap">
-                                                            <p class="text-sm font-medium text-gray-800 truncate"
-                                                                x-text="item.name || ('Item #' + item.item_id)"></p>
-                                                            <span x-show="item.sku"
-                                                                class="px-1 py-0 text-xs bg-white border border-gray-200 text-gray-500 rounded font-mono flex-shrink-0"
-                                                                x-text="item.sku"></span>
-                                                            <span x-show="item.is_sku_ends_z"
-                                                                class="px-1.5 py-0.5 text-xs bg-orange-100 border border-orange-300 text-orange-800 rounded font-bold flex-shrink-0">Z</span>
-                                                            <span x-show="item.is_under24_promo_danger"
-                                                                class="px-1.5 py-0.5 text-xs bg-red-100 border border-red-300 text-red-800 rounded font-semibold flex-shrink-0">&lt;24m</span>
-                                                        </div>
-                                                        <p class="text-xs text-gray-500 mt-0.5">SL: <span
-                                                                class="font-medium" x-text="item.quantity"></span> ·
-                                                            <span class="font-medium"
-                                                                x-text="Number(item.price).toLocaleString('vi-VN') + 'đ'"></span>
-                                                        </p>
-                                                        <div x-show="item.is_sku_ends_z"
-                                                            class="mt-1 text-xs text-orange-700 bg-orange-50 border border-orange-200 rounded px-2 py-0.5">
-                                                            Mã đuôi Z — mặc định bỏ qua gửi thuế</div>
-                                                    </div>
-                                                    <div class="flex-shrink-0 self-center">
-                                                        <span class="px-2 py-0.5 text-xs font-bold rounded-full"
-                                                            :style="item.excluded ? 'background:#fee2e2;color:#991b1b;border:1px solid #fca5a5;' : 'background:#dbeafe;color:#1e40af;border:1px solid #bfdbfe;'"
-                                                            x-text="item.excluded ? 'Bỏ qua' : 'Gửi lên'"></span>
-                                                    </div>
-                                                </div>
-                                            </template>
-                                        </div>
-                                    </template>
+                                        <span class="flex-shrink-0 text-xs font-bold text-white bg-purple-600 rounded-full px-2.5 py-0.5"
+                                            x-text="getReviewPromoBillCount() + ' dòng'"></span>
+                                    </div>
+                                    <div class="divide-y divide-gray-100">
+                                        <template x-for="it in (viettelItemReview.promoBillItems || [])" :key="'promo_' + it.item_id">
+                                            <button type="button" x-on:click="explainReviewLineLocked(it)"
+                                                class="w-full text-left px-3 py-2 hover:bg-purple-50/60 flex items-start gap-2">
+                                                <span class="text-purple-500 font-bold text-sm mt-0.5">✗</span>
+                                                <span class="min-w-0 flex-1">
+                                                    <span class="block text-sm text-gray-800 truncate"
+                                                        x-text="it.name || ('Item #' + it.item_id)"></span>
+                                                    <span class="block text-xs text-gray-500 font-mono"
+                                                        x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
+                                                </span>
+                                                <span x-show="!it.from_split_ticket"
+                                                    class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
+                                            </button>
+                                        </template>
+                                    </div>
+                                    <p class="px-3 py-2 text-xs text-purple-700 bg-purple-50/60 border-t border-purple-200">
+                                        Phiếu này vẫn in bill cho khách và vẫn nằm trong sổ, chỉ không kèm lên hoá đơn thuế.
+                                    </p>
                                 </div>
 
-                                <!-- Bước xác nhận (step 2) -->
+                                <!-- Đơn TOÀN mã Z: không phải gửi thuế -->
+                                <div x-show="viettelItemReview.isPromoSplitSale || (getReviewTaxBillCount() === 0 && getReviewPromoBillCount() > 0)"
+                                    class="rounded-xl border-2 border-purple-400 bg-purple-50 px-4 py-3">
+                                    <p class="text-sm font-bold text-purple-900">Đơn hàng mã Z — xuất được, không cần qua thuế</p>
+                                    <p class="text-xs text-purple-800 mt-1">
+                                        Toàn bộ đơn là hàng mã Z nên không phát hành hoá đơn. Bill vẫn in bình thường cho khách.
+                                    </p>
+                                </div>
+
+                                <!-- Bước xác nhận: CHỈ hỏi lại khi có hàng dưới 24 tháng -->
                                 <div x-show="viettelItemReview.confirmStep"
                                     class="rounded-xl border-2 border-orange-400 bg-orange-50 px-4 py-4">
                                     <p class="text-sm font-bold text-orange-900 flex items-center gap-2">
@@ -10201,21 +10123,16 @@ if (
                                             <path stroke-linecap="round" stroke-linejoin="round"
                                                 d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
                                         </svg>
-                                        Xác nhận: Các hàng sau sẽ KHÔNG gửi lên cục thuế
+                                        Đơn có sản phẩm dưới 24 tháng — kiểm tra lại rồi Enter lần nữa
                                     </p>
-                                    <ul class="mt-2 space-y-1">
-                                        <template
-                                            x-for="it in [...(viettelItemReview.giftItems || []), ...(viettelItemReview.mainItems || [])].filter(x => x.excluded)"
-                                            :key="it.item_id">
-                                            <li class="flex items-center gap-2 text-sm text-orange-800">
-                                                <span class="font-bold text-red-600">✗</span>
-                                                <span
-                                                    x-text="(it.name || ('Item #' + it.item_id)) + (it.sku ? ' (' + it.sku + ')' : '') + (it.is_gift ? '' : ' [Chính]')"></span>
-                                            </li>
+                                    <p class="mt-2 text-xs text-orange-800">
+                                        <template x-if="getReviewPromoBillCount() === 0">
+                                            <span>Đơn này KHÔNG có hàng khuyến mãi kèm theo nên sau khi gửi thuế chỉ in ra <strong>1 bill</strong>.</span>
                                         </template>
-                                    </ul>
-                                    <p class="mt-3 text-xs text-orange-700 font-semibold">Nhân viên chịu trách nhiệm với
-                                        quyết định này. Bấm "Xác nhận & Tiếp tục" để lưu và mở màn hình gửi thuế.</p>
+                                        <template x-if="getReviewPromoBillCount() > 0">
+                                            <span>Hàng khuyến mãi đã tách sang bill riêng, sau khi gửi thuế sẽ in ra <strong>2 bill</strong>.</span>
+                                        </template>
+                                    </p>
                                 </div>
 
                                 <!-- Lỗi message -->
@@ -10483,18 +10400,16 @@ if (
 
             <!-- ── FOOTER ── -->
             <div class="flex-shrink-0 flex items-center justify-between px-5 py-3 border-t bg-white gap-2">
-                <span class="text-xs text-gray-400 hidden sm:block">Preview không lưu backend · Xác nhận để gửi lên
-                    CQT</span>
+                <!-- KHÔNG có nút "Để sau": Viettel yêu cầu xuất hoá đơn ngay khi bán,
+                     nên đơn nào cũng phải gửi. Gửi lỗi vẫn đi tiếp và vẫn in bill. -->
+                <!-- Gợi ý phím tắt phải ĐỌC ĐƯỢC TỪ XA: đây là thao tác chính của
+                     màn này, chữ xám nhạt thì nhân viên không bao giờ để ý tới. -->
+                <span class="hidden sm:flex items-center gap-2 rounded-xl border-2 border-blue-500 bg-blue-50 px-3 py-1.5">
+                    <kbd
+                        class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-sans text-sm font-extrabold shadow-sm">Enter</kbd>
+                    <span class="text-sm font-bold text-blue-900">để gửi thuế &amp; in bill</span>
+                </span>
                 <div class="flex flex-wrap gap-2 ml-auto">
-                    <button type="button" x-on:click="closeItemReviewModal()" :disabled="viettelItemReview.isSaving"
-                        class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60">
-                        Để sau
-                    </button>
-                    <button type="button" x-show="viettelItemReview.confirmStep"
-                        x-on:click="viettelItemReview.confirmStep = false" :disabled="viettelItemReview.isSaving"
-                        class="px-4 py-2 border border-orange-300 bg-orange-50 rounded-lg text-sm font-medium text-orange-700 hover:bg-orange-100 disabled:opacity-60">
-                        Quay lại điều chỉnh
-                    </button>
                     <button type="button" x-show="!viettelItemReview.isLoading" x-on:click="proceedItemReview()"
                         :disabled="viettelItemReview.isSaving"
                         :style="viettelItemReview.confirmStep ? 'background:#ea580c;' : 'background:#2563eb;'"
@@ -10505,10 +10420,11 @@ if (
                             </circle>
                             <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8z"></path>
                         </svg>
-                        <span x-show="viettelItemReview.isSaving">Đang lưu...</span>
-                        <span x-show="!viettelItemReview.isSaving && viettelItemReview.confirmStep">Xác nhận &amp; Tiếp
-                            tục gửi thuế</span>
-                        <span x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep">Tiếp tục →</span>
+                        <span x-show="viettelItemReview.isSaving">Đang gửi thuế &amp; in bill...</span>
+                        <span x-show="!viettelItemReview.isSaving && viettelItemReview.confirmStep">Đã kiểm tra — gửi
+                            thuế &amp; in bill</span>
+                        <span x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep">Gửi thuế &amp; in
+                            bill →</span>
                     </button>
                 </div>
             </div>

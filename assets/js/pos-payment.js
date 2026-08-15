@@ -878,7 +878,11 @@ window.posPaymentMethods = {
       giftItems: [],
       mainItems: [],
       allItems: [],
-      activeTab: 'gift',
+      // Hai khối bill thay cho hai tab KM/chính (xem buildReviewBills)
+      taxBillItems: [],
+      promoBillItems: [],
+      promoSplit: null,
+      isPromoSplitSale: false,
       statZSkuCount: 0,
       statDangerFlaggedCount: 0,
       statZMainCount: 0,
@@ -896,7 +900,8 @@ window.posPaymentMethods = {
         phone: '',
         email: '',
       },
-      showCustomerForm: true,
+      // Khối thông tin khách MẶC ĐỊNH ĐÓNG cho gọn màn; mở ra khi cần điền
+      showCustomerForm: false,
     };
 
     try {
@@ -919,11 +924,14 @@ window.posPaymentMethods = {
       const cust = data.customer || {};
       const mapItem = it => ({
         ...it,
+        // Dòng KHÔNG đi lên hoá đơn thuế. Nhân viên không tự đổi được nữa —
+        // muốn đổi phải báo bộ phận cấu hình chính sách.
         excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
       });
       const _gi = Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [];
       const _mi = Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [];
       const _u24 = Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [];
+      const bills = this.buildReviewBills(_gi, _mi, data.promo_split || null);
       this.viettelItemReview = {
         ...this.viettelItemReview,
         isLoading: false,
@@ -932,14 +940,20 @@ window.posPaymentMethods = {
         giftItems: _gi,
         mainItems: _mi,
         allItems: Array.isArray(data.all_items) ? data.all_items : [],
-        activeTab: (_gi.length > 0) ? 'gift' : 'main',
+        taxBillItems: bills.taxBillItems,
+        promoBillItems: bills.promoBillItems,
+        promoSplit: data.promo_split || null,
+        isPromoSplitSale: !!data.is_promo_split_sale,
         statZSkuCount: Number(data.stat_z_sku_count || 0),
         statDangerFlaggedCount: Number(data.stat_danger_flagged_count || 0),
         statZMainCount: Number(data.stat_z_main_count || 0),
         sale_code: String(data.sale_code || ''),
         sale_date: String(data.sale_date || ''),
         customer: cust,
-        _preview: window.tgsCalcInvoicePreview ? window.tgsCalcInvoicePreview(_gi, _mi, _u24) : null,
+        // Preview chỉ dựng từ những dòng THẬT SỰ lên hoá đơn
+        _preview: window.tgsCalcInvoicePreview
+          ? window.tgsCalcInvoicePreview([], bills.taxBillItems, _u24)
+          : null,
         customerForm: {
           tax_code: cust.tax_code || '',
           customer_name: cust.name || '',
@@ -948,7 +962,7 @@ window.posPaymentMethods = {
           phone: cust.phone || '',
           email: cust.email || '',
         },
-        showCustomerForm: true,
+        showCustomerForm: false,
       };
     } catch (error) {
       this.viettelItemReview = {
@@ -957,6 +971,113 @@ window.posPaymentMethods = {
         message: error?.message || "Không thể tải dữ liệu sản phẩm.",
       };
     }
+  },
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * MÀN REVIEW = XEM LẠI HAI BILL ĐÃ TÁCH, KHÔNG PHẢI ĐỂ TICK
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Đơn đã được tách thành hai phiếu bán ngay lúc thanh toán:
+   *   • Phiếu gốc <mã>  — đi lên cơ quan thuế
+   *   • Phiếu <mã>Z     — hàng mã Z, KHÔNG lên thuế
+   *
+   * Nhân viên chỉ xem lại cho chắc rồi bấm tiếp; không còn tick/bỏ tick vì
+   * việc mặt hàng nào được kèm hoá đơn là do bộ phận cấu hình chính sách
+   * quyết định, không phải quyết định ngoài quầy.
+   *
+   * Đơn CŨ (bán trước khi có tách phiếu) không có phiếu con: gom mọi dòng
+   * mang cờ "không gửi thuế" vào khối thứ hai để nhân viên vẫn thấy đủ.
+   */
+  buildReviewBills(giftItems = [], mainItems = [], promoSplit = null) {
+    const all = [...(giftItems || []), ...(mainItems || [])];
+    const taxBillItems = all.filter((it) => !it.excluded);
+    const promoBillItems = [];
+
+    // Phiếu tách thật (đơn mới) — nguồn chuẩn cho khối "không gửi thuế"
+    if (promoSplit && Array.isArray(promoSplit.items)) {
+      promoSplit.items.forEach((it) => {
+        promoBillItems.push({
+          ...it,
+          excluded: true,
+          from_split_ticket: true,
+        });
+      });
+    }
+
+    // Đơn cũ: dòng bị loại vẫn nằm chung phiếu
+    all.filter((it) => it.excluded).forEach((it) => {
+      promoBillItems.push({ ...it, from_split_ticket: false });
+    });
+
+    return { taxBillItems, promoBillItems };
+  },
+
+  getReviewTaxBillCount() {
+    return (this.viettelItemReview?.taxBillItems || []).length;
+  },
+
+  getReviewPromoBillCount() {
+    return (this.viettelItemReview?.promoBillItems || []).length;
+  },
+
+  /** Số bill sẽ in ra sau khi gửi thuế — tối đa 2 */
+  getReviewBillCount() {
+    return this.getReviewPromoBillCount() > 0 ? 2 : 1;
+  },
+
+  /**
+   * Bấm vào một dòng: không đổi được gì, chỉ nói rõ phải báo ai.
+   * Đây là chỗ thay cho ô tick cũ.
+   */
+  explainReviewLineLocked(item) {
+    const label = String(item?.sku || item?.name || 'Dòng này').trim();
+
+    if (item?.excluded) {
+      this.showToast(
+        'info',
+        `${label} nằm ở phiếu khuyến mãi (mã Z) nên không lên hoá đơn thuế. Thấy sai thì báo bộ phận cấu hình chính sách, đừng tự sửa ngoài quầy.`,
+      );
+      return;
+    }
+
+    this.showToast(
+      'info',
+      `${label} sẽ lên hoá đơn thuế. Nếu lẽ ra đây phải là hàng mã Z, báo bộ phận cấu hình chính sách xử lý mã hàng.`,
+    );
+  },
+
+  /**
+   * Enter ở màn review = bấm nút chính. Đơn có hàng dưới 24 tháng thì Enter
+   * lần 1 hiện cảnh báo, Enter lần 2 mới gửi.
+   *
+   * Nghe ở cấp window (modal không phải lúc nào cũng giữ focus) nên phải tự
+   * chặn ba thứ: modal đang đóng, con trỏ đang ở ô nhập liệu, và Enter giữ
+   * lâu/gõ nhanh làm nhảy luôn qua bước cảnh báo.
+   */
+  handleItemReviewEnter(event) {
+    const review = this.viettelItemReview;
+    if (!review?.showModal || review.isLoading || review.isSaving) {
+      return;
+    }
+
+    const target = event?.target || document.activeElement;
+    const tag = String(target?.tagName || '').toUpperCase();
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') {
+      return;
+    }
+
+    if (event && typeof event.preventDefault === 'function') {
+      event.preventDefault();
+    }
+
+    const now = Date.now();
+    if (now - Number(this._lastItemReviewEnterAt || 0) < 350) {
+      return;
+    }
+    this._lastItemReviewEnterAt = now;
+
+    this.proceedItemReview();
   },
 
   closeItemReviewModal() {
@@ -975,11 +1096,14 @@ window.posPaymentMethods = {
     const review = this.viettelItemReview;
     if (!review?.saleLedgerId) return;
 
-    const allReviewItems = [...(review.giftItems || []), ...(review.mainItems || [])];
-    const hasExcluded = allReviewItems.some(it => it.excluded);
-
-    // Luôn hiển thị bước xác nhận nếu có item bị loại và chưa ở bước xác nhận
-    if (hasExcluded && !review.confirmStep) {
+    /*
+     * Chỉ DỪNG LẠI HỎI khi đơn có hàng dưới 24 tháng — đó là thứ nhân viên
+     * cần để ý thật. Có hàng mã Z thì không hỏi nữa: đơn đã tách sẵn, hỏi lại
+     * mỗi đơn chỉ tổ thành thói quen bấm cho qua.
+     *
+     * Enter lần 1 hiện cảnh báo, Enter lần 2 là gửi luôn.
+     */
+    if (review.hasUnder24Main && !review.confirmStep) {
       this.viettelItemReview = {
         ...this.viettelItemReview,
         confirmStep: true,
@@ -988,8 +1112,151 @@ window.posPaymentMethods = {
       return;
     }
 
-    // Lưu flags rồi mở CQT modal
-    await this._saveItemReviewFlagsAndOpenCQT();
+    await this._sendTaxAndPrintBills();
+  },
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * GỬI THUẾ RỒI IN LUÔN — MỘT LẦN BẤM, KHÔNG HỎI THÊM
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Viettel yêu cầu xuất hoá đơn ngay khi bán, công ty yêu cầu in bill ngay
+   * cho khách, nên bước này gộp hết: gửi CQT → in đủ số bill đã tách → đánh
+   * dấu đã in. Gửi LỖI vẫn in bill và vẫn cho đi tiếp (khách không phải đứng
+   * chờ), chỉ hiện cảnh báo để nhân viên gửi lại sau.
+   */
+  async _sendTaxAndPrintBills() {
+    const review = this.viettelItemReview;
+    const saleLedgerId = review?.saleLedgerId;
+    if (!saleLedgerId) return;
+
+    this.viettelItemReview = {
+      ...this.viettelItemReview,
+      isSaving: true,
+      message: '',
+      sendState: 'sending',
+    };
+
+    // Chuẩn bị sẵn cho sendViettelCQT(): nó đọc saleLedgerId từ viettelCQT
+    this.receiptTaxSubmissionCompleted = false;
+    this.viettelCQT = {
+      ...(this.viettelCQT || {}),
+      showModal: false,
+      saleLedgerId,
+      isSending: false,
+      statusMessage: '',
+    };
+
+    let sendError = '';
+    try {
+      await this.sendViettelCQT();
+      if (!this.receiptTaxSubmissionCompleted) {
+        sendError = this.viettelCQT?.statusMessage || 'Gửi hóa đơn lên cơ quan thuế chưa thành công.';
+      }
+    } catch (error) {
+      sendError = error?.message || 'Gửi hóa đơn lên cơ quan thuế chưa thành công.';
+    }
+
+    this.viettelItemReview = {
+      ...this.viettelItemReview,
+      isSaving: false,
+      showModal: false,
+      confirmStep: false,
+      sendState: sendError ? 'error' : 'done',
+      message: '',
+    };
+
+    // In ngay, kể cả khi gửi thuế lỗi — bill là thứ khách cầm về
+    await this.printAllBillsAfterTax();
+
+    if (sendError) {
+      /*
+       * Lỗi thì mở đúng màn theo dõi/gửi lại đang có sẵn — chỗ đó có nút gửi
+       * lại, xem log, và bill thì đã in xong rồi.
+       */
+      this.viettelCQT = {
+        ...(this.viettelCQT || {}),
+        showModal: true,
+        statusMessage: sendError,
+      };
+      this.showToast('error', sendError + ' Bill đã in, gửi lại sau ở nút "Gửi lên thuế".');
+    }
+  },
+
+  /**
+   * In toàn bộ bill của đơn vừa bán: bill chính, và bill mã Z nếu đơn có tách.
+   *
+   * In THẲNG ra máy in đang kết nối, không mở thêm màn xem trước — trừ lần đầu
+   * trên máy chưa cấu hình thì chính hộp thoại in của trình duyệt sẽ hiện.
+   */
+  async printAllBillsAfterTax() {
+    try {
+      if (typeof this.printReceipt === 'function') {
+        await this.printReceipt();
+      }
+
+      const promoSplit = this.viettelItemReview?.promoSplit
+        || this.lastOrderInfo?.promo_split
+        || null;
+      const promoLedgerId = Number(promoSplit?.sale_ledger_id || promoSplit?.order_id || 0);
+
+      if (promoLedgerId > 0) {
+        await this.printSplitPromoBill(promoLedgerId);
+      }
+    } catch (error) {
+      console.error('Auto print bills error:', error);
+      this.showToast('warning', 'Chưa in được đầy đủ bill. Vào Đơn hàng để in lại.');
+    }
+  },
+
+  /**
+   * In bill của PHIẾU TÁCH (mã Z). Phiếu này là một phiếu bán riêng nên phải
+   * đọc lại dữ liệu của nó rồi dựng bill bằng đúng mẫu bill đang dùng.
+   */
+  async printSplitPromoBill(promoLedgerId) {
+    const formData = new FormData();
+    formData.append('action', 'tgs_pos_get_order_detail');
+    formData.append('order_id', String(promoLedgerId));
+    formData.append('nonce', window.posTailwindConfig?.nonce || '');
+
+    const response = await fetch(
+      window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php',
+      { method: 'POST', body: formData },
+    );
+    const result = await response.json();
+    if (!result?.success) {
+      throw new Error(result?.data?.message || 'Không đọc được phiếu khuyến mãi để in.');
+    }
+
+    const order = result.data || {};
+    const helper = window.TGSReceiptTemplate;
+    if (!helper || typeof helper.generate !== 'function') {
+      throw new Error('Thiếu mẫu bill để in phiếu khuyến mãi.');
+    }
+
+    const html = helper.generate(order, this.getReceiptStoreConfig());
+    await helper.printHtmlContent(html, {
+      title: order.code || 'Phiếu khuyến mãi',
+      waitForPrintCompletion: true,
+    });
+
+    if (typeof this.markPrintedByOrderId === 'function') {
+      this.markPrintedByOrderId(promoLedgerId);
+    }
+  },
+
+  /** Cấu hình cửa hàng dùng chung cho mẫu bill */
+  getReceiptStoreConfig() {
+    const cfg = window.posTailwindConfig || {};
+    return {
+      name: cfg.storeName || '',
+      phone: cfg.storePhone || '',
+      website: cfg.storeWebsite || '',
+      address: cfg.storeAddress || '',
+      hours: cfg.storeHours || '',
+      logo: cfg.storeLogo || '',
+      defaultLogo: cfg.defaultLogo || '',
+    };
   },
 
   async _saveItemReviewFlagsAndOpenCQT() {

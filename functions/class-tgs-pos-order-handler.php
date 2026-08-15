@@ -16,6 +16,111 @@ if (!defined('ABSPATH')) {
 
 class TGS_POS_Order_Handler
 {
+    /*
+     * ═══════════════════════════════════════════════════════════════════════
+     * TÁCH PHIẾU HÀNG MÃ Z
+     * ═══════════════════════════════════════════════════════════════════════
+     *
+     * Công ty đặt SKU đuôi "Z" cho những mặt hàng KHÔNG được kèm lên hoá đơn
+     * thuế (sữa dưới 24 tháng và nhóm hàng bị cấm tặng kèm). Trước đây tất cả
+     * nằm chung một phiếu rồi tới bước gửi thuế mới lọc ra — nhân viên vẫn bỏ
+     * tick được, và phiếu bán trong sổ vẫn lẫn hai loại hàng.
+     *
+     * Nay TÁCH NGAY LÚC THANH TOÁN thành hai phiếu bán độc lập:
+     *
+     *   • Phiếu cha  <mã>   — hàng chính, là phiếu đi lên cơ quan thuế
+     *   • Phiếu con  <mã>Z  — toàn hàng mã Z, KHÔNG gửi thuế (xem filter
+     *                          `tgs_pos_send_promo_split_to_tax`)
+     *
+     * Phiếu con là một phiếu bán đầy đủ: local_ledger + meta + items + phiếu
+     * xuất riêng, tự duyệt, `local_ledger_parent_id` trỏ về phiếu cha và ghi
+     * chú nêu rõ mã phiếu gốc. Nhờ vậy hoàn hàng, tra cứu, in bill đều làm
+     * việc trên một phiếu bán bình thường.
+     */
+
+    /** Dòng hàng thuộc phiếu tách khi SKU kết thúc bằng chữ Z */
+    public static function is_promo_split_sku($sku)
+    {
+        $sku = strtoupper(trim((string) $sku));
+        $is_promo = $sku !== '' && substr($sku, -1) === 'Z';
+
+        /* Site nào có quy ước khác thì đổi ở đây, không phải sửa luồng bán */
+        return (bool) apply_filters('tgs_pos_is_promo_split_sku', $is_promo, $sku);
+    }
+
+    /** Hậu tố mã phiếu tách — giữ nguyên cách phần mềm cũ đặt tên */
+    public static function promo_split_code_suffix()
+    {
+        return (string) apply_filters('tgs_pos_promo_split_code_suffix', 'Z');
+    }
+
+    /**
+     * Chia payload dòng hàng thành hai phiếu.
+     *
+     * @return array ['main' => array, 'promo' => array]
+     */
+    private static function split_products_by_promo_sku(array $products_data)
+    {
+        $main = [];
+        $promo = [];
+
+        foreach ($products_data as $product) {
+            if (!is_array($product)) {
+                continue;
+            }
+
+            if (self::is_promo_split_sku($product['sku'] ?? '')) {
+                $promo[] = $product;
+                continue;
+            }
+
+            $main[] = $product;
+        }
+
+        return ['main' => $main, 'promo' => $promo];
+    }
+
+    /**
+     * Tiền của một nhóm dòng hàng — cùng quy tắc với cổng tính tổng ở
+     * TGS_POS_Ajax_Order: qua TGS_POS_Money và LÀM TRÒN TỪNG DÒNG rồi mới cộng.
+     *
+     * Dùng để trừ ra khỏi tổng đơn: hai phiếu tách cộng lại luôn bằng đúng số
+     * khách đã trả, không đẻ thêm chênh lệch nào.
+     */
+    private static function sum_products_amount(array $products_data)
+    {
+        if (!class_exists('TGS_POS_Money')) {
+            return 0.0;
+        }
+
+        $total = 0.0;
+        foreach ($products_data as $product) {
+            if (!is_array($product) || !empty($product['is_gift'])) {
+                continue;
+            }
+
+            $quantity = floatval($product['quantity'] ?? 0);
+            $price = max(0.0, floatval($product['price'] ?? 0));
+            if ($quantity <= 0) {
+                continue;
+            }
+
+            $discount = min(
+                max(0.0, floatval($product['discount_amount'] ?? 0)),
+                $price * $quantity
+            );
+            $tax_percent = max(0.0, min(100.0, floatval($product['tax_percent'] ?? 0)));
+            $line = TGS_POS_Money::line($quantity, $price, $discount, $tax_percent);
+            $tax_amount = array_key_exists('tax_amount', $product)
+                ? max(0.0, floatval($product['tax_amount']))
+                : $line['thue'];
+
+            $total += TGS_POS_Money::lam_tron_dong($line['tien_hang_sau_ck'] + $tax_amount);
+        }
+
+        return $total;
+    }
+
     /**
      * Tạo đơn hàng POS
      *
@@ -51,6 +156,31 @@ class TGS_POS_Order_Handler
             return new WP_Error('empty_products', 'Không có sản phẩm trong đơn hàng');
         }
 
+        /*
+         * TÁCH PHIẾU: chia dòng hàng trước khi ghi bất cứ thứ gì.
+         *
+         * KHÔNG tách trong hai trường hợp, và cả hai đều có lý do tiền bạc:
+         *
+         *   • Đơn TOÀN mã Z (bán bù quà hỏng, đổi quà…) — tách ra thì phiếu cha
+         *     rỗng, chẳng để làm gì.
+         *   • Có dòng mã Z THU TIỀN — phiếu thu và payment plan đã dựng theo
+         *     tổng đơn ở bước trước, tách tiền sang phiếu khác là phiếu thu
+         *     không còn khớp phiếu bán. Hàng mã Z ngoài quầy luôn 0đ nên
+         *     trường hợp này là bất thường; giữ nguyên một phiếu vẫn đúng tiền,
+         *     và dòng đó vẫn bị loại khỏi hoá đơn thuế bằng cờ như trước.
+         */
+        $split_products = self::split_products_by_promo_sku($products_data);
+        $promo_products = $split_products['promo'];
+        $main_products = $split_products['main'];
+        $promo_total = self::sum_products_amount($promo_products);
+        $should_split = !empty($promo_products) && !empty($main_products) && $promo_total <= 0;
+
+        if (!$should_split) {
+            $main_products = $products_data;
+            $promo_products = [];
+            $promo_total = 0.0;
+        }
+
         // Start transaction
         $wpdb->query('START TRANSACTION');
 
@@ -77,7 +207,7 @@ class TGS_POS_Order_Handler
             }
 
             // STEP 4: Tạo phiếu xuất kho (SALE) + items
-            $export_result = self::create_export_ledger($sale_code, $sale_ledger_id, $customer_id, $products_data, $total, $discount, $applied_promotions, $employee_id, $now);
+            $export_result = self::create_export_ledger($sale_code, $sale_ledger_id, $customer_id, $main_products, $total, $discount, $applied_promotions, $employee_id, $now);
             if (is_wp_error($export_result)) {
                 throw new Exception($export_result->get_error_message());
             }
@@ -99,6 +229,31 @@ class TGS_POS_Order_Handler
             // STEP 8: Auto-approve tất cả phiếu (POS)
             self::auto_approve_pos_order($sale_ledger_id, $export_ledger_id, $receipt_ids, $employee_id, $now);
 
+            // STEP 9: Phiếu tách hàng mã Z — một phiếu bán đầy đủ, con của phiếu trên
+            $promo_split = null;
+            if ($should_split) {
+                $promo_split = self::create_promo_split_order([
+                    'parent_sale_ledger_id' => $sale_ledger_id,
+                    'parent_sale_code' => $sale_code,
+                    'customer_id' => $customer_id,
+                    'products_data' => $promo_products,
+                    'total' => $promo_total,
+                    'delivery_method' => $delivery_method,
+                    'source_type' => $source_type,
+                    'employee_id' => $employee_id,
+                    'now' => $now,
+                ]);
+
+                if (is_wp_error($promo_split)) {
+                    /*
+                     * Tách hụt là phải huỷ cả đơn. Để phiếu cha đi tiếp mà thiếu
+                     * dòng hàng mã Z thì kho không trừ, quà đã đưa cho khách mà
+                     * sổ không ghi — sai tồn lẫn sai chứng từ.
+                     */
+                    throw new Exception($promo_split->get_error_message());
+                }
+            }
+
             // Commit transaction
             $wpdb->query('COMMIT');
 
@@ -113,6 +268,7 @@ class TGS_POS_Order_Handler
                 'employee_id' => $employee_id,
                 'export_ledger_id' => $export_ledger_id,
                 'receipt_ids' => $receipt_ids,
+                'promo_split' => $promo_split,
             ];
 
             $metas = [
@@ -121,7 +277,10 @@ class TGS_POS_Order_Handler
                 'created_at' => $now,
             ];
 
-            // Trigger sync event
+            /*
+             * Sự kiện đồng bộ chỉ bắn MỘT lần cho cả đơn (kèm thông tin phiếu
+             * tách trong $order_data). Bắn hai lần là bên nhận tạo hai đơn.
+             */
             do_action('tgs_after_order_create', $sale_ledger_id, $order_data, $products_data, $metas);
 
             return [
@@ -130,12 +289,147 @@ class TGS_POS_Order_Handler
                 'sale_code' => $sale_code,
                 'receipt_ids' => $receipt_ids,
                 'export_ledger_id' => $export_ledger_id,
+                'promo_split' => $promo_split,
             ];
 
         } catch (Exception $e) {
             $wpdb->query('ROLLBACK');
             return new WP_Error('order_creation_failed', $e->getMessage());
         }
+    }
+
+    /**
+     * Tạo PHIẾU TÁCH hàng mã Z — một phiếu bán đầy đủ, con của phiếu chính.
+     *
+     * Gồm: local_ledger (bán) + local_ledger_meta + local_ledger_item + phiếu
+     * xuất riêng, tất cả tự duyệt. KHÔNG tạo phiếu thu khi tổng bằng 0 — sổ quỹ
+     * không cần dòng 0đ.
+     *
+     * Chạy TRONG transaction của create_order(): lỗi thì ném ra ngoài để rollback
+     * cả đơn, không bao giờ để tồn tại phiếu cha mà thiếu phiếu con.
+     *
+     * @return array|WP_Error
+     */
+    private static function create_promo_split_order(array $args)
+    {
+        global $wpdb;
+
+        $parent_sale_ledger_id = intval($args['parent_sale_ledger_id'] ?? 0);
+        $parent_sale_code = sanitize_text_field($args['parent_sale_code'] ?? '');
+        $customer_id = intval($args['customer_id'] ?? 0);
+        $products_data = is_array($args['products_data'] ?? null) ? $args['products_data'] : [];
+        $total = max(0.0, floatval($args['total'] ?? 0));
+        $delivery_method = sanitize_text_field($args['delivery_method'] ?? 'Tại chỗ');
+        $source_type = intval($args['source_type'] ?? 1);
+        $employee_id = intval($args['employee_id'] ?? 0);
+        $now = sanitize_text_field($args['now'] ?? current_time('mysql'));
+
+        if ($parent_sale_ledger_id <= 0 || $parent_sale_code === '' || empty($products_data)) {
+            return new WP_Error('promo_split_invalid', 'Thiếu dữ liệu để tạo phiếu tách hàng khuyến mãi');
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $promo_code = $parent_sale_code . self::promo_split_code_suffix();
+
+        /*
+         * Mã phiếu tách = mã phiếu cha + "Z", đúng như phần mềm cũ đặt. Trùng mã
+         * là dữ liệu hỏng, nên chặn ngay thay vì đẻ ra phiếu thứ hai cùng mã.
+         */
+        $existing = intval($wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_id FROM {$ledger_table} WHERE local_ledger_code = %s LIMIT 1",
+            $promo_code
+        )));
+        if ($existing > 0) {
+            return new WP_Error(
+                'promo_split_duplicate',
+                'Mã phiếu tách ' . $promo_code . ' đã tồn tại'
+            );
+        }
+
+        $promo_ledger_id = self::create_sale_ledger(
+            $promo_code,
+            '',
+            $delivery_method,
+            $customer_id,
+            $total,
+            0,
+            [],
+            [],
+            $source_type,
+            $employee_id,
+            $now,
+            '',
+            [
+                'parent_ledger_id' => $parent_sale_ledger_id,
+                // Ghi rõ phiếu gốc ngay trong ghi chú — người xem sổ không phải
+                // đi tra parent_id mới biết phiếu này từ đâu ra.
+                'note_prefix' => 'Phiếu tách hàng khuyến mãi (mã Z). Phiếu gốc: ' . $parent_sale_code,
+                'title' => 'Phiếu bán hàng khuyến mãi ' . $promo_code,
+            ]
+        );
+
+        if (!$promo_ledger_id) {
+            return new WP_Error('promo_split_failed', 'Không thể tạo phiếu tách hàng khuyến mãi');
+        }
+
+        /*
+         * Đánh dấu hàng tặng cho mọi dòng của phiếu tách. Chỉ làm khi dòng đó
+         * thật sự 0đ — không bao giờ tự biến một dòng có tiền thành quà (xem
+         * nhánh $should_split ở create_order).
+         */
+        $promo_products = array_map(static function ($product) {
+            if (is_array($product)) {
+                $product['is_gift'] = 1;
+            }
+            return $product;
+        }, $products_data);
+
+        $export_result = self::create_export_ledger(
+            $promo_code,
+            $promo_ledger_id,
+            $customer_id,
+            $promo_products,
+            $total,
+            0,
+            [],
+            $employee_id,
+            $now
+        );
+        if (is_wp_error($export_result)) {
+            return $export_result;
+        }
+
+        $receipt_ids = [];
+        if ($total > 0) {
+            $receipt_ids = self::create_receipts(
+                $promo_code,
+                $promo_ledger_id,
+                $customer_id,
+                $total,
+                [],
+                $employee_id,
+                $now
+            );
+        }
+
+        self::update_ledger_items(
+            $promo_ledger_id,
+            $receipt_ids,
+            json_encode($export_result['item_ids'], JSON_UNESCAPED_UNICODE)
+        );
+        self::close_sale_order($promo_ledger_id, $employee_id, $now, 0, $delivery_method, [], '');
+        self::auto_approve_pos_order($promo_ledger_id, $export_result['ledger_id'], $receipt_ids, $employee_id, $now);
+
+        return [
+            'order_id' => $promo_ledger_id,
+            'sale_code' => $promo_code,
+            'parent_order_id' => $parent_sale_ledger_id,
+            'parent_sale_code' => $parent_sale_code,
+            'export_ledger_id' => $export_result['ledger_id'],
+            'receipt_ids' => $receipt_ids,
+            'total' => $total,
+            'item_count' => count($export_result['item_ids']),
+        ];
     }
 
     /**
@@ -248,7 +542,7 @@ class TGS_POS_Order_Handler
     /**
      * Tạo phiếu bán hàng (local_ledger - type SALE_ORDER)
      */
-    private static function create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $payment_plan, $source_type, $employee_id, $now, $checkout_token = '')
+    private static function create_sale_ledger($sale_code, $order_note, $delivery_method, $customer_id, $total, $discount, $applied_promotions, $payment_plan, $source_type, $employee_id, $now, $checkout_token = '', $options = [])
     {
         global $wpdb;
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -262,7 +556,14 @@ class TGS_POS_Order_Handler
             $promo_note = ' | KM: ' . implode(', ', array_filter($promo_names));
         }
         $normalized_order_note = trim((string) $order_note);
-        $ledger_note = 'Đơn POS ' . $sale_code;
+        $options = is_array($options) ? $options : [];
+        $note_prefix = trim((string) ($options['note_prefix'] ?? ''));
+        $parent_ledger_id = intval($options['parent_ledger_id'] ?? 0);
+
+        // Phiếu tách mở đầu ghi chú bằng "Phiếu gốc: …" nên nhìn sổ là biết ngay
+        $ledger_note = $note_prefix !== ''
+            ? $note_prefix . ' | Đơn POS ' . $sale_code
+            : 'Đơn POS ' . $sale_code;
         if ($normalized_order_note !== '') {
             $ledger_note .= ' | Ghi chú: ' . $normalized_order_note;
         }
@@ -318,9 +619,11 @@ class TGS_POS_Order_Handler
         ]);
         $sale_meta_id = $wpdb->insert_id;
 
-        $wpdb->insert($ledger_table, [
+        $ledger_row = [
             'local_ledger_code' => $sale_code,
-            'local_ledger_title' => 'Phiếu bán hàng ' . $sale_code . $promo_note,
+            'local_ledger_title' => trim((string) ($options['title'] ?? '')) !== ''
+                ? (string) $options['title']
+                : 'Phiếu bán hàng ' . $sale_code . $promo_note,
             'local_ledger_type' => 10, // TGS_LEDGER_TYPE_SALE_ORDER = 10
             'local_ledger_note' => $ledger_note,
             'local_ledger_discount' => $discount,
@@ -336,7 +639,14 @@ class TGS_POS_Order_Handler
             'is_deleted' => 0,
             'created_at' => $now,
             'updated_at' => $now,
-        ]);
+        ];
+
+        // Phiếu tách trỏ về phiếu bán gốc — mọi màn hoàn hàng/tra cứu dựa vào đây
+        if ($parent_ledger_id > 0) {
+            $ledger_row['local_ledger_parent_id'] = $parent_ledger_id;
+        }
+
+        $wpdb->insert($ledger_table, $ledger_row);
 
         return $wpdb->insert_id;
     }
