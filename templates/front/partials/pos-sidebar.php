@@ -24,6 +24,9 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'expiring', 'label' => 'Tồn kho', 'url' => home_url('pos-expiring'), 'icon' => 'calendar-alert'],
                     ['key' => 'internal_transfers', 'label' => 'Phiếu nội bộ', 'url' => home_url('pos-internal-transfers'), 'icon' => 'swap'],
                     ['key' => 'transfer_request', 'label' => 'Đề nghị điều chuyển', 'url' => home_url('pos-transfer-request'), 'icon' => 'swap'],
+                    // 'highlight' => menu nhấp nháy. Chỉ dùng cho tính năng mới mà
+                    // shop chưa có thói quen vào; bỏ cờ này khi mọi người đã quen.
+                    ['key' => 'cash_fund', 'label' => 'Quản lý quỹ', 'url' => home_url('pos-cash-fund'), 'icon' => 'safe', 'highlight' => true],
                     ['key' => 'money_transfer', 'label' => 'Chuyển quỹ', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],
                     ['key' => 'adjustment_export', 'label' => 'Xuất điều chỉnh', 'url' => home_url('pos-adjustment-export'), 'icon' => 'arrow-up-box'],
                 ],
@@ -90,6 +93,8 @@ if (!function_exists('tgs_pos_render_sidebar_icon')) {
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8.25a3.75 3.75 0 1 1 0 7.5 3.75 3.75 0 0 1 0-7.5Zm7 3.75-.96.56a1.2 1.2 0 0 0-.56 1.36l.2 1.08-1.9 1.1-.78-.8a1.2 1.2 0 0 0-1.34-.26l-1.04.42a1.2 1.2 0 0 0-.76 1.13V18h-2v-1.41a1.2 1.2 0 0 0-.76-1.13l-1.04-.42a1.2 1.2 0 0 0-1.34.26l-.78.8-1.9-1.1.2-1.08a1.2 1.2 0 0 0-.56-1.36L5 12l.96-.56a1.2 1.2 0 0 0 .56-1.36l-.2-1.08 1.9-1.1.78.8a1.2 1.2 0 0 0 1.34.26l1.04-.42a1.2 1.2 0 0 0 .76-1.13V6h2v1.41a1.2 1.2 0 0 0 .76 1.13l1.04.42a1.2 1.2 0 0 0 1.34-.26l.78-.8 1.9 1.1-.2 1.08a1.2 1.2 0 0 0 .56 1.36L19 12Z" />';
             case 'qr':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.75 4.75h4.5v4.5h-4.5v-4.5Zm10 0h4.5v4.5h-4.5v-4.5Zm-10 10h4.5v4.5h-4.5v-4.5Zm10 0h1.75m2.75 0h-1m-3.5 2.5v2m3.5-2h1.75m-1.75 2h-1.75" />';
+            case 'safe':
+                return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M5.25 5.25h13.5a1 1 0 0 1 1 1v11.5a1 1 0 0 1-1 1H5.25a1 1 0 0 1-1-1V6.25a1 1 0 0 1 1-1Zm5.5 6.75a2.5 2.5 0 1 0 5 0 2.5 2.5 0 0 0-5 0Zm2.5-2.5V7m0 10v-2.5M7 19v1.25M17 19v1.25" />';
             case 'bank':
                 return '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.75 9.25 12 5l7.25 4.25M6.5 10.5V17m3.75-6.5V17m3.5-6.5V17m3.75-6.5V17M4.75 19h14.5" />';
             case 'book-open':
@@ -194,6 +199,49 @@ if (!function_exists('tgs_pos_render_sidebar')) {
     display: none;
 }
 
+/* ── MENU NHẤP NHÁY ──────────────────────────────────────────────────────
+   Tính năng mới thì không ai tự tìm vào, phải để nó tự gọi. Nhấp nháy nhẹ
+   bằng nền + viền chứ không đổi màu chữ, để menu vẫn đọc được và không
+   chói mắt suốt ca bán 8 tiếng. Ai bật "giảm chuyển động" thì đứng yên. */
+.sidebar-menu-link.is-highlight {
+    animation: sidebar-highlight-pulse 2.4s ease-in-out infinite;
+}
+
+.sidebar-menu-link.is-highlight .sidebar-menu-icon {
+    color: #b45309;
+}
+
+.sidebar-menu-badge {
+    flex: 0 0 auto;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: #f59e0b;
+    color: #fff;
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+}
+
+@keyframes sidebar-highlight-pulse {
+    0%, 100% {
+        background: #fffbeb;
+        box-shadow: inset 0 0 0 1px #fde68a;
+    }
+
+    50% {
+        background: #fef3c7;
+        box-shadow: inset 0 0 0 1px #f59e0b;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sidebar-menu-link.is-highlight {
+        animation: none;
+        background: #fffbeb;
+        box-shadow: inset 0 0 0 1px #fde68a;
+    }
+}
+
 @media (max-width: 1024px) {
     .sidebar-panel {
         position: fixed;
@@ -238,14 +286,21 @@ if (!function_exists('tgs_pos_render_sidebar')) {
             <p class="sidebar-section-title"><?php echo esc_html($group['section']); ?></p>
             <div class="space-y-1">
                 <?php foreach ($group['items'] as $item) : ?>
-                <?php $is_active = $active_menu === $item['key']; ?>
-                <a class="sidebar-menu-link <?php echo $is_active ? 'is-active' : ''; ?>"
+                <?php
+                    $is_active = $active_menu === $item['key'];
+                    // Đang đứng ở trang đó thì thôi nhấp nháy — đã vào rồi còn gọi nữa làm gì
+                    $is_highlight = !empty($item['highlight']) && !$is_active;
+                ?>
+                <a class="sidebar-menu-link <?php echo $is_active ? 'is-active' : ''; ?> <?php echo $is_highlight ? 'is-highlight' : ''; ?>"
                     href="<?php echo esc_url($item['url']); ?>">
                     <svg class="sidebar-menu-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                         stroke="currentColor" aria-hidden="true">
                         <?php echo tgs_pos_render_sidebar_icon($item['icon'] ?? ''); ?>
                     </svg>
                     <span class="sidebar-menu-text"><?php echo esc_html($item['label']); ?></span>
+                    <?php if ($is_highlight) : ?>
+                    <span class="sidebar-menu-badge">MỚI</span>
+                    <?php endif; ?>
                     <?php if ($is_active) : ?>
                     <span class="inline-flex h-2.5 w-2.5 rounded-full"
                         style="background-color: var(--pos-accent, #2B5BA8);"></span>

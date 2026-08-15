@@ -711,6 +711,73 @@ if (
         color: #1e3a8a;
     }
 
+    /* ── MỤC MENU MỚI ────────────────────────────────────────────────────
+       Chỉ nhấp nháy NỀN và VIỀN: opacity/transform đang do transition của
+       hiệu ứng xổ menu điều khiển, đụng vào là mục con hiện ra giật cục.
+       Nhóm cha đeo một chấm cam để biết bên trong có thứ cần vào xem. */
+    .pos-compact-menu__btn--child.is-highlight {
+        color: #92400e;
+        animation: pos-compact-highlight 2.2s ease-in-out infinite;
+    }
+
+    @keyframes pos-compact-highlight {
+
+        0%,
+        100% {
+            background-color: #fffbeb;
+            border-color: #fcd34d;
+        }
+
+        50% {
+            background-color: #fde68a;
+            border-color: #f59e0b;
+        }
+    }
+
+    .pos-compact-menu__group-toggle.has-highlight {
+        position: relative;
+    }
+
+    .pos-compact-menu__group-toggle.has-highlight::before {
+        content: '';
+        position: absolute;
+        top: 5px;
+        right: 6px;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: #f59e0b;
+        box-shadow: 0 0 0 2px #fff;
+        animation: pos-compact-dot 1.6s ease-in-out infinite;
+    }
+
+    @keyframes pos-compact-dot {
+
+        0%,
+        100% {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        50% {
+            opacity: 0.45;
+            transform: scale(0.75);
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+        .pos-compact-menu__btn--child.is-highlight,
+        .pos-compact-menu__group-toggle.has-highlight::before {
+            animation: none;
+        }
+
+        .pos-compact-menu__btn--child.is-highlight {
+            background-color: #fffbeb;
+            border-color: #fcd34d;
+        }
+    }
+
     .pos-compact-toolbar {
         display: grid;
         grid-template-columns: minmax(220px, 320px) minmax(0, 1fr);
@@ -3591,6 +3658,7 @@ if (
                                 'return_history' => 'sales',
                                 'internal_transfers' => 'warehouse',
                                 'transfer_request' => 'warehouse',
+                                'cash_fund' => 'warehouse',
                                 'money_transfer' => 'warehouse',
                                 'adjustment_export' => 'warehouse',
                                 'stock_report' => 'reports',
@@ -3617,9 +3685,18 @@ if (
                                 if (empty($compact_group['items'])) {
                                     continue;
                                 }
+                                // Mục con nằm trong nhóm đang đóng thì không ai thấy nó nhấp
+                                // nháy — nên nhóm cha phải đeo chấm báo có tính năng mới.
+                                $compact_group_highlight = false;
+                                foreach ($compact_group['items'] as $compact_group_item) {
+                                    if (!empty($compact_group_item['highlight'])) {
+                                        $compact_group_highlight = true;
+                                        break;
+                                    }
+                                }
                             ?>
                             <div class="pos-compact-menu__group" data-compact-menu-group="<?php echo esc_attr($compact_group_key); ?>">
-                                <button type="button" class="pos-compact-menu__btn pos-compact-menu__group-toggle"
+                                <button type="button" class="pos-compact-menu__btn pos-compact-menu__group-toggle<?php echo $compact_group_highlight ? ' has-highlight' : ''; ?>"
                                     aria-expanded="false">
                                     <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
                                         viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
@@ -3629,7 +3706,7 @@ if (
                                 </button>
                                 <div class="pos-compact-menu__group-items">
                                     <?php foreach ($compact_group['items'] as $compact_item_index => $item) : ?>
-                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child" data-compact-page-trigger="1"
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child<?php echo !empty($item['highlight']) ? ' is-highlight' : ''; ?>" data-compact-page-trigger="1"
                                         style="--pos-menu-item-index: <?php echo intval($compact_item_index); ?>;"
                                         data-modal-title="<?php echo esc_attr($item['label'] ?? ''); ?>"
                                         data-modal-url="<?php echo esc_url($item['url'] ?? '#'); ?>">

@@ -133,6 +133,14 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-money-transfer.php';
             }
 
+            // TGS POS Quản lý quỹ két — sổ tiền mặt riêng của từng shop
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cash-fund-service.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-cash-fund-service.php';
+            }
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-cash-fund.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-cash-fund.php';
+            }
+
             // TGS POS Return Order (hoàn hàng)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';
@@ -384,7 +392,7 @@ if (!class_exists('Tmdpos_Init')) {
                               'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
-                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-stock-max-existing', 'pos-stock-max-new',
+                              'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
                               'pos-expiring', 'pos-training');
 
             if (is_page($pos_pages)) {
@@ -708,6 +716,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cskh-log' => 'Pos Sổ chăm sóc khách hàng',
                 'pos-sales-report' => 'Pos Báo cáo bán hàng',
                 'pos-sales-summary' => 'Pos Tổng hợp bán hàng',
+                'pos-cash-fund' => 'Pos Quản lý quỹ',
             ) as $slug => $title) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($title);
@@ -1021,7 +1030,7 @@ if (!class_exists('Tmdpos_Init')) {
             }
 
             if (!$is_pos_page) {
-                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary') as $pos_report_slug) {
+                foreach (array('pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-cash-fund') as $pos_report_slug) {
                     $pos_report_page = self::tmdpos_find_page_by_slug($pos_report_slug);
                     if ($pos_report_page && (int) $pos_report_page->ID === (int) $current_page_id) {
                         $is_pos_page = true;
@@ -1154,6 +1163,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-cskh-log' => array('Pos Sổ chăm sóc khách hàng', 'pos-cskh-log.php'),
                 'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
                 'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),
+                'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
             ) as $slug => $report) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($report[0]);
