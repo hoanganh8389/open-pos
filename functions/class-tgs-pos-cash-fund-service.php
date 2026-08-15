@@ -688,6 +688,17 @@ class TGS_POS_Cash_Fund_Service
         return $balance;
     }
 
+    /**
+     * Ngày sớm nhất mà số liệu tự động được phép tính: không bao giờ sớm hơn
+     * ngày mở sổ, dù người xem có kéo khoảng ngày lùi tới đâu.
+     */
+    private static function auto_from($from)
+    {
+        $open_date = self::get_open_date();
+
+        return $from > $open_date ? $from : $open_date;
+    }
+
     /** Số dư quỹ ngay lúc này. */
     public static function current_balance()
     {
@@ -716,9 +727,19 @@ class TGS_POS_Cash_Fund_Service
     public static function daily_book($from, $to)
     {
         $manual = self::manual_daily($from, $to);
-        $sales = self::cash_sale_daily($from, $to);
-        $refunds = self::cash_refund_daily($from, $to);
-        $vouchers = self::voucher_daily($from, $to);
+
+        /*
+         * Xem lùi về trước ngày mở sổ thì những ngày đó CHỈ có bút toán ghi tay.
+         * Doanh thu tiền mặt của quãng đó không được cộng vào (tiền ấy đã nộp
+         * ngân hàng từ đời nào) — đúng như cách tính số dư, nếu ở đây cộng vào
+         * thì sổ và số dư sẽ đá nhau.
+         */
+        $auto_from = self::auto_from($from);
+        $has_auto = $auto_from <= $to;
+
+        $sales = $has_auto ? self::cash_sale_daily($auto_from, $to) : [];
+        $refunds = $has_auto ? self::cash_refund_daily($auto_from, $to) : [];
+        $vouchers = $has_auto ? self::voucher_daily($auto_from, $to) : [];
 
         $balance = self::balance_before($from);
         $rows = [];
@@ -854,18 +875,28 @@ class TGS_POS_Cash_Fund_Service
         if ($from > $to) {
             $from = $to;
         }
-        if ($from < $open_date) {
-            // Trước ngày mở sổ không có số liệu tự động, hiển thị ra chỉ gây hiểu nhầm
-            $from = $open_date;
-        }
+
+        /*
+         * KHÔNG kéo $from về ngày mở sổ.
+         *
+         * Trước đây có kẹp như vậy, hậu quả: shop vừa mở sổ hôm nay thì chọn
+         * khoảng ngày nào cũng bị nhảy về đúng hôm nay — nhìn như bộ lọc hỏng.
+         * Mà bút toán ghi tay hoàn toàn có thể mang ngày cũ (tiền tồn két từ
+         * tháng trước), người ta có quyền xem lại. Ngày trước mở sổ chỉ khác ở
+         * chỗ không có số liệu tự động, và đã có auto_from() lo việc đó.
+         */
 
         $balance = self::current_balance();
         $manual_entries = self::get_manual_entries($from, $to);
         $vouchers = self::bank_transfer_vouchers($from, $to);
 
-        $range_sales = array_sum(self::cash_sale_daily($from, $to));
-        $range_refunds = array_sum(self::cash_refund_daily($from, $to));
-        $range_deposits = array_sum(self::voucher_daily($from, $to));
+        // Số tự động chỉ tính từ ngày mở sổ, y hệt sổ theo ngày
+        $auto_from = self::auto_from($from);
+        $has_auto = $auto_from <= $to;
+
+        $range_sales = $has_auto ? array_sum(self::cash_sale_daily($auto_from, $to)) : 0.0;
+        $range_refunds = $has_auto ? array_sum(self::cash_refund_daily($auto_from, $to)) : 0.0;
+        $range_deposits = $has_auto ? array_sum(self::voucher_daily($auto_from, $to)) : 0.0;
 
         $manual_in = 0.0;
         $manual_out = 0.0;
@@ -911,6 +942,9 @@ class TGS_POS_Cash_Fund_Service
             'entries'       => array_reverse($manual_entries),
             'entries_before' => self::get_entries_before($from),
             'opening_balance' => self::balance_before($from),
+            // Kỳ xem chạm vào quãng trước ngày mở sổ -> màn hình phải nói rõ
+            // vì sao mấy ngày đó không có doanh thu tiền mặt
+            'before_open'    => $from < $open_date ? 1 : 0,
             'vouchers'      => array_reverse($vouchers),
             'create_voucher_url' => home_url('pos-money-transfer-create'),
             'voucher_list_url'   => home_url('pos-money-transfer'),

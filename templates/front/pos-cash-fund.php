@@ -223,18 +223,49 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
     color: #0f172a;
 }
 
-.quy-filter__go {
+/* ── ĐÈN BÁO ĐANG TẢI ────────────────────────────────────────────────────
+   Đổi ngày là tự lấy lại số liệu, nên phải có dấu hiệu máy đang chạy — không
+   thì nhìn như bấm hụt. Chip này chiếm sẵn chỗ (visibility) để hàng nút không
+   bị nhảy qua nhảy lại mỗi lần tải. */
+.quy-loading {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
     height: 34px;
-    padding: 0 16px;
+    padding: 0 10px;
     border-radius: 8px;
-    background: #0f172a;
-    color: #fff;
-    font-size: 13px;
-    font-weight: 700;
+    background: #ecfeff;
+    color: #0e7490;
+    font-size: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+    visibility: hidden;
 }
 
-.quy-filter__go:hover {
-    background: #1e293b;
+.quy-loading.is-on {
+    visibility: visible;
+}
+
+.quy-spinner {
+    width: 13px;
+    height: 13px;
+    border: 2px solid #a5f3fc;
+    border-top-color: #0891b2;
+    border-radius: 999px;
+    animation: quy-spin .7s linear infinite;
+}
+
+@keyframes quy-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* Đang tải thì làm mờ nhẹ số liệu cũ, để không ai đọc nhầm số của kỳ trước */
+.quy-body.is-loading {
+    opacity: .55;
+    transition: opacity .15s ease;
+    pointer-events: none;
 }
 
 .quy-modal {
@@ -281,7 +312,11 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
                     <button type="button" onclick="quyQuickRange('7')">7 ngày</button>
                     <button type="button" onclick="quyQuickRange('30')">30 ngày</button>
                 </div>
-                <button type="button" onclick="quyReload()" class="quy-filter__go">Xem</button>
+                <!-- Không có nút "Xem": đổi ngày là tự lấy lại số liệu. Chỗ này
+                     thay bằng đèn báo đang tải để biết máy đang chạy chứ không đứng. -->
+                <span class="quy-loading" id="quy-loading" aria-live="polite">
+                    <span class="quy-spinner"></span>Đang lấy dữ liệu…
+                </span>
             </div>
             <button type="button" onclick="quyOpenEntryModal()"
                 class="h-10 rounded-lg bg-cyan-600 px-4 text-sm font-bold text-white hover:bg-cyan-700">+ Ghi sổ quỹ</button>
@@ -291,6 +326,8 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
                 class="h-10 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-600 hover:bg-gray-50">Cài đặt</button>
         </div>
     </div>
+
+    <div id="quy-body" class="quy-body">
 
     <!-- Con số duy nhất nhân viên cần: trong két phải có bao nhiêu -->
     <div class="quy-hero mb-4 p-5">
@@ -350,6 +387,11 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
             </div>
             <span class="text-[11px] text-gray-400" id="quy-book-count"></span>
         </div>
+        <div id="quy-before-open"
+            class="hidden border-b border-amber-200 bg-amber-50 px-4 py-2 text-[11px] text-amber-900">
+            Kỳ đang xem có những ngày <strong>trước ngày mở sổ</strong> — các ngày đó chỉ hiện bút toán ghi tay.
+            Doanh thu tiền mặt của chúng không được cộng vào quỹ (tiền đó đã nộp ngân hàng từ trước khi mở sổ).
+        </div>
         <div class="overflow-x-auto" style="max-height: 420px;">
             <!-- data-pos-excel-tools="off": khung POS tự gắn thanh "Xuất Excel"
                  cho mọi bảng, mà nút đó chỉ đổ đúng bảng đang thấy. Nút Xuất
@@ -402,6 +444,8 @@ tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
             </div>
         </div>
     </div>
+
+    </div><!-- /quy-body -->
 </div>
 
 <!-- ── MODAL GHI SỔ ────────────────────────────────────────────────────── -->
@@ -548,7 +592,12 @@ function quyEnableDateTyping() {
     const ids = ['quy-from', 'quy-to', 'quy-entry-date', 'quy-set-open-date'];
 
     if (!window.flatpickr) {
-        // CDN chết thì ô ngày mặc định của trình duyệt vẫn gõ được, không đụng vào
+        // CDN chết thì ô ngày mặc định của trình duyệt vẫn gõ được — chỉ cần
+        // gắn thêm sự kiện đổi ngày để nó vẫn tự tải lại.
+        ['quy-from', 'quy-to'].forEach((id) => {
+            const input = document.getElementById(id);
+            if (input) input.addEventListener('change', quyOnRangeChanged);
+        });
         return;
     }
 
@@ -564,6 +613,8 @@ function quyEnableDateTyping() {
             input._flatpickr.destroy();
         }
 
+        const isRangeInput = id === 'quy-from' || id === 'quy-to';
+
         const picker = window.flatpickr(input, {
             locale: locale,
             dateFormat: 'Y-m-d',
@@ -571,22 +622,23 @@ function quyEnableDateTyping() {
             altFormat: 'd/m/Y',
             allowInput: true,
             disableMobile: true,
+            // Chọn xong ngày là tự tải lại luôn
+            onChange: isRangeInput ? quyOnRangeChanged : undefined,
         });
 
         if (!picker || !picker.altInput) return;
 
         picker.altInput.setAttribute('placeholder', 'dd/mm/yyyy');
 
-        // Gõ xong bấm Enter là xem luôn, khỏi với tay sang nút Xem
-        if (id === 'quy-from' || id === 'quy-to') {
-            picker.altInput.addEventListener('keydown', (event) => {
-                if (event.key !== 'Enter') return;
-                event.preventDefault();
-                picker.close();
-                picker.setDate(picker.altInput.value, true, 'd/m/Y');
-                quyReload();
-            });
-        }
+        if (!isRangeInput) return;
+
+        // Gõ tay xong bấm Enter: chốt ngày ngay, onChange lo việc tải lại
+        picker.altInput.addEventListener('keydown', (event) => {
+            if (event.key !== 'Enter') return;
+            event.preventDefault();
+            picker.setDate(picker.altInput.value, true, 'd/m/Y');
+            picker.close();
+        });
     });
 }
 
@@ -601,6 +653,29 @@ function quyQuickRange(kind) {
     quySetDate('quy-from', from.toISOString().slice(0, 10));
     quySetDate('quy-to', today);
     quyReload();
+}
+
+/*
+ * Đổi ngày là tự lấy lại số liệu, KHÔNG có nút "Xem".
+ *
+ * Hoãn một nhịp ngắn vì chọn khoảng ngày thường là hai thao tác liền nhau (từ
+ * ngày rồi đến ngày) — gọi ngay hai lần là phí một vòng.
+ *
+ * Chọn "từ ngày" vượt quá "đến ngày" thì kéo "đến ngày" theo, chứ để server tự
+ * cắt thì con số nhảy một kiểu khác với cái người ta vừa bấm.
+ */
+let quyRangeTimer = null;
+
+function quyOnRangeChanged() {
+    const from = quyGetDate('quy-from');
+    const to = quyGetDate('quy-to');
+
+    if (from && to && from > to) {
+        quySetDate('quy-to', from);
+    }
+
+    window.clearTimeout(quyRangeTimer);
+    quyRangeTimer = window.setTimeout(() => quyReload(), 250);
 }
 
 function quyParseAmount(value) {
@@ -666,6 +741,8 @@ function quyRenderBook(state) {
     document.getElementById('quy-book-count').textContent = rows.length
         ? `${rows.length} ngày có phát sinh`
         : '';
+
+    document.getElementById('quy-before-open').classList.toggle('hidden', !Number(state.before_open));
 
     if (!rows.length) {
         body.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-gray-400">'
@@ -934,12 +1011,52 @@ async function quySaveSettings() {
 
 /* ── TẢI & LÀM MỚI ───────────────────────────────────────────────────── */
 
-async function quyReload() {
+/*
+ * Số thứ tự yêu cầu: đổi ngày liên tục thì có nhiều lượt tải chạy song song,
+ * lượt cũ về sau lượt mới sẽ vẽ đè số liệu của kỳ đã cũ. Chỉ lượt mới nhất
+ * được phép vẽ.
+ */
+let quyRequestSeq = 0;
+
+function quySetLoading(isOn, isSilent) {
+    document.getElementById('quy-loading').classList.toggle('is-on', isOn);
+
+    const body = document.getElementById('quy-body');
+
+    // Tắt thì luôn gỡ lớp mờ. Nếu chỉ toggle theo isSilent, một lượt nền chen
+    // vào giữa lượt người dùng sẽ tắt đèn mà bỏ quên lớp mờ -> màn hình xám
+    // vĩnh viễn, bấm không được gì.
+    if (!isOn) {
+        body.classList.remove('is-loading');
+        return;
+    }
+
+    // Lượt tự làm mới mỗi phút KHÔNG làm mờ màn hình — đang đọc dở mà cứ mỗi
+    // phút nhấp nháy một lần thì rất khó chịu.
+    if (!isSilent) {
+        body.classList.add('is-loading');
+    }
+}
+
+async function quyReload(options) {
+    const isSilent = !!(options && options.silent);
+    const seq = ++quyRequestSeq;
+
+    quySetLoading(true, isSilent);
+
     try {
-        quyRender(await quyPost('tgs_pos_cash_fund_state', {}));
+        const data = await quyPost('tgs_pos_cash_fund_state', {});
+
+        // Đã có lượt mới hơn chạy sau mình -> bỏ kết quả này đi
+        if (seq !== quyRequestSeq) return;
+
+        quyRender(data);
     } catch (error) {
+        if (seq !== quyRequestSeq) return;
         document.getElementById('quy-book-body').innerHTML =
             `<tr><td colspan="8" class="py-8 text-center text-red-600">${quyEsc(error.message)}</td></tr>`;
+    } finally {
+        if (seq === quyRequestSeq) quySetLoading(false, isSilent);
     }
 }
 
@@ -967,12 +1084,13 @@ document.addEventListener('DOMContentLoaded', function () {
 
     // Doanh thu tiền mặt phải nhích theo từng đơn bán ngay trong ca, nên tự
     // làm mới định kỳ; quay lại tab cũng làm mới luôn cho khỏi nhìn số cũ.
+    // Hai lượt này chạy ngầm: chỉ quay đèn báo, không làm mờ màn hình.
     setInterval(function () {
-        if (!document.hidden) quyReload();
+        if (!document.hidden) quyReload({ silent: true });
     }, 60000);
 
     window.addEventListener('focus', function () {
-        quyReload();
+        quyReload({ silent: true });
     });
 });
 </script>
