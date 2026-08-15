@@ -147,6 +147,8 @@ class TGS_POS_Order_Handler
         $applied_promotions = $args['applied_promotions'] ?? [];
         $payment_plan = $args['payment_plan'] ?? [];
         $customer_cash_given = floatval($args['customer_cash_given'] ?? 0);
+        $cash_received = floatval($args['cash'] ?? 0);
+        $change_amount = floatval($args['change'] ?? 0);
         $delivery_method = sanitize_text_field($args['delivery_method'] ?? 'Tại chỗ');
         $checkout_token = sanitize_text_field($args['checkout_token'] ?? '');
         $source_type = intval($args['source_type'] ?? 1); // 1 = POS
@@ -229,6 +231,16 @@ class TGS_POS_Order_Handler
             // STEP 8: Auto-approve tất cả phiếu (POS)
             self::auto_approve_pos_order($sale_ledger_id, $export_ledger_id, $receipt_ids, $employee_id, $now);
 
+            // STEP 8b: Chụp lại đúng ba con số màn thu tiền đã hiện cho khách
+            self::save_payment_snapshot($sale_ledger_id, [
+                'total_amount' => $total,
+                'customer_paid' => $customer_cash_given,
+                'cash_received' => $cash_received,
+                'change_amount' => $change_amount,
+                'payment_plan' => $payment_plan,
+                'now' => $now,
+            ]);
+
             // STEP 9: Phiếu tách hàng mã Z — một phiếu bán đầy đủ, con của phiếu trên
             $promo_split = null;
             if ($should_split) {
@@ -296,6 +308,89 @@ class TGS_POS_Order_Handler
             $wpdb->query('ROLLBACK');
             return new WP_Error('order_creation_failed', $e->getMessage());
         }
+    }
+
+    /**
+     * Chụp lại phần thanh toán của đơn vào `local_ledger_advance_meta` (JSON).
+     *
+     * ── VÌ SAO PHẢI LƯU ─────────────────────────────────────────────────────
+     *
+     * Ba con số màn thu tiền hiện cho khách — TỔNG THANH TOÁN, KHÁCH THANH TOÁN,
+     * TIỀN TRẢ LẠI KHÁCH — trước đây không lưu ở đâu cả: mở lại bill là dựng
+     * ngược từ tổng đơn và cờ hình thức thanh toán. Dựng ngược thì có ngày ra
+     * số khác với tờ bill khách đang cầm (giá đổi, khuyến mãi tính lại, làm
+     * tròn khác đi…). Lưu nguyên trạng thì in lại bao giờ cũng đúng bản gốc.
+     *
+     * Dùng cột JSON `local_ledger_advance_meta` chứ không thêm cột mới, và
+     * GỘP với dữ liệu sẵn có trong cột đó (doc_files, doc_snapshot… của luồng
+     * nhập hàng) để không ghi đè của nhau.
+     *
+     * @param array $args total_amount · customer_paid · cash_received ·
+     *                    change_amount · payment_plan · now
+     */
+    private static function save_payment_snapshot($sale_ledger_id, array $args)
+    {
+        global $wpdb;
+
+        $sale_ledger_id = intval($sale_ledger_id);
+        if ($sale_ledger_id <= 0) {
+            return;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+
+        // Site chưa chạy migration thì bỏ qua, tuyệt đối không làm hỏng đơn
+        $has_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM {$ledger_table} LIKE %s",
+            'local_ledger_advance_meta'
+        ));
+        if (!$has_column) {
+            return;
+        }
+
+        $payment_plan = is_array($args['payment_plan'] ?? null) ? $args['payment_plan'] : [];
+        $total_amount = TGS_POS_Money::lam_tron_dong($args['total_amount'] ?? 0);
+        $cash_received = TGS_POS_Money::lam_tron_dong($args['cash_received'] ?? 0);
+        $customer_paid = TGS_POS_Money::lam_tron_dong($args['customer_paid'] ?? 0);
+
+        /*
+         * "Khách thanh toán" là số khách ĐƯA. Màn thu tiền có thể để trống
+         * (bấm "Đúng tiền") — khi đó số đưa chính là số phải thu.
+         */
+        if ($customer_paid <= 0) {
+            $customer_paid = $cash_received > 0 ? $cash_received : $total_amount;
+        }
+
+        $change_amount = TGS_POS_Money::lam_tron_dong($args['change_amount'] ?? 0);
+        if ($change_amount <= 0) {
+            $change_amount = max(0, $customer_paid - $total_amount);
+        }
+
+        $snapshot = [
+            'total_amount' => $total_amount,
+            'customer_paid' => $customer_paid,
+            'change_amount' => $change_amount,
+            'payment_method' => sanitize_text_field((string) ($payment_plan['payment_method'] ?? 'cash')),
+            'payment_method_label' => sanitize_text_field((string) ($payment_plan['payment_method_label'] ?? '')),
+            'is_split_payment' => !empty($payment_plan['is_split_payment']) ? 1 : 0,
+            'receipts' => array_values(is_array($payment_plan['initial_receipts'] ?? null) ? $payment_plan['initial_receipts'] : []),
+            'pending_receipts' => array_values(is_array($payment_plan['pending_payment_receipts'] ?? null) ? $payment_plan['pending_payment_receipts'] : []),
+            'captured_at' => sanitize_text_field((string) ($args['now'] ?? current_time('mysql'))),
+        ];
+
+        $existing_raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_advance_meta FROM {$ledger_table} WHERE local_ledger_id = %d",
+            $sale_ledger_id
+        ));
+        $existing = json_decode((string) $existing_raw, true);
+        $existing = is_array($existing) ? $existing : [];
+        $existing['pos_payment'] = $snapshot;
+
+        $wpdb->update(
+            $ledger_table,
+            ['local_ledger_advance_meta' => wp_json_encode($existing, JSON_UNESCAPED_UNICODE)],
+            ['local_ledger_id' => $sale_ledger_id]
+        );
     }
 
     /**

@@ -283,6 +283,8 @@ window.TGSReceiptTemplate = {
       selected_rewards = [],
       issued_vouchers = [],
       loyalty_points_after = 0,
+      // Ảnh chụp thanh toán lúc bán — xem TGS_POS_Order_Handler::save_payment_snapshot()
+      payment_snapshot = null,
     } = order;
 
     const {
@@ -496,15 +498,32 @@ window.TGSReceiptTemplate = {
       const method = String(line?.method || "").toLowerCase();
       return method && method !== "cash";
     });
-    const customerPaidAmount =
-      fallbackPaid > 0 && (paymentLines.length > 1 || hasNonCashLine)
+    /*
+     * ─── ƯU TIÊN SỐ ĐÃ LƯU LÚC BÁN ──────────────────────────────────────
+     *
+     * Ba dòng cuối bill (tổng phải thu / khách đưa / tiền thối) được chụp lại
+     * ngay lúc thu tiền và lưu ở local_ledger_advance_meta.pos_payment. In lại
+     * thì đọc thẳng số đó, không dựng ngược từ tổng đơn nữa: giá đổi hay khuyến
+     * mãi tính lại cũng không làm bản in lại khác tờ bill khách đang cầm.
+     *
+     * Đơn cũ chưa có snapshot thì vẫn dựng như trước.
+     */
+    const snapshotPaid = Number(payment_snapshot?.customer_paid || 0);
+    const snapshotChange = Number(payment_snapshot?.change_amount || 0);
+    const hasPaymentSnapshot = snapshotPaid > 0;
+
+    const customerPaidAmount = hasPaymentSnapshot
+      ? snapshotPaid
+      : fallbackPaid > 0 && (paymentLines.length > 1 || hasNonCashLine)
         ? fallbackPaid
         : Number(customer_cash_given || 0) > 0
           ? Number(customer_cash_given || 0)
           : fallbackPaid > 0
             ? fallbackPaid
             : finalTotal;
-    const changeToCustomer = Math.max(customerPaidAmount - finalTotal, 0);
+    const changeToCustomer = hasPaymentSnapshot
+      ? Math.max(0, snapshotChange)
+      : Math.max(customerPaidAmount - finalTotal, 0);
     const remainingUnpaid = isCashPayment
       ? Math.max(finalTotal - customerPaidAmount, 0)
       : 0;

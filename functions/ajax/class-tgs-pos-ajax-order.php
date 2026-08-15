@@ -355,6 +355,10 @@ class TGS_POS_Ajax_Order
             'selected_rewards' => $selected_rewards,
             'payment_plan' => $payment_plan,
             'customer_cash_given' => $customer_cash_given,
+            // Số khách đưa / tiền thối đúng như màn thu tiền đã hiện, để lưu
+            // lại nguyên trạng chứ không dựng lại bằng công thức lúc in bill.
+            'cash' => $cash,
+            'change' => $change,
             'wc_order_id' => $wc_order_id,
             'checkout_token' => $checkout_token,
         ];
@@ -5559,6 +5563,15 @@ class TGS_POS_Ajax_Order
             $return_type
         )));
 
+        /*
+         * Số khách đưa lấy từ ảnh chụp lúc bán nếu có. Meta cũ vẫn giữ nguyên
+         * làm nguồn dự phòng cho những đơn bán trước khi có snapshot.
+         */
+        $payment_snapshot = self::get_payment_snapshot($order_id);
+        if ($payment_snapshot && $payment_snapshot['customer_paid'] > 0) {
+            $customer_cash_given = $payment_snapshot['customer_paid'];
+        }
+
         wp_send_json_success([
             'id' => $order_id,
             'code' => $order->local_ledger_code ?? '',
@@ -5594,7 +5607,60 @@ class TGS_POS_Ajax_Order
              */
             'promo_split' => self::get_promo_split_link($order_id, 'child'),
             'parent_sale' => self::get_promo_split_link($order_id, 'parent'),
+            /*
+             * Ảnh chụp phần thanh toán lúc bán (TỔNG THANH TOÁN / KHÁCH THANH
+             * TOÁN / TIỀN TRẢ LẠI). In lại bill thì đọc thẳng ba số này, không
+             * dựng ngược từ tổng đơn — bản in lại phải giống hệt tờ khách cầm.
+             */
+            'payment_snapshot' => $payment_snapshot,
         ]);
+    }
+
+    /**
+     * Đọc ảnh chụp thanh toán đã lưu ở `local_ledger_advance_meta.pos_payment`.
+     *
+     * @return array|null null khi đơn cũ chưa có snapshot — nơi gọi tự dựng lại
+     *                    như trước để bill đơn cũ vẫn in được.
+     */
+    private static function get_payment_snapshot($order_id)
+    {
+        global $wpdb;
+
+        $order_id = intval($order_id);
+        if ($order_id <= 0) {
+            return null;
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $has_column = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM {$ledger_table} LIKE %s",
+            'local_ledger_advance_meta'
+        ));
+        if (!$has_column) {
+            return null;
+        }
+
+        $raw = $wpdb->get_var($wpdb->prepare(
+            "SELECT local_ledger_advance_meta FROM {$ledger_table} WHERE local_ledger_id = %d",
+            $order_id
+        ));
+        $decoded = json_decode((string) $raw, true);
+        if (!is_array($decoded) || !is_array($decoded['pos_payment'] ?? null)) {
+            return null;
+        }
+
+        $snapshot = $decoded['pos_payment'];
+
+        return [
+            'total_amount' => floatval($snapshot['total_amount'] ?? 0),
+            'customer_paid' => floatval($snapshot['customer_paid'] ?? 0),
+            'change_amount' => floatval($snapshot['change_amount'] ?? 0),
+            'payment_method' => (string) ($snapshot['payment_method'] ?? ''),
+            'payment_method_label' => (string) ($snapshot['payment_method_label'] ?? ''),
+            'is_split_payment' => !empty($snapshot['is_split_payment']) ? 1 : 0,
+            'receipts' => is_array($snapshot['receipts'] ?? null) ? $snapshot['receipts'] : [],
+            'captured_at' => (string) ($snapshot['captured_at'] ?? ''),
+        ];
     }
 
     /**

@@ -2025,7 +2025,21 @@ window.posOrderMethods = {
     return String(method).toLowerCase() === "cash";
   },
 
+  /**
+   * Ảnh chụp thanh toán lúc bán, đọc từ local_ledger_advance_meta.pos_payment.
+   * Có thì mọi con số cuối bill lấy thẳng ở đây, khỏi tính lại.
+   */
+  getReceiptPaymentSnapshot() {
+    const snapshot = this.lastOrderInfo?.payment_snapshot;
+    return snapshot && Number(snapshot.customer_paid || 0) > 0 ? snapshot : null;
+  },
+
   getReceiptCustomerPaidAmount() {
+    const snapshot = this.getReceiptPaymentSnapshot();
+    if (snapshot) {
+      return Number(snapshot.customer_paid || 0);
+    }
+
     const paymentLines = this.getReceiptPaymentLines();
     const explicitAmount = Number(
       this.lastOrderPayment?.customerCashGiven ||
@@ -2060,6 +2074,12 @@ window.posOrderMethods = {
   },
 
   getReceiptChangeAmount() {
+    // Tiền thối cũng lấy đúng số đã đưa cho khách lúc bán
+    const snapshot = this.getReceiptPaymentSnapshot();
+    if (snapshot) {
+      return Math.max(0, Number(snapshot.change_amount || 0));
+    }
+
     return Math.max(
       this.getReceiptCustomerPaidAmount() - Number(this.getReceiptTotalWithTax() || 0),
       0,
