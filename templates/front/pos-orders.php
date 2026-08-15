@@ -37,7 +37,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <th class="py-2 px-2">Mã đơn</th>
                         <th class="py-2 px-2">Khách hàng</th>
                         <th class="py-2 px-2">SĐT</th>
-                        <th class="py-2 px-2">Thanh toán</th>
+                        <!-- data-type="text": đây là HÌNH THỨC thanh toán, không phải
+                             số tiền. Khai rõ để lưới không đoán nhầm sang cột tiền
+                             rồi lọc theo kiểu số. -->
+                        <th class="py-2 px-2" data-type="text">Thanh toán</th>
                         <th class="py-2 px-2 text-right">Tổng tiền</th>
                         <!-- Tiền THẬT đã thu (cộng mọi phiếu thu) và phần còn thiếu.
                              Trước đây phiếu thu luôn ghi bằng tổng đơn nên hai cột
@@ -56,8 +59,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
                                 placeholder="Lọc khách"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="phone" class="column-filter"
                                 placeholder="Lọc SĐT"></th>
-                        <th class="py-2 px-2"><input type="text" data-col-filter="payment" class="column-filter"
-                                placeholder="Lọc thanh toán"></th>
+                        <!-- Hình thức thanh toán chỉ quanh đi quẩn lại vài loại nên
+                             cho CHỌN thay vì gõ: gõ tay vừa chậm vừa dễ sai dấu.
+                             Danh sách do JS đổ vào theo đúng các hình thức đang có
+                             trong khoảng ngày đang xem. -->
+                        <th class="py-2 px-2"><select data-col-filter="payment" class="column-filter"
+                                id="order-filter-payment" aria-label="Lọc theo hình thức thanh toán">
+                                <option value="">Tất cả</option>
+                            </select></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="total" class="column-filter"
                                 placeholder="Lọc tiền"></th>
                         <th class="py-2 px-2"></th>
@@ -265,6 +274,13 @@ tgs_pos_layout_header('POS Orders', 'orders');
     color: #4b5563;
     background: #f9fafb;
     outline: none;
+}
+
+/* Ô lọc dạng chọn: cùng khuôn với ô gõ, chỉ thêm con trỏ tay và chừa chỗ cho
+   mũi tên của trình duyệt để chữ không bị mũi tên đè lên. */
+select.column-filter {
+    cursor: pointer;
+    padding-right: 4px;
 }
 
 .column-filter:focus {
@@ -642,6 +658,38 @@ async function saveOrderNote() {
     }
 }
 
+/**
+ * Đổ danh sách hình thức thanh toán vào ô chọn.
+ *
+ * Lấy đúng những hình thức CÓ THẬT trong khoảng ngày đang xem, thay vì liệt kê
+ * cứng: đơn kết hợp hiện đúng chuỗi ghép ("Tiền mặt + Chuyển khoản"), và shop
+ * nào không dùng thẻ thì không phải nhìn thấy lựa chọn thừa.
+ *
+ * Đang lọc dở mà tải lại danh sách thì GIỮ nguyên lựa chọn, trừ khi hình thức
+ * đó không còn dòng nào — lúc ấy mới quay về "Tất cả", nếu không bảng trống
+ * trơn mà không hiểu vì sao.
+ */
+function refreshPaymentFilterOptions() {
+    const select = document.getElementById('order-filter-payment');
+    if (!select) return;
+
+    const values = [...new Set(
+        orders.map((order) => String(getColumnValue(order, 'payment') || '').trim()).filter(Boolean)
+    )].sort((left, right) => left.localeCompare(right, 'vi'));
+
+    const current = select.value;
+
+    select.innerHTML = '<option value="">Tất cả</option>'
+        + values.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+
+    if (values.includes(current)) {
+        select.value = current;
+    } else {
+        select.value = '';
+        columnFilters.payment = '';
+    }
+}
+
 function applyColumnFilters() {
     filteredOrders = orders.filter((order) => {
         return Object.entries(columnFilters).every(([key, value]) => {
@@ -811,6 +859,7 @@ async function loadOrders() {
         const data = await response.json();
         const payload = data && data.success ? data.data : {};
         orders = Array.isArray(payload.items) ? payload.items : [];
+        refreshPaymentFilterOptions();
         applyColumnFilters();
     } catch (error) {
         orders = [];
@@ -1228,13 +1277,19 @@ async function submitReturn() {
 
 function initEvents() {
     document.querySelectorAll('.column-filter').forEach((input) => {
-        input.addEventListener('input', (event) => {
+        const onFilterChanged = (event) => {
             const key = event.target.getAttribute('data-col-filter');
             if (!key || !(key in columnFilters)) return;
             columnFilters[key] = event.target.value || '';
             applyColumnFilters();
             renderOrdersTable();
-        });
+        };
+
+        // Ô chọn không bắn 'input' trên mọi trình duyệt nên phải nghe 'change'
+        input.addEventListener('input', onFilterChanged);
+        if (input.tagName === 'SELECT') {
+            input.addEventListener('change', onFilterChanged);
+        }
     });
 
     document.getElementById('order-apply-date').addEventListener('click', () => {

@@ -65,6 +65,13 @@
     if (configured) return configured;
     var label = normalize(header.dataset.label || header.textContent || "");
     if (/^(stt|#)$/.test(label)) return "number";
+    /*
+     * Cột tên đúng "Thanh toán" là HÌNH THỨC thanh toán (Tiền mặt, Chuyển
+     * khoản…), không phải số tiền. Xếp nhầm nó vào cột tiền thì bộ lọc chạy
+     * theo kiểu số, gõ/chọn chữ vào là không dòng nào khớp — bảng trống trơn.
+     * Cột tiền thật luôn có chữ đi kèm: "Tổng thanh toán", "Đã thanh toán".
+     */
+    if (/^thanh toan$/.test(label)) return "text";
     if (/trang thai|duyet|nhan hang/.test(label)) return "status";
     if (/ngay|thoi gian|han dung|hsd/.test(label)) return "date";
     if (/tien|gia|doanh thu|thanh toan|cong no|chi phi|chiet khau|thue/.test(label)) return "money";
@@ -99,9 +106,21 @@
   }
 
   function numericFilter(value, expression) {
+    var input = String(expression || "").trim().replace(/\s+/g, "");
+
+    /*
+     * Người dùng gõ CHỮ vào ô lọc của cột tiền thì hiểu là tìm theo chữ, đừng
+     * bắt bẻ. Trước đây cứ cột tiền là ép so sánh số: ô không có số nào thì
+     * loại thẳng dòng, nên chọn "Tiền mặt + Chuyển khoản" ra bảng rỗng.
+     */
+    var looksNumeric = /^(>=|<=|>|<|=)?-?[\d.,]+$/.test(input)
+      || /^-?[\d.,]+\.\.-?[\d.,]+$/.test(input);
+    if (!looksNumeric) {
+      return normalize(value).indexOf(normalize(expression)) !== -1;
+    }
+
     var actual = numberValue(value);
     if (actual === null) return false;
-    var input = String(expression || "").trim().replace(/\s+/g, "");
     var range = input.match(/^(-?[\d.,]+)\.\.(-?[\d.,]+)$/);
     if (range) {
       var min = numberValue(range[1]);
@@ -347,6 +366,65 @@
     return true;
   }
 
+  /*
+   * ─── LỌC BẰNG DANH SÁCH CHỌN ────────────────────────────────────────────
+   *
+   * Cột nào giá trị chỉ quanh đi quẩn lại vài loại (hình thức thanh toán,
+   * trạng thái…) thì gõ tay vừa chậm vừa dễ sai chính tả. Khai trên thẻ <th>:
+   *
+   *     <th data-smart-grid-filter="select">Thanh toán</th>
+   *
+   * là cột đó thành ô chọn, tự gom các giá trị đang có trong bảng. Danh sách
+   * được dựng lại mỗi lần bảng đổi dữ liệu (đơn tải qua AJAX), nhưng lựa chọn
+   * hiện tại luôn được giữ — đang lọc "Tiền mặt" mà tải lại danh sách thì
+   * không được nhảy về "Tất cả".
+   */
+  function isSelectFilterHeader(header) {
+    return !!header && header.dataset && header.dataset.smartGridFilter === "select";
+  }
+
+  function collectColumnValues(state, index) {
+    var values = [];
+    var seen = {};
+
+    getDataRows(state).forEach(function (row) {
+      var text = cellText(row.cells[index]).trim();
+      if (!text || seen[text]) return;
+      seen[text] = true;
+      values.push(text);
+    });
+
+    return values.sort(function (left, right) {
+      return left.localeCompare(right, "vi");
+    });
+  }
+
+  function refreshSelectFilters(state) {
+    if (!state.table.tHead) return;
+
+    state.table.tHead.querySelectorAll("select.pos-smart-grid-filter").forEach(function (select) {
+      var index = Number(select.dataset.smartGridColumn);
+      if (!Number.isFinite(index)) return;
+
+      var values = collectColumnValues(state, index);
+      var current = select.value;
+
+      // Danh sách y hệt lần trước thì đừng dựng lại: mỗi lần dựng lại là ô
+      // chọn đang mở bị đóng sập giữa chừng.
+      var signature = values.join("");
+      if (select.dataset.smartGridOptions === signature) return;
+      select.dataset.smartGridOptions = signature;
+
+      select.innerHTML = '<option value="">Tất cả</option>'
+        + values.map(function (value) {
+          return '<option value="' + value.replace(/"/g, "&quot;") + '">' + value + "</option>";
+        }).join("");
+
+      // Giá trị cũ còn trong danh sách thì giữ nguyên lựa chọn
+      select.value = values.indexOf(current) !== -1 ? current : "";
+    });
+  }
+
   function createFilters(state) {
     if (!shouldRenderFilters(state) || hasFilterRow(state.table)) return;
     var row = state.table.tHead.insertRow(-1);
@@ -354,17 +432,27 @@
     state.headers.forEach(function (header, index) {
       var cell = document.createElement("th");
       if (!isActionHeader(header) && !/^(stt|#)$/.test(normalize(header.textContent))) {
-        var input = document.createElement("input");
-        input.type = "search";
-        input.className = "pos-smart-grid-filter";
-        input.dataset.smartGridColumn = String(index);
-        input.placeholder = "Lọc...";
-        input.setAttribute("aria-label", "Lọc cột " + String(header.textContent || ""));
-        input.addEventListener("input", function () {
-          window.clearTimeout(state.filterTimer);
-          state.filterTimer = window.setTimeout(function () { applyState(state); }, 180);
-        });
-        cell.appendChild(input);
+        var control;
+
+        if (isSelectFilterHeader(header)) {
+          control = document.createElement("select");
+          control.innerHTML = '<option value="">Tất cả</option>';
+          control.addEventListener("change", function () { applyState(state); });
+        } else {
+          control = document.createElement("input");
+          control.type = "search";
+          control.placeholder = "Lọc...";
+          control.addEventListener("input", function () {
+            window.clearTimeout(state.filterTimer);
+            state.filterTimer = window.setTimeout(function () { applyState(state); }, 180);
+          });
+        }
+
+        control.className = "pos-smart-grid-filter";
+        control.dataset.smartGridColumn = String(index);
+        control.dataset.smartGridBound = "1";
+        control.setAttribute("aria-label", "Lọc cột " + String(header.textContent || ""));
+        cell.appendChild(control);
       }
       row.appendChild(cell);
     });
@@ -463,6 +551,9 @@
       if (!row.dataset.gridOrder) row.dataset.gridOrder = String(++state.orderSequence);
       row.dataset.gridCurrentIndex = String(index);
     });
+    // Dựng lại danh sách chọn theo dữ liệu mới trước khi đọc bộ lọc
+    refreshSelectFilters(state);
+
     var filters = existingFilters(state);
     var visible = [];
     rows.forEach(function (row) {
