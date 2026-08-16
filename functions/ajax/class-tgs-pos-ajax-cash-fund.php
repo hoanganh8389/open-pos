@@ -23,14 +23,24 @@ class TGS_POS_Ajax_Cash_Fund
         add_action('wp_ajax_tgs_pos_cash_fund_export', [__CLASS__, 'export']);
     }
 
-    /** Chặn cửa: phải đăng nhập và có quyền vào POS. */
+    /**
+     * Chặn cửa: CHỈ kiểm tra nonce, đúng như mọi endpoint khác của POS.
+     *
+     * ── VÌ SAO KHÔNG KIỂM TRA QUYỀN ─────────────────────────────────────────
+     * Vào bán được ở POS là được dùng đủ mọi màn của POS, kể cả tài khoản quyền
+     * thấp nhất — sổ quỹ cũng là việc hằng ngày của nhân viên đứng quầy.
+     *
+     * Bản trước có thêm current_user_can('read'), và nó chặn nhầm ngay: tài
+     * khoản shop trên site con nhiều khi không phải "thành viên" của site đó
+     * theo cách WordPress hiểu, nên trượt ngay ở dòng kiểm tra, ra đúng dòng
+     * chữ đỏ "Bạn không có quyền xem sổ quỹ".
+     *
+     * An toàn vẫn còn: mọi endpoint đều là wp_ajax_ (không có nopriv) nên khách
+     * vãng lai không gọi được, cộng thêm nonce chỉ cấp cho trang POS.
+     */
     private static function guard()
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
-
-        if (!is_user_logged_in() || !current_user_can('read')) {
-            wp_send_json_error(['message' => 'Bạn không có quyền xem sổ quỹ.'], 403);
-        }
 
         if (!class_exists('TGS_POS_Cash_Fund_Service')) {
             wp_send_json_error(['message' => 'Chưa nạp được module sổ quỹ.'], 500);
@@ -124,11 +134,8 @@ class TGS_POS_Ajax_Cash_Fund
      */
     public static function export()
     {
+        // Không kiểm tra quyền, xem chú thích ở guard()
         check_ajax_referer('tmd_pos_nonce', 'nonce');
-
-        if (!is_user_logged_in() || !current_user_can('read')) {
-            wp_die('Bạn không có quyền xuất sổ quỹ.');
-        }
 
         if (!class_exists('TGS_POS_Cash_Fund_Service')) {
             wp_die('Chưa nạp được module sổ quỹ.');
