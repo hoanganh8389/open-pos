@@ -140,6 +140,17 @@ if (
         bankInfo: <?php echo wp_json_encode($bank_info); ?>,
         selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>,
         blogId: <?php echo intval(get_current_blog_id()); ?>,
+        /*
+         * TỰ ĐỘNG IN BILL SAU KHI RA ĐƠN — ĐANG TẮT.
+         *
+         * 70 shop đang chạy thật mà cấu hình máy in mỗi nơi một kiểu, chưa test
+         * hết được; bật lên là hộp thoại in tự bung giữa lúc bán. Tắt thì bill
+         * VẪN hiện đầy đủ trên màn hình, ai cần in thì bấm nút In (hoặc F8).
+         *
+         * Bật lại cho một shop:  update_option('tgs_pos_auto_print_bill', 1)
+         * Bật lại cho tất cả:    add_filter('tgs_pos_auto_print_bill', '__return_true')
+         */
+        autoPrintBill: <?php echo (int) apply_filters('tgs_pos_auto_print_bill', (int) get_option('tgs_pos_auto_print_bill', 0)); ?>,
         prefetchedSaleCodes: <?php echo wp_json_encode($prefetched_sale_codes); ?>
     };
     </script>
@@ -9791,6 +9802,13 @@ if (
                     <button x-on:click="printReceipt()"
                         class="flex-1 min-w-0 py-3 bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl text-sm font-medium">
                         In hóa đơn
+                    </button>
+                    <!-- Đang tắt tự động in nên phải có đường thoát rõ ràng: đóng bill
+                         mà KHÔNG in. Đơn đã lưu xong rồi, muốn in thì vào Đơn hàng
+                         bấm "In lại" bất cứ lúc nào. -->
+                    <button type="button" x-on:click="closeReceiptModalAndMaybeCloseTab()"
+                        class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400">
+                        Để in sau
                     </button>
                     <button type="button" x-on:click="openOrderNoteEditor()"
                         class="w-32 flex-none py-3 border border-slate-300 rounded-xl text-sm font-medium text-slate-600 hover:bg-slate-100 hover:border-slate-400 flex items-center justify-center gap-2">

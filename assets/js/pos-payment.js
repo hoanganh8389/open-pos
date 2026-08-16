@@ -1277,12 +1277,29 @@ window.posPaymentMethods = {
   },
 
   /**
-   * In toàn bộ bill của đơn vừa bán: bill chính, và bill mã Z nếu đơn có tách.
+   * Có được TỰ ĐỘNG bung hộp thoại in sau khi ra đơn không.
    *
-   * In THẲNG ra máy in đang kết nối, không mở thêm màn xem trước — trừ lần đầu
-   * trên máy chưa cấu hình thì chính hộp thoại in của trình duyệt sẽ hiện.
+   * Mặc định KHÔNG. Máy in mỗi shop cấu hình một kiểu và chưa test hết được,
+   * nên tự in là rủi ro ngay giữa ca bán. Tắt thì bill vẫn hiện đầy đủ trên
+   * màn hình, nhân viên bấm nút In (hoặc F8) khi cần — không mất gì.
+   *
+   * Bật lại: xem posTailwindConfig.autoPrintBill ở pos-layout-tailwind.php.
+   */
+  isAutoPrintBillEnabled() {
+    return Number(window.posTailwindConfig?.autoPrintBill || 0) === 1;
+  },
+
+  /**
+   * In toàn bộ bill của đơn vừa bán: bill chính, và bill mã Z nếu đơn có tách.
+   * Chỉ chạy khi bật tự động in; còn lại chỉ nhắc một câu.
    */
   async printAllBillsAfterTax() {
+    if (!this.isAutoPrintBillEnabled()) {
+      // Bill đang hiện sẵn trên màn hình rồi, chỉ nhắc một câu cho khỏi chờ in
+      this.showToast('info', 'Đơn đã tạo xong. Bấm In bill nếu cần in cho khách.');
+      return;
+    }
+
     try {
       if (typeof this.printReceipt === 'function') {
         await this.printReceipt();
