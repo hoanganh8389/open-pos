@@ -794,7 +794,19 @@ class TGS_POS_Ajax_Order
         }
 
         $blog_id = get_current_blog_id();
-        $chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+        /*
+         * ─── KHÔNG CÓ CHỮ Z TRONG MÃ NGẪU NHIÊN ─────────────────────────────
+         *
+         * Phiếu tách hàng khuyến mãi được đặt mã bằng cách nối thêm "Z" vào mã
+         * phiếu gốc. Nếu mã ngẫu nhiên tự nó kết thúc bằng Z (HD98_9SGEZ,
+         * HD98_KTMXZ — có thật) thì hệ thống tưởng đó là phiếu tách và chặn
+         * không cho gửi thuế, dù trong đơn không có mã hàng nào đuôi Z.
+         *
+         * Bỏ hẳn Z khỏi bộ ký tự là hết đường trùng. Mất một ký tự trong 32 ký
+         * tự không đáng gì so với việc shop không xuất được hoá đơn.
+         */
+        $chars = 'ABCDEFGHJKLMNPQRSTUVWXY23456789';
         $suffix = '';
         $max = strlen($chars) - 1;
 
@@ -803,6 +815,26 @@ class TGS_POS_Ajax_Order
         }
 
         return 'HD' . $blog_id . '_' . $suffix;
+    }
+
+    /**
+     * Mã phiếu có đang trùng quy ước phiếu tách (đuôi Z) không.
+     *
+     * Dùng để LOẠI mã đó ngay lúc cấp phát. Đọc hậu tố từ chính POS Order
+     * Handler để hai bên không bao giờ hiểu khác nhau.
+     */
+    private static function sale_code_looks_like_promo_split($sale_code)
+    {
+        $sale_code = strtoupper(trim((string) $sale_code));
+        if ($sale_code === '') {
+            return false;
+        }
+
+        $suffix = class_exists('TGS_POS_Order_Handler')
+            ? strtoupper((string) TGS_POS_Order_Handler::promo_split_code_suffix())
+            : 'Z';
+
+        return $suffix !== '' && substr($sale_code, -strlen($suffix)) === $suffix;
     }
 
     private static function is_valid_sale_code($sale_code)
@@ -900,6 +932,14 @@ class TGS_POS_Ajax_Order
             $attempts++;
             $sale_code = strtoupper(trim((string) self::generate_sale_code()));
             if (!self::is_valid_sale_code($sale_code)) {
+                continue;
+            }
+            /*
+             * Bỏ luôn mã trùng quy ước phiếu tách. Bộ ký tự ở trên đã không còn
+             * chữ Z, nhưng mã còn có thể do tgs_shop_management cấp — chặn ở
+             * đây thì đổi bên nào cũng không lọt.
+             */
+            if (self::sale_code_looks_like_promo_split($sale_code)) {
                 continue;
             }
             if (self::is_sale_code_already_used($sale_code)) {
