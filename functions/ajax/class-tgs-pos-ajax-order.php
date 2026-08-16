@@ -431,6 +431,25 @@ class TGS_POS_Ajax_Order
         }
 
         $commit_result['next_sale_code'] = self::issue_reserved_sale_code();
+
+        /*
+         * ─── TRẢ LUÔN ẢNH CHỤP THANH TOÁN CHO BILL VỪA BÁN ──────────────────
+         *
+         * Bill ưu tiên đọc payment_snapshot (TỔNG THANH TOÁN / KHÁCH THANH TOÁN
+         * / TIỀN TRẢ LẠI), không có thì mới dựng ngược bằng "khách đưa − tổng
+         * đơn". Trước đây phản hồi lúc bán KHÔNG kèm khoá này, nên riêng tờ bill
+         * hiện ngay sau khi thanh toán phải đi đường dựng ngược:
+         *
+         *   hoá đơn 0đ, khách đưa 100.000, nhân viên trả lại 10.000
+         *   -> bill in "Tiền trả lại khách 100.000" (100.000 − 0)
+         *      trong khi dòng "Tiền mặt" lại ghi 90.000 thực nhận — hai dòng đá nhau.
+         *
+         * Mở lại bill đó từ màn Đơn hàng thì đúng, vì get_order_detail có trả
+         * snapshot. Nay trả ngay tại đây để hai lần xem cùng một tờ bill.
+         */
+        if (!empty($commit_result['order_id'])) {
+            $commit_result['payment_snapshot'] = self::get_payment_snapshot((int) $commit_result['order_id']);
+        }
         if ($is_woo_gateway && $wc_order_id > 0) {
             $commit_result['wc_order_id'] = $wc_order_id;
             $commit_result['qr_url'] = isset($qr_data['qr_url']) ? $qr_data['qr_url'] : '';
