@@ -1132,6 +1132,40 @@ window.posPaymentMethods = {
     };
   },
 
+  /**
+   * HOÃN GỬI THUẾ — đóng màn kiểm tra, để gửi sau.
+   *
+   * Nhân viên soi preview thấy có gì đó chưa ổn (sai khách xuất hoá đơn, sai
+   * mã hàng, cần hỏi lại quản lý) thì phải có đường lùi. Trước đây màn này chỉ
+   * có một lối đi duy nhất là gửi.
+   *
+   * KHÔNG mất gì khi hoãn: đơn đã lưu xong từ trước khi màn này mở, bill vẫn
+   * in được cho khách. Đơn nằm nguyên ở màn "Gửi thuế" với trạng thái chưa
+   * gửi, lúc nào rảnh mở ra gửi lại.
+   *
+   * Đang gửi dở thì không cho huỷ: hoá đơn có thể đã phát hành ở phía Viettel,
+   * đóng màn lúc đó chỉ làm mất dấu vết chứ không thu hồi được gì.
+   */
+  cancelItemReviewForLater() {
+    if (this.viettelItemReview?.isSaving) {
+      return;
+    }
+
+    this.closeItemReviewModal();
+    this.receiptTaxSubmissionCompleted = false;
+
+    // Chặn Enter một nhịp: Enter vừa dùng để đóng màn này, đừng để nó rơi
+    // xuống màn bill phía dưới và đóng luôn cả bill.
+    if (typeof this.blockEnterFor === 'function') {
+      this.blockEnterFor(800);
+    }
+
+    this.showToast(
+      'info',
+      'Đã hoãn gửi thuế. Đơn vẫn lưu đầy đủ — vào màn "Gửi thuế" để gửi lại khi cần.',
+    );
+  },
+
   // Bước 1 → 2 hoặc 2 → xác nhận
   async proceedItemReview() {
     const review = this.viettelItemReview;

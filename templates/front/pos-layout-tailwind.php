@@ -10032,7 +10032,8 @@ if (
 
     <!-- [TGS-VIETTEL-INVOICE::POS-INTEGRATION] Item Review Modal (trước khi gửi CQT) -->
     <div x-show="viettelItemReview.showModal" class="fixed inset-0 flex flex-col" style="z-index:1075;" x-cloak
-        x-on:keydown.window.enter="handleItemReviewEnter($event)" tabindex="-1">
+        x-on:keydown.window.enter="handleItemReviewEnter($event)"
+        x-on:keydown.window.escape="cancelItemReviewForLater()" tabindex="-1">
         <!-- Overlay -->
         <div class="absolute inset-0 bg-black bg-opacity-70" style="z-index:-1;"></div>
 
@@ -10585,8 +10586,6 @@ if (
 
             <!-- ── FOOTER ── -->
             <div class="flex-shrink-0 flex items-center justify-between px-5 py-3 border-t bg-white gap-2">
-                <!-- KHÔNG có nút "Để sau": Viettel yêu cầu xuất hoá đơn ngay khi bán,
-                     nên đơn nào cũng phải gửi. Gửi lỗi vẫn đi tiếp và vẫn in bill. -->
                 <!-- Gợi ý phím tắt phải ĐỌC ĐƯỢC TỪ XA: đây là thao tác chính của
                      màn này, chữ xám nhạt thì nhân viên không bao giờ để ý tới. -->
                 <span class="hidden sm:flex items-center gap-2 rounded-xl border-2 border-blue-500 bg-blue-50 px-3 py-1.5">
@@ -10596,6 +10595,17 @@ if (
                         x-text="getReviewTaxBillCount() > 0 ? 'để gửi thuế & in bill' : 'để in bill (đơn mã Z không gửi thuế)'"></span>
                 </span>
                 <div class="flex flex-wrap gap-2 ml-auto">
+                    <!-- ĐƯỜNG LÙI: soi preview thấy chưa ổn thì hoãn, gửi sau.
+                         Đơn đã lưu xong từ trước khi màn này mở nên không mất gì;
+                         nó nằm ở màn "Gửi thuế" chờ gửi lại. Ẩn khi đang gửi dở:
+                         lúc đó hoá đơn có thể đã phát hành, đóng màn chỉ làm mất
+                         dấu vết chứ không thu hồi được. -->
+                    <button type="button" x-show="!viettelItemReview.isSaving"
+                        x-on:click="cancelItemReviewForLater()"
+                        class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 flex items-center gap-2">
+                        <span>Hủy gửi thuế</span>
+                        <kbd class="px-1.5 py-0.5 rounded bg-gray-100 border border-gray-300 text-[11px] font-sans text-gray-600">Esc</kbd>
+                    </button>
                     <button type="button" x-show="!viettelItemReview.isLoading" x-on:click="proceedItemReview()"
                         :disabled="viettelItemReview.isSaving || hasReviewUnsplitPromoItems()"
                         :style="viettelItemReview.confirmStep ? 'background:#ea580c;' : 'background:#2563eb;'"
