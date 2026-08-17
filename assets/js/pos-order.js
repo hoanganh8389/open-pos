@@ -184,20 +184,20 @@ window.posOrderMethods = {
   setCashGivenAmount(amount) {
     const given = this.roundCashUp(amount);
     this.cashInputValue = this.formatCashInputValue(given);
-    this.cashChangeValue = this.formatCashInputValue(this.getSuggestedChangeAmount());
+    this.setCashChangeAmount(this.getSuggestedChangeAmount());
   },
 
+  /**
+   * Ô "Trả lại khách" LUÔN hiện một con số, kể cả 0.
+   *
+   * formatCashInputValue() trả về chuỗi rỗng khi bằng 0 — để rỗng ở đây thì
+   * khách đưa đúng tiền (trả lại 0) sẽ bị luật "phải nhập đủ hai ô" chặn lại,
+   * trong khi thực tế không có gì để nhập. Hiện số 0 vừa đúng, vừa cho nhân
+   * viên thấy rõ là không phải thối đồng nào.
+   */
   setCashChangeAmount(amount) {
-    this.cashChangeValue = this.formatCashInputValue(Math.max(0, Math.round(Number(amount) || 0)));
-  },
-
-  /** Cộng dồn mệnh giá khi bấm nút nhanh: khách đưa nhiều tờ */
-  addCashGivenPreset(amount) {
-    this.setCashGivenAmount(this.getCashGivenAmount() + Math.max(0, Number(amount) || 0));
-  },
-
-  addCashChangePreset(amount) {
-    this.setCashChangeAmount(this.getCashChangeAmount() + Math.max(0, Number(amount) || 0));
+    const value = Math.max(0, Math.round(Number(amount) || 0));
+    this.cashChangeValue = this.formatNumber(value);
   },
 
   /** Câu chặn nếu số nhập chưa hợp lệ; rỗng nghĩa là cho đi tiếp */
@@ -214,6 +214,20 @@ window.posOrderMethods = {
      */
     if (this.getCashDueAmount() <= 0) {
       return '';
+    }
+
+    /*
+     * PHẢI NHẬP ĐỦ CẢ HAI Ô mới cho đi tiếp.
+     *
+     * Hệ thống đã điền sẵn cả hai, nên ô trống chỉ xảy ra khi nhân viên xoá đi
+     * rồi quên gõ lại. Chặn ở đây để không ra đơn với số tiền dở dang — số này
+     * đi thẳng vào phiếu thu và sổ quỹ.
+     *
+     * Số 0 vẫn được tính là ĐÃ NHẬP: khách đưa đúng tiền thì trả lại 0.
+     */
+    if (!this.isCashAmountFilled(this.cashInputValue)
+      || !this.isCashAmountFilled(this.cashChangeValue)) {
+      return 'Vui lòng nhập đầy đủ "Khách đưa" và "Trả lại khách" để tiếp tục.';
     }
 
     if (given <= 0) {
@@ -271,6 +285,17 @@ window.posOrderMethods = {
     const formatted = this.formatCashInputValue(rawValue);
     this.cashInputValue = formatted;
 
+    /*
+     * GÕ TỚI ĐÂU, TIỀN TRẢ LẠI TỰ TÍNH TỚI ĐÓ.
+     *
+     * Trước đây chỉ nút mệnh giá mới cập nhật ô trả lại, còn gõ tay thì ô dưới
+     * đứng im — nhân viên gõ 600.000 cho hoá đơn 450.000 mà ô trả lại vẫn 0,
+     * bấm xác nhận là thu dôi 150.000 oan cho khách.
+     *
+     * Vẫn sửa tay được: chỉ khi ô "Khách đưa" đổi thì số này mới được tính lại.
+     */
+    this.setCashChangeAmount(this.getSuggestedChangeAmount());
+
     this.$nextTick(() => {
       if (input.value !== formatted) {
         input.value = formatted;
@@ -288,6 +313,27 @@ window.posOrderMethods = {
       }
       input.setSelectionRange(nextCaret, nextCaret);
     });
+  },
+
+  /**
+   * Gõ tay ô "Trả lại khách".
+   *
+   * Giữ số 0 hiện trên ô (formatCashInputValue biến 0 thành chuỗi rỗng, gõ số
+   * 0 mà ô tự trống thì rất khó hiểu), nhưng XOÁ TRẮNG thì vẫn để trống — đó
+   * là tín hiệu để luật "phải nhập đủ hai ô" chặn lại.
+   */
+  handleCashChangeInput(event) {
+    const raw = String(event?.target?.value ?? '');
+    const digits = raw.replace(/\D/g, '');
+
+    this.cashChangeValue = digits === ''
+      ? ''
+      : this.formatNumber(parseInt(digits, 10) || 0);
+  },
+
+  /** Ô tiền đã được nhập chưa — rỗng khác hẳn với số 0 */
+  isCashAmountFilled(value) {
+    return String(value ?? '').trim() !== '';
   },
 
   /**

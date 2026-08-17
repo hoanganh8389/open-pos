@@ -9287,109 +9287,105 @@ if (
     <div x-show="showCashInputModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <!--
-            Bố cục 3 tầng: đầu · thân cuộn · chân cố định.
+            MÀN THU TIỀN MẶT — chỉ hai ô nhập, không có gì khác.
 
-            Chiều cao đặt bằng inline style vì Tailwind ở đây là bản build sẵn
-            (class kiểu max-h-[92vh] phải khai tay ở pos-tailwind-utilities.css).
+            Đã bỏ hết nút mệnh giá +1k/+2k…: mở modal là hệ thống điền sẵn số
+            khách đưa (làm tròn lên nghìn) và tự tính luôn tiền trả lại, nên
+            nhân viên chỉ việc gõ đè con số thật. 16 nút mệnh giá chỉ làm rối
+            màn hình và tốn thêm thao tác.
 
-            KHỐI TỔNG KẾT NẰM Ở CHÂN, KHÔNG NẰM TRONG PHẦN CUỘN: "Thực nhận vào
-            két" là con số nhân viên phải nhìn trước khi bấm Xác nhận — để nó
-            trôi theo nội dung thì màn hình thấp là mất hút.
+            Chiều cao đặt bằng inline style: Tailwind ở đây là bản build sẵn,
+            class kiểu max-h-[92vh] phải khai tay mới có.
         -->
-        <div class="relative bg-white rounded-2xl w-full max-w-md shadow-xl flex flex-col"
+        <div class="relative bg-white rounded-2xl w-full max-w-md shadow-2xl flex flex-col"
             style="max-height: 92vh;">
 
-            <div class="px-5 pt-4 pb-2 flex-shrink-0 flex items-baseline justify-between gap-2">
-                <h3 class="text-lg font-bold text-gray-800">Thu tiền mặt</h3>
-                <p class="text-sm text-gray-500">Hoá đơn
+            <div class="px-6 pt-6 pb-4 flex-shrink-0 flex items-baseline justify-between gap-3">
+                <h3 class="text-2xl font-bold text-gray-900 mb-0">Thu tiền mặt</h3>
+                <p class="text-sm text-gray-500 mb-0 whitespace-nowrap">Hoá đơn
                     <span class="font-bold text-cyan-600" x-text="formatNumber(getCashDueAmount())"></span>đ
                 </p>
             </div>
 
-            <div class="flex-1 overflow-y-auto px-5 pb-2" style="min-height: 0;">
+            <div class="flex-1 overflow-y-auto px-6 pb-2" style="min-height: 0;">
                 <!-- Hoá đơn lẻ dưới 1.000: nói rõ vì sao số gợi ý cao hơn -->
                 <div x-show="hasCashRoundingGap()" x-cloak
-                    class="mb-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-900">
+                    class="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
                     Hoá đơn lẻ <strong x-text="formatNumber(getCashRoundingGap())"></strong>đ dưới 1.000.
                     Gợi ý thu <strong x-text="formatNumber(getCashSuggestedAmount())"></strong>đ —
-                    phần dôi ra được ghi rõ ở dòng "Thu dôi", không sửa hoá đơn.
+                    phần dôi ra ghi rõ ở dòng "Thu dôi", không sửa hoá đơn.
                 </div>
 
-                <!-- ① Khách đưa -->
-                <div class="rounded-xl border-2 border-cyan-200 bg-cyan-50/40 p-2.5 mb-2">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="flex items-center gap-1.5 text-xs font-bold text-cyan-800">
-                            <span class="inline-block h-2 w-2 rounded-full bg-cyan-500"></span>
-                            Khách đưa
+                <!-- KHÁCH ĐƯA -->
+                <div class="rounded-2xl border-2 border-sky-200 bg-white p-4 mb-3">
+                    <div class="flex items-center gap-3">
+                        <span class="flex-shrink-0 h-11 w-11 rounded-full bg-sky-100 flex items-center justify-center">
+                            <svg class="h-5 w-5 text-sky-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                    d="M15.5 18.25a4.75 4.75 0 0 0-9.5 0M10.75 11a2.75 2.75 0 1 0 0-5.5 2.75 2.75 0 0 0 0 5.5Z" />
+                            </svg>
                         </span>
-                        <button type="button" class="text-[11px] font-semibold text-cyan-700 underline"
-                            x-on:click="setCashGivenAmount(getCashDueAmount())">
-                            Đúng tiền (<span x-text="formatNumber(getCashSuggestedAmount())"></span>)
-                        </button>
-                    </div>
-                    <input type="text" inputmode="numeric"
-                        class="w-full border border-cyan-300 rounded-lg px-3 py-2 text-lg font-bold text-right bg-white focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                        placeholder="0" :value="cashInputValue" x-on:input="handleCashInputChange($event)"
-                        x-on:focus="$event.target.select()" x-on:keydown.enter="handleCashInputEnter()"
-                        x-ref="cashInputField" />
-                    <!-- Bấm là CỘNG DỒN: khách đưa nhiều tờ thì bấm nhiều lần -->
-                    <!-- Có cả 1k/2k: nhiều chỗ khách trả lẻ tới hàng nghìn, thiếu hai
-                         mệnh giá này là phải gõ tay. 8 nút chia 2 hàng cho dễ bấm. -->
-                    <div class="grid grid-cols-4 gap-1 mt-1.5">
-                        <template x-for="preset in [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000]"
-                            :key="'give_' + preset">
-                            <button type="button"
-                                class="py-1 text-[11px] rounded-md border border-cyan-200 bg-white hover:bg-cyan-100 text-cyan-800 font-semibold"
-                                x-on:click="addCashGivenPreset(preset)"
-                                x-text="'+' + (preset / 1000) + 'k'"></button>
-                        </template>
+                        <div class="min-w-0 flex-1">
+                            <label class="block text-base font-semibold text-gray-800 mb-1"
+                                for="cash-given-input">Khách đưa</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">đ</span>
+                                <input id="cash-given-input" type="text" inputmode="numeric"
+                                    class="w-full border-2 border-sky-400 rounded-xl pl-8 pr-3 py-2.5 text-2xl font-bold text-right text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-sky-300"
+                                    placeholder="0" :value="cashInputValue"
+                                    x-on:input="handleCashInputChange($event)"
+                                    x-on:focus="$event.target.select()"
+                                    x-on:keydown.enter="handleCashInputEnter()" x-ref="cashInputField" />
+                            </div>
+                        </div>
                     </div>
                 </div>
 
-                <!-- ② Trả lại khách -->
-                <div class="rounded-xl border-2 border-emerald-200 bg-emerald-50/40 p-2.5">
-                    <div class="flex items-center justify-between mb-1.5">
-                        <span class="flex items-center gap-1.5 text-xs font-bold text-emerald-800">
-                            <span class="inline-block h-2 w-2 rounded-full bg-emerald-500"></span>
-                            Trả lại khách
+                <!-- TRẢ LẠI KHÁCH — tự điền theo số khách đưa, vẫn sửa tay được -->
+                <div class="rounded-2xl border-2 border-emerald-200 bg-white p-4">
+                    <div class="flex items-center gap-3">
+                        <span class="flex-shrink-0 h-11 w-11 rounded-full bg-emerald-100 flex items-center justify-center">
+                            <svg class="h-5 w-5 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                    d="M4.75 7.75h11.5a1.5 1.5 0 0 1 1.5 1.5v7a1.5 1.5 0 0 1-1.5 1.5H4.75a1.5 1.5 0 0 1-1.5-1.5v-7a1.5 1.5 0 0 1 1.5-1.5Zm12 3.5h3.5v3h-3.5" />
+                            </svg>
                         </span>
-                        <button type="button" class="text-[11px] font-semibold text-emerald-700 underline"
-                            x-on:click="setCashChangeAmount(getSuggestedChangeAmount())">
-                            Gợi ý (<span x-text="formatNumber(getSuggestedChangeAmount())"></span>)
-                        </button>
-                    </div>
-                    <input type="text" inputmode="numeric"
-                        class="w-full border border-emerald-300 rounded-lg px-3 py-2 text-lg font-bold text-right bg-white focus:outline-none focus:ring-2 focus:ring-emerald-400"
-                        placeholder="0" :value="cashChangeValue"
-                        x-on:input="cashChangeValue = formatCashInputValue($event.target.value)"
-                        x-on:focus="$event.target.select()" x-on:keydown.enter="handleCashInputEnter()" />
-                    <div class="grid grid-cols-4 gap-1 mt-1.5">
-                        <template x-for="preset in [1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000]"
-                            :key="'back_' + preset">
-                            <button type="button"
-                                class="py-1 text-[11px] rounded-md border border-emerald-200 bg-white hover:bg-emerald-100 text-emerald-800 font-semibold"
-                                x-on:click="addCashChangePreset(preset)"
-                                x-text="'+' + (preset / 1000) + 'k'"></button>
-                        </template>
+                        <div class="min-w-0 flex-1">
+                            <label class="block text-base font-semibold text-gray-800 mb-1"
+                                for="cash-change-input">Trả lại khách</label>
+                            <div class="relative">
+                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">đ</span>
+                                <input id="cash-change-input" type="text" inputmode="numeric"
+                                    class="w-full border-2 border-emerald-200 rounded-xl pl-8 pr-3 py-2.5 text-2xl font-bold text-right text-emerald-600 bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                                    placeholder="0" :value="cashChangeValue"
+                                    x-on:input="handleCashChangeInput($event)"
+                                    x-on:focus="$event.target.select()"
+                                    x-on:keydown.enter="handleCashInputEnter()" />
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
 
-            <div class="flex-shrink-0 px-5 pb-4 pt-2 border-t border-gray-100 bg-white rounded-b-2xl">
-                <!-- Tổng kết luôn nhìn thấy -->
-                <div class="rounded-xl bg-gray-50 border border-gray-200 px-3 py-2 mb-2 text-sm">
-                    <div class="flex justify-between text-xs text-gray-500">
-                        <span>Khách đưa <strong class="text-cyan-700"
-                                x-text="formatNumber(getCashGivenAmount())"></strong></span>
-                        <span>Trả lại <strong class="text-emerald-700"
-                                x-text="formatNumber(getCashChangeAmount())"></strong></span>
+            <div class="flex-shrink-0 px-6 pb-6 pt-3 bg-white rounded-b-2xl">
+                <!-- Tổng kết luôn nhìn thấy, không trôi theo phần cuộn -->
+                <div class="rounded-2xl bg-gray-50 border border-gray-200 px-4 py-3 mb-3">
+                    <div class="flex justify-between text-sm text-gray-500">
+                        <span>Khách đưa</span>
+                        <span class="font-semibold text-gray-700"><span
+                                x-text="formatNumber(getCashGivenAmount())"></span>đ</span>
                     </div>
-                    <div class="flex justify-between items-baseline mt-1 pt-1 border-t border-gray-200">
-                        <span class="font-bold text-gray-800">Thực nhận vào két</span>
-                        <span class="font-extrabold text-lg text-gray-900"
-                            x-text="formatNumber(getCashActualReceived())"></span>
+                    <div class="flex justify-between text-sm text-gray-500 mt-1">
+                        <span>Trả lại khách</span>
+                        <span class="font-semibold text-emerald-600"><span
+                                x-text="formatNumber(getCashChangeAmount())"></span>đ</span>
                     </div>
-                    <div x-show="getCashBalanceDiff() !== 0" x-cloak class="flex justify-between text-xs mt-0.5">
+                    <div class="flex justify-between items-baseline mt-2 pt-2 border-t border-gray-200">
+                        <span class="text-base font-bold text-gray-900">Thực nhận vào két</span>
+                        <span class="text-xl font-extrabold text-gray-900"><span
+                                x-text="formatNumber(getCashActualReceived())"></span>đ</span>
+                    </div>
+                    <div x-show="getCashBalanceDiff() !== 0" x-cloak class="flex justify-between text-xs mt-1">
                         <span :class="getCashBalanceDiff() > 0 ? 'text-emerald-700' : 'text-red-600'"
                             x-text="getCashBalanceDiff() > 0 ? 'Thu dôi so với hoá đơn' : 'Khách còn thiếu'"></span>
                         <span class="font-bold"
@@ -9398,19 +9394,27 @@ if (
                     </div>
                 </div>
 
+                <!-- Chưa nhập đủ / số không hợp lệ: nói ngay và khoá nút Xác nhận -->
                 <div x-show="getCashValidationError()" x-cloak
-                    class="mb-2 rounded-lg border border-red-300 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-700"
-                    x-text="getCashValidationError()"></div>
+                    class="mb-3 rounded-xl border border-amber-300 bg-amber-50 px-3 py-2.5 flex items-start gap-2">
+                    <svg class="h-5 w-5 flex-shrink-0 text-amber-500" fill="none" viewBox="0 0 24 24"
+                        stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                            d="M12 8.75v4m0 3h.01M12 3.75 21.25 20H2.75L12 3.75Z" />
+                    </svg>
+                    <span class="text-sm text-amber-900" x-text="getCashValidationError()"></span>
+                </div>
 
                 <div class="flex gap-3">
-                    <button class="flex-1 py-2.5 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
+                    <button class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
                         x-on:click="showCashInputModal = false">Hủy (Esc)</button>
-                    <button class="flex-1 py-2.5 rounded-xl bg-cyan-500 text-white font-bold hover:bg-cyan-600 disabled:opacity-50"
+                    <button class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
                         :disabled="!!getCashValidationError()"
                         x-on:click="confirmCashInput()">Xác nhận &amp; Thanh toán (Enter)</button>
                 </div>
             </div>
         </div>
+    </div>
     </div>
 
     <!-- Receipt Modal -->
