@@ -1147,11 +1147,22 @@ window.posPaymentMethods = {
    * đóng màn lúc đó chỉ làm mất dấu vết chứ không thu hồi được gì.
    */
   cancelItemReviewForLater() {
-    if (this.viettelItemReview?.isSaving) {
+    // Esc bắt ở window nên vẫn nổ khi màn này đã đóng (x-show chỉ ẩn, phần tử
+    // còn nguyên trong DOM) — phải tự soi trạng thái như handleItemReviewEnter.
+    const review = this.viettelItemReview;
+    if (!review?.showModal || review.isSaving) {
       return;
     }
 
-    this.closeItemReviewModal();
+    this.viettelItemReview = {
+      ...review,
+      showModal: false,
+      isLoading: false,
+      isSaving: false,
+      confirmStep: false,
+      sendState: 'skipped',
+      message: '',
+    };
     this.receiptTaxSubmissionCompleted = false;
 
     // Chặn Enter một nhịp: Enter vừa dùng để đóng màn này, đừng để nó rơi

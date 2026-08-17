@@ -10053,7 +10053,7 @@ if (
                         <p class="text-sm font-bold text-white">Kiểm tra hàng trước khi gửi thuế</p>
                         <p class="text-xs text-blue-200">Đơn: <span class="font-semibold text-white"
                                 x-text="viettelItemReview.sale_code || viettelItemReview.saleLedgerId"></span><span
-                                class="opacity-70 ml-2">✓ Gửi lên &nbsp;✗ Bỏ qua</span></p>
+                                class="opacity-70 ml-2">Enter: gửi lên &nbsp;Esc: hoãn gửi</span></p>
                     </div>
                 </div>
                 <span
@@ -10602,6 +10602,7 @@ if (
                          dấu vết chứ không thu hồi được. -->
                     <button type="button" x-show="!viettelItemReview.isSaving"
                         x-on:click="cancelItemReviewForLater()"
+                        x-on:keydown.enter.stop=""
                         class="px-4 py-2 rounded-lg text-sm font-semibold text-gray-700 bg-white border border-gray-300 hover:bg-gray-50 flex items-center gap-2">
                         <span>Hủy gửi thuế</span>
                         <kbd class="px-1.5 py-0.5 rounded bg-gray-100 border border-gray-300 text-[11px] font-sans text-gray-600">Esc</kbd>
