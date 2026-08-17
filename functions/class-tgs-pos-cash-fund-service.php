@@ -486,14 +486,21 @@ class TGS_POS_Cash_Fund_Service
     /**
      * Tổng tiền mặt theo ngày của một loại phiếu trong local_ledger.
      *
-     * LỌC TIỀN MẶT BẰNG LIKE trên chuỗi JSON của meta là có chủ đích: phương
-     * thức thanh toán nằm trong local_ledger_meta_value dạng JSON, và chuỗi này
-     * do json_encode sinh ra nên luôn có đúng dạng "receipt_method":"cash",
-     * không khoảng trắng. Bóc JSON ra PHP rồi mới cộng thì phải kéo về hàng
-     * chục nghìn dòng phiếu thu chỉ để cộng vài con số.
+     * ── NHẬN DIỆN TIỀN MẶT: LOẠI TRỪ, KHÔNG PHẢI LIỆT KÊ ────────────────────
      *
-     * Phiếu CŨ chưa có khoá receipt_method thì mặc định là tiền mặt — đúng với
-     * cách các nơi khác trong hệ thống đang đọc (xem is_cash_method()).
+     * Bản trước đòi meta phải khớp CHÍNH XÁC chuỗi `"receipt_method":"cash"`,
+     * còn lại loại hết. Trên máy chạy thử (UAT) màn Tổng quan hiện "tiền mặt
+     * thực thu 450.000" mà sổ quỹ vẫn 0đ — vì chuỗi JSON ở đó không khớp từng
+     * ký tự: json_encode có chỗ sinh ra `"receipt_method": "cash"` (có dấu
+     * cách), có phiếu chỉ lưu `payment_method`, có phiếu để rỗng.
+     *
+     * Nay đảo lại cho khớp đúng luật mà mọi nơi khác đang dùng
+     * (is_cash_method / normalize_list_order_payment_method): CHỈ LOẠI những
+     * phương thức chắc chắn không phải tiền mặt — chuyển khoản, thẻ, cổng QR.
+     * Không đọc ra được phương thức thì tính là tiền mặt, y như màn Tổng quan.
+     *
+     * REPLACE(..., ' ', '') để bỏ khoảng trắng trước khi so, nhờ vậy chuỗi
+     * JSON có xuống dòng/thụt lề vẫn khớp.
      *
      * @param int $ledger_type 7 = phiếu thu, 8 = phiếu chi
      */
@@ -509,6 +516,26 @@ class TGS_POS_Cash_Fund_Service
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $meta_table = $wpdb->prefix . 'local_ledger_meta';
 
+        /*
+         * Phương thức được lưu dưới hai tên khoá khác nhau tuỳ luồng tạo phiếu
+         * (`receipt_method` ở luồng bán, `payment_method` ở luồng cũ / đồng bộ
+         * QR) — nơi khác cũng đọc cả hai, xem collect_order_payments().
+         */
+        $non_cash_methods = ['bank_transfer', 'transfer', 'card', 'qr'];
+        $patterns = [];
+        foreach (['receipt_method', 'payment_method'] as $key) {
+            foreach ($non_cash_methods as $method) {
+                $patterns[] = '%"' . $key . '":"' . $method . '"%';
+            }
+            // Cổng thanh toán online: ttck_up_<mã ngân hàng>
+            $patterns[] = '%"' . $key . '":"ttck_up_%';
+        }
+
+        $conditions = implode(
+            " AND ",
+            array_fill(0, count($patterns), "REPLACE(m.local_ledger_meta_value, ' ', '') NOT LIKE %s")
+        );
+
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT DATE(l.created_at) AS ngay, SUM(l.local_ledger_total_amount) AS total
              FROM {$ledger_table} l
@@ -517,17 +544,12 @@ class TGS_POS_Cash_Fund_Service
                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
                AND l.created_at >= %s
                AND l.created_at <= %s
-               AND (
-                    m.local_ledger_meta_value IS NULL
-                    OR m.local_ledger_meta_value NOT LIKE %s
-                    OR m.local_ledger_meta_value LIKE %s
-               )
+               AND (m.local_ledger_meta_value IS NULL OR ({$conditions}))
              GROUP BY DATE(l.created_at)",
-            $ledger_type,
-            $from . ' 00:00:00',
-            $to . ' 23:59:59',
-            '%"receipt_method"%',
-            '%"receipt_method":"cash"%'
+            array_merge(
+                [$ledger_type, $from . ' 00:00:00', $to . ' 23:59:59'],
+                $patterns
+            )
         ), ARRAY_A) ?: [];
 
         $daily = [];
