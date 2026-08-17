@@ -85,16 +85,14 @@ window.posOrderMethods = {
     // và con số sai này còn được lưu lên server.
     this.customerCashGiven = 0;
 
-    const isGuestCheckout = !this.hasIdentifiedCustomer();
-    const title = isGuestCheckout
-      ? "Thanh toán cho khách lẻ?"
-      : "Xác nhận thanh toán";
-
-    const message = isGuestCheckout
-      ? "Đơn này đang để khách lẻ. Nếu cần tích điểm, áp ưu đãi theo khách hoặc lưu đúng lịch sử mua, hãy bấm Hủy để nhập SĐT trước. Vẫn muốn tiếp tục thanh toán?"
-      : "Bạn có chắc chắn muốn thanh toán đơn này không?";
-
-    this.showConfirm(title, message, () => this.processSubmitOrder());
+    /*
+     * Chuyển khoản / thẻ / QR: ra đơn thẳng, không hỏi lại.
+     *
+     * Trước đây luôn chặn một hộp xác nhận ("khách lẻ?" hoặc "chắc chắn
+     * chưa?") — thêm một nhịp cho việc mà nhân viên vừa mới bấm xong. Đơn
+     * tiền mặt cũng đã bỏ bước này, để hai luồng thao tác giống nhau.
+     */
+    this.processSubmitOrder();
   },
 
   /**
@@ -386,13 +384,13 @@ window.posOrderMethods = {
       );
     }
 
-    if (!this.hasIdentifiedCustomer()) {
-      title = title || 'Thanh toán cho khách lẻ?';
-      notes.push(
-        'Đơn này đang để khách lẻ. Nếu cần tích điểm, áp ưu đãi theo khách hoặc lưu đúng lịch sử mua, '
-          + 'hãy bấm Hủy để nhập SĐT trước.'
-      );
-    }
+    /*
+     * KHÔNG hỏi lại "khách lẻ hay không".
+     *
+     * Phần lớn đơn tại quầy là khách lẻ, hỏi mỗi đơn là thêm một nhịp Enter
+     * cho việc mà nhân viên đã biết. Hai câu hỏi còn lại ở trên vẫn giữ vì
+     * chúng cảnh báo SỐ TIỀN — thứ mà bấm nhầm là mất tiền thật.
+     */
 
     if (!notes.length) {
       this.finalizeCashInput(given);

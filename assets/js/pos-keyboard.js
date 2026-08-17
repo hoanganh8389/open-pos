@@ -177,12 +177,36 @@ window.posKeyboardMethods = {
      * Quét hàng xong là Enter chốt đơn luôn, khỏi rê chuột xuống góc phải.
      *
      * An toàn được là nhờ ba lớp chặn:
-     *   • Đang gõ trong ô nhập (tìm hàng, khách, ghi chú) thì handler này
-     *     không chạy — máy quét mã vạch cũng kết thúc bằng Enter TRONG ô tìm
-     *     hàng nên không bao giờ chốt đơn nhầm.
+     *   • Đang gõ trong ô nhập (khách, ghi chú) thì handler này không chạy.
+     *     Riêng Ô TÌM HÀNG có đường riêng ở pos-barcode.js: có mã thì là quét
+     *     hàng, trống mới coi là muốn thanh toán.
      *   • Còn bất kỳ lớp phủ nào đang mở thì nhường lớp đó xử lý.
      *   • Nút Thanh toán đang mờ thì Enter cũng không đi tiếp.
+     *
+     * Các chốt chặn nằm trong startCheckoutFromEnter() — KHÔNG kiểm lại ở đây.
+     * canAcceptEnterAction() có ghi lại mốc thời gian, gọi hai lần liên tiếp
+     * thì lần sau luôn trả về false và Enter thành ra không làm gì cả.
      */
+
+    // Giữ Enter là bàn phím tự lặp — không phải thu ngân bấm nhiều lần
+    if (typeof this.isEnterAutoRepeat === "function" && this.isEnterAutoRepeat(event)) {
+      return;
+    }
+
+    event.preventDefault();
+    this.startCheckoutFromEnter();
+  },
+
+  /**
+   * Chốt đơn bằng phím Enter — dùng chung cho hai lối vào:
+   *   • Enter khi con trỏ nằm ngoài mọi ô nhập (handler ở tầng document)
+   *   • Enter khi con trỏ ở Ô TÌM HÀNG và ô đang TRỐNG (pos-barcode.js)
+   *
+   * Gom vào một chỗ để hai lối đi qua đúng cùng bộ chốt chặn: có lớp phủ đang
+   * mở thì thôi, nút Thanh toán đang mờ thì thôi, giữ Enter tự lặp thì thôi,
+   * và hai lần Enter phải cách nhau một nhịp để không chốt đơn hai lần.
+   */
+  startCheckoutFromEnter() {
     if (this._hasBlockingOverlayOpen()) {
       return;
     }
@@ -193,20 +217,14 @@ window.posKeyboardMethods = {
       return;
     }
 
-    // Giữ Enter là bàn phím tự lặp — không phải thu ngân bấm nhiều lần
-    if (typeof this.isEnterAutoRepeat === "function" && this.isEnterAutoRepeat(event)) {
-      return;
-    }
-
-    // Nhịp nghỉ giữa hai lần Enter, tránh chốt đơn hai lần khi bấm vù vù
     if (typeof this.canAcceptEnterAction === "function" && !this.canAcceptEnterAction(600)) {
       return;
     }
 
-    event.preventDefault();
     if (typeof this.blockEnterFor === "function") {
       this.blockEnterFor(800);
     }
+
     this.handleCompactCheckout();
   },
 

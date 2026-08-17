@@ -490,19 +490,11 @@ window.posSplitPaymentMethods = {
     }
     this.syncSplitPaymentStateToCurrentTab();
 
-    const isGuestCheckout = typeof this.hasIdentifiedCustomer === "function"
-      ? !this.hasIdentifiedCustomer()
-      : true;
-
-    if (isGuestCheckout) {
-      this.showConfirm(
-        "Thanh toán cho khách lẻ?",
-        "Đơn này đang để khách lẻ. Nếu cần tích điểm, áp ưu đãi theo khách hoặc lưu đúng lịch sử mua, hãy bấm Hủy để nhập SĐT trước. Vẫn muốn tiếp tục thanh toán?",
-        () => this.processSubmitOrder(),
-      );
-      return;
-    }
-
+    /*
+     * Không hỏi lại "khách lẻ?" nữa — bỏ đồng loạt ở cả ba luồng thanh toán
+     * (tiền mặt, chuyển khoản/thẻ, hỗn hợp) để thao tác giống nhau và nhanh
+     * nhất. Xem chú thích ở pos-order.js.
+     */
     this.processSubmitOrder();
   },
 };

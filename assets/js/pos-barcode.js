@@ -576,6 +576,19 @@ window.posBarcodeMethods = {
         this.keyword = scanned;
         this.markPendingScan(scanned);
         this.addFirstLocalMatchToCart(scanned);
+      } else {
+        /*
+         * Ô TÌM HÀNG ĐANG TRỐNG MÀ BẤM ENTER = MUỐN THANH TOÁN.
+         *
+         * Con trỏ nằm sẵn ở ô này cả ca bán để hứng máy quét. Quét xong, ô
+         * trống trở lại — lúc đó Enter chỉ còn một nghĩa: chốt đơn. Bắt luôn
+         * ở đây thì thu ngân không phải rời tay khỏi bàn phím, cũng không phải
+         * bấm ra ngoài ô rồi mới Enter được.
+         *
+         * Có mã trong ô thì tuyệt đối KHÔNG chốt đơn — đó vẫn là thao tác quét
+         * hàng, chốt nhầm là ra đơn thiếu món.
+         */
+        this.startCheckoutFromEnter();
       }
       this.barcodeBuffer = "";
       this.isBarcodeScan = false;
