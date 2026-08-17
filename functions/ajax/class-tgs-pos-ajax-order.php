@@ -2110,7 +2110,7 @@ class TGS_POS_Ajax_Order
                 ];
                 $params = [$customer_type];
                 $summary_join = '';
-                $summary_select = '0 AS order_count, 0 AS total_spent';
+                $summary_select = '0 AS order_count, 0 AS total_spent, NULL AS first_purchase_at';
                 $summary_order_by = 'p.local_ledger_person_id DESC';
 
                 if ($wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
@@ -2118,7 +2118,11 @@ class TGS_POS_Ajax_Order
                         " LEFT JOIN (
                             SELECT local_ledger_person_id,
                                    COUNT(*) AS order_count,
-                                   COALESCE(SUM(local_ledger_total_amount), 0) AS total_spent
+                                   COALESCE(SUM(local_ledger_total_amount), 0) AS total_spent,
+                                   MIN(CASE
+                                       WHEN is_deleted = 0 OR is_deleted IS NULL THEN created_at
+                                       ELSE NULL
+                                   END) AS first_purchase_at
                             FROM $ledger_table
                             WHERE local_ledger_type = %d
                               AND local_ledger_source = %d
@@ -2127,7 +2131,7 @@ class TGS_POS_Ajax_Order
                         $type_sale_order,
                         $source_pos
                     );
-                    $summary_select = 'COALESCE(ls.order_count, 0) AS order_count, COALESCE(ls.total_spent, 0) AS total_spent';
+                    $summary_select = 'COALESCE(ls.order_count, 0) AS order_count, COALESCE(ls.total_spent, 0) AS total_spent, ls.first_purchase_at';
                     $summary_order_by = 'COALESCE(ls.total_spent, 0) DESC, p.local_ledger_person_id DESC';
                 }
 
@@ -2168,6 +2172,14 @@ class TGS_POS_Ajax_Order
                         $where[] = 'CAST(ROUND(COALESCE(ls.total_spent, 0), 0) AS CHAR) LIKE %s';
                         $params[] = '%' . $wpdb->esc_like($normalized_total) . '%';
                     }
+                }
+
+                $filter_first_purchase = sanitize_text_field($column_filters['first_purchase'] ?? '');
+                if ($filter_first_purchase !== '' && $summary_join !== '') {
+                    $where[] = "(DATE_FORMAT(ls.first_purchase_at, '%%d/%%m/%%Y') LIKE %s
+                                OR DATE_FORMAT(ls.first_purchase_at, '%%Y-%%m-%%d') LIKE %s)";
+                    $first_purchase_like = '%' . $wpdb->esc_like($filter_first_purchase) . '%';
+                    array_push($params, $first_purchase_like, $first_purchase_like);
                 }
 
                 if ($query !== '') {
@@ -2262,6 +2274,9 @@ class TGS_POS_Ajax_Order
                     $total_spent = $get_all === '1'
                         ? floatval($person->total_spent ?? 0)
                         : 0;
+                    $first_purchase_at = $get_all === '1'
+                        ? (string) ($person->first_purchase_at ?? '')
+                        : '';
                     if ($get_all !== '1' && $wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") === $ledger_table) {
                         $order_count = intval($wpdb->get_var($wpdb->prepare(
                             "SELECT COUNT(*) FROM $ledger_table
@@ -2289,6 +2304,7 @@ class TGS_POS_Ajax_Order
                         'loyalty_points' => $loyalty_points,
                         'order_count' => $order_count,
                         'total_spent' => $total_spent,
+                        'first_purchase_at' => $first_purchase_at,
                     ];
                 }
             }
