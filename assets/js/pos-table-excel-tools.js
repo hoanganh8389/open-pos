@@ -54,15 +54,6 @@
     return text;
   }
 
-  function escapeHtmlCell(value) {
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/\"/g, "&quot;")
-      .replace(/'/g, "&#39;");
-  }
-
   function getHeaderCells(table) {
     const headerRow = table.querySelector("thead tr");
     if (!headerRow) return [];
@@ -161,73 +152,63 @@
     return Number.isFinite(number) ? number : null;
   }
 
-  async function buildExcelHtml(headers, rows, colWidths, onProgress) {
+  async function buildWorksheetData(headers, rows, onProgress) {
     const numberColumns = headers.map(isNumberColumn);
-    const colGroup = headers.map((header, index) => `<col style="width:${colWidths[index] || 120}px;">`).join("");
-    const headRow = headers
-      .map((header) => `<th style="mso-number-format:'\\@';">${escapeHtmlCell(header)}</th>`)
-      .join("");
-
-    const bodyChunks = [];
+    const worksheetData = [headers];
     const chunkSize = 200;
+
     for (let start = 0; start < rows.length; start += chunkSize) {
       const chunk = rows.slice(start, start + chunkSize);
-      bodyChunks.push(chunk
-        .map((row) => `<tr>${row.map((cell, index) => {
+      chunk.forEach((row) => {
+        worksheetData.push(row.map((cell, index) => {
           if (numberColumns[index]) {
             const parsed = parseLocalizedNumber(cell);
             if (parsed !== null) {
-              return `<td style="mso-number-format:'General'; text-align:right;">${parsed}</td>`;
+              return parsed;
             }
           }
-          return `<td x:str style="mso-number-format:'\\@';">${escapeHtmlCell(cell)}</td>`;
-        }).join("")}</tr>`)
-        .join(""));
+          return String(cell == null ? "" : cell);
+        }));
+      });
 
       const processed = Math.min(start + chunk.length, rows.length);
       const ratio = rows.length ? processed / rows.length : 1;
-      if (onProgress) onProgress(58 + Math.round(ratio * 32));
+      if (onProgress) onProgress(58 + Math.round(ratio * 24));
       await waitForPaint();
     }
 
     if (!rows.length && onProgress) {
-      onProgress(90);
+      onProgress(82);
       await waitForPaint();
     }
 
-    const bodyRows = bodyChunks.join("");
-
-    return `
-<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
-  <head>
-    <meta charset="UTF-8" />
-    <style>
-      table { border-collapse: collapse; table-layout: fixed; }
-      th, td { border: 1px solid #d1d5db; padding: 8px 10px; font-size: 13px; white-space: nowrap; }
-      th { background: #0ea5e9; color: #ffffff; font-weight: 700; }
-      td { background: #ffffff; color: #0f172a; }
-    </style>
-  </head>
-  <body>
-    <table>
-      <colgroup>${colGroup}</colgroup>
-      <thead><tr>${headRow}</tr></thead>
-      <tbody>${bodyRows}</tbody>
-    </table>
-  </body>
-</html>`;
+    return worksheetData;
   }
 
   async function downloadExcel(headers, rows, filenameBase, colWidths, onProgress) {
-    const excelHtml = await buildExcelHtml(headers, rows, colWidths, onProgress);
-    if (onProgress) onProgress(93);
+    if (!window.XLSX || !window.XLSX.utils) {
+      throw new Error("Không tải được thư viện tạo Excel. Vui lòng tải lại trang.");
+    }
+
+    const worksheetData = await buildWorksheetData(headers, rows, onProgress);
+    const worksheet = window.XLSX.utils.aoa_to_sheet(worksheetData);
+    worksheet["!cols"] = colWidths.map((width) => ({ wpx: width || 120 }));
+    if (headers.length) {
+      worksheet["!autofilter"] = {
+        ref: window.XLSX.utils.encode_range({
+          s: { r: 0, c: 0 },
+          e: { r: Math.max(rows.length, 0), c: headers.length - 1 },
+        }),
+      };
+    }
+
+    if (onProgress) onProgress(88);
     await waitForPaint();
 
-    const blob = new Blob(["\uFEFF" + excelHtml], { type: "application/vnd.ms-excel;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+    const workbook = window.XLSX.utils.book_new();
+    window.XLSX.utils.book_append_sheet(workbook, worksheet, "Dữ liệu");
 
-    if (onProgress) onProgress(97);
+    if (onProgress) onProgress(94);
     await waitForPaint();
 
     const now = new Date();
@@ -237,12 +218,10 @@
       String(now.getFullYear()),
     ].join("-");
 
-    link.href = url;
-    link.download = filenameBase + "-" + dateStr + ".xls";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    window.XLSX.writeFile(workbook, filenameBase + "-" + dateStr + ".xlsx", {
+      bookType: "xlsx",
+      compression: true,
+    });
   }
 
   function prepareExportButton(button) {
