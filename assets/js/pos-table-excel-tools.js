@@ -1,4 +1,12 @@
 (function () {
+  function waitForPaint() {
+    return new Promise((resolve) => window.requestAnimationFrame(() => resolve()));
+  }
+
+  function wait(milliseconds) {
+    return new Promise((resolve) => window.setTimeout(resolve, milliseconds));
+  }
+
   function normalizeFilename(value, fallback) {
     const base = String(value || "").trim();
     if (!base) return fallback;
@@ -63,21 +71,37 @@
     );
   }
 
-  function getBodyRows(table) {
+  async function getBodyRows(table, onProgress) {
     const rows = [];
-    const trs = table.querySelectorAll("tbody tr");
-    trs.forEach((tr) => {
-      if (tr.classList.contains("hidden")) return;
-      const style = window.getComputedStyle(tr);
-      if (style.display === "none" || style.visibility === "hidden") return;
+    const trs = Array.from(table.querySelectorAll("tbody tr"));
+    const chunkSize = 100;
 
-      const cells = Array.from(tr.querySelectorAll("td")).map((td) =>
-        String(td.textContent || "")
-          .replace(/\s+/g, " ")
-          .trim(),
-      );
-      if (cells.length) rows.push(cells);
-    });
+    for (let start = 0; start < trs.length; start += chunkSize) {
+      const chunk = trs.slice(start, start + chunkSize);
+      chunk.forEach((tr) => {
+        if (tr.classList.contains("hidden")) return;
+        const style = window.getComputedStyle(tr);
+        if (style.display === "none" || style.visibility === "hidden") return;
+
+        const cells = Array.from(tr.querySelectorAll("td")).map((td) =>
+          String(td.textContent || "")
+            .replace(/\s+/g, " ")
+            .trim(),
+        );
+        if (cells.length) rows.push(cells);
+      });
+
+      const processed = Math.min(start + chunk.length, trs.length);
+      const ratio = trs.length ? processed / trs.length : 1;
+      if (onProgress) onProgress(8 + Math.round(ratio * 47));
+      await waitForPaint();
+    }
+
+    if (!trs.length && onProgress) {
+      onProgress(55);
+      await waitForPaint();
+    }
+
     return rows;
   }
 
@@ -137,24 +161,41 @@
     return Number.isFinite(number) ? number : null;
   }
 
-  function buildExcelHtml(headers, rows, colWidths) {
+  async function buildExcelHtml(headers, rows, colWidths, onProgress) {
     const numberColumns = headers.map(isNumberColumn);
     const colGroup = headers.map((header, index) => `<col style="width:${colWidths[index] || 120}px;">`).join("");
     const headRow = headers
       .map((header) => `<th style="mso-number-format:'\\@';">${escapeHtmlCell(header)}</th>`)
       .join("");
 
-    const bodyRows = rows
-      .map((row) => `<tr>${row.map((cell, index) => {
-        if (numberColumns[index]) {
-          const parsed = parseLocalizedNumber(cell);
-          if (parsed !== null) {
-            return `<td style="mso-number-format:'General'; text-align:right;">${parsed}</td>`;
+    const bodyChunks = [];
+    const chunkSize = 200;
+    for (let start = 0; start < rows.length; start += chunkSize) {
+      const chunk = rows.slice(start, start + chunkSize);
+      bodyChunks.push(chunk
+        .map((row) => `<tr>${row.map((cell, index) => {
+          if (numberColumns[index]) {
+            const parsed = parseLocalizedNumber(cell);
+            if (parsed !== null) {
+              return `<td style="mso-number-format:'General'; text-align:right;">${parsed}</td>`;
+            }
           }
-        }
-        return `<td x:str style="mso-number-format:'\\@';">${escapeHtmlCell(cell)}</td>`;
-      }).join("")}</tr>`)
-      .join("");
+          return `<td x:str style="mso-number-format:'\\@';">${escapeHtmlCell(cell)}</td>`;
+        }).join("")}</tr>`)
+        .join(""));
+
+      const processed = Math.min(start + chunk.length, rows.length);
+      const ratio = rows.length ? processed / rows.length : 1;
+      if (onProgress) onProgress(58 + Math.round(ratio * 32));
+      await waitForPaint();
+    }
+
+    if (!rows.length && onProgress) {
+      onProgress(90);
+      await waitForPaint();
+    }
+
+    const bodyRows = bodyChunks.join("");
 
     return `
 <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
@@ -177,11 +218,17 @@
 </html>`;
   }
 
-  function downloadExcel(headers, rows, filenameBase, colWidths) {
-    const excelHtml = buildExcelHtml(headers, rows, colWidths);
+  async function downloadExcel(headers, rows, filenameBase, colWidths, onProgress) {
+    const excelHtml = await buildExcelHtml(headers, rows, colWidths, onProgress);
+    if (onProgress) onProgress(93);
+    await waitForPaint();
+
     const blob = new Blob(["\uFEFF" + excelHtml], { type: "application/vnd.ms-excel;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
+    if (onProgress) onProgress(97);
+    await waitForPaint();
 
     const now = new Date();
     const dateStr = [
@@ -198,6 +245,43 @@
     URL.revokeObjectURL(url);
   }
 
+  function prepareExportButton(button) {
+    if (!button || button.querySelector(".pos-excel-export-label")) return;
+
+    const originalLabel = String(button.textContent || "Xuất Excel").trim() || "Xuất Excel";
+    const label = document.createElement("span");
+    label.className = "pos-excel-export-label";
+    label.textContent = originalLabel;
+    button.textContent = "";
+    button.appendChild(label);
+    button.dataset.exportOriginalLabel = originalLabel;
+  }
+
+  function setExportProgress(button, progress, labelText) {
+    prepareExportButton(button);
+    const normalized = Math.max(0, Math.min(100, Math.round(Number(progress) || 0)));
+    const label = button.querySelector(".pos-excel-export-label");
+
+    button.style.setProperty("--pos-excel-export-progress", normalized + "%");
+    button.setAttribute("aria-valuemin", "0");
+    button.setAttribute("aria-valuemax", "100");
+    button.setAttribute("aria-valuenow", String(normalized));
+    if (label) label.textContent = labelText || `Đang xuất ${normalized}%`;
+  }
+
+  function resetExportButton(button) {
+    const label = button.querySelector(".pos-excel-export-label");
+    button.disabled = false;
+    button.dataset.exporting = "0";
+    button.classList.remove("is-exporting", "is-export-complete", "is-export-error");
+    button.style.removeProperty("--pos-excel-export-progress");
+    button.removeAttribute("aria-busy");
+    button.removeAttribute("aria-valuemin");
+    button.removeAttribute("aria-valuemax");
+    button.removeAttribute("aria-valuenow");
+    if (label) label.textContent = button.dataset.exportOriginalLabel || "Xuất Excel";
+  }
+
   function bindTools(wrapper) {
     if (!wrapper || wrapper.dataset.excelToolsBound === "1") return;
 
@@ -212,15 +296,49 @@
       : normalizeFilename(requestedName, tableFallback);
 
     if (exportButton) {
-      exportButton.addEventListener("click", function () {
-        const headers = getHeaderCells(table);
-        const rows = getBodyRows(table);
-        const colWidths = getColumnWidths(table, headers);
-        if (!headers.length) {
-          alert("Không tìm thấy header để xuất Excel.");
-          return;
+      prepareExportButton(exportButton);
+      exportButton.addEventListener("click", async function () {
+        if (exportButton.dataset.exporting === "1") return;
+
+        exportButton.dataset.exporting = "1";
+        exportButton.disabled = true;
+        exportButton.classList.add("is-exporting");
+        exportButton.setAttribute("aria-busy", "true");
+        setExportProgress(exportButton, 2);
+        await waitForPaint();
+
+        let completed = false;
+        try {
+          const headers = getHeaderCells(table);
+          if (!headers.length) {
+            throw new Error("Không tìm thấy header để xuất Excel.");
+          }
+
+          setExportProgress(exportButton, 6);
+          const rows = await getBodyRows(table, (progress) => {
+            setExportProgress(exportButton, progress);
+          });
+          const colWidths = getColumnWidths(table, headers);
+          setExportProgress(exportButton, 58);
+          await waitForPaint();
+
+          await downloadExcel(headers, rows, filenameBase, colWidths, (progress) => {
+            setExportProgress(exportButton, progress);
+          });
+
+          exportButton.classList.remove("is-exporting");
+          exportButton.classList.add("is-export-complete");
+          setExportProgress(exportButton, 100, "Hoàn tất 100%");
+          completed = true;
+        } catch (error) {
+          exportButton.classList.remove("is-exporting");
+          exportButton.classList.add("is-export-error");
+          setExportProgress(exportButton, 100, "Xuất file lỗi");
+          window.alert(error?.message || "Không thể xuất file Excel.");
+        } finally {
+          await wait(completed ? 700 : 1200);
+          resetExportButton(exportButton);
         }
-        downloadExcel(headers, rows, filenameBase, colWidths);
       });
     }
 

@@ -656,6 +656,47 @@ body.pos-ui-v2 .pos-page-topbar-actions .pos-table-tools {
   padding: 0;
 }
 
+.pos-excel-export-btn {
+  --pos-excel-export-progress: 0%;
+  position: relative;
+  isolation: isolate;
+  min-width: 128px;
+  overflow: hidden;
+}
+
+.pos-excel-export-btn::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: 0;
+  width: var(--pos-excel-export-progress);
+  background: linear-gradient(90deg, #0f766e 0%, #16a34a 100%);
+  opacity: 0;
+  transition: width 0.2s ease, opacity 0.16s ease, background 0.16s ease;
+}
+
+.pos-excel-export-btn.is-exporting::before,
+.pos-excel-export-btn.is-export-complete::before,
+.pos-excel-export-btn.is-export-error::before {
+  opacity: 1;
+}
+
+.pos-excel-export-btn.is-export-error::before {
+  background: #dc2626;
+}
+
+.pos-excel-export-btn .pos-excel-export-label {
+  position: relative;
+  z-index: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.pos-excel-export-btn:disabled {
+  cursor: wait;
+  opacity: 1 !important;
+}
+
 body.pos-ui-v2 table.pos-smart-grid td > .rounded-full,
 body.pos-ui-v2 table.pos-smart-grid td > span[class*="bg-"] {
   display: inline-flex;

@@ -24,12 +24,13 @@ tgs_pos_layout_header('POS Customers', 'customers');
             ['label' => 'SĐT', 'key' => 'phone', 'placeholder' => 'Lọc SĐT'],
             ['label' => 'Tổng chi', 'key' => 'total', 'placeholder' => 'Lọc tổng chi', 'th_class' => 'pos-table-th-right'],
             ['label' => 'Số đơn', 'key' => 'orders', 'placeholder' => 'Lọc số đơn', 'th_class' => 'pos-table-th-right'],
+            ['label' => 'Ngày mua lần đầu', 'key' => 'first_purchase', 'placeholder' => 'dd/mm/yyyy', 'type' => 'date'],
             ['label' => 'Email', 'key' => 'email', 'placeholder' => 'Lọc email'],
             ['label' => 'Địa chỉ', 'key' => 'address', 'placeholder' => 'Lọc địa chỉ'],
         ],
         'tbody_id' => 'customer-table-body',
         'empty_row_id' => 'cus-empty-row',
-        'empty_colspan' => 6,
+        'empty_colspan' => 7,
         'empty_text' => 'Chưa có khách hàng nào.',
     ]);
     ?>
@@ -125,12 +126,18 @@ tgs_pos_layout_header('POS Customers', 'customers');
         phone: '',
         total: '',
         orders: '',
+        first_purchase: '',
         email: '',
         address: '',
     };
 
     function formatNumber(num) {
         return Number(num || 0).toLocaleString('vi-VN');
+    }
+
+    function formatCustomerDate(value) {
+        const match = String(value || '').trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+        return match ? `${match[3]}/${match[2]}/${match[1]}` : '-';
     }
 
     function setCustomersLoading(isLoading) {
@@ -172,7 +179,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         if (isCustomersLoading) {
             tbody.innerHTML = `
                 <tr id="cus-loading-row">
-                    <td colspan="6" class="py-8">
+                    <td colspan="7" class="py-8">
                         <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
                             <div class="spinner"></div>
                             <span>Đang tải...</span>
@@ -185,7 +192,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         }
 
         if (!customers.length) {
-            tbody.innerHTML = '<tr id="cus-empty-row"><td colspan="6" class="text-center text-gray-400 py-8">Chưa có khách hàng nào.</td></tr>';
+            tbody.innerHTML = '<tr id="cus-empty-row"><td colspan="7" class="text-center text-gray-400 py-8">Chưa có khách hàng nào.</td></tr>';
             renderCustomersPagination();
             return;
         }
@@ -199,6 +206,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
                     <td class="py-1 px-1">${customer.phone || '-'}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(totalSpent)}đ</td>
                     <td class="py-1 px-1 text-right">${formatNumber(orderCount)}</td>
+                    <td class="py-1 px-1 whitespace-nowrap">${formatCustomerDate(customer.first_purchase_at)}</td>
                     <td class="py-1 px-1">${customer.email || '-'}</td>
                     <td class="py-1 px-1">${customer.address || '-'}</td>
                 </tr>
