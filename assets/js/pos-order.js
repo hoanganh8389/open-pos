@@ -209,35 +209,37 @@ window.posOrderMethods = {
      * Đơn toàn hàng tặng (mã Z, quà khuyến mãi) có tổng đúng bằng 0 — không thu
      * của khách đồng nào, nên "chưa nhập tiền khách đưa" là ĐÚNG chứ không phải
      * lỗi. Chặn ở đây thì phiếu quà không bao giờ ra được đơn.
-     */
-    if (this.getCashDueAmount() <= 0) {
-      return '';
-    }
-
-    /*
-     * PHẢI NHẬP ĐỦ CẢ HAI Ô mới cho đi tiếp.
      *
-     * Hệ thống đã điền sẵn cả hai, nên ô trống chỉ xảy ra khi nhân viên xoá đi
-     * rồi quên gõ lại. Chặn ở đây để không ra đơn với số tiền dở dang — số này
-     * đi thẳng vào phiếu thu và sổ quỹ.
-     *
-     * Số 0 vẫn được tính là ĐÃ NHẬP: khách đưa đúng tiền thì trả lại 0.
+     * Chỉ miễn phần BẮT NHẬP thôi. Luật chia hết nghìn ở dưới vẫn phải chạy:
+     * trước đây thoát hẳn ở đây nên đơn 0đ lọt được số lẻ kiểu 22.222đ.
      */
-    if (!this.isCashAmountFilled(this.cashInputValue)
-      || !this.isCashAmountFilled(this.cashChangeValue)) {
-      return 'Vui lòng nhập đầy đủ "Khách đưa" và "Trả lại khách" để tiếp tục.';
+    if (this.getCashDueAmount() > 0) {
+      /*
+       * PHẢI NHẬP ĐỦ CẢ HAI Ô mới cho đi tiếp.
+       *
+       * Hệ thống đã điền sẵn cả hai, nên ô trống chỉ xảy ra khi nhân viên xoá đi
+       * rồi quên gõ lại. Chặn ở đây để không ra đơn với số tiền dở dang — số này
+       * đi thẳng vào phiếu thu và sổ quỹ.
+       *
+       * Số 0 vẫn được tính là ĐÃ NHẬP: khách đưa đúng tiền thì trả lại 0.
+       */
+      if (!this.isCashAmountFilled(this.cashInputValue)
+        || !this.isCashAmountFilled(this.cashChangeValue)) {
+        return 'Vui lòng nhập đầy đủ "Khách đưa" và "Trả lại khách" để tiếp tục.';
+      }
+
+      if (given <= 0) {
+        return 'Chưa nhập số tiền khách đưa.';
+      }
     }
 
-    if (given <= 0) {
-      return 'Chưa nhập số tiền khách đưa.';
-    }
-
+    // Hai ô để trống (đơn 0đ) đọc ra số 0 — 0 chia hết nghìn nên vẫn đi tiếp.
     if (!this.isCashMultipleOfStep(given)) {
       return 'Tiền khách đưa phải chia hết 1.000đ — ngoài quầy không có tờ nhỏ hơn.';
     }
 
     if (!this.isCashMultipleOfStep(change)) {
-      return 'Tiền trả lại khách phải chia hết 1.000đ.';
+      return 'Tiền trả lại khách phải chia hết 1.000đ — không ai thối vài trăm đồng.';
     }
 
     if (change > given) {

@@ -9362,6 +9362,12 @@ if (
                                     x-on:focus="$event.target.select()"
                                     x-on:keydown.enter="handleCashInputEnter()" />
                             </div>
+                            <!-- Báo ngay lúc gõ, đừng để tới lúc bấm Enter mới
+                                 chặn: nhân viên đang nhìn đúng vào ô này. -->
+                            <p x-show="!isCashMultipleOfStep(getCashChangeAmount())" x-cloak
+                                class="mt-1.5 text-xs font-semibold text-amber-600">
+                                Số lẻ không thối được — làm tròn về bội số 1.000đ.
+                            </p>
                         </div>
                     </div>
                 </div>
