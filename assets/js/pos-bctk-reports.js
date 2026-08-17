@@ -23,31 +23,7 @@
      * Đơn có tách bill mà chỉ hoàn/đối chiếu một phiếu là sót hàng.
      */
     function renderRelatedTickets(detail) {
-        var box = document.getElementById('order-detail-related');
-        if (!box) return;
-
-        var child = detail && detail.promo_split ? detail.promo_split : null;
-        var parent = detail && detail.parent_sale ? detail.parent_sale : null;
-
-        if (!child && !parent) {
-            box.classList.add('hidden');
-            box.innerHTML = '';
-            return;
-        }
-
-        var parts = [];
-        if (child) {
-            parts.push('<div><span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span> '
-                + '<span class="font-mono font-semibold">' + String(child.sale_code || '') + '</span>'
-                + ' — hoàn hàng thì nhớ xem cả phiếu đó.</div>');
-        }
-        if (parent) {
-            parts.push('<div><span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span> Phiếu bán gốc là '
-                + '<span class="font-mono font-semibold">' + String(parent.sale_code || '') + '</span>.</div>');
-        }
-
-        box.innerHTML = parts.join('');
-        box.classList.remove('hidden');
+        if (window.TGSOrderDetailModal) window.TGSOrderDetailModal.renderRelated(detail);
     }
     var noteModal = document.getElementById('report-order-note-modal');
     var returnModal = document.getElementById('report-return-modal');
@@ -143,9 +119,7 @@
     }
 
     function updateOrderActions() {
-        var markButton = document.getElementById('mark-printed-btn');
         var returnButton = document.getElementById('detail-return-btn');
-        if (markButton) markButton.classList.toggle('hidden', !currentOrderDetail || Number(currentOrderDetail.printed || 0) === 1);
         if (!returnButton) return;
 
         var deadline = currentOrderDetail ? returnDeadline(currentOrderDetail.created_at) : null;
@@ -221,24 +195,6 @@
         }).then(function (didPrint) {
             if (!didPrint) alert('Trình duyệt đang chặn cửa sổ in. Hãy cho phép popup rồi thử lại.');
         });
-    }
-
-    function markOrderPrinted() {
-        if (!currentOrderDetail || Number(currentOrderDetail.printed || 0) === 1) return;
-        var orderId = Number(currentOrderDetail.id || 0);
-        var data = new FormData();
-        data.append('action', 'tgs_pos_mark_order_printed');
-        data.append('nonce', settings.nonce || '');
-        data.append('ledger_id', String(orderId));
-        fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
-            .then(function (response) { return response.json(); })
-            .then(function (response) {
-                if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Không thể đánh dấu đã in.');
-                currentOrderDetail.printed = 1;
-                if (detailCache[orderId]) detailCache[orderId].printed = 1;
-                updateOrderActions();
-            })
-            .catch(function (error) { alert(error.message); });
     }
 
     function openOrderNote() {
@@ -459,7 +415,6 @@
             button.addEventListener('click', closeOrderDetail);
         });
         document.getElementById('reprint-btn').addEventListener('click', reprintOrder);
-        document.getElementById('mark-printed-btn').addEventListener('click', markOrderPrinted);
         var paymentsButton = document.getElementById('detail-payments-btn');
         if (paymentsButton) {
             // Dùng modal chung ở partial pos-payment-history-modal.php

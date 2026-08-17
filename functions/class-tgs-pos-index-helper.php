@@ -65,7 +65,7 @@ if (!class_exists('TGS_POS_Index_Helper')) {
         {
             global $wpdb;
 
-            $option_key = 'tgs_pos_dashboard_indexes_checked_v1';
+            $option_key = 'tgs_pos_dashboard_indexes_checked_v2';
             if (get_option($option_key)) {
                 return;
             }
@@ -78,6 +78,7 @@ if (!class_exists('TGS_POS_Index_Helper')) {
             if ($wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $ledger_table)) === $ledger_table) {
                 $plans[$ledger_table] = [
                     'idx_tgs_pos_dashboard_type_source_date' => "CREATE INDEX idx_tgs_pos_dashboard_type_source_date ON {$ledger_table} (local_ledger_type, local_ledger_source, created_at, is_deleted)",
+                    'idx_tgs_pos_dashboard_receipt_date_parent' => "CREATE INDEX idx_tgs_pos_dashboard_receipt_date_parent ON {$ledger_table} (local_ledger_type, created_at, local_ledger_parent_id, is_deleted)",
                     'idx_tgs_pos_dashboard_parent_type' => "CREATE INDEX idx_tgs_pos_dashboard_parent_type ON {$ledger_table} (local_ledger_parent_id, local_ledger_type, is_deleted)",
                     'idx_tgs_pos_dashboard_meta' => "CREATE INDEX idx_tgs_pos_dashboard_meta ON {$ledger_table} (local_ledger_meta_id)",
                 ];
