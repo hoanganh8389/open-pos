@@ -47,62 +47,32 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
 ?>
 
-<div class="flex-1 overflow-y-auto pit-page">
+<div class="pos-page-shell pit-page">
 
     <div class="pit-head">
-        <div>
-            <h1 class="pit-title">Phiếu nội bộ</h1>
-            <p class="pit-subtitle">
-                Hàng kho / shop khác gửi về và hàng shop mình xuất đi. Duyệt ở đây là hàng vào/ra tồn kho luôn.
-            </p>
-        </div>
+        <h1 class="pit-title">Phiếu nội bộ</h1>
         <button type="button" id="pit-refresh" class="pos-btn pos-btn-secondary">Làm mới</button>
     </div>
 
-    <!--
-      Ô tổng hợp, bấm được để lọc nhanh. Bấm lại lần nữa là bỏ lọc.
-
-      KHÔNG thêm dải tiêu điểm to ở trên: đã thử và con số "phiếu chờ duyệt"
-      hiện hai lần (dải lớn + ô này), màn hình dài ra mà chẳng nói thêm điều gì.
-      Cần nhấn mạnh thì tô chính ô "Đang chờ duyệt" khi còn phiếu là đủ.
-    -->
-    <div class="pit-stats">
+    <div class="pit-stats" aria-label="Lọc nhanh phiếu nội bộ">
         <button type="button" class="pit-stat" data-dir="in" data-status="all" data-pos-ui-keep="1">
-            <span class="pit-stat-icon pit-icon-in">
-                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path d="M10 3a1 1 0 0 1 1 1v8.6l3.3-3.3a1 1 0 1 1 1.4 1.4l-5 5a1 1 0 0 1-1.4 0l-5-5a1 1 0 1 1 1.4-1.4L9 12.6V4a1 1 0 0 1 1-1Z" />
-                </svg>
-            </span>
             <span class="pit-stat-body">
                 <span class="pit-stat-label">Hàng về shop</span>
                 <span class="pit-stat-value" id="pit-stat-in-value">–</span>
-                <span class="pit-stat-hint" id="pit-stat-in-hint"></span>
             </span>
         </button>
 
         <button type="button" class="pit-stat" data-dir="out" data-status="all" data-pos-ui-keep="1">
-            <span class="pit-stat-icon pit-icon-out">
-                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path d="M10 17a1 1 0 0 1-1-1V7.4l-3.3 3.3a1 1 0 0 1-1.4-1.4l5-5a1 1 0 0 1 1.4 0l5 5a1 1 0 1 1-1.4 1.4L11 7.4V16a1 1 0 0 1-1 1Z" />
-                </svg>
-            </span>
             <span class="pit-stat-body">
                 <span class="pit-stat-label">Hàng xuất đi</span>
                 <span class="pit-stat-value" id="pit-stat-out-value">–</span>
-                <span class="pit-stat-hint" id="pit-stat-out-hint"></span>
             </span>
         </button>
 
         <button type="button" class="pit-stat" data-dir="all" data-status="pending" data-pos-ui-keep="1">
-            <span class="pit-stat-icon pit-icon-todo">
-                <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                    <path d="M10 2a8 8 0 1 0 0 16 8 8 0 0 0 0-16Zm.75 4a.75.75 0 0 0-1.5 0v4.19l2.72 2.72a.75.75 0 1 0 1.06-1.06l-2.28-2.28V6Z" />
-                </svg>
-            </span>
             <span class="pit-stat-body">
-                <span class="pit-stat-label">Đang chờ duyệt</span>
+                <span class="pit-stat-label">Chờ duyệt</span>
                 <span class="pit-stat-value" id="pit-stat-todo-value">–</span>
-                <span class="pit-stat-hint">Bấm để lọc riêng phiếu chờ duyệt</span>
             </span>
         </button>
     </div>
@@ -154,24 +124,12 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
                         placeholder="dd/mm/yyyy">
                     <span class="pit-daterange__quick">
                         <button type="button" data-range="today" data-pos-ui-keep="1">Hôm nay</button>
-                        <button type="button" data-range="7" data-pos-ui-keep="1">7 ngày</button>
-                        <button type="button" data-range="30" data-pos-ui-keep="1">30 ngày</button>
                     </span>
                 </div>
-            </div>
-
-            <div class="pit-field">
-                <label for="pit-f-perpage">Số phiếu mỗi trang</label>
-                <select id="pit-f-perpage" class="pos-control">
-                    <option value="20">20 phiếu</option>
-                    <option value="50">50 phiếu</option>
-                    <option value="100">100 phiếu</option>
-                </select>
             </div>
         </div>
 
         <div class="pit-filter-actions">
-            <span class="pit-muted">Đổi ngày là tự lọc lại, không cần bấm gì thêm. Mới nhất lên trước.</span>
             <span class="pit-loading" id="pit-loading" aria-live="polite">
                 <span class="pit-spinner"></span>Đang lấy dữ liệu…
             </span>
@@ -179,9 +137,52 @@ tgs_pos_layout_header('Phiếu nội bộ', 'internal_transfers');
         </div>
     </div>
 
-    <div class="pit-list" id="pit-list">
-        <div class="pit-placeholder"><strong>Đang tải phiếu…</strong></div>
-    </div>
+    <section class="pos-page-card pit-table-card">
+        <div class="overflow-x-auto pos-table-scroll-frame pit-table-wrap">
+            <table id="pit-table" class="pos-table min-w-full text-sm" data-pos-smart-grid="off"
+                data-smart-grid-filters="false" data-smart-grid-sort="false" data-pos-excel-tools="off">
+                <colgroup>
+                    <col style="width:48px">
+                    <col style="width:105px">
+                    <col style="width:145px">
+                    <col style="width:190px">
+                    <col style="width:105px">
+                    <col style="width:90px">
+                    <col style="width:90px">
+                    <col style="width:145px">
+                    <col style="width:115px">
+                    <col style="width:160px">
+                    <col style="width:215px">
+                </colgroup>
+                <thead>
+                    <tr class="pos-table-head-row">
+                        <th class="pos-table-th text-center">STT</th>
+                        <th class="pos-table-th">Hướng</th>
+                        <th class="pos-table-th">Mã phiếu</th>
+                        <th class="pos-table-th">Nơi đối ứng</th>
+                        <th class="pos-table-th">Ngày</th>
+                        <th class="pos-table-th-right">Mặt hàng</th>
+                        <th class="pos-table-th-right">Tổng SL</th>
+                        <th class="pos-table-th">Chứng từ</th>
+                        <th class="pos-table-th">Trạng thái</th>
+                        <th class="pos-table-th">Ghi chú</th>
+                        <th class="pos-table-th" data-grid-action="1">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="pit-list">
+                    <tr><td colspan="11" class="pit-table-empty">Đang tải phiếu…</td></tr>
+                </tbody>
+                <tfoot id="pit-table-foot">
+                    <tr>
+                        <td colspan="5" id="pit-foot-count">Tổng trang: 0 phiếu</td>
+                        <td class="pit-num" id="pit-foot-lines">0</td>
+                        <td class="pit-num" id="pit-foot-quantity">0</td>
+                        <td colspan="4"></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </section>
 
     <div class="pit-pager" id="pit-pager"></div>
 </div>

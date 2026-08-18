@@ -18,7 +18,7 @@
         dateFrom: '',
         dateTo: '',
         page: 1,
-        perPage: 20,
+        perPage: 50,
         reqId: 0
     };
 
@@ -168,13 +168,6 @@
         return now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate());
     }
 
-    function isoDaysAgo(days) {
-        var date = new Date();
-        date.setDate(date.getDate() - days);
-        var pad = function (n) { return String(n).padStart(2, '0'); };
-        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-' + pad(date.getDate());
-    }
-
     function toast(message, tone) {
         var el = $('pit-toast');
         if (!el) return;
@@ -314,7 +307,6 @@
         state.search = $('pit-f-search').value.trim();
         state.dateFrom = readDate($('pit-f-from'));
         state.dateTo = readDate($('pit-f-to'));
-        state.perPage = parseInt($('pit-f-perpage').value, 10) || 20;
     }
 
     function load(resetPage) {
@@ -374,8 +366,7 @@
         }
 
         if (!list.children.length) {
-            list.innerHTML =
-                '<div class="pit-placeholder"><strong>Đang tải phiếu…</strong>Chờ một chút nhé.</div>';
+            list.innerHTML = '<tr><td colspan="11" class="pit-table-empty">Đang tải phiếu…</td></tr>';
             return;
         }
 
@@ -383,8 +374,9 @@
     }
 
     function renderError(message) {
-        $('pit-list').innerHTML =
-            '<div class="pit-placeholder"><strong>Không tải được danh sách</strong>' + esc(message) + '</div>';
+        $('pit-list').innerHTML = '<tr><td colspan="11" class="pit-table-empty pit-table-error">' +
+            '<strong>Không tải được danh sách:</strong> ' + esc(message) + '</td></tr>';
+        updateTableFooter([]);
         $('pit-pager').innerHTML = '';
     }
 
@@ -397,9 +389,7 @@
         var pending = (summary.in_pending || 0) + (summary.out_pending || 0);
 
         set('pit-stat-in-value', num(summary.in_total || 0));
-        set('pit-stat-in-hint', (summary.in_pending || 0) + ' phiếu chờ duyệt');
         set('pit-stat-out-value', num(summary.out_total || 0));
-        set('pit-stat-out-hint', (summary.out_pending || 0) + ' phiếu chờ duyệt');
         set('pit-stat-todo-value', num(pending));
 
         /*
@@ -423,16 +413,16 @@
         var host = $('pit-list');
 
         if (!items.length) {
-            host.innerHTML =
-                '<div class="pit-placeholder"><strong>Không có phiếu nào</strong>' +
-                'Thử bỏ bớt bộ lọc hoặc chọn lại khoảng ngày.</div>';
+            host.innerHTML = '<tr><td colspan="11" class="pit-table-empty">Không có phiếu phù hợp bộ lọc.</td></tr>';
+            updateTableFooter([]);
             return;
         }
 
-        host.innerHTML = items.map(cardHtml).join('');
+        host.innerHTML = items.map(rowHtml).join('');
+        updateTableFooter(items);
     }
 
-    function cardHtml(item) {
+    function rowHtml(item, index) {
         var isIn = item.direction === 'in';
 
         // data-pos-ui-keep giữ pos-ui-system.js khỏi dán lại class nút cho trang này.
@@ -440,45 +430,47 @@
         var actions = '';
         if (item.can_approve) {
             actions +=
-                '<button type="button" class="pos-btn pos-btn-primary" data-act="approve" data-id="' +
+                '<button type="button" class="pos-btn pos-btn-sm pos-btn-primary" data-act="approve" data-id="' +
                 item.ledger_id + '"' + keep + '>' + esc(item.action_label) + '</button>';
         }
         if (item.can_reject) {
             actions +=
-                '<button type="button" class="pos-btn pit-btn-cancel" data-act="reject" data-id="' +
+                '<button type="button" class="pos-btn pos-btn-sm pit-btn-cancel" data-act="reject" data-id="' +
                 item.ledger_id + '"' + keep + '>Hủy phiếu</button>';
         }
         actions +=
-            '<button type="button" class="pos-btn pos-btn-secondary" data-act="detail" data-id="' +
+            '<button type="button" class="pos-btn pos-btn-sm pos-btn-secondary" data-act="detail" data-id="' +
             item.ledger_id + '"' + keep + '>Chi tiết</button>';
 
-        var meta = [
-            'Ngày <b>' + esc(item.ticket_date) + '</b>',
-            '<b>' + num(item.line_count) + '</b> mặt hàng',
-            'Tổng SL <b>' + num(item.total_quantity) + '</b>'
-        ];
-        if (item.code_source) {
-            meta.push('Chứng từ <b>' + esc(item.code_source) + '</b>');
-        }
+        return '<tr class="pit-table-row pit-row-' + (isIn ? 'in' : 'out') + '" data-direction="' +
+            (isIn ? 'in' : 'out') + '" data-id="' + item.ledger_id + '">' +
+            '<td class="pit-num pit-stt">' + (((state.page - 1) * state.perPage) + index + 1) + '</td>' +
+            '<td><span class="pit-dir pit-dir-' + (isIn ? 'in' : 'out') + '">' +
+                (isIn ? ICON_IN : ICON_OUT) + (isIn ? 'Nhận về' : 'Xuất đi') + '</span></td>' +
+            '<td><strong class="pit-code">' + esc(item.code) + '</strong></td>' +
+            '<td class="pit-flow" title="' + esc(item.flow + ': ' + item.partner_name) + '">' +
+                '<strong>' + partnerLabel(item) + '</strong>' +
+                (item.partner_role ? '<span class="pit-partner-role">' + esc(item.partner_role) + '</span>' : '') + '</td>' +
+            '<td>' + esc(item.ticket_date || '—') + '</td>' +
+            '<td class="pit-num">' + num(item.line_count) + '</td>' +
+            '<td class="pit-num">' + num(item.total_quantity) + '</td>' +
+            '<td title="' + esc(item.code_source || '') + '">' + esc(item.code_source || '—') + '</td>' +
+            '<td><span class="pit-badge pit-badge-' + esc(item.state_tone) + '">' + esc(item.state_label) + '</span></td>' +
+            '<td class="pit-table-note" title="' + esc(item.note || '') + '">' + esc(item.note || '—') + '</td>' +
+            '<td><div class="pit-table-actions">' + actions + '</div></td>' +
+        '</tr>';
+    }
 
-        return '' +
-            '<article class="pit-card pit-card-' + (isIn ? 'in' : 'out') + '">' +
-                '<div class="pit-card-main">' +
-                    '<div class="pit-row-top">' +
-                        '<span class="pit-dir pit-dir-' + (isIn ? 'in' : 'out') + '">' +
-                            (isIn ? ICON_IN : ICON_OUT) + (isIn ? 'Nhận về' : 'Xuất đi') +
-                        '</span>' +
-                        '<span class="pit-code">' + esc(item.code) + '</span>' +
-                        '<span class="pit-badge pit-badge-' + esc(item.state_tone) + '">' + esc(item.state_label) + '</span>' +
-                    '</div>' +
-                    '<div class="pit-flow">' + esc(item.flow) + ': <strong>' + partnerLabel(item) + '</strong>' +
-                        (item.partner_role ? '<span class="pit-partner-role">' + esc(item.partner_role) + '</span>' : '') +
-                    '</div>' +
-                    '<div class="pit-meta">' + meta.map(function (m) { return '<span>' + m + '</span>'; }).join('') + '</div>' +
-                    (item.note ? '<div class="pit-note">' + esc(item.note) + '</div>' : '') +
-                '</div>' +
-                '<div class="pit-card-actions">' + actions + '</div>' +
-            '</article>';
+    function updateTableFooter(items) {
+        var totals = items.reduce(function (sum, item) {
+            sum.lines += Number(item.line_count || 0);
+            sum.quantity += Number(item.total_quantity || 0);
+            return sum;
+        }, { lines: 0, quantity: 0 });
+
+        $('pit-foot-count').textContent = 'Tổng trang: ' + num(items.length) + ' phiếu';
+        $('pit-foot-lines').textContent = num(totals.lines);
+        $('pit-foot-quantity').textContent = num(totals.quantity);
     }
 
     function renderPager(pagination) {
@@ -719,7 +711,7 @@
         }
 
         var card = document.querySelector('[data-act][data-id="' + ledgerId + '"]');
-        var host = card ? card.closest('.pit-card') : null;
+        var host = card ? card.closest('tr[data-id]') : null;
         if (!host) return '';
 
         var code = host.querySelector('.pit-code');
@@ -729,7 +721,7 @@
     }
 
     function approve(ledgerId, fromModal) {
-        var isOut = document.querySelector('.pit-card-out [data-act][data-id="' + ledgerId + '"]') !== null
+        var isOut = document.querySelector('tr[data-direction="out"] [data-act][data-id="' + ledgerId + '"]') !== null
             || (current && String(current.ledger_id) === String(ledgerId) && current.direction === 'out');
         var line = ticketLine(ledgerId);
 
@@ -814,9 +806,7 @@
         var today = isoToday();
 
         document.querySelectorAll('[data-range]').forEach(function (el) {
-            var kind = el.dataset.range;
-            var days = kind === '7' ? 6 : (kind === '30' ? 29 : 0);
-            var same = state.dateFrom === isoDaysAgo(days) && state.dateTo === today;
+            var same = state.dateFrom === today && state.dateTo === today;
             el.classList.toggle('is-active', same);
         });
     }
@@ -854,7 +844,7 @@
             });
         });
 
-        ['pit-f-direction', 'pit-f-status', 'pit-f-perpage'].forEach(function (id) {
+        ['pit-f-direction', 'pit-f-status'].forEach(function (id) {
             $(id).addEventListener('change', function () {
                 readFilters();
                 syncQuickCards();
@@ -871,10 +861,7 @@
         // Chọn nhanh khoảng ngày: đổ ngày vào hai ô rồi lọc luôn
         document.querySelectorAll('[data-range]').forEach(function (el) {
             el.addEventListener('click', function () {
-                var kind = el.dataset.range;
-                var days = kind === '7' ? 6 : (kind === '30' ? 29 : 0);
-
-                writeDate($('pit-f-from'), isoDaysAgo(days));
+                writeDate($('pit-f-from'), isoToday());
                 writeDate($('pit-f-to'), isoToday());
 
                 readFilters();
