@@ -928,6 +928,43 @@ class TGS_POS_Order_Handler
             return new WP_Error('export_create_failed', 'Không thể tạo phiếu xuất');
         }
 
+        /*
+         * ─── ĐÁNH DẤU QUÀ CỦA SỮA DƯỚI 24 THÁNG NGAY LÚC CHỐT ĐƠN ───────────
+         *
+         * Luật thuế không cho khuyến mãi nhóm sữa dưới 24 tháng, nên quà đi kèm
+         * nhóm này KHÔNG được khai. Trước đây việc loại bỏ chỉ xảy ra ở màn
+         * review lúc bán — mở lại đơn để gửi lại (cron, trang quản trị, màn Gửi
+         * thuế) thì không ai loại nữa và quà lọt lên cơ quan thuế.
+         *
+         * Chốt ngay tại đây, ghi thẳng vào cột is_under24_promo_danger: từ đó
+         * về sau mọi màn đều đọc ra CÙNG MỘT câu trả lời, không phụ thuộc nhân
+         * viên có bấm gì hay không.
+         *
+         * Nhận diện: dòng QUÀ, và (đơn có hàng chính thuộc nhóm dưới 24 tháng
+         * HOẶC chính món quà là mã dưới 24 tháng).
+         */
+        $under24_lookup = [];
+        $has_under24_main = false;
+        if (class_exists('TGS_POS_Global_Products')
+            && method_exists('TGS_POS_Global_Products', 'find_under24_skus')) {
+            $all_skus = [];
+            foreach ($products_data as $u24_product) {
+                $u24_sku = trim((string) ($u24_product['sku'] ?? ''));
+                if ($u24_sku !== '') {
+                    $all_skus[] = $u24_sku;
+                }
+            }
+            $under24_lookup = TGS_POS_Global_Products::find_under24_skus($all_skus);
+
+            foreach ($products_data as $u24_product) {
+                if (empty($u24_product['is_gift'])
+                    && isset($under24_lookup[trim((string) ($u24_product['sku'] ?? ''))])) {
+                    $has_under24_main = true;
+                    break;
+                }
+            }
+        }
+
         // Tạo items
         $item_ids = [];
         foreach ($products_data as $product) {
@@ -1150,7 +1187,15 @@ class TGS_POS_Order_Handler
                  * tax_amount_before_discount): rỗng hoặc suy ra được.
                  */
                 'local_ledger_item_price_after_discount' => $price_after_discount,
-                'local_ledger_item_is_under24_promo_danger' => intval($product['is_under24_promo_danger'] ?? 0),
+                /*
+                 * Trình duyệt gửi cờ gì thì tôn trọng, NHƯNG quà của sữa dưới
+                 * 24 tháng thì luôn bị đánh dấu — đây là luật thuế, không phải
+                 * lựa chọn ngoài quầy.
+                 */
+                'local_ledger_item_is_under24_promo_danger' => ($is_gift
+                    && ($has_under24_main || isset($under24_lookup[$sku])))
+                        ? 1
+                        : intval($product['is_under24_promo_danger'] ?? 0),
                 'local_ledger_item_note' => sanitize_textarea_field($product['note'] ?? ''),
                 'local_ledger_item_meta' => json_encode($item_meta, JSON_UNESCAPED_UNICODE),
                 'local_ledger_item_type' => 2, // Type SALE (xuất)

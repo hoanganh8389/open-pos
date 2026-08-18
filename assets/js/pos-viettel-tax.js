@@ -629,7 +629,7 @@ function initViettelTaxPage() {
           sale_date: String(data.sale_date || ''),
           customer: cust,
           _preview: window.tgsCalcInvoicePreview
-            ? window.tgsCalcInvoicePreview([], bills.taxBillItems, _u24)
+            ? window.tgsCalcInvoicePreview([], bills.taxBillItems.filter((it) => !it.excluded), _u24)
             : null,
           customerForm: {
             tax_code: cust.tax_code || '',
@@ -657,21 +657,83 @@ function initViettelTaxPage() {
      */
     buildReviewBills(giftItems = [], mainItems = [], promoSplit = null) {
       const all = [...(giftItems || []), ...(mainItems || [])];
-      const taxBillItems = all.filter((it) => !it.excluded);
+      const isZ = (it) => !!it.is_sku_ends_z || it.lockReason === 'z';
+
+      // Bill chính giữ NGUYÊN mọi dòng không phải mã Z, kể cả dòng đã bỏ tích:
+      // bỏ tích là chuyện "không khai thuế", không phải chuyện đổi bill.
+      const taxBillItems = all.filter((it) => !isZ(it));
       const promoBillItems = [];
 
       if (promoSplit && Array.isArray(promoSplit.items)) {
         promoSplit.items.forEach((it) => {
-          promoBillItems.push({ ...it, excluded: true, from_split_ticket: true });
+          promoBillItems.push({ ...it, excluded: true, lockReason: 'z', from_split_ticket: true });
         });
       }
 
-      // Đơn cũ: dòng mã Z còn nằm chung phiếu này
-      all.filter((it) => it.excluded).forEach((it) => {
+      // Đơn cũ: mã Z còn nằm chung phiếu này
+      all.filter(isZ).forEach((it) => {
         promoBillItems.push({ ...it, from_split_ticket: false });
       });
 
       return { taxBillItems, promoBillItems };
+    },
+
+    /** Số dòng THẬT SỰ được khai lên hoá đơn (khác số dòng của bill) */
+    getReviewTaxSendCount() {
+      return (this.itemReview?.taxBillItems || []).filter((it) => !it.excluded).length;
+    },
+
+    canToggleReviewTaxLine(item) {
+      return !!item && !item.lockedOff && !item.lockedOn;
+    },
+
+    getReviewLineLockNote(item) {
+      const label = String(item?.sku || item?.name || 'Dòng này').trim();
+      if (item?.lockReason === 'z') {
+        return label + ' là hàng mã Z — luôn nằm ngoài hoá đơn thuế.';
+      }
+      if (item?.lockReason === 'under24') {
+        return label + ' là quà đi kèm sữa dưới 24 tháng. Luật thuế không cho khuyến mãi nhóm này '
+          + 'nên không khai. Cần khai thì báo cấp trên.';
+      }
+      if (item?.lockReason === 'paid') {
+        return label + ' đã thu tiền của khách nên bắt buộc lên hoá đơn thuế.';
+      }
+      return '';
+    },
+
+    /**
+     * Bật/tắt gửi thuế cho một dòng — chỉ mở cho dòng 0đ, y hệt màn lúc bán.
+     * Cùng một đơn thì hai màn phải cho cùng một kết quả.
+     */
+    toggleReviewTaxLine(item) {
+      if (!item) return;
+
+      if (!this.canToggleReviewTaxLine(item)) {
+        const note = this.getReviewLineLockNote(item);
+        if (note && typeof this.showToast === 'function') this.showToast('info', note);
+        return;
+      }
+
+      const review = this.itemReview || {};
+      const flip = (list) => (Array.isArray(list) ? list : []).map((it) =>
+        it.item_id === item.item_id ? { ...it, excluded: !it.excluded } : it,
+      );
+
+      const giftItems = flip(review.giftItems);
+      const mainItems = flip(review.mainItems);
+      const bills = this.buildReviewBills(giftItems, mainItems, review.promoSplit || null);
+
+      this.itemReview = {
+        ...review,
+        giftItems,
+        mainItems,
+        taxBillItems: bills.taxBillItems,
+        promoBillItems: bills.promoBillItems,
+        _preview: window.tgsCalcInvoicePreview
+          ? window.tgsCalcInvoicePreview([], bills.taxBillItems.filter((it) => !it.excluded), review.under24MainSkus || [])
+          : null,
+      };
     },
 
     getReviewTaxBillCount() {
