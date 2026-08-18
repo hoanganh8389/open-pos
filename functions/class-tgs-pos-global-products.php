@@ -636,6 +636,50 @@ if (!class_exists('TGS_POS_Global_Products')) {
             return $map;
         }
 
+        /**
+         * Bản gộp của get_product(..., 'id') — tra nhiều sản phẩm bằng MỘT query.
+         *
+         * Dùng khi phải tra cả rổ id một lúc (VD: chuẩn hoá danh sách quà tặng
+         * của khuyến mãi). Gọi get_product() từng cái thì mỗi cái là một lượt
+         * query sản phẩm + query tồn + query bảng giá.
+         *
+         * @return array map global_product_name_id => row đã có tồn & giá
+         */
+        public static function get_products_by_ids(array $ids, $blog_id = null)
+        {
+            global $wpdb;
+
+            $ids = array_values(array_unique(array_filter(array_map('intval', $ids), static function ($id) {
+                return $id > 0;
+            })));
+
+            if (empty($ids)) {
+                return [];
+            }
+
+            $table = self::product_table();
+            if (!self::table_exists($table)) {
+                return [];
+            }
+
+            $blog_id = $blog_id ?: get_current_blog_id();
+            $placeholders = implode(',', array_fill(0, count($ids), '%d'));
+            $sql = "SELECT * FROM {$table} WHERE global_product_name_id IN ({$placeholders}) AND (deleted_at IS NULL)";
+
+            $rows = $wpdb->get_results($wpdb->prepare($sql, ...$ids), ARRAY_A) ?: [];
+            $items = self::normalize_rows_with_stock($rows, $blog_id);
+
+            $map = [];
+            foreach ($items as $item) {
+                $id = (int) ($item['global_product_name_id'] ?? 0);
+                if ($id > 0) {
+                    $map[$id] = $item;
+                }
+            }
+
+            return $map;
+        }
+
         public static function get_children_by_parent_skus(array $parent_skus, $blog_id = null)
         {
             global $wpdb;

@@ -778,7 +778,16 @@ function initPosApp() {
       this.loadPaymentGateways();
 
       if (typeof this.restoreCartFromStorage === "function") {
-        this.restoreCartFromStorage();
+        const restored = this.restoreCartFromStorage();
+        /*
+         * Giỏ khôi phục từ localStorage mang theo cả bảng khuyến mãi CŨ (tồn,
+         * giá, danh sách chương trình của phiên trước). Không hỏi lại thì F5
+         * cũng vô ích — đúng lỗi shop báo: nhập thêm quà rồi mà tải lại trang
+         * vẫn thấy hết tồn.
+         */
+        if (restored && typeof this.checkPromotions === "function") {
+          this.checkPromotions();
+        }
       }
       if (typeof this.ensureCompactTabMetaAcrossTabs === "function") {
         this.ensureCompactTabMetaAcrossTabs();

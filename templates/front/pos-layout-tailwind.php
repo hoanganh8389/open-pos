@@ -2684,6 +2684,24 @@ if (
         color: var(--pos-c-primary-dark);
     }
 
+    .pos-promo-chip__spinner {
+        width: 11px;
+        height: 11px;
+        margin-right: 5px;
+        border-radius: 50%;
+        border: 2px solid #9CC0F5;
+        border-top-color: transparent;
+        display: inline-block;
+        vertical-align: -1px;
+        animation: pos-promo-chip-spin .6s linear infinite;
+    }
+
+    @keyframes pos-promo-chip-spin {
+        to {
+            transform: rotate(360deg);
+        }
+    }
+
     .pos-promo-search {
         position: relative;
     }
@@ -4585,6 +4603,13 @@ if (
                                 class="pos-promo-chip pos-promo-chip--filter">
                                 Đang lọc:
                                 <strong x-text="getVisiblePromotionSelectionRows().length"></strong> dòng
+                            </span>
+                            <!-- Mở bảng là hỏi lại tồn & chương trình. Nói rõ đang
+                                 hỏi, vì trong lúc đó nút thanh toán bị mờ. -->
+                            <span x-show="isCheckingPromotions || isPromotionCheckQueued" x-cloak
+                                class="pos-promo-chip pos-promo-chip--filter">
+                                <span class="pos-promo-chip__spinner"></span>
+                                Đang cập nhật tồn &amp; chương trình…
                             </span>
                         </div>
 

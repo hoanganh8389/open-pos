@@ -50,10 +50,30 @@ if (!class_exists('TGS_POS_Price_List')) {
             return $wpdb->base_prefix . 'global_htsoft_price_list_blog';
         }
 
+        /** Cache "bảng này có tồn tại không" theo tên bảng trong 1 request */
+        private static $table_exists_cache = [];
+
+        /**
+         * Bảng có tồn tại không.
+         *
+         * NHỚ LẠI TRONG 1 REQUEST là bắt buộc, không phải tối ưu cho vui: hàm
+         * này nằm trên đường đi của mọi lần tra giá, mà tra giá thì gọi theo
+         * từng sản phẩm. Một lần POS hỏi khuyến mãi từng bắn hơn 250 câu
+         * SHOW TABLES giống hệt nhau — chiếm gần hết thời gian chờ của bảng
+         * khuyến mãi. Bảng thì không tự sinh ra giữa chừng một request.
+         */
         private static function table_exists($table)
         {
             global $wpdb;
-            return $wpdb->get_var($wpdb->prepare('SHOW TABLES LIKE %s', $table)) === $table;
+
+            $table = (string) $table;
+            if (!array_key_exists($table, self::$table_exists_cache)) {
+                self::$table_exists_cache[$table] = ($wpdb->get_var(
+                    $wpdb->prepare('SHOW TABLES LIKE %s', $table)
+                ) === $table);
+            }
+
+            return self::$table_exists_cache[$table];
         }
 
         /**

@@ -853,6 +853,21 @@ window.posUiMethods = {
     this.showCompactPromotionModal = true;
     // Enter vừa dùng để mở màn này không được kích hoạt luôn nút bên trong
     this.blockEnterFor(700);
+
+    /*
+     * MỖI LẦN MỞ LÀ HỎI LẠI TỒN + CHƯƠNG TRÌNH.
+     *
+     * Số trong bảng này (SL tồn, giá KM, danh sách chương trình) là ảnh chụp
+     * từ lần đổi giỏ gần nhất. Quản trị vừa nhập thêm quà hay vừa sửa chương
+     * trình thì bảng vẫn hiện số cũ, mở đi mở lại cũng thế.
+     *
+     * Cố ý KHÔNG await: bảng bung ra ngay với số đang có, rồi tự thay khi dữ
+     * liệu mới về (khoảng vài trăm ms). Trong lúc đó isCheckingPromotions làm
+     * mờ nút "Tiến hành thanh toán" nên không chốt nhầm theo số cũ được.
+     */
+    if (typeof this.refreshPromotionsNow === "function") {
+      this.refreshPromotionsNow({ keepAcknowledged: true });
+    }
   },
 
   shouldShowPromoReminderOnCheckout() {
