@@ -366,6 +366,26 @@
     return true;
   }
 
+  function handleFilterChange(state) {
+    window.clearTimeout(state.filterTimer);
+    state.filterTimer = window.setTimeout(function () {
+      if (state.table.dataset.smartGridServer === "true") {
+        var filters = {};
+        existingFilters(state).forEach(function (value, index) {
+          var header = state.headers[index];
+          var key = header && header.dataset ? header.dataset.filterKey : "";
+          if (key) filters[key] = String(value || "");
+        });
+        state.table.dispatchEvent(new CustomEvent("pos:smart-grid-filter", {
+          bubbles: true,
+          detail: { filters: filters }
+        }));
+        return;
+      }
+      applyState(state);
+    }, 250);
+  }
+
   /*
    * ─── LỌC BẰNG DANH SÁCH CHỌN ────────────────────────────────────────────
    *
@@ -437,15 +457,12 @@
         if (isSelectFilterHeader(header)) {
           control = document.createElement("select");
           control.innerHTML = '<option value="">Tất cả</option>';
-          control.addEventListener("change", function () { applyState(state); });
+          control.addEventListener("change", function () { handleFilterChange(state); });
         } else {
           control = document.createElement("input");
           control.type = "search";
           control.placeholder = "Lọc...";
-          control.addEventListener("input", function () {
-            window.clearTimeout(state.filterTimer);
-            state.filterTimer = window.setTimeout(function () { applyState(state); }, 180);
-          });
+          control.addEventListener("input", function () { handleFilterChange(state); });
         }
 
         control.className = "pos-smart-grid-filter";
@@ -467,11 +484,8 @@
         if (!input) return;
         input.classList.add("pos-smart-grid-filter");
         if (input.dataset.smartGridBound !== "1") {
-          input.addEventListener("input", function () {
-            window.clearTimeout(state.filterTimer);
-            state.filterTimer = window.setTimeout(function () { applyState(state); }, 180);
-          });
-          input.addEventListener("change", function () { applyState(state); });
+          input.addEventListener("input", function () { handleFilterChange(state); });
+          input.addEventListener("change", function () { handleFilterChange(state); });
           input.dataset.smartGridBound = "1";
         }
         filters[index] = input.value;
@@ -558,6 +572,7 @@
     var visible = [];
     rows.forEach(function (row) {
       var matches = filters.every(function (expression, index) {
+        if (state.table.dataset.smartGridServer === "true") return true;
         if (!String(expression || "").trim()) return true;
         return matchesFilter(cellText(row.cells[index]), expression, inferType(state.headers[index]));
       });

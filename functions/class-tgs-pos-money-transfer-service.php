@@ -115,7 +115,7 @@ class TGS_POS_Money_Transfer_Service
         ];
     }
 
-    public static function list_transfers($limit = 200)
+    public static function list_transfers($limit = 50, $offset = 0, &$total = null, $filters = [])
     {
         global $wpdb;
 
@@ -125,6 +125,7 @@ class TGS_POS_Money_Transfer_Service
         }
 
         $limit = max(1, min(500, (int) $limit));
+        $offset = max(0, (int) $offset);
         $where = [
             'is_deleted = 0',
             'transfer_state <> ' . self::TRANSFER_NONE,
@@ -138,16 +139,16 @@ class TGS_POS_Money_Transfer_Service
             $args = array_merge($args, $scope, $scope, $scope);
         }
 
-        $sql = 'SELECT * FROM ' . self::t_voucher() . ' WHERE ' . implode(' AND ', $where) . ' ORDER BY voucher_id DESC LIMIT %d';
-        $args[] = $limit;
-        $rows = $wpdb->get_results($wpdb->prepare($sql, $args), ARRAY_A) ?: [];
+        $where_sql = implode(' AND ', $where);
+        $sql = 'SELECT * FROM ' . self::t_voucher() . ' WHERE ' . $where_sql . ' ORDER BY voucher_id DESC';
+        $rows = $wpdb->get_results(empty($args) ? $sql : $wpdb->prepare($sql, $args), ARRAY_A) ?: [];
 
         $banks = [];
         foreach (self::banks() as $bank) {
             $banks[(int) $bank['bank_id']] = $bank;
         }
 
-        return array_map(static function ($row) use ($banks) {
+        $rows = array_map(static function ($row) use ($banks) {
             $status = (int) ($row['status'] ?? 0);
             $from_bank = !empty($row['bank_id']) && isset($banks[(int) $row['bank_id']]) ? $banks[(int) $row['bank_id']] : null;
             $to_bank = !empty($row['counter_bank_id']) && isset($banks[(int) $row['counter_bank_id']]) ? $banks[(int) $row['counter_bank_id']] : null;
@@ -162,6 +163,40 @@ class TGS_POS_Money_Transfer_Service
             $row['counter_blog_name'] = !empty($row['counter_blog_id']) ? get_blog_option((int) $row['counter_blog_id'], 'blogname', 'Site #' . (int) $row['counter_blog_id']) : get_bloginfo('name');
             return $row;
         }, $rows);
+
+        $filters = is_array($filters) ? $filters : [];
+        $rows = array_values(array_filter($rows, static function ($row) use ($filters) {
+            $values = [
+                'code' => (string) ($row['voucher_code'] ?? ''),
+                'from' => (string) ($row['from_label'] ?? ''),
+                'to' => (string) ($row['to_label'] ?? ''),
+                'amount' => number_format((float) ($row['amount'] ?? 0), 0, ',', '.') . 'đ',
+                'status' => (string) ($row['status_label'] ?? ''),
+                'date' => (string) ($row['voucher_date'] ?? ''),
+            ];
+            foreach ($filters as $key => $needle) {
+                if ($key === 'amount') {
+                    $numeric_needle = preg_replace('/\D+/', '', (string) $needle);
+                    $numeric_value = preg_replace('/\D+/', '', (string) $values[$key]);
+                    if (trim((string) $needle) !== '' && ($numeric_needle === '' || strpos($numeric_value, $numeric_needle) === false)) {
+                        return false;
+                    }
+                    continue;
+                }
+                $needle = mb_strtolower(remove_accents(trim((string) $needle)));
+                if ($needle === '' || !array_key_exists($key, $values)) {
+                    continue;
+                }
+                $haystack = mb_strtolower(remove_accents((string) $values[$key]));
+                if (mb_strpos($haystack, $needle) === false) {
+                    return false;
+                }
+            }
+            return true;
+        }));
+
+        $total = count($rows);
+        return array_slice($rows, $offset, $limit);
     }
 
     public static function search_users($query, $blog_id = 0)

@@ -508,57 +508,6 @@ body.pos-ui-v2 .pit-modal .pos-btn:disabled {
     margin-bottom: 3px;
 }
 
-/* ---------- Phân trang ---------- */
-
-.pit-pager {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px;
-    flex-wrap: wrap;
-    margin-top: 10px;
-    font-size: 13px;
-    color: var(--pos-ui-muted, #64748b);
-}
-
-.pit-pager-buttons {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.pit-page-num {
-    min-width: 32px;
-    height: 32px;
-    border-radius: 8px;
-    border: 1px solid var(--pos-ui-border, #b8c5d6);
-    background: #fff;
-    color: #374151;
-    font-weight: 600;
-    font-size: 13px;
-    cursor: pointer;
-}
-
-.pit-page-num:hover:not(:disabled):not(.is-active) {
-    background: var(--pos-ui-surface-soft, #f8fafc);
-}
-
-.pit-page-num.is-active {
-    background: var(--pos-ui-primary, #2563eb);
-    border-color: var(--pos-ui-primary, #2563eb);
-    color: #fff;
-}
-
-.pit-page-num:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
-}
-
-.pit-pager-gap {
-    color: #cbd5e1;
-    padding: 0 2px;
-}
-
 /* ---------- Hộp thoại ---------- */
 
 .pit-modal {

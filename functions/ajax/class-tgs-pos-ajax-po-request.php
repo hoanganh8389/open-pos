@@ -365,10 +365,79 @@ class TGS_POS_Ajax_PO_Request
         global $wpdb;
         $table_header = $wpdb->base_prefix . 'global_po_adjustment';
         if (!self::table_exists($table_header)) {
-            wp_send_json_success(['rows' => []]);
+            wp_send_json_success([
+                'rows' => [],
+                'pagination' => ['page' => 1, 'per_page' => 50, 'total' => 0, 'total_pages' => 1],
+            ]);
         }
 
         $blog_id = (int) get_current_blog_id();
+        $page = max(1, intval($_POST['page'] ?? 1));
+        $per_page = 50;
+        $offset = ($page - 1) * $per_page;
+        $where = [
+            'intent = %s',
+            '(request_blog_id = %d OR transfer_blog_id = %d OR receive_blog_id = %d)',
+        ];
+        $args = ['shop_transfer_to_shop', $blog_id, $blog_id, $blog_id];
+        $filters = json_decode(wp_unslash($_POST['column_filters'] ?? '{}'), true);
+        $filters = is_array($filters) ? $filters : [];
+        $text_columns = [
+            'code' => 'po_code',
+            'from_shop' => "CONCAT_WS(' ', transfer_blog_name, request_blog_name)",
+            'to_shop' => 'receive_blog_name',
+        ];
+        foreach ($text_columns as $key => $column) {
+            $value = sanitize_text_field($filters[$key] ?? '');
+            if ($value !== '') {
+                $where[] = "COALESCE({$column}, '') LIKE %s";
+                $args[] = '%' . $wpdb->esc_like($value) . '%';
+            }
+        }
+        $status_filter = sanitize_text_field($filters['status'] ?? '');
+        if ($status_filter !== '') {
+            $normalized_status = mb_strtolower(remove_accents($status_filter));
+            $status_labels = [
+                'draft' => 'nhap', 'pending' => 'cho duyet', 'approved' => 'da duyet',
+                'rejected' => 'tu choi', 'cancelled' => 'da huy', 'converted' => 'da chuyen doi',
+            ];
+            $matched_statuses = array_keys(array_filter($status_labels, static function ($label) use ($normalized_status) {
+                return mb_strpos($label, $normalized_status) !== false;
+            }));
+            if (!empty($matched_statuses)) {
+                $where[] = 'status IN (' . implode(',', array_fill(0, count($matched_statuses), '%s')) . ')';
+                $args = array_merge($args, $matched_statuses);
+            } else {
+                $where[] = 'status LIKE %s';
+                $args[] = '%' . $wpdb->esc_like($status_filter) . '%';
+            }
+        }
+        foreach (['items' => 'total_items', 'quantity' => 'total_quantity'] as $key => $column) {
+            $raw_value = trim((string) ($filters[$key] ?? ''));
+            $value = preg_replace('/\D+/', '', $raw_value);
+            if ($value !== '') {
+                $where[] = "CAST({$column} AS CHAR) LIKE %s";
+                $args[] = '%' . $wpdb->esc_like($value) . '%';
+            } elseif ($raw_value !== '') {
+                $where[] = '1 = 0';
+            }
+        }
+        $created_filter = sanitize_text_field($filters['created'] ?? '');
+        if ($created_filter !== '') {
+            if (preg_match('/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/', $created_filter, $match)) {
+                $created_filter = !empty($match[3])
+                    ? sprintf('%04d-%02d-%02d', $match[3], $match[2], $match[1])
+                    : sprintf('-%02d-%02d', $match[2], $match[1]);
+            }
+            $where[] = 'CAST(created_at AS CHAR) LIKE %s';
+            $args[] = '%' . $wpdb->esc_like($created_filter) . '%';
+        }
+        $where_sql = implode(' AND ', $where);
+        $total = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$table_header} WHERE {$where_sql}",
+            $args
+        ));
+        $query_args = array_merge($args, [$per_page, $offset]);
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT po_id, po_code, status, intent,
@@ -378,19 +447,23 @@ class TGS_POS_Ajax_PO_Request
                         total_items, total_quantity,
                         note, created_at, updated_at
                  FROM {$table_header}
-                 WHERE intent = %s
-                   AND (request_blog_id = %d OR transfer_blog_id = %d OR receive_blog_id = %d)
+                 WHERE {$where_sql}
                  ORDER BY po_id DESC
-                 LIMIT 500",
-                'shop_transfer_to_shop',
-                $blog_id,
-                $blog_id,
-                $blog_id
+                 LIMIT %d OFFSET %d",
+                $query_args
             ),
             ARRAY_A
         ) ?: [];
 
-        wp_send_json_success(['rows' => $rows]);
+        wp_send_json_success([
+            'rows' => $rows,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $per_page,
+                'total' => $total,
+                'total_pages' => max(1, (int) ceil($total / $per_page)),
+            ],
+        ]);
     }
 
     public static function get_request_detail()

@@ -30,7 +30,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
-            <table class="min-w-full text-sm" id="orders-table">
+            <table class="min-w-full text-sm" id="orders-table" data-excel-server="true">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 px-2 text-center">STT</th>
@@ -97,6 +97,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </tfoot>
             </table>
         </div>
+        <div id="orders-pagination"></div>
     </div>
 </div>
 
@@ -377,6 +378,8 @@ const storeConfig = {
 
 let orders = [];
 let filteredOrders = [];
+let ordersPagination = { page: 1, total: 0, total_pages: 1 };
+let orderFilterTimer = null;
 let currentOrderDetail = null;
 let returnModalSaleLedgerId = null;
 let returnModalItems = [];
@@ -508,7 +511,13 @@ function setLoading(isLoading) {
 }
 
 function normalizeText(value) {
-    return String(value || '').toLowerCase().trim();
+    return String(value || '')
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/\u0111/g, 'd')
+        .replace(/\u0110/g, 'D')
+        .toLowerCase()
+        .trim();
 }
 
 function getColumnValue(order, key) {
@@ -655,13 +664,15 @@ async function saveOrderNote() {
  * đó không còn dòng nào — lúc ấy mới quay về "Tất cả", nếu không bảng trống
  * trơn mà không hiểu vì sao.
  */
-function refreshPaymentFilterOptions() {
+function refreshPaymentFilterOptions(allValues = null) {
     const select = document.getElementById('order-filter-payment');
     if (!select) return;
 
-    const values = [...new Set(
-        orders.map((order) => String(getColumnValue(order, 'payment') || '').trim()).filter(Boolean)
-    )].sort((left, right) => left.localeCompare(right, 'vi'));
+    const sourceValues = Array.isArray(allValues)
+        ? allValues
+        : orders.map((order) => String(getColumnValue(order, 'payment') || '').trim());
+    const values = [...new Set(sourceValues.filter(Boolean))]
+        .sort((left, right) => left.localeCompare(right, 'vi'));
 
     const current = select.value;
 
@@ -681,6 +692,10 @@ function applyColumnFilters() {
         return Object.entries(columnFilters).every(([key, value]) => {
             const needle = normalizeText(value);
             if (!needle) return true;
+            if (key === 'total' || key === 'items') {
+                const numericNeedle = String(value).replace(/\D+/g, '');
+                return numericNeedle !== '' && String(getColumnValue(order, key)).replace(/\D+/g, '').includes(numericNeedle);
+            }
             return normalizeText(getColumnValue(order, key)).includes(needle);
         });
     });
@@ -797,7 +812,7 @@ function renderOrdersTable() {
             '';
         return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-order-id="${Number(order.id || 0)}">
-                    <td class="py-1 px-1 text-center">${idx + 1}</td>
+                    <td class="py-1 px-1 text-center">${((Number(ordersPagination.page || 1) - 1) * 50) + idx + 1}</td>
                     <td class="py-1 px-1"><span class="inline-flex items-center">${escapeHtml(order.code || '')}${promoGiftIcon}</span></td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
@@ -830,7 +845,11 @@ function renderOrdersTable() {
     updateOrdersFooter();
 }
 
-async function loadOrders() {
+function renderOrdersPagination() {
+    window.TGSPosPagination?.render('orders-pagination', ordersPagination, loadOrders);
+}
+
+async function loadOrders(page = 1) {
     const startDate = document.getElementById('order-start-date').value;
     const endDate = document.getElementById('order-end-date').value;
 
@@ -845,11 +864,12 @@ async function loadOrders() {
     const fd = new FormData();
     fd.append('action', 'tgs_pos_list_orders');
     fd.append('nonce', nonce);
-    fd.append('page', '1');
-    fd.append('per_page', '500');
+    fd.append('page', String(page));
+    fd.append('per_page', '50');
     fd.append('date_filter', 'custom');
     fd.append('start_date', safeStart);
     fd.append('end_date', safeEnd);
+    fd.append('column_filters', JSON.stringify(columnFilters));
 
     setLoading(true);
     try {
@@ -860,15 +880,18 @@ async function loadOrders() {
         const data = await response.json();
         const payload = data && data.success ? data.data : {};
         orders = Array.isArray(payload.items) ? payload.items : [];
-        refreshPaymentFilterOptions();
+        ordersPagination = { ...ordersPagination, ...(payload.pagination || {}), page: Number(page) };
+        refreshPaymentFilterOptions(payload.filter_options?.payments || null);
         applyColumnFilters();
     } catch (error) {
         orders = [];
         filteredOrders = [];
+        ordersPagination = { page: 1, total: 0, total_pages: 1 };
         alert('Không tải được danh sách đơn hàng');
     } finally {
         isOrdersLoading = false;
         renderOrdersTable();
+        renderOrdersPagination();
     }
 }
 
@@ -1215,8 +1238,8 @@ function initEvents() {
             const key = event.target.getAttribute('data-col-filter');
             if (!key || !(key in columnFilters)) return;
             columnFilters[key] = event.target.value || '';
-            applyColumnFilters();
-            renderOrdersTable();
+            window.clearTimeout(orderFilterTimer);
+            orderFilterTimer = window.setTimeout(() => loadOrders(1), 300);
         };
 
         // Ô chọn không bắn 'input' trên mọi trình duyệt nên phải nghe 'change'
@@ -1339,6 +1362,44 @@ function openReturnModalFromDetail() {
     }
     if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
 })();
+
+document.getElementById('orders-table')?.addEventListener('pos:excel-export-all', function(event) {
+    event.detail.handled = true;
+    (async () => {
+        const startDate = document.getElementById('order-start-date').value;
+        const endDate = document.getElementById('order-end-date').value;
+        const safeStart = startDate <= endDate ? startDate : endDate;
+        const safeEnd = startDate <= endDate ? endDate : startDate;
+        const rows = await window.TGSPosPagination.collectAll(async (page) => {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_list_orders');
+            fd.append('nonce', nonce);
+            fd.append('page', String(page));
+            fd.append('per_page', '50');
+            fd.append('date_filter', 'custom');
+            fd.append('start_date', safeStart);
+            fd.append('end_date', safeEnd);
+            fd.append('column_filters', JSON.stringify(columnFilters));
+            const response = await fetch(ajaxUrl, { method: 'POST', body: fd });
+            const json = await response.json();
+            if (!json?.success) throw new Error(json?.data?.message || 'Không lấy được dữ liệu đơn hàng.');
+            return { rows: json.data?.items || [], pagination: json.data?.pagination || {} };
+        }, event.detail.onProgress);
+        event.detail.resolve(rows.map((order, index) => [
+            index + 1,
+            order.code || '',
+            order.customer_name || 'Khách lẻ',
+            order.customer_phone || order.user_login || '-',
+            order.payment_display_text || order.payment_method_label || getPaymentMethodText(order.payment_method),
+            `${formatNumber(order.total || 0)}đ`,
+            `${formatNumber(order.paid_total || 0)}đ`,
+            renderDebtText(order),
+            formatNumber(order.item_count || 0),
+            formatDateTime(order.created_at),
+            order.order_note || '',
+        ]));
+    })().catch(event.detail.reject);
+});
 
 document.addEventListener('DOMContentLoaded', () => {
     initEvents();

@@ -96,6 +96,28 @@
     return rows;
   }
 
+  async function getServerRows(table, onProgress) {
+    if (table.dataset.excelServer !== "true") return null;
+
+    let resolveProvider;
+    let rejectProvider;
+    const providerResult = new Promise((resolve, reject) => {
+      resolveProvider = resolve;
+      rejectProvider = reject;
+    });
+    const detail = {
+      handled: false,
+      onProgress,
+      resolve: resolveProvider,
+      reject: rejectProvider,
+    };
+    table.dispatchEvent(new CustomEvent("pos:excel-export-all", { detail }));
+    if (!detail.handled) return null;
+
+    const rows = await providerResult;
+    return Array.isArray(rows) ? rows : [];
+  }
+
   function getColumnWidths(table, headers) {
     const headerCells = table.querySelectorAll("thead tr th");
     const cols = table.querySelectorAll("colgroup col");
@@ -294,9 +316,13 @@
           }
 
           setExportProgress(exportButton, 6);
-          const rows = await getBodyRows(table, (progress) => {
+          const progressHandler = (progress) => {
             setExportProgress(exportButton, progress);
-          });
+          };
+          const serverRows = await getServerRows(table, progressHandler);
+          const rows = serverRows === null
+            ? await getBodyRows(table, progressHandler)
+            : serverRows;
           const colWidths = getColumnWidths(table, headers);
           setExportProgress(exportButton, 58);
           await waitForPaint();

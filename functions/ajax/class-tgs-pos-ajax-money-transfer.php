@@ -47,13 +47,25 @@ class TGS_POS_Ajax_Money_Transfer
     {
         self::check();
 
-        $limit = isset($_POST['limit']) ? (int) $_POST['limit'] : 200;
-        $rows = TGS_POS_Money_Transfer_Service::list_transfers($limit);
+        $page = max(1, intval($_POST['page'] ?? 1));
+        $per_page = 50;
+        $total = 0;
+        $filters = json_decode(wp_unslash($_POST['column_filters'] ?? '{}'), true);
+        $filters = is_array($filters) ? $filters : [];
+        $rows = TGS_POS_Money_Transfer_Service::list_transfers($per_page, ($page - 1) * $per_page, $total, $filters);
         if (is_wp_error($rows)) {
             wp_send_json_error(['message' => $rows->get_error_message()], 400);
         }
 
-        wp_send_json_success(['rows' => $rows]);
+        wp_send_json_success([
+            'rows' => $rows,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $per_page,
+                'total' => $total,
+                'total_pages' => max(1, (int) ceil($total / $per_page)),
+            ],
+        ]);
     }
 
     public static function search_user()

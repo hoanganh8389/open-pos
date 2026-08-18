@@ -369,68 +369,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
     font-weight: 700;
 }
 
-.tgs-expiring-toolbar-controls {
-    display: inline-flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: 8px;
-    padding: 0;
-    border: 0;
-    border-radius: 0;
-    background: transparent;
-    box-shadow: none;
-    flex-wrap: nowrap;
-    flex: 0 0 auto;
-}
-
-.tgs-expiring-toolbar-label {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: #64748b;
-    white-space: nowrap;
-    line-height: 1;
-}
-
-.tgs-expiring-page-size {
-    width: auto;
-    min-width: 118px;
-    height: 36px;
-    border-radius: 12px;
-    background: #f8fafc;
-    border-color: #dbe4ee;
-    padding-left: 10px;
-    padding-right: 36px;
-    font-size: 12px;
-    line-height: 1;
-}
-
-.tgs-expiring-nav-btn {
-    min-width: 74px;
-    height: 36px;
-    border-radius: 12px;
-    border: 1px solid #dbe4ee;
-    background: #fff;
-    color: #334155;
-    font-weight: 600;
-    font-size: 12px;
-    line-height: 1;
-    transition: all 0.2s ease;
-}
-
-.tgs-expiring-nav-btn:hover:not(:disabled) {
-    border-color: var(--pos-accent);
-    color: var(--pos-accent);
-    background: #f8fafc;
-}
-
-    .tgs-expiring-nav-btn:disabled {
-        opacity: 0.45;
-        cursor: not-allowed;
-        box-shadow: none;
-    }
-
     .tgs-strategic-groups {
         display: flex;
         flex-wrap: wrap;
@@ -521,16 +459,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
         white-space: normal;
     }
 
-    .tgs-expiring-toolbar-controls {
-        width: 100%;
-        justify-content: flex-start;
-        overflow-x: auto;
-    }
-
-    .tgs-expiring-page-size,
-    .tgs-expiring-nav-btn {
-        flex: 0 0 auto;
-    }
 }
 </style>
 
@@ -879,42 +807,8 @@ jQuery(document).ready(function($) {
 
     var unifiedProducts = [];
     var filteredProducts = [];
-    var currentPage = 1;
-    var pageSize = 100;
     var filterRenderTimer = null;
     var selectedStrategicGroups = [];
-
-    function ensureToolbarUi() {
-        if ($('#tgs-pagination-summary').length) {
-            return;
-        }
-
-        var meta = $('#tgs-unified-meta');
-        if (!meta.length) {
-            return;
-        }
-
-        if (!$('#tgs-last-updated').length) {
-            meta.before('<p id="tgs-last-updated" class="text-xs text-slate-500 mb-2"></p>');
-        }
-
-        meta.after(
-            '<div id="tgs-expiring-toolbar" class="mt-3 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">' +
-            '<div id="tgs-pagination-summary" class="text-sm text-slate-500"></div>' +
-            '<div class="flex items-center gap-2">' +
-            '<label for="tgs-page-size" class="text-sm text-slate-500">Hiá»ƒn thá»‹</label>' +
-            '<select id="tgs-page-size" class="pos-filter-input !w-auto !min-w-[110px]">' +
-            '<option value="100" selected>100 dÃ²ng</option>' +
-            '<option value="250">250 dÃ²ng</option>' +
-            '<option value="500">500 dÃ²ng</option>' +
-            '<option value="all">Táº¥t cáº£</option>' +
-            '</select>' +
-            '<button type="button" id="tgs-page-prev" class="pos-btn pos-btn-secondary" disabled>TrÆ°á»›c</button>' +
-            '<button type="button" id="tgs-page-next" class="pos-btn pos-btn-secondary" disabled>Sau</button>' +
-            '</div>' +
-            '</div>'
-        );
-    }
 
     function buildProductSearchIndex(product, index) {
         var aggregateQty = getProductAggregateQty(product);
@@ -1116,17 +1010,6 @@ jQuery(document).ready(function($) {
         meta.parent().after(
             '<div id="tgs-expiring-toolbar" class="tgs-expiring-toolbar">' +
             '<div id="tgs-pagination-summary" class="tgs-expiring-summary"></div>' +
-            '<div class="tgs-expiring-toolbar-controls">' +
-            '<label for="tgs-page-size" class="tgs-expiring-toolbar-label">Hiển thị</label>' +
-            '<select id="tgs-page-size" class="pos-filter-input tgs-expiring-page-size">' +
-            '<option value="100" selected>100 dòng</option>' +
-            '<option value="250">250 dòng</option>' +
-            '<option value="500">500 dòng</option>' +
-            '<option value="all">Tất cả</option>' +
-            '</select>' +
-            '<button type="button" id="tgs-page-prev" class="tgs-expiring-nav-btn" disabled>Trước</button>' +
-            '<button type="button" id="tgs-page-next" class="tgs-expiring-nav-btn" disabled>Sau</button>' +
-            '</div>' +
             '</div>'
         );
     }
@@ -1203,52 +1086,19 @@ jQuery(document).ready(function($) {
         });
     }
 
-    function getCurrentPageSize(totalItems) {
-        if (pageSize === 'all') {
-            return Math.max(totalItems, 1);
-        }
-
-        var parsedSize = Number(pageSize || 100);
-        return parsedSize > 0 ? parsedSize : 100;
-    }
-
     function updatePaginationUi(totalItems) {
         ensureToolbarUi();
 
-        var effectivePageSize = getCurrentPageSize(totalItems);
-        var totalPages = totalItems ? Math.ceil(totalItems / effectivePageSize) : 1;
-
-        if (currentPage > totalPages) {
-            currentPage = totalPages;
-        }
-        if (currentPage < 1) {
-            currentPage = 1;
-        }
-
-        var start = totalItems ? ((currentPage - 1) * effectivePageSize) + 1 : 0;
-        var end = totalItems ? Math.min(start + effectivePageSize - 1, totalItems) : 0;
-
         $('#tgs-pagination-summary').html(
             totalItems ?
-            ('<strong>' + formatNumber(start) + ' - ' + formatNumber(end) +
-                '</strong><span>/</span><span>' + formatNumber(totalItems) + ' sản phẩm</span>') :
+            ('<strong>' + formatNumber(totalItems) + '</strong><span>sản phẩm</span>') :
             '<strong>0</strong><span>/</span><span>Không có sản phẩm phù hợp</span>'
         );
-        $('#tgs-page-prev').prop('disabled', currentPage <= 1);
-        $('#tgs-page-next').prop('disabled', currentPage >= totalPages || totalItems === 0);
     }
 
-    function renderVisibleProducts(resetPage) {
-        if (resetPage !== false) {
-            currentPage = 1;
-        }
-
+    function renderVisibleProducts() {
         filteredProducts = getVisibleProducts();
-
-        var effectivePageSize = getCurrentPageSize(filteredProducts.length);
-        var startIndex = (currentPage - 1) * effectivePageSize;
-        var pageProducts = filteredProducts.slice(startIndex, startIndex + effectivePageSize);
-        var rowItems = pageProducts.map(function(product) {
+        var rowItems = filteredProducts.map(function(product) {
             return {
                 product: product,
                 index: product.__rowIndex
@@ -1292,7 +1142,6 @@ jQuery(document).ready(function($) {
             '</td></tr>');
         ensureToolbarUi();
         $('#tgs-pagination-summary').text('');
-        $('#tgs-page-prev, #tgs-page-next').prop('disabled', true);
     }
 
     function loadDateMonitor() {
@@ -1301,7 +1150,6 @@ jQuery(document).ready(function($) {
 
         unifiedProducts = [];
         filteredProducts = [];
-        currentPage = 1;
         showTableMessage('Đang tổng hợp dữ liệu sản phẩm...');
 
         $.ajax({
@@ -1352,11 +1200,6 @@ jQuery(document).ready(function($) {
             scheduleRender(true);
         });
 
-    $(document).on('change', '#tgs-page-size', function() {
-        pageSize = $(this).val() || '100';
-        renderVisibleProducts(true);
-    });
-
     $(document).on('click', '.tgs-strategic-chip', function() {
         var groupName = String($(this).data('groupName') || '');
         if (!groupName) {
@@ -1372,23 +1215,6 @@ jQuery(document).ready(function($) {
 
         renderStrategicGroupFilters(unifiedProducts);
         renderVisibleProducts(true);
-    });
-
-    $(document).on('click', '#tgs-page-prev', function() {
-        if (currentPage > 1) {
-            currentPage -= 1;
-            renderVisibleProducts(false);
-        }
-    });
-
-    $(document).on('click', '#tgs-page-next', function() {
-        var effectivePageSize = getCurrentPageSize(filteredProducts.length);
-        var totalPages = filteredProducts.length ? Math.ceil(filteredProducts.length /
-            effectivePageSize) : 1;
-        if (currentPage < totalPages) {
-            currentPage += 1;
-            renderVisibleProducts(false);
-        }
     });
 
     $(document).on('click', '.tgs-open-detail', function() {

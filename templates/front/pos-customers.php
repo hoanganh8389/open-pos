@@ -76,22 +76,7 @@ tgs_pos_layout_header('POS Customers', 'customers');
         'empty_text' => 'Chưa có khách hàng nào.',
     ]);
     ?>
-    <div
-        class="flex items-center justify-between gap-3 px-4 py-3 bg-white border border-t-0 border-gray-200 rounded-b-xl">
-        <div id="customers-pagination-summary" class="text-sm text-gray-500">0 khách hàng</div>
-        <div class="flex items-center gap-2">
-            <button id="customers-prev-page" type="button"
-                class="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
-                Trước
-            </button>
-            <div id="customers-page-indicator" class="min-w-[96px] text-center text-sm font-medium text-gray-700">Trang
-                1/1</div>
-            <button id="customers-next-page" type="button"
-                class="px-3 py-2 border border-gray-300 rounded-lg text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed">
-                Sau
-            </button>
-        </div>
-    </div>
+    <div id="customers-pagination"></div>
 </div>
 
 <div id="customer-orders-modal" class="fixed inset-0 z-50 flex items-center justify-center p-4 hidden">
@@ -237,7 +222,7 @@ let currentCustomer = null;
 let customerFilterDebounce = null;
 let customersPagination = {
     page: 1,
-    per_page: 25,
+    per_page: 50,
     total_items: 0,
     total_pages: 1,
 };
@@ -272,31 +257,7 @@ function setCustomersLoading(isLoading) {
 }
 
 function renderCustomersPagination() {
-    const summary = document.getElementById('customers-pagination-summary');
-    const indicator = document.getElementById('customers-page-indicator');
-    const prevBtn = document.getElementById('customers-prev-page');
-    const nextBtn = document.getElementById('customers-next-page');
-    const page = Number(customersPagination.page || 1);
-    const totalPages = Number(customersPagination.total_pages || 1);
-    const totalItems = Number(customersPagination.total_items || 0);
-
-    if (summary) {
-        if (!totalItems) {
-            summary.textContent = '0 khách hàng';
-        } else {
-            const start = ((page - 1) * Number(customersPagination.per_page || 25)) + 1;
-            const end = Math.min(start + customers.length - 1, totalItems);
-            summary.textContent =
-                `${formatNumber(totalItems)} khách hàng, hiển thị ${formatNumber(start)}-${formatNumber(end)}`;
-        }
-    }
-
-    if (indicator) {
-        indicator.textContent = `Trang ${formatNumber(page)}/${formatNumber(totalPages)}`;
-    }
-
-    if (prevBtn) prevBtn.disabled = isCustomersLoading || page <= 1;
-    if (nextBtn) nextBtn.disabled = isCustomersLoading || page >= totalPages;
+    window.TGSPosPagination?.render('customers-pagination', customersPagination, loadAllCustomers);
 }
 
 function renderCustomers() {
@@ -352,7 +313,7 @@ function loadAllCustomers(page = 1) {
     fd.append('nonce', nonce);
     fd.append('get_all', '1');
     fd.append('page', String(page));
-    fd.append('per_page', String(customersPagination.per_page || 25));
+    fd.append('per_page', '50');
     fd.append('column_filters', JSON.stringify(columnFilters));
     if (!customerStatsLoaded) {
         fd.append('include_stats', '1');
@@ -813,16 +774,36 @@ document.querySelectorAll('[data-customer-return-close]').forEach((button) => {
     button.addEventListener('click', closeCustomerReturnModal);
 });
 
-document.getElementById('customers-prev-page').addEventListener('click', () => {
-    const targetPage = Number(customersPagination.page || 1) - 1;
-    if (targetPage < 1) return;
-    loadAllCustomers(targetPage);
-});
-
-document.getElementById('customers-next-page').addEventListener('click', () => {
-    const targetPage = Number(customersPagination.page || 1) + 1;
-    if (targetPage > Number(customersPagination.total_pages || 1)) return;
-    loadAllCustomers(targetPage);
+const customersTable = document.getElementById('customers-table');
+if (customersTable) customersTable.dataset.excelServer = 'true';
+customersTable?.addEventListener('pos:excel-export-all', function(event) {
+    event.detail.handled = true;
+    (async () => {
+        const rows = await window.TGSPosPagination.collectAll(async (page) => {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_search_customer');
+            fd.append('query', '');
+            fd.append('nonce', nonce);
+            fd.append('get_all', '1');
+            fd.append('page', String(page));
+            fd.append('per_page', '50');
+            fd.append('column_filters', JSON.stringify(columnFilters));
+            const response = await fetch(ajaxUrl, { method: 'POST', body: fd });
+            const json = await response.json();
+            if (!json?.success) throw new Error(json?.data?.message || 'Không lấy được dữ liệu khách hàng.');
+            return { rows: json.data?.items || [], pagination: json.data?.pagination || {} };
+        }, event.detail.onProgress);
+        event.detail.resolve(rows.map((customer, index) => [
+            index + 1,
+            customer.name || 'Khách hàng',
+            customer.phone || '-',
+            `${formatNumber(customer.total_spent || 0)}đ`,
+            formatNumber(customer.order_count || 0),
+            formatCustomerDate(customer.first_purchase_at),
+            customer.email || '-',
+            customer.address || '-',
+        ]));
+    })().catch(event.detail.reject);
 });
 
 document.addEventListener('DOMContentLoaded', () => loadAllCustomers(1));

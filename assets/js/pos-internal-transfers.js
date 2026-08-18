@@ -474,44 +474,10 @@
     }
 
     function renderPager(pagination) {
-        var host = $('pit-pager');
-        var pages = pagination.pages || 1;
-        var page = pagination.page || 1;
-
-        if (!pagination.total) {
-            host.innerHTML = '';
-            return;
-        }
-
-        var buttons = '<button type="button" class="pit-page-num" data-page="' + (page - 1) + '"' +
-            (page <= 1 ? ' disabled' : '') + '>‹</button>';
-
-        // Chỉ vẽ cửa sổ quanh trang hiện tại — shop lâu năm có thể vài trăm trang.
-        var from = Math.max(1, page - 2);
-        var to = Math.min(pages, from + 4);
-        from = Math.max(1, to - 4);
-
-        if (from > 1) {
-            buttons += '<button type="button" class="pit-page-num" data-page="1">1</button>';
-            if (from > 2) buttons += '<span class="pit-pager-gap">…</span>';
-        }
-
-        for (var i = from; i <= to; i++) {
-            buttons += '<button type="button" class="pit-page-num' + (i === page ? ' is-active' : '') +
-                '" data-page="' + i + '">' + i + '</button>';
-        }
-
-        if (to < pages) {
-            if (to < pages - 1) buttons += '<span class="pit-pager-gap">…</span>';
-            buttons += '<button type="button" class="pit-page-num" data-page="' + pages + '">' + pages + '</button>';
-        }
-
-        buttons += '<button type="button" class="pit-page-num" data-page="' + (page + 1) + '"' +
-            (page >= pages ? ' disabled' : '') + '>›</button>';
-
-        host.innerHTML =
-            '<div>Hiện <b>' + pagination.from + '–' + pagination.to + '</b> trong <b>' + pagination.total + '</b> phiếu</div>' +
-            '<div class="pit-pager-buttons">' + buttons + '</div>';
+        window.TGSPosPagination.render('pit-pager', pagination, function (page) {
+            state.page = page;
+            load(false);
+        });
     }
 
     /* ------------------------------------------------------------------ */
@@ -903,18 +869,6 @@
             if (button.dataset.act === 'detail') openDetail(id);
             else if (button.dataset.act === 'approve') approve(id, false);
             else if (button.dataset.act === 'reject') reject(id, false);
-        });
-
-        $('pit-pager').addEventListener('click', function (event) {
-            var button = event.target.closest('[data-page]');
-            if (!button || button.disabled) return;
-
-            var page = parseInt(button.dataset.page, 10);
-            if (page >= 1) {
-                state.page = page;
-                load(false);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
         });
 
         $('pit-m-actions').addEventListener('click', function (event) {

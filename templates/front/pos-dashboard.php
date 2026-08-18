@@ -41,7 +41,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             </div>
         </div>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mb-3">
+    <div class="dashboard-finance-grid">
         <div class="dashboard-card">
             <span class="dashboard-card__label">Tiền mặt thực thu</span>
             <strong id="dashboard-cash-revenue" class="dashboard-card__value">0đ</strong>
@@ -69,24 +69,6 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <span class="dashboard-card__label">Doanh thu cuối cùng</span>
             <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
             <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản/Thẻ - Tiền hoàn</span>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-5">
-        <div class="dashboard-card">
-            <span class="dashboard-card__label">Số đơn</span>
-            <strong id="dashboard-total-orders" class="dashboard-card__value">0</strong>
-            <span class="dashboard-card__hint">Tổng số đơn POS</span>
-        </div>
-        <div class="dashboard-card">
-            <span class="dashboard-card__label">Đơn hoàn</span>
-            <strong id="dashboard-return-orders" class="dashboard-card__value">0</strong>
-            <span class="dashboard-card__hint">Tổng số phiếu hoàn hàng</span>
-        </div>
-        <div class="dashboard-card dashboard-card--soft">
-            <span class="dashboard-card__label">Đơn có khuyến mãi</span>
-            <strong id="dashboard-promo-orders" class="dashboard-card__value">0</strong>
-            <span class="dashboard-card__hint">Số đơn có áp dụng ưu đãi</span>
         </div>
     </div>
 
@@ -226,6 +208,62 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     border: 1px solid rgba(148, 163, 184, 0.18);
     background: #ffffff;
     box-shadow: 0 8px 18px rgba(15, 23, 42, 0.04);
+}
+
+.dashboard-finance-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 0.65rem;
+    margin-bottom: 1rem;
+}
+
+.dashboard-finance-grid .dashboard-card {
+    min-width: 0;
+    min-height: 4.75rem;
+    gap: 0.12rem;
+    padding: 0.58rem 0.72rem;
+    border-radius: 0.8rem;
+}
+
+.dashboard-finance-grid .dashboard-card__label {
+    overflow: hidden;
+    font-size: 0.68rem;
+    letter-spacing: 0.045em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-finance-grid .dashboard-card__value {
+    overflow: hidden;
+    font-size: clamp(1rem, 1.35vw, 1.45rem);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.dashboard-finance-grid .dashboard-card__hint {
+    overflow: hidden;
+    font-size: 0.68rem;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+@media (max-width: 1023px) {
+    .dashboard-finance-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 767px) {
+    .dashboard-finance-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 479px) {
+    .dashboard-finance-grid {
+        grid-template-columns: 1fr;
+    }
 }
 
 .dashboard-card--soft {

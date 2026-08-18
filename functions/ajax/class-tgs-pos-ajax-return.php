@@ -415,43 +415,95 @@ class TGS_POS_Ajax_Return
         $person_tbl = $wpdb->prefix . 'local_ledger_person';
         $return_type = defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
 
+        $page = max(1, intval($_POST['page'] ?? 1));
+        $per_page = 50;
+        $offset = ($page - 1) * $per_page;
+        $where = [
+            'l.local_ledger_type = %d',
+            '(l.is_deleted = 0 OR l.is_deleted IS NULL)',
+        ];
+        $args = [$return_type];
+        $start_date = sanitize_text_field(wp_unslash($_POST['start_date'] ?? ''));
+        $end_date = sanitize_text_field(wp_unslash($_POST['end_date'] ?? ''));
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $start_date)) {
+            $where[] = 'DATE(l.created_at) >= %s';
+            $args[] = $start_date;
+        }
+        if (preg_match('/^\d{4}-\d{2}-\d{2}$/', $end_date)) {
+            $where[] = 'DATE(l.created_at) <= %s';
+            $args[] = $end_date;
+        }
+        $column_filters = json_decode(wp_unslash($_POST['column_filters'] ?? '{}'), true);
+        $column_filters = is_array($column_filters) ? $column_filters : [];
+        $text_columns = [
+            'code' => 'l.local_ledger_code',
+            'sale_code' => 'parent.local_ledger_code',
+            'customer' => 'p.local_ledger_person_name',
+            'phone' => 'p.local_ledger_person_phone',
+            'reason' => 'l.local_ledger_note',
+        ];
+        foreach ($text_columns as $key => $column) {
+            $value = sanitize_text_field($column_filters[$key] ?? '');
+            if ($value !== '') {
+                $where[] = "COALESCE({$column}, '') LIKE %s";
+                $args[] = '%' . $wpdb->esc_like($value) . '%';
+            }
+        }
+        foreach (['total' => 'l.local_ledger_total_amount', 'items' => 'item_count'] as $key => $column) {
+            $raw_value = trim((string) ($column_filters[$key] ?? ''));
+            $value = preg_replace('/\D+/', '', $raw_value);
+            if ($value !== '') {
+                if ($key === 'items') {
+                    $where[] = "CAST((SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger_item ri WHERE ri.local_ledger_id = l.local_ledger_id AND (ri.is_deleted = 0 OR ri.is_deleted IS NULL)) AS CHAR) LIKE %s";
+                } else {
+                    $where[] = "CAST({$column} AS CHAR) LIKE %s";
+                }
+                $args[] = '%' . $wpdb->esc_like($value) . '%';
+            } elseif ($raw_value !== '') {
+                $where[] = '1 = 0';
+            }
+        }
+        $created_filter = sanitize_text_field($column_filters['created'] ?? '');
+        if ($created_filter !== '') {
+            if (preg_match('/^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/', $created_filter, $date_match)) {
+                $created_filter = !empty($date_match[3])
+                    ? sprintf('%04d-%02d-%02d', $date_match[3], $date_match[2], $date_match[1])
+                    : sprintf('-%02d-%02d', $date_match[2], $date_match[1]);
+            }
+            $where[] = 'CAST(l.created_at AS CHAR) LIKE %s';
+            $args[] = '%' . $wpdb->esc_like($created_filter) . '%';
+        }
+        $where_sql = implode(' AND ', $where);
+        $total = (int) $wpdb->get_var($wpdb->prepare(
+            "SELECT COUNT(*) FROM {$ledger_tbl} l
+             LEFT JOIN {$person_tbl} p ON l.local_ledger_person_id = p.local_ledger_person_id
+             LEFT JOIN {$ledger_tbl} parent ON l.local_ledger_parent_id = parent.local_ledger_id
+             WHERE {$where_sql}",
+            $args
+        ));
+
+        $query_args = array_merge($args, [$per_page, $offset]);
         $rows = $wpdb->get_results($wpdb->prepare(
             "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_title,
                     l.local_ledger_total_amount, l.local_ledger_note, l.created_at,
                     l.local_ledger_parent_id, l.local_ledger_person_id, l.user_id,
                     p.local_ledger_person_name AS customer_name,
-                    p.local_ledger_person_phone AS customer_phone
+                    p.local_ledger_person_phone AS customer_phone,
+                    parent.local_ledger_code AS sale_code,
+                    (SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger_item ri
+                     WHERE ri.local_ledger_id = l.local_ledger_id
+                       AND (ri.is_deleted = 0 OR ri.is_deleted IS NULL)) AS item_count
                FROM {$ledger_tbl} l
                LEFT JOIN {$person_tbl} p ON l.local_ledger_person_id = p.local_ledger_person_id
-              WHERE l.local_ledger_type = %d
-                AND (l.is_deleted = 0 OR l.is_deleted IS NULL)
+               LEFT JOIN {$ledger_tbl} parent ON l.local_ledger_parent_id = parent.local_ledger_id
+              WHERE {$where_sql}
               ORDER BY l.local_ledger_id DESC
-              LIMIT 100",
-            $return_type
+              LIMIT %d OFFSET %d",
+            $query_args
         ));
 
         $items = [];
         foreach ($rows as $r) {
-            // Lấy số dòng items từ local_ledger_item_id JSON
-            $item_count = 0;
-            if (!empty($r->local_ledger_parent_id)) {
-                $item_count = (int) $wpdb->get_var($wpdb->prepare(
-                    "SELECT COUNT(*) FROM {$wpdb->prefix}local_ledger_item
-                      WHERE local_ledger_id = %d AND (is_deleted = 0 OR is_deleted IS NULL)",
-                    intval($r->local_ledger_id)
-                ));
-            }
-
-            // Lấy mã đơn bán gốc
-            $sale_code = '';
-            if (!empty($r->local_ledger_parent_id)) {
-                $sale_code = $wpdb->get_var($wpdb->prepare(
-                    "SELECT local_ledger_code FROM {$ledger_tbl}
-                      WHERE local_ledger_id = %d",
-                    intval($r->local_ledger_parent_id)
-                )) ?: '';
-            }
-
             // Lấy tên thu ngân
             $cashier_name = '';
             if (!empty($r->user_id)) {
@@ -467,15 +519,23 @@ class TGS_POS_Ajax_Return
                 'reason'           => (string) $r->local_ledger_note,
                 'created_at'       => (string) $r->created_at,
                 'sale_ledger_id'   => intval($r->local_ledger_parent_id),
-                'sale_code'        => $sale_code,
+                'sale_code'        => (string) ($r->sale_code ?? ''),
                 'customer_name'    => (string) ($r->customer_name ?: 'Khách lẻ'),
                 'customer_phone'   => (string) ($r->customer_phone ?: ''),
                 'cashier_name'     => $cashier_name,
-                'item_count'       => $item_count,
+                'item_count'       => (int) ($r->item_count ?? 0),
             ];
         }
 
-        wp_send_json_success(['items' => $items]);
+        wp_send_json_success([
+            'items' => $items,
+            'pagination' => [
+                'page' => $page,
+                'per_page' => $per_page,
+                'total' => $total,
+                'total_pages' => max(1, (int) ceil($total / $per_page)),
+            ],
+        ]);
     }
 
     // =========================================================================
