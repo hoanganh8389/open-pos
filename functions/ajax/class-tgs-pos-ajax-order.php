@@ -982,6 +982,11 @@ class TGS_POS_Ajax_Order
             return null;
         }
 
+        // Đợt chuẩn hoá quà tặng đã lấy tồn gộp một lượt rồi (prime_gift_lookup_cache)
+        if (self::$gift_lookup_cache !== null && array_key_exists($product_id, self::$gift_lookup_cache['stock'])) {
+            return self::$gift_lookup_cache['stock'][$product_id];
+        }
+
         if (!class_exists('TGS_POS_Ajax_Product')) {
             $product_ajax_file = WP_PLUGIN_DIR . '/tgs_pos/functions/ajax/class-tgs-pos-ajax-product.php';
             if (file_exists($product_ajax_file)) {
@@ -7211,8 +7216,21 @@ class TGS_POS_Ajax_Order
         }
     }
 
+    /**
+     * Bộ nhớ tạm CHỈ SỐNG TRONG MỘT REQUEST cho khâu chuẩn hoá quà tặng.
+     *
+     * Không phải cache dữ liệu: mỗi lần POS hỏi khuyến mãi là một request mới,
+     * bộ nhớ này dựng lại từ đầu nên tồn/giá vẫn realtime. Nó chỉ để một đợt
+     * chuẩn hoá không hỏi đi hỏi lại cùng một mã hàng.
+     *
+     * @var array|null ['by_sku'=>[], 'by_id'=>[], 'stock'=>[], 'has_hsd'=>[]]
+     */
+    private static $gift_lookup_cache = null;
+
     private static function normalize_promotions_for_local_shop(array $promotions): array
     {
+        self::prime_gift_lookup_cache($promotions);
+
         $normalized = [];
         foreach ($promotions as $promotion) {
             if (!is_array($promotion)) {
@@ -7221,6 +7239,155 @@ class TGS_POS_Ajax_Order
             $normalized[] = self::normalize_single_promotion_for_local_shop($promotion);
         }
         return $normalized;
+    }
+
+    /**
+     * NẠP TRƯỚC MỘT LƯỢT cho toàn bộ quà tặng của mọi chương trình.
+     *
+     * Trước đây mỗi dòng quà tự đi hỏi riêng: 1 lượt tra sản phẩm theo SKU
+     * (kèm luôn tồn + bảng giá), 1 lượt tra lại chính sản phẩm đó để lấy tồn,
+     * 1 lượt nữa hỏi hàng con HSD. Một chương trình 13 dòng quà là hơn trăm
+     * câu lệnh — đó là lý do bảng khuyến mãi mở ra chậm.
+     *
+     * Ở đây gom hết SKU / id của mọi dòng quà rồi hỏi GỘP đúng hai lượt:
+     * một lượt lấy sản phẩm + tồn, một lượt lấy hàng con theo HSD.
+     *
+     * Tra sót thì không sao: hàm tra lẻ bên dưới vẫn tự đi hỏi như cũ.
+     */
+    private static function prime_gift_lookup_cache(array $promotions): void
+    {
+        self::$gift_lookup_cache = [
+            'by_sku'  => [],
+            'by_id'   => [],
+            'stock'   => [],
+            'has_hsd' => [],
+        ];
+
+        if (!class_exists('TGS_POS_Global_Products') || !TGS_POS_Global_Products::ensure_source()) {
+            return;
+        }
+
+        [$skus, $ids] = self::collect_gift_lookup_keys($promotions);
+        if (empty($skus) && empty($ids)) {
+            return;
+        }
+
+        $blog_id = get_current_blog_id();
+
+        $rows_by_sku = !empty($skus)
+            ? TGS_POS_Global_Products::get_products_by_skus($skus, $blog_id)
+            : [];
+
+        // Chỉ hỏi theo id những mã KHÔNG tra được bằng SKU (quà cũ chỉ lưu id)
+        $unresolved_ids = [];
+        foreach ($ids as $id) {
+            $unresolved_ids[$id] = true;
+        }
+        foreach ($rows_by_sku as $row) {
+            unset($unresolved_ids[(int) ($row['global_product_name_id'] ?? 0)]);
+        }
+        $rows_by_id = !empty($unresolved_ids) && method_exists('TGS_POS_Global_Products', 'get_products_by_ids')
+            ? TGS_POS_Global_Products::get_products_by_ids(array_keys($unresolved_ids), $blog_id)
+            : [];
+
+        $all_rows = array_merge(array_values($rows_by_sku), array_values($rows_by_id));
+
+        foreach ($rows_by_sku as $sku => $row) {
+            self::$gift_lookup_cache['by_sku'][(string) $sku] = self::product_to_policy_row($row);
+        }
+        foreach ($rows_by_id as $id => $row) {
+            self::$gift_lookup_cache['by_id'][(int) $id] = self::product_to_policy_row($row);
+        }
+
+        /*
+         * Hàng KHÔNG theo dõi HSD thì tồn nằm ở các hàng con (từng lô). Lấy
+         * gộp con của mọi mã cha một lượt — dùng chung cho cả việc tính tồn và
+         * việc trả lời "mã này có hàng con HSD không".
+         */
+        $parent_skus = [];
+        foreach ($all_rows as $row) {
+            $sku = trim((string) ($row['global_product_sku'] ?? ''));
+            if ($sku !== '' && (int) ($row['global_product_is_tracking'] ?? 0) !== 1) {
+                $parent_skus[] = $sku;
+            }
+        }
+        $children_map = !empty($parent_skus)
+            ? TGS_POS_Global_Products::get_children_by_parent_skus($parent_skus, $blog_id)
+            : [];
+
+        foreach ($all_rows as $row) {
+            $sku = trim((string) ($row['global_product_sku'] ?? ''));
+            $product_id = (int) ($row['global_product_name_id'] ?? 0);
+            if ($product_id <= 0) {
+                continue;
+            }
+
+            $children = $sku !== '' ? ($children_map[$sku] ?? []) : [];
+            if ($sku !== '') {
+                self::$gift_lookup_cache['has_hsd'][$sku] = !empty($children);
+            }
+
+            // Giữ đúng cách tính của TGS_POS_Global_Products::get_current_stock()
+            if (!empty($children)) {
+                $sum = 0;
+                foreach ($children as $child) {
+                    $sum += (float) ($child['actual_stock'] ?? 0);
+                }
+                $stock = max(0, $sum);
+            } else {
+                $stock = TGS_POS_Global_Products::actual_stock($row);
+            }
+
+            self::$gift_lookup_cache['stock'][$product_id] = max(0, (int) $stock);
+        }
+    }
+
+    /** Gom mọi SKU / id quà tặng xuất hiện trong danh sách khuyến mãi */
+    private static function collect_gift_lookup_keys(array $promotions): array
+    {
+        $skus = [];
+        $ids = [];
+
+        $push = static function ($sku, $id) use (&$skus, &$ids) {
+            $sku = trim((string) $sku);
+            if ($sku !== '') {
+                $skus[$sku] = true;
+            }
+            $id = (int) $id;
+            if ($id > 0) {
+                $ids[$id] = true;
+            }
+        };
+
+        // Cùng bộ trường mà normalize_single_gift_result_for_local_shop() xử lý
+        $scan_result = static function (array $result) use ($push) {
+            $push($result['free_product_sku'] ?? '', $result['free_product_id'] ?? 0);
+            $push($result['gift_sku'] ?? '', $result['gift_product_id'] ?? 0);
+            $push($result['gift_sku'] ?? '', $result['gift_id'] ?? 0);
+
+            foreach ((array) ($result['gift_options'] ?? []) as $opt) {
+                if (is_array($opt)) {
+                    $push($opt['sku'] ?? '', $opt['product_id'] ?? 0);
+                }
+            }
+        };
+
+        foreach ($promotions as $promotion) {
+            if (!is_array($promotion) || !is_array($promotion['calculated_result'] ?? null)) {
+                continue;
+            }
+
+            $result = $promotion['calculated_result'];
+            $scan_result($result);
+
+            foreach ((array) ($result['extra_gifts'] ?? []) as $extra_gift) {
+                if (is_array($extra_gift)) {
+                    $scan_result($extra_gift);
+                }
+            }
+        }
+
+        return [array_keys($skus), array_keys($ids)];
     }
 
     private static function normalize_single_promotion_for_local_shop(array $promotion): array
@@ -7384,7 +7551,16 @@ class TGS_POS_Ajax_Order
             return null;
         }
 
-        return self::product_to_policy_row(TGS_POS_Global_Products::get_product($sku, 'sku', get_current_blog_id()));
+        if (self::$gift_lookup_cache !== null && array_key_exists($sku, self::$gift_lookup_cache['by_sku'])) {
+            return self::$gift_lookup_cache['by_sku'][$sku];
+        }
+
+        $row = self::product_to_policy_row(TGS_POS_Global_Products::get_product($sku, 'sku', get_current_blog_id()));
+        if (self::$gift_lookup_cache !== null) {
+            self::$gift_lookup_cache['by_sku'][$sku] = $row;
+        }
+
+        return $row;
     }
 
     private static function find_global_product_by_id(int $product_id): ?array
@@ -7394,7 +7570,16 @@ class TGS_POS_Ajax_Order
             return null;
         }
 
-        return self::product_to_policy_row(TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id()));
+        if (self::$gift_lookup_cache !== null && array_key_exists($product_id, self::$gift_lookup_cache['by_id'])) {
+            return self::$gift_lookup_cache['by_id'][$product_id];
+        }
+
+        $row = self::product_to_policy_row(TGS_POS_Global_Products::get_product($product_id, 'id', get_current_blog_id()));
+        if (self::$gift_lookup_cache !== null) {
+            self::$gift_lookup_cache['by_id'][$product_id] = $row;
+        }
+
+        return $row;
     }
 
     private static function has_global_hsd_children(string $sku): bool
@@ -7404,7 +7589,16 @@ class TGS_POS_Ajax_Order
             return false;
         }
 
-        return TGS_POS_Global_Products::has_hsd_children($sku, get_current_blog_id());
+        if (self::$gift_lookup_cache !== null && array_key_exists($sku, self::$gift_lookup_cache['has_hsd'])) {
+            return self::$gift_lookup_cache['has_hsd'][$sku];
+        }
+
+        $has_children = TGS_POS_Global_Products::has_hsd_children($sku, get_current_blog_id());
+        if (self::$gift_lookup_cache !== null) {
+            self::$gift_lookup_cache['has_hsd'][$sku] = $has_children;
+        }
+
+        return $has_children;
     }
     /**
      * Áp dụng mã coupon/voucher theo chính sách bán

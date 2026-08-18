@@ -1266,6 +1266,41 @@ window.posPromotionMethods = {
     }, 200);
   },
 
+  /**
+   * HỎI LẠI SERVER NGAY LẬP TỨC — không qua debounce 200ms.
+   *
+   * checkPromotions() chỉ chạy khi GIỎ đổi, nên tồn của hàng tặng (mã Z…) đứng
+   * im theo lần hỏi đầu tiên: quản trị vừa nhập kho thêm quà mà bấm mở lại
+   * bảng khuyến mãi vẫn thấy "hết tồn", phải xoá dòng trong giỏ rồi thêm lại
+   * mới ăn. Chương trình khuyến mãi cũng vậy — có thể vừa bật/tắt ở web quản
+   * trị. Nên mỗi lần MỞ bảng khuyến mãi là hỏi lại từ đầu.
+   *
+   * Trả về Promise để chỗ nào cần chắc chắn (chốt đơn) thì await được.
+   */
+  async refreshPromotionsNow(options = {}) {
+    const keepAcknowledged = options.keepAcknowledged === true;
+    const wasAcknowledged = this.compactPromoAcknowledged === true;
+
+    clearTimeout(window.__tgs_check_promos);
+    this.isPromotionCheckQueued = false;
+
+    await this._doCheckPromotions();
+
+    /*
+     * Giữ nguyên dấu "đã xem khuyến mãi".
+     *
+     * _doCheckPromotions() bật lại cờ này thành false mỗi khi còn dòng khuyến
+     * mãi — đúng cho lần đầu, nhưng ở đây nhân viên ĐANG mở bảng ra xem. Không
+     * giữ thì đóng bảng bấm Thanh toán là nó lại bung bảng ra lần nữa.
+     */
+    if (keepAcknowledged && wasAcknowledged) {
+      this.compactPromoAcknowledged = true;
+      if (typeof this.syncPromotionStateToTab === "function") {
+        this.syncPromotionStateToTab();
+      }
+    }
+  },
+
   async _doCheckPromotions() {
     this.isPromotionCheckQueued = false;
     const tab = this.getCurrentTab();
