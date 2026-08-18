@@ -1,0 +1,952 @@
+{
+	"info": {
+		"_postman_id": "41a1a828-38b3-4252-bcd1-aa0336fb9045",
+		"name": "Vinvoice API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.0.0/collection.json",
+		"_exporter_id": "31826807"
+	},
+	"item": [
+		{
+			"name": "(5.5) authen 507",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"username\": \"0100109106-507\",\r\n    \"password\": \"2wsxCDE#\"\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/auth/login"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.2)Tạo hóa đơn 507",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/770\",\r\n        \"invoiceSeries\": \"K23TXM\",\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"invoiceIssuedDate\": null,\r\n        \"transactionUuid\": null\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"khách hàng a\",\r\n        \"buyerLegalName\": null,\r\n        \"buyerTaxCode\": null,\r\n        \"buyerAddressLine\": \"Ha noi\",\r\n        \"buyerPhoneNumber\": null,\r\n        \"buyerEmail\": \"vinvoicesp@gmail.com\",\r\n        \"buyerIdNo\": \"09099887734\",\r\n        \"buyerIdType\": 2,\r\n        \"buyerNotGetInvoice\": \"0\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethod\": \"2\",\r\n            \"paymentMethodName\": \"CK\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 1,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"goods 1\",\r\n            \"unitName\": \"cái\",\r\n            \"quantity\": 1,\r\n            \"unitPrice\": 20000,\r\n            \"itemTotalAmountWithoutTax\": 20000,\r\n            \"itemTotalAmountAfterDiscount\": 20000,\r\n            \"itemTotalAmountWithTax\": 20000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": null\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 3,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"discount for the whole bill\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": 10000,\r\n            \"itemTotalAmountAfterDiscount\": 10000,\r\n            \"itemTotalAmountWithTax\": 10000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 2,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"notes in the goods table\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": null,\r\n            \"itemTotalAmountAfterDiscount\": null,\r\n            \"itemTotalAmountWithTax\": null,\r\n            \"taxPercentage\": null,\r\n            \"taxAmount\": null,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        }\r\n    ],\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": -2,\r\n            \"taxableAmount\": 10000,\r\n            \"taxAmount\": 0\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n        \"totalAmountAfterDiscount\": 10000,\r\n        \"totalAmountWithoutTax\": 10000,\r\n        \"totalTaxAmount\": 0,\r\n        \"totalAmountWithTax\": 10000,\r\n        \"totalAmountWithTaxInWords\": null,\r\n        \"discountAmount\": 10000\r\n    },\r\n    \"metadata\": [\r\n        {\r\n            \"keyTag\": \"invoiceNote\",\r\n            \"stringValue\": \"\",\r\n            \"valueType\": \"text\",\r\n            \"keyLabel\": \"Ghi chú\"\r\n        }\r\n    ]\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createInvoice/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.2)Tạo hóa đơn 507 điều chỉnh",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"password": "2wsxCDE#",
+						"username": "0100109106-507"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/001\",\r\n        \"invoiceSeries\": \"C25TAE\",\r\n        \"originalInvoiceId\": \"C25MMA44787\",\r\n        \"originalInvoiceIssueDate\": 1750393206000,\r\n        \"additionalReferenceDesc\": \"\",\r\n        \"additionalReferenceDate\": 1750393206000,\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"5\",\r\n        \"adjustmentInvoiceType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerLegalName\": \"Công ty Cổ Phần Vận Tải Xăng Dầu Phương Nam\",\r\n        \"buyerAddressLine\": \"Tầng 6, Tòa nhà PVFCCo, 43 Mạc Đĩnh Chi, Phường Sài Gòn, Thành phố Hồ Chí Minh\",\r\n        \"buyerPhoneNumber\": \"\"\r\n    },\r\n    \"itemInfo\": [\r\n        {\r\n            \"itemCode\": \"DN000302\",\r\n            \"itemName\": \"DN000302-Dầu nhờn Atlanta Marine D3005 - 1000L, đơn giá từ 59.390,00 thành 59.133,00\",\r\n            \"itemNote\": \"Điều chỉnh tăng\",\r\n            \"unitCode\": \"DN000344\",\r\n            \"unitName\": \"Lít\",\r\n            \"quantity\": 1,\r\n            \"unitPrice\": 100000,\r\n            \"itemTotalAmountWithoutTax\": 100000,\r\n            \"itemTotalAmountAfterDiscount\": 100000,\r\n            \"itemTotalAmountWithTax\": 100000,\r\n            \"isIncreaseItem\": true,\r\n            \"taxPercentage\": 0,\r\n            \"taxAmount\": 0\r\n        }\r\n    ],\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethod\": \"3\",\r\n            \"paymentMethodName\": \"TM/CK\"\r\n        }\r\n    ],\r\n    \"metadata\": [],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 100000,\r\n        \"totalTaxAmount\": 0,\r\n        \"totalAmountWithoutTax\": 100000,\r\n        \"totalAmountWithTax\": 100000,\r\n        \"totalAmountAfterDiscount\": 100000\r\n    },\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": 0,\r\n            \"taxableAmount\": 0,\r\n            \"taxAmount\": 0\r\n        }\r\n    ]\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createOrUpdateInvoiceDraft/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.2)Tạo hóa đơn 507 thay thế",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/770\",\r\n        \"invoiceSeries\": \"K23TXM\",\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"3\",\r\n        \"originalInvoiceId\": \"K25TXM5314\",\r\n        \"originalInvoiceIssueDate\": \"1759487447000\",\r\n        \"additionalReferenceDate\": \"1759487447000\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"invoiceIssuedDate\": null,\r\n        \"invoiceNote\": \"Hóa đơn thay thế cho hóa đơn điện tử mẫu 1 ký hiệu K24TXM số 3 lập ngày 12/03/2024\",\r\n        \"transactionUuid\": null\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"khách hàng a\",\r\n        \"buyerLegalName\": null,\r\n        \"buyerTaxCode\": null,\r\n        \"buyerAddressLine\": \"Ha noi\",\r\n        \"buyerPhoneNumber\": null,\r\n        \"buyerEmail\": null,\r\n        \"buyerIdNo\": null,\r\n        \"buyerIdType\": null,\r\n        \"buyerNotGetInvoice\": \"0\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethod\": \"2\",\r\n            \"paymentMethodName\": \"CK\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 1,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"Hàng hóa 2\",\r\n            \"unitName\": \"cái\",\r\n            \"quantity\": 1,\r\n            \"unitPrice\": 15000,\r\n            \"itemTotalAmountWithoutTax\": 15000,\r\n            \"itemTotalAmountAfterDiscount\": 15000,\r\n            \"itemTotalAmountWithTax\": 15000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": \"Điều chỉnh giảm tiền hàng\",\r\n            \"isIncreaseItem\": false\r\n        }\r\n    ],\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": -2,\r\n            \"taxableAmount\": 15000,\r\n            \"taxAmount\": 0\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 15000,\r\n        \"totalAmountAfterDiscount\": 15000,\r\n        \"totalAmountWithoutTax\": 15000,\r\n        \"totalTaxAmount\": 0,\r\n        \"totalAmountWithTax\": 15000,\r\n        \"totalAmountWithTaxInWords\": null,\r\n        \"discountAmount\": 15000\r\n    },\r\n    \"metadata\": [\r\n        {\r\n            \"keyTag\": \"invoiceNote\",\r\n            \"stringValue\": \"\",\r\n            \"valueType\": \"text\",\r\n            \"keyLabel\": \"Ghi chú\"\r\n        }\r\n    ]\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createInvoice/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.3)Lấy file hóa đơn",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n\"supplierTaxCode\":\"0100109106-507\",\r\n\"invoiceNo\":\"K24TXM4\",\r\n\"templateCode\":\"1/770\",\r\n\"fileType\":\"PDF\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceUtilsWS/getInvoiceRepresentationFile"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.5)tạo hóa đơn chuyển đổi",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
+						{
+							"key": "supplierTaxCode",
+							"value": "0100109106-507",
+							"type": "text"
+						},
+						{
+							"key": "invoiceNo",
+							"value": "K24TXM4",
+							"type": "text"
+						},
+						{
+							"key": "strIssueDate",
+							"value": "1734075029000",
+							"type": "text"
+						},
+						{
+							"key": "exchangeUser",
+							"value": "Nguyễn văn A",
+							"type": "text"
+						}
+					]
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createExchangeInvoiceFile"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.7)Lấy danh sách trường động",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "GET",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"url": {
+					"raw": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/getCustomFields?taxCode=0100109106-507&templateCode=1/770",
+					"protocol": "https",
+					"host": [
+						"api-vinvoice",
+						"viettel",
+						"vn"
+					],
+					"path": [
+						"services",
+						"einvoiceapplication",
+						"api",
+						"InvoiceAPI",
+						"InvoiceWS",
+						"getCustomFields"
+					],
+					"query": [
+						{
+							"key": "taxCode",
+							"value": "0100109106-507"
+						},
+						{
+							"key": "templateCode",
+							"value": "1/770"
+						}
+					]
+				}
+			},
+			"response": []
+		},
+		{
+			"name": "(7.8.1) Tạo hóa đơn nháp",
+			"event": [
+				{
+					"listen": "prerequest",
+					"script": {
+						"exec": [
+							"let u = pm.environment.get(\"username\");\r",
+							"\r",
+							"let mst = (u && u.includes(\"_\")) \r",
+							"            ? u.split(\"_\")[0] \r",
+							"            : u;\r",
+							"\r",
+							"pm.environment.set(\"mst\", mst);"
+						],
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {}
+					}
+				},
+				{
+					"listen": "test",
+					"script": {
+						"exec": [
+							""
+						],
+						"type": "text/javascript",
+						"packages": {},
+						"requests": {}
+					}
+				}
+			],
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"password": "2wsxCDE#",
+						"username": "0100109106-507"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					},
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMTAwMTA5MTA2LTUwNiIsInNjb3BlIjpbIm9wZW5pZCJdLCJleHAiOjE3NTE4NTM5NDgsInR5cGUiOjEsImlhdCI6MTc1MTg1Mjc0OCwiaW52b2ljZV9jbHVzdGVyIjoiY2x1c3RlcjEiLCJhdXRob3JpdGllcyI6WyJST0xFX1VTRVIiXSwianRpIjoiODkyN2MyZjItNWZiZC00ODYwLTliNjEtZDBiMDY1ZjdiMDU4IiwiY2xpZW50X2lkIjoid2ViX2FwcCJ9.S81DJceoLe9mW-pFiXRVO4dF-GcZJYvin9c_Qf8dWYd7MDp_MhUQCSBNygmXSxlj3Tn-LkOnmC2mtEE7kYPU1KJTavgU4r1dyhyBs6rEdiVAXzVWU5LuB-upv6qxUVxjgOY9Ui9YnAwu1B2hl8HhEQXL-JY9LIUHKrqYmRQw-JmyqXVODP_90sevJ6w3hCV-ie10pTJanOJrPuUcsY5wV6x3jyDtp8bBnc7aYNNJ5e3-OtyYM-OkUBtqew_s498Xz7ntbRKqwqFk9YmQa5e6gQhanCvhI9rmCQpjQ-emzjjf5XOy4kks0sLhuR33-L7oR1EybkXeXbK53tCZPXDS_g\"",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/770\",\r\n        \"invoiceSeries\": \"K23TXM\",\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"invoiceIssuedDate\": null,\r\n        \"transactionUuid\": null\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"khách hàng a\",\r\n        \"buyerLegalName\": null,\r\n        \"buyerTaxCode\": null,\r\n        \"buyerAddressLine\": \"Ha noi\",\r\n        \"buyerPhoneNumber\": null,\r\n        \"buyerEmail\": \"vinvoicesp@gmail.com\",\r\n        \"buyerIdNo\": \"09099887734\",\r\n        \"buyerIdType\": 2,\r\n        \"buyerNotGetInvoice\": \"0\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethod\": \"2\",\r\n            \"paymentMethodName\": \"CK\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 1,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"goods 1\",\r\n            \"unitName\": \"cái\",\r\n            \"quantity\": 1,\r\n            \"unitPrice\": 20000,\r\n            \"itemTotalAmountWithoutTax\": 20000,\r\n            \"itemTotalAmountAfterDiscount\": 20000,\r\n            \"itemTotalAmountWithTax\": 20000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": null\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 3,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"discount for the whole bill\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": 10000,\r\n            \"itemTotalAmountAfterDiscount\": 10000,\r\n            \"itemTotalAmountWithTax\": 10000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 2,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"notes in the goods table\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": null,\r\n            \"itemTotalAmountAfterDiscount\": null,\r\n            \"itemTotalAmountWithTax\": null,\r\n            \"taxPercentage\": null,\r\n            \"taxAmount\": null,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        }\r\n    ],\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": -2,\r\n            \"taxableAmount\": 10000,\r\n            \"taxAmount\": 0\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n        \"totalAmountAfterDiscount\": 10000,\r\n        \"totalAmountWithoutTax\": 10000,\r\n        \"totalTaxAmount\": 0,\r\n        \"totalAmountWithTax\": 10000,\r\n        \"totalAmountWithTaxInWords\": null,\r\n        \"discountAmount\": 10000\r\n    },\r\n    \"metadata\": [\r\n        {\r\n            \"keyTag\": \"invoiceNote\",\r\n            \"stringValue\": \"\",\r\n            \"valueType\": \"text\",\r\n            \"keyLabel\": \"Ghi chú\"\r\n        }\r\n    ]\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createOrUpdateInvoiceDraft/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.11)Cung cấp tình hình sử dụng hóa đơn theo dải",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"password": "2wsxCDE#",
+						"username": "0100109106-509"
+					}
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"supplierTaxCode\": \"0100109106-509\",\n    \"templateCode\": \"1/014\",\n    \"serial\": \"K22TXM\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceUtilsWS/getProvidesStatusUsingInvoice"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.12)Tạo hóa đơn theo lô",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"commonInvoiceInputs\": [\r\n        {\r\n            \"generalInvoiceInfo\": {\r\n                \"invoiceType\": \"1\",\r\n                \"templateCode\": \"1/770\",\r\n                \"invoiceSeries\": \"K23TXM\",\r\n                \"currencyCode\": \"VND\",\r\n                \"exchangeRate\": 1,\r\n                \"adjustmentType\": \"1\",\r\n                \"paymentStatus\": true,\r\n                \"cusGetInvoiceRight\": true,\r\n                \"invoiceIssuedDate\": null,\r\n                \"transactionUuid\": null\r\n            },\r\n            \"buyerInfo\": {\r\n                \"buyerName\": \"khách hàng a\",\r\n                \"buyerLegalName\": null,\r\n                \"buyerTaxCode\": null,\r\n                \"buyerAddressLine\": \"Ha noi\",\r\n                \"buyerPhoneNumber\": null,\r\n                \"buyerEmail\": null,\r\n                \"buyerIdNo\": null,\r\n                \"buyerIdType\": null,\r\n                \"buyerNotGetInvoice\": \"0\"\r\n            },\r\n            \"payments\": [\r\n                {\r\n                    \"paymentMethodName\": \"Tiền mặt\"\r\n                }\r\n            ],\r\n            \"itemInfo\": [\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 1,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"Hàng hóa 1\",\r\n                    \"unitName\": \"cái\",\r\n                    \"quantity\": 1,\r\n                    \"unitPrice\": 20000,\r\n                    \"itemTotalAmountWithoutTax\": 20000,\r\n                    \"itemTotalAmountAfterDiscount\": 20000,\r\n                    \"itemTotalAmountWithTax\": 20000,\r\n                    \"taxPercentage\": -2,\r\n                    \"taxAmount\": 0,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": null\r\n                },\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 3,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"chiết khấu tổng\",\r\n                    \"unitName\": null,\r\n                    \"quantity\": null,\r\n                    \"unitPrice\": null,\r\n                    \"itemTotalAmountWithoutTax\": 10000,\r\n                    \"itemTotalAmountAfterDiscount\": 10000,\r\n                    \"itemTotalAmountWithTax\": 10000,\r\n                    \"taxPercentage\": -2,\r\n                    \"taxAmount\": 0,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": false\r\n                },\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 2,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"ghi chú trong bảng hóa dơn\",\r\n                    \"unitName\": null,\r\n                    \"quantity\": null,\r\n                    \"unitPrice\": null,\r\n                    \"itemTotalAmountWithoutTax\": null,\r\n                    \"itemTotalAmountAfterDiscount\": null,\r\n                    \"itemTotalAmountWithTax\": null,\r\n                    \"taxPercentage\": null,\r\n                    \"taxAmount\": null,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": false\r\n                }\r\n            ],\r\n            \"taxBreakdowns\": [\r\n                {\r\n                    \"taxPercentage\": -2,\r\n                    \"taxableAmount\": 10000,\r\n                    \"taxAmount\": 0\r\n                }\r\n            ],\r\n            \"summarizeInfo\": {\r\n                \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n                \"totalAmountAfterDiscount\": 10000,\r\n                \"totalAmountWithoutTax\": 10000,\r\n                \"totalTaxAmount\": 0,\r\n                \"totalAmountWithTax\": 10000,\r\n                \"totalAmountWithTaxInWords\": null,\r\n                \"discountAmount\": 10000\r\n            },\r\n            \"metadata\": [\r\n                {\r\n                    \"keyTag\": \"invoiceNote\",\r\n                    \"stringValue\": \"\",\r\n                    \"valueType\": \"text\",\r\n                    \"keyLabel\": \"Ghi chú\"\r\n                }\r\n            ]\r\n        },\r\n        {\r\n            \"generalInvoiceInfo\": {\r\n                \"invoiceType\": \"1\",\r\n                \"templateCode\": \"1/770\",\r\n                \"invoiceSeries\": \"K23TXM\",\r\n                \"currencyCode\": \"VND\",\r\n                \"exchangeRate\": 1,\r\n                \"adjustmentType\": \"1\",\r\n                \"paymentStatus\": true,\r\n                \"cusGetInvoiceRight\": true,\r\n                \"invoiceIssuedDate\": null,\r\n                \"transactionUuid\": null\r\n            },\r\n            \"buyerInfo\": {\r\n                \"buyerName\": \"khách hàng a\",\r\n                \"buyerLegalName\": null,\r\n                \"buyerTaxCode\": null,\r\n                \"buyerAddressLine\": \"Ha noi\",\r\n                \"buyerPhoneNumber\": null,\r\n                \"buyerEmail\": null,\r\n                \"buyerIdNo\": null,\r\n                \"buyerIdType\": null,\r\n                \"buyerNotGetInvoice\": \"0\"\r\n            },\r\n            \"payments\": [\r\n                {\r\n                    \"paymentMethodName\": \"Tiền mặt\"\r\n                }\r\n            ],\r\n            \"itemInfo\": [\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 1,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"Hàng hóa 1\",\r\n                    \"unitName\": \"cái\",\r\n                    \"quantity\": 1,\r\n                    \"unitPrice\": 20000,\r\n                    \"itemTotalAmountWithoutTax\": 20000,\r\n                    \"itemTotalAmountAfterDiscount\": 20000,\r\n                    \"itemTotalAmountWithTax\": 20000,\r\n                    \"taxPercentage\": -2,\r\n                    \"taxAmount\": 0,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": null\r\n                },\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 3,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"chiết khấu tổng\",\r\n                    \"unitName\": null,\r\n                    \"quantity\": null,\r\n                    \"unitPrice\": null,\r\n                    \"itemTotalAmountWithoutTax\": 10000,\r\n                    \"itemTotalAmountAfterDiscount\": 10000,\r\n                    \"itemTotalAmountWithTax\": 10000,\r\n                    \"taxPercentage\": -2,\r\n                    \"taxAmount\": 0,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": false\r\n                },\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 2,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"ghi chú trong bảng hóa dơn\",\r\n                    \"unitName\": null,\r\n                    \"quantity\": null,\r\n                    \"unitPrice\": null,\r\n                    \"itemTotalAmountWithoutTax\": null,\r\n                    \"itemTotalAmountAfterDiscount\": null,\r\n                    \"itemTotalAmountWithTax\": null,\r\n                    \"taxPercentage\": null,\r\n                    \"taxAmount\": null,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": false\r\n                }\r\n            ],\r\n            \"taxBreakdowns\": [\r\n                {\r\n                    \"taxPercentage\": -2,\r\n                    \"taxableAmount\": 10000,\r\n                    \"taxAmount\": 0\r\n                }\r\n            ],\r\n            \"summarizeInfo\": {\r\n                \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n                \"totalAmountAfterDiscount\": 10000,\r\n                \"totalAmountWithoutTax\": 10000,\r\n                \"totalTaxAmount\": 0,\r\n                \"totalAmountWithTax\": 10000,\r\n                \"totalAmountWithTaxInWords\": null,\r\n                \"discountAmount\": 10000\r\n            },\r\n            \"metadata\": [\r\n                {\r\n                    \"keyTag\": \"invoiceNote\",\r\n                    \"stringValue\": \"\",\r\n                    \"valueType\": \"text\",\r\n                    \"keyLabel\": \"Ghi chú\"\r\n                }\r\n            ]\r\n        },\r\n        {\r\n            \"generalInvoiceInfo\": {\r\n                \"invoiceType\": \"1\",\r\n                \"templateCode\": \"1/770\",\r\n                \"invoiceSeries\": \"K23TXM\",\r\n                \"currencyCode\": \"VND\",\r\n                \"exchangeRate\": 1,\r\n                \"adjustmentType\": \"1\",\r\n                \"paymentStatus\": true,\r\n                \"cusGetInvoiceRight\": true,\r\n                \"invoiceIssuedDate\": null,\r\n                \"transactionUuid\": null\r\n            },\r\n            \"buyerInfo\": {\r\n                \"buyerName\": \"khách hàng a\",\r\n                \"buyerLegalName\": null,\r\n                \"buyerTaxCode\": null,\r\n                \"buyerAddressLine\": \"Ha noi\",\r\n                \"buyerPhoneNumber\": null,\r\n                \"buyerEmail\": null,\r\n                \"buyerIdNo\": null,\r\n                \"buyerIdType\": null,\r\n                \"buyerNotGetInvoice\": \"0\"\r\n            },\r\n            \"payments\": [\r\n                {\r\n                    \"paymentMethodName\": \"Tiền mặt\"\r\n                }\r\n            ],\r\n            \"itemInfo\": [\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 1,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"Hàng hóa 1\",\r\n                    \"unitName\": \"cái\",\r\n                    \"quantity\": 1,\r\n                    \"unitPrice\": 20000,\r\n                    \"itemTotalAmountWithoutTax\": 20000,\r\n                    \"itemTotalAmountAfterDiscount\": 20000,\r\n                    \"itemTotalAmountWithTax\": 20000,\r\n                    \"taxPercentage\": -2,\r\n                    \"taxAmount\": 0,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": null\r\n                },\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 3,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"chiết khấu tổng\",\r\n                    \"unitName\": null,\r\n                    \"quantity\": null,\r\n                    \"unitPrice\": null,\r\n                    \"itemTotalAmountWithoutTax\": 10000,\r\n                    \"itemTotalAmountAfterDiscount\": 10000,\r\n                    \"itemTotalAmountWithTax\": 10000,\r\n                    \"taxPercentage\": -2,\r\n                    \"taxAmount\": 0,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": false\r\n                },\r\n                {\r\n                    \"lineNumber\": 1,\r\n                    \"selection\": 2,\r\n                    \"itemCode\": null,\r\n                    \"itemName\": \"ghi chú trong bảng hóa dơn\",\r\n                    \"unitName\": null,\r\n                    \"quantity\": null,\r\n                    \"unitPrice\": null,\r\n                    \"itemTotalAmountWithoutTax\": null,\r\n                    \"itemTotalAmountAfterDiscount\": null,\r\n                    \"itemTotalAmountWithTax\": null,\r\n                    \"taxPercentage\": null,\r\n                    \"taxAmount\": null,\r\n                    \"discount\": null,\r\n                    \"itemDiscount\": null,\r\n                    \"itemNote\": null,\r\n                    \"isIncreaseItem\": false\r\n                }\r\n            ],\r\n            \"taxBreakdowns\": [\r\n                {\r\n                    \"taxPercentage\": -2,\r\n                    \"taxableAmount\": 10000,\r\n                    \"taxAmount\": 0\r\n                }\r\n            ],\r\n            \"summarizeInfo\": {\r\n                \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n                \"totalAmountAfterDiscount\": 10000,\r\n                \"totalAmountWithoutTax\": 10000,\r\n                \"totalTaxAmount\": 0,\r\n                \"totalAmountWithTax\": 10000,\r\n                \"totalAmountWithTaxInWords\": null,\r\n                \"discountAmount\": 10000\r\n            },\r\n            \"metadata\": [\r\n                {\r\n                    \"keyTag\": \"invoiceNote\",\r\n                    \"stringValue\": \"\",\r\n                    \"valueType\": \"text\",\r\n                    \"keyLabel\": \"Ghi chú\"\r\n                }\r\n            ]\r\n        }\r\n    ]\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createBatchInvoice/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.14)gửi maill",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMTAwMTA5MTA2LTk5OSIsInNjb3BlIjpbIm9wZW5pZCJdLCJleHAiOjE2NTUwODI5MzYsInR5cGUiOjEsImlhdCI6MTY1NTA4MjYzNiwiaW52b2ljZV9jbHVzdGVyIjoiY2x1c3RlcjMiLCJhdXRob3JpdGllcyI6WyJST0xFX1VTRVIiXSwianRpIjoiYWRkMDhlNzctNWY0My00YWNhLTg5ZTktMzA1MDhmZGEyYTdkIiwiY2xpZW50X2lkIjoid2ViX2FwcCJ9.OJyk7xT7E35rQyZlI8y7OgsL5YXF0C-Dur8Np6BB347akEUAV6up5cH_B2DYE4mX3fNLM1vBDsrgw1OhQ-TX6wfm1QTxM8dk50MtOBm8-2UzSkT08gsj_mv_ZrsPx4SEnl5DOPsPpN-jOdY2fIMrcR5nQpDFwi-c8sXf4Nms5isCw9QRYTrOQHpwONU1SMUuBHsIe9ylarG5dl3-P1WvzVw00Dj6s-TJLIq0P-g_c_HIaK9qPm4ZAgNRIbGsfA2vNSjWcRTBZwF-6PfUolhGdQMJwfiQO_KARCVosqGINIi0bz7eUkDzYeLeF0sWLSSrRt9vGCFl_iJSxj7vjDczKA\"",
+						"type": "text",
+						"disabled": true
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n\t\"supplierTaxCode\":\"0100109106-507\",\r\n\t\"lstTransactionUuid\":\"nguyentest081313062022\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceUtilsWS/sendHtmlMailProcess"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.18)cập nhật trạng thái thanh toán",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
+						{
+							"key": "supplierTaxCode",
+							"value": "0100109106-507",
+							"type": "default"
+						},
+						{
+							"key": "templateCode",
+							"value": "1/770",
+							"type": "default"
+						},
+						{
+							"key": "invoiceNo",
+							"value": "K24TXM4",
+							"type": "default"
+						},
+						{
+							"key": "paymentType",
+							"value": "2",
+							"type": "default"
+						},
+						{
+							"key": "paymentTypeName",
+							"value": "CK",
+							"type": "default"
+						},
+						{
+							"key": "cusGetInvoiceRight",
+							"value": "true",
+							"type": "default"
+						}
+					]
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/updatePaymentStatus"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.19)hủy trạng thái thanh toán",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
+						{
+							"key": "supplierTaxCode",
+							"value": "0100109106-507",
+							"type": "default"
+						},
+						{
+							"key": "invoiceNo",
+							"value": "K24TXM4",
+							"type": "default"
+						},
+						{
+							"key": "strIssueDate",
+							"value": "1734075029000",
+							"type": "default"
+						}
+					]
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/cancelPaymentStatus"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.20)xem trước hóa đơn nháp",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/770\",\r\n        \"invoiceSeries\": \"K23TXM\",\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"invoiceIssuedDate\": null,\r\n        \"transactionUuid\": null\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"khách hàng a\",\r\n        \"buyerLegalName\": null,\r\n        \"buyerTaxCode\": null,\r\n        \"buyerAddressLine\": \"Ha noi\",\r\n        \"buyerPhoneNumber\": null,\r\n        \"buyerEmail\": null,\r\n        \"buyerIdNo\": null,\r\n        \"buyerIdType\": null,\r\n        \"buyerNotGetInvoice\": \"0\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethodName\": \"Tiền mặt\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 1,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"Hàng hóa 1\",\r\n            \"unitName\": \"cái\",\r\n            \"quantity\": 1,\r\n            \"unitPrice\": 20000,\r\n            \"itemTotalAmountWithoutTax\": 20000,\r\n            \"itemTotalAmountAfterDiscount\": 20000,\r\n            \"itemTotalAmountWithTax\": 20000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": null\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 3,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"chiết khấu tổng\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": 10000,\r\n            \"itemTotalAmountAfterDiscount\": 10000,\r\n            \"itemTotalAmountWithTax\": 10000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 2,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"ghi chú trong bảng hóa dơn\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": null,\r\n            \"itemTotalAmountAfterDiscount\": null,\r\n            \"itemTotalAmountWithTax\": null,\r\n            \"taxPercentage\": null,\r\n            \"taxAmount\": null,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        }\r\n    ],\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": -2,\r\n            \"taxableAmount\": 10000,\r\n            \"taxAmount\": 0\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n        \"totalAmountAfterDiscount\": 10000,\r\n        \"totalAmountWithoutTax\": 10000,\r\n        \"totalTaxAmount\": 0,\r\n        \"totalAmountWithTax\": 10000,\r\n        \"totalAmountWithTaxInWords\": null,\r\n        \"discountAmount\": 10000\r\n    },\r\n    \"metadata\": [\r\n        {\r\n            \"keyTag\": \"invoiceNote\",\r\n            \"stringValue\": \"\",\r\n            \"valueType\": \"text\",\r\n            \"keyLabel\": \"Ghi chú\"\r\n        }\r\n    ]\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceUtilsWS/createInvoiceDraftPreview/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.21)tra cứu hóa đơn transactionUuid",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/x-www-form-urlencoded",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
+						{
+							"key": "transactionUuid",
+							"value": "8678082572657800022884875",
+							"type": "default"
+						},
+						{
+							"key": "supplierTaxCode",
+							"value": "0100109106-507",
+							"type": "default"
+						}
+					]
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/searchInvoiceByTransactionUuid"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.22)Lấy MSBM",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMzEyMjY4OTY1Iiwic2NvcGUiOlsib3BlbmlkIl0sImV4cCI6MTY1ODIyMzU5MSwidHlwZSI6MSwiaWF0IjoxNjU4MjIzMjkxLCJpbnZvaWNlX2NsdXN0ZXIiOiJjbHVzdGVyNSIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJqdGkiOiIxZjAzMWU5My1iNWIxLTQyZTMtODY4Ni04ZTM3ZWM1NTc3YTkiLCJjbGllbnRfaWQiOiJ3ZWJfYXBwIn0.HfcRZnW08NBtFIBxHKR68xgUIabAxo9B7IibFHeDlhBOs7mdAITmXQcIqHAeX9ipZRyA450tz104MgNdddjxGd2QtS4JIJ64DiJilKq1R05S6hnL-tblBOz8-egHSoe4JQG4j30bMDvhN58vODk_AnZ-AMEg0Ib5EWIFLAcnqGaVV6E6bRlp9M4uxvSQ8VKDieE7EiQHY6NO6Oc8ghyJ9Qi4AYxnueliJs9hx_XtARXOWKJe96PW_TO7Sy4KglvYuUNvAHpSRDhqv2_eFHEYLCBqn79FuFsaXGIOV8DrrwUuw3e1kgXwVHn1aA-EZNZ4__oSrDiU55rWgArvOsHWVw\"",
+						"type": "text",
+						"disabled": true
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"expiredDate\": 1695888000000,\r\n    \"requestCode\": 2\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/BotWS/getReservationCode/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.25)thống kê hóa đơn theo user",
+			"protocolProfileBehavior": {
+				"disableBodyPruning": true
+			},
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "GET",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMzEyMjY4OTY1Iiwic2NvcGUiOlsib3BlbmlkIl0sImV4cCI6MTY1ODIyMzU5MSwidHlwZSI6MSwiaWF0IjoxNjU4MjIzMjkxLCJpbnZvaWNlX2NsdXN0ZXIiOiJjbHVzdGVyNSIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJqdGkiOiIxZjAzMWU5My1iNWIxLTQyZTMtODY4Ni04ZTM3ZWM1NTc3YTkiLCJjbGllbnRfaWQiOiJ3ZWJfYXBwIn0.HfcRZnW08NBtFIBxHKR68xgUIabAxo9B7IibFHeDlhBOs7mdAITmXQcIqHAeX9ipZRyA450tz104MgNdddjxGd2QtS4JIJ64DiJilKq1R05S6hnL-tblBOz8-egHSoe4JQG4j30bMDvhN58vODk_AnZ-AMEg0Ib5EWIFLAcnqGaVV6E6bRlp9M4uxvSQ8VKDieE7EiQHY6NO6Oc8ghyJ9Qi4AYxnueliJs9hx_XtARXOWKJe96PW_TO7Sy4KglvYuUNvAHpSRDhqv2_eFHEYLCBqn79FuFsaXGIOV8DrrwUuw3e1kgXwVHn1aA-EZNZ4__oSrDiU55rWgArvOsHWVw\"",
+						"type": "text",
+						"disabled": true
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"supplierTaxCode\": \"0100109106-507\",\r\n    \"issueDateFrom\": 1734022800000,\r\n    \"issueDateTo\": 1734109199000,\r\n    \"createdUser\":\"0100109106-507\"\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/getInvoiceUsage"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.26)giải trình",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "PUT",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"supplierTaxCode\": \"0100109106-507\",\n    \"templateCode\": \"1/770\",\n    \"invoiceNo\": \"K24TXM4\",\n    \"strIssueDate\": 1734075029000,\n    \"reason\": \"test\"\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/update-explanation"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.27)phát hành hóa đơn có mã bí mật",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMzEyMjY4OTY1Iiwic2NvcGUiOlsib3BlbmlkIl0sImV4cCI6MTY1ODIyMzU5MSwidHlwZSI6MSwiaWF0IjoxNjU4MjIzMjkxLCJpbnZvaWNlX2NsdXN0ZXIiOiJjbHVzdGVyNSIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJqdGkiOiIxZjAzMWU5My1iNWIxLTQyZTMtODY4Ni04ZTM3ZWM1NTc3YTkiLCJjbGllbnRfaWQiOiJ3ZWJfYXBwIn0.HfcRZnW08NBtFIBxHKR68xgUIabAxo9B7IibFHeDlhBOs7mdAITmXQcIqHAeX9ipZRyA450tz104MgNdddjxGd2QtS4JIJ64DiJilKq1R05S6hnL-tblBOz8-egHSoe4JQG4j30bMDvhN58vODk_AnZ-AMEg0Ib5EWIFLAcnqGaVV6E6bRlp9M4uxvSQ8VKDieE7EiQHY6NO6Oc8ghyJ9Qi4AYxnueliJs9hx_XtARXOWKJe96PW_TO7Sy4KglvYuUNvAHpSRDhqv2_eFHEYLCBqn79FuFsaXGIOV8DrrwUuw3e1kgXwVHn1aA-EZNZ4__oSrDiU55rWgArvOsHWVw\"",
+						"type": "text",
+						"disabled": true
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/770\",\r\n        \"invoiceSeries\": \"K23TXM\",\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"invoiceIssuedDate\": null,\r\n        \"reservationCode\":\"10O3OTW5EGKAFFQ\",\r\n        \"transactionUuid\": null\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"khách hàng a\",\r\n        \"buyerLegalName\": null,\r\n        \"buyerTaxCode\": null,\r\n        \"buyerAddressLine\": \"Ha noi\",\r\n        \"buyerPhoneNumber\": null,\r\n        \"buyerEmail\": null,\r\n        \"buyerIdNo\": null,\r\n        \"buyerIdType\": null,\r\n        \"buyerNotGetInvoice\": \"0\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethodName\": \"Tiền mặt\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 1,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"Hàng hóa 1\",\r\n            \"unitName\": \"cái\",\r\n            \"quantity\": 1,\r\n            \"unitPrice\": 20000,\r\n            \"itemTotalAmountWithoutTax\": 20000,\r\n            \"itemTotalAmountAfterDiscount\": 20000,\r\n            \"itemTotalAmountWithTax\": 20000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": null\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 3,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"chiết khấu tổng\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": 10000,\r\n            \"itemTotalAmountAfterDiscount\": 10000,\r\n            \"itemTotalAmountWithTax\": 10000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 2,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"ghi chú trong bảng hóa dơn\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": null,\r\n            \"itemTotalAmountAfterDiscount\": null,\r\n            \"itemTotalAmountWithTax\": null,\r\n            \"taxPercentage\": null,\r\n            \"taxAmount\": null,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        }\r\n    ],\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": -2,\r\n            \"taxableAmount\": 10000,\r\n            \"taxAmount\": 0\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n        \"totalAmountAfterDiscount\": 10000,\r\n        \"totalAmountWithoutTax\": 10000,\r\n        \"totalTaxAmount\": 0,\r\n        \"totalAmountWithTax\": 10000,\r\n        \"totalAmountWithTaxInWords\": null,\r\n        \"discountAmount\": 10000\r\n    },\r\n    \"metadata\": [\r\n        {\r\n            \"keyTag\": \"invoiceNote\",\r\n            \"stringValue\": \"\",\r\n            \"valueType\": \"text\",\r\n            \"keyLabel\": \"Ghi chú\"\r\n        }\r\n    ]\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/BotWS/createInvoiceWithCode/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.27) USB-Token (Lấy chuỗi Hash)",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMzEyMjY4OTY1Iiwic2NvcGUiOlsib3BlbmlkIl0sImV4cCI6MTY1ODIyMzU5MSwidHlwZSI6MSwiaWF0IjoxNjU4MjIzMjkxLCJpbnZvaWNlX2NsdXN0ZXIiOiJjbHVzdGVyNSIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJqdGkiOiIxZjAzMWU5My1iNWIxLTQyZTMtODY4Ni04ZTM3ZWM1NTc3YTkiLCJjbGllbnRfaWQiOiJ3ZWJfYXBwIn0.HfcRZnW08NBtFIBxHKR68xgUIabAxo9B7IibFHeDlhBOs7mdAITmXQcIqHAeX9ipZRyA450tz104MgNdddjxGd2QtS4JIJ64DiJilKq1R05S6hnL-tblBOz8-egHSoe4JQG4j30bMDvhN58vODk_AnZ-AMEg0Ib5EWIFLAcnqGaVV6E6bRlp9M4uxvSQ8VKDieE7EiQHY6NO6Oc8ghyJ9Qi4AYxnueliJs9hx_XtARXOWKJe96PW_TO7Sy4KglvYuUNvAHpSRDhqv2_eFHEYLCBqn79FuFsaXGIOV8DrrwUuw3e1kgXwVHn1aA-EZNZ4__oSrDiU55rWgArvOsHWVw\"",
+						"type": "text",
+						"disabled": true
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/001\",\r\n        \"invoiceSeries\": \"C25TTH\",\r\n        \"invoiceIssuedDate\": 1754297218000,\r\n        \"currencyCode\": \"VND\",\r\n        \"adjustmentType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"exchangeRate\": 1.00,\r\n        \"transactionUuid\": \"12d47f0c-94a3-4459-a5e7-be5f921d170e\",\r\n        \"certificateSerial\": \"5404FFFEB7033FB316D672201C1E879A\",\r\n        \"validation\": 0\r\n    },\r\n    \"sellerInfo\": {},\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"\",\r\n        \"buyerCode\": \"PHï¿½ï¿½ï¿½ï¿½ï¿½NG THUï¿½ï¿½ï¿½N\",\r\n        \"buyerLegalName\": \"Cï¿½ï¿½NG TY CP KIï¿½ï¿½ï¿½N TRï¿½ï¿½C Xï¿½ï¿½Y Dï¿½ï¿½ï¿½NG Vï¿½ï¿½ Nï¿½ï¿½ï¿½I THï¿½ï¿½ï¿½T TD ARCHITECTURE\",\r\n        \"buyerTaxCode\": \"0401913328\",\r\n        \"buyerAddressLine\": \"133 Lï¿½ï¿½ Vï¿½ï¿½n Hiï¿½ï¿½ï¿½ï¿½n, Phï¿½ï¿½ï¿½ï¿½ï¿½ng Ngï¿½ï¿½ Hï¿½ï¿½nh Sï¿½ï¿½n, Tï¿½ï¿½ï¿½nh TP ï¿½ï¿½ï¿½ï¿½ Nï¿½ï¿½ï¿½ng, Viï¿½ï¿½ï¿½t Nam\",\r\n        \"buyerBankName\": \"\",\r\n        \"buyerBankAccount\": \"\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethodName\": \"TM hoï¿½ï¿½ï¿½c CK\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"Vï¿½ï¿½iSFV900SX\",\r\n            \"itemName\": \"Vï¿½ï¿½i SFV900SX\",\r\n            \"unitName\": \"Chiï¿½ï¿½ï¿½c\",\r\n            \"unitPrice\": 2130000.0000,\r\n            \"quantity\": 1.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 2130000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 170400.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 2130000.0000,\r\n            \"itemTotalAmountWithTax\": 2300400.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"WF-1M72,sentï¿½ï¿½ï¿½mLoven\",\r\n            \"itemName\": \"WF-1M72 Bï¿½ï¿½ï¿½ sen tï¿½ï¿½ï¿½m Loven\",\r\n            \"unitName\": \"Chiï¿½ï¿½ï¿½c\",\r\n            \"unitPrice\": 4100000.0000,\r\n            \"quantity\": 2.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 8200000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 656000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 8200000.0000,\r\n            \"itemTotalAmountWithTax\": 8856000.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"V39M + xï¿½ï¿½ï¿½t\",\r\n            \"itemName\": \"Bï¿½ï¿½ï¿½t V39M (2N. V39M) + xï¿½ï¿½ï¿½t\",\r\n            \"unitName\": \"Bï¿½ï¿½ï¿½\",\r\n            \"unitPrice\": 2700000.0000,\r\n            \"quantity\": 2.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 5400000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 432000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 5400000.0000,\r\n            \"itemTotalAmountWithTax\": 5832000.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"MTC66039 A1\",\r\n            \"itemName\": \"Gï¿½ï¿½ï¿½ch Granite/Porcelain 600x600 MTC66039 A1\",\r\n            \"unitName\": \"Hï¿½ï¿½ï¿½p\",\r\n            \"unitPrice\": 145000.0000,\r\n            \"quantity\": 30.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 4350000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 348000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 4350000.0000,\r\n            \"itemTotalAmountWithTax\": 4698000.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"26613 loï¿½ï¿½ï¿½i 1\",\r\n            \"itemName\": \"Gï¿½ï¿½ï¿½ch 300X600, mï¿½ï¿½ 26613 loï¿½ï¿½ï¿½i 1\",\r\n            \"unitName\": \"Hï¿½ï¿½ï¿½p\",\r\n            \"unitPrice\": 155000.0000,\r\n            \"quantity\": 55.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 8525000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 682000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 8525000.0000,\r\n            \"itemTotalAmountWithTax\": 9207000.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"WebertaiST250Grey 25Kg\",\r\n            \"itemName\": \"KDG siï¿½ï¿½u bï¿½ï¿½m dï¿½ï¿½nh Webertai ST250 Grey 25Kg\",\r\n            \"unitName\": \"Bao\",\r\n            \"unitPrice\": 130000.0000,\r\n            \"quantity\": 10.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 1300000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 104000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 1300000.0000,\r\n            \"itemTotalAmountWithTax\": 1404000.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"HT3319 A\",\r\n            \"itemName\": \"Gï¿½ï¿½ï¿½ch lï¿½ï¿½t mï¿½ï¿½i cï¿½ï¿½ï¿½nh HT3319 A\",\r\n            \"unitName\": \"Hï¿½ï¿½ï¿½p\",\r\n            \"unitPrice\": 95000.0000,\r\n            \"quantity\": 5.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 475000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 38000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 475000.0000,\r\n            \"itemTotalAmountWithTax\": 513000.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"CHAUL295BW\",\r\n            \"itemName\": \"Chï¿½ï¿½ï¿½u L295BW\",\r\n            \"unitName\": \"Chiï¿½ï¿½ï¿½c\",\r\n            \"unitPrice\": 950000.0000,\r\n            \"quantity\": 2.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 1900000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 152000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 1900000.0000,\r\n            \"itemTotalAmountWithTax\": 2052000.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"CO5010\",\r\n            \"itemName\": \"Vï¿½ï¿½i chï¿½ï¿½ï¿½u nï¿½ï¿½ng lï¿½ï¿½ï¿½nh CO5010\",\r\n            \"unitName\": \"Cï¿½ï¿½i\",\r\n            \"unitPrice\": 853888.9900,\r\n            \"quantity\": 1.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 853889.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 68311.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 853889.0000,\r\n            \"itemTotalAmountWithTax\": 922200.0000\r\n        },\r\n        {\r\n            \"selection\": 1,\r\n            \"itemCode\": \"CO7648\",\r\n            \"itemName\": \"Chï¿½ï¿½ï¿½u rï¿½ï¿½ï¿½a bï¿½ï¿½t inox 304 1 hï¿½ï¿½ï¿½ CO 7648\",\r\n            \"unitName\": \"Chiï¿½ï¿½ï¿½c\",\r\n            \"unitPrice\": 1950000.0000,\r\n            \"quantity\": 1.0000000000,\r\n            \"itemTotalAmountWithoutTax\": 1950000.0000,\r\n            \"taxPercentage\": 8,\r\n            \"taxAmount\": 156000.0000,\r\n            \"expDate\": \"\",\r\n            \"discount\": 0,\r\n            \"itemDiscount\": 0.0000,\r\n            \"itemTotalAmountAfterDiscount\": 1950000.0000,\r\n            \"itemTotalAmountWithTax\": 2106000.0000\r\n        }\r\n    ],\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": 8,\r\n            \"taxableAmount\": 35083889.0000,\r\n            \"taxAmount\": 2806711.0000\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"totalAmountWithoutTax\": 35083889,\r\n        \"totalTaxAmount\": 2806711,\r\n        \"totalAmountWithTax\": 37890600,\r\n        \"totalAmountWithTaxInWords\": \"Ba mï¿½ï¿½ï¿½ï¿½i bï¿½ï¿½ï¿½y triï¿½ï¿½ï¿½u tï¿½ï¿½m trï¿½ï¿½m chï¿½ï¿½n mï¿½ï¿½ï¿½ï¿½i nghï¿½ï¿½n sï¿½ï¿½u trï¿½ï¿½m ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ng.\",\r\n        \"discountAmount\": 0,\r\n        \"totalAmountAfterDiscount\": 35083889\r\n    }\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createInvoiceUsbTokenGetHash/0100109106-990"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.27) USB-Token (chứng từ )",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"password": "123456a@A",
+						"username": "0100109106-712"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMzEyMjY4OTY1Iiwic2NvcGUiOlsib3BlbmlkIl0sImV4cCI6MTY1ODIyMzU5MSwidHlwZSI6MSwiaWF0IjoxNjU4MjIzMjkxLCJpbnZvaWNlX2NsdXN0ZXIiOiJjbHVzdGVyNSIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJqdGkiOiIxZjAzMWU5My1iNWIxLTQyZTMtODY4Ni04ZTM3ZWM1NTc3YTkiLCJjbGllbnRfaWQiOiJ3ZWJfYXBwIn0.HfcRZnW08NBtFIBxHKR68xgUIabAxo9B7IibFHeDlhBOs7mdAITmXQcIqHAeX9ipZRyA450tz104MgNdddjxGd2QtS4JIJ64DiJilKq1R05S6hnL-tblBOz8-egHSoe4JQG4j30bMDvhN58vODk_AnZ-AMEg0Ib5EWIFLAcnqGaVV6E6bRlp9M4uxvSQ8VKDieE7EiQHY6NO6Oc8ghyJ9Qi4AYxnueliJs9hx_XtARXOWKJe96PW_TO7Sy4KglvYuUNvAHpSRDhqv2_eFHEYLCBqn79FuFsaXGIOV8DrrwUuw3e1kgXwVHn1aA-EZNZ4__oSrDiU55rWgArvOsHWVw\"",
+						"type": "text",
+						"disabled": true
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"transactionUuid\": null,\r\n        \"invoiceType\": \"03/TNCN\",\r\n        \"templateCode\": \"03/TNCN\",\r\n        \"invoiceSeries\": \"CT/25E\",\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"certificateSerial\": \"5404fffeb7033fb316d672201bc659a1\"\r\n    },\r\n    \"taxPayerInfo\": {\r\n        \"taxpayerName\": \"LÊ THỊ HIỀN\",\r\n        \"taxpayerTaxCode\": \"0100109106-998\",\r\n        \"taxpayerAddress\": \"tầng 42, Landmark72 Keangnam, Nam từ Niêm , Hà Nội\",\r\n        \"taxpayerNationality\": \"Việt Nam\",\r\n        \"taxpayerResidence\": 1,\r\n        \"taxpayerIdNumber\": \"031458827\",\r\n        \"taxpayerPhoneNumber\": \"0983970940\",\r\n        \"taxpayerMailAddress\": \"nguyenhc2@viettel.com.vn\",\r\n        \"taxpayerNote\": \"CHỨNG TỪ NAM 2024\"\r\n    },\r\n    \"incomeInfo\": {\r\n        \"incomeType\": \"Tiền lương\",\r\n        \"paymentStartMonth\": 1,\r\n        \"paymentEndMonth\": 12,\r\n        \"paymentYear\": 2024,\r\n        \"charityAmount\": 0,\r\n        \"insuranceAmount\": 5355000,\r\n        \"totalTaxableIncome\": 226183847,\r\n        \"totalTaxCalculationIncome\": 53628846,\r\n        \"amountOfPersonalIncomeTaxWithheld\": 4288067\r\n    }\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createTaxDeductionCertificateUsbTokenGetHash/0100109106-712"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.27) USB-Token (PH Hóa đơn)",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					},
+					{
+						"key": "Cookie",
+						"value": "\"access_token\": \"eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VyX25hbWUiOiIwMzEyMjY4OTY1Iiwic2NvcGUiOlsib3BlbmlkIl0sImV4cCI6MTY1ODIyMzU5MSwidHlwZSI6MSwiaWF0IjoxNjU4MjIzMjkxLCJpbnZvaWNlX2NsdXN0ZXIiOiJjbHVzdGVyNSIsImF1dGhvcml0aWVzIjpbIlJPTEVfVVNFUiJdLCJqdGkiOiIxZjAzMWU5My1iNWIxLTQyZTMtODY4Ni04ZTM3ZWM1NTc3YTkiLCJjbGllbnRfaWQiOiJ3ZWJfYXBwIn0.HfcRZnW08NBtFIBxHKR68xgUIabAxo9B7IibFHeDlhBOs7mdAITmXQcIqHAeX9ipZRyA450tz104MgNdddjxGd2QtS4JIJ64DiJilKq1R05S6hnL-tblBOz8-egHSoe4JQG4j30bMDvhN58vODk_AnZ-AMEg0Ib5EWIFLAcnqGaVV6E6bRlp9M4uxvSQ8VKDieE7EiQHY6NO6Oc8ghyJ9Qi4AYxnueliJs9hx_XtARXOWKJe96PW_TO7Sy4KglvYuUNvAHpSRDhqv2_eFHEYLCBqn79FuFsaXGIOV8DrrwUuw3e1kgXwVHn1aA-EZNZ4__oSrDiU55rWgArvOsHWVw\"",
+						"type": "text",
+						"disabled": true
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/770\",\r\n        \"invoiceSeries\": \"K23TXM\",\r\n        \"currencyCode\": \"VND\",\r\n        \"exchangeRate\": 1,\r\n        \"adjustmentType\": \"1\",\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"invoiceIssuedDate\": null,\r\n        \"reservationCode\":\"10O3OTW5EGKAFFQ\",\r\n        \"transactionUuid\": null\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"khách hàng a\",\r\n        \"buyerLegalName\": null,\r\n        \"buyerTaxCode\": null,\r\n        \"buyerAddressLine\": \"Ha noi\",\r\n        \"buyerPhoneNumber\": null,\r\n        \"buyerEmail\": null,\r\n        \"buyerIdNo\": null,\r\n        \"buyerIdType\": null,\r\n        \"buyerNotGetInvoice\": \"0\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethodName\": \"Tiền mặt\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 1,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"Hàng hóa 1\",\r\n            \"unitName\": \"cái\",\r\n            \"quantity\": 1,\r\n            \"unitPrice\": 20000,\r\n            \"itemTotalAmountWithoutTax\": 20000,\r\n            \"itemTotalAmountAfterDiscount\": 20000,\r\n            \"itemTotalAmountWithTax\": 20000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": null\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 3,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"chiết khấu tổng\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": 10000,\r\n            \"itemTotalAmountAfterDiscount\": 10000,\r\n            \"itemTotalAmountWithTax\": 10000,\r\n            \"taxPercentage\": -2,\r\n            \"taxAmount\": 0,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        },\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"selection\": 2,\r\n            \"itemCode\": null,\r\n            \"itemName\": \"ghi chú trong bảng hóa dơn\",\r\n            \"unitName\": null,\r\n            \"quantity\": null,\r\n            \"unitPrice\": null,\r\n            \"itemTotalAmountWithoutTax\": null,\r\n            \"itemTotalAmountAfterDiscount\": null,\r\n            \"itemTotalAmountWithTax\": null,\r\n            \"taxPercentage\": null,\r\n            \"taxAmount\": null,\r\n            \"discount\": null,\r\n            \"itemDiscount\": null,\r\n            \"itemNote\": null,\r\n            \"isIncreaseItem\": false\r\n        }\r\n    ],\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": -2,\r\n            \"taxableAmount\": 10000,\r\n            \"taxAmount\": 0\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 10000,\r\n        \"totalAmountAfterDiscount\": 10000,\r\n        \"totalAmountWithoutTax\": 10000,\r\n        \"totalTaxAmount\": 0,\r\n        \"totalAmountWithTax\": 10000,\r\n        \"totalAmountWithTaxInWords\": null,\r\n        \"discountAmount\": 10000\r\n    },\r\n    \"metadata\": [\r\n        {\r\n            \"keyTag\": \"invoiceNote\",\r\n            \"stringValue\": \"\",\r\n            \"valueType\": \"text\",\r\n            \"keyLabel\": \"Ghi chú\"\r\n        }\r\n    ]\r\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createInvoiceUsbTokenInsertSignature"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.29)Lấy danh sách mẫu và ký hiệu hóa đơn theo mã số thuế",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"taxCode\": \"0100109106-507\",\n    \"invoiceType\": \"all\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceUtilsWS/getAllInvoiceTemplates"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.34)tao hóa đơn nháp xăng dầu",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-503",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\r\n    \"generalInvoiceInfo\": {\r\n        \"invoiceType\": \"1\",\r\n        \"templateCode\": \"1/0991\",\r\n        \"invoiceSeries\": \"K23MTR\",\r\n        \"currencyCode\": \"VND\",\r\n        \"adjustmentType\": 1,\r\n        \"invoiceNote\": null,\r\n        \"paymentStatus\": true,\r\n        \"cusGetInvoiceRight\": true,\r\n        \"adjustmentInvoiceType\": null,\r\n        \"originalInvoiceId\": null,\r\n        \"originalInvoiceIssueDate\": null,\r\n        \"additionalReferenceDesc\": null,\r\n        \"additionalReferenceDate\": null,\r\n        \"adjustedNote\": \"\",\r\n        \"originalInvoiceType\": null,\r\n        \"originalTemplateCode\": null\r\n    },\r\n    \"buyerInfo\": {\r\n        \"buyerName\": \"\",\r\n        \"buyerLegalName\": \"Công ty TNHH \",\r\n        \"buyerTaxCode\": \"\",\r\n        \"buyerAddressLine\": \"Thành phố Hà Nội, Việt Nam\",\r\n        \"buyerPhoneNumber\": null,\r\n        \"buyerEmail\": \"\",\r\n        \"buyerIdNo\": null,\r\n        \"buyerIdType\": null,\r\n        \"buyerPostalCode\": null,\r\n        \"buyerDistrictName\": null,\r\n        \"buyerCityName\": null,\r\n        \"buyerCountryCode\": null,\r\n        \"buyerFaxNumber\": null,\r\n        \"buyerBankName\": \"\",\r\n        \"buyerBankAccount\": \"\"\r\n    },\r\n    \"payments\": [\r\n        {\r\n            \"paymentMethodName\": \"TM/CK\",\r\n            \"paymentMethod\": \"3\"\r\n        }\r\n    ],\r\n    \"itemInfo\": [\r\n        {\r\n            \"lineNumber\": 1,\r\n            \"itemCode\": \"Ron92\",\r\n            \"itemName\": \"Xăng Ron 92\",\r\n            \"unitName\": \"lít\",\r\n            \"unitPrice\": 493827.0,\r\n            \"quantity\": 1.0,\r\n            \"itemTotalAmountWithoutTax\": 493827.0,\r\n            \"itemTotalAmountAfterDiscount\": 493827,\r\n            \"itemTotalAmountWithTax\": 493827,\r\n            \"taxPercentage\": 8.0,\r\n            \"taxAmount\": 39506.0,\r\n            \"discount\": 0.0,\r\n            \"itemDiscount\": 0.0,\r\n            \"adjustmentTaxAmount\": 0.0,\r\n            \"isIncreaseItem\": null\r\n        }\r\n    ],\r\n    \"fuelReading\": [\r\n        {\r\n            \"idLog\": 1,\r\n            \"noteLog\": \"Bơm xăng Ron 92\",\r\n            \"pumpCode\": \"code92\",\r\n            \"pumpName\": \"Xăng Ron 92\",\r\n            \"qtyLog\": 10,\r\n            \"priceLog\": 22000,\r\n            \"productCode\": \"Ron92\",\r\n            \"productName\": \"Xăng Ron 92\",\r\n            \"startDate\": 1700594681000,\r\n            \"endDate\": 1700594681000,\r\n            \"batch\": \"Ma01\",\r\n            \"thanhTienLog\": 220000\r\n        },\r\n        {\r\n            \"idLog\": 3,\r\n            \"noteLog\": \"Bơm xăng Ron 95\",\r\n            \"pumpCode\": \"code95\",\r\n            \"pumpName\": \"Xăng Ron 95\",\r\n            \"qtyLog\": 10,\r\n            \"priceLog\": 23000,\r\n            \"productCode\": \"Ron95\",\r\n            \"productName\": \"Xăng Ron 95\",\r\n            \"startDate\": 1700594681000,\r\n            \"endDate\": 1700594681000,\r\n            \"batch\": \"Ma02\",\r\n            \"thanhTienLog\": 230000\r\n        }\r\n    ],\r\n    \"summarizeInfo\": {\r\n        \"sumOfTotalLineAmountWithoutTax\": 493827,\r\n        \"totalAmountAfterDiscount\": 493827,\r\n        \"totalAmountWithoutTax\": 493827,\r\n        \"totalTaxAmount\": 39506.0,\r\n        \"totalAmountWithTax\": 533333.0,\r\n        \"totalAmountWithTaxInWords\": null,\r\n        \"discountAmount\": 0.0\r\n    },\r\n    \"taxBreakdowns\": [\r\n        {\r\n            \"taxPercentage\": 8.0,\r\n            \"taxableAmount\": 493827,\r\n            \"taxAmount\": 39506.0\r\n        }\r\n    ]\r\n}"
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/createOrUpdateInvoiceDraftForFuel/0100109106-503"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.35)tra cứu hóa đơn theo khoảng thời gian (UTC+0)",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"supplierTaxCode\": \"0100109106-507\",\n    \"startDate\": \"2024-12-13\",\n    \"endDate\": \"2024-12-13\",\n    \"rowPerPage\": 1,\n    \"pageNum\": 1,\n    \"invoiceNo\": \"K24TXM4\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceUtilsWS/getAllInvoices/0100109106-507"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.36)gửi hóa đơn qua cqt bằng transactionuuid",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/x-www-form-urlencoded",
+						"type": "text"
+					}
+				],
+				"body": {
+					"mode": "urlencoded",
+					"urlencoded": [
+						{
+							"key": "supplierTaxCode",
+							"value": "0100109106-507",
+							"type": "text"
+						},
+						{
+							"key": "transactionUuid",
+							"value": "29sdasda566559-173295fasfa3600000",
+							"type": "text"
+						},
+						{
+							"key": "startDate",
+							"value": "2024-12-13",
+							"type": "text"
+						},
+						{
+							"key": "endDate",
+							"value": "2024-12-13",
+							"type": "text"
+						}
+					]
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceWS/sendInvoiceByTransactionUuid"
+			},
+			"response": []
+		},
+		{
+			"name": "(7.37)tra cứu hóa đơn theo khoảng thời gian (UTC+7)",
+			"request": {
+				"auth": {
+					"type": "basic",
+					"basic": {
+						"username": "0100109106-507",
+						"password": "2wsxCDE#"
+					}
+				},
+				"method": "POST",
+				"header": [],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n    \"supplierTaxCode\": \"0100109106-507\",\n    \"startDate\": \"2024-12-13\",\n    \"endDate\": \"2024-12-13\",\n    \"rowPerPage\": 1,\n    \"pageNum\": 1,\n    \"invoiceNo\": \"K24TXM4\"\n}",
+					"options": {
+						"raw": {
+							"language": "json"
+						}
+					}
+				},
+				"url": "https://api-vinvoice.viettel.vn/services/einvoiceapplication/api/InvoiceAPI/InvoiceUtilsWS/getInvoicesAll/0100109106-507"
+			},
+			"response": []
+		}
+	],
+	"auth": {
+		"type": "basic",
+		"basic": {
+			"password": "2wsxCDE#",
+			"username": "0100109106-507"
+		}
+	},
+	"event": [
+		{
+			"listen": "prerequest",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		},
+		{
+			"listen": "test",
+			"script": {
+				"type": "text/javascript",
+				"packages": {},
+				"exec": [
+					""
+				]
+			}
+		}
+	]
+}

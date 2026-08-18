@@ -221,6 +221,49 @@ chạy qua `normalizeSaleUnitConfigs()`.
 **Thêm chỗ mới cần giá?** Gọi `TGS_POS_Price_List::pricing_for_sku(s)`. Đừng
 viết SQL mới vào `wp_global_htsoft_stock_convert`.
 
+### 7.1. Hoá đơn điện tử khai theo ĐVT BÁN
+
+Sổ kho quy mọi thứ về **đơn vị nhỏ nhất** cho dễ cộng tồn: bán 1 `Vỉ_4` thì
+`local_ledger_item.quantity = 4` (Hộp). Nhưng **hoá đơn gửi cơ quan thuế phải
+khai đúng thứ khách mua** — "1 Vỉ_4", đơn giá của trọn 1 Vỉ_4, chứ không phải
+"4 Hộp". Khách cầm hoá đơn đối chiếu với bill mà thấy ĐVT khác là gọi lên shop.
+
+POS đã lưu sẵn ĐVT bán ngay trên dòng sổ (đơn cũ thì nằm trong `..._meta`):
+
+| Cột | Ví dụ | Nghĩa |
+|---|---|---|
+| `local_ledger_item_unit_name` | `Vỉ_4` | ĐVT lúc bán |
+| `local_ledger_item_unit_quantity` | `1` | Số lượng theo ĐVT bán |
+| `local_ledger_item_unit_ratio` | `4` | 1 Vỉ_4 = 4 Hộp |
+
+Nơi quy đổi **duy nhất**: `TGS_Viettel_Invoice_Flow_Service::sale_unit_view()`.
+Dùng chung cho payload gửi thuế, màn review trước khi gửi, và phiếu điều chỉnh
+khi trả hàng — ba chỗ này bắt buộc phải khớp nhau.
+
+**Tiền không đổi.** Đây thuần tuý đổi cách diễn đạt cùng một lượng hàng:
+
+```
+đơn giá theo ĐVT bán = tiền hàng sau CK ÷ số lượng theo ĐVT bán
+```
+
+Vẫn là công thức (3) của mô hình tiền, chỉ khác mẫu số. ⚠️ **Đừng nhân đơn giá
+của đơn vị nhỏ nhất với tỷ lệ** — đơn giá đó hay là số lẻ vô hạn tuần hoàn
+(9.259,259…), nhân lên rồi làm tròn 4 số là tự chuốc sai lệch. Chia thẳng từ
+tiền hàng thì `SL × đơn giá` luôn khớp lại đúng tiền hàng.
+
+**Lùi về đơn vị nhỏ nhất khi dữ liệu mâu thuẫn.** `SL × tỷ lệ ≠ quantity` nghĩa
+là ba cột trên đang lệch với sổ kho; khai theo chúng là khai sai lượng hàng với
+cơ quan thuế. Khai theo đơn vị nhỏ nhất tuy không đẹp nhưng luôn đúng lượng.
+
+**Trả hàng.** Phiếu hoàn ghi theo đơn vị nhỏ nhất, nên phải chia lại cho tỷ lệ
+**lấy từ snapshot của hoá đơn gốc** (`smart_filtered_payload.items[].unit_ratio`),
+không tính lại từ bảng giá — bảng giá có thể đã đổi ĐVT sau ngày bán, còn hoá
+đơn gốc thì đứng yên. Hoá đơn phát hành trước khi có trường này đọc ra 0 ⇒ coi
+như 1, tức vẫn là đơn vị nhỏ nhất, đúng bằng cách hoá đơn đó đã khai.
+
+> Hệ quả: hoàn 1 Hộp trong 1 Vỉ_4 thì phiếu điều chỉnh khai **0,25 Vỉ_4**. Số
+> tiền đúng và vẫn neo vào dòng của hoá đơn gốc, nhưng số lượng là số lẻ.
+
 ---
 
 ## 8. PRELOAD SẢN PHẨM ĐẦU PHIÊN
