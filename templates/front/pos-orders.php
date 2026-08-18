@@ -106,7 +106,8 @@ include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.ph
 
 <div id="return-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
     <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeReturnModal()"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+    <div class="relative bg-white rounded-2xl flex flex-col overflow-hidden shadow-2xl"
+        style="width:97vw;max-width:1600px;max-height:92vh;">
         <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
             <div>
                 <h3 class="text-lg font-bold text-gray-900">Hoàn hàng</h3>
@@ -128,15 +129,24 @@ include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.ph
             class="hidden mx-5 mb-2 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
 
         <div class="px-5 pb-5 pt-3 border-t border-gray-100 space-y-3">
+            <!-- Tổng tiền hoàn: số cuối cùng nhân viên đối chiếu với tiền đưa lại khách -->
+            <div class="flex items-center justify-between rounded-xl bg-rose-50 border border-rose-200 px-4 py-2">
+                <span class="text-sm font-semibold text-rose-900">Tổng tiền hoàn khách</span>
+                <span id="return-total-amount" class="text-xl font-extrabold text-rose-600">0đ</span>
+            </div>
             <div class="grid grid-cols-2 gap-3">
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Phương thức hoàn tiền</label>
-                    <select id="return-payment-method"
-                        class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 focus:outline-none focus:ring-2 focus:ring-rose-400 bg-white">
-                        <option value="cash">Tiền mặt</option>
-                        <option value="bank_transfer">Chuyển khoản</option>
-                        <option value="card">Thẻ</option>
-                    </select>
+                    <input type="hidden" id="return-payment-method" value="cash">
+                    <div
+                        class="w-full border border-gray-200 rounded-lg text-sm px-3 h-10 bg-gray-50 text-gray-700 font-semibold flex items-center gap-2">
+                        <svg class="h-4 w-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"
+                            stroke-width="1.8">
+                            <path stroke-linecap="round" stroke-linejoin="round"
+                                d="M3.75 8.25h16.5v7.5H3.75zM12 10.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z" />
+                        </svg>
+                        Tiền mặt
+                    </div>
                 </div>
                 <div>
                     <label class="block text-sm font-medium text-gray-700 mb-1">Lý do hoàn <span
@@ -1033,6 +1043,15 @@ async function openReturnModal(saleLedgerId) {
         returnModalItems = data.data.items || [];
         renderReturnRelatedTickets(data.data);
         body.innerHTML = renderReturnItems(returnModalItems);
+        // Tiền hoàn phải hiện ngay, và đổi theo từng lần gõ số lượng
+        body.querySelectorAll('.return-qty-input').forEach((el) => {
+            el.addEventListener('input', () => {
+                const item = returnModalItems[Number(el.dataset.itemIdx)];
+                if (item) clampReturnQtyInput(el, item);
+                recalcReturnTotals();
+            });
+        });
+        recalcReturnTotals();
         submitBtn.disabled = returnModalItems.every(item => Number(item.remaining_qty || 0) <= 0);
     } catch (err) {
         body.innerHTML = '';
@@ -1100,31 +1119,162 @@ function closeReturnModal() {
     returnModalItems = [];
 }
 
+
+/*
+ * ─── MODAL HOÀN HÀNG = PHIẾU BÁN CHIẾU NGƯỢC ────────────────────────────────
+ *
+ * Hoàn hàng là trả lại đúng thứ đã bán, nên bảng này dựng lại y hệt phiếu bán:
+ * cùng ĐVT lúc bán (Vỉ_4 chứ không phải Hộp), cùng đơn giá, cùng chiết khấu.
+ * Nhân viên chỉ được sửa MỘT cột — số lượng hoàn; mọi con số còn lại đi theo
+ * phiếu bán đã lưu, không cho gõ tay.
+ *
+ * Bản cũ hiện "Bán: 4 | Còn lại: 4" theo ĐƠN VỊ NHỎ NHẤT: bán 1 vỉ mà bảng ghi
+ * 4, không có giá, không có chiết khấu — nhân viên không đối chiếu được với
+ * bill đang cầm trên tay, và rất dễ gõ nhầm 4 thành "4 vỉ".
+ */
+function fmtReturnMoney(n) {
+    return (Math.round(Number(n) || 0)).toLocaleString('vi-VN');
+}
+
+function getReturnLineUnitPrice(item) {
+    // Tiền thực trả cho trọn 1 ĐVT bán (sau CK, đã gồm thuế) — đây là số hoàn lại
+    const byUnit = Number(item.unit_price_by_sale_unit || 0);
+    if (byUnit > 0) return byUnit;
+    return Number(item.unit_price || item.price || 0) * Math.max(1, Number(item.unit_ratio || 1));
+}
+
+function getReturnLineAmount(item, unitQty) {
+    return getReturnLineUnitPrice(item) * (Number(unitQty) || 0);
+}
+
+function clampReturnQtyInput(input, item) {
+    const max = Math.max(0, Number(item.remaining_unit_qty ?? item.remaining_qty ?? 0));
+    const raw = parseFloat(input.value);
+    let value = Number.isFinite(raw) ? raw : 0;
+    let clamped = false;
+
+    if (value < 0) { value = 0; clamped = true; }
+    if (value > max) { value = max; clamped = true; }
+
+    if (clamped) {
+        input.value = String(value);
+        const unit = String(item.unit_name || '').trim();
+        showReturnQtyNotice(`Chỉ còn hoàn được ${max}${unit ? ' ' + unit : ''} của "${item.product_name || 'sản phẩm'}".`);
+    }
+    return value;
+}
+
+function showReturnQtyNotice(message) {
+    const el = document.getElementById('return-modal-error');
+    if (!el) return;
+    el.textContent = message;
+    el.classList.remove('hidden');
+    clearTimeout(window.__tgsReturnQtyNoticeTimer);
+    window.__tgsReturnQtyNoticeTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+}
+
+function recalcReturnTotals() {
+    let total = 0;
+    returnModalItems.forEach((item, idx) => {
+        const input = document.querySelector(`.return-qty-input[data-item-idx="${idx}"]`);
+        const unitQty = input ? (parseFloat(input.value) || 0) : 0;
+        const amount = getReturnLineAmount(item, unitQty);
+        total += amount;
+        const cell = document.querySelector(`[data-return-line-amount="${idx}"]`);
+        if (cell) {
+            cell.textContent = amount > 0 ? fmtReturnMoney(amount) : '—';
+            cell.classList.toggle('text-rose-600', amount > 0);
+            cell.classList.toggle('font-bold', amount > 0);
+        }
+    });
+    const totalEl = document.getElementById('return-total-amount');
+    if (totalEl) totalEl.textContent = fmtReturnMoney(total) + 'đ';
+}
+
 function renderReturnItems(items) {
     if (!items || !items.length) return '<p class="text-sm text-gray-400 text-center py-4">Không có sản phẩm nào.</p>';
-    const allReturned = items.every(item => Number(item.remaining_qty || 0) <= 0);
+    const allReturned = items.every(item => Number(item.remaining_unit_qty ?? item.remaining_qty ?? 0) <= 0);
     if (allReturned) return '<p class="text-sm text-amber-600 text-center py-4">Đơn này đã hoàn toàn bộ sản phẩm.</p>';
 
-    return items.map((item, idx) => {
-        const remaining = Number(item.remaining_qty || 0);
-        const disabled = remaining <= 0 ? 'disabled' : '';
+    /*
+     * Chỉ điền sẵn số lượng khi đơn CÓ ĐÚNG MỘT dòng còn hoàn được — đúng tình
+     * huống thường gặp (khách trả lại món vừa mua), bấm Xác nhận là xong.
+     * Đơn nhiều dòng thì để 0: điền sẵn cả loạt là nhân viên phải nhớ xoá những
+     * dòng không trả, quên một dòng là hoàn nhầm hàng và sinh luôn hoá đơn
+     * điều chỉnh sai.
+     */
+    const returnable = items.filter(it => Number(it.remaining_unit_qty ?? it.remaining_qty ?? 0) > 0);
+    const prefillIdx = returnable.length === 1 ? items.indexOf(returnable[0]) : -1;
+
+    const rows = items.map((item, idx) => {
+        const ratio = Math.max(1, Number(item.unit_ratio || 1));
+        const unitName = String(item.unit_name || '').trim() || 'ĐVT';
+        const soldUnit = Number(item.sold_unit_qty ?? (Number(item.sold_qty || 0) / ratio));
+        const returnedUnit = Number(item.returned_unit_qty ?? (Number(item.returned_qty || 0) / ratio));
+        const remainUnit = Math.max(0, Number(item.remaining_unit_qty ?? (soldUnit - returnedUnit)));
+        const disabled = remainUnit <= 0 ? 'disabled' : '';
+        const prefill = idx === prefillIdx ? Math.min(1, remainUnit) : 0;
+        const listPrice = Number(item.list_unit_price_by_sale_unit || 0) || getReturnLineUnitPrice(item);
+        const discount = Number(item.discount_amount || 0);
+        const discountPct = Number(item.discount_percent || 0);
+
+        // Số lẻ (0,5 vỉ) vẫn hiện đúng, số chẵn thì bỏ phần thập phân
+        const num = (v) => (Math.abs(v - Math.round(v)) < 0.001 ? String(Math.round(v)) : String(v));
+
         return `
-                <div class="border rounded-lg p-3 ${remaining <= 0 ? 'opacity-50' : ''}">
-                    <div class="flex items-start justify-between gap-2 mb-2">
-                        <div class="min-w-0">
-                            <div class="font-medium text-sm text-gray-900 truncate">${escapeHtml(item.product_name || 'Sản phẩm')}</div>
-                            <div class="text-xs text-gray-500">Bán: ${item.sold_qty} | Đã hoàn: ${item.returned_qty} | Còn lại: <strong>${remaining}</strong></div>
-                        </div>
-                        <div>
-                            <label class="text-xs text-gray-500">Số lượng hoàn</label>
-                            <input type="number" min="0" max="${remaining}" value="0"
-                                class="return-qty-input block w-20 text-center border border-gray-300 rounded-lg text-sm h-9 mt-0.5"
-                                data-item-idx="${idx}" ${disabled}>
-                        </div>
-                    </div>
-                </div>
-            `;
+            <tr class="${remainUnit <= 0 ? 'opacity-50' : ''} border-b border-gray-100 last:border-b-0">
+                <td class="px-1.5 py-2 text-center text-gray-500">${idx + 1}</td>
+                <td class="px-1.5 py-2 text-gray-600 whitespace-nowrap">${escapeHtml(item.product_sku || '')}</td>
+                <td class="px-1.5 py-2">
+                    <div class="font-medium text-gray-900">${escapeHtml(item.product_name || 'Sản phẩm')}</div>
+                    ${Number(item.is_gift || 0) ? '<span class="text-[11px] font-semibold text-emerald-700">Hàng tặng — hoàn 0đ</span>' : ''}
+                </td>
+                <td class="px-1.5 py-2 text-center whitespace-nowrap">
+                    <span class="inline-block px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-semibold">${escapeHtml(unitName)}</span>
+                </td>
+                <td class="px-1.5 py-2 text-right whitespace-nowrap text-gray-700">${fmtReturnMoney(listPrice)}</td>
+                <td class="px-1.5 py-2 text-right whitespace-nowrap ${discount > 0 ? 'text-amber-700' : 'text-gray-400'}">
+                    ${discount > 0 ? fmtReturnMoney(discount) + (discountPct > 0 ? `<div class="text-[11px]">(${discountPct}%)</div>` : '') : '—'}
+                </td>
+                <td class="px-1.5 py-2 text-center text-gray-700">${num(soldUnit)}</td>
+                <td class="px-1.5 py-2 text-center ${returnedUnit > 0 ? 'text-amber-700 font-semibold' : 'text-gray-400'}">${num(returnedUnit)}</td>
+                <td class="px-1.5 py-2 text-center font-semibold text-gray-900">${num(remainUnit)}</td>
+                <td class="px-1.5 py-2 text-center">
+                    <input type="number" min="0" max="${remainUnit}" step="1" value="${prefill}"
+                        class="return-qty-input w-20 text-center border-2 border-rose-300 rounded-lg text-sm font-bold h-9 focus:outline-none focus:ring-2 focus:ring-rose-400"
+                        data-item-idx="${idx}" ${disabled}>
+                </td>
+                <td class="px-1.5 py-2 text-right whitespace-nowrap" data-return-line-amount="${idx}">—</td>
+            </tr>
+        `;
     }).join('');
+
+    return `
+        <div class="overflow-x-auto -mx-1">
+            <table class="w-full text-sm table-auto">
+                <thead>
+                    <tr class="bg-gray-50 text-gray-600 text-xs uppercase">
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">STT</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-left">Mã hàng</th>
+                        <th class="px-1.5 py-2 font-semibold text-left w-full">Tên hàng</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">ĐVT</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-right">Đơn giá</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-right">CK</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">Đã bán</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">Đã hoàn</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">Còn lại</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center text-rose-600">SL hoàn</th>
+                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-right">Tiền hoàn</th>
+                    </tr>
+                </thead>
+                <tbody>${rows}</tbody>
+            </table>
+        </div>
+        <p class="mt-2 text-xs text-gray-500">
+            Đơn giá và chiết khấu lấy nguyên từ phiếu bán, không sửa được. Số lượng tính theo
+            <strong>đúng ĐVT lúc bán</strong>.
+        </p>
+    `;
 }
 
 async function submitReturn() {
@@ -1136,12 +1286,19 @@ async function submitReturn() {
     returnModalItems.forEach((item, idx) => {
         const qtyInput = document.querySelector(`.return-qty-input[data-item-idx="${idx}"]`);
         if (!qtyInput) return;
-        const qty = parseInt(qtyInput.value || '0', 10);
-        if (qty <= 0) return;
+        const unitQty = clampReturnQtyInput(qtyInput, item);
+        if (!(unitQty > 0)) return;
+
+        /*
+         * Ô nhập là ĐVT BÁN (1 vỉ), còn kho ghi sổ theo đơn vị nhỏ nhất (4 hộp)
+         * — phải nhân lại tỷ lệ trước khi gửi, không thì hoàn 1 vỉ mà kho chỉ
+         * trừ 1 hộp.
+         */
+        const ratio = Math.max(1, Number(item.unit_ratio || 1));
         returnItems.push({
             source_item_id: item.source_item_id,
             local_product_name_id: item.local_product_name_id,
-            return_qty: qty,
+            return_qty: unitQty * ratio,
             price: item.price || 0,
             is_tracking: item.is_tracking || 0,
             lot_ids_to_return: [],

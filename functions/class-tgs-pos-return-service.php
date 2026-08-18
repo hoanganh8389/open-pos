@@ -382,6 +382,27 @@ class TGS_POS_Return_Service
             $returned_unit_qty = $unit_ratio > 0 ? $returned_qty / $unit_ratio : $returned_qty;
             $remaining_unit_qty = max(0.0, $sold_unit_qty - $returned_unit_qty);
 
+            /*
+             * ─── SỐ LIỆU ĐỂ MODAL HOÀN VẼ LẠI GIỐNG PHIẾU BÁN ───────────────
+             *
+             * Hoàn hàng là trả lại đúng thứ đã bán, nên nhân viên phải nhìn
+             * thấy y hệt các con số lúc bán: đơn giá theo ĐVT bán, chiết khấu
+             * đã áp, rồi mới điền số lượng hoàn. Chỉ SL hoàn là sửa được, mọi
+             * con số còn lại đi theo phiếu bán đã lưu.
+             *
+             * `list_unit_price_by_sale_unit` là đơn giá NIÊM YẾT (trước CK, đã
+             * gồm thuế) của trọn 1 ĐVT bán — tức cột "Đơn giá" của phiếu bán.
+             * `unit_price_by_sale_unit` là số thực trả sau CK, dùng để tính
+             * tiền hoàn.
+             */
+            $line_discount = max(0.0, floatval($row->local_ledger_item_discount_amount ?? 0));
+            $line_tax_pct  = max(0.0, floatval($row->local_ledger_item_tax_percent ?? 0));
+            $list_price_by_sale_unit = floatval($row->price ?? 0) * (1 + $line_tax_pct / 100) * $unit_ratio;
+            $gross_after_tax = $list_price_by_sale_unit * $sold_unit_qty;
+            $discount_percent = $gross_after_tax > 0
+                ? round(($line_discount * (1 + $line_tax_pct / 100)) / $gross_after_tax * 100, 2)
+                : 0.0;
+
             $items_out[] = [
                 'source_item_id'        => $item_id,
                 'local_product_name_id' => intval($row->local_product_name_id),
@@ -390,6 +411,10 @@ class TGS_POS_Return_Service
                 'price'                 => $unit_price,
                 'unit_price'            => $unit_price,
                 'unit_price_by_sale_unit' => $unit_price * $unit_ratio,
+                'list_unit_price_by_sale_unit' => $list_price_by_sale_unit,
+                'discount_amount'       => $line_discount,
+                'discount_percent'      => $discount_percent,
+                'tax_percent'           => $line_tax_pct,
                 'sold_qty'              => $sold_qty,
                 'returned_qty'          => $returned_qty,
                 'remaining_qty'         => $remaining_qty,
