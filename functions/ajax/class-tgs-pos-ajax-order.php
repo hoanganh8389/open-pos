@@ -187,6 +187,14 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Không có sản phẩm']);
         }
 
+        $products_data = apply_filters('tgs_pos_validate_order_products', $products_data, $items);
+        if (is_wp_error($products_data)) {
+            wp_send_json_error([
+                'message' => $products_data->get_error_message(),
+                'code' => $products_data->get_error_code(),
+            ]);
+        }
+
         /*
          * Hàng mã Z về 0đ trước mọi việc khác: tổng đơn, phiếu thu và việc tách
          * phiếu đều đọc từ danh sách này, nên phải sửa ở đây chứ không phải sửa

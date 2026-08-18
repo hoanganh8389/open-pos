@@ -1306,7 +1306,7 @@ window.posPromotionMethods = {
     const tab = this.getCurrentTab();
     const tabId = tab?.id ?? this.activeTabId;
 
-    const saleCartItems = this.getBackendCartItems(tab?.cart || []);
+    const saleCartItems = this.getPromotionEligibleCartItems(tab?.cart || []);
 
     if (!tab || saleCartItems.length === 0) {
       this.isCheckingPromotions = false;
@@ -1951,7 +1951,7 @@ window.posPromotionMethods = {
     formData.append("cart_total", this.getTotalPrice());
     formData.append(
       "cart_items",
-      JSON.stringify(this.getBackendCartItems(tab?.cart || [])),
+      JSON.stringify(this.getPromotionEligibleCartItems(tab?.cart || [])),
     );
     formData.append("customer_id", this.selectedCustomer?.tgs_person_id || 0);
 
@@ -3748,7 +3748,7 @@ window.posPromotionMethods = {
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append(
       "cart_items",
-      JSON.stringify(this.getBackendCartItems(this.getCurrentTab().cart)),
+      JSON.stringify(this.getPromotionEligibleCartItems(this.getCurrentTab().cart)),
     );
     formData.append("cart_total", this.getTotalWithTax()); // dùng tổng sau giảm giá để check min_order_amount chính xác
     formData.append(

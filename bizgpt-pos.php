@@ -45,6 +45,12 @@ if (!defined('TMDPOS_POS_TABLE')) {
  */
 require_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-money.php';
 
+// Module dự phòng tạm thời, mặc định tắt và tự cô lập toàn bộ logic trong features/.
+$manual_promotion_fallback = TMDPOS_PLUGIN_PATH . 'features/manual-promotion-fallback/bootstrap.php';
+if (file_exists($manual_promotion_fallback)) {
+    require_once $manual_promotion_fallback;
+}
+
 /*
  * Tự vá dữ liệu cũ của từng site, mỗi site đúng một lần, ngay lần đầu có người
  * mở trang. Không phải chạy tay 650 shop.

@@ -1106,6 +1106,10 @@ class TGS_POS_Order_Handler
             if (!empty($product['promotion_discount_meta']) && is_array($product['promotion_discount_meta'])) {
                 $item_meta['promotion_discount_meta'] = $product['promotion_discount_meta'];
             }
+            $item_meta = apply_filters('tgs_pos_order_item_extra_meta', $item_meta, $product);
+            if (!is_array($item_meta)) {
+                $item_meta = [];
+            }
 
             // Fallback SKU: ưu tiên từ input, nếu không có thì lấy từ product object
             $final_sku = !empty($sku) ? $sku : ($product_obj->global_product_sku ?? null);
