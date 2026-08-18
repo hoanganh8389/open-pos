@@ -1064,6 +1064,19 @@ if (
         background: #fff;
     }
 
+    .pos-compact-field--payment .pos-compact-input {
+        border: 2px solid #F59E0B;
+        background-color: #FFFBEB;
+        color: #78350F;
+        font-weight: 700;
+        box-shadow: 0 2px 5px rgba(245, 158, 11, 0.14);
+    }
+
+    .pos-compact-field--payment .pos-compact-input:focus {
+        border-color: #D97706;
+        box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
+    }
+
     .pos-compact-searchbox__input:focus {
         border-color: var(--pos-c-primary);
         box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22);
@@ -3938,7 +3951,7 @@ if (
                                     <input type="text" class="pos-compact-input"
                                         :value="getCurrentInvoiceMeta().workShift" readonly>
                                 </div>
-                                <div class="pos-compact-field">
+                                <div class="pos-compact-field pos-compact-field--payment">
                                     <label class="pos-compact-field__label">Hình thức TT</label>
                                     <select class="pos-compact-input" x-model="paymentMethod"
                                         x-on:change="handleCompactPaymentMethodChange()">
