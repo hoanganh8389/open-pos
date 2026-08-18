@@ -7,6 +7,8 @@ final class TGS_POS_Manual_Promotion_Fallback
     const OPTION_KEY = 'tgs_admin_feature_settings';
     const FEATURE_KEY = 'pos_manual_promotion_fallback';
     const SOURCE = 'pos_manual_fallback';
+    const NETWORK_OPTION_KEY = 'tgs_pos_manual_promotion_network_override';
+    const NETWORK_NONCE_ACTION = 'tgs_admin_settings_nonce';
 
     public static function init()
     {
@@ -15,12 +17,92 @@ final class TGS_POS_Manual_Promotion_Fallback
         add_action('tgs_pos_compact_promotion_modal_extensions', [__CLASS__, 'render_modal_extension']);
         add_filter('tgs_pos_validate_order_products', [__CLASS__, 'validate_order_products'], 10, 2);
         add_filter('tgs_pos_order_item_extra_meta', [__CLASS__, 'append_order_item_meta'], 10, 2);
+        add_action('wp_ajax_tgs_pos_manual_promotion_network_get', [__CLASS__, 'ajax_get_network_override']);
+        add_action('wp_ajax_tgs_pos_manual_promotion_network_save', [__CLASS__, 'ajax_save_network_override']);
     }
 
     public static function is_enabled()
     {
+        $network = self::get_network_override();
+        if ($network['enabled']) {
+            return $network['value'];
+        }
+
         $settings = get_option(self::OPTION_KEY, []);
         return is_array($settings) && !empty($settings[self::FEATURE_KEY]);
+    }
+
+    /**
+     * Cấu hình ghi đè toàn mạng (network). Khi 'enabled' = true, 'value' sẽ được
+     * áp dụng cho TẤT CẢ website, bất kể cấu hình per-site trong self::OPTION_KEY.
+     * Tắt 'enabled' đi thì cấu hình per-site của từng site được dùng lại nguyên vẹn,
+     * vì thao tác này không hề ghi đè lên self::OPTION_KEY của từng site.
+     *
+     * @return array{enabled: bool, value: bool}
+     */
+    public static function get_network_override()
+    {
+        $default = ['enabled' => false, 'value' => true];
+
+        if (!is_multisite()) {
+            return $default;
+        }
+
+        $stored = get_site_option(self::NETWORK_OPTION_KEY, []);
+        if (!is_array($stored)) {
+            return $default;
+        }
+
+        return [
+            'enabled' => !empty($stored['enabled']),
+            'value' => !empty($stored['value']),
+        ];
+    }
+
+    private static function check_network_admin_permission()
+    {
+        if (!is_multisite()) {
+            wp_send_json_error(['message' => 'Chức năng này chỉ áp dụng cho WordPress multisite.'], 400);
+        }
+
+        if (!is_super_admin() && !current_user_can('manage_network_options')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền thao tác trên toàn bộ website.'], 403);
+        }
+    }
+
+    public static function ajax_get_network_override()
+    {
+        check_ajax_referer(self::NETWORK_NONCE_ACTION, 'nonce');
+
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['message' => 'Bạn không có quyền truy cập.'], 403);
+        }
+
+        wp_send_json_success(self::get_network_override());
+    }
+
+    public static function ajax_save_network_override()
+    {
+        check_ajax_referer(self::NETWORK_NONCE_ACTION, 'nonce');
+        self::check_network_admin_permission();
+
+        $enabled = intval($_POST['override_enabled'] ?? 0) === 1;
+        $value = intval($_POST['override_value'] ?? 1) === 1;
+
+        update_site_option(self::NETWORK_OPTION_KEY, [
+            'enabled' => $enabled,
+            'value' => $value,
+        ]);
+
+        wp_send_json_success([
+            'enabled' => $enabled,
+            'value' => $value,
+            'message' => !$enabled
+                ? 'Đã TẮT ghi đè toàn site. Cấu hình riêng từng website được áp dụng trở lại.'
+                : ($value
+                    ? 'Đã BẬT ghi đè toàn site: cho phép khuyến mại thủ công ở mọi website.'
+                    : 'Đã BẬT ghi đè toàn site: khoá khuyến mại thủ công ở mọi website.'),
+        ]);
     }
 
     public static function render_admin_setting()

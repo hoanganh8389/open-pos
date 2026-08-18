@@ -144,6 +144,32 @@ Khuyến mại thủ công tạm thời
 [Bật/Tắt] Cho phép nhân viên tự thêm quà và chiết khấu theo dòng tại POS
 ```
 
+### 5.1. Ghi đè toàn mạng (multisite)
+
+Ngoài công tắc per-site ở trên, card cấu hình có thêm khối **"Áp dụng toàn site (ghi đè)"**, chỉ hiển thị khi `is_multisite()`. Mục đích: cho phép admin ép cùng một trạng thái BẬT/TẮT cho toàn bộ site trong multisite mà không cần bật/tắt tay từng site, và có thể tắt ghi đè để quay lại đúng cấu hình riêng của từng site mà không mất dữ liệu.
+
+Lưu ở option riêng cấp mạng, tách biệt hoàn toàn với `tgs_admin_feature_settings` (option per-site):
+
+```text
+Site option: tgs_pos_manual_promotion_network_override
+Giá trị: ['enabled' => bool, 'value' => bool]
+```
+
+Quy tắc:
+
+- `enabled = false` (mặc định): bỏ qua override, `is_enabled()` đọc lại đúng `tgs_admin_feature_settings[pos_manual_promotion_fallback]` của từng site như trước đây.
+- `enabled = true`: `is_enabled()` trả về thẳng `value`, bất kể site đó đang bật hay tắt trong cấu hình riêng.
+- Vì thao tác bật/tắt override **không hề ghi đè** lên option per-site của từng site, nên tắt override đi thì mỗi site tự động dùng lại đúng công tắc riêng nó đã cấu hình trước đó — khác với kiểu "bulk action" quét và ghi giá trị vào từng site (như card HSD sữa nước ở `tgs_shop_management`), vốn ghi đè vĩnh viễn lên option per-site.
+- Chỉ Super Admin hoặc user có quyền `manage_network_options` mới được lưu override (`check_ajax_referer` + kiểm tra quyền trong `ajax_save_network_override`).
+- Đổi override sẽ hỏi xác nhận (`confirm()`) trước khi bật, vì ảnh hưởng toàn bộ website trong mạng.
+- Giao diện hiển thị banner cảnh báo tại card per-site khi override đang bật, để tránh nhầm lẫn khi công tắc riêng tạm thời không có tác dụng.
+
+Cài đặt trong `class-manual-promotion-fallback.php`:
+
+- `get_network_override()`: đọc `get_site_option(NETWORK_OPTION_KEY)`, trả về mặc định `['enabled' => false, 'value' => true]` khi không phải multisite hoặc chưa cấu hình.
+- `is_enabled()`: ưu tiên đọc override trước, sau đó mới rơi về option per-site.
+- AJAX `wp_ajax_tgs_pos_manual_promotion_network_get` / `wp_ajax_tgs_pos_manual_promotion_network_save`: dùng chung nonce `tgs_admin_settings_nonce` với trang cài đặt của `tgs_shop_management`.
+
 ## 6. Tách module để có thể tháo bỏ
 
 Tạo toàn bộ chức năng trong thư mục riêng:
