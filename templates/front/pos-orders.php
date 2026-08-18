@@ -100,50 +100,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
     </div>
 </div>
 
-<div id="order-detail-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
-    <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeOrderDetail()"></div>
-    <div class="relative bg-white rounded-2xl w-full max-w-lg max-h-[85vh] overflow-hidden flex flex-col">
-        <div id="order-detail-content" class="overflow-y-auto flex-1">
-            <div id="order-detail-loading" class="text-center text-gray-500 py-8">
-                <div class="spinner mx-auto mb-2"></div>
-                <span>Đang tải chi tiết...</span>
-            </div>
-            <!-- Nhắc phiếu liên quan ngay trên bill: nhân viên hay bấm Hoàn hàng
-                 thẳng từ màn này, phải biết đơn còn phiếu tách mã Z hay không. -->
-            <div id="order-detail-related"
-                class="hidden mx-4 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"></div>
-            <div id="order-detail-body" class="hidden"></div>
-        </div>
-
-        <div class="p-4 bg-gray-50 border-t flex gap-3">
-            <button onclick="reprintOrder()" id="reprint-btn"
-                class="flex-1 py-3 bg-cyan-500 rounded-xl text-sm font-medium text-white hover:bg-cyan-600">
-                In lại
-            </button>
-            <button onclick="markCurrentOrderPrinted()" id="mark-printed-btn"
-                class="flex-1 py-3 bg-amber-500 rounded-xl text-sm font-medium text-white hover:bg-amber-600 hidden">
-                Đánh dấu đã in
-            </button>
-            <button onclick="tgsOpenPaymentHistory(Number((currentOrderDetail && currentOrderDetail.id) || 0))"
-                id="detail-payments-btn"
-                class="flex-1 py-3 bg-indigo-500 rounded-xl text-sm font-medium text-white hover:bg-indigo-600">
-                Lịch sử thanh toán
-            </button>
-            <button onclick="openOrderNoteFromDetail()" id="detail-note-btn"
-                class="flex-1 py-3 bg-slate-500 rounded-xl text-sm font-medium text-white hover:bg-slate-600">
-                Ghi chú
-            </button>
-            <button onclick="openReturnModalFromDetail()" id="detail-return-btn"
-                class="flex-1 py-3 bg-rose-500 rounded-xl text-sm font-medium text-white hover:bg-rose-600">
-                Hoàn hàng
-            </button>
-            <button onclick="closeOrderDetail()"
-                class="flex-1 py-3 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-100">
-                Đóng
-            </button>
-        </div>
-    </div>
-</div>
+<?php
+include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.php';
+?>
 
 <div id="return-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
     <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeReturnModal()"></div>
@@ -160,7 +119,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
         <!-- Gợi ý phiếu liên quan: đơn có tách bill mã Z thì hoàn một phiếu
              thường chưa đủ. Chỉ NHẮC, nhân viên tự mở phiếu kia thao tác. -->
         <div id="return-modal-related"
-            class="hidden mx-5 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"></div>
+            class="hidden mx-5 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900">
+        </div>
 
         <div id="return-modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-3"></div>
 
@@ -239,10 +199,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
     color: var(--pos-accent) !important;
 }
 
-.bg-cyan-500,
-.bg-cyan-600 {
-    background-color: var(--pos-accent) !important;
-}
 
 .focus\:ring-cyan-400:focus {
     border-color: var(--pos-accent) !important;
@@ -395,7 +351,6 @@ select.column-filter {
     background: #f9fafb;
     box-shadow: 0 -1px 0 #e5e7eb;
 }
-
 </style>
 
 <?php
@@ -710,8 +665,8 @@ function refreshPaymentFilterOptions() {
 
     const current = select.value;
 
-    select.innerHTML = '<option value="">Tất cả</option>'
-        + values.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
+    select.innerHTML = '<option value="">Tất cả</option>' +
+        values.map((value) => `<option value="${escapeHtml(value)}">${escapeHtml(value)}</option>`).join('');
 
     if (values.includes(current)) {
         select.value = current;
@@ -763,9 +718,9 @@ function updateOrdersFooter() {
         const debt = Math.round(summary.debt);
         debtEl.textContent = debt < 0 ? `+${formatNumber(Math.abs(debt))}đ` : `${formatNumber(debt)}đ`;
         // Dùng đúng bộ class như từng dòng, để tổng và dòng không nói hai màu
-        debtEl.className = 'py-2 px-2 text-right order-debt ' + (debt > 0
-            ? 'order-debt--short'
-            : (debt < 0 ? 'order-debt--extra' : 'order-debt--zero'));
+        debtEl.className = 'py-2 px-2 text-right order-debt ' + (debt > 0 ?
+            'order-debt--short' :
+            (debt < 0 ? 'order-debt--extra' : 'order-debt--zero'));
     }
 }
 
@@ -837,10 +792,13 @@ function renderOrdersTable() {
     }
 
     tbody.innerHTML = filteredOrders.map((order, idx) => {
+        const promoGiftIcon = order.is_promo_split ?
+            '<span class="ml-1 inline-flex align-middle text-sm" title="Phiếu khuyến mãi tách từ phiếu bán gốc" aria-label="Phiếu quà tặng">🎁</span>' :
+            '';
         return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-order-id="${Number(order.id || 0)}">
                     <td class="py-1 px-1 text-center">${idx + 1}</td>
-                    <td class="py-1 px-1">${escapeHtml(order.code || '')}</td>
+                    <td class="py-1 px-1"><span class="inline-flex items-center">${escapeHtml(order.code || '')}${promoGiftIcon}</span></td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.payment_display_text || order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
@@ -853,11 +811,11 @@ function renderOrdersTable() {
                         <div class="flex items-center gap-2 min-w-0">
                             <button
                                 type="button"
-                                class="order-note-btn inline-flex h-7 w-7 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 flex-shrink-0"
+                                class="order-note-btn inline-flex h-6 w-6 items-center justify-center rounded-full border border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 flex-shrink-0"
                                 data-note="${escapeHtml(order.order_note || '')}"
                                 title="${order.order_note ? 'Xem / sửa ghi chú' : 'Bổ sung ghi chú'}"
                                 aria-label="${order.order_note ? 'Xem / sửa ghi chú' : 'Bổ sung ghi chú'}">
-                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-3 w-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
                                 </svg>
                             </button>
@@ -955,66 +913,17 @@ function renderReceiptContent(order) {
     return '<div class="text-sm text-red-500 p-4">Không tải được mẫu hóa đơn.</div>';
 }
 
-function updateOrderDetailActions() {
-    const markBtn = document.getElementById('mark-printed-btn');
-    const returnBtn = document.getElementById('detail-return-btn');
-    if (!markBtn && !returnBtn) return;
-
-    if (markBtn) {
-        if (!currentOrderDetail || Number(currentOrderDetail.printed || 0) === 1) {
-            markBtn.classList.add('hidden');
-        } else {
-            markBtn.classList.remove('hidden');
-        }
-    }
-
-    if (returnBtn) {
-        const hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
-        returnBtn.disabled = hasReturn;
-        returnBtn.textContent = hasReturn ? 'Đã hoàn hàng' : 'Hoàn hàng';
-        returnBtn.classList.toggle('opacity-50', hasReturn);
-        returnBtn.classList.toggle('cursor-not-allowed', hasReturn);
-        returnBtn.classList.toggle('hover:bg-rose-600', !hasReturn);
-    }
-}
-
 /** Dải nhắc phiếu cha ↔ phiếu tách mã Z ở màn xem lại bill */
 function renderOrderDetailRelatedTickets(detail) {
-    const box = document.getElementById('order-detail-related');
-    if (!box) return;
-
-    const child = detail && detail.promo_split ? detail.promo_split : null;
-    const parent = detail && detail.parent_sale ? detail.parent_sale : null;
-
-    if (!child && !parent) {
-        box.classList.add('hidden');
-        box.innerHTML = '';
-        return;
-    }
-
-    const parts = [];
-    if (child) {
-        parts.push(
-            '<div><span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span> ' +
-            '<span class="font-mono font-semibold">' + escapeHtml(child.sale_code || '') + '</span>' +
-            ' — hoàn hàng thì nhớ xem cả phiếu đó.</div>'
-        );
-    }
-    if (parent) {
-        parts.push(
-            '<div><span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span> Phiếu bán gốc là ' +
-            '<span class="font-mono font-semibold">' + escapeHtml(parent.sale_code || '') + '</span>.</div>'
-        );
-    }
-
-    box.innerHTML = parts.join('');
-    box.classList.remove('hidden');
+    if (window.TGSOrderDetailModal) window.TGSOrderDetailModal.renderRelated(detail);
 }
 
 function viewOrderDetail(orderId) {
     const modal = document.getElementById('order-detail-modal');
+    const title = document.getElementById('order-detail-title');
     modal.classList.remove('hidden');
     modal.classList.add('flex');
+    if (title) title.textContent = 'Chi tiết phiếu bán hàng';
     document.getElementById('order-detail-loading').classList.remove('hidden');
     document.getElementById('order-detail-body').classList.add('hidden');
 
@@ -1025,6 +934,9 @@ function viewOrderDetail(orderId) {
             printed: Number(summary.printed || 0),
         };
 
+        if (title) {
+            title.textContent = `Chi tiết phiếu bán hàng${detail.code ? ` · ${detail.code}` : ''}`;
+        }
         document.getElementById('order-detail-body').innerHTML = renderReceiptContent(detail);
         document.getElementById('order-detail-loading').classList.add('hidden');
         document.getElementById('order-detail-body').classList.remove('hidden');
@@ -1053,6 +965,8 @@ function closeOrderDetail() {
         relatedBox.innerHTML = '';
     }
     currentOrderDetail = null;
+    const title = document.getElementById('order-detail-title');
+    if (title) title.textContent = 'Chi tiết phiếu bán hàng';
     updateOrderDetailActions();
 }
 
@@ -1079,7 +993,7 @@ function printOrderFromDetail(detail) {
 
     printWindow.document.write(
         `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${detail.code || 'Hóa đơn'}</title></head><body>${printContent}</body></html>`
-        );
+    );
     printWindow.document.close();
     setTimeout(() => printWindow.print(), 300);
 }
@@ -1087,42 +1001,6 @@ function printOrderFromDetail(detail) {
 function reprintOrder() {
     if (!currentOrderDetail) return;
     printOrderFromDetail(currentOrderDetail);
-}
-
-async function markOrderPrinted(orderId) {
-    const fd = new FormData();
-    fd.append('action', 'tgs_pos_mark_order_printed');
-    fd.append('nonce', nonce);
-    fd.append('ledger_id', String(orderId));
-
-    const response = await fetch(ajaxUrl, {
-        method: 'POST',
-        body: fd
-    });
-    const data = await response.json();
-    if (!data.success) {
-        throw new Error(data?.data?.message || 'Không thể đánh dấu đã in');
-    }
-
-    orders = orders.map((order) => Number(order.id || 0) === Number(orderId) ? {
-        ...order,
-        printed: 1
-    } : order);
-    applyColumnFilters();
-    renderOrdersTable();
-}
-
-function markCurrentOrderPrinted() {
-    if (!currentOrderDetail || !currentOrderDetail.id || Number(currentOrderDetail.printed || 0) === 1) return;
-    markOrderPrinted(currentOrderDetail.id).then(() => {
-        currentOrderDetail = {
-            ...currentOrderDetail,
-            printed: 1
-        };
-        updateOrderDetailActions();
-    }).catch((error) => {
-        alert(error.message || 'Không thể đánh dấu đã in');
-    });
 }
 
 async function openReturnModal(saleLedgerId) {
@@ -1300,7 +1178,9 @@ async function submitReturn() {
         if (!data.success) throw new Error(data?.data?.message || 'Hoàn hàng thất bại');
 
         closeReturnModal();
-        const taxAdjustment = data?.data?.tax_adjustment || { status: 'not_required' };
+        const taxAdjustment = data?.data?.tax_adjustment || {
+            status: 'not_required'
+        };
         const taxStatus = taxAdjustment.status || 'not_required';
         const message = data?.data?.message || 'Đã hoàn hàng thành công.';
         if (taxStatus !== 'not_required' && window.TGSReturnTaxPreview?.open) {
@@ -1319,6 +1199,17 @@ async function submitReturn() {
 }
 
 function initEvents() {
+    document.querySelectorAll('[data-order-detail-close]').forEach((button) => {
+        button.addEventListener('click', closeOrderDetail);
+    });
+    document.getElementById('reprint-btn')?.addEventListener('click', reprintOrder);
+    document.getElementById('detail-payments-btn')?.addEventListener('click', () => {
+        if (!currentOrderDetail || typeof window.tgsOpenPaymentHistory !== 'function') return;
+        window.tgsOpenPaymentHistory(Number(currentOrderDetail.id || 0));
+    });
+    document.getElementById('detail-note-btn')?.addEventListener('click', openOrderNoteFromDetail);
+    document.getElementById('detail-return-btn')?.addEventListener('click', openReturnModalFromDetail);
+
     document.querySelectorAll('.column-filter').forEach((input) => {
         const onFilterChanged = (event) => {
             const key = event.target.getAttribute('data-col-filter');
@@ -1385,17 +1276,8 @@ function initEvents() {
 }
 
 function updateOrderDetailActions() {
-    const markBtn = document.getElementById('mark-printed-btn');
     const returnBtn = document.getElementById('detail-return-btn');
-    if (!markBtn && !returnBtn) return;
-
-    if (markBtn) {
-        if (!currentOrderDetail || Number(currentOrderDetail.printed || 0) === 1) {
-            markBtn.classList.add('hidden');
-        } else {
-            markBtn.classList.remove('hidden');
-        }
-    }
+    if (!returnBtn) return;
 
     if (returnBtn) {
         const hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;

@@ -506,7 +506,7 @@ body.pos-ui-v2 table.pos-smart-grid th,
 body.pos-ui-v2 table.pos-smart-grid td {
   height: 30px;
   max-width: 0;
-  padding: 4px 8px !important;
+  padding: 2px 8px !important;
   overflow: hidden;
   border-right: 1px solid var(--pos-ui-border);
   border-bottom: 1px solid var(--pos-ui-border);
@@ -672,7 +672,10 @@ body.pos-ui-v2 .pos-page-topbar-actions .pos-table-tools {
   width: var(--pos-excel-export-progress);
   background: linear-gradient(90deg, #0f766e 0%, #16a34a 100%);
   opacity: 0;
-  transition: width 0.2s ease, opacity 0.16s ease, background 0.16s ease;
+  transition:
+    width 0.2s ease,
+    opacity 0.16s ease,
+    background 0.16s ease;
 }
 
 .pos-excel-export-btn.is-exporting::before,

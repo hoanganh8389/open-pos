@@ -1,0 +1,34 @@
+<?php
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+?>
+<div id="order-detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4"
+    role="dialog" aria-modal="true" aria-labelledby="order-detail-title">
+    <button type="button" class="fixed inset-0 bg-black bg-opacity-50" data-order-detail-close
+        aria-label="Đóng chi tiết phiếu"></button>
+    <div class="relative flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl"
+        style="max-height: 90vh;">
+        <div class="flex items-center justify-between gap-3 border-b border-slate-300 bg-slate-50 px-4 py-3">
+            <h2 id="order-detail-title" class="text-base font-bold text-slate-900">Chi tiết phiếu bán hàng</h2>
+            <button type="button" class="pos-btn pos-btn-secondary flex-shrink-0" data-order-detail-close>Đóng</button>
+        </div>
+        <div class="flex-1 overflow-y-auto">
+            <div id="order-detail-loading" class="px-4 py-10 text-center text-slate-500">Đang tải chi tiết...</div>
+            <div id="order-detail-related"
+                class="hidden mx-4 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900"></div>
+            <div id="order-detail-body" class="hidden"></div>
+        </div>
+        <div class="flex flex-wrap gap-2 border-t border-slate-300 bg-slate-50 p-4">
+            <button type="button" id="reprint-btn"
+                class="flex-1 min-w-[110px] rounded-xl bg-cyan-500 py-3 text-sm font-medium text-white hover:bg-cyan-600">In lại</button>
+            <button type="button" id="detail-payments-btn"
+                class="flex-1 min-w-[110px] rounded-xl bg-indigo-500 py-3 text-sm font-medium text-white hover:bg-indigo-600">Lịch sử thanh toán</button>
+            <button type="button" id="detail-note-btn"
+                class="flex-1 min-w-[110px] rounded-xl bg-slate-500 py-3 text-sm font-medium text-white hover:bg-slate-600">Ghi chú</button>
+            <button type="button" id="detail-return-btn"
+                class="flex-1 min-w-[110px] rounded-xl bg-rose-500 py-3 text-sm font-medium text-white hover:bg-rose-600">Hoàn hàng</button>
+        </div>
+    </div>
+</div>

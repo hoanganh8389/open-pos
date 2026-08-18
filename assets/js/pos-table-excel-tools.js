@@ -334,6 +334,12 @@
     const actions = shell.querySelector(".pos-page-topbar-actions");
     if (!actions || wrapper.parentNode === actions) return;
 
+    const leadingElement = actions.querySelector(":scope > [data-pos-excel-tools-leading='1']");
+    if (leadingElement) {
+      actions.insertBefore(wrapper, leadingElement.nextElementSibling);
+      return;
+    }
+
     actions.insertBefore(wrapper, actions.firstChild);
   }
 

@@ -92,6 +92,7 @@ class TGS_POS_Ajax_Order
 
         // Lịch sử thanh toán của một đơn + thu thêm phần còn thiếu
         add_action('wp_ajax_tgs_pos_get_order_payments', [__CLASS__, 'get_order_payments']);
+        add_action('wp_ajax_tgs_pos_create_order_payment_qr', [__CLASS__, 'create_order_payment_qr']);
         add_action('wp_ajax_tgs_pos_add_order_payment', [__CLASS__, 'add_order_payment']);
 
         // Danh sách đơn POS gần đây
@@ -2048,6 +2049,7 @@ class TGS_POS_Ajax_Order
         global $wpdb;
         $query = sanitize_text_field($_POST['query'] ?? '');
         $get_all = sanitize_text_field($_POST['get_all'] ?? '');
+        $include_stats = sanitize_text_field($_POST['include_stats'] ?? '') === '1';
         $page = max(1, intval($_POST['page'] ?? 1));
         $per_page = max(10, min(200, intval($_POST['per_page'] ?? 25)));
         $column_filters = json_decode(wp_unslash($_POST['column_filters'] ?? '{}'), true);
@@ -2055,6 +2057,7 @@ class TGS_POS_Ajax_Order
 
         $results = [];
         $response_pagination = null;
+        $response_stats = null;
 
         // Tìm trong TGS ledger_person (khách hàng chính thức của hệ thống kho)
         $person_table = $wpdb->prefix . 'local_ledger_person';
@@ -2138,6 +2141,44 @@ class TGS_POS_Ajax_Order
                     );
                     $summary_select = 'COALESCE(ls.order_count, 0) AS order_count, COALESCE(ls.total_spent, 0) AS total_spent, ls.first_purchase_at';
                     $summary_order_by = 'COALESCE(ls.total_spent, 0) DESC, p.local_ledger_person_id DESC';
+
+                    if ($include_stats) {
+                        $timezone = function_exists('wp_timezone')
+                            ? wp_timezone()
+                            : new DateTimeZone(
+                                (function_exists('wp_timezone_string') ? wp_timezone_string() : get_option('timezone_string'))
+                                ?: 'Asia/Ho_Chi_Minh'
+                            );
+                        $month_start = current_time('Y-m-01 00:00:00');
+                        $month_end = (new DateTimeImmutable($month_start, $timezone))
+                            ->modify('+1 month')
+                            ->format('Y-m-d H:i:s');
+                        $new_customers_current_month = intval($wpdb->get_var($wpdb->prepare(
+                            "SELECT COUNT(*)
+                             FROM $person_table p
+                             INNER JOIN (
+                                 SELECT local_ledger_person_id, MIN(created_at) AS first_purchase_at
+                                 FROM $ledger_table
+                                 WHERE local_ledger_type = %d
+                                   AND local_ledger_source = %d
+                                   AND (is_deleted = 0 OR is_deleted IS NULL)
+                                 GROUP BY local_ledger_person_id
+                             ) first_sale ON first_sale.local_ledger_person_id = p.local_ledger_person_id
+                             WHERE (p.is_deleted = 0 OR p.is_deleted IS NULL)
+                               AND p.local_ledger_person_type = %d
+                               AND TRIM(COALESCE(p.local_ledger_person_phone, '')) <> ''
+                               AND first_sale.first_purchase_at >= %s
+                               AND first_sale.first_purchase_at < %s",
+                            $type_sale_order,
+                            $source_pos,
+                            $customer_type,
+                            $month_start,
+                            $month_end
+                        )));
+                        $response_stats = [
+                            'new_customers_current_month' => $new_customers_current_month,
+                        ];
+                    }
                 }
 
                 $filter_name = sanitize_text_field($column_filters['name'] ?? '');
@@ -2334,6 +2375,7 @@ class TGS_POS_Ajax_Order
             wp_send_json_success([
                 'items' => $results,
                 'pagination' => $response_pagination,
+                'stats' => $response_stats,
             ]);
         }
 
@@ -2733,7 +2775,7 @@ class TGS_POS_Ajax_Order
             (string) ($date_range['start'] ?? ''),
             (string) ($date_range['end'] ?? ''),
             $cache_version,
-            'v4',
+            'v5',
         ]));
         $cached_payload = get_transient($cache_key);
         if (is_array($cached_payload)) {
@@ -2741,6 +2783,7 @@ class TGS_POS_Ajax_Order
         }
 
         $rows = self::get_dashboard_order_rows($date_range['start'], $date_range['end']);
+        $receipt_summary = self::get_dashboard_receipt_summary($date_range['start'], $date_range['end']);
         $return_summary = self::get_dashboard_return_summary($date_range['start'], $date_range['end']);
         $refund_summary = self::get_dashboard_refund_summary($date_range['start'], $date_range['end']);
         $status_map = self::get_list_order_status_map();
@@ -2755,8 +2798,8 @@ class TGS_POS_Ajax_Order
 
         $summary = [
             'total_revenue' => 0,
-            'cash_revenue' => 0,
-            'transfer_revenue' => 0,
+            'cash_revenue' => floatval($receipt_summary['cash'] ?? 0),
+            'transfer_revenue' => floatval($receipt_summary['transfer'] ?? 0),
             /*
              * Hai con số phải tách bạch, trước đây bị lẫn làm một:
              *   orders_amount    — tiền hàng của các đơn (số PHẢI thu)
@@ -2793,10 +2836,6 @@ class TGS_POS_Ajax_Order
             $summary['total_revenue'] += floatval($order['total'] ?? 0);
             $summary['orders_amount'] += floatval($order['total'] ?? 0);
             $summary['promo_orders'] += intval($order['has_promotions'] ?? 0) === 1 ? 1 : 0;
-            $payment_breakdown = self::get_dashboard_order_payment_breakdown($order);
-            $summary['cash_revenue'] += floatval($payment_breakdown['cash'] ?? 0);
-            $summary['transfer_revenue'] += floatval($payment_breakdown['transfer'] ?? 0);
-
             $timestamp = strtotime((string) ($order['created_at'] ?? ''));
             if ($timestamp !== false) {
                 $hour_key = intval(date('G', $timestamp));
@@ -3303,7 +3342,7 @@ class TGS_POS_Ajax_Order
         $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
 
         $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
-                       l.local_ledger_note, l.user_id,
+                       l.local_ledger_note, l.local_ledger_parent_id, l.user_id,
                        p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
                        customer_user.user_login AS customer_user_login,
                        cashier_user.display_name AS cashier_display_name,
@@ -3428,6 +3467,71 @@ class TGS_POS_Ajax_Order
         unset($row);
 
         return $rows;
+    }
+
+    /** Tổng tiền thực thu trong kỳ, lọc theo ngày tạo phiếu thu. */
+    private static function get_dashboard_receipt_summary($start, $end)
+    {
+        global $wpdb;
+
+        $summary = [
+            'cash' => 0,
+            'transfer' => 0,
+        ];
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        if (
+            $wpdb->get_var("SHOW TABLES LIKE '$ledger_table'") !== $ledger_table
+            || $wpdb->get_var("SHOW TABLES LIKE '$meta_table'") !== $meta_table
+        ) {
+            return $summary;
+        }
+
+        $receipt_type = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+        $sale_type = defined('TGS_LEDGER_TYPE_SALE_ORDER') ? TGS_LEDGER_TYPE_SALE_ORDER : 10;
+        $source_pos = defined('TGS_LEDGER_SOURCE_POS') ? TGS_LEDGER_SOURCE_POS : 1;
+        $rows = $wpdb->get_results($wpdb->prepare(
+            "SELECT r.local_ledger_total_amount, r.local_ledger_note,
+                    m.local_ledger_meta_value
+             FROM $ledger_table r
+             INNER JOIN $ledger_table sale
+                ON sale.local_ledger_id = r.local_ledger_parent_id
+             LEFT JOIN $meta_table m
+                ON m.local_ledger_meta_id = r.local_ledger_meta_id
+             WHERE r.local_ledger_type = %d
+               AND (r.is_deleted = 0 OR r.is_deleted IS NULL)
+               AND sale.local_ledger_type = %d
+               AND sale.local_ledger_source = %d
+               AND (sale.is_deleted = 0 OR sale.is_deleted IS NULL)
+               AND r.created_at >= %s
+               AND r.created_at < %s",
+            $receipt_type,
+            $sale_type,
+            $source_pos,
+            $start,
+            $end
+        ), ARRAY_A) ?: [];
+
+        foreach ($rows as $row) {
+            $amount = floatval($row['local_ledger_total_amount'] ?? 0);
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $meta = json_decode((string) ($row['local_ledger_meta_value'] ?? ''), true);
+            $meta = is_array($meta) ? $meta : [];
+            $method = self::normalize_list_order_payment_method(
+                $meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash'
+            );
+
+            if ($method === 'cash') {
+                $summary['cash'] += $amount;
+            } elseif (in_array($method, ['transfer', 'card'], true)) {
+                $summary['transfer'] += $amount;
+            }
+        }
+
+        return $summary;
     }
 
     /**
@@ -4340,7 +4444,7 @@ class TGS_POS_Ajax_Order
 
         $order_by = self::get_list_order_sql_order_by($filters['sort'] ?? 'newest');
         $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
-                       l.local_ledger_note, l.user_id,
+                       l.local_ledger_note, l.local_ledger_parent_id, l.user_id,
                        p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
                        customer_user.user_login AS customer_user_login,
                        cashier_user.display_name AS cashier_display_name,
@@ -4385,7 +4489,7 @@ class TGS_POS_Ajax_Order
         $item_ledger_id_expression = self::get_list_order_item_ledger_id_expression('l', $ledger_table, $item_table_li);
 
         $sql = "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, l.local_ledger_total_amount, l.created_at, l.updated_at,
-                       l.local_ledger_note, l.user_id,
+                       l.local_ledger_note, l.local_ledger_parent_id, l.user_id,
                        p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
                        customer_user.user_login AS customer_user_login,
                        cashier_user.display_name AS cashier_display_name,
@@ -4627,7 +4731,7 @@ class TGS_POS_Ajax_Order
 
         $sale = $wpdb->get_row($wpdb->prepare(
             "SELECT local_ledger_id, local_ledger_code, local_ledger_total_amount,
-                    local_ledger_person_id, created_at
+                    local_ledger_item_id, local_ledger_person_id, created_at
              FROM {$ledger_table}
              WHERE local_ledger_id = %d
                AND (is_deleted = 0 OR is_deleted IS NULL)
@@ -4689,6 +4793,7 @@ class TGS_POS_Ajax_Order
         return [
             'order_id' => $order_id,
             'sale_code' => (string) ($sale['local_ledger_code'] ?? ''),
+            'local_ledger_item_id' => (string) ($sale['local_ledger_item_id'] ?? ''),
             'customer_id' => intval($sale['local_ledger_person_id'] ?? 0),
             'order_total' => $order_total,
             'paid_total' => $paid_total,
@@ -4710,12 +4815,96 @@ class TGS_POS_Ajax_Order
         wp_send_json_success($result);
     }
 
+    /** AJAX: tạo yêu cầu QR động cho phần công nợ, chưa ghi phiếu thu. */
+    public static function create_order_payment_qr()
+    {
+        check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        if (!class_exists('TTCK_API')) {
+            wp_send_json_error(['message' => 'Plugin thanh toán chuyển khoản chưa sẵn sàng.']);
+        }
+
+        $order_id = intval($_POST['order_id'] ?? 0);
+        $amount = self::normalize_money_amount($_POST['amount'] ?? 0);
+        $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
+        $gateway_id = sanitize_text_field(wp_unslash($_POST['gateway_id'] ?? ''));
+        $current = self::collect_order_payments($order_id);
+
+        if ($current === null) {
+            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng.']);
+        }
+
+        if ($amount <= 0 || $amount - floatval($current['debt_total']) >= 1) {
+            wp_send_json_error(['message' => 'Số tiền chuyển khoản không hợp lệ hoặc vượt quá công nợ hiện tại.']);
+        }
+
+        $gateways = array_values(array_filter(TTCK_API::get_banks(), static function ($bank) {
+            return !empty($bank['supports_qr']);
+        }));
+        if (empty($gateways)) {
+            wp_send_json_error(['message' => 'Shop chưa cấu hình tài khoản nhận chuyển khoản có hỗ trợ QR.']);
+        }
+
+        $gateway = null;
+        foreach ($gateways as $candidate) {
+            if ($gateway_id !== '' && (string) ($candidate['id'] ?? '') === $gateway_id) {
+                $gateway = $candidate;
+                break;
+            }
+        }
+        if ($gateway === null) {
+            $gateway = $gateways[0];
+        }
+
+        if ($request_key === '') {
+            $request_key = 'extra_' . $order_id . '_' . str_replace('-', '', wp_generate_uuid4());
+        }
+
+        $payment = TTCK_API::find_payment_by_source('pos_extra_payment', $request_key);
+        if ($payment) {
+            $existing_payload = TTCK_API::get_payload(intval($payment['id']));
+            if (
+                intval($existing_payload['order_id'] ?? 0) !== $order_id
+                || abs(floatval($payment['amount'] ?? 0) - $amount) >= 1
+            ) {
+                wp_send_json_error(['message' => 'Yêu cầu QR cũ không khớp hóa đơn hiện tại. Vui lòng tạo lại.']);
+            }
+        } else {
+            $payment = TTCK_API::create_payment([
+                'bank_id' => (string) ($gateway['id'] ?? $gateway['bank_id'] ?? ''),
+                'amount' => $amount,
+                'source' => 'pos_extra_payment',
+                'source_ref' => $request_key,
+                'payload' => [
+                    'order_id' => $order_id,
+                    'sale_code' => (string) $current['sale_code'],
+                    'amount' => $amount,
+                    'method' => 'bank_transfer',
+                    'request_key' => $request_key,
+                ],
+                'note' => 'Thu thêm công nợ POS ' . $current['sale_code'],
+            ]);
+        }
+
+        if (is_wp_error($payment)) {
+            wp_send_json_error(['message' => 'Không tạo được mã QR: ' . $payment->get_error_message()]);
+        }
+
+        wp_send_json_success([
+            'payment_id' => intval($payment['id'] ?? 0),
+            'request_key' => $request_key,
+            'amount' => floatval($payment['amount'] ?? $amount),
+            'qr_url' => esc_url_raw($payment['qr_url'] ?? ''),
+            'qr_type' => sanitize_text_field($payment['qr_type'] ?? ''),
+            'gateway_info' => is_array($payment['gateway_info'] ?? null) ? $payment['gateway_info'] : [],
+        ]);
+    }
+
     /**
      * AJAX: thu thêm phần còn thiếu của đơn.
      *
      * Tạo một phiếu thu con của phiếu bán, tự duyệt như phiếu thu lúc bán.
-     * Luôn kiểm tra lại TOÀN BỘ phiếu thu đã có trước khi cho thu — tránh
-     * hai máy cùng thu một khoản, hoặc thu quá số còn thiếu.
+     * Luôn kiểm tra lại TOÀN BỘ phiếu thu đã có trước khi cho thu.
      */
     public static function add_order_payment()
     {
@@ -4727,6 +4916,42 @@ class TGS_POS_Ajax_Order
         $amount = self::normalize_money_amount($_POST['amount'] ?? 0);
         $method = sanitize_text_field($_POST['method'] ?? 'cash');
         $note = sanitize_textarea_field($_POST['note'] ?? '');
+        $payment_request_id = intval($_POST['payment_request_id'] ?? 0);
+        $request_key = sanitize_key(wp_unslash($_POST['request_key'] ?? ''));
+        $allowed_methods = ['cash', 'bank_transfer', 'card'];
+
+        if (!in_array($method, $allowed_methods, true)) {
+            wp_send_json_error(['message' => 'Hình thức thanh toán không hợp lệ.']);
+        }
+
+        $ledger_table = $wpdb->prefix . 'local_ledger';
+        $meta_table = $wpdb->prefix . 'local_ledger_meta';
+        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+
+        // A repeated QR confirmation must return the original result, never add another receipt.
+        if ($payment_request_id > 0) {
+            $receipt_rows = $wpdb->get_results($wpdb->prepare(
+                "SELECT r.local_ledger_id, m.local_ledger_meta_value
+                 FROM {$ledger_table} r
+                 LEFT JOIN {$meta_table} m ON m.local_ledger_meta_id = r.local_ledger_meta_id
+                 WHERE r.local_ledger_parent_id = %d
+                   AND r.local_ledger_type = %d
+                   AND (r.is_deleted = 0 OR r.is_deleted IS NULL)",
+                $order_id,
+                $type_receipt
+            ), ARRAY_A) ?: [];
+
+            foreach ($receipt_rows as $receipt_row) {
+                $saved_meta = json_decode((string) ($receipt_row['local_ledger_meta_value'] ?? ''), true);
+                if (intval($saved_meta['payment_request_id'] ?? 0) === $payment_request_id) {
+                    wp_send_json_success([
+                        'message' => 'Khoản chuyển khoản này đã được ghi nhận trước đó.',
+                        'receipt_id' => intval($receipt_row['local_ledger_id']),
+                        'payments' => self::collect_order_payments($order_id),
+                    ]);
+                }
+            }
+        }
 
         $current = self::collect_order_payments($order_id);
         if ($current === null) {
@@ -4755,9 +4980,30 @@ class TGS_POS_Ajax_Order
             ]);
         }
 
-        $ledger_table = $wpdb->prefix . 'local_ledger';
-        $meta_table = $wpdb->prefix . 'local_ledger_meta';
-        $type_receipt = defined('TGS_LEDGER_TYPE_RECEIPT') ? TGS_LEDGER_TYPE_RECEIPT : 7;
+        $qr_payment = null;
+        $qr_gateway_info = [];
+        if ($method === 'bank_transfer') {
+            if ($payment_request_id <= 0 || !class_exists('TTCK_API')) {
+                wp_send_json_error(['message' => 'Chưa có yêu cầu QR hợp lệ để xác nhận chuyển khoản.']);
+            }
+
+            $qr_payment = TTCK_API::get_payment($payment_request_id);
+            $qr_payload = TTCK_API::get_payload($payment_request_id);
+            if (
+                !$qr_payment
+                || !is_array($qr_payload)
+                || (string) ($qr_payment['source'] ?? '') !== 'pos_extra_payment'
+                || intval($qr_payload['order_id'] ?? 0) !== $order_id
+                || abs(floatval($qr_payment['amount'] ?? 0) - $amount) >= 1
+                || ($request_key !== '' && (string) ($qr_payload['request_key'] ?? '') !== $request_key)
+            ) {
+                wp_send_json_error(['message' => 'QR không khớp hóa đơn hoặc số tiền cần thu. Vui lòng tạo lại QR.']);
+            }
+            $qr_gateway_info = is_array($qr_payment['gateway_info'] ?? null)
+                ? $qr_payment['gateway_info']
+                : [];
+        }
+
         $now = current_time('mysql');
         $employee_id = get_current_user_id();
 
@@ -4774,7 +5020,24 @@ class TGS_POS_Ajax_Order
             'created_via' => 'pos_extra_payment',
         ];
 
-        $wpdb->insert($meta_table, [
+        if ($qr_payment) {
+            if (!empty($qr_gateway_info['bank_name'])) {
+                $receipt_meta['payment_method_label'] = self::format_payment_gateway_label(
+                    'Quét mã ' . $qr_gateway_info['bank_name']
+                );
+            }
+            $receipt_meta['payment_request_id'] = $payment_request_id;
+            $receipt_meta['payment_request_key'] = $request_key;
+            $receipt_meta['transfer_content'] = sanitize_text_field($qr_gateway_info['content'] ?? '');
+            $receipt_meta['bank_id'] = sanitize_text_field($qr_gateway_info['bank_id'] ?? '');
+            $receipt_meta['bank_name'] = sanitize_text_field($qr_gateway_info['bank_name'] ?? '');
+            $receipt_meta['bank_account_number'] = sanitize_text_field($qr_gateway_info['account_number'] ?? '');
+            $receipt_meta['bank_account_name'] = sanitize_text_field($qr_gateway_info['account_name'] ?? '');
+        }
+
+        $wpdb->query('START TRANSACTION');
+
+        $meta_inserted = $wpdb->insert($meta_table, [
             'local_ledger_meta_value' => wp_json_encode($receipt_meta, JSON_UNESCAPED_UNICODE),
             'user_id' => $employee_id,
             'is_deleted' => 0,
@@ -4783,12 +5046,20 @@ class TGS_POS_Ajax_Order
         ]);
         $meta_id = $wpdb->insert_id;
 
+        if (!$meta_inserted) {
+            $wpdb->query('ROLLBACK');
+            wp_send_json_error(['message' => 'Không lưu được thông tin phiếu thu bổ sung.']);
+        }
+
         $inserted = $wpdb->insert($ledger_table, [
             'local_ledger_code' => $receipt_code,
             'local_ledger_title' => 'Phiếu thu ' . $receipt_code . ' (Thu thêm cho ' . $current['sale_code'] . ')',
             'local_ledger_type' => $type_receipt,
             'local_ledger_note' => $note !== '' ? $note : ('Thu thêm cho đơn ' . $current['sale_code']),
             'local_ledger_total_amount' => $amount,
+            'local_ledger_item_id' => !empty($current['local_ledger_item_id'])
+                ? (string) $current['local_ledger_item_id']
+                : null,
             'local_ledger_person_id' => $current['customer_id'],
             'local_ledger_parent_id' => $order_id,
             'local_ledger_meta_id' => $meta_id,
@@ -4802,8 +5073,28 @@ class TGS_POS_Ajax_Order
         ]);
 
         if (!$inserted) {
+            $wpdb->query('ROLLBACK');
             wp_send_json_error(['message' => 'Không tạo được phiếu thu bổ sung.']);
         }
+
+        $receipt_id = intval($wpdb->insert_id);
+        if ($qr_payment) {
+            $confirmed = TTCK_API::mark_paid_manually(
+                $payment_request_id,
+                'POS: Nhân viên xác nhận đã nhận khoản thu thêm cho ' . $current['sale_code'] . '.'
+            );
+            if (is_wp_error($confirmed)) {
+                $wpdb->query('ROLLBACK');
+                wp_send_json_error(['message' => 'Không xác nhận được giao dịch QR: ' . $confirmed->get_error_message()]);
+            }
+
+            if (!TTCK_API::mark_payload_committed($payment_request_id, $receipt_id)) {
+                $wpdb->query('ROLLBACK');
+                wp_send_json_error(['message' => 'Không chốt được liên kết giữa giao dịch QR và phiếu thu.']);
+            }
+        }
+
+        $wpdb->query('COMMIT');
 
         self::invalidate_dashboard_cache();
 
@@ -4813,7 +5104,7 @@ class TGS_POS_Ajax_Order
                 number_format($amount, 0, ',', '.'),
                 $current['sale_code']
             ),
-            'receipt_id' => intval($wpdb->insert_id),
+            'receipt_id' => $receipt_id,
             'payments' => self::collect_order_payments($order_id),
         ]);
     }
@@ -4971,6 +5262,8 @@ class TGS_POS_Ajax_Order
         return [
             'id' => $order_id,
             'code' => $row['local_ledger_code'],
+            'is_promo_split' => !empty($row['local_ledger_parent_id'])
+                && self::sale_code_looks_like_promo_split($row['local_ledger_code'] ?? ''),
             'status' => $status_map[$status] ?? ('Trạng thái #' . $status),
             'total' => floatval($row['local_ledger_total_amount']),
             /*
@@ -7465,9 +7758,9 @@ class TGS_POS_Ajax_Order
 
         // Thử query theo person_id trước
         $orders = $wpdb->get_results($wpdb->prepare(
-            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status, 
+            "SELECT l.local_ledger_id, l.local_ledger_code, l.local_ledger_status,
                     l.local_ledger_total_amount, l.created_at, l.local_ledger_person_id,
-                    l.local_ledger_note, l.user_id,
+                    l.local_ledger_note, l.local_ledger_parent_id, l.user_id,
                     m.local_ledger_meta_value
              FROM $ledger_table l
              LEFT JOIN $meta_table m ON l.local_ledger_meta_id = m.local_ledger_meta_id
@@ -7525,6 +7818,8 @@ class TGS_POS_Ajax_Order
             $data[] = [
                 'id' => intval($order['local_ledger_id']),
                 'code' => $order['local_ledger_code'],
+                'is_promo_split' => !empty($order['local_ledger_parent_id'])
+                    && self::sale_code_looks_like_promo_split($order['local_ledger_code'] ?? ''),
                 'customer_code' => (string) ($customer->local_ledger_person_code ?? ''),
                 'customer_name' => (string) ($customer->local_ledger_person_name ?? ''),
                 'cashier_name' => $cashier_name,

@@ -90,6 +90,58 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
     </div>
 </div>
 
+<!-- QR thu công nợ nằm trên modal lịch sử. Không bấm nền để đóng nhằm tránh xác nhận nhầm. -->
+<div id="tgs-extra-payment-qr-modal" class="fixed inset-0 items-center justify-center p-4 hidden"
+    style="z-index: 1300;">
+    <div class="fixed inset-0 bg-black bg-opacity-60" aria-hidden="true"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-md max-h-[94vh] flex flex-col overflow-hidden shadow-2xl">
+        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
+            <div>
+                <h3 class="text-lg font-bold text-gray-900 mb-0">Quét mã chuyển khoản</h3>
+                <p class="text-xs text-gray-500 mt-0.5" id="tgs-extra-payment-qr-order">—</p>
+            </div>
+            <button type="button" onclick="tgsCloseExtraPaymentQr()"
+                class="w-9 h-9 rounded-full border border-gray-300 hover:bg-gray-100 text-gray-600 text-xl leading-none">×</button>
+        </div>
+
+        <div class="overflow-y-auto px-5 py-4">
+            <div id="tgs-extra-payment-qr-loading"
+                class="h-72 rounded-xl bg-gray-50 border border-gray-200 flex flex-col items-center justify-center gap-3 text-sm text-gray-500">
+                <span class="w-8 h-8 rounded-full border-4 border-gray-200 border-t-indigo-600 animate-spin"></span>
+                Đang tạo mã QR...
+            </div>
+
+            <div id="tgs-extra-payment-qr-content" class="hidden">
+                <div class="text-center mb-3">
+                    <div class="text-xs text-gray-500">Số tiền xác nhận</div>
+                    <div class="text-2xl font-extrabold text-indigo-700" id="tgs-extra-payment-qr-amount">0đ</div>
+                </div>
+                <div class="rounded-xl bg-gray-50 border border-gray-200 p-3 flex justify-center">
+                    <img id="tgs-extra-payment-qr-image" class="block w-64 h-64 object-contain" alt="Mã QR chuyển khoản">
+                </div>
+                <div class="mt-4 rounded-xl bg-blue-50 border border-blue-100 px-4 py-3 space-y-1.5 text-sm text-gray-800">
+                    <p class="m-0"><strong>Ngân hàng:</strong> <span id="tgs-extra-payment-qr-bank">—</span></p>
+                    <p class="m-0"><strong>Số TK:</strong> <span id="tgs-extra-payment-qr-account">—</span></p>
+                    <p class="m-0"><strong>Chủ TK:</strong> <span id="tgs-extra-payment-qr-holder">—</span></p>
+                    <p class="m-0"><strong>Nội dung CK:</strong> <span id="tgs-extra-payment-qr-memo" class="font-bold">—</span></p>
+                </div>
+            </div>
+
+            <div id="tgs-extra-payment-qr-error"
+                class="hidden mt-3 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
+        </div>
+
+        <div class="px-5 py-4 border-t border-gray-200 grid grid-cols-2 gap-3">
+            <button type="button" onclick="tgsCloseExtraPaymentQr()"
+                class="h-11 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50">Hủy</button>
+            <button type="button" id="tgs-extra-payment-qr-confirm" onclick="tgsConfirmExtraPaymentQr()" disabled
+                class="h-11 rounded-xl bg-indigo-600 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50">
+                Đã thanh toán
+            </button>
+        </div>
+    </div>
+</div>
+
 <script>
 (function () {
     if (window.tgsOpenPaymentHistory) {
@@ -97,6 +149,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
     }
 
     var currentPayload = null;
+    var qrState = null;
 
     function config() {
         return window.posCommonConfig || window.posTailwindConfig || {};
@@ -133,6 +186,21 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
 
     function el(id) {
         return document.getElementById(id);
+    }
+
+    function readAmount() {
+        return Number(String(el('tgs-payment-history-amount').value || '').replace(/\D/g, ''));
+    }
+
+    function showHistoryError(message) {
+        var errEl = el('tgs-payment-history-error');
+        errEl.textContent = message;
+        errEl.classList.remove('hidden');
+    }
+
+    function newRequestKey() {
+        return 'extra_' + Number(currentPayload && currentPayload.order_id || 0) + '_'
+            + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
     }
 
     function render(payload) {
@@ -214,6 +282,7 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
     };
 
     window.tgsClosePaymentHistory = function () {
+        window.tgsCloseExtraPaymentQr();
         var modal = el('tgs-payment-history-modal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
@@ -221,22 +290,12 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
         currentPayload = null;
     };
 
-    window.tgsSubmitExtraPayment = async function () {
-        if (!currentPayload) return;
+    async function saveExtraPayment(amount, method, paymentRequest) {
+        if (!currentPayload) return false;
 
         var btn = el('tgs-payment-history-submit');
         var errEl = el('tgs-payment-history-error');
-        var amount = Number(String(el('tgs-payment-history-amount').value || '').replace(/\D/g, ''));
-        var method = el('tgs-payment-history-method').value || 'cash';
-
         errEl.classList.add('hidden');
-
-        if (!amount || amount <= 0) {
-            errEl.textContent = 'Nhập số tiền thu thêm.';
-            errEl.classList.remove('hidden');
-            return;
-        }
-
         btn.disabled = true;
         btn.textContent = 'Đang lưu...';
 
@@ -247,6 +306,10 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
             fd.append('order_id', String(currentPayload.order_id));
             fd.append('amount', String(amount));
             fd.append('method', method);
+            if (paymentRequest) {
+                fd.append('payment_request_id', String(paymentRequest.payment_id));
+                fd.append('request_key', String(paymentRequest.request_key));
+            }
 
             var res = await fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'same-origin' });
             var data = await res.json();
@@ -255,18 +318,136 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
             }
 
             render(data.data.payments);
-
-            // Trang nào có danh sách đơn thì tự làm mới cột Đã thu / Còn nợ
             if (typeof window.loadOrders === 'function') {
                 window.loadOrders();
             }
+            return true;
         } catch (error) {
             errEl.textContent = error.message;
             errEl.classList.remove('hidden');
+            throw error;
         } finally {
             btn.disabled = false;
             btn.textContent = 'Thu thêm của khách';
         }
+    }
+
+    window.tgsOpenExtraPaymentQr = async function () {
+        if (!currentPayload) return;
+
+        var amount = readAmount();
+        var debt = Math.round(Number(currentPayload.debt_total) || 0);
+        if (!amount || amount <= 0) {
+            showHistoryError('Nhập số tiền chuyển khoản.');
+            return;
+        }
+        if (amount > debt) {
+            showHistoryError('Số tiền chuyển khoản không được vượt quá công nợ còn lại.');
+            return;
+        }
+
+        var modal = el('tgs-extra-payment-qr-modal');
+        var errorBox = el('tgs-extra-payment-qr-error');
+        var confirmButton = el('tgs-extra-payment-qr-confirm');
+        var requestKey = newRequestKey();
+        qrState = null;
+        errorBox.classList.add('hidden');
+        el('tgs-extra-payment-qr-content').classList.add('hidden');
+        el('tgs-extra-payment-qr-loading').classList.remove('hidden');
+        el('tgs-extra-payment-qr-order').textContent = currentPayload.sale_code || '';
+        confirmButton.disabled = true;
+        confirmButton.textContent = 'Đã thanh toán';
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+
+        try {
+            var fd = new FormData();
+            fd.append('action', 'tgs_pos_create_order_payment_qr');
+            fd.append('nonce', nonce());
+            fd.append('order_id', String(currentPayload.order_id));
+            fd.append('amount', String(amount));
+            fd.append('request_key', requestKey);
+
+            var res = await fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'same-origin' });
+            var data = await res.json();
+            if (!data || !data.success || !data.data || !data.data.qr_url) {
+                throw new Error((data && data.data && data.data.message) || 'Không tạo được mã QR chuyển khoản.');
+            }
+
+            qrState = data.data;
+            var info = qrState.gateway_info || {};
+            el('tgs-extra-payment-qr-amount').textContent = fmt(qrState.amount) + 'đ';
+            el('tgs-extra-payment-qr-image').src = qrState.qr_url;
+            el('tgs-extra-payment-qr-bank').textContent = info.bank_name || info.bank_id || '—';
+            el('tgs-extra-payment-qr-account').textContent = info.account_number || '—';
+            el('tgs-extra-payment-qr-holder').textContent = info.account_name || '—';
+            el('tgs-extra-payment-qr-memo').textContent = info.content || '—';
+            el('tgs-extra-payment-qr-loading').classList.add('hidden');
+            el('tgs-extra-payment-qr-content').classList.remove('hidden');
+            confirmButton.disabled = false;
+        } catch (error) {
+            el('tgs-extra-payment-qr-loading').classList.add('hidden');
+            errorBox.textContent = error.message;
+            errorBox.classList.remove('hidden');
+        }
     };
+
+    window.tgsCloseExtraPaymentQr = function () {
+        var modal = el('tgs-extra-payment-qr-modal');
+        if (!modal) return;
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        qrState = null;
+    };
+
+    window.tgsConfirmExtraPaymentQr = async function () {
+        if (!qrState) return;
+
+        var confirmButton = el('tgs-extra-payment-qr-confirm');
+        var errorBox = el('tgs-extra-payment-qr-error');
+        confirmButton.disabled = true;
+        confirmButton.textContent = 'Đang xác nhận...';
+        errorBox.classList.add('hidden');
+
+        try {
+            await saveExtraPayment(Number(qrState.amount || 0), 'bank_transfer', qrState);
+            window.tgsCloseExtraPaymentQr();
+        } catch (error) {
+            errorBox.textContent = error.message;
+            errorBox.classList.remove('hidden');
+            confirmButton.disabled = false;
+            confirmButton.textContent = 'Đã thanh toán';
+        }
+    };
+
+    window.tgsSubmitExtraPayment = async function () {
+        if (!currentPayload) return;
+
+        var amount = readAmount();
+        var method = el('tgs-payment-history-method').value || 'cash';
+        el('tgs-payment-history-error').classList.add('hidden');
+
+        if (!amount || amount <= 0) {
+            showHistoryError('Nhập số tiền thu thêm.');
+            return;
+        }
+
+        if (method === 'bank_transfer') {
+            await window.tgsOpenExtraPaymentQr();
+            return;
+        }
+
+        try {
+            await saveExtraPayment(amount, method, null);
+        } catch (error) {
+            // saveExtraPayment already shows the actionable error.
+        }
+    };
+
+    el('tgs-payment-history-method').addEventListener('change', function (event) {
+        if (event.target.value === 'bank_transfer') {
+            window.tgsOpenExtraPaymentQr();
+        }
+    });
 })();
 </script>
