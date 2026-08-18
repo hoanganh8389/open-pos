@@ -225,6 +225,16 @@ if (
     </script>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <?php if (class_exists('TGS_POS_Manual_Promotion_Fallback') && TGS_POS_Manual_Promotion_Fallback::is_enabled()):
+        $manual_promo_dir = TMDPOS_PLUGIN_PATH . 'features/manual-promotion-fallback/';
+        $manual_promo_url = TMDPOS_PLUGIN_URL . 'features/manual-promotion-fallback/';
+    ?>
+    <link rel="stylesheet"
+        href="<?php echo esc_url($manual_promo_url . 'assets/manual-promotion-fallback.css'); ?>?ver=<?php echo (int) filemtime($manual_promo_dir . 'assets/manual-promotion-fallback.css'); ?>">
+    <script
+        src="<?php echo esc_url($manual_promo_url . 'assets/manual-promotion-fallback.js'); ?>?ver=<?php echo (int) filemtime($manual_promo_dir . 'assets/manual-promotion-fallback.js'); ?>">
+    </script>
+    <?php endif; ?>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-htsoft-import.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
@@ -1052,6 +1062,19 @@ if (
         border-radius: 10px;
         margin-top: -1px;
         background: #fff;
+    }
+
+    .pos-compact-field--payment .pos-compact-input {
+        border: 2px solid #F59E0B;
+        background-color: #FFFBEB;
+        color: #78350F;
+        font-weight: 700;
+        box-shadow: 0 2px 5px rgba(245, 158, 11, 0.14);
+    }
+
+    .pos-compact-field--payment .pos-compact-input:focus {
+        border-color: #D97706;
+        box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.22);
     }
 
     .pos-compact-searchbox__input:focus {
@@ -3928,7 +3951,7 @@ if (
                                     <input type="text" class="pos-compact-input"
                                         :value="getCurrentInvoiceMeta().workShift" readonly>
                                 </div>
-                                <div class="pos-compact-field">
+                                <div class="pos-compact-field pos-compact-field--payment">
                                     <label class="pos-compact-field__label">Hình thức TT</label>
                                     <select class="pos-compact-input" x-model="paymentMethod"
                                         x-on:change="handleCompactPaymentMethodChange()">
@@ -4037,10 +4060,10 @@ if (
                                              "KM -x" (được giảm tiền) — thay cho icon ở cột STT vì
                                              icon chỉ nói có ưu đãi, không nói ưu đãi kiểu gì. -->
                                         <td data-cell-key="name" class="text-left">
-                                            <span x-show="isPromotionGiftCartItem(item)" x-cloak
+                                            <span x-show="isZeroValueGiftCartItem(item)" x-cloak
                                                 class="pos-cart-tag pos-cart-tag--gift"
                                                 title="Hàng tặng, đơn giá 0đ">TẶNG</span>
-                                            <span x-show="!isPromotionGiftCartItem(item) && getCompactCartDiscountValue(item) > 0"
+                                            <span x-show="!isZeroValueGiftCartItem(item) && getCompactCartDiscountValue(item) > 0"
                                                 x-cloak class="pos-cart-tag pos-cart-tag--sale"
                                                 :title="'Đang giảm ' + formatPrice(getCompactCartDiscountValue(item)) + ' cho dòng này'"
                                                 x-text="'KM -' + formatNumber(getCompactCartDiscountValue(item))"></span>
@@ -4112,10 +4135,43 @@ if (
                                                 </span>
                                             </template>
                                         </td>
+                                        <?php if (class_exists('TGS_POS_Manual_Promotion_Fallback') && TGS_POS_Manual_Promotion_Fallback::is_enabled()): ?>
+                                        <td data-cell-key="discount_percent" class="pos-manual-discount-cell"
+                                            title="Nhấn đúp để nhập chiết khấu %"
+                                            x-on:dblclick="startManualDiscountInlineEdit(item, 'percent')">
+                                            <template x-if="!isManualDiscountInlineEditing(item, 'percent')">
+                                                <span x-text="getCompactCartDiscountPercent(item)"></span>
+                                            </template>
+                                            <template x-if="isManualDiscountInlineEditing(item, 'percent')">
+                                                <input type="number" class="pos-manual-discount-input" min="0" max="100" step="1"
+                                                    x-model="manualDiscountInlineDraft"
+                                                    x-on:keydown.enter.prevent="commitManualDiscountInlineEdit(item)"
+                                                    x-on:keydown.escape.prevent="cancelManualDiscountInlineEdit()"
+                                                    x-on:blur="commitManualDiscountInlineEdit(item)"
+                                                    x-init="$nextTick(() => { $el.focus(); $el.select(); })">
+                                            </template>
+                                        </td>
+                                        <td data-cell-key="discount_value" class="pos-manual-discount-cell"
+                                            title="Nhấn đúp để nhập tổng tiền chiết khấu của dòng"
+                                            x-on:dblclick="startManualDiscountInlineEdit(item, 'vnd')">
+                                            <template x-if="!isManualDiscountInlineEditing(item, 'vnd')">
+                                                <span x-text="formatNumber(getCompactCartDiscountValue(item))"></span>
+                                            </template>
+                                            <template x-if="isManualDiscountInlineEditing(item, 'vnd')">
+                                                <input type="text" inputmode="numeric" class="pos-manual-discount-input"
+                                                    x-model="manualDiscountInlineDraft"
+                                                    x-on:keydown.enter.prevent="commitManualDiscountInlineEdit(item)"
+                                                    x-on:keydown.escape.prevent="cancelManualDiscountInlineEdit()"
+                                                    x-on:blur="commitManualDiscountInlineEdit(item)"
+                                                    x-init="$nextTick(() => { $el.focus(); $el.select(); })">
+                                            </template>
+                                        </td>
+                                        <?php else: ?>
                                         <td data-cell-key="discount_percent"
                                             x-text="getCompactCartDiscountPercent(item)"></td>
                                         <td data-cell-key="discount_value"
                                             x-text="formatNumber(getCompactCartDiscountValue(item))"></td>
+                                        <?php endif; ?>
                                         <td data-cell-key="total" x-text="formatNumber(getCompactCartLineTotal(item))">
                                         </td>
                                         <td data-cell-key="expiry" class="text-left"
@@ -4501,7 +4557,7 @@ if (
                             </div>
                             <div class="pos-compact-summary__line pos-pay-detail">
                                 <span>Chiết khấu</span>
-                                <strong x-text="formatNumber(totalDiscount)"></strong>
+                                <strong x-text="formatNumber(getCombinedDiscountTotal())"></strong>
                             </div>
                             <div class="pos-compact-summary__line pos-compact-summary__line--grand">
                                 <span>Tổng thanh toán</span>
@@ -4611,6 +4667,7 @@ if (
                                 <span class="pos-promo-chip__spinner"></span>
                                 Đang cập nhật tồn &amp; chương trình…
                             </span>
+                            <?php do_action('tgs_pos_promotion_chip_actions'); ?>
                         </div>
 
                         <!-- Kết quả của cú tick vừa rồi. Đặt ngay đầu modal vì
@@ -4739,6 +4796,8 @@ if (
                                 </tbody>
                             </table>
                         </div>
+
+                        <?php do_action('tgs_pos_compact_promotion_modal_extensions'); ?>
 
                         <div x-show="hasPromotionPendingActions()" class="pos-promo-hint">
                             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
@@ -5345,9 +5404,9 @@ if (
                                             <span
                                                 class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span
                                                     x-text="appliedPromotions.length"></span> CTKM</span>
-                                            <span x-show="totalDiscount > 0"
+                                            <span x-show="getCombinedDiscountTotal() > 0"
                                                 class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span
-                                                    x-text="formatPrice(totalDiscount)"></span></span>
+                                                    x-text="formatPrice(getCombinedDiscountTotal())"></span></span>
                                             <span x-show="getAppliedCouponCount() > 0"
                                                 class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span
                                                     x-text="getAppliedCouponCount()"></span> mã</span>
@@ -5809,6 +5868,18 @@ if (
                                                         <p x-show="item.promotionGiftShadow"
                                                             class="text-[11px] text-emerald-600 font-medium mb-0">
                                                             Quà tặng khuyến mãi
+                                                        </p>
+                                                        <p x-show="item.manualPromotionGift"
+                                                            class="text-[11px] text-blue-700 font-semibold mb-0">
+                                                            Quà thủ công · sửa SL/ĐVT tại dòng này
+                                                        </p>
+                                                        <p x-show="item.manualPromotionGift && (item.manualPromotionParentSku || item.manualPromotionParentName)"
+                                                            class="text-[10px] text-slate-500 mb-0 truncate"
+                                                            x-text="'Gắn với: ' + (item.manualPromotionParentSku || '') + (item.manualPromotionParentName ? ' · ' + item.manualPromotionParentName : '')">
+                                                        </p>
+                                                        <p x-show="typeof getManualDiscountValue === 'function' && getManualDiscountValue(item) > 0"
+                                                            class="text-[11px] text-blue-700 font-semibold mb-0">
+                                                            Chiết khấu thủ công
                                                         </p>
                                                     </div>
                                                     <p x-show="hasDisplayPriceDiffByUnit(item)"
@@ -6549,9 +6620,9 @@ if (
                                             <span
                                                 class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span
                                                     x-text="appliedPromotions.length"></span> CTKM</span>
-                                            <span x-show="totalDiscount > 0"
+                                            <span x-show="getCombinedDiscountTotal() > 0"
                                                 class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span
-                                                    x-text="formatPrice(totalDiscount)"></span></span>
+                                                    x-text="formatPrice(getCombinedDiscountTotal())"></span></span>
                                             <span x-show="getAppliedCouponCount() > 0"
                                                 class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span
                                                     x-text="getAppliedCouponCount()"></span> mã</span>
@@ -6909,10 +6980,10 @@ if (
                             <span class="font-medium text-orange-500" x-text="formatPrice(getTotalTax())"></span>
                         </div>
                         <!-- Discount -->
-                        <div x-show="totalDiscount > 0" class="flex justify-between text-sm">
+                        <div x-show="getCombinedDiscountTotal() > 0" class="flex justify-between text-sm">
                             <span class="text-green-600">Giảm giá</span>
                             <span class="font-medium text-green-600">-<span
-                                    x-text="formatPrice(totalDiscount)"></span></span>
+                                    x-text="formatPrice(getCombinedDiscountTotal())"></span></span>
                         </div>
                         <div class="flex justify-between text-lg font-bold pt-1 border-t border-gray-200">
                             <span>Tổng thanh toán</span>
@@ -7247,6 +7318,18 @@ if (
                                                     <p x-show="item.promotionGiftShadow"
                                                         class="text-[11px] text-emerald-600 font-medium mb-0 whitespace-nowrap">
                                                         Quà tặng khuyến mãi
+                                                    </p>
+                                                    <p x-show="item.manualPromotionGift"
+                                                        class="text-[11px] text-blue-700 font-semibold mb-0 whitespace-nowrap">
+                                                        Quà thủ công · sửa SL/ĐVT tại dòng này
+                                                    </p>
+                                                    <p x-show="item.manualPromotionGift && (item.manualPromotionParentSku || item.manualPromotionParentName)"
+                                                        class="text-[10px] text-slate-500 mb-0 max-w-[260px] truncate"
+                                                        x-text="'Gắn với: ' + (item.manualPromotionParentSku || '') + (item.manualPromotionParentName ? ' · ' + item.manualPromotionParentName : '')">
+                                                    </p>
+                                                    <p x-show="typeof getManualDiscountValue === 'function' && getManualDiscountValue(item) > 0"
+                                                        class="text-[11px] text-blue-700 font-semibold mb-0 whitespace-nowrap">
+                                                        Chiết khấu thủ công
                                                     </p>
                                                 </div>
                                                 <p class="text-xs text-gray-500 mb-0 whitespace-nowrap"
@@ -7633,9 +7716,9 @@ if (
                                     <span
                                         class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700"><span
                                             x-text="appliedPromotions.length"></span> CTKM</span>
-                                    <span x-show="totalDiscount > 0"
+                                    <span x-show="getCombinedDiscountTotal() > 0"
                                         class="rounded-full border border-green-200 bg-white px-2 py-0.5 text-[10px] font-medium text-green-700">-<span
-                                            x-text="formatPrice(totalDiscount)"></span></span>
+                                            x-text="formatPrice(getCombinedDiscountTotal())"></span></span>
                                     <span x-show="getAppliedCouponCount() > 0"
                                         class="rounded-full border border-cyan-200 bg-white px-2 py-0.5 text-[10px] font-medium text-cyan-700"><span
                                             x-text="getAppliedCouponCount()"></span> mã</span>
@@ -8045,7 +8128,7 @@ if (
                 <!-- Discount -->
                 <!-- <div x-show="totalDiscount > 0" class="flex justify-between text-sm">
                     <span class="text-green-600">Giảm giá</span>
-                    <span class="font-medium text-green-600">-<span x-text="formatPrice(totalDiscount)"></span></span>
+                    <span class="font-medium text-green-600">-<span x-text="formatPrice(getCombinedDiscountTotal())"></span></span>
                 </div> -->
                 <div class="flex justify-between text-lg font-semibold pt-1 border-t border-gray-200">
                     <span>Tổng thanh toán</span>

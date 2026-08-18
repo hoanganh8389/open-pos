@@ -700,7 +700,7 @@ window.posUiMethods = {
     // Chưa khai thuế suất là dòng chặn ra đơn → ưu tiên cao nhất, tô đỏ
     if (this.isCartItemTaxMissing && this.isCartItemTaxMissing(item)) {
       classes.push("is-tax-missing");
-    } else if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
+    } else if (this.isZeroValueGiftCartItem && this.isZeroValueGiftCartItem(item)) {
       classes.push("is-promo-gift");
     } else if (this.getCompactCartDiscountValue(item) > 0) {
       // Dòng đang được giảm tiền: tô cam để tách hẳn với dòng quà 0đ (xanh lá)

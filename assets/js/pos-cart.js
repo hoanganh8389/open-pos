@@ -115,6 +115,14 @@ window.posCartMethods = {
     return sourceItems.filter((item) => !this.isPromotionGiftCartItem(item));
   },
 
+  getPromotionEligibleCartItems(cartItems = null) {
+    return this.getBackendCartItems(cartItems).filter(
+      (item) =>
+        !this.isZeroValueGiftCartItem(item) &&
+        !(Number(item?.manualPromotionDiscount?.value || 0) > 0),
+    );
+  },
+
   hasDisplayValue(value) {
     const normalized = String(value ?? "")
       .replace(/\u00A0/g, " ")
@@ -1033,6 +1041,13 @@ window.posCartMethods = {
   getCartItemPromotionDiscount(item, promotions = null, cartItems = null) {
     if (!item || this.isPromotionGiftCartItem(item)) {
       return 0;
+    }
+
+    const manualDiscount = typeof this.getManualPromotionDiscount === "function"
+      ? Math.max(0, Number(this.getManualPromotionDiscount(item) || 0))
+      : 0;
+    if (manualDiscount > 0) {
+      return manualDiscount;
     }
 
     const sku = String(item?.sku || "").trim();
@@ -2477,8 +2492,15 @@ window.posCartMethods = {
       return this.roundUpToHundred(this.getTotalPrice());
     }
     const subtotal = this.getTotalPrice();
-    const afterDiscount = subtotal - (this.totalDiscount || 0);
+    const afterDiscount = subtotal - this.getCombinedDiscountTotal();
     return Math.max(0, afterDiscount);
+  },
+
+  getCombinedDiscountTotal() {
+    const manual = typeof this.getManualPromotionDiscountTotal === "function"
+      ? Math.max(0, Number(this.getManualPromotionDiscountTotal() || 0))
+      : 0;
+    return Math.max(0, Number(this.totalDiscount || 0)) + manual;
   },
 
   getSubtotalBeforeDiscount() {

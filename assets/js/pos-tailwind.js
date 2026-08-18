@@ -379,6 +379,7 @@ function initPosApp() {
   const uiMethods = window.posUiMethods || {};
   const htSoftImportMethods = window.posHtSoftImportMethods || {};
   const exchangeReturnMethods = window.posExchangeReturnMethods || {};
+  const manualPromotionMethods = window.posManualPromotionMethods || {};
 
   return {
     // Include all mixin modules
@@ -399,6 +400,7 @@ function initPosApp() {
     ...uiMethods,
     ...htSoftImportMethods,
     ...exchangeReturnMethods,
+    ...manualPromotionMethods,
 
     // ===== STATE =====
 

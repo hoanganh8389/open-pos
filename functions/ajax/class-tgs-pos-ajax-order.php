@@ -187,6 +187,14 @@ class TGS_POS_Ajax_Order
             wp_send_json_error(['message' => 'Không có sản phẩm']);
         }
 
+        $products_data = apply_filters('tgs_pos_validate_order_products', $products_data, $items);
+        if (is_wp_error($products_data)) {
+            wp_send_json_error([
+                'message' => $products_data->get_error_message(),
+                'code' => $products_data->get_error_code(),
+            ]);
+        }
+
         /*
          * Hàng mã Z về 0đ trước mọi việc khác: tổng đơn, phiếu thu và việc tách
          * phiếu đều đọc từ danh sách này, nên phải sửa ở đây chứ không phải sửa
@@ -3145,6 +3153,7 @@ class TGS_POS_Ajax_Order
 
     private static function get_list_order_filters_from_request()
     {
+        $column_filters = json_decode(wp_unslash($_REQUEST['column_filters'] ?? '{}'), true);
         return [
             'search' => sanitize_text_field(wp_unslash($_REQUEST['search'] ?? '')),
             'printed' => sanitize_text_field(wp_unslash($_REQUEST['printed'] ?? 'all')),
@@ -3157,6 +3166,7 @@ class TGS_POS_Ajax_Order
             'customer_filter' => sanitize_text_field(wp_unslash($_REQUEST['customer_filter'] ?? 'all')),
             'cashier_filter' => sanitize_text_field(wp_unslash($_REQUEST['cashier_filter'] ?? 'all')),
             'sort' => sanitize_text_field(wp_unslash($_REQUEST['sort'] ?? 'newest')),
+            'column_filters' => is_array($column_filters) ? $column_filters : [],
         ];
     }
 
@@ -4331,12 +4341,17 @@ class TGS_POS_Ajax_Order
 
         $customer_options = [];
         $cashier_options = [];
+        $payment_options = [];
         foreach ($data as $item) {
             if (!empty($item['customer_name']) && $item['customer_name'] !== 'Khách lẻ') {
                 $customer_options[$item['customer_name']] = $item['customer_name'];
             }
             if (!empty($item['cashier_name'])) {
                 $cashier_options[$item['cashier_name']] = $item['cashier_name'];
+            }
+            $payment_label = trim((string) ($item['payment_display_text'] ?? $item['payment_method_label'] ?? ''));
+            if ($payment_label !== '') {
+                $payment_options[$payment_label] = $payment_label;
             }
         }
 
@@ -4351,6 +4366,7 @@ class TGS_POS_Ajax_Order
             'filter_options' => [
                 'customers' => array_values($customer_options),
                 'cashiers' => array_values($cashier_options),
+                'payments' => array_values($payment_options),
             ],
         ];
     }
@@ -5679,6 +5695,36 @@ class TGS_POS_Ajax_Order
                 $searchable_item_codes,
             ]));
             if (mb_strpos($haystack, $search) === false) {
+                return false;
+            }
+        }
+
+        $column_filters = is_array($filters['column_filters'] ?? null) ? $filters['column_filters'] : [];
+        $column_values = [
+            'code' => (string) ($order['code'] ?? ''),
+            'customer' => (string) ($order['customer_name'] ?? 'Khách lẻ'),
+            'phone' => trim((string) ($order['customer_phone'] ?? '') . ' ' . (string) ($order['user_login'] ?? '')),
+            'note' => (string) ($order['order_note'] ?? ''),
+            'payment' => trim((string) ($order['payment_display_text'] ?? '') . ' ' . (string) ($order['payment_method_label'] ?? '') . ' ' . (string) ($order['payment_method'] ?? '')),
+            'total' => number_format((float) ($order['total'] ?? 0), 0, ',', '.') . 'đ',
+            'items' => (string) ($order['item_count'] ?? 0),
+            'created' => ($timestamp = strtotime((string) ($order['created_at'] ?? ''))) ? wp_date('d/m/Y H:i', $timestamp) : (string) ($order['created_at'] ?? ''),
+        ];
+        foreach ($column_filters as $key => $needle) {
+            if (($key === 'total' || $key === 'items') && array_key_exists($key, $column_values)) {
+                $numeric_needle = preg_replace('/\D+/', '', (string) $needle);
+                $numeric_value = preg_replace('/\D+/', '', (string) $column_values[$key]);
+                if (trim((string) $needle) !== '' && ($numeric_needle === '' || strpos($numeric_value, $numeric_needle) === false)) {
+                    return false;
+                }
+                continue;
+            }
+            $needle = mb_strtolower(remove_accents(trim((string) $needle)));
+            if ($needle === '' || !array_key_exists($key, $column_values)) {
+                continue;
+            }
+            $haystack = mb_strtolower(remove_accents((string) $column_values[$key]));
+            if (mb_strpos($haystack, $needle) === false) {
                 return false;
             }
         }

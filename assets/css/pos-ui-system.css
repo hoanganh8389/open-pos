@@ -876,3 +876,59 @@ body.pos-ui-v2 [role="dialog"] {
     flex-direction: column;
   }
 }
+.pos-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-height: 38px;
+    padding: 6px 8px;
+    color: var(--pos-ui-muted, #64748b);
+    font-size: 13px;
+}
+
+.pos-pagination__controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.pos-pagination__button {
+    min-width: 30px;
+    height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--pos-ui-border, #b8c5d6);
+    border-radius: 7px;
+    background: #fff;
+    color: var(--pos-ui-text, #172033);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pos-pagination__button:hover:not(:disabled):not(.is-active) {
+    background: var(--pos-ui-surface-soft, #f8fafc);
+}
+
+.pos-pagination__button.is-active {
+    border-color: var(--pos-ui-primary, #2563eb);
+    background: var(--pos-ui-primary, #2563eb);
+    color: #fff;
+}
+
+.pos-pagination__button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.pos-pagination__gap {
+    padding: 0 2px;
+    color: #94a3b8;
+}
+
+@media (max-width: 640px) {
+    .pos-pagination {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}

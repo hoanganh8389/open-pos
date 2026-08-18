@@ -20,15 +20,15 @@ tgs_pos_layout_header('POS Money Transfer List', 'money_transfer');
 
     <div class="rounded-2xl border border-slate-300 bg-white p-3 shadow-sm shadow-slate-200/70">
         <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table id="mt-list-table" class="min-w-full text-sm" data-smart-grid-server="true" data-excel-server="true">
                 <thead>
                     <tr class="border-b border-slate-200 text-left text-gray-700">
-                        <th class="py-2 pr-2">Mã phiếu</th>
-                        <th class="py-2 pr-2">Nơi đi</th>
-                        <th class="py-2 pr-2">Nơi đến</th>
-                        <th class="py-2 pr-2 text-right">Số tiền</th>
-                        <th class="py-2 pr-2">Trạng thái</th>
-                        <th class="py-2 pr-2">Ngày chuyển</th>
+                        <th class="py-2 pr-2" data-filter-key="code">Mã phiếu</th>
+                        <th class="py-2 pr-2" data-filter-key="from">Nơi đi</th>
+                        <th class="py-2 pr-2" data-filter-key="to">Nơi đến</th>
+                        <th class="py-2 pr-2 text-right" data-filter-key="amount">Số tiền</th>
+                        <th class="py-2 pr-2" data-filter-key="status">Trạng thái</th>
+                        <th class="py-2 pr-2" data-filter-key="date">Ngày chuyển</th>
                     </tr>
                 </thead>
                 <tbody id="mt-list-body">
@@ -38,6 +38,7 @@ tgs_pos_layout_header('POS Money Transfer List', 'money_transfer');
                 </tbody>
             </table>
         </div>
+        <div id="mt-pagination"></div>
     </div>
 </div>
 
@@ -49,11 +50,16 @@ function mtListFmtMoney(value) {
     return Number(value || 0).toLocaleString('vi-VN') + 'đ';
 }
 
-async function mtLoadList() {
+let mtPagination = { page: 1, total: 0, total_pages: 1 };
+let mtColumnFilters = {};
+
+async function mtLoadList(page = 1) {
     const fd = new FormData();
     fd.append('action', 'tgs_pos_money_transfer_list');
     fd.append('nonce', mtListNonce);
-    fd.append('limit', '200');
+    fd.append('page', String(page));
+    fd.append('per_page', '50');
+    fd.append('column_filters', JSON.stringify(mtColumnFilters));
 
     const response = await fetch(mtListAjaxUrl, {
         method: 'POST',
@@ -61,6 +67,10 @@ async function mtLoadList() {
         credentials: 'same-origin'
     });
     const json = await response.json();
+    mtPagination = json.success
+        ? { ...mtPagination, ...(json.data?.pagination || {}), page: Number(page) }
+        : { page: 1, total: 0, total_pages: 1 };
+    window.TGSPosPagination?.render('mt-pagination', mtPagination, mtLoadList);
     const tbody = document.getElementById('mt-list-body');
 
     if (!json.success || !Array.isArray(json.data?.rows) || !json.data.rows.length) {
@@ -70,12 +80,14 @@ async function mtLoadList() {
     }
 
     tbody.innerHTML = json.data.rows.map(function(row) {
-        const actionText = row.is_editable ? 'Sửa phiếu' : 'Xem phiếu';
+        const actionText = row.is_editable
+            ? '<div class="text-xs text-gray-500">Sửa phiếu</div>'
+            : '';
         return `
             <tr class="cursor-pointer border-b border-slate-200 hover:bg-gray-50" data-href="${row.detail_url}">
                 <td class="py-2 pr-2">
                     <div class="font-medium text-gray-900">${row.voucher_code || ''}</div>
-                    <div class="text-xs text-gray-500">${actionText}</div>
+                    ${actionText}
                 </td>
                 <td class="py-2 pr-2">${row.from_label || ''}</td>
                 <td class="py-2 pr-2">${row.to_label || ''}</td>
@@ -86,6 +98,37 @@ async function mtLoadList() {
         `;
     }).join('');
 }
+
+document.getElementById('mt-list-table')?.addEventListener('pos:smart-grid-filter', function(event) {
+    mtColumnFilters = event.detail?.filters || {};
+    mtLoadList(1);
+});
+document.getElementById('mt-list-table')?.addEventListener('pos:excel-export-all', function(event) {
+    event.detail.handled = true;
+    (async () => {
+        const rows = await window.TGSPosPagination.collectAll(async (page) => {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_money_transfer_list');
+            fd.append('nonce', mtListNonce);
+            fd.append('page', String(page));
+            fd.append('per_page', '50');
+            fd.append('column_filters', JSON.stringify(mtColumnFilters));
+            const response = await fetch(mtListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+            const json = await response.json();
+            if (!json?.success) throw new Error(json?.data?.message || 'Không lấy được danh sách chuyển quỹ.');
+            return { rows: json.data?.rows || [], pagination: json.data?.pagination || {} };
+        }, event.detail.onProgress);
+        event.detail.resolve(rows.map((row, index) => [
+            index + 1,
+            row.voucher_code || '',
+            row.from_label || '',
+            row.to_label || '',
+            mtListFmtMoney(row.amount || 0),
+            row.status_label || '',
+            row.voucher_date || '',
+        ]));
+    })().catch(event.detail.reject);
+});
 
 document.addEventListener('click', function(event) {
     const row = event.target.closest('tr[data-href]');

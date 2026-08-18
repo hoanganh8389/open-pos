@@ -747,13 +747,18 @@ window.posOrderMethods = {
           lot_barcodes: item.lotBarcodes || [],
           note: item.note || "Bán lẻ theo đơn POS",
           is_gift: item.gift_type ? 1 : 0,
-          is_under24_promo_danger: item.gift_type ? 1 : 0,
+          // Quà thủ công không mặc nhiên là mã Z; luồng mã Z hiện có tự nhận diện theo SKU.
+          is_under24_promo_danger: item.gift_type && !item.manualPromotionGift ? 1 : 0,
           sku: item.sku || "",
           unit: item.unit || item.baseSaleUnit || "",
           unit_quantity: saleQty,
           unit_ratio: saleUnitRatio,
           unit_name: saleUnitName,
           promotion_discount_meta: promotionDiscountMeta,
+          manual_promotion:
+            typeof this.getManualPromotionPayload === "function"
+              ? this.getManualPromotionPayload(item)
+              : null,
         });
       }
     }

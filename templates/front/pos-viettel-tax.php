@@ -707,13 +707,14 @@ HTML;
     <!-- ── Item Review Modal END ──────────────────────────────────────── -->
 
     <!-- ── PDF Preview Modal ──────────────────────────────────────────── -->
-    <div x-show="pdfPreview.show" class="fixed inset-0 flex items-center justify-center p-4" style="z-index: 1090;" x-cloak>
+    <div x-show="pdfPreview.show" class="fixed inset-0 flex items-center justify-center p-1" style="z-index: 1090;" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-60" x-on:click="closePdfPreview()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-5xl shadow-2xl overflow-hidden flex flex-col" style="height: 88vh;">
-            <div class="px-6 py-4 border-b bg-slate-50 flex items-center justify-between gap-4">
-                <div>
-                    <h3 class="text-lg font-semibold text-slate-900">Xem file PDF hóa đơn</h3>
-                    <p class="text-sm text-slate-600">
+        <div class="relative bg-white rounded-xl w-full h-full shadow-2xl overflow-hidden flex flex-col"
+            style="max-width: none;">
+            <div class="px-3 sm:px-4 py-2 border-b bg-slate-50 flex items-center justify-between gap-3">
+                <div class="min-w-0 flex flex-wrap items-center gap-x-4 gap-y-0.5">
+                    <h3 class="text-base font-semibold text-slate-900 whitespace-nowrap">Xem file PDF hóa đơn</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 truncate">
                         Mã đơn: <span class="font-medium" x-text="pdfPreview.saleCode || '-'"></span>
                         <span class="mx-2">·</span>
                         Số hóa đơn: <span class="font-medium" x-text="pdfPreview.invoiceNo || '-'"></span>
@@ -726,13 +727,7 @@ HTML;
                 </button>
             </div>
 
-            <div class="px-6 py-3 border-b bg-white">
-                <div class="rounded-lg border px-3 py-2 text-sm whitespace-pre-wrap break-words"
-                    :class="pdfPreview.pdfDataUrl ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-rose-300 bg-rose-50 text-rose-800'"
-                    x-text="pdfPreview.message || ''"></div>
-            </div>
-
-            <div class="flex-1 min-h-0 bg-slate-100 p-4 overflow-hidden">
+            <div class="flex-1 min-h-0 bg-slate-100 p-1 sm:p-2 overflow-hidden">
                 <div x-show="pdfPreview.isLoading" class="h-full flex items-center justify-center text-slate-500 text-sm">
                     Đang tải file PDF từ Viettel...
                 </div>
@@ -744,10 +739,10 @@ HTML;
                 </div>
                 <iframe x-show="!pdfPreview.isLoading && pdfPreview.pdfDataUrl"
                     :src="pdfPreview.pdfDataUrl"
-                    class="w-full h-full rounded-xl bg-white border border-slate-200"></iframe>
+                    class="w-full h-full rounded-lg bg-white border border-slate-200"></iframe>
             </div>
 
-            <div class="px-6 py-4 border-t bg-slate-50 flex items-center justify-between gap-3">
+            <div class="px-3 sm:px-4 py-2 border-t bg-slate-50 flex items-center justify-between gap-3">
                 <div class="text-xs text-slate-500" x-show="pdfPreview.fileName">
                     File: <span class="font-medium" x-text="pdfPreview.fileName"></span>
                 </div>
@@ -755,11 +750,11 @@ HTML;
                     <a x-show="pdfPreview.pdfDataUrl"
                         :href="pdfPreview.pdfDataUrl"
                         :download="pdfPreview.fileName || 'invoice.pdf'"
-                        class="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">
+                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-100">
                         Tải PDF
                     </a>
                     <button type="button" x-on:click="closePdfPreview()"
-                        class="px-4 py-2 rounded-lg bg-slate-800 text-sm font-medium text-white hover:bg-slate-900">
+                        class="px-3 py-1.5 rounded-lg bg-slate-800 text-sm font-medium text-white hover:bg-slate-900">
                         Đóng
                     </button>
                 </div>

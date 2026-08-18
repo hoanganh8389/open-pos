@@ -23,16 +23,16 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto">
-            <table class="min-w-full text-sm">
+            <table id="poa-list-table" class="min-w-full text-sm" data-smart-grid-server="true" data-excel-server="true">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
-                        <th class="py-2 pr-2">Mã phiếu</th>
-                        <th class="py-2 pr-2">Trạng thái</th>
-                        <th class="py-2 pr-2">Shop gửi</th>
-                        <th class="py-2 pr-2">Shop nhận</th>
-                        <th class="py-2 pr-2">SL dòng</th>
-                        <th class="py-2 pr-2">Tổng SL</th>
-                        <th class="py-2 pr-2">Ngày tạo</th>
+                        <th class="py-2 pr-2" data-filter-key="code">Mã phiếu</th>
+                        <th class="py-2 pr-2" data-filter-key="status">Trạng thái</th>
+                        <th class="py-2 pr-2" data-filter-key="from_shop">Shop gửi</th>
+                        <th class="py-2 pr-2" data-filter-key="to_shop">Shop nhận</th>
+                        <th class="py-2 pr-2" data-filter-key="items">SL dòng</th>
+                        <th class="py-2 pr-2" data-filter-key="quantity">Tổng SL</th>
+                        <th class="py-2 pr-2" data-filter-key="created">Ngày tạo</th>
                     </tr>
                 </thead>
                 <tbody id="poa-list-body">
@@ -42,6 +42,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                 </tbody>
             </table>
         </div>
+        <div id="poa-pagination"></div>
     </div>
 </div>
 
@@ -141,13 +142,22 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         return map[s] || { label: s || 'Không rõ', cls: 'bg-gray-100 text-gray-700' };
     }
 
-    async function loadRequestList() {
+    let poaPagination = { page: 1, total: 0, total_pages: 1 };
+    let poaColumnFilters = {};
+
+    async function loadRequestList(page = 1) {
         const fd = new FormData();
         fd.append('action', 'tgs_pos_poa_list_requests');
         fd.append('nonce', poaListNonce);
+        fd.append('page', String(page));
+        fd.append('column_filters', JSON.stringify(poaColumnFilters));
 
         const res = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
         const json = await res.json();
+        poaPagination = json.success
+            ? { ...poaPagination, ...(json.data?.pagination || {}), page: Number(page) }
+            : { page: 1, total: 0, total_pages: 1 };
+        window.TGSPosPagination?.render('poa-pagination', poaPagination, loadRequestList);
 
         const tbody = document.getElementById('poa-list-body');
         if (!json.success || !Array.isArray(json.data?.rows) || !json.data.rows.length) {
@@ -171,6 +181,37 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             `;
         }).join('');
     }
+
+    document.getElementById('poa-list-table')?.addEventListener('pos:smart-grid-filter', function(event) {
+        poaColumnFilters = event.detail?.filters || {};
+        loadRequestList(1);
+    });
+    document.getElementById('poa-list-table')?.addEventListener('pos:excel-export-all', function(event) {
+        event.detail.handled = true;
+        (async () => {
+            const rows = await window.TGSPosPagination.collectAll(async (page) => {
+                const fd = new FormData();
+                fd.append('action', 'tgs_pos_poa_list_requests');
+                fd.append('nonce', poaListNonce);
+                fd.append('page', String(page));
+                fd.append('column_filters', JSON.stringify(poaColumnFilters));
+                const response = await fetch(poaListAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+                const json = await response.json();
+                if (!json?.success) throw new Error(json?.data?.message || 'Không lấy được danh sách phiếu chuyển hàng.');
+                return { rows: json.data?.rows || [], pagination: json.data?.pagination || {} };
+            }, event.detail.onProgress);
+            event.detail.resolve(rows.map((row, index) => [
+                index + 1,
+                row.po_code || '',
+                poaStatusBadge(row.status).label,
+                row.transfer_blog_name || row.request_blog_name || '',
+                row.receive_blog_name || '',
+                poaFmtNumber(row.total_items || 0),
+                poaFmtNumber(row.total_quantity || 0),
+                poaFormatDateTime(row.created_at || ''),
+            ]));
+        })().catch(event.detail.reject);
+    });
 
     function openDetailModal() {
         const modal = document.getElementById('poa-detail-modal');

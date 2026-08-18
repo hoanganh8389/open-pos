@@ -30,7 +30,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
-            <table class="min-w-full text-sm" id="return-history-table">
+            <table class="min-w-full text-sm" id="return-history-table" data-excel-server="true">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 px-2 text-center">STT</th>
@@ -71,6 +71,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 </tfoot>
             </table>
         </div>
+        <div id="return-pagination"></div>
     </div>
 </div>
 
@@ -219,6 +220,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     let returnDetailCache = {};
     let currentReturnDetail = null;
     let isReturnListLoading = false;
+    let returnFilterTimer = null;
 
     const returnColumnFilters = {
         code: '',
@@ -272,7 +274,13 @@ tgs_pos_layout_header('POS Return History', 'return_history');
     }
 
     function returnNormalizeText(value) {
-        return String(value || '').toLowerCase().trim();
+        return String(value || '')
+            .normalize('NFD')
+            .replace(/[\u0300-\u036f]/g, '')
+            .replace(/\u0111/g, 'd')
+            .replace(/\u0110/g, 'D')
+            .toLowerCase()
+            .trim();
     }
 
     function returnTruncateText(value, maxLength = 42) {
@@ -317,6 +325,10 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             return Object.entries(returnColumnFilters).every(([key, value]) => {
                 const keyword = returnNormalizeText(value);
                 if (!keyword) return true;
+                if (key === 'total' || key === 'items') {
+                    const numericNeedle = String(value).replace(/\D+/g, '');
+                    return numericNeedle !== '' && String(returnGetColumnValue(row, key)).replace(/\D+/g, '').includes(numericNeedle);
+                }
                 return returnNormalizeText(returnGetColumnValue(row, key)).includes(keyword);
             });
         });
@@ -337,6 +349,12 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         countEl.textContent = returnFormatNumber(filteredReturnRows.length);
         totalEl.textContent = returnFormatMoney(summary.total);
         itemsEl.textContent = returnFormatNumber(summary.items);
+    }
+
+    let returnPagination = { page: 1, total: 0, total_pages: 1 };
+
+    function renderReturnPagination() {
+        window.TGSPosPagination?.render('return-pagination', returnPagination, loadReturnList);
     }
 
     function renderReturnTable() {
@@ -366,7 +384,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
         tbody.innerHTML = filteredReturnRows.map((row, idx) => `
             <tr class="border-b hover:bg-gray-50 cursor-pointer" data-return-id="${Number(row.id || 0)}">
-                <td class="py-1 px-1 text-center">${idx + 1}</td>
+                <td class="py-1 px-1 text-center">${((Number(returnPagination.page || 1) - 1) * 50) + idx + 1}</td>
                 <td class="py-1 px-1">${returnEsc(row.code || '')}</td>
                 <td class="py-1 px-1">${returnEsc(row.sale_code || '-')}</td>
                 <td class="py-1 px-1">${returnEsc(row.customer_name || 'Khách lẻ')}</td>
@@ -383,7 +401,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         updateReturnFooter();
     }
 
-    async function loadReturnList() {
+    async function loadReturnList(page = 1) {
         isReturnListLoading = true;
         renderReturnTable();
 
@@ -391,6 +409,14 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             const fd = new FormData();
             fd.append('action', 'tgs_pos_list_return_orders');
             fd.append('nonce', returnHistoryNonce);
+            fd.append('page', String(page));
+            fd.append('per_page', '50');
+            fd.append('column_filters', JSON.stringify(returnColumnFilters));
+            const range = returnGetRange();
+            if (range) {
+                fd.append('start_date', range.start);
+                fd.append('end_date', range.end);
+            }
 
             const response = await fetch(returnHistoryAjaxUrl, {
                 method: 'POST',
@@ -399,13 +425,18 @@ tgs_pos_layout_header('POS Return History', 'return_history');
             });
             const json = await response.json();
             returnRows = json && json.success && Array.isArray(json.data?.items) ? json.data.items : [];
+            returnPagination = json && json.success
+                ? { ...returnPagination, ...(json.data?.pagination || {}), page: Number(page) }
+                : { page: 1, total: 0, total_pages: 1 };
             applyReturnColumnFilters();
         } catch (error) {
             returnRows = [];
             filteredReturnRows = [];
+            returnPagination = { page: 1, total: 0, total_pages: 1 };
         } finally {
             isReturnListLoading = false;
             renderReturnTable();
+            renderReturnPagination();
         }
     }
 
@@ -567,8 +598,8 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 const key = event.target.getAttribute('data-col-filter');
                 if (!key || !(key in returnColumnFilters)) return;
                 returnColumnFilters[key] = event.target.value || '';
-                applyReturnColumnFilters();
-                renderReturnTable();
+                window.clearTimeout(returnFilterTimer);
+                returnFilterTimer = window.setTimeout(() => loadReturnList(1), 300);
             });
         });
 
@@ -639,6 +670,40 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
         if (window.posRefreshTodayButtons) window.posRefreshTodayButtons();
     })();
+
+    document.getElementById('return-history-table')?.addEventListener('pos:excel-export-all', function(event) {
+        event.detail.handled = true;
+        (async () => {
+            const rows = await window.TGSPosPagination.collectAll(async (page) => {
+                const fd = new FormData();
+                fd.append('action', 'tgs_pos_list_return_orders');
+                fd.append('nonce', returnHistoryNonce);
+                fd.append('page', String(page));
+                fd.append('per_page', '50');
+                fd.append('column_filters', JSON.stringify(returnColumnFilters));
+                const range = returnGetRange();
+                if (range) {
+                    fd.append('start_date', range.start);
+                    fd.append('end_date', range.end);
+                }
+                const response = await fetch(returnHistoryAjaxUrl, { method: 'POST', body: fd, credentials: 'same-origin' });
+                const json = await response.json();
+                if (!json?.success) throw new Error(json?.data?.message || 'Không lấy được dữ liệu hoàn hàng.');
+                return { rows: json.data?.items || [], pagination: json.data?.pagination || {} };
+            }, event.detail.onProgress);
+            event.detail.resolve(rows.map((row, index) => [
+                index + 1,
+                row.code || '',
+                row.sale_code || '-',
+                row.customer_name || 'Khách lẻ',
+                row.customer_phone || '-',
+                returnFormatMoney(row.total_amount || 0),
+                returnFormatNumber(row.item_count || 0),
+                returnFormatDateTime(row.created_at),
+                row.reason || '-',
+            ]));
+        })().catch(event.detail.reject);
+    });
 
     document.addEventListener('DOMContentLoaded', () => {
         initReturnHistoryEvents();
