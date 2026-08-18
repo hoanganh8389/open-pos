@@ -1064,7 +1064,7 @@ HTML;
 
 <script>
 /* ── Invoice preview helpers (mirrors pos-layout-tailwind.php) ── */
-window.tgsFmtNum = function(n) { return (parseInt(n) || 0).toLocaleString('vi-VN'); };
+window.tgsFmtNum = function(n) { return (Math.round(parseFloat(n)) || 0).toLocaleString('vi-VN'); };
 window.tgsFmtInvoiceDate = function(s) {
     var d = s ? new Date(s) : new Date();
     if (isNaN(d.getTime())) d = new Date();

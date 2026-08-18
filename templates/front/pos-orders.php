@@ -1228,6 +1228,7 @@ function renderReturnItems(items) {
                 <td class="px-1.5 py-2">
                     <div class="font-medium text-gray-900">${escapeHtml(item.product_name || 'Sản phẩm')}</div>
                     ${Number(item.is_gift || 0) ? '<span class="text-[11px] font-semibold text-emerald-700">Hàng tặng — hoàn 0đ</span>' : ''}
+                    ${item.tax_excluded ? '<div class="text-[11px] font-semibold text-slate-600">Không gửi hoá đơn điều chỉnh — xử lý nội bộ</div>' : ''}
                 </td>
                 <td class="px-1.5 py-2 text-center whitespace-nowrap">
                     <span class="inline-block px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-semibold">${escapeHtml(unitName)}</span>
@@ -1345,7 +1346,12 @@ async function submitReturn() {
         } else if (taxStatus === 'error' || taxStatus === 'blocked') {
             alert(message + '\n\nLưu ý: kho và tiền đã hoàn thành; kế toán cần xử lý trạng thái hóa đơn nêu trên.');
         } else if (taxStatus !== 'preview_required') {
-            alert(message);
+            /*
+             * Đơn không có hoá đơn để điều chỉnh thì KHÔNG mở màn xem trước —
+             * nhưng phải nói vì sao. Không có câu này, nhân viên thấy modal
+             * đóng cái rụp là tưởng hệ thống bỏ sót bước gửi thuế.
+             */
+            alert(taxAdjustment.message || message);
         }
     } catch (err) {
         errEl.textContent = err.message;

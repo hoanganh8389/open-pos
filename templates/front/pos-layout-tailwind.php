@@ -9966,6 +9966,17 @@ if (
         }
 
         function lineWithTax(it, qty, taxPct) {
+            /*
+             * Phải ra ĐÚNG số tiền của dòng lúc bán:
+             *     thành tiền = làm tròn(tiền hàng sau CK + TIỀN THUẾ ĐÃ LƯU)
+             * Tính lại thuế từ thuế suất thì lệch 1đ mỗi khi chiết khấu có
+             * phần lẻ (450.000 giảm còn 430.000 → xem trước ra 429.999).
+             * Dòng cũ chưa lưu tiền thuế thì mới tính lại như trước.
+             */
+            var storedTax = parseFloat(it.tax_amount) || 0;
+            if (storedTax > 0) {
+                return Math.round(lineAfterDiscount(it, qty) + storedTax);
+            }
             return Math.round(lineAfterDiscount(it, qty) * (1 + (parseFloat(taxPct) || 0) / 100));
         }
 
@@ -10052,7 +10063,9 @@ if (
         };
     };
     window.tgsFmtNum = function(n) {
-        return (parseInt(n) || 0).toLocaleString('vi-VN');
+        // Làm tròn, KHÔNG cắt cụt: 398.147,67 phải hiện 398.148 cho khớp
+        // với tiền của chính dòng đó, không thì nhìn như máy tính sai.
+        return (Math.round(parseFloat(n)) || 0).toLocaleString('vi-VN');
     };
     window.tgsFmtInvoiceDate = function(s) {
         var d = s ? new Date(s) : new Date();
@@ -10100,7 +10113,7 @@ if (
                 <!-- LEFT: item checklist -->
                 <div class="flex-shrink-0 bg-white flex flex-col overflow-y-auto border-r border-gray-200"
                     style="width:420px;"
-                    x-on:change="if(window.tgsCalcInvoicePreview){ viettelItemReview._preview = window.tgsCalcInvoicePreview(viettelItemReview.giftItems||[], viettelItemReview.mainItems||[], viettelItemReview.under24MainSkus||[]); }">
+                    x-on:change="if(window.tgsCalcInvoicePreview){ viettelItemReview._preview = window.tgsCalcInvoicePreview([], (viettelItemReview.taxBillItems||[]).filter(function(it){ return !it.excluded; }), viettelItemReview.under24MainSkus||[]); }">
                     <div class="px-4 py-4 space-y-3">
 
                         <!-- Đang tải -->
@@ -10242,25 +10255,51 @@ if (
                                                 x-text="viettelItemReview.sale_code || ''"></p>
                                         </div>
                                         <span class="flex-shrink-0 text-xs font-bold text-white bg-blue-600 rounded-full px-2.5 py-0.5"
-                                            x-text="getReviewTaxBillCount() + ' dòng'"></span>
+                                            x-text="getReviewTaxSendCount() === getReviewTaxBillCount()
+                                                ? getReviewTaxBillCount() + ' dòng'
+                                                : getReviewTaxSendCount() + '/' + getReviewTaxBillCount() + ' dòng gửi'"></span>
                                     </div>
                                     <div class="divide-y divide-gray-100">
                                         <template x-for="it in (viettelItemReview.taxBillItems || [])" :key="'tax_' + it.item_id">
-                                            <button type="button" x-on:click="explainReviewLineLocked(it)"
+                                            <button type="button" x-on:click="toggleReviewTaxLine(it)"
+                                                :title="canToggleReviewTaxLine(it) ? 'Bấm để bỏ dòng này khỏi hoá đơn thuế' : getReviewLineLockNote(it)"
                                                 class="w-full text-left px-3 py-2 hover:bg-blue-50/60 flex items-start gap-2">
-                                                <span class="text-blue-600 font-bold text-sm mt-0.5">✓</span>
+                                                <!-- DẤU = TRẠNG THÁI, không phải chuyện khoá:
+                                                     ✓ dòng này lên hoá đơn thuế · ✗ dòng này KHÔNG lên.
+                                                     Nhìn một phát là biết đơn gửi những gì, khỏi đọc chữ. -->
+                                                <span class="flex-shrink-0 mt-0.5 text-base font-bold leading-none"
+                                                    :class="it.excluded ? 'text-rose-500' : 'text-blue-600'"
+                                                    x-text="it.excluded ? '✗' : '✓'"></span>
+                                                <!-- Ổ khoá tách riêng: cho biết dòng nào bấm đổi được -->
+                                                <span x-show="!canToggleReviewTaxLine(it)"
+                                                    class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-gray-400">🔒</span>
                                                 <span class="min-w-0 flex-1">
-                                                    <span class="block text-sm text-gray-800 truncate"
+                                                    <span class="block text-sm truncate"
+                                                        :class="it.excluded ? 'text-gray-400 line-through' : 'text-gray-800'"
                                                         x-text="it.name || ('Item #' + it.item_id)"></span>
                                                     <span class="block text-xs text-gray-500 font-mono"
                                                         x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
                                                 </span>
-                                                <span x-show="it.is_gift"
+                                                <!-- Vẫn nằm trên bill chính, chỉ là không khai thuế -->
+                                                <span x-show="it.excluded && it.lockReason === 'under24'"
+                                                    class="flex-shrink-0 text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-300 rounded px-1.5 py-0.5">QUÀ SỮA &lt;24TH</span>
+                                                <span x-show="it.excluded && it.lockReason !== 'under24'"
+                                                    class="flex-shrink-0 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5">KHÔNG GỬI THUẾ</span>
+                                                <span x-show="!it.excluded && it.is_gift"
                                                     class="flex-shrink-0 text-[10px] font-bold text-emerald-700 bg-emerald-100 border border-emerald-300 rounded px-1.5 py-0.5">TẶNG 0đ</span>
                                             </button>
                                         </template>
                                         <p x-show="getReviewTaxBillCount() === 0"
                                             class="px-3 py-3 text-sm text-gray-400 italic">Không có dòng nào lên hoá đơn thuế.</p>
+                                        <!-- Nói thẳng luật ngay dưới danh sách: dòng nào bấm được,
+                                             dòng nào khoá. Không có câu này thì nhân viên bấm vào
+                                             dòng khoá rồi tưởng máy đơ. -->
+                                        <p class="px-3 py-2 text-[11px] text-gray-500 border-t border-gray-100 leading-relaxed">
+                                            Bấm vào dòng <strong>0đ</strong> để bỏ khỏi hoá đơn thuế — dòng đó
+                                            <strong>vẫn nằm trên bill này</strong>, chỉ là xử lý nội bộ, không khai.
+                                            Dòng đã thu tiền và quà của <strong>sữa dưới 24 tháng</strong> bị khoá —
+                                            muốn đổi phải báo cấp trên. Chỉ mã đuôi <strong>Z</strong> mới tách sang bill riêng.
+                                        </p>
                                     </div>
                                 </div>
 
@@ -10278,7 +10317,7 @@ if (
                                             <p class="text-xs text-purple-700 font-mono truncate"
                                                 x-text="viettelItemReview.promoSplit
                                                     ? viettelItemReview.promoSplit.sale_code
-                                                    : (getReviewTaxBillCount() === 0
+                                                    : (getReviewTaxSendCount() === 0
                                                         ? 'Đơn toàn hàng mã Z — chỉ in bill'
                                                         : 'Chưa tách phiếu (đơn cũ)')"></p>
                                         </div>
@@ -10287,18 +10326,27 @@ if (
                                     </div>
                                     <div class="divide-y divide-gray-100">
                                         <template x-for="it in (viettelItemReview.promoBillItems || [])" :key="'promo_' + it.item_id">
-                                            <button type="button" x-on:click="explainReviewLineLocked(it)"
+                                            <button type="button" x-on:click="toggleReviewTaxLine(it)"
+                                                :title="canToggleReviewTaxLine(it) ? 'Bấm để đưa dòng này trở lại hoá đơn thuế' : getReviewLineLockNote(it)"
                                                 class="w-full text-left px-3 py-2 hover:bg-purple-50/60 flex items-start gap-2">
-                                                <span class="text-purple-500 font-bold text-sm mt-0.5">✗</span>
+                                                <span class="flex-shrink-0 mt-0.5 text-base font-bold leading-none text-rose-500">✗</span>
+                                                <span x-show="!canToggleReviewTaxLine(it)"
+                                                    class="flex-shrink-0 mt-0.5 text-[11px] leading-none text-gray-400">🔒</span>
                                                 <span class="min-w-0 flex-1">
                                                     <span class="block text-sm text-gray-800 truncate"
                                                         x-text="it.name || ('Item #' + it.item_id)"></span>
                                                     <span class="block text-xs text-gray-500 font-mono"
                                                         x-text="(it.sku || '') + ' · SL ' + (window.tgsFmtNum ? window.tgsFmtNum(it.quantity) : it.quantity)"></span>
                                                 </span>
+                                                <!-- Vì sao dòng này không lên thuế: nói bằng nhãn, đừng
+                                                     bắt nhân viên đoán hay phải hover mới biết. -->
+                                                <span x-show="it.lockReason === 'under24'"
+                                                    class="flex-shrink-0 text-[10px] font-bold text-rose-700 bg-rose-100 border border-rose-300 rounded px-1.5 py-0.5">QUÀ SỮA &lt;24TH</span>
+                                                <span x-show="!it.lockReason"
+                                                    class="flex-shrink-0 text-[10px] font-bold text-slate-600 bg-slate-100 border border-slate-300 rounded px-1.5 py-0.5">ĐÃ BỎ TÍCH</span>
                                                 <!-- Chỉ cảnh báo khi phiếu này CÓ hàng thường mà mã Z
                                                      vẫn nằm lẫn vào. Đơn toàn mã Z là chuyện bình thường. -->
-                                                <span x-show="!it.from_split_ticket && getReviewTaxBillCount() > 0"
+                                                <span x-show="it.lockReason === 'z' && !it.from_split_ticket && getReviewTaxSendCount() > 0"
                                                     class="flex-shrink-0 text-[10px] font-bold text-amber-700 bg-amber-100 border border-amber-300 rounded px-1.5 py-0.5">CHƯA TÁCH</span>
                                             </button>
                                         </template>
@@ -10311,7 +10359,7 @@ if (
                                 <!-- Bất thường: còn mã Z nằm chung phiếu chính.
                                      Chỉ là bất thường khi phiếu CÓ hàng thường; đơn toàn mã Z
                                      thì không có gì để tách nên đã có khối tím bên dưới lo. -->
-                                <div x-show="hasReviewUnsplitPromoItems() && getReviewTaxBillCount() > 0" x-cloak
+                                <div x-show="hasReviewUnsplitPromoItems() && getReviewTaxSendCount() > 0" x-cloak
                                     class="rounded-xl border-2 border-red-400 bg-red-50 px-4 py-3">
                                     <p class="text-sm font-bold text-red-900">⚠ Có mã hàng đuôi Z chưa được tách khỏi
                                         phiếu này</p>
@@ -10323,7 +10371,7 @@ if (
                                 </div>
 
                                 <!-- Đơn TOÀN mã Z: không phải gửi thuế -->
-                                <div x-show="viettelItemReview.isPromoSplitSale || (getReviewTaxBillCount() === 0 && getReviewPromoBillCount() > 0)"
+                                <div x-show="viettelItemReview.isPromoSplitSale || (getReviewTaxSendCount() === 0 && getReviewPromoBillCount() > 0)"
                                     class="rounded-xl border-2 border-purple-400 bg-purple-50 px-4 py-3">
                                     <p class="text-sm font-bold text-purple-900">Đơn hàng mã Z — xuất được, không cần qua thuế</p>
                                     <p class="text-xs text-purple-800 mt-1">
@@ -10364,7 +10412,25 @@ if (
 
                 <!-- RIGHT: invoice preview -->
                 <div class="flex-1 bg-gray-100 overflow-y-auto">
-                    <div class="p-5">
+
+                    <!-- KHÔNG CÓ DÒNG NÀO KHAI THUẾ: bỏ hẳn tờ hoá đơn.
+                         Tờ hoá đơn toàn số 0 chẳng nói lên điều gì, chỉ làm nhân
+                         viên tưởng đơn hỏng. Nói một câu rồi cho đi tiếp. -->
+                    <div x-show="getReviewTaxSendCount() === 0" x-cloak
+                        class="h-full flex items-center justify-center p-8">
+                        <div class="max-w-md text-center">
+                            <div class="mx-auto mb-4 h-14 w-14 rounded-full bg-white border-2 border-gray-300 flex items-center justify-center text-2xl">
+                                🧾</div>
+                            <p class="text-base font-bold text-gray-800">Đơn này không phát hành hoá đơn thuế</p>
+                            <p class="mt-2 text-sm text-gray-600 leading-relaxed"
+                                x-text="getReviewTaxBillCount() === 0
+                                    ? 'Toàn bộ đơn là hàng mã Z — không có gì để khai với cơ quan thuế.'
+                                    : 'Mọi dòng trên bill đều đã bỏ tích nên không có gì để khai. Hàng vẫn xuất, bill vẫn in cho khách, phần này xử lý nội bộ.'"></p>
+                            <p class="mt-3 text-xs text-gray-500">Bấm <strong>In bill</strong> để đi tiếp.</p>
+                        </div>
+                    </div>
+
+                    <div class="p-5" x-show="getReviewTaxSendCount() > 0">
                         <div class="flex items-center gap-2 mb-4">
                             <div class="h-px flex-1 bg-gray-300"></div>
                             <span
@@ -10623,7 +10689,7 @@ if (
                     <kbd
                         class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-sans text-sm font-extrabold shadow-sm">Enter</kbd>
                     <span class="text-sm font-bold text-blue-900"
-                        x-text="getReviewTaxBillCount() > 0 ? 'để gửi thuế & in bill' : 'để in bill (đơn mã Z không gửi thuế)'"></span>
+                        x-text="getReviewTaxSendCount() > 0 ? 'để gửi thuế & in bill' : 'để in bill (đơn mã Z không gửi thuế)'"></span>
                 </span>
                 <div class="flex flex-wrap gap-2 ml-auto">
                     <!-- ĐƯỜNG LÙI: soi preview thấy chưa ổn thì hoãn, gửi sau.
@@ -10652,11 +10718,11 @@ if (
                         <span x-show="!viettelItemReview.isSaving && viettelItemReview.confirmStep">Đã kiểm tra — gửi
                             thuế &amp; in bill</span>
                         <span
-                            x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep && getReviewTaxBillCount() > 0">Gửi
+                            x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep && getReviewTaxSendCount() > 0">Gửi
                             thuế &amp; in bill →</span>
                         <!-- Đơn toàn mã Z: không có gì để khai, chỉ in bill -->
                         <span
-                            x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep && getReviewTaxBillCount() === 0"
+                            x-show="!viettelItemReview.isSaving && !viettelItemReview.confirmStep && getReviewTaxSendCount() === 0"
                             x-cloak>In bill →</span>
                     </button>
                 </div>
@@ -10783,6 +10849,17 @@ if (
                     class="px-4 py-2 border border-gray-300 rounded-lg text-sm font-medium text-gray-700 hover:bg-gray-100 disabled:opacity-60">
                     <span x-show="viettelCQT.isViewOnly">Đóng</span>
                     <span x-show="!viettelCQT.isViewOnly">Để sau</span>
+                </button>
+                <!-- Sai thông tin người mua thì bấm "Gửi lại" bao nhiêu lần cũng
+                     sai y như cũ — màn này không có chỗ nào sửa được. Đưa nhân
+                     viên về đúng form đã nhập ở màn kiểm tra. -->
+                <button type="button" x-show="!viettelCQT.isSending && viettelCQT.saleLedgerId && !viettelCQT.cqtSentSuccess"
+                    x-on:click="reopenItemReviewToFixBuyer()"
+                    class="px-4 py-2 rounded-lg text-sm font-semibold border"
+                    :class="isViettelBuyerError()
+                        ? 'bg-amber-500 text-white border-amber-500 hover:bg-amber-600'
+                        : 'bg-white text-gray-700 border-gray-300 hover:bg-gray-50'">
+                    Sửa thông tin người mua
                 </button>
                 <button type="button" x-show="!viettelCQT.isViewOnly && !viettelCQT.cqtSentSuccess"
                     x-on:click="retryViettelCQT()" :disabled="viettelCQT.isSending"

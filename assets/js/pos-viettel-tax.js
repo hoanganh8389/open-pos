@@ -318,6 +318,7 @@ function initViettelTaxPage() {
       const text = raw.toLowerCase();
 
       if (!raw) {
+        if (state === 'skipped') return 'Phần hàng trả lại vốn không khai thuế — không cần điều chỉnh.';
         if (state === 'blocked') return 'Cần kiểm tra trạng thái hóa đơn gốc.';
         if (['error', 'issue_error', 'cqt_error', 'validate_error'].includes(state)) {
           return 'Gửi hóa đơn chưa thành công. Vui lòng kiểm tra và gửi lại.';
@@ -368,6 +369,8 @@ function initViettelTaxPage() {
       if (n === 'processing') return 'Đang xử lý';
       if (n === 'blocked') return 'Chờ kế toán';
       if (n === 'unsent') return 'Chưa gửi';
+      // Phần hàng trả lại vốn không nằm trên hoá đơn thuế -> không phải làm gì
+      if (n === 'skipped') return 'Không cần gửi';
       if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'Lỗi';
       return n || 'Chưa rõ';
     },
@@ -375,7 +378,7 @@ function initViettelTaxPage() {
     getStateClass(state) {
       const n = String(state || '').toLowerCase();
       if (n === 'done') return 'border-emerald-300 text-emerald-700 bg-emerald-50';
-      if (n === 'unsent') return 'border-slate-300 text-slate-700 bg-slate-50';
+      if (n === 'unsent' || n === 'skipped') return 'border-slate-300 text-slate-700 bg-slate-50';
       if (n === 'issued' || n === 'pending' || n === 'processing' || n === 'blocked') return 'border-amber-300 text-amber-700 bg-amber-50';
       if (['issue_error', 'cqt_error', 'validate_error', 'error'].includes(n)) return 'border-red-300 text-red-700 bg-red-50';
       return 'border-gray-300 text-gray-700 bg-gray-50';

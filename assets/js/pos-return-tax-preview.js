@@ -14,6 +14,10 @@
     return Number(value || 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 }) + "đ";
   }
 
+  /** Số tiền trong ô bảng hoá đơn: chỉ con số, không kèm "đ" */
+  function plain(value) {
+    return Number(value || 0).toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+  }
   function config() {
     var common = window.posCommonConfig || {};
     var tailwind = window.posTailwindConfig || {};
@@ -42,47 +46,143 @@
       '</div>';
   }
 
+  /*
+   * ─── XEM TRƯỚC HOÁ ĐƠN ĐIỀU CHỈNH = ĐÚNG TỜ HOÁ ĐƠN, GIỐNG LÚC BÁN ────────
+   *
+   * Lúc bán, nhân viên xem một tờ HÓA ĐƠN GIÁ TRỊ GIA TĂNG mô phỏng y như bản
+   * sẽ phát hành. Lúc trả hàng thì trước đây lại là một bảng gọn khác hẳn —
+   * cùng một việc "kiểm trước khi gửi CQT" mà phải đọc theo hai kiểu.
+   *
+   * Nay dùng chung bố cục: bên bán / bên mua / bảng hàng đánh số cột 1..9 /
+   * cộng tiền. Khác duy nhất và bắt buộc phải có là khối HOÁ ĐƠN GỐC (mẫu số,
+   * ký hiệu, số, ngày) — đúng thứ phần mềm cũ vẫn hiện, và cũng đúng thứ Viettel
+   * cần để tìm ra hoá đơn bị điều chỉnh.
+   *
+   * Số trên tờ này là số ĐIỀU CHỈNH GIẢM nên hiển thị kèm dấu trừ, để không ai
+   * đọc nhầm thành một hoá đơn bán mới.
+   */
+  function invoiceRow(item, index) {
+    var qty = Number(item.quantity || 0);
+    var unit = String(item.unitName || "");
+    return '<tr>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + (index + 1) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px">' + esc(item.itemName || "") +
+        (item.itemCode ? '<div style="font-size:10px;color:#6b7280">' + esc(item.itemCode) + '</div>' : '') + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + esc(unit) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + esc(qty) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.unitPrice) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.itemTotalAmountWithoutTax) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:center">' + esc(item.taxPercentage) + '%</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.taxAmount) + '</td>' +
+      '<td style="border-bottom:1px solid #e5e7eb;padding:4px 5px;text-align:right">' + plain(item.itemTotalAmountWithTax) + '</td>' +
+    '</tr>';
+  }
+
+  function infoCell(label, value) {
+    return '<div>' + esc(label) + ': <strong>' + esc(value || "--") + '</strong></div>';
+  }
+
   function previewModal(adjustment) {
     var preview = adjustment.preview || {};
     var isDone = adjustment.status === "done";
     var rows = Array.isArray(preview.items) ? preview.items : [];
     var totals = preview.totals || {};
-    var bodyRows = rows.map(function (item) {
-      return '<tr>' +
-        '<td style="padding:8px;border-bottom:1px solid #e2e8f0">' + esc(item.itemCode || "") + '<div style="font-size:12px;color:#64748b">' + esc(item.itemName || "") + '</div></td>' +
-        '<td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right">' + esc(item.quantity || 0) + ' ' + esc(item.unitName || "") + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right">' + money(item.unitPrice) + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right">' + money(item.itemTotalAmountWithoutTax) + '</td>' +
-        '<td style="padding:8px;border-bottom:1px solid #e2e8f0;text-align:right">' + esc(item.taxPercentage) + '%<div style="font-size:12px;color:#64748b">' + money(item.taxAmount) + '</div></td>' +
-      '</tr>';
-    }).join("");
+    var buyer = preview.buyer || {};
+    var seller = preview.seller || {};
 
-    return '<div style="padding:22px 24px 16px">' +
-      '<div style="display:flex;justify-content:space-between;gap:16px;align-items:flex-start">' +
-        '<div><h3 style="margin:0;font-size:20px;color:#0f172a">Preview hóa đơn điều chỉnh giảm</h3>' +
-        '<p style="margin:5px 0 0;color:#64748b">' + (isDone ? 'Hóa đơn điều chỉnh đã gửi Viettel/CQT thành công.' : 'Kiểm tra kỹ trước khi gửi Viettel và CQT.') + '</p></div>' +
-        '<span style="background:#dbeafe;color:#1d4ed8;border-radius:999px;padding:6px 10px;font-size:12px;font-weight:700;white-space:nowrap">' + esc(preview.return_scope_label || "Hoàn một phần hóa đơn") + '</span>' +
+    return '' +
+      // Thanh tiêu đề xanh — cùng ngôn ngữ với màn kiểm tra trước khi gửi thuế lúc bán
+      '<div style="background:linear-gradient(90deg,#1e40af,#2563eb);color:#fff;padding:14px 22px;display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap">' +
+        '<div>' +
+          '<div style="font-size:15px;font-weight:700">Kiểm tra hóa đơn điều chỉnh trước khi gửi thuế</div>' +
+          '<div style="font-size:12px;color:#bfdbfe;margin-top:2px">Phiếu hoàn: <strong style="color:#fff">' + esc(preview.return_code || "--") + '</strong>' +
+            '<span style="opacity:.75;margin-left:10px">' + (isDone ? 'Đã gửi Viettel/CQT' : 'Chưa phát hành') + '</span></div>' +
+        '</div>' +
+        '<span style="background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 12px;font-size:12px;font-weight:700;white-space:nowrap">' +
+          esc(preview.return_scope_label || "Hoàn một phần hóa đơn") + '</span>' +
       '</div>' +
-      '<div style="margin-top:16px;padding:12px 14px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;font-size:13px">' +
-        '<div><span style="color:#64748b">Hóa đơn gốc:</span> <strong>' + esc(preview.original_invoice_no || "--") + '</strong></div>' +
-        '<div><span style="color:#64748b">Nghiệp vụ:</span> <strong>' + esc(preview.adjustment_label || "Điều chỉnh giảm") + '</strong></div>' +
-        (adjustment.invoice_no ? '<div style="grid-column:1/-1"><span style="color:#64748b">Hóa đơn điều chỉnh:</span> <strong>' + esc(adjustment.invoice_no) + '</strong></div>' : '') +
-        '<div style="grid-column:1/-1"><span style="color:#64748b">Tham chiếu:</span> ' + esc(preview.reference || "") + '</div>' +
-      '</div>' +
-      '<div style="margin-top:16px;overflow:auto;max-height:42vh;border:1px solid #e2e8f0;border-radius:10px">' +
-        '<table style="width:100%;border-collapse:collapse;font-size:13px"><thead style="position:sticky;top:0;background:#f1f5f9;color:#475569"><tr>' +
-        '<th style="padding:8px;text-align:left">Mặt hàng</th><th style="padding:8px;text-align:right">SL hoàn</th><th style="padding:8px;text-align:right">Đơn giá trước thuế</th><th style="padding:8px;text-align:right">Tiền trước thuế</th><th style="padding:8px;text-align:right">VAT</th>' +
-        '</tr></thead><tbody>' + bodyRows + '</tbody></table>' +
-      '</div>' +
-      '<div style="margin-top:14px;margin-left:auto;max-width:360px;font-size:14px">' +
-        '<div style="display:flex;justify-content:space-between;padding:4px 0"><span>Tiền hàng giảm:</span><strong>−' + money(totals.total_before_tax) + '</strong></div>' +
-        '<div style="display:flex;justify-content:space-between;padding:4px 0"><span>Tiền thuế giảm:</span><strong>−' + money(totals.total_tax) + '</strong></div>' +
-        '<div style="display:flex;justify-content:space-between;padding:8px 0;border-top:1px solid #cbd5e1;font-size:16px;color:#b91c1c"><span>Tổng điều chỉnh giảm:</span><strong>−' + money(totals.total_after_tax) + '</strong></div>' +
-      '</div>' +
-      '<div id="tgs-return-tax-feedback" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px"></div>' +
-    '</div>';
+
+      '<div style="padding:18px 22px;background:#f1f5f9">' +
+        '<div style="text-align:center;margin-bottom:10px"><span style="background:#fff;border:1px solid #cbd5e1;border-radius:999px;padding:4px 14px;font-size:12px;color:#475569">PREVIEW — Hóa đơn điều chỉnh dự kiến gửi lên CQT</span></div>' +
+
+        '<div style="background:#fff;border:1px solid #cbd5e1;border-radius:10px;padding:18px 20px;font-size:11px;color:#111">' +
+
+          '<div style="text-align:center;margin-bottom:10px">' +
+            '<div style="font-size:17px;font-weight:700;text-transform:uppercase;letter-spacing:.5px">Hóa đơn giá trị gia tăng</div>' +
+            '<div style="font-style:italic;color:#555;margin-top:2px">(Điều chỉnh giảm cho hóa đơn đã lập)</div>' +
+            '<div style="color:#d97706;margin-top:2px">Mã CQT: [PREVIEW — chưa phát hành]</div>' +
+          '</div>' +
+
+          // Khối HOÁ ĐƠN GỐC — thứ Viettel dùng để tìm ra hoá đơn bị điều chỉnh
+          '<div style="border:1px solid #f59e0b;background:#fffbeb;border-radius:8px;padding:8px 10px;margin-bottom:8px">' +
+            '<div style="font-weight:700;color:#92400e;margin-bottom:4px">Hóa đơn gốc bị điều chỉnh</div>' +
+            '<div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px 14px">' +
+              infoCell('Mẫu số', preview.original_template_code) +
+              infoCell('Ký hiệu', preview.original_invoice_series) +
+              infoCell('Số hóa đơn', preview.original_invoice_no) +
+              infoCell('Ngày hóa đơn', preview.original_issue_date) +
+            '</div>' +
+          '</div>' +
+
+          '<table style="width:100%;border-collapse:collapse;margin-bottom:5px"><tr><td style="border:1px solid #555;padding:5px 7px">' +
+            '<strong style="text-transform:uppercase">Đơn vị bán hàng: ' + esc(seller.name || "") + '</strong><br>' +
+            'Mã số thuế: ' + esc(seller.tax_code || "") + '<br>' +
+            'Địa chỉ: ' + esc(seller.address || "") + '<br>' +
+            'Điện thoại: ' + esc(seller.phone || "") +
+          '</td></tr></table>' +
+
+          '<table style="width:100%;border-collapse:collapse;margin-bottom:5px"><tr><td style="border:1px solid #555;padding:5px 7px">' +
+            '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px">' +
+              '<div>Họ tên người mua: <strong>' + esc(buyer.name || "Khách lẻ") + '</strong></div>' +
+              '<div>Tên đơn vị: ' + esc(buyer.company_name || "") + '</div>' +
+              '<div>Mã số thuế: ' + esc(buyer.tax_code || "") + '</div>' +
+              '<div>Địa chỉ: ' + esc(buyer.address || "") + '</div>' +
+              '<div>Điện thoại: ' + esc(buyer.phone || "") + '</div>' +
+              '<div>Hình thức TT: <strong>' + esc(preview.payment_method_name || "TM/CK") + '</strong></div>' +
+            '</div>' +
+          '</td></tr></table>' +
+
+          '<div style="overflow-x:auto">' +
+          '<table style="width:100%;border-collapse:collapse">' +
+            '<thead><tr style="background:#f3f4f6">' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:26px">STT</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;text-align:left">Tên hàng hóa, dịch vụ</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:46px">ĐVT</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:40px">SL hoàn</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:88px">Đơn giá</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:88px">Thành tiền</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:50px">Thuế suất</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:78px">Tiền thuế</th>' +
+              '<th style="border:1px solid #555;padding:4px 5px;width:88px">TT sau thuế</th>' +
+            '</tr>' +
+            '<tr style="font-size:9px;color:#999;text-align:center">' +
+              '<td style="border:1px solid #bbb;padding:1px">1</td><td style="border:1px solid #bbb;padding:1px">2</td>' +
+              '<td style="border:1px solid #bbb;padding:1px">3</td><td style="border:1px solid #bbb;padding:1px">4</td>' +
+              '<td style="border:1px solid #bbb;padding:1px">5</td><td style="border:1px solid #bbb;padding:1px">6=4×5</td>' +
+              '<td style="border:1px solid #bbb;padding:1px">7</td><td style="border:1px solid #bbb;padding:1px">8=6×7</td>' +
+              '<td style="border:1px solid #bbb;padding:1px">9=6+8</td>' +
+            '</tr></thead>' +
+            '<tbody>' + (rows.length
+              ? rows.map(invoiceRow).join("")
+              : '<tr><td colspan="9" style="padding:14px;text-align:center;color:#9ca3af">Không có dòng hàng nào để điều chỉnh.</td></tr>') +
+            '</tbody>' +
+          '</table>' +
+          '</div>' +
+
+          '<div style="margin-top:8px;margin-left:auto;max-width:420px">' +
+            '<div style="display:flex;justify-content:space-between;padding:3px 0"><span>Cộng tiền hàng giảm:</span><strong>−' + plain(totals.total_before_tax) + '</strong></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:3px 0"><span>Cộng tiền thuế giảm:</span><strong>−' + plain(totals.total_tax) + '</strong></div>' +
+            '<div style="display:flex;justify-content:space-between;padding:6px 0;border-top:1px solid #555;font-size:14px;color:#b91c1c">' +
+              '<strong>Tổng điều chỉnh giảm:</strong><strong>−' + money(totals.total_after_tax) + '</strong></div>' +
+          '</div>' +
+
+          '<div style="margin-top:6px;color:#6b7280">Tham chiếu: ' + esc(preview.reference || "") + '</div>' +
+          (adjustment.invoice_no ? '<div style="margin-top:2px;color:#065f46">Số hóa đơn điều chỉnh: <strong>' + esc(adjustment.invoice_no) + '</strong></div>' : '') +
+        '</div>' +
+
+        '<div id="tgs-return-tax-feedback" style="display:none;margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px"></div>' +
+      '</div>';
   }
-
   function open(adjustment) {
     adjustment = adjustment || {};
     if (!adjustment.status || adjustment.status === "not_required") {
@@ -95,11 +195,11 @@
     modal.style.cssText = "position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(15,23,42,.66)";
     var canConfirm = adjustment.status === "preview_required" && Number(adjustment.id || 0) > 0;
     var hasPreview = adjustment.preview && Array.isArray(adjustment.preview.items);
-    modal.innerHTML = '<div role="dialog" aria-modal="true" style="width:min(960px,100%);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3)">' +
+    modal.innerHTML = '<div role="dialog" aria-modal="true" style="width:min(1180px,97vw);max-height:92vh;overflow:auto;background:#fff;border-radius:16px;box-shadow:0 24px 70px rgba(0,0,0,.3)">' +
       (hasPreview ? previewModal(adjustment) : statusModal(adjustment)) +
       '<div style="position:sticky;bottom:0;display:flex;justify-content:flex-end;gap:10px;padding:14px 24px;background:#fff;border-top:1px solid #e2e8f0">' +
         '<button type="button" data-tax-close style="padding:10px 18px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#334155;font-weight:700">Đóng</button>' +
-        (canConfirm ? '<button type="button" data-tax-confirm style="padding:10px 18px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-weight:700">Xác nhận gửi Viettel/CQT</button>' : '') +
+        (canConfirm ? '<button type="button" data-tax-confirm style="padding:10px 18px;border:0;border-radius:9px;background:#2563eb;color:#fff;font-weight:700">Gửi hóa đơn điều chỉnh →</button>' : '') +
       '</div></div>';
     document.body.appendChild(modal);
 

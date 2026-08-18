@@ -931,12 +931,54 @@ window.posPaymentMethods = {
 
       const data = result.data || {};
       const cust = data.customer || {};
-      const mapItem = it => ({
-        ...it,
-        // Dòng KHÔNG đi lên hoá đơn thuế. Nhân viên không tự đổi được nữa —
-        // muốn đổi phải báo bộ phận cấu hình chính sách.
-        excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
+      /*
+       * ─── AI ĐƯỢC BẬT/TẮT GỬI THUẾ ────────────────────────────────────────
+       *
+       * Bốn nhóm, luật khác hẳn nhau:
+       *
+       *   1. Mã đuôi Z            → LUÔN tắt, KHOÁ. Công ty không cho bán tiền
+       *                             mã này; nó nằm ở phiếu tách riêng.
+       *   2. Quà đi kèm sữa <24m  → LUÔN tắt, KHOÁ. Luật thuế không cho khuyến
+       *                             mãi sữa dưới 24 tháng. Muốn khai phải báo
+       *                             cấp trên, không quyết ngoài quầy.
+       *   3. Dòng 0đ khác         → CHO BẬT/TẮT. Hàng tặng lặt vặt, hàng bù —
+       *                             tuỳ tình huống kế toán muốn khai hay không.
+       *   4. Dòng CÓ TIỀN         → LUÔN gửi, KHOÁ. Đã thu tiền của khách thì
+       *                             bắt buộc khai, không ai được tắt.
+       */
+      const _u24set = {};
+      (Array.isArray(data.under24_main_skus) ? data.under24_main_skus : []).forEach((sku) => {
+        _u24set[String(sku)] = true;
       });
+      const _hasUnder24Main = !!data.has_under24_main;
+
+      const classifyReviewItem = (it) => {
+        const price = Number(it.price_after_discount ?? it.price ?? 0);
+        const isFree = !(price > 0);
+
+        if (it.is_sku_ends_z) {
+          return { excluded: true, lockedOff: true, lockedOn: false, lockReason: 'z' };
+        }
+
+        // Quà của đơn có sữa dưới 24 tháng — kể cả khi chính quà là mã dưới 24m
+        if (it.is_gift && (_hasUnder24Main || _u24set[String(it.sku || '')])) {
+          return { excluded: true, lockedOff: true, lockedOn: false, lockReason: 'under24' };
+        }
+
+        if (isFree) {
+          // Cờ đã lưu trong DB là ý muốn lần trước của nhân viên — tôn trọng
+          return {
+            excluded: !!it.is_under24_promo_danger,
+            lockedOff: false,
+            lockedOn: false,
+            lockReason: '',
+          };
+        }
+
+        return { excluded: false, lockedOff: false, lockedOn: true, lockReason: 'paid' };
+      };
+
+      const mapItem = it => ({ ...it, ...classifyReviewItem(it) });
       const _gi = Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [];
       const _mi = Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [];
       const _u24 = Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [];
@@ -961,7 +1003,7 @@ window.posPaymentMethods = {
         customer: cust,
         // Preview chỉ dựng từ những dòng THẬT SỰ lên hoá đơn
         _preview: window.tgsCalcInvoicePreview
-          ? window.tgsCalcInvoicePreview([], bills.taxBillItems, _u24)
+          ? window.tgsCalcInvoicePreview([], bills.taxBillItems.filter((it) => !it.excluded), _u24)
           : null,
         customerForm: {
           tax_code: cust.tax_code || '',
@@ -998,38 +1040,64 @@ window.posPaymentMethods = {
    * Đơn CŨ (bán trước khi có tách phiếu) không có phiếu con: gom mọi dòng
    * mang cờ "không gửi thuế" vào khối thứ hai để nhân viên vẫn thấy đủ.
    */
+  /*
+   * ─── CHIA HAI KHỐI THEO **BILL THẬT**, KHÔNG THEO "CÓ GỬI THUẾ HAY KHÔNG" ──
+   *
+   * Hai chuyện khác nhau, trước đây bị gộp làm một và gây lỗi:
+   *
+   *   • NẰM Ở BILL NÀO   — chỉ mã đuôi Z mới sang phiếu tách <mã>Z. Đây là
+   *                        chuyện của kho/chứng từ, đã chốt từ lúc thanh toán.
+   *   • CÓ GỬI THUẾ KHÔNG — cờ riêng trên từng dòng. Dòng 0đ bị bỏ tích vẫn
+   *                        NẰM NGUYÊN trên bill chính, chỉ là không khai thuế,
+   *                        xử lý nội bộ.
+   *
+   * Bản trước đẩy mọi dòng bị bỏ tích sang khối "bill mã Z". Hậu quả nặng: nó
+   * bị đếm là "mã Z chưa tách" và CHẶN LUÔN việc gửi thuế của cả đơn — bỏ tích
+   * một hộp sữa 0đ là không ra được hoá đơn.
+   */
   buildReviewBills(giftItems = [], mainItems = [], promoSplit = null) {
     const all = [...(giftItems || []), ...(mainItems || [])];
-    const taxBillItems = all.filter((it) => !it.excluded);
+    const isZ = (it) => !!it.is_sku_ends_z || it.lockReason === 'z';
+
+    // Bill chính: giữ NGUYÊN mọi dòng không phải mã Z, kể cả dòng đã bỏ tích
+    const taxBillItems = all.filter((it) => !isZ(it));
+
     const promoBillItems = [];
 
-    // Phiếu tách thật (đơn mới) — nguồn chuẩn cho khối "không gửi thuế"
+    // Phiếu tách thật (đơn mới) — nguồn chuẩn cho khối "bill mã Z"
     if (promoSplit && Array.isArray(promoSplit.items)) {
       promoSplit.items.forEach((it) => {
-        promoBillItems.push({
-          ...it,
-          excluded: true,
-          from_split_ticket: true,
-        });
+        promoBillItems.push({ ...it, excluded: true, lockReason: 'z', from_split_ticket: true });
       });
     }
 
-    // Đơn cũ: dòng bị loại vẫn nằm chung phiếu
-    all.filter((it) => it.excluded).forEach((it) => {
+    // Đơn cũ: mã Z chưa được tách, vẫn nằm lẫn trong phiếu chính
+    all.filter(isZ).forEach((it) => {
       promoBillItems.push({ ...it, from_split_ticket: false });
     });
 
     return { taxBillItems, promoBillItems };
   },
 
+  /** Số dòng nằm trên bill chính (gồm cả dòng đã bỏ tích) */
   getReviewTaxBillCount() {
     return (this.viettelItemReview?.taxBillItems || []).length;
+  },
+
+  /**
+   * Số dòng THẬT SỰ được khai lên hoá đơn thuế.
+   *
+   * Khác với số dòng trên bill: nhân viên bỏ tích dòng 0đ thì dòng vẫn ở bill
+   * chính nhưng không lên hoá đơn. Mọi quyết định kiểu "đơn này còn gì để gửi
+   * không" phải hỏi con số này, không phải số dòng của bill.
+   */
+  getReviewTaxSendCount() {
+    return (this.viettelItemReview?.taxBillItems || []).filter((it) => !it.excluded).length;
   },
 
   getReviewPromoBillCount() {
     return (this.viettelItemReview?.promoBillItems || []).length;
   },
-
   /** Số bill sẽ in ra sau khi gửi thuế — tối đa 2 */
   getReviewBillCount() {
     return this.getReviewPromoBillCount() > 0 ? 2 : 1;
@@ -1064,23 +1132,67 @@ window.posPaymentMethods = {
    * Bấm vào một dòng: không đổi được gì, chỉ nói rõ phải báo ai.
    * Đây là chỗ thay cho ô tick cũ.
    */
-  explainReviewLineLocked(item) {
-    const label = String(item?.sku || item?.name || 'Dòng này').trim();
+  /** Dòng này có được phép bật/tắt gửi thuế không */
+  canToggleReviewTaxLine(item) {
+    return !!item && !item.lockedOff && !item.lockedOn;
+  },
 
-    if (item?.excluded) {
-      this.showToast(
-        'info',
-        `${label} nằm ở phiếu khuyến mãi (mã Z) nên không lên hoá đơn thuế. Thấy sai thì báo bộ phận cấu hình chính sách, đừng tự sửa ngoài quầy.`,
-      );
+  /** Câu giải thích vì sao dòng bị khoá */
+  getReviewLineLockNote(item) {
+    const label = String(item?.sku || item?.name || 'Dòng này').trim();
+    if (item?.lockReason === 'z') {
+      return `${label} là hàng mã Z — công ty không cho bán lấy tiền, luôn nằm ngoài hoá đơn thuế.`;
+    }
+    if (item?.lockReason === 'under24') {
+      return `${label} là quà đi kèm sữa dưới 24 tháng. Luật thuế không cho khuyến mãi nhóm này, `
+        + `nên không khai. Cần khai thì báo cấp trên, không tự bật ngoài quầy.`;
+    }
+    if (item?.lockReason === 'paid') {
+      return `${label} đã thu tiền của khách nên bắt buộc lên hoá đơn thuế, không tắt được.`;
+    }
+    return '';
+  },
+
+  /**
+   * BẬT/TẮT GỬI THUẾ CHO MỘT DÒNG.
+   *
+   * Chỉ mở cho dòng đơn giá 0đ. Hàng đã thu tiền thì bắt buộc khai; hàng mã Z
+   * và quà của sữa dưới 24 tháng thì bắt buộc KHÔNG khai. Bấm vào mấy dòng đó
+   * chỉ nhận được câu giải thích, không đổi được gì.
+   *
+   * Tắt/bật xong phải dựng lại CẢ hai khối bill VÀ tờ hoá đơn xem trước bên
+   * phải — nếu không, nhân viên bỏ tích một dòng mà tờ hoá đơn vẫn còn dòng đó
+   * thì không biết đâu mà lần.
+   */
+  toggleReviewTaxLine(item) {
+    if (!item) return;
+
+    if (!this.canToggleReviewTaxLine(item)) {
+      const note = this.getReviewLineLockNote(item);
+      if (note) this.showToast('info', note);
       return;
     }
 
-    this.showToast(
-      'info',
-      `${label} sẽ lên hoá đơn thuế. Nếu lẽ ra đây phải là hàng mã Z, báo bộ phận cấu hình chính sách xử lý mã hàng.`,
+    const review = this.viettelItemReview || {};
+    const flip = (list) => (Array.isArray(list) ? list : []).map((it) =>
+      it.item_id === item.item_id ? { ...it, excluded: !it.excluded } : it,
     );
-  },
 
+    const giftItems = flip(review.giftItems);
+    const mainItems = flip(review.mainItems);
+    const bills = this.buildReviewBills(giftItems, mainItems, review.promoSplit || null);
+
+    this.viettelItemReview = {
+      ...review,
+      giftItems,
+      mainItems,
+      taxBillItems: bills.taxBillItems,
+      promoBillItems: bills.promoBillItems,
+      _preview: window.tgsCalcInvoicePreview
+        ? window.tgsCalcInvoicePreview([], bills.taxBillItems.filter((it) => !it.excluded), review.under24MainSkus || [])
+        : null,
+    };
+  },
   /**
    * Enter ở màn review = bấm nút chính. Đơn có hàng dưới 24 tháng thì Enter
    * lần 1 hiện cảnh báo, Enter lần 2 mới gửi.
@@ -1237,7 +1349,7 @@ window.posPaymentMethods = {
      * hiện báo đỏ "chưa tách" và nhân viên không ra được bill — trong khi thực
      * tế chỉ cần in bill cho khách là xong.
      */
-    if (this.getReviewTaxBillCount() === 0) {
+    if (this.getReviewTaxSendCount() === 0) {
       this.viettelItemReview = {
         ...this.viettelItemReview,
         isSaving: false,
@@ -1248,7 +1360,21 @@ window.posPaymentMethods = {
       };
       this.receiptTaxSubmissionCompleted = false;
       await this.printAllBillsAfterTax();
-      this.showToast('info', 'Đơn toàn hàng mã Z — không phát hành hoá đơn thuế. Đã in bill cho khách.');
+
+      /*
+       * Nói ĐÚNG lý do vì sao đơn này không có hoá đơn thuế. Hai đường dẫn
+       * tới đây khác hẳn nhau:
+       *   • bill chính rỗng   → đơn toàn hàng mã Z, không có gì để khai
+       *   • bỏ tích hết dòng  → nhân viên chủ động không khai, xử lý nội bộ
+       * Ghi cứng một câu thì lần sau mở sổ ra không ai biết đơn đó vì sao
+       * trống hoá đơn.
+       */
+      this.showToast(
+        'info',
+        this.getReviewTaxBillCount() === 0
+          ? 'Đơn toàn hàng mã Z — không phát hành hoá đơn thuế. Đã in bill cho khách.'
+          : 'Mọi dòng đều đã bỏ tích — đơn này không phát hành hoá đơn thuế, xử lý nội bộ. Đã in bill cho khách.',
+      );
       return;
     }
 
@@ -1275,6 +1401,18 @@ window.posPaymentMethods = {
       sendState: 'sending',
     };
 
+    /*
+     * ─── CHỐT CỜ "KHÔNG GỬI THUẾ" XUỐNG DB TRƯỚC KHI GỬI ────────────────────
+     *
+     * Trước đây bước này có code nhưng KHÔNG AI GỌI: nhân viên bỏ tích xong,
+     * cờ chỉ nằm trong trình duyệt rồi mất, DB vẫn nguyên và hoá đơn vẫn khai
+     * đủ dòng. Lưu xuống `local_ledger_item_is_under24_promo_danger` để:
+     *   • lần gửi này loại đúng dòng đã bỏ tích
+     *   • gửi lại sau này (cron / trang quản trị) vẫn loại đúng như vậy
+     *   • lúc TRẢ HÀNG biết dòng nào vốn không lên thuế, khỏi làm phiếu điều
+     *     chỉnh cho dòng chưa từng được khai
+     */
+    await this.saveReviewTaxExclusions();
     // Chuẩn bị sẵn cho sendViettelCQT(): nó đọc saleLedgerId từ viettelCQT
     this.receiptTaxSubmissionCompleted = false;
     this.viettelCQT = {
@@ -1414,57 +1552,45 @@ window.posPaymentMethods = {
     };
   },
 
-  async _saveItemReviewFlagsAndOpenCQT() {
-    const review = this.viettelItemReview;
-    const saleLedgerId = review?.saleLedgerId;
-    if (!saleLedgerId) return;
+  /**
+   * Lưu cờ loại-trừ-thuế của mọi dòng xuống DB, rồi ghi lại danh sách id bị
+   * loại để gửi kèm request phát hành.
+   *
+   * Lỗi mạng ở bước này KHÔNG chặn việc bán: đơn đã lưu xong, bill vẫn phải in
+   * cho khách. Danh sách loại trừ vẫn đi kèm request nên hoá đơn lần này vẫn
+   * đúng; chỉ là lần gửi lại sau đó phải bỏ tích lại bằng tay.
+   */
+  async saveReviewTaxExclusions() {
+    const review = this.viettelItemReview || {};
+    const saleLedgerId = Number(review.saleLedgerId || 0);
+    const allItems = [...(review.giftItems || []), ...(review.mainItems || [])];
 
-    this.viettelItemReview = { ...this.viettelItemReview, isSaving: true, message: '' };
+    const excludedItemIds = allItems.filter((it) => it.excluded).map((it) => it.item_id);
+    this.viettelItemReview = { ...review, excludedItemIds };
+
+    if (!saleLedgerId || allItems.length === 0) {
+      return;
+    }
 
     try {
-      // Luôn lưu flags cho TẤT CẢ items (cả hàng chính lẫn hàng KM)
-      const allReviewItems = [...(review.giftItems || []), ...(review.mainItems || [])];
-      if (allReviewItems.length > 0) {
-        const flags = allReviewItems.map(it => ({
-          item_id: it.item_id,
-          danger_flag: it.excluded ? 1 : 0,
-        }));
+      const formData = new FormData();
+      formData.append('action', 'tgs_viettel_pos_update_danger_flags');
+      formData.append('sale_ledger_id', String(saleLedgerId));
+      formData.append('item_flags', JSON.stringify(allItems.map((it) => ({
+        item_id: it.item_id,
+        danger_flag: it.excluded ? 1 : 0,
+      }))));
+      formData.append('nonce', window.posTailwindConfig?.nonce || '');
+      formData.append('blog_id', String(window.posTailwindConfig?.blogId || ''));
 
-        const formData = new FormData();
-        formData.append("action", "tgs_viettel_pos_update_danger_flags");
-        formData.append("sale_ledger_id", String(saleLedgerId));
-        formData.append("item_flags", JSON.stringify(flags));
-        formData.append("nonce", window.posTailwindConfig?.nonce || "");
-
-        const response = await fetch(
-          window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
-          { method: "POST", body: formData },
-        );
-        const result = await response.json();
-
-        if (!result?.success) {
-          throw new Error(result?.data?.message || "Không thể lưu cấu hình item.");
-        }
-      }
-
-      // Thu thập danh sách item bị loại để truyền thẳng xuống API send (belt-and-suspenders)
-      const allForExclude = [...(review.giftItems || []), ...(review.mainItems || [])];
-      const excludedItemIds = allForExclude.filter(it => it.excluded).map(it => it.item_id);
-
-      // Đóng review modal → mở CQT modal và tự động gửi ngay
-      this.receiptTaxSubmissionCompleted = false;
-      this.viettelItemReview = { ...this.viettelItemReview, showModal: false, isSaving: false, confirmStep: false, excludedItemIds };
-      this.openViettelCQTModal({ autoSend: true });
+      await fetch(window.posTailwindConfig?.ajaxUrl || '/wp-admin/admin-ajax.php', {
+        method: 'POST',
+        body: formData,
+      });
     } catch (error) {
-      this.viettelItemReview = {
-        ...this.viettelItemReview,
-        isSaving: false,
-        confirmStep: false,
-        message: error?.message || "Lỗi khi lưu dữ liệu.",
-      };
+      console.error('[POS] Không lưu được cờ loại trừ thuế:', error);
     }
   },
-
   // Mở popup theo dõi gửi CQT từ popup in hóa đơn POS.
   openViettelCQTModal(options = {}) {
     const saleLedgerId = this.getViettelSaleLedgerId();
@@ -1676,6 +1802,42 @@ window.posPaymentMethods = {
 
   // Gửi lại theo trạng thái đã lưu: nếu đã issue thì chỉ gửi lại CQT;
   // chỉ phát hành lại khi lần trước chưa issue thành công.
+  /** Lỗi lần gửi vừa rồi có phải do thông tin NGƯỜI MUA không */
+  isViettelBuyerError() {
+    const msg = String(this.viettelCQT?.statusMessage || '').toUpperCase();
+    return msg.includes('BUYER')
+      || msg.includes('MÃ SỐ THUẾ')
+      || msg.includes('MA SO THUE')
+      || msg.includes('TAX_CODE');
+  },
+
+  /**
+   * QUAY LẠI MÀN KIỂM TRA ĐỂ SỬA NGƯỜI MUA.
+   *
+   * Viettel từ chối vì mã số thuế người mua sai thì màn "đang gửi" chỉ có nút
+   * Gửi lại — bấm bao nhiêu lần cũng sai y như cũ, vì không có chỗ nào sửa
+   * được thông tin khách. Phải đưa nhân viên về đúng cái form đã nhập, mở sẵn
+   * khối khách hàng ra.
+   *
+   * Đơn đã lưu và hoá đơn CHƯA phát hành thành công nên quay lại an toàn.
+   */
+  reopenItemReviewToFixBuyer() {
+    const saleLedgerId = Number(this.viettelCQT?.saleLedgerId || 0);
+    if (!saleLedgerId) return;
+
+    this.closeViettelCQTModal();
+    this.viettelItemReview = {
+      ...(this.viettelItemReview || {}),
+      saleLedgerId,
+      showModal: true,
+      showCustomerForm: true,
+      isSaving: false,
+      confirmStep: false,
+      sendState: '',
+      message: 'Cơ quan thuế từ chối thông tin người mua. Sửa lại rồi gửi tiếp.',
+    };
+    this.blockEnterFor(900);
+  },
   async retryViettelCQT() {
     const saleLedgerId = Number(this.viettelCQT?.saleLedgerId || 0);
     if (!saleLedgerId || this.viettelCQT?.isSending) return;

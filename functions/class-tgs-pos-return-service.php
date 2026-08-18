@@ -54,6 +54,27 @@ class TGS_POS_Return_Service
         return defined('TGS_LEDGER_TYPE_SALE') ? (int) TGS_LEDGER_TYPE_SALE : 2;
     }
 
+    /**
+     * Mã hàng khuyến mãi (đuôi Z) — không bao giờ lên hoá đơn thuế.
+     *
+     * Đọc quy ước từ TGS_POS_Order_Handler để cả dự án chỉ có MỘT định nghĩa;
+     * lớp đó chưa nạp thì rơi về mặc định đuôi 'Z'.
+     */
+    private static function is_promo_split_sku($sku)
+    {
+        $sku = trim((string) $sku);
+        if ($sku === '') {
+            return false;
+        }
+
+        if (class_exists('TGS_POS_Order_Handler')
+            && method_exists('TGS_POS_Order_Handler', 'is_promo_split_sku')) {
+            return (bool) TGS_POS_Order_Handler::is_promo_split_sku($sku);
+        }
+
+        return strtoupper(substr($sku, -1)) === 'Z';
+    }
+
     private static function ledger_type_customer_return()
     {
         return defined('TGS_LEDGER_TYPE_CUSTOMER_RETURN') ? (int) TGS_LEDGER_TYPE_CUSTOMER_RETURN : 11;
@@ -277,6 +298,14 @@ class TGS_POS_Return_Service
         $unit_name_select = self::has_ledger_item_column('local_ledger_item_unit_name')
             ? 'li.local_ledger_item_unit_name'
             : 'NULL';
+        /*
+         * Cờ "dòng này KHÔNG lên hoá đơn thuế" đã chốt lúc bán. Phiếu hoàn phải
+         * biết để không đòi làm hoá đơn điều chỉnh cho một dòng chưa từng được
+         * khai — gửi lên là Viettel báo lỗi ngay.
+         */
+        $tax_excluded_select = self::has_ledger_item_column('local_ledger_item_is_under24_promo_danger')
+            ? 'li.local_ledger_item_is_under24_promo_danger'
+            : '0';
 
         $sale_items = $wpdb->get_results($wpdb->prepare(
             "SELECT
@@ -291,6 +320,7 @@ class TGS_POS_Return_Service
                 {$unit_quantity_select} AS local_ledger_item_unit_quantity,
                 {$unit_ratio_select} AS local_ledger_item_unit_ratio,
                 {$unit_name_select} AS local_ledger_item_unit_name,
+                {$tax_excluded_select} AS local_ledger_item_is_under24_promo_danger,
                 li.list_product_lots,
                 li.exp_date,
                 li.is_tracking,
@@ -424,6 +454,19 @@ class TGS_POS_Return_Service
                 'sold_unit_qty'         => $sold_unit_qty,
                 'returned_unit_qty'     => $returned_unit_qty,
                 'remaining_unit_qty'    => $remaining_unit_qty,
+                /*
+                 * ─── DÒNG NÀY CÓ ĐI KÈM HOÁ ĐƠN ĐIỀU CHỈNH KHÔNG ────────────
+                 *
+                 * Hai loại KHÔNG bao giờ đi kèm: mã đuôi Z, và dòng đã bị bỏ
+                 * tích lúc bán (quà của sữa dưới 24 tháng, hàng 0đ nội bộ…).
+                 * Chúng chưa từng có mặt trên hoá đơn gốc, nên xin điều chỉnh
+                 * giảm cho chúng là Viettel từ chối ngay.
+                 *
+                 * Hàng vẫn hoàn bình thường vào kho và vẫn trả tiền cho khách —
+                 * chỉ riêng phần thuế là xử lý nội bộ, không gửi lên.
+                 */
+                'tax_excluded'          => (intval($row->local_ledger_item_is_under24_promo_danger ?? 0) === 1)
+                    || self::is_promo_split_sku((string) ($row->local_product_sku ?? '')),
                 'is_tracking'           => intval($row->is_tracking ?? 1),
                 'list_product_lots'     => $lot_ids,
                 'exp_date'              => $row->exp_date ?: null,

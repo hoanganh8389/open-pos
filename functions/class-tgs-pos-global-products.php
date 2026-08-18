@@ -1246,6 +1246,71 @@ if (!class_exists('TGS_POS_Global_Products')) {
             return $items;
         }
 
+        /**
+         * Lọc ra những SKU thuộc nhóm SỮA DƯỚI 24 THÁNG (wp_global_milk_under24m).
+         *
+         * Bản gộp của is_under24_sku(): hỏi một lượt cho cả giỏ hàng thay vì
+         * từng mã một. Dùng lúc chốt đơn — chỗ đó phải quyết định ngay dòng nào
+         * là quà đi kèm sữa dưới 24 tháng để đánh dấu không gửi thuế.
+         *
+         * @return array map [sku => true] cho những mã thuộc nhóm này
+         */
+        public static function find_under24_skus(array $skus)
+        {
+            global $wpdb;
+
+            $skus = array_values(array_unique(array_filter(array_map(static function ($sku) {
+                return trim((string) $sku);
+            }, $skus))));
+            if (empty($skus)) {
+                return [];
+            }
+
+            $found = [];
+            $missing = [];
+            foreach ($skus as $sku) {
+                if (array_key_exists($sku, self::$under24_cache)) {
+                    if (self::$under24_cache[$sku]) {
+                        $found[$sku] = true;
+                    }
+                } else {
+                    $missing[] = $sku;
+                }
+            }
+
+            if (empty($missing)) {
+                return $found;
+            }
+
+            $table = self::milk_under24_table();
+            if (!self::table_exists($table)) {
+                foreach ($missing as $sku) {
+                    self::$under24_cache[$sku] = false;
+                }
+                return $found;
+            }
+
+            $placeholders = implode(',', array_fill(0, count($missing), '%s'));
+            $rows = $wpdb->get_col($wpdb->prepare(
+                "SELECT global_product_sku FROM {$table}
+                 WHERE global_product_sku IN ({$placeholders}) AND (deleted_at IS NULL)",
+                ...$missing
+            )) ?: [];
+
+            $hit = [];
+            foreach ($rows as $sku) {
+                $hit[trim((string) $sku)] = true;
+            }
+            foreach ($missing as $sku) {
+                self::$under24_cache[$sku] = isset($hit[$sku]);
+                if (isset($hit[$sku])) {
+                    $found[$sku] = true;
+                }
+            }
+
+            return $found;
+        }
+
         private static function is_under24_sku($sku)
         {
             global $wpdb;
