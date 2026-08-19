@@ -78,9 +78,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
                                 placeholder="Lọc số món"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter"
                                 placeholder="Lọc ngày"></th>
-                        <th class="py-2 px-2 js-sell-next-col" hidden></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="note" class="column-filter"
                                 placeholder="Lọc ghi chú"></th>
+                        <!-- Ô trống cho cột "Bán tiếp" — phải nằm SAU ô lọc ghi chú để
+                             khớp thứ tự hàng tiêu đề, nếu không mọi ô lọc lệch một cột. -->
+                        <th class="py-2 px-2 js-sell-next-col" hidden></th>
                     </tr>
                 </thead>
                 <tbody id="order-table-body">
