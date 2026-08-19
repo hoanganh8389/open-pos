@@ -1,6 +1,6 @@
 <?php
 /**
- * FAKE TỒN KHO — CÔNG CỤ CHO NGƯỜI TEST.
+ * ĐIỀU CHỈNH TỒN KHO (TEST) — CÔNG CỤ CHO NGƯỜI TEST.
  *
  * ── VÌ SAO CÓ ───────────────────────────────────────────────────────────────
  *
@@ -18,8 +18,8 @@
  *
  * Ghi thêm tồn ảo vào một shop đang bán thật là làm hỏng số liệu kho. Nên:
  *   • Phải nhập đúng mật khẩu mới tạo được (xem PASSWORD bên dưới).
- *   • Phiếu ghi rõ tiêu đề "FAKE TỒN (TEST)" và note, nhìn sổ là biết ngay
- *     phiếu nào do công cụ này sinh ra.
+ *   • Phiếu ghi rõ tiêu đề "Điều chỉnh tồn kho (test)" và note, nhìn sổ là
+ *     biết ngay phiếu nào do công cụ này sinh ra.
  *   • Chỉ NÂNG tồn lên mức đích, không bao giờ hạ xuống — không xoá dữ liệu.
  *
  * @package tgs_pos
@@ -82,7 +82,7 @@ class TGS_POS_Ajax_Fake_Stock
      * Danh sách mã hàng shop này ĐÃ TỪNG giao dịch, kèm tồn hiện tại.
      *
      * Lấy từ chính `local_ledger_item` vì đó đúng là "hàng của shop này": mã
-     * nào từng nhập/bán ở đây thì mới có ý nghĩa để fake tồn. Danh mục global
+     * nào từng nhập/bán ở đây thì mới có ý nghĩa để nâng tồn. Danh mục global
      * có hàng chục nghìn mã, đổ hết ra thì không ai chọn nổi.
      */
     public static function products()
@@ -155,7 +155,7 @@ class TGS_POS_Ajax_Fake_Stock
         foreach ($skus as $sku) {
             $product = $products[$sku] ?? null;
             if (!$product) {
-                continue; // mã không còn trong danh mục thì bỏ, fake vào cũng vô nghĩa
+                continue; // mã không còn trong danh mục thì bỏ, nâng tồn cũng vô nghĩa
             }
 
             $out[] = [
@@ -184,7 +184,7 @@ class TGS_POS_Ajax_Fake_Stock
         $skus = json_decode(wp_unslash((string) ($_POST['skus'] ?? '[]')), true);
         $skus = is_array($skus) ? array_values(array_unique(array_filter(array_map('trim', $skus)))) : [];
         if (empty($skus)) {
-            wp_send_json_error(['message' => 'Chưa chọn mã hàng nào để fake tồn.']);
+            wp_send_json_error(['message' => 'Chưa chọn mã hàng nào để điều chỉnh tồn.']);
         }
 
         $target = (float) ($_POST['target'] ?? self::DEFAULT_TARGET);
@@ -213,7 +213,7 @@ class TGS_POS_Ajax_Fake_Stock
         if (empty($need)) {
             wp_send_json_success([
                 'created' => 0,
-                'message' => 'Mọi mã đã chọn đều có tồn từ ' . (int) $target . ' trở lên, không cần fake thêm.',
+                'message' => 'Mọi mã đã chọn đều có tồn từ ' . (int) $target . ' trở lên, không cần điều chỉnh thêm.',
             ]);
         }
 
@@ -254,17 +254,23 @@ class TGS_POS_Ajax_Fake_Stock
 
         $now = current_time('mysql');
         $operator_id = get_current_user_id();
-        $code = 'FAKE-' . current_time('Ymd-His') . '-' . wp_rand(100, 999);
+        $code = 'DCTEST-' . current_time('Ymd-His') . '-' . wp_rand(100, 999);
 
-        $note = 'FAKE TỒN (TEST) — nâng tồn lên ' . (int) $target . ' cho ' . count($rows) . ' mã hàng.';
+        $note = 'ĐIỀU CHỈNH TỒN (TEST) — nâng tồn lên ' . (int) $target . ' cho ' . count($rows) . ' mã hàng.';
 
         $ok = $wpdb->insert(self::ledger_table(), [
             'local_ledger_code' => $code,
-            'local_ledger_title' => 'FAKE TỒN (TEST) ' . $code,
+            'local_ledger_title' => 'Điều chỉnh tồn kho (test) ' . $code,
             'local_ledger_type' => defined('TGS_LEDGER_TYPE_PURCHASE') ? (int) TGS_LEDGER_TYPE_PURCHASE : 1,
             'local_ledger_note' => $note,
             'local_ledger_total_amount' => 0,
-            'local_ledger_person_id' => 0,
+            /*
+             * PHẢI là NULL, không được là 0. Bảng local_ledger có khoá ngoại
+             * tgs_fk_ll_person trỏ sang local_ledger_person, mà không có ai mang
+             * id 0 — ghi 0 là MySQL chặn thẳng. Phiếu này không có đối tác nào
+             * cả nên để trống mới đúng nghĩa.
+             */
+            'local_ledger_person_id' => null,
             'local_ledger_status' => 1,
             /*
              * PHẢI là 1. Tồn kho realtime (TGS_POS_Realtime_Inventory) chỉ cộng
@@ -287,8 +293,8 @@ class TGS_POS_Ajax_Fake_Stock
              * "không tạo được" và không ai lần ra được cột nào chặn.
              */
             return new WP_Error(
-                'fake_ledger_failed',
-                'Không tạo được phiếu nhập fake.' . self::db_error_hint()
+                'adjust_ledger_failed',
+                'Không tạo được phiếu điều chỉnh tồn.' . self::db_error_hint()
             );
         }
 
@@ -375,7 +381,7 @@ class TGS_POS_Ajax_Fake_Stock
                     $row['add'],
                     1,
                     (string) $row['unit'],
-                    'Fake tồn cho test',
+                    'Điều chỉnh tồn (test)',
                     wp_json_encode([
                         'sku' => $row['sku'],
                         'created_via' => 'pos_fake_stock',
@@ -408,8 +414,8 @@ class TGS_POS_Ajax_Fake_Stock
             $wpdb->delete(self::ledger_table(), ['local_ledger_id' => $ledger_id]);
 
             return new WP_Error(
-                'fake_items_failed',
-                'Không ghi được dòng hàng nào cho phiếu fake.' . self::db_error_hint()
+                'adjust_items_failed',
+                'Không ghi được dòng hàng nào cho phiếu điều chỉnh.' . self::db_error_hint()
             );
         }
 

@@ -3779,23 +3779,23 @@ if (
                             endforeach;
                             ?>
                             <!--
-                                NÚT FAKE TỒN — CHỈ DÀNH CHO NGƯỜI TEST.
+                                NÚT ĐIỀU CHỈNH TỒN — CHỈ DÀNH CHO NGƯỜI TEST.
 
                                 Đặt ngay cạnh Đăng xuất cho dễ thấy, nhưng để màu
-                                cam nhạt và chữ "TEST" để không ai nhầm với chức
+                                cam nhạt và chữ "(test)" để không ai nhầm với chức
                                 năng bán hàng. Bấm vào vẫn phải nhập mật khẩu mới
                                 tạo được phiếu.
                             -->
                             <button type="button" x-on:click="openFakeStockModal()"
                                 class="pos-compact-menu__btn"
                                 style="border-color:#f59e0b;color:#b45309;background:#fffbeb;"
-                                title="Tạo phiếu nhập nâng tồn cho việc test">
+                                title="Tạo phiếu nâng tồn cho việc test">
                                 <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
                                     viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                         d="M12 4.75v14.5M4.75 12h14.5" />
                                 </svg>
-                                <span>Fake tồn (TEST)</span>
+                                <span>Điều chỉnh tồn kho (test)</span>
                             </button>
                             <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
                                 class="pos-compact-menu__btn pos-compact-menu__btn--muted">
@@ -12807,7 +12807,7 @@ if (
 
     <!--
         ═══════════════════════════════════════════════════════════════════════
-        MODAL FAKE TỒN — CÔNG CỤ CHO NGƯỜI TEST
+        MODAL ĐIỀU CHỈNH TỒN KHO (TEST) — CÔNG CỤ CHO NGƯỜI TEST
         ═══════════════════════════════════════════════════════════════════════
 
         Danh sách đổ sẵn các mã shop này ĐÃ TỪNG giao dịch (đọc từ bảng
@@ -12831,13 +12831,12 @@ if (
             <div class="px-5 py-4 border-b flex items-start justify-between gap-3">
                 <div>
                     <h3 class="text-lg font-bold text-gray-900 mb-1">
-                        Fake tồn kho
+                        Điều chỉnh tồn kho
                         <span
-                            style="font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:2px 6px;vertical-align:middle;">CHỈ
-                            ĐỂ TEST</span>
+                            style="font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:2px 6px;vertical-align:middle;">TEST</span>
                     </h3>
                     <p class="text-xs text-gray-500 mb-0">Tạo một phiếu nhập nâng tồn các mã đã chọn lên mức bên dưới.
-                        Phiếu ghi rõ "FAKE TỒN (TEST)" trong sổ kho.</p>
+                        Phiếu ghi rõ "Điều chỉnh tồn kho (test)" trong sổ kho.</p>
                 </div>
                 <button type="button" x-on:click="fakeStock.showModal = false"
                     class="text-gray-400 hover:text-gray-600" style="font-size:22px;line-height:1;">&times;</button>
@@ -12929,7 +12928,7 @@ if (
                         :disabled="fakeStock.isSaving || countPickedFakeStock() === 0"
                         class="px-4 py-2 rounded-lg text-white text-sm font-bold"
                         :style="(fakeStock.isSaving || countPickedFakeStock() === 0) ? 'background:#d1d5db;cursor:not-allowed;' : 'background:#f59e0b;'">
-                        <span x-show="!fakeStock.isSaving">Tạo phiếu fake tồn</span>
+                        <span x-show="!fakeStock.isSaving">Tạo phiếu điều chỉnh</span>
                         <span x-show="fakeStock.isSaving">Đang tạo…</span>
                     </button>
                 </div>

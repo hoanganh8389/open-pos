@@ -1,5 +1,5 @@
 /**
- * FAKE TỒN KHO — CÔNG CỤ CHO NGƯỜI TEST.
+ * ĐIỀU CHỈNH TỒN KHO (TEST) — CÔNG CỤ CHO NGƯỜI TEST.
  *
  * Đội test cần hàng trong kho để thử bán / thử khuyến mãi / thử hoàn. Shop test
  * thì mã nào cũng tồn 0, muốn thử một luồng phải đi tạo phiếu nhập tay từng mã.
@@ -226,11 +226,11 @@ window.posFakeStockMethods = {
       .then((res) => res.json())
       .then((data) => {
         if (!data?.success) {
-          throw new Error(data?.data?.message || "Không tạo được phiếu fake tồn.");
+          throw new Error(data?.data?.message || "Không tạo được phiếu điều chỉnh tồn.");
         }
 
         this.fakeStock.isError = false;
-        this.fakeStock.message = data.data?.message || "Đã tạo phiếu fake tồn.";
+        this.fakeStock.message = data.data?.message || "Đã tạo phiếu điều chỉnh tồn.";
         this.fakeStock.password = "";
 
         if (typeof this.showToast === "function") {
@@ -251,7 +251,7 @@ window.posFakeStockMethods = {
       })
       .catch((err) => {
         this.fakeStock.isError = true;
-        this.fakeStock.message = err.message || "Không tạo được phiếu fake tồn.";
+        this.fakeStock.message = err.message || "Không tạo được phiếu điều chỉnh tồn.";
       })
       .finally(() => {
         this.fakeStock.isSaving = false;
