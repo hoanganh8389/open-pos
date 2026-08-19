@@ -3,10 +3,27 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/**
+ * NHÓM "QUỸ TIỀN" — TẠM ẨN Ở BẢN NÀY.
+ *
+ * Bật lại cho tất cả:  add_filter('tgs_pos_money_section_enabled', '__return_true');
+ * Bật lại vĩnh viễn:   đổi false thành true ở dòng dưới.
+ *
+ * Ẩn bằng công tắc chứ không xoá code: các trang pos-money-transfer,
+ * pos-cash-fund vẫn còn nguyên và vẫn vào được bằng URL. Xoá menu rồi xoá luôn
+ * trang là lúc cần lấy lại phải dựng lại từ đầu.
+ */
+if (!function_exists('tgs_pos_money_section_enabled')) {
+    function tgs_pos_money_section_enabled()
+    {
+        return (bool) apply_filters('tgs_pos_money_section_enabled', false);
+    }
+}
+
 if (!function_exists('tgs_pos_get_sidebar_items')) {
     function tgs_pos_get_sidebar_items()
     {
-        return [
+        $groups = [
             [
                 'section' => 'Bán hàng',
                 'items' => [
@@ -30,6 +47,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
             [
                 // Tiền bạc tách hẳn khỏi kho vận: hai việc khác nhau hoàn toàn,
                 // người làm quỹ không đi tìm nó trong menu phiếu kho.
+                'key' => 'fund',
                 'section' => 'Quỹ tiền',
                 'items' => [
                     /*
@@ -81,6 +99,16 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 ],
             ],
         ];
+
+        // Lọc theo KHOÁ nhóm, không lọc theo nhãn: đổi chữ "Quỹ tiền" thành gì
+        // khác là bộ lọc theo nhãn im lặng hết tác dụng.
+        if (!tgs_pos_money_section_enabled()) {
+            $groups = array_values(array_filter($groups, function ($group) {
+                return ($group['key'] ?? '') !== 'fund';
+            }));
+        }
+
+        return $groups;
     }
 }
 

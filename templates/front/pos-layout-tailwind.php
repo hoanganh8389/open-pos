@@ -700,6 +700,52 @@ if (
         border-color: #93C5FD;
     }
 
+    /*
+     * GIAO DIỆN BÁN HÀNG — nút duy nhất được tô khác hẳn phần còn lại.
+     *
+     * Đây là tính năng mới, nằm im trong menu con thì không ai biết là có. Cho
+     * nó dải màu tím-hồng + chấm nhấp nháy để mắt bắt được ngay lần đầu vào.
+     *
+     * Khi shop đã quen thì bỏ hai rule này đi — nhấp nháy để lâu thành nhiễu,
+     * và thứ gì cũng nổi bật thì chẳng còn gì nổi bật.
+     */
+    .pos-compact-menu__btn--promoted-shop_theme {
+        background: linear-gradient(135deg, #7C3AED 0%, #DB2777 100%);
+        border-color: transparent;
+        color: #fff;
+        position: relative;
+    }
+
+    .pos-compact-menu__btn--promoted-shop_theme:hover {
+        background: linear-gradient(135deg, #6D28D9 0%, #BE185D 100%);
+        border-color: transparent;
+    }
+
+    .pos-compact-menu__btn--promoted-shop_theme::after {
+        content: '';
+        position: absolute;
+        top: -3px;
+        right: -3px;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: #FBBF24;
+        box-shadow: 0 0 0 2px #fff;
+        animation: tgs-theme-blip 1.8s ease-in-out infinite;
+    }
+
+    @keyframes tgs-theme-blip {
+        0%, 100% { opacity: 1; transform: scale(1); }
+        50%      { opacity: .45; transform: scale(.82); }
+    }
+
+    /* Người đã tắt hiệu ứng thì chấm đứng yên, vẫn thấy nhưng không nháy */
+    @media (prefers-reduced-motion: reduce) {
+        .pos-compact-menu__btn--promoted-shop_theme::after {
+            animation: none;
+        }
+    }
+
     /* Nút của người test: một ô vuông xám nhạt, không chữ, cỡ bằng icon.
        Người test biết chỗ là đủ; nhân viên đứng quầy không cần thấy một nút
        "điều chỉnh tồn kho" nằm giữa thanh menu bán hàng. */
@@ -4015,14 +4061,17 @@ if (
                                 'stock_max_new' => 'settings',
                                 'selling_policies' => 'settings',
                                 'qr_config' => 'settings',
-                                'shop_theme' => 'settings',
+                                'viettel_tax' => 'settings',
                             ];
                             /*
                              * Đẩy thẳng ra thanh trên cùng, không nằm trong menu con.
-                             * Việc này phải được nhìn thấy mỗi ngày: hoá đơn nào gửi
-                             * hỏng mà nằm im vài hôm là thành chuyện với thuế.
+                             *
+                             * Chỉ dành cho thứ cần người dùng NHÌN THẤY LÀ CÓ, chứ không
+                             * phải thứ hay dùng — hay dùng thì nằm trong nhóm cũng tìm ra.
+                             * Giao diện bán hàng là tính năng mới: chôn trong menu con
+                             * thì không ai biết là có thứ đó để chọn.
                              */
-                            $compact_promoted_keys = ['viettel_tax'];
+                            $compact_promoted_keys = ['shop_theme'];
                             $compact_promoted_items = [];
                             foreach ($compact_sidebar_groups as $sidebar_group) {
                                 foreach (($sidebar_group['items'] ?? []) as $item) {
@@ -4079,7 +4128,8 @@ if (
                             endforeach;
                             ?>
                             <?php foreach ($compact_promoted_items as $promoted_item) : ?>
-                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--promoted"
+                            <button type="button"
+                                class="pos-compact-menu__btn pos-compact-menu__btn--promoted pos-compact-menu__btn--promoted-<?php echo esc_attr(sanitize_html_class($promoted_item['key'] ?? '')); ?>"
                                 data-compact-page-trigger="1"
                                 data-modal-title="<?php echo esc_attr($promoted_item['label'] ?? ''); ?>"
                                 data-modal-url="<?php echo esc_url($promoted_item['url'] ?? '#'); ?>">
