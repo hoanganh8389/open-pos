@@ -466,8 +466,13 @@ function updateCustomerOrderActions() {
         ? getCustomerReturnDeadline(currentCustomerOrderDetail.created_at)
         : null;
     const expired = !deadline || Date.now() > deadline.getTime();
-    returnButton.disabled = !currentCustomerOrderDetail || hasReturn || expired;
-    returnButton.textContent = hasReturn ? 'Đã hoàn hàng' : (expired ? 'Hết hạn hoàn' : 'Hoàn hàng');
+    /*
+     * Đã hoàn một lần VẪN cho hoàn tiếp: đơn thường hoàn nhiều đợt (hàng chính
+     * trước, mã nội bộ không lên thuế sau). Chỉ chặn khi hết hạn; còn gì để
+     * hoàn nữa hay không thì bảng trong modal tự lo.
+     */
+    returnButton.disabled = !currentCustomerOrderDetail || expired;
+    returnButton.textContent = expired ? 'Hết hạn hoàn' : (hasReturn ? 'Hoàn tiếp' : 'Hoàn hàng');
     returnButton.classList.toggle('opacity-50', returnButton.disabled);
     returnButton.classList.toggle('cursor-not-allowed', returnButton.disabled);
 }

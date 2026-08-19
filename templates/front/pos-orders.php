@@ -1468,19 +1468,33 @@ function updateOrderDetailActions() {
     if (returnBtn) {
         const hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
         const eligibility = getReturnEligibilityInfo(currentOrderDetail);
-        const canReturn = !hasReturn && eligibility.eligible;
         const deadlineText = eligibility.deadline ? formatDateTime(eligibility.deadline) : '';
 
+        /*
+         * ─── ĐÃ HOÀN MỘT LẦN VẪN PHẢI CHO HOÀN TIẾP ─────────────────────────
+         *
+         * Bản cũ khoá nút ngay khi đơn có phiếu hoàn. Nhưng một đơn thường hoàn
+         * làm nhiều đợt: hoàn hàng chính trước (có hoá đơn điều chỉnh, cần giải
+         * trình), rồi mới hoàn mấy mã nội bộ không lên thuế. Khoá nút là chặn
+         * luôn đợt sau, nhân viên không còn đường nào.
+         *
+         * Chỉ CÒN chặn khi hết hạn hoàn. Việc "còn gì để hoàn nữa không" đã có
+         * bảng trong modal lo: dòng nào hết số thì ô nhập tự mờ, hết sạch thì
+         * báo "Đơn này đã hoàn toàn bộ sản phẩm".
+         */
+        const canReturn = eligibility.eligible;
+
         returnBtn.disabled = !canReturn;
-        returnBtn.textContent = hasReturn ? '\u0110\u00e3 ho\u00e0n h\u00e0ng' : (canReturn ? 'Ho\u00e0n h\u00e0ng' :
-            'Qu\u00e1 h\u1ea1n ho\u00e0n');
-        returnBtn.title = hasReturn ?
-            '\u0110\u01a1n n\u00e0y \u0111\u00e3 c\u00f3 phi\u1ebfu ho\u00e0n.' :
-            (canReturn ?
-                (deadlineText ? `\u0110\u01b0\u1ee3c ho\u00e0n \u0111\u1ebfn h\u1ebft ${deadlineText}.` : '') :
-                (deadlineText ?
-                    `Ch\u1ec9 \u0111\u01b0\u1ee3c ho\u00e0n trong v\u00f2ng 3 ng\u00e0y l\u00e0m vi\u1ec7c, \u0111\u1ebfn h\u1ebft ${deadlineText}.` :
-                    '\u0110\u01a1n \u0111\u00e3 qu\u00e1 h\u1ea1n ho\u00e0n.'));
+        returnBtn.textContent = canReturn
+            ? (hasReturn ? 'Hoàn tiếp' : 'Hoàn hàng')
+            : 'Quá hạn hoàn';
+        returnBtn.title = canReturn
+            ? (hasReturn
+                ? `Đơn này đã có phiếu hoàn — vẫn hoàn tiếp được phần còn lại.${deadlineText ? ` Được hoàn đến hết ${deadlineText}.` : ''}`
+                : (deadlineText ? `Được hoàn đến hết ${deadlineText}.` : ''))
+            : (deadlineText
+                ? `Chỉ được hoàn trong vòng 3 ngày làm việc, đến hết ${deadlineText}.`
+                : 'Đơn đã quá hạn hoàn.');
         returnBtn.classList.toggle('opacity-50', !canReturn);
         returnBtn.classList.toggle('cursor-not-allowed', !canReturn);
         returnBtn.classList.toggle('hover:bg-rose-600', canReturn);

@@ -125,8 +125,9 @@
         var deadline = currentOrderDetail ? returnDeadline(currentOrderDetail.created_at) : null;
         var hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
         var expired = !deadline || Date.now() > deadline.getTime();
-        returnButton.disabled = !currentOrderDetail || hasReturn || expired;
-        returnButton.textContent = hasReturn ? 'Đã hoàn hàng' : (expired ? 'Hết hạn hoàn' : 'Hoàn hàng');
+        // Đã hoàn một lần vẫn cho hoàn tiếp phần còn lại — xem pos-orders.php
+        returnButton.disabled = !currentOrderDetail || expired;
+        returnButton.textContent = expired ? 'Hết hạn hoàn' : (hasReturn ? 'Hoàn tiếp' : 'Hoàn hàng');
         returnButton.classList.toggle('opacity-50', returnButton.disabled);
         returnButton.classList.toggle('cursor-not-allowed', returnButton.disabled);
         returnButton.title = deadline
