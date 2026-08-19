@@ -573,6 +573,80 @@ if (
         border-style: solid;
     }
 
+    /* Cụm tài khoản đẩy sát mép phải: bên trái là điều hướng, bên phải là
+       "mình đang là ai / thoát ra" — hai loại việc thì tách hai đầu. */
+    .pos-compact-menu__group--account {
+        margin-left: auto;
+    }
+
+    .pos-compact-menu__group--account .pos-compact-menu__group-items {
+        left: auto;
+        right: 0;
+    }
+
+    .pos-compact-account {
+        gap: 8px;
+        padding: 4px 10px 4px 4px;
+        border-color: var(--pos-compact-border-soft);
+        background: #fff;
+        color: #0f172a;
+        border-radius: 999px;
+        text-align: left;
+    }
+
+    .pos-compact-account__avatar {
+        flex: 0 0 auto;
+        width: 28px;
+        height: 28px;
+        border-radius: 999px;
+        background: var(--pos-c-primary);
+        color: #fff;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    .pos-compact-account__avatar svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    .pos-compact-account__text {
+        display: grid;
+        gap: 1px;
+        min-width: 0;
+    }
+
+    /* Nhãn không được xuống dòng: cột hẹp là nó vỡ hai dòng và đội cao cả
+       thanh menu, kéo lệch mọi thứ bên cạnh. Thà cắt đuôi. */
+    .pos-compact-account__eyebrow {
+        font-size: 9px;
+        line-height: 1.4;
+        font-weight: 700;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--pos-c-text-muted);
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pos-compact-account__name {
+        font-size: 12.5px;
+        line-height: 1.2;
+        font-weight: 700;
+        color: #0f172a;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .pos-compact-account__logout {
+        border-color: #FCA5A5 !important;
+        background: #FEF2F2 !important;
+        color: #B91C1C !important;
+    }
+
     .pos-compact-menu__btn--muted {
         color: #fff;
         background: #4B5F7A;
@@ -1983,14 +2057,13 @@ if (
         /* Ô tìm khách ≥260px để 3 nút bên dưới không vỡ chữ,
            4 ô thông tin ≥420px (lưới 2×2), thẻ nhân viên ≥178px để nhãn
            "Nhân viên phụ trách" không bị xuống dòng đè lên icon. */
-        grid-template-columns: minmax(260px, 1.1fr) minmax(420px, 1.9fr) minmax(178px, 0.55fr);
+        grid-template-columns: minmax(260px, 1.1fr) minmax(420px, 2.2fr);
         gap: 12px;
         align-items: start;
     }
 
     .pos-compact-customer__main,
-    .pos-compact-customer__details,
-    .pos-compact-customer__staff {
+    .pos-compact-customer__details {
         display: grid;
         gap: 4px 8px;
         align-content: start;
@@ -2135,62 +2208,6 @@ if (
         cursor: not-allowed;
         transform: none !important;
         box-shadow: none !important;
-    }
-
-    .pos-compact-staff-card {
-        display: grid;
-        grid-template-columns: 32px minmax(0, 1fr);
-        gap: 8px;
-        align-items: center;
-        padding: 7px 10px;
-        border: 1px solid #E5E7EB;
-        border-radius: 10px;
-        background: #F7F9FC;
-        /* Không đẩy xuống nữa: footer giờ là một dải mỏng, mọi thứ căn đáy
-           cùng hàng với các ô nhập bên cạnh. */
-        margin: 0;
-        align-self: end;
-    }
-
-    .pos-compact-staff-card__icon {
-        width: 32px;
-        height: 32px;
-        border-radius: 9px;
-        background: var(--pos-c-primary);
-        color: #fff;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-    }
-
-    .pos-compact-staff-card__icon svg {
-        width: 17px;
-        height: 17px;
-    }
-
-    /* Nhãn không được xuống dòng: khi cột hẹp nó vỡ 2 dòng và đội thẻ cao
-       lên, đè lệch với icon bên trái. Thà cắt đuôi còn hơn vỡ thẻ. */
-    .pos-compact-staff-card__eyebrow {
-        font-size: 9.5px;
-        line-height: 1.6;
-        font-weight: 700;
-        letter-spacing: 0.06em;
-        text-transform: uppercase;
-        color: var(--pos-c-text-muted);
-        margin-bottom: 2px;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
-    }
-
-    .pos-compact-staff-card__name {
-        font-size: 14px;
-        line-height: 1.2;
-        font-weight: 700;
-        color: #0f172a;
-        white-space: nowrap;
-        overflow: hidden;
-        text-overflow: ellipsis;
     }
 
     .pos-compact-customer-search {
@@ -3469,13 +3486,10 @@ if (
 
         .pos-compact-customer__grid {
             grid-template-columns: minmax(0, 1.15fr) minmax(260px, 0.85fr);
-            grid-template-areas:
-                "main details"
-                "staff details";
+            grid-template-areas: "main details";
             align-items: start;
         }
 
-        .pos-compact-customer__staff,
         .pos-compact-customer__main,
         .pos-compact-customer__details {
             gap: 6px;
@@ -3498,11 +3512,6 @@ if (
         .pos-compact-customer__details {
             grid-area: details;
             grid-template-columns: repeat(2, minmax(0, 1fr));
-            align-content: start;
-        }
-
-        .pos-compact-customer__staff {
-            grid-area: staff;
             align-content: start;
         }
 
@@ -4023,15 +4032,62 @@ if (
                                         d="M12 4.75v14.5M4.75 12h14.5" />
                                 </svg>
                             </button>
-                            <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
-                                class="pos-compact-menu__btn pos-compact-menu__btn--muted">
-                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
-                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                        d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
-                                </svg>
-                                <span>Đăng xuất</span>
-                            </a>
+                            <!--
+                                MỘT LỐI VÀO CHO MỌI VIỆC THUỘC VỀ TÀI KHOẢN.
+
+                                Trước đây "Đăng xuất" là một nút riêng nằm chình ình
+                                cuối thanh menu, còn tên nhân viên thì ở tận panel
+                                khách hàng phía dưới — hai thứ cùng trả lời một câu
+                                ("mình đang là ai") mà nằm hai đầu màn hình.
+
+                                Nay gộp: bấm vào tên nhân viên thì đổ xuống Đổi mật
+                                khẩu / Đăng xuất. Thanh menu bớt một nút, và chỗ tìm
+                                cũng là chỗ người ta quen tìm.
+
+                                Dùng LẠI đúng cơ chế dropdown của các nhóm menu bên
+                                trái (.pos-compact-menu__group + __group-toggle) nên
+                                được sẵn: đóng khi bấm ra ngoài, đóng khi bấm Esc,
+                                mở nhóm này thì nhóm kia tự đóng.
+                            -->
+                            <div class="pos-compact-menu__group pos-compact-menu__group--account"
+                                data-compact-menu-group="account">
+                                <button type="button"
+                                    class="pos-compact-menu__btn pos-compact-menu__group-toggle pos-compact-account"
+                                    aria-expanded="false" aria-haspopup="true"
+                                    title="Tài khoản: đổi mật khẩu, đăng xuất">
+                                    <span class="pos-compact-account__avatar" aria-hidden="true">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                            stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
+                                        </svg>
+                                    </span>
+                                    <span class="pos-compact-account__text">
+                                        <span class="pos-compact-account__eyebrow">Nhân viên phụ trách</span>
+                                        <span class="pos-compact-account__name" x-text="cashierName"></span>
+                                    </span>
+                                </button>
+                                <div class="pos-compact-menu__group-items">
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child"
+                                        x-on:click="TGSChangePassword.open()">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
+                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M16.5 10.5V7.75a4.5 4.5 0 10-9 0v2.75M6.25 10.5h11.5v8.75H6.25z" />
+                                        </svg>
+                                        <span>Đổi mật khẩu</span>
+                                    </button>
+                                    <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
+                                        class="pos-compact-menu__btn pos-compact-menu__btn--child pos-compact-account__logout">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
+                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
+                                        </svg>
+                                        <span>Đăng xuất</span>
+                                    </a>
+                                </div>
+                            </div>
                         </div>
 
                         <div class="pos-compact-toolbar">
@@ -4763,23 +4819,6 @@ if (
                                 </div>
                             </div>
 
-                            <div class="pos-compact-customer__staff">
-                                <div class="pos-compact-staff-card">
-                                    <div class="pos-compact-staff-card__icon" aria-hidden="true">
-                                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none"
-                                            viewBox="0 0 24 24" stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M15 19l-7-7 7-7" opacity="0" />
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
-                                        </svg>
-                                    </div>
-                                    <div>
-                                        <div class="pos-compact-staff-card__eyebrow">Nhân viên phụ trách</div>
-                                        <div class="pos-compact-staff-card__name" x-text="cashierName"></div>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
 
@@ -9650,7 +9689,11 @@ if (
             <div x-ref="receiptModalScroller"
                 x-effect="if (showReceiptModal && !isReceiptLoading) { window.requestAnimationFrame(() => { window.requestAnimationFrame(() => { $el.scrollTop = 0; }); }); }"
                 class="flex-1 min-h-0 overflow-y-auto">
-                <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
+                <?php
+                // Modal đổi mật khẩu — mở từ dropdown tài khoản ở header
+                include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-change-password-modal.php';
+                include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php';
+                ?>
             </div>
 
             <div class="shrink-0 p-6 bg-gray-50 border-t relative">

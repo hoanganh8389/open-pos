@@ -225,7 +225,15 @@ if (!function_exists('tgs_pos_layout_header')) {
                 ?>
                 </div>
             </div>
-            <?php wp_footer(); ?>
+            <?php
+                /*
+                 * Modal đổi mật khẩu — tự chứa, gọi bằng TGSChangePassword.open().
+                 * Đặt CUỐI <body>, không đặt trong <head>: trình duyệt đẩy markup
+                 * ra khỏi head, modal sẽ nằm ở chỗ không ai lường được.
+                 */
+                include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-change-password-modal.php';
+                wp_footer();
+            ?>
         </body>
 
         </html>
