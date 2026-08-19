@@ -9428,10 +9428,6 @@ if (
                     </p>
                 </div>
 
-                <p class="mt-3 text-xs text-gray-500 leading-relaxed">
-                    Khách trả đúng số này, <strong>không phải thối lại</strong>.
-                    Tiền lẻ hai bên tự trao đổi với nhau.
-                </p>
             </div>
 
             <div class="px-6 pb-6 flex gap-3">

@@ -33,8 +33,7 @@ if (function_exists('tgs_pos_cash_fund_enabled') && !tgs_pos_cash_fund_enabled()
             🔒</div>
         <h1 class="text-xl font-bold text-gray-800">Tính năng quản lý quỹ đang tạm tắt</h1>
         <p class="mt-3 text-sm text-gray-600 leading-relaxed">
-            Phiên bản này thu đúng số tiền trên hoá đơn — không nợ, không thối — nên shop
-            không phải theo dõi két nữa. Số liệu quỹ cũ <strong>vẫn còn nguyên</strong>,
+            Phiên bản này chưa dùng đến sổ quỹ. Số liệu cũ <strong>vẫn còn nguyên</strong>,
             bật lại lúc nào cũng xem tiếp được.
         </p>
         <p class="mt-3 text-sm text-gray-600">

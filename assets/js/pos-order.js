@@ -202,9 +202,9 @@ window.posOrderMethods = {
    * Câu chặn nếu số tiền không đúng; rỗng nghĩa là cho đi tiếp.
    *
    * ── LUẬT CỦA BẢN NÀY ────────────────────────────────────────────────────
-   * Thu ĐÚNG số tiền hoá đơn, trả lại 0đ. Không nợ, không thu dôi. Hai ô đã
-   * khoá nên bình thường không bao giờ sai — mấy dòng dưới chỉ là lưới an toàn
-   * phòng khi có ai đó sửa DOM hoặc gọi thẳng hàm chốt đơn.
+   * Thu ĐÚNG số tiền hoá đơn. Modal không còn ô nhập nào nên bình thường không
+   * bao giờ sai — mấy dòng dưới chỉ là lưới an toàn phòng khi có ai đó sửa DOM
+   * hoặc gọi thẳng hàm chốt đơn.
    *
    * Luật "chia hết 1.000đ" của bản cũ đã BỎ: giờ số thu bám đúng hoá đơn, mà
    * hoá đơn có chiết khấu thì hay ra số lẻ (429.999) — giữ luật đó lại là chặn
@@ -221,11 +221,11 @@ window.posOrderMethods = {
     }
 
     if (given !== due) {
-      return `Phải thu đúng ${this.formatNumber(due)}đ theo hoá đơn — bản này không bán nợ, không thu dôi.`;
+      return `Số tiền thu phải đúng ${this.formatNumber(due)}đ theo hoá đơn.`;
     }
 
     if (change !== 0) {
-      return 'Tiền trả lại khách phải bằng 0 — khách trả đúng số tiền trên hoá đơn.';
+      return 'Số tiền thu phải đúng bằng hoá đơn.';
     }
 
     return '';
@@ -236,17 +236,14 @@ window.posOrderMethods = {
    * THU ĐÚNG SỐ TIỀN HOÁ ĐƠN — KHÔNG NỢ, KHÔNG THỐI
    * ═══════════════════════════════════════════════════════════════════════
    *
-   * Phiên bản này chỉ quản TIỀN BÁN, không quản két nữa. Nên bước thu tiền chỉ
-   * còn là một nhịp XÁC NHẬN: đơn 135.000 thì thu đúng 135.000, trả lại 0đ.
-   * Tiền lẻ nhân viên và khách tự trao đổi với nhau, hệ thống không ghi nhận —
-   * nhờ vậy không đơn nào treo công nợ hay thu dôi, và bill in ra đúng bằng số
-   * khách trả.
+   * Phiên bản này chỉ quản TIỀN BÁN, không quản két nữa. Bước thu tiền vì thế
+   * rút còn một nhịp XÁC NHẬN: đơn 135.000 thì ghi nhận đúng 135.000.
    *
-   * Hai ô tiền vì thế KHOÁ luôn, không cho gõ: gõ được tức là mở lại đường bán
-   * nợ / thu dôi mà bản này cố ý bỏ.
+   * Modal không còn ô nhập nào — số tiền chốt ngay tại đây. Nhờ vậy bill in ra
+   * luôn đúng bằng số ghi trong sổ, không đơn nào lệch.
    *
-   * Muốn cho gõ tay trở lại thì bỏ thuộc tính readonly của hai ô trong
-   * pos-layout-tailwind.php và trả hàm này về setCashGivenAmount() như cũ.
+   * Muốn cho nhập tay trở lại thì dựng lại hai ô trong pos-layout-tailwind.php
+   * và trả hàm này về setCashGivenAmount() như cũ.
    */
   openCashInputModal() {
     const due = this.getCashDueAmount();
