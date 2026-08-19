@@ -239,6 +239,9 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-htsoft-import.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-fake-stock.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
     <!-- POS App Script (main - must load after modules) -->
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
@@ -3775,6 +3778,25 @@ if (
                             <?php
                             endforeach;
                             ?>
+                            <!--
+                                NÚT FAKE TỒN — CHỈ DÀNH CHO NGƯỜI TEST.
+
+                                Đặt ngay cạnh Đăng xuất cho dễ thấy, nhưng để màu
+                                cam nhạt và chữ "TEST" để không ai nhầm với chức
+                                năng bán hàng. Bấm vào vẫn phải nhập mật khẩu mới
+                                tạo được phiếu.
+                            -->
+                            <button type="button" x-on:click="openFakeStockModal()"
+                                class="pos-compact-menu__btn"
+                                style="border-color:#f59e0b;color:#b45309;background:#fffbeb;"
+                                title="Tạo phiếu nhập nâng tồn cho việc test">
+                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                        d="M12 4.75v14.5M4.75 12h14.5" />
+                                </svg>
+                                <span>Fake tồn (TEST)</span>
+                            </button>
                             <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
                                 class="pos-compact-menu__btn pos-compact-menu__btn--muted">
                                 <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
@@ -12782,6 +12804,139 @@ if (
             </div>
         </div>
     </div>
+
+    <!--
+        ═══════════════════════════════════════════════════════════════════════
+        MODAL FAKE TỒN — CÔNG CỤ CHO NGƯỜI TEST
+        ═══════════════════════════════════════════════════════════════════════
+
+        Danh sách đổ sẵn các mã shop này ĐÃ TỪNG giao dịch (đọc từ bảng
+        local_ledger_item) — chỉ hàng đó mới có ý nghĩa để test. Muốn mã khác
+        thì gõ vào ô tìm, chạy đúng luồng tìm sản phẩm lúc bán.
+
+        Bấm tạo phải nhập mật khẩu: chốt chặn chống bấm nhầm ở shop đang bán
+        thật, vì phiếu sinh ra làm tồn tăng lên thật chứ không phải tồn giả lập.
+
+        Màu mè viết thẳng bằng style="" thay vì class Tailwind vì file Tailwind
+        ở đây là bản build sẵn — class nào không nằm trong bản build thì im lặng
+        không có tác dụng gì.
+    -->
+    <div x-show="fakeStock.showModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index:1090;"
+        x-cloak x-on:keydown.window.escape="fakeStock.showModal = false">
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="fakeStock.showModal = false"></div>
+
+        <div class="relative bg-white rounded-2xl shadow-2xl flex flex-col"
+            style="width:min(900px,96vw);max-height:92vh;">
+
+            <div class="px-5 py-4 border-b flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="text-lg font-bold text-gray-900 mb-1">
+                        Fake tồn kho
+                        <span
+                            style="font-size:11px;font-weight:700;color:#b45309;background:#fef3c7;border:1px solid #fcd34d;border-radius:4px;padding:2px 6px;vertical-align:middle;">CHỈ
+                            ĐỂ TEST</span>
+                    </h3>
+                    <p class="text-xs text-gray-500 mb-0">Tạo một phiếu nhập nâng tồn các mã đã chọn lên mức bên dưới.
+                        Phiếu ghi rõ "FAKE TỒN (TEST)" trong sổ kho.</p>
+                </div>
+                <button type="button" x-on:click="fakeStock.showModal = false"
+                    class="text-gray-400 hover:text-gray-600" style="font-size:22px;line-height:1;">&times;</button>
+            </div>
+
+            <div class="px-5 py-3 border-b flex flex-wrap items-end gap-3">
+                <div class="flex-1" style="min-width:240px;">
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Tìm / thêm mã hàng khác</label>
+                    <input type="text" x-model="fakeStock.keyword" x-on:input="onFakeStockKeyword()"
+                        placeholder="Gõ SKU hoặc tên sản phẩm…" class="w-full border rounded-lg text-sm px-3 py-2"
+                        style="outline:none;">
+                    <p class="text-xs text-gray-400 mt-1 mb-0" x-show="fakeStock.isSearching">Đang tìm trong danh mục…
+                    </p>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-600 mb-1">Nâng tồn lên</label>
+                    <input type="number" min="1" x-model.number="fakeStock.target"
+                        class="border rounded-lg text-sm px-3 py-2 text-right" style="width:110px;outline:none;">
+                </div>
+                <div class="flex gap-2">
+                    <button type="button" x-on:click="toggleAllFakeStock(true)"
+                        class="px-3 py-2 rounded-lg border text-sm text-gray-700">Chọn hết</button>
+                    <button type="button" x-on:click="toggleAllFakeStock(false)"
+                        class="px-3 py-2 rounded-lg border text-sm text-gray-700">Bỏ hết</button>
+                </div>
+            </div>
+
+            <div class="flex-1 overflow-y-auto px-5 py-3" style="min-height:0;">
+                <p x-show="fakeStock.isLoading" class="py-6 text-center text-sm text-gray-500">Đang tải danh sách mã
+                    hàng…</p>
+
+                <table x-show="!fakeStock.isLoading" class="w-full text-sm">
+                    <thead>
+                        <tr class="bg-gray-50 text-gray-600 text-xs">
+                            <th class="px-2 py-2 font-semibold text-center" style="width:44px;">Chọn</th>
+                            <th class="px-2 py-2 font-semibold text-left whitespace-nowrap">Mã hàng</th>
+                            <th class="px-2 py-2 font-semibold text-left" style="width:100%;">Tên hàng</th>
+                            <th class="px-2 py-2 font-semibold text-center whitespace-nowrap">ĐVT</th>
+                            <th class="px-2 py-2 font-semibold text-right whitespace-nowrap">Tồn hiện tại</th>
+                            <th class="px-2 py-2 font-semibold text-right whitespace-nowrap">Sẽ cộng thêm</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <template x-for="it in getVisibleFakeStockItems()" :key="'fake_' + it.sku">
+                            <tr class="border-b cursor-pointer" x-on:click="it.picked = !it.picked">
+                                <td class="px-2 py-2 text-center">
+                                    <span class="font-bold" style="font-size:15px;line-height:1;"
+                                        :style="it.picked ? 'color:#d97706;' : 'color:#d1d5db;'"
+                                        x-text="it.picked ? '✓' : '○'"></span>
+                                </td>
+                                <td class="px-2 py-2 text-gray-600 whitespace-nowrap" x-text="it.sku"></td>
+                                <td class="px-2 py-2 text-gray-900" x-text="it.name"></td>
+                                <td class="px-2 py-2 text-center text-gray-600" x-text="it.unit"></td>
+                                <td class="px-2 py-2 text-right"
+                                    :style="Number(it.stock) > 0 ? 'color:#374151;' : 'color:#dc2626;font-weight:600;'"
+                                    x-text="formatNumber(it.stock)"></td>
+                                <td class="px-2 py-2 text-right font-semibold"
+                                    :style="getFakeStockDelta(it) > 0 ? 'color:#047857;' : 'color:#9ca3af;'"
+                                    x-text="getFakeStockDelta(it) > 0 ? '+' + formatNumber(getFakeStockDelta(it)) : '—'">
+                                </td>
+                            </tr>
+                        </template>
+                        <tr x-show="!fakeStock.isLoading && getVisibleFakeStockItems().length === 0">
+                            <td colspan="6" class="px-2 py-6 text-center text-sm text-gray-400">Không có mã nào khớp.
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="px-5 py-4 border-t bg-white">
+                <div x-show="fakeStock.message" x-cloak class="mb-3 rounded-lg px-3 py-2 text-sm"
+                    :style="fakeStock.isError ? 'background:#fef2f2;border:1px solid #fecaca;color:#b91c1c;' : 'background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;'"
+                    x-text="fakeStock.message"></div>
+
+                <div class="flex flex-wrap items-end gap-3">
+                    <div class="flex-1" style="min-width:200px;">
+                        <label class="block text-xs font-semibold text-gray-600 mb-1">Mật khẩu mở khoá</label>
+                        <input type="password" x-model="fakeStock.password" placeholder="Nhập mật khẩu để tạo phiếu"
+                            x-on:keydown.enter="submitFakeStock()" class="w-full border rounded-lg text-sm px-3 py-2"
+                            style="outline:none;">
+                    </div>
+                    <div class="text-sm text-gray-600" style="padding-bottom:9px;">
+                        Đã chọn <strong style="color:#b45309;" x-text="countPickedFakeStock()"></strong> mã
+                    </div>
+                    <button type="button" x-on:click="fakeStock.showModal = false"
+                        class="px-4 py-2 rounded-lg border text-gray-700 text-sm font-semibold">Đóng</button>
+                    <button type="button" x-on:click="submitFakeStock()"
+                        :disabled="fakeStock.isSaving || countPickedFakeStock() === 0"
+                        class="px-4 py-2 rounded-lg text-white text-sm font-bold"
+                        :style="(fakeStock.isSaving || countPickedFakeStock() === 0) ? 'background:#d1d5db;cursor:not-allowed;' : 'background:#f59e0b;'">
+                        <span x-show="!fakeStock.isSaving">Tạo phiếu fake tồn</span>
+                        <span x-show="fakeStock.isSaving">Đang tạo…</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
 
     <!-- Print Area -->
     <div id="print-area" class="print-area hidden"></div>

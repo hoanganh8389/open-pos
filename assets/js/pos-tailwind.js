@@ -380,6 +380,7 @@ function initPosApp() {
   const htSoftImportMethods = window.posHtSoftImportMethods || {};
   const exchangeReturnMethods = window.posExchangeReturnMethods || {};
   const manualPromotionMethods = window.posManualPromotionMethods || {};
+  const fakeStockMethods = window.posFakeStockMethods || {};
 
   return {
     // Include all mixin modules
@@ -401,6 +402,7 @@ function initPosApp() {
     ...htSoftImportMethods,
     ...exchangeReturnMethods,
     ...manualPromotionMethods,
+    ...fakeStockMethods,
 
     // ===== STATE =====
 
