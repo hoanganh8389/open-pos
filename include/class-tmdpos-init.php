@@ -394,7 +394,7 @@ if (!class_exists('Tmdpos_Init')) {
 
             // Ẩn bizchat widget trên tất cả trang POS
             $pos_pages = array('pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
-                              'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
+                              'pos-settings', 'pos-shop-theme', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
                               'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
@@ -722,6 +722,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-sales-report' => 'Pos Báo cáo bán hàng',
                 'pos-sales-summary' => 'Pos Tổng hợp bán hàng',
                 'pos-cash-fund' => 'Pos Quản lý quỹ',
+                'pos-shop-theme' => 'Pos Giao diện bán hàng',
             ) as $slug => $title) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($title);
@@ -1022,7 +1023,7 @@ if (!class_exists('Tmdpos_Init')) {
         public function tmdpos_screen_template($page_template)
         {
             // Authentication check - yêu cầu đăng nhập mới truy cập được các trang POS
-            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Money Transfer', 'Pos Money Transfer Create', 'Pos Return History', 'Pos Stock Report', 'Pos Sổ kho theo mặt hàng', 'Pos Sổ chăm sóc khách hàng', 'Pos Báo cáo bán hàng', 'Pos Tổng hợp bán hàng', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training');
+            $pos_pages = array('Pos', 'Pos Expiring', 'Pos Customers', 'Pos Orders', 'Pos Selling Policies', 'Pos Dashboard', 'Pos Settings', 'Pos Viettel Tax', 'Pos Transfer Request', 'Pos Transfer Request Create', 'Pos Adjustment Export', 'Pos Adjustment Export Create', 'Pos Internal Transfers', 'Pos Money Transfer', 'Pos Money Transfer Create', 'Pos Return History', 'Pos Stock Report', 'Pos Sổ kho theo mặt hàng', 'Pos Sổ chăm sóc khách hàng', 'Pos Báo cáo bán hàng', 'Pos Tổng hợp bán hàng', 'Pos Stock Max Existing', 'Pos Stock Max New', 'Pos Training', 'Pos Giao diện bán hàng');
             $current_page_id = get_the_ID();
             $is_pos_page = false;
 
@@ -1169,6 +1170,7 @@ if (!class_exists('Tmdpos_Init')) {
                 'pos-sales-report' => array('Pos Báo cáo bán hàng', 'pos-sales-report.php'),
                 'pos-sales-summary' => array('Pos Tổng hợp bán hàng', 'pos-sales-summary.php'),
                 'pos-cash-fund' => array('Pos Quản lý quỹ', 'pos-cash-fund.php'),
+                'pos-shop-theme' => array('Pos Giao diện bán hàng', 'pos-shop-theme.php'),
             ) as $slug => $report) {
                 $page = self::tmdpos_find_page_by_slug($slug);
                 if (!$page) $page = self::tmdpos_find_page($report[0]);

@@ -3959,7 +3959,20 @@ if (
             x-transition:leave="transition-opacity ease-in duration-150"></div>
 
         <?php if ($is_compact_layout) : ?>
-        <div class="pos-compact-shell flex-1 min-w-0 h-full" :class="getPosShellClass()">
+        <?php
+        /*
+         * Giao diện bán hàng của site này. Class gắn ở khung ngoài cùng, mọi CSS
+         * của giao diện đều nằm dưới class đó — tắt giao diện là sạch hoàn toàn.
+         * Site để mặc định thì $tgs_shop_theme_class rỗng và không nạp thêm gì.
+         */
+        $tgs_shop_theme = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::active() : [];
+        $tgs_shop_theme_class = trim((string) ($tgs_shop_theme['shell_class'] ?? ''));
+        if (class_exists('TGS_POS_Shop_Theme')) {
+            TGS_POS_Shop_Theme::render();
+        }
+        ?>
+        <div class="pos-compact-shell flex-1 min-w-0 h-full<?php echo $tgs_shop_theme_class ? ' ' . esc_attr($tgs_shop_theme_class) : ''; ?>"
+            :class="getPosShellClass()">
             <div class="pos-compact-shell__grid">
                 <section class="pos-compact-panel pos-compact-panel--header">
                     <div class="pos-compact-brand">
@@ -4002,6 +4015,7 @@ if (
                                 'stock_max_new' => 'settings',
                                 'selling_policies' => 'settings',
                                 'qr_config' => 'settings',
+                                'shop_theme' => 'settings',
                             ];
                             /*
                              * Đẩy thẳng ra thanh trên cùng, không nằm trong menu con.

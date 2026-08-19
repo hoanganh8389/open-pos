@@ -105,6 +105,13 @@ if (file_exists($sync_integration_file)) {
     require_once $sync_integration_file;
 }
 
+// Giao diện màn bán hàng — mỗi site tự chọn, lưu bằng option
+$shop_theme_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-shop-theme.php';
+if (file_exists($shop_theme_file)) {
+    require_once $shop_theme_file;
+    TGS_POS_Shop_Theme::register();
+}
+
 // Mã phiếu bán theo cách đặt của phần mềm cũ: {mã shop}{AA}{5 số}
 $sale_code_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sale-code.php';
 if (file_exists($sale_code_file)) {
