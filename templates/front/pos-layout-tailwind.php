@@ -2619,6 +2619,17 @@ if (
         color: #106B3C;
     }
 
+    /* Dòng nhỏ dưới tên hàng: cho biết quà này do MUA GÌ mà có.
+       Cùng một mã quà có thể do hai nhóm quy tắc khác nhau của cùng một
+       chương trình tặng — không có dòng này thì hai dòng ra y hệt nhau. */
+    .pos-promo-trigger {
+        margin-top: 2px;
+        font-size: 11px;
+        line-height: 1.3;
+        color: #6B7280;
+        font-style: italic;
+    }
+
     .pos-promo-tag--sale {
         border-color: #F6CE95;
         background: #FFF3E2;
@@ -4779,7 +4790,15 @@ if (
                                                     x-text="row.outOfStock ? 'HẾT TỒN' : getPromotionSelectionRowTypeLabel(row)"></span>
                                             </td>
                                             <td class="text-left" x-text="row.sku"></td>
-                                            <td class="text-left" x-text="row.productName"></td>
+                                            <td class="text-left">
+                                                <div x-text="row.productName"></div>
+                                                <!-- Nhãn phân biệt hai dòng quà trông y hệt nhau:
+                                                     cùng mã hàng, cùng chương trình, nhưng do hai
+                                                     nhóm quy tắc khác nhau sinh ra. -->
+                                                <div x-show="row.rowType === 'gift' && getGiftGroupLabel(row)"
+                                                    class="pos-promo-trigger"
+                                                    x-text="getGiftGroupLabel(row)"></div>
+                                            </td>
                                             <td class="text-left" x-text="row.unitName"></td>
                                             <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
                                             <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
@@ -5376,8 +5395,13 @@ if (
                                                     </td>
                                                     <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
                                                         x-text="row.sku"></td>
-                                                    <td class="px-2 py-1 text-slate-700 min-w-[260px]"
-                                                        x-text="row.productName"></td>
+                                                    <td class="px-2 py-1 text-slate-700 min-w-[260px]">
+                                                        <div x-text="row.productName"></div>
+                                                        <!-- Nhãn phân biệt hai dòng quà giống hệt nhau -->
+                                                        <div x-show="row.rowType === 'gift' && getGiftGroupLabel(row)"
+                                                            class="pos-promo-trigger"
+                                                            x-text="getGiftGroupLabel(row)"></div>
+                                                    </td>
                                                     <td class="px-2 py-1 text-slate-700 whitespace-nowrap"
                                                         x-text="row.unitName"></td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
@@ -6599,8 +6623,13 @@ if (
                                                     </td>
                                                     <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
                                                         x-text="row.sku"></td>
-                                                    <td class="px-2 py-1 text-slate-700 min-w-[220px]"
-                                                        x-text="row.productName"></td>
+                                                    <td class="px-2 py-1 text-slate-700 min-w-[220px]">
+                                                        <div x-text="row.productName"></div>
+                                                        <!-- Nhãn phân biệt hai dòng quà giống hệt nhau -->
+                                                        <div x-show="row.rowType === 'gift' && getGiftGroupLabel(row)"
+                                                            class="pos-promo-trigger"
+                                                            x-text="getGiftGroupLabel(row)"></div>
+                                                    </td>
                                                     <td class="px-2 py-1 text-slate-700 whitespace-nowrap"
                                                         x-text="row.unitName"></td>
                                                     <td class="px-2 py-1 text-right text-slate-700"
@@ -7696,7 +7725,12 @@ if (
                                             </td>
                                             <td class="px-2 py-1 font-mono text-slate-700 whitespace-nowrap"
                                                 x-text="row.sku"></td>
-                                            <td class="px-2 py-1 text-slate-700 min-w-[220px]" x-text="row.productName">
+                                            <td class="px-2 py-1 text-slate-700 min-w-[220px]">
+                                                <div x-text="row.productName"></div>
+                                                <!-- Nhãn phân biệt hai dòng quà giống hệt nhau -->
+                                                <div x-show="row.rowType === 'gift' && getGiftGroupLabel(row)"
+                                                    class="pos-promo-trigger"
+                                                    x-text="getGiftGroupLabel(row)"></div>
                                             </td>
                                             <td class="px-2 py-1 text-slate-700 whitespace-nowrap"
                                                 x-text="row.unitName"></td>

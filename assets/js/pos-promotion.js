@@ -657,7 +657,13 @@ window.posPromotionMethods = {
       };
 
       if (promo.type === "buy_x_get_y") {
-        const pushGiftRow = (groupId, groupIndex, productId, sku, productName, qty, unitName = "", unitRatio = null, stockQty = null) => {
+        /*
+         * `source` là cụm dữ liệu engine trả về cho ĐÚNG nhóm sinh ra dòng này
+         * (result cho nhóm chính, extraGift cho nhóm phụ). Cần nó để biết mua
+         * mặt hàng nào thì được nhóm này — thứ duy nhất phân biệt hai dòng quà
+         * trông y hệt nhau. Xem getGiftGroupLabel.
+         */
+        const pushGiftRow = (groupId, groupIndex, productId, sku, productName, qty, unitName = "", unitRatio = null, stockQty = null, source = null) => {
           const resolvedUnitName = this._resolveDisplayUnitName(
             productId,
             sku,
@@ -691,6 +697,8 @@ window.posPromotionMethods = {
             retailPrice: this._getDisplayProductRetailPrice(productId, sku, resolvedUnitName, unitRatio),
             promoPrice: "",
             selectedQty: 0,
+            buySku: String(source?.buy_sku || ""),
+            buyQtyRequired: Number(source?.buy_qty_required || 0) || 0,
           });
         };
 
@@ -705,6 +713,7 @@ window.posPromotionMethods = {
             result.unit_name || "",
             result.unit_ratio ?? null,
             result.stock_qty ?? null,
+            result,
           );
         }
 
@@ -721,6 +730,7 @@ window.posPromotionMethods = {
               opt.unit_name || "",
               opt.unit_ratio ?? null,
               opt.stock_qty ?? null,
+              result,
             );
             rows[rows.length - 1].optionIndex = optionIndex;
             rows[rows.length - 1].rowKey = this._getPromotionSelectionRowKey(rows[rows.length - 1]);
@@ -741,6 +751,7 @@ window.posPromotionMethods = {
                 extraGift.unit_name || "",
                 extraGift.unit_ratio ?? null,
                 extraGift.stock_qty ?? null,
+                extraGift,
               );
               rows[rows.length - 1].scopeSkus = this._getPromotionSelectionScopeSkus(
                 promo,
@@ -762,6 +773,7 @@ window.posPromotionMethods = {
                   opt.unit_name || "",
                   opt.unit_ratio ?? null,
                   opt.stock_qty ?? null,
+                  extraGift,
                 );
                 rows[rows.length - 1].optionIndex = optionIndex;
                 rows[rows.length - 1].scopeSkus = this._getPromotionSelectionScopeSkus(
@@ -3258,6 +3270,10 @@ window.posPromotionMethods = {
         const suggestedQty = parseInt(result.free_items, 10) || 1;
 
         gifts.push({
+          // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
+          giftGroupIndex: 1,
+          buySku: result.buy_sku || "",
+          buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
           promoId: promo.id,
           promoName: promo.name,
           promoType: promo.type,
@@ -3298,6 +3314,10 @@ window.posPromotionMethods = {
           const isTracking = opt.is_tracking === true || opt.is_tracking == 1;
           const isManualGift = !isTracking && !(opt.has_children_hsd === true);
           gifts.push({
+            // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
+            giftGroupIndex: 1,
+            buySku: result.buy_sku || "",
+            buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
             promoId: optPromoId,
             promoName: promo.name,
             promoType: promo.type,
@@ -3326,6 +3346,10 @@ window.posPromotionMethods = {
         // If still remaining → show pending placeholder
         if (remaining > 0 && optionCount > 0) {
           gifts.push({
+            // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
+            giftGroupIndex: 1,
+            buySku: result.buy_sku || "",
+            buyQtyRequired: Number(result.buy_qty_required || 0) || 0,
             promoId: promo.id,
             promoName: promo.name,
             promoType: promo.type,
@@ -3358,6 +3382,10 @@ window.posPromotionMethods = {
             const isManualGift = !isTracking && !(eg.has_children_hsd === true);
             const suggestedQty = parseInt(eg.free_items, 10) || 1;
             gifts.push({
+              // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
+              giftGroupIndex: egIdx + 2,
+              buySku: eg.buy_sku || "",
+              buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
               promoId: egPromoId,
               promoName: promo.name,
               promoType: promo.type,
@@ -3395,6 +3423,10 @@ window.posPromotionMethods = {
               const isTracking = opt.is_tracking === true || opt.is_tracking == 1;
               const isManualGift = !isTracking && !(opt.has_children_hsd === true);
               gifts.push({
+                // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
+                giftGroupIndex: egIdx + 2,
+                buySku: eg.buy_sku || "",
+                buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
                 promoId: subOptPromoId,
                 promoName: promo.name,
                 promoType: promo.type,
@@ -3420,6 +3452,10 @@ window.posPromotionMethods = {
             }
             if (egRemaining > 0 && egOptCount > 0) {
               gifts.push({
+                // Nhóm nào của chương trình, và mua gì thì được nhóm này — xem getGiftGroupLabel
+                giftGroupIndex: egIdx + 2,
+                buySku: eg.buy_sku || "",
+                buyQtyRequired: Number(eg.buy_qty_required || 0) || 0,
                 promoId: egPromoId,
                 promoName: promo.name,
                 promoType: promo.type,
@@ -3628,6 +3664,62 @@ window.posPromotionMethods = {
       }
     }
     return finalGifts;
+  },
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * NHÃN PHÂN BIỆT HAI DÒNG QUÀ TRÔNG GIỐNG HỆT NHAU
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Một chương trình khuyến mãi có thể gồm nhiều nhóm quy tắc, và hai nhóm
+   * khác nhau vẫn có thể cùng tặng một mã hàng. Panel chỉ hiện mã hàng + tên
+   * chương trình nên hai dòng ra y hệt nhau, ô tích thì lại độc lập — tester
+   * nhìn tưởng phần mềm lặp lỗi.
+   *
+   * Thứ phân biệt chúng KHÔNG phải số thứ tự nhóm mà là MẶT HÀNG ĐÃ KÍCH
+   * HOẠT nhóm đó (buy_sku engine gửi kèm). Đó cũng là thứ nhân viên cần biết
+   * để giải thích với khách: "lọ này là do chị mua Bimbosan".
+   *
+   * Cố ý KHÔNG ghi "Nhóm 1 / Nhóm 2" làm nhãn chính: engine gộp nhiều lượt
+   * khớp vào cùng một mảng, nên hai dòng liền nhau chưa chắc là hai nhóm khác
+   * nhau trong bảng khai báo — ghi số nhóm là nói sai. Chỉ dùng số khi không
+   * biết hàng kích hoạt.
+   */
+  getGiftGroupLabel(gift) {
+    const buySku = String(gift?.buySku || "").trim();
+
+    if (buySku === "") {
+      /*
+       * Hai nguồn dùng tên trường khác nhau: dòng quà trong giỏ mang
+       * giftGroupIndex (đếm từ 1), dòng ở bảng khuyến mãi mang groupIndex
+       * (đếm từ 0). Quy về một mối ở đây thay vì bắt mỗi chỗ gọi tự nhớ.
+       */
+      const idx = gift?.giftGroupIndex !== undefined
+        ? Number(gift.giftGroupIndex)
+        : Number(gift?.groupIndex || 0) + 1;
+      return idx > 1 ? `Nhóm ${idx}` : "";
+    }
+
+    const name = this._giftTriggerName(buySku);
+    const need = Number(gift?.buyQtyRequired || 0);
+
+    return need > 1 ? `Do mua ${need} ${name}` : `Do mua ${name}`;
+  },
+
+  /** Tên mặt hàng đã kích hoạt nhóm quà — tra trong giỏ trước, vì chắc chắn nó nằm đó */
+  _giftTriggerName(sku) {
+    const wanted = String(sku || "").trim();
+    if (wanted === "") return "";
+
+    const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    const inCart = (tab?.cart || []).find((it) => String(it?.sku || "") === wanted);
+    if (inCart?.name) return String(inCart.name);
+
+    const found = (this.searchResults || []).find((pr) => String(pr?.sku || "") === wanted)
+      || (this.categoryProducts || []).find((pr) => String(pr?.sku || "") === wanted);
+    if (found?.name) return String(found.name);
+
+    return wanted; // bí quá thì hiện mã, còn hơn để trống
   },
 
   getGiftRequiredQty(gift) {
