@@ -222,12 +222,29 @@ class TGS_POS_Ajax_Fake_Stock
             wp_send_json_error(['message' => $result->get_error_message()]);
         }
 
+        /*
+         * Báo số dòng THỰC SỰ ghi được, không phải số mã đã chọn. Mã bị loại vì
+         * không còn trong danh mục thì không có hàng nào vào kho — báo theo số
+         * đã chọn là nói dối người test rồi họ đi tìm hàng không có.
+         */
+        $written = (int) ($result['written'] ?? 0);
+
         wp_send_json_success([
-            'created'     => count($need),
+            'created'     => $written,
             'ledger_code' => $result['ledger_code'],
-            'message'     => 'Đã tạo phiếu ' . $result['ledger_code'] . ' — nâng tồn ' . count($need)
+            'message'     => 'Đã tạo phiếu ' . $result['ledger_code'] . ' — nâng tồn ' . $written
                 . ' mã hàng lên ' . (int) $target . '.',
         ]);
+    }
+
+    /** Lỗi MySQL gần nhất, để hiện thẳng cho người test thay vì bắt đi mò log */
+    private static function db_error_hint()
+    {
+        global $wpdb;
+
+        $error = trim((string) $wpdb->last_error);
+
+        return $error === '' ? '' : ' (' . $error . ')';
     }
 
     /** Ghi phiếu nhập + các dòng hàng, đúng cách nghiệp vụ thật vẫn ghi */
@@ -264,57 +281,139 @@ class TGS_POS_Ajax_Fake_Stock
         ]);
 
         if (!$ok) {
-            return new WP_Error('fake_ledger_failed', 'Không tạo được phiếu nhập fake.');
+            /*
+             * Kèm luôn lỗi MySQL. Đây là công cụ nội bộ chạy trên nhiều shop có
+             * lịch sử migration khác nhau — nuốt lỗi đi thì người test chỉ thấy
+             * "không tạo được" và không ai lần ra được cột nào chặn.
+             */
+            return new WP_Error(
+                'fake_ledger_failed',
+                'Không tạo được phiếu nhập fake.' . self::db_error_hint()
+            );
         }
 
         $ledger_id = (int) $wpdb->insert_id;
         $item_table = self::ledger_item_table();
-        $item_ids = [];
+
+        /*
+         * Tra MỘT lần cho cả rổ. Gọi get_product() trong vòng lặp thì mỗi mã là
+         * một lượt query sản phẩm + tồn + bảng giá — 476 mã là gần 1500 query,
+         * đủ để chạm max_execution_time và chết giữa chừng khi phiếu đã tạo rồi.
+         */
+        $product_map = TGS_POS_Global_Products::get_products_by_skus(
+            array_column($rows, 'sku'),
+            get_current_blog_id()
+        );
+
+        $item_type = defined('TGS_LEDGER_TYPE_PURCHASE') ? (int) TGS_LEDGER_TYPE_PURCHASE : 1;
+        $columns = [
+            'local_ledger_id',
+            'local_product_name_id',
+            'global_product_name_id',
+            'local_product_sku',
+            'quantity',
+            'price',
+            'local_ledger_item_unit_quantity',
+            'local_ledger_item_unit_ratio',
+            'local_ledger_item_unit_name',
+            'local_ledger_item_note',
+            'local_ledger_item_meta',
+            'local_ledger_item_type',
+            'local_ledger_item_gift_type',
+            'is_tracking',
+            'user_id',
+            'is_deleted',
+            'created_at',
+            'updated_at',
+        ];
+        $row_format = '(%d, %d, %d, %s, %f, %d, %f, %d, %s, %s, %s, %d, %d, %d, %d, %d, %s, %s)';
+
+        $pending = [];
+        $written = 0;
+
+        /*
+         * Gộp nhiều dòng vào một câu INSERT. Chọn 476 mã mà bắn 476 câu lệnh thì
+         * riêng độ trễ mạng tới MySQL đã đủ chạm max_execution_time, và khi chết
+         * giữa chừng thì phiếu đã nằm đó với nửa số hàng — tệ hơn là không tạo.
+         */
+        $flush = static function () use (&$pending, &$written, $wpdb, $item_table, $columns) {
+            if (empty($pending)) {
+                return;
+            }
+
+            $sql = 'INSERT INTO ' . $item_table . ' (' . implode(', ', $columns) . ') VALUES '
+                . implode(', ', array_column($pending, 'sql'));
+            $params = [];
+            foreach ($pending as $entry) {
+                $params = array_merge($params, $entry['values']);
+            }
+
+            $result = $wpdb->query($wpdb->prepare($sql, ...$params));
+            if ($result) {
+                $written += (int) $result;
+            }
+
+            $pending = [];
+        };
 
         foreach ($rows as $row) {
-            $product = TGS_POS_Global_Products::get_product($row['sku'], 'sku', get_current_blog_id());
+            $product = $product_map[$row['sku']] ?? null;
             $product_id = (int) ($product['global_product_name_id'] ?? 0);
             if ($product_id <= 0) {
                 continue;
             }
 
-            $inserted = $wpdb->insert($item_table, [
-                'local_ledger_id' => $ledger_id,
-                'local_product_name_id' => $product_id,
-                'global_product_name_id' => $product_id,
-                'local_product_sku' => $row['sku'],
-                'quantity' => $row['add'],
-                'price' => 0,
-                'local_ledger_item_unit_quantity' => $row['add'],
-                'local_ledger_item_unit_ratio' => 1,
-                'local_ledger_item_unit_name' => $row['unit'],
-                'local_ledger_item_note' => 'Fake tồn cho test',
-                'local_ledger_item_meta' => wp_json_encode([
-                    'sku' => $row['sku'],
-                    'created_via' => 'pos_fake_stock',
-                    'stock_before' => $row['stock'],
-                    'target' => $target,
-                ], JSON_UNESCAPED_UNICODE),
-                // type 1 = NHẬP: đây là chiều duy nhất làm tồn tăng lên
-                'local_ledger_item_type' => defined('TGS_LEDGER_TYPE_PURCHASE') ? (int) TGS_LEDGER_TYPE_PURCHASE : 1,
-                'local_ledger_item_gift_type' => 0,
-                'is_tracking' => 0,
-                'user_id' => $operator_id,
-                'is_deleted' => 0,
-                'created_at' => $now,
-                'updated_at' => $now,
-            ]);
+            $pending[] = [
+                'sql' => $row_format,
+                'values' => [
+                    $ledger_id,
+                    $product_id,
+                    $product_id,
+                    $row['sku'],
+                    $row['add'],
+                    0,
+                    $row['add'],
+                    1,
+                    (string) $row['unit'],
+                    'Fake tồn cho test',
+                    wp_json_encode([
+                        'sku' => $row['sku'],
+                        'created_via' => 'pos_fake_stock',
+                        'stock_before' => $row['stock'],
+                        'target' => $target,
+                    ], JSON_UNESCAPED_UNICODE),
+                    // type 1 = NHẬP: đây là chiều duy nhất làm tồn tăng lên
+                    $item_type,
+                    0,
+                    0,
+                    $operator_id,
+                    0,
+                    $now,
+                    $now,
+                ],
+            ];
 
-            if ($inserted) {
-                $item_ids[] = (int) $wpdb->insert_id;
+            if (count($pending) >= 100) {
+                $flush();
             }
         }
 
-        if (empty($item_ids)) {
-            return new WP_Error('fake_items_failed', 'Không ghi được dòng hàng nào cho phiếu fake.');
+        $flush();
+
+        if ($written <= 0) {
+            /*
+             * Phiếu rỗng thì vô dụng mà vẫn nằm trong sổ kho gây nhiễu — dọn đi
+             * luôn thay vì để lại rác cho người khác đi đoán.
+             */
+            $wpdb->delete(self::ledger_table(), ['local_ledger_id' => $ledger_id]);
+
+            return new WP_Error(
+                'fake_items_failed',
+                'Không ghi được dòng hàng nào cho phiếu fake.' . self::db_error_hint()
+            );
         }
 
-        return ['ledger_id' => $ledger_id, 'ledger_code' => $code];
+        return ['ledger_id' => $ledger_id, 'ledger_code' => $code, 'written' => $written];
     }
 }
 
