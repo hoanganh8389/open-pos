@@ -56,11 +56,22 @@ $tgs_trung_thu_bg = TMDPOS_PLUGIN_URL . 'assets/images/anh_nen_ban_hang.webp';
         inset: 0;
         z-index: 0;
         pointer-events: none;
+        /*
+         * ĐẬM Ở TRÊN, NHẠT DẦN XUỐNG DƯỚI — không phải ngược lại.
+         *
+         * Khung POS chừa 10px viền quanh, và ở giao diện này viền đó để lộ ảnh.
+         * Phần trên cùng của ảnh là chỗ đậm nhất (trời tím, trăng), nên dải 10px
+         * phía trên biến thành một viền tím tách hẳn khỏi panel trắng — nhìn ra
+         * như bố cục bị đẩy xuống, dù padding vẫn đều bốn phía.
+         *
+         * Phủ trắng mạnh ở đỉnh thì dải viền đó nhạt đi và liền với panel; phần
+         * giữa và dưới — chỗ trống rộng nhất — vẫn để ảnh hiện rõ.
+         */
         background-image:
             linear-gradient(180deg,
-                rgba(255, 255, 255, 0.32) 0%,
-                rgba(255, 255, 255, 0.44) 45%,
-                rgba(255, 255, 255, 0.52) 100%),
+                rgba(255, 255, 255, 0.66) 0%,
+                rgba(255, 255, 255, 0.40) 22%,
+                rgba(255, 255, 255, 0.34) 100%),
             url('<?php echo esc_url($tgs_trung_thu_bg); ?>');
         background-size: cover;
         background-position: center;
