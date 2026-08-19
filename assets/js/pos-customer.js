@@ -887,13 +887,45 @@ window.posCustomerMethods = {
     }
   },
 
-  openTodayCustomersModal() {
-    this.isLoadingTodayCustomers = true;
-    this.todayCustomers = [];
-    this.showTodayCustomersModal = true;
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * HAI NÚT NÀY MỞ TRANG CÓ SẴN, KHÔNG DỰNG MÀN RIÊNG
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Trước đây mỗi nút là một modal tự dựng bảng, tự gọi API, tự lọc. Trong khi
+   * trang Đơn hàng và Sổ chăm sóc khách hàng đã làm đúng những việc đó rồi, lại
+   * còn hơn: lọc theo cột, lọc theo ngày, xuất Excel, và xem lại được bill.
+   *
+   * Nuôi ba bản của cùng một thứ là ba lần sửa mỗi khi nghiệp vụ đổi — và chắc
+   * chắn có lần quên một bản.
+   */
 
+  /**
+   * Màn Đơn hàng bấm "Bán tiếp" → nạp khách đó vào hoá đơn đang mở.
+   *
+   * Chỉ có SĐT và tên là đủ để bán tiếp. MST / địa chỉ không lấy ở đây: lúc
+   * cần xuất hoá đơn thuế thì màn review gửi thuế mới hỏi, và ở đó nhân viên
+   * điền trực tiếp — kéo sẵn vào giỏ chỉ tổ mang theo dữ liệu cũ đã đổi.
+   */
+  applySellNextCustomer(payload) {
+    const phone = String(payload?.phone || "").trim();
+    const name = String(payload?.name || "").trim();
+
+    if (phone === "") {
+      this.showToast("info", "Đơn này là khách lẻ, không có số để nạp.");
+      return;
+    }
+
+    /*
+     * Tra lại từ server thay vì dùng luôn tên + SĐT màn Đơn hàng gửi sang.
+     *
+     * Bản ghi khách còn mã KH, điểm tích luỹ, công nợ — những thứ dòng đơn
+     * hàng không có. Lấy tạm hai trường rồi bán tiếp thì lúc thanh toán mới lòi
+     * ra là thiếu.
+     */
     const formData = new FormData();
-    formData.append("action", "tgs_pos_get_today_customers");
+    formData.append("action", "tgs_pos_search_customer");
+    formData.append("query", phone);
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
 
     fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
@@ -902,30 +934,62 @@ window.posCustomerMethods = {
     })
       .then((res) => res.json())
       .then((data) => {
-        this.isLoadingTodayCustomers = false;
-        if (data.success && Array.isArray(data.data)) {
-          this.todayCustomers = data.data.map((customer) =>
-            this.normalizeCustomer(customer),
-          );
+        const rows = (data?.success && Array.isArray(data.data)) ? data.data : [];
+        const hit = rows.find(
+          (row) => String(row?.phone || "").trim() === phone,
+        ) || rows[0];
+
+        if (hit) {
+          this.selectCustomer(hit);
+          this.showToast("success", `Đã chọn khách ${hit.name || phone}`);
           return;
         }
 
-        this.todayCustomers = [];
-        this.showToast(
-          "error",
-          data?.data?.message || "Không lấy được danh sách khách hôm nay",
-        );
+        // Không còn trong danh bạ thì vẫn bán được, chỉ là không có mã KH
+        this.selectCustomer(this.normalizeCustomer({ phone, name }));
+        this.showToast("info", `Chưa có hồ sơ cho ${phone}, đang để tạm tên trên đơn.`);
       })
       .catch(() => {
-        this.isLoadingTodayCustomers = false;
-        this.todayCustomers = [];
-        this.showToast("error", "Không lấy được danh sách khách hôm nay");
+        this.selectCustomer(this.normalizeCustomer({ phone, name }));
+        this.showToast("warning", "Không tra được hồ sơ khách, đang dùng tạm SĐT và tên.");
       });
   },
 
-  chooseTodayCustomer(customer) {
-    this.selectCustomer(customer);
-    this.showTodayCustomersModal = false;
+  /** Mở trang Đơn hàng trong modal — trang đó vốn đã mặc định lọc hôm nay */
+  openTodayOrdersScreen() {
+    this.openPosPageModal("Khách mua hôm nay", "pos-orders");
+  },
+
+  /** Mở Sổ chăm sóc khách hàng, điền sẵn SĐT khách đang chọn vào bộ lọc */
+  openCustomerCareScreen() {
+    // Tên state là selectedCustomer — this.customer không tồn tại
+    const phone = String(this.selectedCustomer?.phone || "").trim();
+    this.openPosPageModal("Lịch sử khách mua", "pos-cskh-log", phone ? { phone } : {});
+  },
+
+  /**
+   * Mở một trang POS trong modal iframe dùng chung.
+   *
+   * Cơ chế mở đã có sẵn cho menu (data-compact-page-trigger), nhưng nó gắn vào
+   * thẻ HTML. Ở đây cần gọi từ Alpine nên đi qua window.tgsPosOpenPageModal —
+   * cùng một hàm, chỉ khác đường vào, để không có hai cách mở modal.
+   */
+  openPosPageModal(title, slug, params = {}) {
+    const base = String(window.posTailwindConfig?.homeUrl || "").replace(/\/+$/, "");
+    const query = Object.entries(params)
+      .filter(([, v]) => String(v ?? "") !== "")
+      .map(([k, v]) => `${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join("&");
+
+    const url = `${base}/${slug}${query ? "?" + query : ""}`;
+
+    if (typeof window.tgsPosOpenPageModal === "function") {
+      window.tgsPosOpenPageModal(title, url);
+      return;
+    }
+
+    // Modal chưa sẵn sàng thì vẫn phải mở được, đừng để nút chết
+    window.open(url, "_blank");
   },
 
   saveCustomer() {

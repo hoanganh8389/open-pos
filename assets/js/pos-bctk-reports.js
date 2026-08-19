@@ -35,6 +35,28 @@
     from.value = today;
     to.value = today;
 
+    /*
+     * ─── MỞ SẴN THEO MỘT KHÁCH ──────────────────────────────────────────
+     *
+     * POS mở trang này qua ?phone=... khi bấm "Lịch sử khách mua". Đổ số vào ô
+     * tìm là đủ: bộ lọc phía server đã quét cả cột kh_dt.
+     *
+     * Và phải NỚI KHOẢNG NGÀY. Trang mặc định lọc đúng hôm nay — hợp lý cho
+     * báo cáo trong ngày, nhưng bấm "lịch sử khách mua" mà chỉ thấy hôm nay
+     * thì gần như luôn trống rỗng, đúng lúc nhân viên cần nhìn khách này trước
+     * giờ mua gì.
+     */
+    var initialParams = new URLSearchParams(window.location.search);
+    var presetPhone = (initialParams.get('phone') || '').trim();
+
+    if (presetPhone !== '') {
+        search.value = presetPhone;
+
+        var yearAgo = new Date();
+        yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+        from.value = yearAgo.toISOString().slice(0, 10);
+    }
+
     function esc(value) {
         var node = document.createElement('span');
         node.textContent = value == null ? '' : String(value);

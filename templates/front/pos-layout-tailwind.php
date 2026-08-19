@@ -128,6 +128,7 @@ if (
         ajaxUrl: '<?php echo admin_url('admin-ajax.php'); ?>',
         nonce: '<?php echo wp_create_nonce('tmd_pos_nonce'); ?>',
         tgsNonce: '<?php echo wp_create_nonce('tgs_pos_nonce'); ?>',
+        homeUrl: '<?php echo esc_js(home_url()); ?>',
         dashboardUrl: '<?php echo esc_js(home_url('pos-dashboard')); ?>',
         loginUrl: '<?php echo esc_js(wp_login_url(home_url('pos'))); ?>',
         storeName: '<?php echo esc_js($store_name); ?>',
@@ -3534,7 +3535,8 @@ if (
     </style>
 </head>
 
-<body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()">
+<body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()"
+    x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)">
 
     <?php
     /*
@@ -4369,15 +4371,29 @@ if (
                                     </div>
                                 </div>
 
+                                <!--
+                                    Hai nút này TRƯỚC ĐÂY mở hai modal riêng, tự dựng bảng, tự
+                                    gọi API. Nay dùng lại đúng hai trang đã có: Đơn hàng và Sổ
+                                    chăm sóc khách hàng — chúng đã có lọc theo cột, lọc theo
+                                    ngày, xuất Excel và xem lại bill. Bớt hai màn phải nuôi.
+                                -->
                                 <div class="pos-compact-customer__actions pos-compact-customer__actions--inline">
                                     <button type="button"
                                         class="pos-compact-menu__btn pos-compact-customer-action w-full"
-                                        x-on:click="openTodayCustomersModal()">Khách mua hôm
+                                        x-on:click="openTodayOrdersScreen()">Khách mua hôm
                                         nay</button>
+                                    <!--
+                                        LUÔN mở được, không phụ thuộc đã chọn khách hay chưa.
+                                        Có SĐT thì lọc sẵn theo khách đó; chưa có thì mở nguyên
+                                        sổ chăm sóc khách hàng — vẫn tra được bằng tay ngay
+                                        trong đó. Khoá nút lại chỉ để bắt nhân viên đi chọn
+                                        khách trước là thêm một bước không cần thiết.
+                                    -->
                                     <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
-                                        :class="!hasIdentifiedCustomer() ? 'opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200' : ''"
-                                        x-on:click="hasIdentifiedCustomer() ? openOrderHistory() : promptSelectCustomerSearch()"
-                                        x-text="hasIdentifiedCustomer() ? 'Lịch sử khách mua' : 'Chọn khách để xem'"></button>
+                                        x-on:click="openCustomerCareScreen()"
+                                        :title="hasIdentifiedCustomer()
+                                            ? 'Xem lịch sử mua của khách đang chọn'
+                                            : 'Mở sổ chăm sóc khách hàng'">Lịch sử khách mua</button>
                                     <button type="button"
                                         class="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
                                         :class="!canOpenExchangeReturn() ? 'opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200' : ''"
@@ -8854,245 +8870,6 @@ if (
         }
     }
     </style>
-
-    <div x-show="showTodayCustomersModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showTodayCustomersModal = false"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-[1200px] h-[78vh] overflow-hidden flex flex-col">
-            <div class="sticky top-0 bg-white border-b px-4 py-2 flex items-center justify-between">
-                <div>
-                    <div class="text-base font-bold text-slate-800">Khách mua hôm nay</div>
-                    <div class="text-[11px] text-slate-500">
-                        Bấm `Bán tiếp` để chọn nhanh khách, hoặc bấm 1 lần vào dòng để mở lịch sử mua của khách đó.
-                    </div>
-                </div>
-                <button x-on:click="showTodayCustomersModal = false" class="text-gray-400 hover:text-gray-600">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-            <div class="flex-1 min-h-0 px-4 py-3 bg-slate-50" style="max-height: 90vh; overflow-y: auto;">
-                <section
-                    class="h-full rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-                    <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200">
-                        Danh sách khách đã phát sinh mua hàng trong ngày
-                    </div>
-                    <div x-show="isLoadingTodayCustomers"
-                        class="flex-1 flex items-center justify-center text-sm text-slate-500">
-                        Đang tải...
-                    </div>
-                    <div x-show="!isLoadingTodayCustomers && todayCustomers.length === 0"
-                        class="flex-1 flex items-center justify-center text-sm text-slate-400">
-                        Hôm nay chưa có khách hàng nào phát sinh mua hàng
-                    </div>
-                    <div x-show="!isLoadingTodayCustomers && todayCustomers.length > 0"
-                        class="flex-1 min-h-0 overflow-auto">
-                        <table class="pos-compact-table pos-compact-table--history">
-                            <thead>
-                                <tr>
-                                    <th>Bán tiếp</th>
-                                    <th>STT</th>
-                                    <th>Tên KH</th>
-                                    <th>SĐT</th>
-                                    <th>MST</th>
-                                    <th>Địa chỉ</th>
-                                    <th>Đơn hôm nay</th>
-                                    <th>Tổng tiền</th>
-                                    <th>Mua cuối</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <template x-for="(customer, index) in todayCustomers" :key="customer.id">
-                                    <tr :class="(!isGuestCustomer(selectedCustomer) && selectedCustomer?.id === customer.id) ? 'is-selected' : ''"
-                                        x-on:click="openOrderHistory(customer); showTodayCustomersModal = false">
-                                        <td>
-                                            <button type="button"
-                                                class="pos-compact-menu__btn pos-continue-sell-btn pos-compact-customer-action text-[10px] px-2 py-1 min-h-0"
-                                                x-on:click.stop="chooseTodayCustomer(customer)">Bán tiếp</button>
-                                        </td>
-                                        <td x-text="index + 1"></td>
-                                        <td class="text-left font-semibold" x-text="customer.name || ''"></td>
-                                        <td class="text-left" x-text="customer.phone || ''"></td>
-                                        <td class="text-left" x-text="customer.tax_code || ''"></td>
-                                        <td class="text-left" x-text="customer.address || ''"></td>
-                                        <td class="text-right" x-text="formatNumber(customer.order_count || 0)"></td>
-                                        <td class="text-right" x-text="formatNumber(customer.total_spent || 0)"></td>
-                                        <td class="text-left" x-text="customer.last_order_at || ''"></td>
-                                    </tr>
-                                </template>
-                            </tbody>
-                            <tfoot>
-                                <tr>
-                                    <td colspan="6" class="text-right font-semibold">Tổng hợp</td>
-                                    <td class="text-right font-semibold"
-                                        x-text="formatNumber(todayCustomers.reduce((sum, customer) => sum + Number(customer.order_count || 0), 0))">
-                                    </td>
-                                    <td class="text-right font-semibold"
-                                        x-text="formatNumber(todayCustomers.reduce((sum, customer) => sum + Number(customer.total_spent || 0), 0))">
-                                    </td>
-                                    <td class="text-left font-semibold"
-                                        x-text="formatNumber(todayCustomers.length) + ' khách'"></td>
-                                </tr>
-                            </tfoot>
-                        </table>
-                    </div>
-                </section>
-            </div>
-        </div>
-    </div>
-
-    <!-- Order History Modal -->
-    <div x-show="showOrderHistoryModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
-        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showOrderHistoryModal = false"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-[1500px] h-[85vh] overflow-hidden flex flex-col">
-            <div class="sticky top-0 bg-white border-b px-4 py-2 flex items-center justify-between">
-                <div>
-                    <h3 class="text-base font-bold text-slate-800 mb-0">Lịch sử khách mua</h3>
-                    <p class="text-[11px] text-slate-500 mb-0">
-                        Bấm 1 lần vào một phiếu ở bảng trên để nạp chi tiết sản phẩm và quà tặng xuống bảng dưới.
-                    </p>
-                </div>
-                <button x-on:click="showOrderHistoryModal = false" class="text-gray-400 hover:text-gray-600">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
-            <div class="flex-1 min-h-0 px-4 py-3 bg-slate-50" style="max-height: 90vh; overflow-y: auto;">
-                <div class="h-full grid grid-rows-[minmax(260px,1fr)_minmax(220px,0.9fr)] gap-4">
-                    <section
-                        class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-                        <div class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200">
-                            Số lần mua hàng
-                        </div>
-                        <div x-show="isLoadingOrders"
-                            class="flex-1 flex items-center justify-center text-sm text-slate-500">
-                            Đang tải...
-                        </div>
-                        <div x-show="!isLoadingOrders && orderHistory.length === 0"
-                            class="flex-1 flex items-center justify-center text-sm text-slate-400">
-                            Chưa có đơn nào
-                        </div>
-                        <div x-show="!isLoadingOrders && orderHistory.length > 0"
-                            class="pos-compact-order-history__body flex-1 min-h-0">
-                            <table class="pos-compact-table pos-compact-table--history">
-                                <thead>
-                                    <tr>
-                                        <th>STT</th>
-                                        <th>Số phiếu</th>
-                                        <th>Ngày hóa đơn</th>
-                                        <th>Mã KH</th>
-                                        <th>Khách hàng</th>
-                                        <th>Nhân viên</th>
-                                        <th>Diễn giải</th>
-                                        <th>Tổng tiền</th>
-                                        <th>Chi nhánh</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template x-for="(order, index) in orderHistory" :key="order.id">
-                                        <tr :class="selectedOrderHistoryId === order.id ? 'is-selected' : ''"
-                                            x-on:click="openOrderHistoryDetail(order)">
-                                            <td x-text="index + 1"></td>
-                                            <td class="text-left font-semibold" x-text="order.code"></td>
-                                            <td class="text-left" x-text="order.created_at"></td>
-                                            <td class="text-left" x-text="order.customer_code || ''"></td>
-                                            <td class="text-left" x-text="order.customer_name || ''"></td>
-                                            <td class="text-left" x-text="order.cashier_name || ''"></td>
-                                            <td class="text-left" x-text="order.note || ''"></td>
-                                            <td class="text-right" x-text="formatNumber(order.total || 0)"></td>
-                                            <td class="text-left" x-text="order.branch_name || storeName"></td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <td colspan="7" class="text-right font-semibold">Tổng hợp</td>
-                                        <td class="text-right font-semibold"
-                                            x-text="formatNumber(orderHistory.reduce((sum, order) => sum + Number(order.total || 0), 0))">
-                                        </td>
-                                        <td class="text-left font-semibold"
-                                            x-text="formatNumber(orderHistory.length) + ' phiếu'"></td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                    </section>
-
-                    <section
-                        class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-                        <div
-                            class="px-4 py-2 text-[12px] font-semibold text-sky-700 border-b border-slate-200 flex items-center justify-between">
-                            <span>Chi tiết từng lần mua hàng</span>
-                            <span class="text-[11px] font-medium text-slate-500"
-                                x-text="selectedOrderHistoryCode ? ('Phiếu: ' + selectedOrderHistoryCode) : 'Chưa chọn phiếu'"></span>
-                        </div>
-                        <div x-show="isLoadingOrderHistoryDetail"
-                            class="flex-1 flex items-center justify-center text-sm text-slate-500">
-                            Đang tải chi tiết phiếu...
-                        </div>
-                        <div x-show="!isLoadingOrderHistoryDetail && orderHistoryDetailItems.length === 0"
-                            style="min-height: 50px;"
-                            class="flex-1 flex items-center justify-center text-sm text-slate-400">
-                            Bấm 1 lần vào một phiếu ở bảng trên để xem chi tiết
-                        </div>
-                        <div x-show="!isLoadingOrderHistoryDetail && orderHistoryDetailItems.length > 0"
-                            class="pos-compact-order-history__detail-body flex-1 min-h-0">
-                            <table class="pos-compact-table pos-compact-table--history-detail">
-                                <thead>
-                                    <tr>
-                                        <th>Mã hàng</th>
-                                        <th>Tên hàng</th>
-                                        <th>SL</th>
-                                        <th>ĐVT</th>
-                                        <th>Đơn giá</th>
-                                        <th>CK</th>
-                                        <th>Thuế VND</th>
-                                        <th>Thành tiền</th>
-                                        <th>Ghi chú</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template x-for="row in orderHistoryDetailItems" :key="row.rowKey">
-                                        <tr :class="row.isGift ? 'bg-amber-50/80' : ''">
-                                            <td class="text-left" x-text="row.sku || ''"></td>
-                                            <td class="text-left" x-text="row.name || ''"></td>
-                                            <td class="text-right" x-text="formatNumber(row.qty || 0)"></td>
-                                            <td x-text="row.unit || ''"></td>
-                                            <td class="text-right" x-text="formatNumber(row.price || 0)"></td>
-                                            <td class="text-right" x-text="formatNumber(row.discount || 0)"></td>
-                                            <td class="text-right" x-text="formatNumber(row.taxAmount || 0)"></td>
-                                            <td class="text-right" x-text="formatNumber(row.total || 0)"></td>
-                                            <td class="text-left" x-text="row.note || (row.isGift ? 'Quà tặng' : '')">
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                                <tfoot>
-                                    <tr>
-                                        <td colspan="2" class="text-right font-semibold">Tổng hợp</td>
-                                        <td class="text-right font-semibold"
-                                            x-text="formatNumber(orderHistoryDetailItems.reduce((sum, row) => sum + Number(row.qty || 0), 0))">
-                                        </td>
-                                        <td colspan="4"></td>
-                                        <td class="text-right font-semibold"
-                                            x-text="formatNumber(orderHistoryDetailItems.reduce((sum, row) => sum + Number(row.total || 0), 0))">
-                                        </td>
-                                        <td class="text-left font-semibold"
-                                            x-text="formatNumber(orderHistoryDetailItems.length) + ' dòng'"></td>
-                                    </tr>
-                                </tfoot>
-                            </table>
-                        </div>
-                    </section>
-                </div>
-            </div>
-        </div>
-    </div>
 
     <!-- QR Code Modal (Bank Transfer) -->
     <!-- QR Payment Modal (Enhanced) -->
@@ -13723,6 +13500,50 @@ if (
 
             iframe.addEventListener('load', function() {
                 loading.style.display = 'none';
+            });
+
+            /*
+             * ─── MỞ MODAL TỪ CHỖ KHÁC ───────────────────────────────────
+             *
+             * Menu mở modal bằng thuộc tính trên thẻ HTML. Nút "Khách mua hôm
+             * nay" nằm trong Alpine nên không có thẻ để gắn — expose ra đây để
+             * cả hai dùng CHUNG một hàm, thay vì viết bản mở modal thứ hai rồi
+             * hai bản lệch nhau.
+             */
+            window.tgsPosOpenPageModal = function(title, url) {
+                closeCompactMenuGroups();
+                openModal(title, url);
+            };
+
+            /*
+             * ─── IFRAME NÓI CHUYỆN NGƯỢC VỀ POS ─────────────────────────
+             *
+             * Trang Đơn hàng chạy trong iframe, bấm "Bán tiếp" ở đó phải đóng
+             * modal và điền khách vào màn bán hàng bên ngoài. Dùng postMessage
+             * chứ không thò tay vào window.parent: cùng origin nên cả hai đều
+             * chạy, nhưng postMessage có một cửa vào duy nhất, kiểm tra được
+             * nguồn gốc, và không phụ thuộc vào tên biến bên trong POS.
+             */
+            window.addEventListener('message', function(event) {
+                if (event.origin !== window.location.origin) {
+                    return;
+                }
+
+                var data = event.data || {};
+                if (data.type !== 'tgs_pos_sell_next') {
+                    return;
+                }
+
+                closeModal();
+
+                /*
+                 * Bắn CustomEvent để Alpine tự nghe, KHÔNG với tay vào
+                 * document.body._x_dataStack — đó là biến nội bộ của Alpine,
+                 * bản sau đổi tên là hỏng mà không có gì báo.
+                 */
+                window.dispatchEvent(new CustomEvent('tgs-pos-sell-next', {
+                    detail: data.customer || {},
+                }));
             });
 
         }

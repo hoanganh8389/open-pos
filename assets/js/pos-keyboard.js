@@ -244,7 +244,6 @@ window.posKeyboardMethods = {
       || this.showCompactSearchModal
       || this.showCartNoteModal
       || this.showCartVerifyModal
-      || this.showOrderHistoryModal
       || this.showExchangeReturnModal
       || this.showSessionExpiredModal
       || this.viettelItemReview?.showModal
@@ -300,10 +299,6 @@ window.posKeyboardMethods = {
     }
     if (this.showThemeModal) {
       this.showThemeModal = false;
-      return;
-    }
-    if (this.showOrderHistoryModal) {
-      this.showOrderHistoryModal = false;
       return;
     }
     if (this.showCloseTabModal) {

@@ -492,7 +492,6 @@ function initPosApp() {
     isSearchingCustomer: false,
     showCustomerDropdown: false,
     showCustomerModal: false,
-    showTodayCustomersModal: false,
     isEditingCustomer: false,
     compactQtyEditKey: "",
     compactQtyDraft: "",
@@ -521,8 +520,6 @@ function initPosApp() {
     babyBirthdateError: "",
     isValidatingPhone: false,
     existingCustomerMatch: null,
-    todayCustomers: [],
-    isLoadingTodayCustomers: false,
 
     // Promotions / Discounts
     appliedPromotions: [],
@@ -714,17 +711,14 @@ function initPosApp() {
 
     // UI / Modals
     showThemeModal: false,
-    showOrderHistoryModal: false,
     showExchangeReturnModal: false,
     showCompactPromotionModal: false,
     showCompactPageModal: false,
     compactPageModalTitle: "",
     compactPageModalUrl: "",
     isCompactPageModalLoading: false,
-    orderHistory: [],
     selectedOrderHistoryId: 0,
     selectedOrderHistoryCode: "",
-    orderHistoryDetailItems: [],
     isLoadingOrderHistoryDetail: false,
     isLoadingOrders: false,
     compactDeliveryOptions: ["Tại chỗ", "Giao nội bộ", "Giao đối tác", "Khách tự lấy"],

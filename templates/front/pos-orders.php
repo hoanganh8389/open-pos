@@ -50,6 +50,9 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <th class="py-2 px-2 text-right">Số món</th>
                         <th class="py-2 px-2">Ngày tạo</th>
                         <th class="py-2 px-2">Ghi chú</th>
+                        <!-- Chỉ có nghĩa khi trang này mở trong POS (modal iframe).
+                             Mở thẳng bằng URL thì không có ai để nạp khách sang. -->
+                        <th class="py-2 px-2 text-center js-sell-next-col" hidden>Bán tiếp</th>
                     </tr>
                     <tr class="border-b">
                         <th class="py-2 px-2"></th>
@@ -75,13 +78,14 @@ tgs_pos_layout_header('POS Orders', 'orders');
                                 placeholder="Lọc số món"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter"
                                 placeholder="Lọc ngày"></th>
+                        <th class="py-2 px-2 js-sell-next-col" hidden></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="note" class="column-filter"
                                 placeholder="Lọc ghi chú"></th>
                     </tr>
                 </thead>
                 <tbody id="order-table-body">
                     <tr id="order-empty-row">
-                        <td colspan="11" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
+                        <td colspan="12" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td>
                     </tr>
                 </tbody>
                 <tfoot id="orders-table-footer" class="sticky bottom-0 z-20 border-t-2 border-gray-200 bg-gray-50">
@@ -790,6 +794,63 @@ function renderDebtClass(order) {
     return 'order-debt order-debt--zero';
 }
 
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ * "BÁN TIẾP": NẠP KHÁCH CỦA ĐƠN NÀY SANG MÀN BÁN HÀNG
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * Trang này chạy trong iframe khi mở từ POS. Bấm nút thì gửi postMessage ra
+ * ngoài; POS đóng modal rồi tra lại hồ sơ khách theo SĐT.
+ *
+ * Cột chỉ hiện khi ĐANG nằm trong iframe — mở thẳng bằng URL thì chẳng có màn
+ * bán hàng nào để nạp sang, để nút ở đó chỉ tổ bấm rồi không thấy gì xảy ra.
+ */
+const IS_EMBEDDED_IN_POS = window.parent && window.parent !== window;
+
+/*
+ * Đơn khách lẻ thì KHÔNG có nút.
+ *
+ * Phần lớn đơn ở quầy là khách lẻ, cột SĐT trống trơn. Hiện nút trên những
+ * dòng đó thì nhân viên bấm, không có gì xảy ra, rồi bấm tiếp vì tưởng máy đơ.
+ * Không có số để nạp thì đừng mời người ta bấm.
+ */
+function renderSellNextCell(order) {
+    const phone = String(order.customer_phone || '').trim();
+    if (phone === '') {
+        return '<span class="text-gray-300" title="Đơn khách lẻ, không có số để nạp">-</span>';
+    }
+
+    return `<button type="button" class="sell-next-btn pos-btn pos-btn-sm pos-btn-primary"
+                data-phone="${escapeHtml(phone)}"
+                data-name="${escapeHtml(order.customer_name || '')}"
+                title="Chọn khách này rồi quay lại màn bán hàng">Bán tiếp</button>`;
+}
+
+function initSellNextColumn() {
+    if (!IS_EMBEDDED_IN_POS) return;
+
+    document.querySelectorAll('.js-sell-next-col').forEach((cell) => {
+        cell.hidden = false;
+    });
+}
+
+document.addEventListener('click', function (event) {
+    const btn = event.target.closest('.sell-next-btn');
+    if (!btn) return;
+
+    // Đừng để click lan lên dòng rồi mở luôn modal chi tiết bill
+    event.preventDefault();
+    event.stopPropagation();
+
+    window.parent.postMessage({
+        type: 'tgs_pos_sell_next',
+        customer: {
+            phone: btn.dataset.phone || '',
+            name: btn.dataset.name || '',
+        },
+    }, window.location.origin);
+});
+
 function renderOrdersTable() {
     const tbody = document.getElementById('order-table-body');
     if (!tbody) return;
@@ -797,7 +858,7 @@ function renderOrdersTable() {
     if (isOrdersLoading) {
         tbody.innerHTML = `
                 <tr id="order-loading">
-                    <td colspan="11" class="py-8">
+                    <td colspan="12" class="py-8">
                         <div class="flex items-center justify-center gap-2 text-gray-500 text-sm">
                             <div class="spinner"></div>
                             <span>Đang tải...</span>
@@ -811,7 +872,7 @@ function renderOrdersTable() {
 
     if (!filteredOrders.length) {
         tbody.innerHTML =
-            '<tr id="order-empty-row"><td colspan="11" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
+            '<tr id="order-empty-row"><td colspan="12" class="text-center text-gray-400 py-8">Chưa có đơn hàng nào.</td></tr>';
         updateOrdersFooter();
         return;
     }
@@ -849,9 +910,11 @@ function renderOrdersTable() {
                                 : '<span class="text-gray-300">-</span>'}
                         </div>
                     </td>
+                    <td class="py-1 px-1 text-center js-sell-next-col" hidden>${renderSellNextCell(order)}</td>
                 </tr>
             `;
     }).join('');
+    initSellNextColumn();
     updateOrdersFooter();
 }
 
