@@ -9375,13 +9375,25 @@ if (
             <!-- max-height bằng style vì lý do y hệt z-index ở trên -->
             <div class="px-6 py-4 overflow-y-auto space-y-2" style="max-height: 52vh;">
 
-                <template x-for="(b, i) in cartVerifyReport.blockers" :key="'blk' + i">
+                <!--
+                    Gom dòng trùng: cùng một món quà được nhiều chương trình
+                    khuyến mãi tặng thì trong giỏ là nhiều dòng riêng, hiện thô
+                    ra sẽ thành mấy dòng chữ giống hệt nhau — nhìn như lỗi lặp.
+                -->
+                <template x-for="(b, i) in getCartVerifyBlockerGroups()" :key="'blk' + i">
                     <div class="flex gap-3 rounded-xl border border-red-200 bg-red-50 px-3 py-2">
                         <span class="mt-0.5 text-red-500">✕</span>
                         <div class="min-w-0">
-                            <div class="font-semibold text-gray-800 truncate" x-text="b.name || b.sku"></div>
+                            <div class="font-semibold text-gray-800 truncate">
+                                <span x-text="b.name || b.sku"></span>
+                                <span x-show="b.count > 1" class="text-red-600"
+                                    x-text="' \u00d7' + b.count + ' dòng'"></span>
+                            </div>
                             <div class="text-xs text-gray-500" x-text="b.sku"></div>
                             <div class="text-sm text-red-700" x-text="b.message"></div>
+                            <div x-show="b.isGiftShadow" class="text-xs text-gray-500">
+                                Quà khuyến mãi — bỏ đi sẽ tắt luôn chương trình tặng món này
+                            </div>
                         </div>
                     </div>
                 </template>

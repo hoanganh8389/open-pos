@@ -497,7 +497,7 @@ window.posCartVerifyMethods = {
           : "Hết hàng";
         item._syncNote = msg;
         item._syncBlocked = true;
-        report.blockers.push({ sku, name: item.name, type: "out_of_stock", message: msg });
+        report.blockers.push(this._verifyBlocker(item, sku, msg));
         return;
       }
       item._syncBlocked = false;
@@ -530,7 +530,7 @@ window.posCartVerifyMethods = {
           const msg = `Tồn còn ${available}, không đủ 1 "${item.selectedSaleUnit}"`;
           item._syncNote = msg;
           item._syncBlocked = true;
-          report.blockers.push({ sku, name: item.name, type: "out_of_stock", message: msg });
+          report.blockers.push(this._verifyBlocker(item, sku, msg));
           return;
         }
 
@@ -674,6 +674,53 @@ window.posCartVerifyMethods = {
   },
 
   /** Bấm "Đã hiểu" ở modal: bỏ dòng hết hàng rồi cho bán tiếp */
+  /*
+   * Blocker phải mang theo khoá quà khuyến mãi của dòng.
+   *
+   * Dòng quà trong giỏ chỉ là BÓNG của trạng thái manualGiftEnabled /
+   * manualGiftQty — checkPromotions() dựng lại giỏ từ hai map đó. Nên muốn bỏ
+   * một dòng quà thì phải tắt cái khoá sinh ra nó, xoá mỗi dòng là vô nghĩa.
+   */
+  _verifyBlocker(item, sku, message) {
+    return {
+      sku,
+      name: item.name,
+      type: "out_of_stock",
+      message,
+      isGiftShadow: !!item?.promotionGiftShadow,
+      promoGiftKey: String(item?.promoGiftKey || ""),
+    };
+  },
+
+  /*
+   * Gom các dòng chặn trùng nhau lại để hiện cho gọn.
+   *
+   * Một mặt hàng có thể nằm trong giỏ thành NHIỀU dòng: mỗi chương trình
+   * khuyến mãi tặng cùng một món quà là một dòng riêng (khoá promoId_productId).
+   * Bốn chương trình cùng tặng hộp yến thì modal hiện bốn dòng chữ giống hệt
+   * nhau — tester nhìn tưởng phần mềm lặp lỗi, chứ thật ra là bốn dòng thật.
+   *
+   * Gom theo SKU + nội dung cảnh báo, rồi ghi "×4" cho rõ.
+   */
+  getCartVerifyBlockerGroups() {
+    const blockers = this.cartVerifyReport?.blockers || [];
+    const groups = [];
+    const index = new Map();
+
+    blockers.forEach((b) => {
+      const key = String(b.sku || "") + "|" + String(b.message || "");
+      if (index.has(key)) {
+        index.get(key).count += 1;
+        return;
+      }
+      const group = { ...b, count: 1 };
+      index.set(key, group);
+      groups.push(group);
+    });
+
+    return groups;
+  },
+
   removeBlockedCartLines() {
     const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
     const report = this.cartVerifyReport;
@@ -683,7 +730,36 @@ window.posCartVerifyMethods = {
     }
 
     const blockedSkus = new Set(report.blockers.map((b) => String(b.sku)));
-    tab.cart = tab.cart.filter((it) => !blockedSkus.has(String(it.sku || "")));
+
+    /*
+     * TẮT KHOÁ QUÀ TRƯỚC, XOÁ DÒNG SAU.
+     *
+     * Dòng quà khuyến mãi trong giỏ chỉ là bóng của manualGiftEnabled[key].
+     * Bản trước chỉ lọc tab.cart rồi gọi checkPromotions() — mà hàm đó kết thúc
+     * bằng syncPromotionGiftCartItems(), thấy khoá vẫn đang bật liền đẩy y
+     * nguyên dòng quà trở lại. Thu ngân bấm "Bỏ hàng hết tồn khỏi giỏ" bao
+     * nhiêu lần cũng vô ích, món quà hết tồn cứ nhảy vào và bill không bao giờ
+     * thanh toán được. Đúng lỗi tester bắt được.
+     */
+    const blockedGiftKeys = report.blockers
+      .filter((b) => b.isGiftShadow && b.promoGiftKey)
+      .map((b) => String(b.promoGiftKey));
+
+    if (blockedGiftKeys.length > 0) {
+      const nextEnabled = { ...(this.manualGiftEnabled || {}) };
+      blockedGiftKeys.forEach((key) => {
+        nextEnabled[key] = false;
+      });
+      this.manualGiftEnabled = nextEnabled;
+    }
+
+    tab.cart = tab.cart.filter((it) => {
+      if (it?.promotionGiftShadow) {
+        // Quà: chỉ bỏ đúng dòng của khoá bị chặn, không đụng quà khác cùng SKU
+        return !blockedGiftKeys.includes(String(it.promoGiftKey || ""));
+      }
+      return !blockedSkus.has(String(it.sku || ""));
+    });
 
     if (typeof this.updateChange === "function") this.updateChange();
     if (typeof this.queueCartStateSave === "function") this.queueCartStateSave();
@@ -693,7 +769,8 @@ window.posCartVerifyMethods = {
     this.showCartVerifyModal = false;
 
     if (typeof this.showToast === "function") {
-      this.showToast("info", `Đã bỏ ${blockedSkus.size} mặt hàng hết tồn khỏi giỏ`);
+      const removed = blockedSkus.size + blockedGiftKeys.length;
+      this.showToast("info", `Đã bỏ ${removed} mặt hàng hết tồn khỏi giỏ`);
     }
   },
 };
