@@ -365,65 +365,26 @@ window.posOrderMethods = {
   /**
    * Chốt modal thu tiền mặt.
    *
-   * MỌI cảnh báo gom vào ĐÚNG MỘT modal xác nhận, không hỏi nối tiếp nhau.
-   * Hỏi nối tiếp vừa bắt NVBH bấm Enter thêm một nhịp ở đúng khâu cuối, vừa
-   * dễ sinh lỗi chồng modal (đã từng làm đơn không được tạo).
+   * Bản này thu ĐÚNG số tiền hoá đơn nên không còn gì để hỏi lại: không có
+   * "khách trả thiếu", không có "gõ nhầm số khổng lồ", không có thu dôi. Bấm
+   * xác nhận là ra đơn.
+   *
+   * Mấy nhánh cảnh báo cũ đã bỏ hẳn thay vì để đó cho chắc — chúng không bao
+   * giờ chạy được nữa, và code chết ở khâu tiền là thứ dễ làm người sau hiểu
+   * nhầm rằng hệ thống vẫn cho bán nợ.
    */
   confirmCashInput() {
-    const error = this.getCashValidationError();
-    if (error) {
-      this.showToast('warning', error);
-      return;
-    }
-
-    const given = this.getCashGivenAmount();
-    const total = this.getCashDueAmount();
-    const received = this.getCashActualReceived();
-
-    let title = '';
-    const notes = [];
-
-    // Thu thiếu: nói rõ vì đơn sẽ treo công nợ
-    if (received < total) {
-      title = 'Khách trả thiếu — vẫn tạo đơn?';
-      notes.push(
-        `Thực nhận ${this.formatNumber(received)}đ, còn thiếu ${this.formatNumber(total - received)}đ `
-          + `so với hoá đơn ${this.formatNumber(total)}đ. Đơn sẽ ghi nhận khoản còn nợ để thu thêm sau.`
-      );
-    } else if (given - total >= 10000000) {
-      // Chặn sự cố gõ nhầm ra số khổng lồ: số này đi thẳng vào phiếu thu
-      title = 'Số tiền khách đưa có đúng không?';
-      notes.push(
-        `Khách đưa ${this.formatNumber(given)}đ cho hoá đơn ${this.formatNumber(total)}đ. Bạn chắc chắn chứ?`
-      );
-    }
-
-    /*
-     * KHÔNG hỏi lại "khách lẻ hay không".
-     *
-     * Phần lớn đơn tại quầy là khách lẻ, hỏi mỗi đơn là thêm một nhịp Enter
-     * cho việc mà nhân viên đã biết. Hai câu hỏi còn lại ở trên vẫn giữ vì
-     * chúng cảnh báo SỐ TIỀN — thứ mà bấm nhầm là mất tiền thật.
-     */
-
-    if (!notes.length) {
-      this.finalizeCashInput(given);
-      return;
-    }
-
-    this.showConfirm(title, notes.join(' '), () => this.finalizeCashInput(given));
+    this.finalizeCashInput(this.getCashDueAmount());
   },
 
   finalizeCashInput(given) {
     this.showCashInputModal = false;
     this.customerCashGiven = given;
-    // Tiền trả lại do nhân viên chốt, KHÔNG suy ra từ hiệu số — phần lẻ do
-    // làm tròn nằm lại trong két chứ không thối cho khách.
-    this.customerCashChange = this.getCashChangeAmount();
+    // Thu đúng tiền hoá đơn nên không thối lại đồng nào
+    this.customerCashChange = 0;
 
     this.processSubmitOrder();
   },
-
   parseCashInputValue(value) {
     // Số truyền vào từ code (tổng tiền hoá đơn) phải LÀM TRÒN, không được
     // bóc chữ số. Tổng tiền hay lẻ thập phân do sai số dấu phẩy động
