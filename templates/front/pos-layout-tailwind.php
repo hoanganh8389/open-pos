@@ -9468,6 +9468,7 @@ if (
                                     placeholder="0" :value="cashChangeValue"
                                     x-on:input="handleCashChangeInput($event)"
                                     x-on:focus="$event.target.select()"
+                                    x-on:blur="handleCashChangeBlur()"
                                     x-on:keydown.enter="handleCashInputEnter()" />
                             </div>
                             <!-- Báo ngay lúc gõ, đừng để tới lúc bấm Enter mới

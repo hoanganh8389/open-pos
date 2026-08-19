@@ -331,6 +331,18 @@ window.posOrderMethods = {
       : this.formatNumber(parseInt(digits, 10) || 0);
   },
 
+  /**
+   * Rời khỏi ô "Trả lại khách" mà vẫn đang để trống (gõ dở rồi xoá, hoặc lỡ
+   * tay xoá số điền sẵn) — điền lại số gợi ý cho NVBH THẤY RÕ con số đang
+   * dùng, thay vì để ô trống rồi âm thầm tính ngầm bên trong
+   * (getCashChangeAmount() vẫn rơi về đúng số này dù ô có trống hay không).
+   */
+  handleCashChangeBlur() {
+    if (!this.isCashAmountFilled(this.cashChangeValue)) {
+      this.setCashChangeAmount(this.getSuggestedChangeAmount());
+    }
+  },
+
   /** Ô tiền đã được nhập chưa — rỗng khác hẳn với số 0 */
   isCashAmountFilled(value) {
     return String(value ?? '').trim() !== '';
