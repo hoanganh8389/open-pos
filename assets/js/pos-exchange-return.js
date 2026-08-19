@@ -119,15 +119,54 @@ window.posExchangeReturnMethods = {
    * đúng bằng tiền hoàn — sai sổ mà không ai thấy ngay. Phần chênh chỉ là thứ
    * nhân viên cầm tay, hiện ở hộp xác nhận.
    */
-  confirmExchangeCheckout() {
+  async confirmExchangeCheckout() {
     if (!this.hasPendingExchangeReturn()) return;
 
     this.showExchangeConfirmModal = false;
+
+    /*
+     * ─── ÉP TIỀN MẶT CHO CẢ HAI PHIẾU ───────────────────────────────────
+     *
+     * Nhân viên có thể đã chọn QR hoặc chia tiền ở ô "Hình thức TT" trước khi
+     * bấm hoàn đối trừ. Đối trừ thì bỏ qua hết: phiếu hoàn chi tiền mặt, phiếu
+     * bán mới thu tiền mặt.
+     *
+     * Vì hai phiếu phải khớp nhau. Phiếu hoàn chi tiền mặt mà phiếu bán ghi
+     * chuyển khoản thì đối chiếu két cuối ngày lệch đúng phần chênh, và không
+     * ai lần ra vì mỗi phiếu nhìn riêng đều hợp lệ.
+     */
+    const chosen = String(this.paymentMethod || "");
     this.paymentMethod = "cash";
+    this.isSplitPayment = false;
+    this.splitPayments = [];
+
+    if (chosen !== "" && chosen !== "cash") {
+      this.showToast?.(
+        "info",
+        "Đổi trả đối trừ chỉ hỗ trợ tiền mặt — đã chuyển hình thức thanh toán về tiền mặt.",
+      );
+    }
+
     this.customerCashGiven = Math.max(0, Math.round(this.getTotalWithTax() || 0));
     this.customerCashChange = 0;
 
-    this.processSubmitOrder();
+    /*
+     * ĐI QUA submitOrder(), KHÔNG gọi thẳng processSubmitOrder().
+     *
+     * submitOrder() còn làm hai việc mà đơn nào cũng cần: kiểm mã hàng đã khai
+     * thuế suất chưa, và đối chiếu lại tồn/giá với server (force). Gọi tắt là
+     * hoá đơn đối trừ thành loại đơn duy nhất không được kiểm — mà nó lại là
+     * loại đụng vào kho hai chiều cùng lúc.
+     *
+     * Cờ dưới đây mở cổng chặn ở đầu submitOrder(), vì chính cổng đó vừa kéo
+     * ta về hộp xác nhận này. Xoá ngay sau khi xong để hoá đơn sau không lọt.
+     */
+    this._exchangeCheckoutConfirmed = true;
+    try {
+      await this.submitOrder();
+    } finally {
+      this._exchangeCheckoutConfirmed = false;
+    }
   },
 
   cancelPendingExchangeReturn() {

@@ -30,6 +30,27 @@ window.posOrderMethods = {
     }
 
     /*
+     * ─── ĐANG ĐỐI TRỪ THÌ LUÔN QUA HỘP XÁC NHẬN ĐỐI TRỪ ─────────────────
+     *
+     * Đổi nhãn cái nút "Thanh toán" là CHƯA ĐỦ. Còn nhiều đường khác chốt đơn:
+     * nút "Tiến hành thanh toán" trong modal khuyến mãi, phím Enter, và hai
+     * nút submitOrder() ở giao diện cũ. Đi lối nào cũng lọt thẳng vào luồng
+     * thanh toán thường, rồi modal thu tiền hiện số của phiếu bán thay vì phần
+     * chênh — đúng lỗi người dùng gặp: dải đối trừ ghi 831.000 mà hộp thu tiền
+     * hỏi 870.000.
+     *
+     * Chặn ở submitOrder() vì đây là chỗ MỌI hình thức thanh toán đều đi qua
+     * (tiền mặt, chuyển khoản, QR, chia tiền). Thêm lối vào mới sau này cũng
+     * tự đúng, không phải nhớ vá thêm chỗ nào.
+     */
+    if (typeof this.hasPendingExchangeReturn === "function"
+      && this.hasPendingExchangeReturn()
+      && !this._exchangeCheckoutConfirmed) {
+      this.openExchangeConfirmModal();
+      return;
+    }
+
+    /*
      * Cổng thuế đặt ngay đầu submitOrder vì đây là chỗ mọi hình thức thanh
      * toán (tiền mặt, chuyển khoản, QR, chia tiền) đều đi qua. Server cũng
      * chặn lần nữa — chỗ này chỉ để thu ngân biết sớm, khỏi thao tác thừa.
@@ -69,6 +90,17 @@ window.posOrderMethods = {
 
     if (!this.canSubmit()) return;
     if (typeof this.openPromoReminderOnCheckout === "function" && this.openPromoReminderOnCheckout()) {
+      return;
+    }
+
+    /*
+     * Đối trừ đã xác nhận rồi thì KHÔNG hỏi tiền mặt lần nữa — hộp xác nhận
+     * đối trừ đã nói rõ cầm của khách bao nhiêu. Đi thẳng như thể vừa bấm
+     * xong modal thu tiền, tiền ghi sổ vẫn là tiền của phiếu bán.
+     */
+    if (typeof this.hasPendingExchangeReturn === "function"
+      && this.hasPendingExchangeReturn()) {
+      this.finalizeCashInput(this.getCashDueAmount());
       return;
     }
 

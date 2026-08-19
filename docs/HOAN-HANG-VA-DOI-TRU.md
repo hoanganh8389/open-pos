@@ -168,6 +168,33 @@ Hàng bán mới (thu tiền mặt)   78.000
 Trả lại khách từ két         382.000 đ
 ```
 
+### Mọi lối vào thanh toán đều bị kéo về hộp này
+
+Đổi nhãn cái nút là **chưa đủ**. Còn nhiều đường khác chốt đơn:
+
+- nút "Tiến hành thanh toán" trong modal khuyến mãi
+- phím Enter
+- hai nút `submitOrder()` ở giao diện cũ
+
+Nên chốt chặn đặt ở **`submitOrder()`** — chỗ mọi hình thức thanh toán đều đi
+qua. Thêm lối vào mới sau này cũng tự đúng.
+
+`confirmExchangeCheckout()` bật cờ `_exchangeCheckoutConfirmed` để đi qua chính
+cổng đó, rồi gọi `submitOrder()` — **không gọi tắt `processSubmitOrder()`**, vì
+`submitOrder()` còn kiểm mã hàng đã khai thuế suất chưa và đối chiếu lại tồn/giá
+với server. Gọi tắt là hoá đơn đối trừ thành loại duy nhất không được kiểm, mà
+nó lại là loại đụng vào kho hai chiều cùng lúc.
+
+### Cả hai phiếu đều TIỀN MẶT
+
+Nhân viên có thể đã chọn QR hoặc chia tiền trước khi bấm hoàn đối trừ.
+`confirmExchangeCheckout()` ép về tiền mặt, xoá `splitPayments`, và báo một câu
+cho biết đã đổi.
+
+Vì **hai phiếu phải khớp nhau**: phiếu hoàn chi tiền mặt mà phiếu bán ghi chuyển
+khoản thì đối chiếu két cuối ngày lệch đúng phần chênh, và không ai lần ra được
+vì mỗi phiếu nhìn riêng đều hợp lệ.
+
 ### Con số HIỆN khác con số GHI SỔ
 
 | | Giá trị | Ở đâu |
