@@ -2999,6 +2999,59 @@ window.posPromotionMethods = {
   },
 
   /**
+   * Hạ hẳn manualGiftQty về trần chính sách, trả về danh sách suất bị cắt.
+   *
+   * Kẹp lúc cấp phát là đủ để giỏ không bao giờ sai, nhưng con số cũ vẫn nằm
+   * trong manualGiftQty và sẽ bật lại ngay khi trần nới ra — nhân viên không hề
+   * yêu cầu điều đó. Hạ hẳn xuống thì trạng thái khớp với thứ đang hiện.
+   *
+   * @returns {{key: string, sku: string, name: string, from: number, to: number}[]}
+   */
+  _clampGiftQtyToPolicy(manualGifts) {
+    const cut = [];
+    const next = { ...(this.manualGiftQty || {}) };
+
+    (Array.isArray(manualGifts) ? manualGifts : []).forEach((gift) => {
+      const key = this._manualGiftKey(gift);
+      if (!(key in next)) return;
+
+      const max = Math.max(0, parseInt(gift?.suggestedQty ?? gift?.quantity ?? 1, 10) || 0);
+      const current = Math.max(0, parseInt(next[key], 10) || 0);
+      if (current <= max) return;
+
+      next[key] = max;
+      cut.push({
+        key,
+        sku: String(gift?.sku || ""),
+        name: String(gift?.productName || gift?.sku || "quà"),
+        from: current,
+        to: max,
+      });
+    });
+
+    if (cut.length > 0) {
+      this.manualGiftQty = next;
+    }
+
+    return cut;
+  },
+
+  /** Suất quà bị cắt vì trần tụt — phải nói, vì khách đang đứng đó chờ */
+  _notifyGiftPolicyCut(cut) {
+    if (!Array.isArray(cut) || cut.length === 0 || typeof this.showToast !== "function") {
+      return;
+    }
+
+    const names = Array.from(new Set(cut.map((c) => c.name)));
+    this.showToast(
+      "warning",
+      `Suất quà giảm theo hàng mua: ${names.slice(0, 2).join(", ")}`
+        + (names.length > 2 ? ` và ${names.length - 2} mã khác` : "")
+        + ". Số lượng quà đã hạ về mức được tặng.",
+    );
+  },
+
+  /**
    * Chốt mỗi chương trình được tặng bao nhiêu, sau khi chia tồn.
    *
    * @returns {Map<string, number>} khoá quà → số lượng (theo ĐVT của quà)
@@ -3009,7 +3062,23 @@ window.posPromotionMethods = {
 
     manualGifts.forEach((gift) => {
       const key = this._manualGiftKey(gift);
-      const want = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+
+      /*
+       * KẸP THEO TRẦN CHÍNH SÁCH NGAY TẠI ĐÂY.
+       *
+       * Đây là chốt chặn duy nhất quyết định bao nhiêu quà vào giỏ, nên kẹp ở
+       * đây thì bất biến "không bao giờ vượt trần" đúng với MỌI đường vào —
+       * nút +/−, gõ tay, chọn ở bảng khuyến mãi, hay khuyến mãi tự tính lại.
+       *
+       * Bản trước chỉ kẹp theo tồn kho. Nhân viên chỉnh tay quà lên 8 rồi giảm
+       * hàng mua làm suất tụt còn 3 thì con số 8 vẫn nằm nguyên trong
+       * manualGiftQty và vẫn ra 8 lọ nếu kho còn đủ — shop mất hàng.
+       */
+      const policyMax = Math.max(0, parseInt(gift?.suggestedQty ?? gift?.quantity ?? 1, 10) || 0);
+      const want = Math.min(
+        Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0),
+        policyMax,
+      );
 
       if (!this.isManualGiftEnabled(gift) || !(want > 0)) {
         allowed.set(key, 0);
@@ -3094,6 +3163,13 @@ window.posPromotionMethods = {
      * nhất. Nếu mỗi vòng tự tính lại thì thứ tự duyệt khác nhau sẽ ra kết quả
      * khác nhau, và dòng quà cũ với dòng quà mới sẽ không khớp số.
      */
+    /*
+     * Hạ về trần TRƯỚC khi chia. Trần có thể vừa tụt xuống vì khách bớt hàng
+     * mua, mà số lượng nhân viên đặt trước đó thì vẫn nằm nguyên trong
+     * manualGiftQty.
+     */
+    this._notifyGiftPolicyCut(this._clampGiftQtyToPolicy(manualGifts));
+
     const allowed = this._allocateGiftQuantities(manualGifts, tab);
     this._notifyGiftTrim(manualGifts, allowed);
 

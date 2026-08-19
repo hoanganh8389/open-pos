@@ -335,6 +335,8 @@ window.posCartVerifyMethods = {
       this._verifyLine(item, stockMap, configMap, report, tab);
     }
 
+    this._verifyGiftQuotas(report);
+
     // Giỏ vừa đổi số lượng/giá → tính lại tiền và khuyến mãi
     if (report.changes.length > 0) {
       if (typeof this.updateChange === "function") this.updateChange();
@@ -343,6 +345,38 @@ window.posCartVerifyMethods = {
     }
 
     return report;
+  },
+
+  /**
+   * Chốt chặn cuối trước khi thanh toán: không suất quà nào được vượt mức
+   * chương trình cho.
+   *
+   * Đúng ra bộ cấp phát đã kẹp rồi nên chỗ này không bao giờ bắt được gì. Vẫn
+   * để, vì quà vượt trần là shop mất hàng thật — và đây là điểm cuối cùng còn
+   * sửa được trước khi đơn chốt. Kiểm một lượt rẻ hơn nhiều so với một lần lọt.
+   */
+  _verifyGiftQuotas(report) {
+    if (typeof this.getGiftProducts !== "function"
+      || typeof this._clampGiftQtyToPolicy !== "function") {
+      return;
+    }
+
+    const manualGifts = this.getGiftProducts().filter((gift) => gift?.isManualGift);
+    const cut = this._clampGiftQtyToPolicy(manualGifts);
+    if (cut.length === 0) return;
+
+    cut.forEach((one) => {
+      report.changes.push({
+        sku: one.sku,
+        name: one.name,
+        type: "gift_over_max",
+        message: `Quà vượt mức được tặng: ${one.from} → ${one.to}`,
+      });
+    });
+
+    if (typeof this.syncPromotionGiftCartItems === "function") {
+      this.syncPromotionGiftCartItems();
+    }
   },
 
   /**
