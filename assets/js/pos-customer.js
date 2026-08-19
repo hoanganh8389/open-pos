@@ -960,6 +960,16 @@ window.posCustomerMethods = {
     this.openPosPageModal("Khách mua hôm nay", "pos-orders");
   },
 
+  /*
+   * Mở Tổng quan ngay tại quầy.
+   *
+   * Doanh thu là thứ nhân viên liếc mấy lần một ca — mà đường cũ là Menu →
+   * Tổng quan → Tổng quan, ba lần bấm cho một câu hỏi hỏi suốt ngày.
+   */
+  openRevenueScreen() {
+    this.openPosPageModal("Tổng quan", "pos-dashboard");
+  },
+
   /** Mở Sổ chăm sóc khách hàng, điền sẵn SĐT khách đang chọn vào bộ lọc */
   openCustomerCareScreen() {
     // Tên state là selectedCustomer — this.customer không tồn tại

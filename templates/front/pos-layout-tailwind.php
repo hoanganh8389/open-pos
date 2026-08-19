@@ -4597,6 +4597,14 @@ if (
                                         :title="hasIdentifiedCustomer()
                                             ? 'Xem lịch sử mua của khách đang chọn'
                                             : 'Mở sổ chăm sóc khách hàng'">Lịch sử khách mua</button>
+                                    <!--
+                                        Doanh thu là thứ nhân viên liếc mấy lần một ca. Đường cũ
+                                        là Menu → Tổng quan → Tổng quan: ba lần bấm cho một câu
+                                        hỏi hỏi suốt ngày. Ô lưới này vốn đã chia sẵn 3 cột.
+                                    -->
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-customer-action"
+                                        x-on:click="openRevenueScreen()"
+                                        title="Xem doanh thu, tiền mặt và phiếu chi trong ngày">Xem doanh thu</button>
                                 </div>
                             </div>
 
