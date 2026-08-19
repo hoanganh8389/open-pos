@@ -1146,14 +1146,6 @@ async function openReturnModal(saleLedgerId) {
     }
 }
 
-function openReturnModalFromDetail() {
-    const orderId = Number((currentOrderDetail && currentOrderDetail.id) || 0);
-    if (Number((currentOrderDetail && currentOrderDetail.has_return) || 0) > 0) return;
-    if (orderId <= 0) return;
-    closeOrderDetail();
-    openReturnModal(orderId);
-}
-
 /**
  * Dải nhắc phiếu cha ↔ phiếu tách mã Z ở đầu modal hoàn.
  * Đơn tách bill mà chỉ hoàn một phiếu là sót hàng, nên nhắc ngay chỗ thao tác.
@@ -1566,7 +1558,19 @@ function updateOrderDetailActions() {
 
 function openReturnModalFromDetail() {
     const orderId = Number((currentOrderDetail && currentOrderDetail.id) || 0);
-    if (Number((currentOrderDetail && currentOrderDetail.has_return) || 0) > 0) return;
+
+    /*
+     * ─── KHÔNG CHẶN ĐƠN ĐÃ TỪNG HOÀN ────────────────────────────────
+     *
+     * Ở đây từng có `if (has_return > 0) return;` — sót lại từ hồi nút bị
+     * khoá sau lần hoàn đầu tiên. Khi mở cho hoàn nhiều đợt, nhãn nút đổi
+     * thành "Hoàn tiếp" nhưng dòng chặn vẫn còn — mà nhãn đó CHỈ xuất hiện
+     * đúng lúc has_return > 0. Nên nút "Hoàn tiếp" chưa bao giờ chạy được,
+     * bấm vào im lặng tuyệt đối.
+     *
+     * Việc "còn gì để hoàn nữa không" đã có bảng trong modal lo: dòng nào
+     * hết số thì ô nhập tự mờ, hết sạch thì báo đã hoàn toàn bộ.
+     */
 
     const eligibility = getReturnEligibilityInfo(currentOrderDetail);
     if (!eligibility.eligible) {
@@ -1577,7 +1581,12 @@ function openReturnModalFromDetail() {
         return;
     }
 
-    if (orderId <= 0) return;
+    // Thiếu mã đơn thì PHẢI nói, đừng lặp lại đúng cái bẫy im lặng ở trên
+    if (orderId <= 0) {
+        alert('Không xác định được phiếu bán hàng để hoàn. Tải lại trang rồi thử lại.');
+        return;
+    }
+
     closeOrderDetail();
     openReturnModal(orderId);
 }
