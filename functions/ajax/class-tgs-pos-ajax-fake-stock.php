@@ -419,7 +419,36 @@ class TGS_POS_Ajax_Fake_Stock
             );
         }
 
-        return ['ledger_id' => $ledger_id, 'ledger_code' => $code, 'written' => $written];
+        /*
+         * local_ledger_item_id là danh sách JSON id các dòng hàng của phiếu —
+         * mọi phiếu thật (bán, hoàn, chuyển kho, điều chỉnh xuất) đều ghi cột
+         * này, các màn tra cứu đọc nó để dựng lại phiếu. Bỏ trống là phiếu nhìn
+         * như không có hàng.
+         *
+         * Đọc ngược lại từ DB chứ không gom insert_id: câu INSERT gộp nhiều
+         * VALUES chỉ trả về id ĐẦU TIÊN, suy ra các id sau bằng cách cộng dồn là
+         * đặt cược vào việc auto_increment luôn liền mạch — không đúng khi có
+         * phiên khác chen vào giữa.
+         */
+        $item_ids = array_map('intval', (array) $wpdb->get_col($wpdb->prepare(
+            "SELECT local_ledger_item_id FROM {$item_table}
+              WHERE local_ledger_id = %d
+              ORDER BY local_ledger_item_id ASC",
+            $ledger_id
+        )));
+
+        $wpdb->update(
+            self::ledger_table(),
+            ['local_ledger_item_id' => wp_json_encode($item_ids, JSON_UNESCAPED_UNICODE)],
+            ['local_ledger_id' => $ledger_id]
+        );
+
+        return [
+            'ledger_id' => $ledger_id,
+            'ledger_code' => $code,
+            'written' => $written,
+            'item_ids' => $item_ids,
+        ];
     }
 }
 
