@@ -64,7 +64,14 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     ['key' => 'stock_max_existing', 'label' => 'Đăng ký max hàng có sẵn', 'url' => home_url('pos-stock-max-existing'), 'icon' => 'layers'],
                     ['key' => 'stock_max_new', 'label' => 'Đăng ký max hàng mới', 'url' => home_url('pos-stock-max-new'), 'icon' => 'spark-box'],
                     ['key' => 'selling_policies', 'label' => 'Chính sách bán hàng', 'url' => home_url('pos-selling-policies'), 'icon' => 'shield-doc'],
-                    ['key' => 'viettel_tax', 'label' => 'Gửi thuế', 'url' => home_url('pos-viettel-tax'), 'icon' => 'paper-plane'],
+                    /*
+                     * Ở layout gọn, mục này được ĐẨY RA làm menu riêng trên
+                     * thanh trên cùng — xem $compact_promoted_keys trong
+                     * pos-layout-tailwind.php. Hoá đơn chưa gửi được mà nằm im
+                     * hai ngày là chuyện thuế, không phải chuyện "thiết lập";
+                     * chôn nó trong menu con thì không ai mở ra xem.
+                     */
+                    ['key' => 'viettel_tax', 'label' => 'Kiểm tra gửi thuế', 'url' => home_url('pos-viettel-tax'), 'icon' => 'paper-plane'],
                     // Không trỏ tới trang nào: JS của tgs-pos-qr-modal bắt đúng
                     // chuỗi '#tgs-qr-config' này rồi mở modal khai báo QR ngay
                     // tại chỗ. Xem TGS_POS_QR_Frontend::MENU_SENTINEL.

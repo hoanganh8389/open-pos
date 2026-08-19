@@ -34,25 +34,40 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 px-2 text-center">STT</th>
-                        <th class="py-2 px-2">Mã đơn</th>
-                        <th class="py-2 px-2">Khách hàng</th>
-                        <th class="py-2 px-2">SĐT</th>
+                        <th class="py-2 px-2 orders-th-id">Mã đơn</th>
+                        <th class="py-2 px-2 orders-th-id">Khách hàng</th>
+                        <th class="py-2 px-2 orders-th-id">SĐT</th>
                         <!-- data-type="text": đây là HÌNH THỨC thanh toán, không phải
                              số tiền. Khai rõ để lưới không đoán nhầm sang cột tiền
                              rồi lọc theo kiểu số. -->
                         <th class="py-2 px-2" data-type="text">Thanh toán</th>
-                        <th class="py-2 px-2 text-right">Tổng tiền</th>
+                        <!-- Hai cột tiền khai cố định 118px: đủ cho số lớn nhất thực
+                             tế (11.375.500đ) cộng dấu sắp xếp. Không khai thì lưới
+                             chia đều chỗ thừa vào đây, hai cột tiền phình ra rộng
+                             hơn cả cột Ghi chú — nhìn lệch mà chẳng đọc thêm được gì. -->
+                        <th class="py-2 px-2 text-right orders-th-money" data-grid-fixed="118">Tổng tiền</th>
                         <!-- Tiền THẬT đã thu (cộng mọi phiếu thu) và phần còn thiếu.
                              Trước đây phiếu thu luôn ghi bằng tổng đơn nên hai cột
                              này vô nghĩa; nay phiếu thu ghi đúng tiền vào két. -->
-                        <th class="py-2 px-2 text-right">Đã thu</th>
-                        <th class="py-2 px-2 text-right">Còn nợ</th>
+                        <th class="py-2 px-2 text-right orders-th-money" data-grid-fixed="118">Đã thu</th>
+                        <!-- Sắp tới không cho nợ nữa: cột này gần như luôn 0đ.
+                             data-grid-fixed → pos-smart-grid giữ đúng 58px và KHÔNG
+                             chia phần dư vào đây; không có nó thì lưới chia đều chỗ
+                             thừa cho mọi cột, cột hẹp lại phình về bằng các cột khác.
+                             Nhãn rút còn "Nợ" cho vừa; tiêu đề đầy đủ nằm ở title. -->
+                        <th class="py-2 px-2 text-right orders-col-debt" data-grid-fixed="58"
+                            title="Còn nợ">Nợ</th>
                         <th class="py-2 px-2 text-right">Số món</th>
                         <th class="py-2 px-2">Ngày tạo</th>
-                        <th class="py-2 px-2">Ghi chú</th>
+                        <!-- Cột dính "Bán tiếp" nằm ĐÈ lên mép phải bảng, mà Ghi chú
+                             là cột ngay sát nó. Để mặc thì phần chữ cuối luôn bị che.
+                             Không khai cố định: cột này nhận hết phần dư sau khi các
+                             cột cố định đã lấy đủ. -->
+                        <th class="py-2 px-2 orders-col-note">Ghi chú</th>
                         <!-- Chỉ có nghĩa khi trang này mở trong POS (modal iframe).
                              Mở thẳng bằng URL thì không có ai để nạp khách sang. -->
-                        <th class="py-2 px-2 text-center js-sell-next-col" hidden>Bán tiếp</th>
+                        <th class="py-2 px-2 text-center js-sell-next-col orders-col-sticky" hidden
+                            data-grid-fixed="64">Bán tiếp</th>
                     </tr>
                     <tr class="border-b">
                         <th class="py-2 px-2"></th>
@@ -73,7 +88,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <th class="py-2 px-2"><input type="text" data-col-filter="total" class="column-filter"
                                 placeholder="Lọc tiền"></th>
                         <th class="py-2 px-2"></th>
-                        <th class="py-2 px-2"></th>
+                        <th class="py-2 px-2 orders-col-debt"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="items" class="column-filter"
                                 placeholder="Lọc số món"></th>
                         <th class="py-2 px-2"><input type="text" data-col-filter="created" class="column-filter"
@@ -82,7 +97,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                                 placeholder="Lọc ghi chú"></th>
                         <!-- Ô trống cho cột "Bán tiếp" — phải nằm SAU ô lọc ghi chú để
                              khớp thứ tự hàng tiêu đề, nếu không mọi ô lọc lệch một cột. -->
-                        <th class="py-2 px-2 js-sell-next-col" hidden></th>
+                        <th class="py-2 px-2 js-sell-next-col orders-col-sticky" hidden></th>
                     </tr>
                 </thead>
                 <tbody id="order-table-body">
@@ -92,13 +107,16 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </tbody>
                 <tfoot id="orders-table-footer" class="sticky bottom-0 z-20 border-t-2 border-gray-200 bg-gray-50">
                     <tr class="text-sm font-semibold text-gray-700">
-                        <td class="py-2 px-2 text-center" id="orders-footer-count">0</td>
+                        <td class="py-2 px-2 text-center orders-foot-count" id="orders-footer-count">0</td>
                         <td colspan="4" class="py-2 px-2"></td>
-                        <td class="py-2 px-2 text-right" id="orders-footer-total">0đ</td>
-                        <td class="py-2 px-2 text-right" id="orders-footer-paid">0đ</td>
-                        <td class="py-2 px-2 text-right" id="orders-footer-debt">0đ</td>
-                        <td class="py-2 px-2 text-right" id="orders-footer-items">0</td>
+                        <td class="py-2 px-2 text-right orders-foot-money" id="orders-footer-total">0đ</td>
+                        <td class="py-2 px-2 text-right orders-foot-money" id="orders-footer-paid">0đ</td>
+                        <td class="py-2 px-2 text-right orders-col-debt" id="orders-footer-debt">0đ</td>
+                        <td class="py-2 px-2 text-right orders-foot-count" id="orders-footer-items">0</td>
                         <td colspan="2" class="py-2 px-2"></td>
+                        <!-- Ô chân trang cho cột dính. Thiếu ô này thì hàng tổng ngắn
+                             hơn hàng dữ liệu một cột, và cột dính mất nền ở chân bảng. -->
+                        <td class="py-2 px-2 js-sell-next-col orders-col-sticky" hidden></td>
                     </tr>
                 </tfoot>
             </table>
@@ -147,6 +165,150 @@ include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-return-modal.php';
 
 
 <style>
+/* ─── CỘT "BÁN TIẾP" DÍNH BÊN PHẢI ────────────────────────────────────────
+ *
+ * Bảng này nhiều cột, và ở máy để 125% thì cột cuối trôi ra ngoài vùng nhìn —
+ * nút Bán tiếp có đó mà nhân viên phải kéo ngang mới thấy, nên coi như không
+ * có. Ghim nó vào mép phải khung cuộn.
+ *
+ * Dùng `position: sticky` chứ KHÔNG dùng `absolute`: absolute lấy mốc là khối
+ * cha đã định vị, không phải mép vùng cuộn, nên ô sẽ đứng yên so với bảng chứ
+ * không đi theo mắt người đọc. Sticky trong ô bảng thì bám đúng mép khung.
+ *
+ * Nền phải TỰ TÔ ở từng ngữ cảnh (đầu bảng / dòng / hover / chân bảng): ô dính
+ * nổi lên trên các ô khác, nền trong suốt là chữ chồng lên nhau khi cuộn.
+ */
+#orders-table .orders-col-sticky {
+    position: sticky;
+    right: 0;
+    background: #fff;
+    box-shadow: -6px 0 8px -6px rgba(15, 23, 42, 0.18);
+}
+
+/* Ô dính ở THÂN bảng: trên các ô thường, dưới hàng tiêu đề và hàng tổng.
+   Ba mức z này phải tách nhau, không thì lúc cuộn dọc ô nọ đè lên ô kia. */
+#orders-table tbody .orders-col-sticky {
+    z-index: 6;
+}
+
+#orders-table tbody tr:hover .orders-col-sticky {
+    background: #f9fafb;
+}
+
+/* Hàng tiêu đề của lưới đã dính top rồi; thêm right vào là dính hai chiều.
+   Nền phải !important vì pos-smart-grid tô nền tiêu đề bằng !important. */
+#orders-table thead .orders-col-sticky {
+    z-index: 26 !important;
+    background: #eaf0f7 !important;
+}
+
+#orders-table tfoot .orders-col-sticky {
+    z-index: 26;
+    background: #f9fafb;
+}
+
+/* Sắp tới không cho nợ nữa nên cột này gần như luôn 0đ: bóp hết cỡ, chữ nhỏ,
+   màu nhạt. Vẫn giữ cột vì các đơn nợ cũ còn nằm trong lịch sử. */
+#orders-table .orders-col-debt {
+    white-space: nowrap;
+    font-size: 11px;
+    padding-left: 4px !important;
+    padding-right: 4px !important;
+}
+
+#orders-table thead .orders-col-debt {
+    font-size: 11px;
+}
+
+/* ─── MÀU CHO TIÊU ĐỀ VÀ HÀNG TỔNG ───────────────────────────────────────
+ *
+ * Bảng toàn chữ xám trên nền xám thì mắt không có chỗ bám: tìm cột tiền phải
+ * đếm từ trái sang. Ba nhóm cột được tô theo NGHĨA, không tô cho đẹp:
+ *
+ *   • tiền vào  (Tổng tiền, Đã thu) — xanh lá
+ *   • tiền thiếu (Nợ)               — hổ phách
+ *   • định danh (Mã đơn, Khách, SĐT) — chàm
+ *
+ * Nhạt thôi. Tiêu đề mà rực hơn dữ liệu thì lại thành thứ duy nhất nhìn thấy.
+ */
+#orders-table thead tr:first-child th {
+    border-bottom: 2px solid #cbd5e1;
+    letter-spacing: 0.01em;
+}
+
+#orders-table thead .orders-th-money {
+    color: #047857 !important;
+    background: #f0fdf4 !important;
+}
+
+#orders-table thead .orders-th-id {
+    color: #3730a3 !important;
+    background: #eef2ff !important;
+}
+
+#orders-table thead .orders-col-debt {
+    color: #b45309 !important;
+    background: #fffbeb !important;
+}
+
+/* Hàng tổng: đây là con số nhân viên đối chiếu cuối ca, phải đọc được ngay
+   mà không cần dò. Nền đậm hơn thân bảng, số tiền cùng màu với tiêu đề cột
+   của nó để mắt nối được hai đầu. */
+#orders-table tfoot tr {
+    background: #f1f5f9;
+}
+
+#orders-table tfoot td {
+    border-top: 2px solid #94a3b8;
+    font-size: 13px;
+}
+
+#orders-table tfoot .orders-foot-money {
+    color: #047857;
+    font-weight: 800;
+}
+
+#orders-table tfoot .orders-foot-count {
+    color: #3730a3;
+    font-weight: 800;
+}
+
+#orders-table tfoot .orders-col-debt {
+    color: #b45309;
+    font-weight: 700;
+}
+
+/* Nút "Bán tiếp": chỉ là mũi tên mờ, không nền. Nền đặc ở cột cuối mỗi dòng
+   kéo hết sự chú ý khỏi thứ nhân viên đang thật sự đọc — mã đơn, tiền, ghi chú. */
+.sell-next-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 6px;
+    border: 0;
+    background: transparent;
+    color: #94a3b8;
+    cursor: pointer;
+    transition: color 0.15s ease, background 0.15s ease;
+}
+
+.sell-next-btn svg {
+    width: 15px;
+    height: 15px;
+}
+
+.sell-next-btn:hover {
+    color: var(--pos-accent, #0891b2);
+    background: #f1f5f9;
+}
+
+/* Chừa chỗ cho phần chữ cuối khỏi chui xuống dưới cột dính bên phải. */
+#orders-table tbody .orders-col-note {
+    padding-right: 14px !important;
+}
+
 .pos-accent,
 .text-cyan-600,
 .text-cyan-700 {
@@ -711,10 +873,23 @@ function renderSellNextCell(order) {
         return '<span class="text-gray-300" title="Đơn khách lẻ, không có số để nạp">-</span>';
     }
 
-    return `<button type="button" class="sell-next-btn pos-btn pos-btn-sm pos-btn-primary"
+    /*
+     * Icon, không nền, không chữ.
+     *
+     * Nút nền xanh đặc nằm ở cột cuối mỗi dòng thì cả bảng bị kéo mắt về nó,
+     * trong khi thứ nhân viên đang đọc là mã đơn, tiền, ghi chú. "Bán tiếp"
+     * là hành động thỉnh thoảng mới dùng — để nó mờ, hiện rõ khi rê chuột.
+     */
+    return `<button type="button" class="sell-next-btn"
                 data-phone="${escapeHtml(phone)}"
                 data-name="${escapeHtml(order.customer_name || '')}"
-                title="Chọn khách này rồi quay lại màn bán hàng">Bán tiếp</button>`;
+                aria-label="Bán tiếp cho khách này"
+                title="Bán tiếp — chọn khách này rồi quay lại màn bán hàng">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h13M13 6l6 6-6 6" />
+                </svg>
+            </button>`;
 }
 
 function initSellNextColumn() {
@@ -785,10 +960,10 @@ function renderOrdersTable() {
                     <td class="py-1 px-1">${escapeHtml(order.payment_display_text || order.payment_method_label || getPaymentMethodText(order.payment_method))}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.total || 0)}đ</td>
                     <td class="py-1 px-1 text-right font-semibold text-emerald-700">${formatNumber(order.paid_total || 0)}đ</td>
-                    <td class="py-1 px-1 text-right ${renderDebtClass(order)}">${renderDebtText(order)}</td>
+                    <td class="py-1 px-1 text-right orders-col-debt ${renderDebtClass(order)}">${renderDebtText(order)}</td>
                     <td class="py-1 px-1 text-right">${formatNumber(order.item_count || 0)}</td>
                     <td class="py-1 px-1">${escapeHtml(formatDateTime(order.created_at))}</td>
-                    <td class="py-1 px-1">
+                    <td class="py-1 px-1 orders-col-note">
                         <div class="flex items-center gap-2 min-w-0">
                             <button
                                 type="button"
@@ -805,7 +980,7 @@ function renderOrdersTable() {
                                 : '<span class="text-gray-300">-</span>'}
                         </div>
                     </td>
-                    <td class="py-1 px-1 text-center js-sell-next-col" hidden>${renderSellNextCell(order)}</td>
+                    <td class="py-1 px-1 text-center js-sell-next-col orders-col-sticky" hidden>${renderSellNextCell(order)}</td>
                 </tr>
             `;
     }).join('');
@@ -1193,8 +1368,10 @@ function openReturnModalFromDetail(options) {
         return;
     }
 
+    // Chụp lại bill TRƯỚC khi đóng: closeOrderDetail() gán currentOrderDetail = null
+    const detail = currentOrderDetail;
     closeOrderDetail();
-    TGSReturnModal.open(orderId, options);
+    TGSReturnModal.open(orderId, Object.assign({ detail: detail }, options || {}));
 }
 
 (function() {

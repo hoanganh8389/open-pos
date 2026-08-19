@@ -54,6 +54,16 @@ Phiếu bán gốc: HD1_26EVK    Khách hàng: Nguyễn Văn A · 0912...
 Ngày bán: 19/08/2026 10:12  Nhân viên hoàn: Thuỷ    Thời điểm hoàn: 19/08/2026 23:41
 ```
 
+Mã phiếu lấy lại từ `sale_code` trong phản hồi của `tgs_pos_prepare_return_order`
+— tức là đọc thẳng từ `wp_local_ledger`. Bill trên màn hình có thể đã cũ, mà hoàn
+là việc không được phép nhầm phiếu.
+
+> ⚠️ **Bill phải được chụp lại TRƯỚC khi đóng.**
+> Cả hai màn đều gọi `closeOrderDetail()` rồi mới `TGSReturnModal.open()`, mà hàm
+> đó gán `currentOrderDetail = null`. Đọc bill sau đó là đọc phải `null` — dải
+> thông tin từng hiện `Phiếu bán gốc: #1259` và `Ngày bán: —` vì đúng lỗi này.
+> Nên hai màn truyền `{ detail }` vào `TGSReturnModal.open()`, module giữ trong `returnModalDetail`.
+
 Giờ hoàn lấy lúc **mở modal** — là lúc nhân viên bắt đầu thao tác — nên có thể
 lệch vài phút với giờ ghi vào phiếu. Tên nhân viên lấy từ `window.tgsPosCurrentUser`,
 khai ở `pos-layout-common.php`: các trang con mở trong iframe là document riêng,
@@ -369,6 +379,7 @@ trang sẽ quên — Sổ CSKH đã từng quên đúng chỗ đó.
 | Tiêu đề / nhãn nút theo từng luồng | `assets/js/pos-return-modal.js` (`renderReturnHeader`, `submitLabel`) |
 | Dải thông tin đầu modal hoàn | `assets/js/pos-return-modal.js` (`renderReturnMeta`) |
 | Tên nhân viên cho trang con | `templates/front/partials/pos-layout-common.php` (`window.tgsPosCurrentUser`) |
+| Ảnh chụp bill truyền vào modal | `templates/front/pos-orders.php`, `assets/js/pos-bctk-reports.js` (`{ detail }`) |
 | Chế độ đối trừ của modal hoàn, gửi payload | `assets/js/pos-return-modal.js` (`returnModalOffsetMode`) |
 | Nhận payload, dải đối trừ | `templates/front/pos-layout-tailwind.php` |
 | Trạng thái `pending`, chốt đơn | `assets/js/pos-exchange-return.js` |

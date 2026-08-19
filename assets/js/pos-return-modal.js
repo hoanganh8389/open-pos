@@ -34,6 +34,15 @@ window.TGSReturnModal = (function () {
     };
 
     let returnModalSaleLedgerId = null;
+    /*
+     * Ảnh chụp bill tại thời điểm mở modal.
+     *
+     * KHÔNG đọc cfg.getOrderDetail() lúc cần: hai màn đều gọi closeOrderDetail()
+     * TRƯỚC khi mở modal hoàn, mà hàm đó gán currentOrderDetail = null. Đọc sau
+     * là đọc phải null — dải thông tin từng hiện "Phiếu bán gốc: #1259", "Ngày
+     * bán: —" vì đúng lỗi này.
+     */
+    let returnModalDetail = {};
     let returnModalItems = [];
     let returnModalOffsetMode = false;
     let returnQtyNoticeTimer = null;
@@ -208,15 +217,17 @@ window.TGSReturnModal = (function () {
         const box = document.getElementById('return-modal-meta');
         if (!box) return;
 
-        const detail = cfg.getOrderDetail() || {};
+        const detail = returnModalDetail || {};
         const staff = (window.tgsPosCurrentUser && window.tgsPosCurrentUser.name) || '';
         const customer = detail.customer_name || 'Khách lẻ';
         const phone = detail.customer_phone || '';
 
         const rows = [
-            ['Phiếu bán gốc', detail.code || ('#' + returnModalSaleLedgerId)],
+            // Mã phiếu là thứ nhân viên đọc cho khách và tra lại sau, không phải id
+            ['Phiếu bán gốc', detail.code || '#' + returnModalSaleLedgerId],
             ['Khách hàng', customer + (phone ? ' · ' + phone : '')],
             ['Ngày bán', detail.created_at ? formatDateTime(detail.created_at) : '—'],
+            ['Nhân viên bán', detail.cashier_name || '—'],
             ['Nhân viên hoàn', staff || '—'],
             ['Thời điểm hoàn', formatDateTime(new Date())],
         ];
@@ -230,8 +241,9 @@ window.TGSReturnModal = (function () {
         box.classList.remove('hidden');
     }
 
-    async function openReturnModal(saleLedgerId) {
+    async function openReturnModal(saleLedgerId, detail) {
         returnModalSaleLedgerId = saleLedgerId;
+        returnModalDetail = detail || cfg.getOrderDetail() || {};
         returnModalItems = [];
         const modal = document.getElementById('return-modal');
         const body = document.getElementById('return-modal-body');
@@ -260,6 +272,15 @@ window.TGSReturnModal = (function () {
             const data = await res.json();
             if (!data.success) throw new Error(data?.data?.message || 'Không tải được dữ liệu đơn');
             returnModalItems = data.data.items || [];
+            /*
+             * Mã phiếu lấy lại từ server. Bill trên màn hình có thể đã cũ, còn
+             * sale_code là thứ vừa đọc thẳng từ wp_local_ledger — hoàn là việc
+             * không được phép nhầm phiếu.
+             */
+            if (data.data.sale_code) {
+                returnModalDetail = Object.assign({}, returnModalDetail, { code: data.data.sale_code });
+                renderReturnMeta();
+            }
             renderReturnRelatedTickets(data.data);
             body.innerHTML = renderReturnItems(returnModalItems);
             // Tiền hoàn phải hiện ngay, và đổi theo từng lần gõ số lượng
@@ -648,7 +669,7 @@ window.TGSReturnModal = (function () {
         },
         open(saleLedgerId, options) {
             returnModalOffsetMode = !!(options && options.offset);
-            return openReturnModal(saleLedgerId);
+            return openReturnModal(saleLedgerId, options && options.detail);
         },
         close: closeReturnModal,
         submit: submitReturn,

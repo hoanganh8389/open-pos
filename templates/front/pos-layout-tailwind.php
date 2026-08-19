@@ -579,6 +579,45 @@ if (
         border-color: #4B5F7A;
     }
 
+    /* Menu được đẩy ra khỏi nhóm con vì ngày nào cũng phải liếc qua (Kiểm tra
+       gửi thuế). Viền đậm hơn một chút để tách khỏi các nhóm bên cạnh, nhưng
+       KHÔNG dùng màu cảnh báo — nó là việc thường ngày, không phải báo động. */
+    .pos-compact-menu__btn--promoted {
+        color: #1D4ED8;
+        background: #EFF6FF;
+        border-color: #BFDBFE;
+    }
+
+    .pos-compact-menu__btn--promoted:hover {
+        background: #DBEAFE;
+        border-color: #93C5FD;
+    }
+
+    /* Nút của người test: một ô vuông xám nhạt, không chữ, cỡ bằng icon.
+       Người test biết chỗ là đủ; nhân viên đứng quầy không cần thấy một nút
+       "điều chỉnh tồn kho" nằm giữa thanh menu bán hàng. */
+    .pos-compact-menu__btn--tester {
+        color: #CBD5E1;
+        background: #FFFFFF;
+        border-color: #E5E7EB;
+        padding: 6px;
+        gap: 0;
+        box-shadow: none;
+        opacity: 0.55;
+    }
+
+    .pos-compact-menu__btn--tester:hover {
+        color: #B45309;
+        border-color: #FCD34D;
+        background: #FFFBEB;
+        opacity: 1;
+    }
+
+    .pos-compact-menu__btn--tester .pos-compact-menu__icon {
+        width: 13px;
+        height: 13px;
+    }
+
     /* Hành động phá hoại (Xóa giỏ): mặc định trung tính, nhỏ hơn, chỉ chuyển
        đỏ khi hover. Màu đỏ thường trực ở cạnh nút Thanh toán dễ gây bấm nhầm
        và tạo lo lắng không cần thiết suốt ca làm. */
@@ -3091,13 +3130,21 @@ if (
         max-height: calc(100vh - 180px);
     }
 
+    /*
+     * Chiếm trọn màn hình, KHÔNG chặn trần 1600×920.
+     *
+     * Trần cũ nghĩa là ai để màn hình 75% hoặc dùng màn rộng thì bảng bị ép vào
+     * giữa, thừa viền hai bên mà bên trong vẫn phải cuộn ngang để đọc hết cột.
+     * Các trang mở ở đây đều là bảng nhiều cột — chỗ trống là thứ chúng cần
+     * nhất, không phải thứ để tiết kiệm.
+     */
     .pos-compact-page-modal__dialog {
-        width: min(1600px, calc(100vw - 24px));
-        height: min(920px, calc(100vh - 24px));
+        width: 100vw;
+        height: 100vh;
         background: #fff;
-        border-radius: 14px;
-        border: 1px solid var(--pos-compact-border-strong);
-        box-shadow: 0 24px 60px rgba(15, 23, 42, 0.25);
+        border-radius: 0;
+        border: 0;
+        box-shadow: none;
         overflow: hidden;
         display: grid;
         grid-template-rows: auto minmax(0, 1fr);
@@ -3815,12 +3862,22 @@ if (
                                 'stock_max_existing' => 'settings',
                                 'stock_max_new' => 'settings',
                                 'selling_policies' => 'settings',
-                                'viettel_tax' => 'settings',
                                 'qr_config' => 'settings',
                             ];
+                            /*
+                             * Đẩy thẳng ra thanh trên cùng, không nằm trong menu con.
+                             * Việc này phải được nhìn thấy mỗi ngày: hoá đơn nào gửi
+                             * hỏng mà nằm im vài hôm là thành chuyện với thuế.
+                             */
+                            $compact_promoted_keys = ['viettel_tax'];
+                            $compact_promoted_items = [];
                             foreach ($compact_sidebar_groups as $sidebar_group) {
                                 foreach (($sidebar_group['items'] ?? []) as $item) {
                                     $item_key = $item['key'] ?? '';
+                                    if (in_array($item_key, $compact_promoted_keys, true)) {
+                                        $compact_promoted_items[] = $item;
+                                        continue;
+                                    }
                                     if (in_array($item_key, ['pos', 'expiring'], true) || !isset($compact_menu_group_keys[$item_key])) {
                                         continue;
                                     }
@@ -3868,24 +3925,36 @@ if (
                             <?php
                             endforeach;
                             ?>
+                            <?php foreach ($compact_promoted_items as $promoted_item) : ?>
+                            <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--promoted"
+                                data-compact-page-trigger="1"
+                                data-modal-title="<?php echo esc_attr($promoted_item['label'] ?? ''); ?>"
+                                data-modal-url="<?php echo esc_url($promoted_item['url'] ?? '#'); ?>">
+                                <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
+                                    viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                    <?php echo tgs_pos_render_sidebar_icon($promoted_item['icon'] ?? ''); ?>
+                                </svg>
+                                <span><?php echo esc_html($promoted_item['label'] ?? ''); ?></span>
+                            </button>
+                            <?php endforeach; ?>
                             <!--
                                 NÚT ĐIỀU CHỈNH TỒN — CHỈ DÀNH CHO NGƯỜI TEST.
 
-                                Đặt ngay cạnh Đăng xuất cho dễ thấy, nhưng để màu
-                                cam nhạt và chữ "(test)" để không ai nhầm với chức
-                                năng bán hàng. Bấm vào vẫn phải nhập mật khẩu mới
-                                tạo được phiếu.
+                                Cố ý thu về một ô vuông nhỏ, xám, không chữ: người
+                                test biết nó ở đâu là đủ, còn nhân viên đứng quầy
+                                thì không có lý do gì phải nhìn thấy một nút "điều
+                                chỉnh tồn kho" giữa thanh menu. Bấm vào vẫn phải
+                                nhập mật khẩu mới tạo được phiếu.
                             -->
                             <button type="button" x-on:click="openFakeStockModal()"
-                                class="pos-compact-menu__btn"
-                                style="border-color:#f59e0b;color:#b45309;background:#fffbeb;"
-                                title="Tạo phiếu nâng tồn cho việc test">
+                                class="pos-compact-menu__btn pos-compact-menu__btn--tester"
+                                aria-label="Điều chỉnh tồn kho (test)"
+                                title="Điều chỉnh tồn kho (test) — cần mật khẩu">
                                 <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg" fill="none"
                                     viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                                     <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
                                         d="M12 4.75v14.5M4.75 12h14.5" />
                                 </svg>
-                                <span>Điều chỉnh tồn kho (test)</span>
                             </button>
                             <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
                                 class="pos-compact-menu__btn pos-compact-menu__btn--muted">
@@ -4782,7 +4851,8 @@ if (
         <?php endif; ?>
 
         <?php if ($is_compact_layout) : ?>
-        <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center p-3 pos-compact-page-modal"
+        <!-- Không padding: hộp thoại chiếm trọn màn hình, xem .pos-compact-page-modal__dialog -->
+        <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal"
             style="display:none;">
             <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
             </div>

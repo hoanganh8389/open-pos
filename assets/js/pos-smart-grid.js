@@ -240,7 +240,10 @@
     while (group.children.length > state.headers.length) group.lastElementChild.remove();
     state.cols = Array.from(group.children);
     state.cols.forEach(function (col, index) {
-      if (!col.style.width) {
+      var fixed = fixedWidthOf(state, index);
+      if (fixed !== null) {
+        col.style.width = fixed + "px";
+      } else if (!col.style.width) {
         var label = normalize(state.headers[index].textContent);
         var width = /^(stt|#)$/.test(label) ? 54 : (/ten|ghi chu|ly do|loi/.test(label) ? 190 : 120);
         col.style.width = width + "px";
@@ -278,13 +281,36 @@
     });
   }
 
+  /*
+   * Cột khai `data-grid-fixed="56"` giữ nguyên 56px, không nhận phần dư.
+   *
+   * Mặc định chỗ thừa được chia ĐỀU cho mọi cột, nên một cột cố tình để hẹp
+   * (Còn nợ — sắp tới không cho nợ nữa, gần như luôn 0đ) vẫn bị phình lại bằng
+   * các cột khác. Đánh dấu cố định thì phần dư dồn cho những cột thật sự cần
+   * chỗ, như Ghi chú.
+   */
+  function fixedWidthOf(state, index) {
+    var header = state.headers[index];
+    var raw = header && header.dataset ? header.dataset.gridFixed : "";
+    var width = parseFloat(raw);
+    return Number.isFinite(width) && width > 0 ? width : null;
+  }
+
   function fitTableWidth(state, lockedIndex) {
     var wrapper = state.table.closest(".pos-smart-grid-wrap");
     var available = wrapper ? Math.max(0, wrapper.clientWidth - 2) : 0;
+    // Ép lại trước khi tính: bề rộng lưu trong localStorage có thể là của lần
+    // trước, khi cột này chưa được khai cố định.
+    state.widths.forEach(function (width, index) {
+      var fixed = fixedWidthOf(state, index);
+      if (fixed !== null) state.widths[index] = fixed;
+    });
     var total = state.widths.reduce(function (sum, width) { return sum + width; }, 0);
     if (available > total) {
       var flexible = state.widths.map(function (width, index) { return index; }).filter(function (index) {
-        return index !== lockedIndex && !/^(stt|#)$/.test(normalize(state.headers[index].textContent));
+        return index !== lockedIndex
+          && fixedWidthOf(state, index) === null
+          && !/^(stt|#)$/.test(normalize(state.headers[index].textContent));
       });
       if (!flexible.length) flexible = state.widths.map(function (width, index) { return index; }).filter(function (index) { return index !== lockedIndex; });
       var extra = flexible.length ? (available - total) / flexible.length : 0;

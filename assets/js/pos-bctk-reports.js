@@ -306,8 +306,11 @@
             return;
         }
 
+        // Chụp lại bill TRƯỚC khi đóng: closeOrderDetail() gán currentOrderDetail = null
+        var detail = currentOrderDetail;
+        var orderId = Number(detail.id || 0);
         closeOrderDetail();
-        window.TGSReturnModal.open(Number(currentOrderDetail.id || 0), options);
+        window.TGSReturnModal.open(orderId, Object.assign({ detail: detail }, options || {}));
     }
 
     function openOffsetReturnFromDetail() {
