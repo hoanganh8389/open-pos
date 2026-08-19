@@ -48,6 +48,34 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
+/**
+ * ─── CÔNG TẮC BẬT/TẮT TOÀN BỘ TÍNH NĂNG QUẢN LÝ QUỸ ─────────────────────────
+ *
+ * Bản triển khai này chỉ quan tâm TIỀN BÁN: thu đúng số tiền trên bill, không
+ * nợ, không thối, nên shop không còn phải giữ két. Sổ quỹ vì thế tạm ẩn đi —
+ * ẩn chứ KHÔNG xoá: dữ liệu, bảng và toàn bộ mã nguồn vẫn nguyên vẹn, bật lại
+ * là chạy tiếp từ đúng chỗ đang dở.
+ *
+ * Chỉ "Chuyển quỹ" được giữ lại, vì đó là nghiệp vụ nộp tiền cuối ngày, không
+ * phụ thuộc vào việc có theo dõi két hay không.
+ *
+ * BẬT LẠI bằng một trong hai cách:
+ *     update_option('tgs_pos_cash_fund_enabled', 1);              // bật cho 1 shop
+ *     add_filter('tgs_pos_cash_fund_enabled', '__return_true');   // bật cả hệ thống
+ *
+ * Mọi nơi cần biết trạng thái đều phải hỏi qua hàm này, đừng tự đọc option —
+ * để sau này chỉ có một chỗ duy nhất phải sửa.
+ */
+if (!function_exists('tgs_pos_cash_fund_enabled')) {
+    function tgs_pos_cash_fund_enabled()
+    {
+        return (bool) apply_filters(
+            'tgs_pos_cash_fund_enabled',
+            (int) get_option('tgs_pos_cash_fund_enabled', 0) === 1
+        );
+    }
+}
+
 class TGS_POS_Cash_Fund_Service
 {
     /** Tăng số này khi đổi cấu trúc bảng thì site sẽ tự chạy lại dbDelta. */

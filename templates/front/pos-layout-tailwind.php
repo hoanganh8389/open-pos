@@ -9438,11 +9438,13 @@ if (
                                 for="cash-given-input">Khách đưa</label>
                             <div class="relative">
                                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">đ</span>
-                                <input id="cash-given-input" type="text" inputmode="numeric"
-                                    class="w-full border-2 border-sky-400 rounded-xl pl-8 pr-3 py-2.5 text-2xl font-bold text-right text-gray-900 bg-white focus:outline-none focus:ring-2 focus:ring-sky-300"
+                                <!-- KHOÁ: bản này thu đúng tiền hoá đơn, không bán nợ,
+                                     không thu dôi. Bước này chỉ để xác nhận rồi Enter.
+                                     Mở lại thì bỏ readonly và trả x-on:input về
+                                     handleCashInputChange($event). -->
+                                <input id="cash-given-input" type="text" inputmode="numeric" readonly
+                                    class="w-full border-2 border-sky-300 rounded-xl pl-8 pr-3 py-2.5 text-2xl font-bold text-right text-gray-900 bg-sky-50/60 cursor-default focus:outline-none focus:ring-2 focus:ring-sky-300"
                                     placeholder="0" :value="cashInputValue"
-                                    x-on:input="handleCashInputChange($event)"
-                                    x-on:focus="$event.target.select()"
                                     x-on:keydown.enter="handleCashInputEnter()" x-ref="cashInputField" />
                             </div>
                         </div>
@@ -9463,19 +9465,13 @@ if (
                                 for="cash-change-input">Trả lại khách</label>
                             <div class="relative">
                                 <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">đ</span>
-                                <input id="cash-change-input" type="text" inputmode="numeric"
-                                    class="w-full border-2 border-emerald-200 rounded-xl pl-8 pr-3 py-2.5 text-2xl font-bold text-right text-emerald-600 bg-emerald-50 focus:outline-none focus:ring-2 focus:ring-emerald-300"
+                                <input id="cash-change-input" type="text" inputmode="numeric" readonly
+                                    class="w-full border-2 border-emerald-200 rounded-xl pl-8 pr-3 py-2.5 text-2xl font-bold text-right text-emerald-600 bg-emerald-50 cursor-default focus:outline-none focus:ring-2 focus:ring-emerald-300"
                                     placeholder="0" :value="cashChangeValue"
-                                    x-on:input="handleCashChangeInput($event)"
-                                    x-on:focus="$event.target.select()"
-                                    x-on:blur="handleCashChangeBlur()"
                                     x-on:keydown.enter="handleCashInputEnter()" />
                             </div>
-                            <!-- Báo ngay lúc gõ, đừng để tới lúc bấm Enter mới
-                                 chặn: nhân viên đang nhìn đúng vào ô này. -->
-                            <p x-show="!isCashMultipleOfStep(getCashChangeAmount())" x-cloak
-                                class="mt-1.5 text-xs font-semibold text-amber-600">
-                                Số lẻ không thối được — làm tròn về bội số 1.000đ.
+                            <p class="mt-1.5 text-xs text-gray-500">
+                                Khách trả đúng số tiền hoá đơn nên không phải thối lại.
                             </p>
                         </div>
                     </div>

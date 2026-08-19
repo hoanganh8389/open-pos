@@ -32,9 +32,19 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 // người làm quỹ không đi tìm nó trong menu phiếu kho.
                 'section' => 'Quỹ tiền',
                 'items' => [
-                    // 'highlight' => menu nhấp nháy. Chỉ dùng cho tính năng mới mà
-                    // shop chưa có thói quen vào; bỏ cờ này khi mọi người đã quen.
-                    ['key' => 'cash_fund', 'label' => 'Quản lý quỹ', 'url' => home_url('pos-cash-fund'), 'icon' => 'safe', 'highlight' => true],
+                    /*
+                     * "Quản lý quỹ" chỉ hiện khi công tắc sổ quỹ đang bật. Bản
+                     * này thu đúng tiền bill, không nợ không thối nên shop
+                     * không giữ két — xem tgs_pos_cash_fund_enabled() để bật lại.
+                     *
+                     * 'highlight' => menu nhấp nháy. Chỉ dùng cho tính năng mới
+                     * mà shop chưa có thói quen vào; bỏ cờ này khi đã quen.
+                     */
+                    ...(function_exists('tgs_pos_cash_fund_enabled') && tgs_pos_cash_fund_enabled()
+                        ? [['key' => 'cash_fund', 'label' => 'Quản lý quỹ', 'url' => home_url('pos-cash-fund'), 'icon' => 'safe', 'highlight' => true]]
+                        : []),
+                    // Chuyển quỹ giữ lại: nghiệp vụ nộp tiền cuối ngày, không
+                    // phụ thuộc việc có theo dõi két hay không.
                     ['key' => 'money_transfer', 'label' => 'Chuyển quỹ', 'url' => home_url('pos-money-transfer'), 'icon' => 'bank'],
                 ],
             ],

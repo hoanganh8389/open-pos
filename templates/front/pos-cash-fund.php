@@ -15,6 +15,45 @@
 if (!defined('ABSPATH')) {
     exit;
 }
+/*
+ * ─── CỬA CHẶN KHI SỔ QUỸ ĐANG TẮT ───────────────────────────────────────────
+ *
+ * Ẩn menu thôi chưa đủ: link cũ còn nằm trong lịch sử trình duyệt, trong bookmark,
+ * trong tin nhắn gửi nhau. Vào thẳng URL mà vẫn mở được thì coi như chưa tắt.
+ *
+ * Chặn ở đây, KHÔNG xoá trang và KHÔNG xoá dữ liệu — bật công tắc lên là trang
+ * chạy lại nguyên vẹn. Xem tgs_pos_cash_fund_enabled().
+ */
+if (function_exists('tgs_pos_cash_fund_enabled') && !tgs_pos_cash_fund_enabled()) {
+    include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
+    tgs_pos_layout_header('POS Quản lý quỹ', 'cash_fund');
+    ?>
+    <div class="max-w-xl mx-auto mt-16 px-6 text-center">
+        <div class="mx-auto mb-4 h-16 w-16 rounded-full bg-gray-100 border-2 border-gray-300 flex items-center justify-center text-3xl">
+            🔒</div>
+        <h1 class="text-xl font-bold text-gray-800">Tính năng quản lý quỹ đang tạm tắt</h1>
+        <p class="mt-3 text-sm text-gray-600 leading-relaxed">
+            Phiên bản này thu đúng số tiền trên hoá đơn — không nợ, không thối — nên shop
+            không phải theo dõi két nữa. Số liệu quỹ cũ <strong>vẫn còn nguyên</strong>,
+            bật lại lúc nào cũng xem tiếp được.
+        </p>
+        <p class="mt-3 text-sm text-gray-600">
+            Nghiệp vụ nộp tiền cuối ngày vẫn dùng menu <strong>Chuyển quỹ</strong>.
+        </p>
+        <div class="mt-6 flex items-center justify-center gap-3">
+            <a href="<?php echo esc_url(home_url('pos-money-transfer')); ?>"
+                class="px-4 py-2 rounded-lg bg-blue-600 text-white text-sm font-semibold hover:bg-blue-700">Sang
+                Chuyển quỹ</a>
+            <a href="<?php echo esc_url(home_url('pos')); ?>"
+                class="px-4 py-2 rounded-lg border border-gray-300 text-gray-700 text-sm font-semibold hover:bg-gray-50">Về
+                bán hàng</a>
+        </div>
+    </div>
+    <?php
+    tgs_pos_layout_footer();
+    return;
+}
+
 
 $nonce = wp_create_nonce('tmd_pos_nonce');
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';

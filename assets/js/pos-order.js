@@ -198,60 +198,60 @@ window.posOrderMethods = {
     this.cashChangeValue = this.formatNumber(value);
   },
 
-  /** Câu chặn nếu số nhập chưa hợp lệ; rỗng nghĩa là cho đi tiếp */
+  /**
+   * Câu chặn nếu số tiền không đúng; rỗng nghĩa là cho đi tiếp.
+   *
+   * ── LUẬT CỦA BẢN NÀY ────────────────────────────────────────────────────
+   * Thu ĐÚNG số tiền hoá đơn, trả lại 0đ. Không nợ, không thu dôi. Hai ô đã
+   * khoá nên bình thường không bao giờ sai — mấy dòng dưới chỉ là lưới an toàn
+   * phòng khi có ai đó sửa DOM hoặc gọi thẳng hàm chốt đơn.
+   *
+   * Luật "chia hết 1.000đ" của bản cũ đã BỎ: giờ số thu bám đúng hoá đơn, mà
+   * hoá đơn có chiết khấu thì hay ra số lẻ (429.999) — giữ luật đó lại là chặn
+   * oan chính những đơn hợp lệ.
+   */
   getCashValidationError() {
+    const due = this.getCashDueAmount();
     const given = this.getCashGivenAmount();
     const change = this.getCashChangeAmount();
 
-    /*
-     * HOÁ ĐƠN 0đ VẪN PHẢI THANH TOÁN ĐƯỢC.
-     *
-     * Đơn toàn hàng tặng (mã Z, quà khuyến mãi) có tổng đúng bằng 0 — không thu
-     * của khách đồng nào, nên "chưa nhập tiền khách đưa" là ĐÚNG chứ không phải
-     * lỗi. Chặn ở đây thì phiếu quà không bao giờ ra được đơn.
-     *
-     * Chỉ miễn phần BẮT NHẬP thôi. Luật chia hết nghìn ở dưới vẫn phải chạy:
-     * trước đây thoát hẳn ở đây nên đơn 0đ lọt được số lẻ kiểu 22.222đ.
-     */
-    if (this.getCashDueAmount() > 0) {
-      /*
-       * PHẢI NHẬP ĐỦ CẢ HAI Ô mới cho đi tiếp.
-       *
-       * Hệ thống đã điền sẵn cả hai, nên ô trống chỉ xảy ra khi nhân viên xoá đi
-       * rồi quên gõ lại. Chặn ở đây để không ra đơn với số tiền dở dang — số này
-       * đi thẳng vào phiếu thu và sổ quỹ.
-       *
-       * Số 0 vẫn được tính là ĐÃ NHẬP: khách đưa đúng tiền thì trả lại 0.
-       */
-      if (!this.isCashAmountFilled(this.cashInputValue)
-        || !this.isCashAmountFilled(this.cashChangeValue)) {
-        return 'Vui lòng nhập đầy đủ "Khách đưa" và "Trả lại khách" để tiếp tục.';
-      }
-
-      if (given <= 0) {
-        return 'Chưa nhập số tiền khách đưa.';
-      }
+    // Đơn 0đ (toàn hàng tặng) vẫn phải ra được đơn
+    if (due <= 0) {
+      return '';
     }
 
-    // Hai ô để trống (đơn 0đ) đọc ra số 0 — 0 chia hết nghìn nên vẫn đi tiếp.
-    if (!this.isCashMultipleOfStep(given)) {
-      return 'Tiền khách đưa phải chia hết 1.000đ — ngoài quầy không có tờ nhỏ hơn.';
+    if (given !== due) {
+      return `Phải thu đúng ${this.formatNumber(due)}đ theo hoá đơn — bản này không bán nợ, không thu dôi.`;
     }
 
-    if (!this.isCashMultipleOfStep(change)) {
-      return 'Tiền trả lại khách phải chia hết 1.000đ — không ai thối vài trăm đồng.';
-    }
-
-    if (change > given) {
-      return 'Tiền trả lại đang lớn hơn tiền khách đưa.';
+    if (change !== 0) {
+      return 'Tiền trả lại khách phải bằng 0 — khách trả đúng số tiền trên hoá đơn.';
     }
 
     return '';
   },
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * THU ĐÚNG SỐ TIỀN HOÁ ĐƠN — KHÔNG NỢ, KHÔNG THỐI
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Phiên bản này chỉ quản TIỀN BÁN, không quản két nữa. Nên bước thu tiền chỉ
+   * còn là một nhịp XÁC NHẬN: đơn 135.000 thì thu đúng 135.000, trả lại 0đ.
+   * Tiền lẻ nhân viên và khách tự trao đổi với nhau, hệ thống không ghi nhận —
+   * nhờ vậy không đơn nào treo công nợ hay thu dôi, và bill in ra đúng bằng số
+   * khách trả.
+   *
+   * Hai ô tiền vì thế KHOÁ luôn, không cho gõ: gõ được tức là mở lại đường bán
+   * nợ / thu dôi mà bản này cố ý bỏ.
+   *
+   * Muốn cho gõ tay trở lại thì bỏ thuộc tính readonly của hai ô trong
+   * pos-layout-tailwind.php và trả hàm này về setCashGivenAmount() như cũ.
+   */
   openCashInputModal() {
-    // Điền sẵn số đã làm tròn lên nghìn — thường khách đưa đúng số này
-    this.setCashGivenAmount(this.getCashDueAmount());
+    const due = this.getCashDueAmount();
+    this.cashInputValue = this.formatCashInputValue(due);
+    this.setCashChangeAmount(0);
     this.customerCashGiven = 0;
     this.showCashInputModal = true;
     this.focusCashInputField();

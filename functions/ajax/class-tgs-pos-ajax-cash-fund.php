@@ -42,6 +42,18 @@ class TGS_POS_Ajax_Cash_Fund
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
+        /*
+         * Sổ quỹ đang tắt thì chặn luôn ở đây, không chỉ ẩn menu và chặn trang.
+         * Endpoint vẫn đăng ký (để bật lại là chạy ngay) nhưng không được phép
+         * ghi thêm bút toán vào một cuốn sổ mà shop không còn nhìn thấy — dữ
+         * liệu ghi lúc đó không ai đối chiếu, bật lại là sai sổ.
+         */
+        if (function_exists('tgs_pos_cash_fund_enabled') && !tgs_pos_cash_fund_enabled()) {
+            wp_send_json_error([
+                'message' => 'Tính năng quản lý quỹ đang tạm tắt ở phiên bản này.',
+            ], 403);
+        }
+
         if (!class_exists('TGS_POS_Cash_Fund_Service')) {
             wp_send_json_error(['message' => 'Chưa nạp được module sổ quỹ.'], 500);
         }
@@ -136,6 +148,11 @@ class TGS_POS_Ajax_Cash_Fund
     {
         // Không kiểm tra quyền, xem chú thích ở guard()
         check_ajax_referer('tmd_pos_nonce', 'nonce');
+
+        // Sổ quỹ đang tắt thì cũng không xuất được file — xem tgs_pos_cash_fund_enabled()
+        if (function_exists('tgs_pos_cash_fund_enabled') && !tgs_pos_cash_fund_enabled()) {
+            wp_die('Tính năng quản lý quỹ đang tạm tắt ở phiên bản này.');
+        }
 
         if (!class_exists('TGS_POS_Cash_Fund_Service')) {
             wp_die('Chưa nạp được module sổ quỹ.');
