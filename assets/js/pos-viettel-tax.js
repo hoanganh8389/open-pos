@@ -601,10 +601,49 @@ function initViettelTaxPage() {
         if (!result?.success) throw new Error(result?.data?.message || 'Không tải được danh sách sản phẩm.');
 
         const data = result.data || {};
-        const mapItem = it => ({
-          ...it,
-          excluded: !!it.is_sku_ends_z || !!it.is_under24_promo_danger,
+
+        /*
+         * ─── CÙNG MỘT LUẬT VỚI MÀN REVIEW LÚC BÁN ────────────────────────────
+         *
+         * Màn gửi lại phải cho ra ĐÚNG kết quả như màn lúc bán, nếu không cùng
+         * một đơn mà hai màn nói hai kiểu thì không ai tin số nữa.
+         *
+         *   1. Mã đuôi Z            → tắt, KHOÁ (và nằm ở bill tách riêng)
+         *   2. Quà đi kèm sữa <24m  → tắt, KHOÁ — luật thuế, muốn khai báo cấp trên
+         *   3. Dòng 0đ khác         → CHO BẬT/TẮT, giữ đúng cờ đã lưu ở DB
+         *   4. Dòng có tiền         → luôn gửi, KHOÁ
+         *
+         * Bản cũ gộp hết vào một cờ `excluded`, nên quà sữa dưới 24 tháng (đã
+         * bị đánh dấu từ lúc bán) bị màn này báo nhầm là "mã Z chưa tách" và
+         * chặn luôn việc gửi lại.
+         */
+        const _u24set = {};
+        (Array.isArray(data.under24_main_skus) ? data.under24_main_skus : []).forEach((sku) => {
+          _u24set[String(sku)] = true;
         });
+        const _hasUnder24Main = !!data.has_under24_main;
+
+        const mapItem = (it) => {
+          const price = Number(it.price_after_discount ?? it.price ?? 0);
+          const isFree = !(price > 0);
+
+          if (it.is_sku_ends_z) {
+            return { ...it, excluded: true, lockedOff: true, lockedOn: false, lockReason: 'z' };
+          }
+          if (it.is_gift && (_hasUnder24Main || _u24set[String(it.sku || '')])) {
+            return { ...it, excluded: true, lockedOff: true, lockedOn: false, lockReason: 'under24' };
+          }
+          if (isFree) {
+            return {
+              ...it,
+              excluded: !!it.is_under24_promo_danger,
+              lockedOff: false,
+              lockedOn: false,
+              lockReason: '',
+            };
+          }
+          return { ...it, excluded: false, lockedOff: false, lockedOn: true, lockReason: 'paid' };
+        };
         const _gi = Array.isArray(data.gift_items) ? data.gift_items.map(mapItem) : [];
         const _mi = Array.isArray(data.main_items) ? data.main_items.map(mapItem) : [];
         const _u24 = Array.isArray(data.under24_main_skus) ? data.under24_main_skus : [];
