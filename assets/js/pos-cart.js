@@ -622,9 +622,31 @@ window.posCartMethods = {
     if (rawItems.length === 0) return 0;
 
     const rawItem = rawItems[0];
-    const currentBaseQty = this.getItemBaseQty(rawItem);
+
+    /*
+     * PHẢI cộng số lượng của TẤT CẢ các dòng thô gộp vào hàng này.
+     *
+     * Bảng giỏ gộp dòng theo sản phẩm + giá + ĐVT, nên một hàng hiển thị có
+     * thể gồm nhiều dòng thô — điển hình là bốn chương trình khuyến mãi cùng
+     * tặng một món, thành bốn dòng quà gộp lại làm một.
+     *
+     * Bản trước chỉ trừ số lượng của dòng ĐẦU TIÊN, nên ba dòng còn lại NẰM
+     * NGAY TRONG hoá đơn này lại bị tính là "hoá đơn khác đang giữ": tồn 2 mà
+     * còn bán được 0, cột SL tồn hiện "2 (−2)". Tệ hơn, tooltip giải thích cho
+     * con số đó lại dùng getOtherTabsHoldingProduct() — hàm này bỏ qua tab
+     * hiện tại nên trả về rỗng. Nhân viên thấy "(−2)" và di chuột vào không có
+     * chữ nào.
+     */
+    const currentBaseQty = rawItems.reduce(
+      (sum, raw) => sum + this.getItemBaseQty(raw),
+      0,
+    );
+
     const tgsProductId = rawItem.tgsProductId || rawItem.productId;
-    const usedInOtherTabs = this.getUsedQuantityForProduct(tgsProductId) - currentBaseQty;
+    const usedInOtherTabs = Math.max(
+      0,
+      this.getUsedQuantityForProduct(tgsProductId) - currentBaseQty,
+    );
     const maxBaseAvailable = Math.max(0, Number(rawItem.stockQty || item?.stockQty || 0) - usedInOtherTabs);
     const ratio = this.getSelectedSaleUnitRatio(rawItem);
 

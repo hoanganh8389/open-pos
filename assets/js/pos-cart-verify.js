@@ -488,13 +488,28 @@ window.posCartVerifyMethods = {
       }
 
       // ── 2. Tồn = 0 → không bán được, phải chặn ──────────────────────────
-      const usedOtherTabs = this._verifyUsedInOtherTabs(item);
+      const usedElsewhere = this._verifyUsedElsewhere(item);
+      const usedOtherTabs = usedElsewhere.total;
       const available = Math.max(0, freshStock - usedOtherTabs);
 
       if (available <= 0) {
-        const msg = oldStock > 0
-          ? `Vừa hết hàng (trước đó hiển thị còn ${oldStock})`
-          : "Hết hàng";
+        /*
+         * Kho còn hàng mà vẫn chặn thì phải nói rõ ai đang chiếm, nếu không
+         * thu ngân nhìn cột SL tồn thấy còn 2 mà máy báo "Hết hàng" thì không
+         * hiểu gì và cũng không biết phải sửa ở đâu.
+         */
+        let msg;
+        if (freshStock <= 0) {
+          msg = oldStock > 0
+            ? `Vừa hết hàng (trước đó hiển thị còn ${oldStock})`
+            : "Hết hàng";
+        } else if (usedElsewhere.sameTabOtherLines > 0) {
+          msg = `Tồn còn ${freshStock}, nhưng hoá đơn này đang đặt tổng cộng `
+              + `${usedElsewhere.sameTabOtherLines + this._verifyBaseQty(item)} — bỏ bớt dòng trùng`;
+        } else {
+          msg = `Tồn còn ${freshStock}, đang bị hoá đơn khác giữ hết `
+              + `${usedElsewhere.otherTabs}`;
+        }
         item._syncNote = msg;
         item._syncBlocked = true;
         report.blockers.push(this._verifyBlocker(item, sku, msg));
@@ -602,15 +617,54 @@ window.posCartVerifyMethods = {
     return Number(n || 0).toLocaleString("vi-VN") + "đ";
   },
 
-  /** Số lượng SKU này đang bị giữ ở các hoá đơn (tab) khác */
-  _verifyUsedInOtherTabs(item) {
-    if (typeof this.getUsedQuantityForProduct !== "function") return 0;
+  /** Số lượng (đơn vị gốc) của chính dòng đang xét */
+  _verifyBaseQty(item) {
+    return typeof this.getItemBaseQty === "function"
+      ? this.getItemBaseQty(item)
+      : Number(item?.qty || 0);
+  },
+
+  /**
+   * Mã hàng này đang bị NHỮNG AI chiếm mất tồn, ngoài chính dòng đang xét.
+   *
+   * Tách làm hai vì lời cảnh báo cho thu ngân khác hẳn nhau:
+   *   • hoá đơn khác giữ  → sang hoá đơn kia mà xử lý
+   *   • dòng khác cùng hoá đơn này giữ → xoá bớt ngay tại đây
+   *
+   * Gộp chung lại rồi báo "Hết hàng" là nói sai: kho vẫn còn hàng, chỉ là
+   * chính hoá đơn này đang đòi nhiều hơn số còn.
+   */
+  _verifyUsedElsewhere(item) {
+    const empty = { otherTabs: 0, sameTabOtherLines: 0, total: 0 };
+    if (typeof this.getUsedQuantityForProduct !== "function") return empty;
+
     const pid = item.tgsProductId || item.productId;
-    if (!pid) return 0;
+    if (!pid) return empty;
+
     const currentBaseQty = typeof this.getItemBaseQty === "function"
       ? this.getItemBaseQty(item)
       : Number(item.qty || 0);
-    return Math.max(0, this.getUsedQuantityForProduct(pid) - currentBaseQty);
+
+    const usedEverywhere = this.getUsedQuantityForProduct(pid);
+    const otherTabs = typeof this.getOtherTabsHoldingBaseQty === "function"
+      ? this.getOtherTabsHoldingBaseQty(item)
+      : 0;
+
+    const sameTabOtherLines = Math.max(
+      0,
+      usedEverywhere - otherTabs - currentBaseQty,
+    );
+
+    return {
+      otherTabs: Math.max(0, otherTabs),
+      sameTabOtherLines,
+      total: Math.max(0, otherTabs) + sameTabOtherLines,
+    };
+  },
+
+  /** Giữ tên cũ cho các chỗ khác đang gọi */
+  _verifyUsedInOtherTabs(item) {
+    return this._verifyUsedElsewhere(item).total;
   },
 
   /**

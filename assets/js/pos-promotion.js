@@ -2821,9 +2821,15 @@ window.posPromotionMethods = {
     this.togglePromotionDetails(true);
   },
 
-  buildPromotionGiftCartItem(gift) {
+  buildPromotionGiftCartItem(gift, saleQtyOverride = null) {
     const key = this._manualGiftKey(gift);
-    const saleQty = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+    /*
+     * Số lượng do bên ngoài CẤP PHÁT chứ không tự lấy từ chính sách, vì tồn
+     * phải chia cho mọi chương trình cùng tặng một món — xem _allocateGiftQuantities.
+     */
+    const saleQty = saleQtyOverride !== null && saleQtyOverride !== undefined
+      ? Math.max(0, parseInt(saleQtyOverride, 10) || 0)
+      : Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
     const selectedSaleUnitRatio = Math.max(1, Number(gift?.unitRatio || 1) || 1);
     const selectedSaleUnit = String(
       gift?.unitName ||
@@ -2888,6 +2894,152 @@ window.posPromotionMethods = {
     };
   },
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * CHIA TỒN CHO QUÀ KHUYẾN MÃI
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Số lượng quà vốn lấy từ chính sách và chưa bao giờ đối chiếu với tồn.
+   * Tester bắt được ca này: bốn chương trình cùng tặng hộp yến, mỗi chương
+   * trình 2 lọ, kho chỉ có 2 — POS đẩy đủ 8 lọ vào giỏ.
+   *
+   * Điểm mấu chốt: KẸP TỪNG DÒNG THEO TỒN KHÔNG CỨU ĐƯỢC ca này. Mỗi chương
+   * trình xin 2, tồn 2, từng dòng riêng lẻ đều hợp lệ; chỉ khi cộng bốn dòng
+   * lại mới thành 8. Nên phải có một NGÂN SÁCH CHUNG cho mỗi mã hàng, cấp
+   * phát lần lượt cho từng chương trình, hết thì thôi.
+   *
+   * Không biết tồn (server không trả stockQty) thì KHÔNG kẹp — thà tặng thừa
+   * còn hơn tự dưng cắt quà của khách vì một con số mình không có.
+   */
+  _buildGiftStockBudget(manualGifts, tab) {
+    const budget = new Map(); // productId -> số đơn vị gốc còn phát được (null = không biết)
+
+    manualGifts.forEach((gift) => {
+      const pid = String(gift?.productId || "");
+      if (!pid || budget.has(pid)) {
+        return;
+      }
+      /*
+       * null / undefined / "" là KHÔNG BIẾT TỒN, không phải TỒN 0.
+       *
+       * Viết Number.isFinite(Number(stockQty)) là dính bẫy: Number(null) ra 0
+       * và 0 thì hữu hạn, nên mọi món quà server chưa trả tồn về sẽ bị hiểu là
+       * hết sạch và bị cắt hết — khách mất quà vì một con số mình không có.
+       */
+      const rawStock = gift?.stockQty;
+      const known = rawStock !== null
+        && rawStock !== undefined
+        && rawStock !== ""
+        && Number.isFinite(Number(rawStock));
+      budget.set(pid, known ? Math.max(0, Number(rawStock)) : null);
+    });
+
+    /*
+     * Hàng BÁN THẬT trong giỏ ăn tồn trước. Khách đã mua 2 lọ thì không thể
+     * lấy đúng 2 lọ đó ra làm quà cho chính hoá đơn này.
+     */
+    (tab?.cart || []).forEach((item) => {
+      if (item?.promotionGiftShadow) {
+        return;
+      }
+      const pid = String(item?.productId || item?.tgsProductId || "");
+      if (!budget.has(pid)) {
+        return;
+      }
+      const left = budget.get(pid);
+      if (left === null) {
+        return;
+      }
+      const used = typeof this.getItemBaseQty === "function"
+        ? this.getItemBaseQty(item)
+        : Number(item?.qty || 0);
+      budget.set(pid, Math.max(0, left - used));
+    });
+
+    return budget;
+  },
+
+  /**
+   * Chốt mỗi chương trình được tặng bao nhiêu, sau khi chia tồn.
+   *
+   * @returns {Map<string, number>} khoá quà → số lượng (theo ĐVT của quà)
+   */
+  _allocateGiftQuantities(manualGifts, tab) {
+    const budget = this._buildGiftStockBudget(manualGifts, tab);
+    const allowed = new Map();
+
+    manualGifts.forEach((gift) => {
+      const key = this._manualGiftKey(gift);
+      const want = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+
+      if (!this.isManualGiftEnabled(gift) || !(want > 0)) {
+        allowed.set(key, 0);
+        return;
+      }
+
+      const pid = String(gift?.productId || "");
+      const left = budget.has(pid) ? budget.get(pid) : null;
+
+      if (left === null) {
+        allowed.set(key, want); // không biết tồn → giữ nguyên ý chính sách
+        return;
+      }
+
+      const ratio = Math.max(1, Number(gift?.unitRatio || 1) || 1);
+      const give = Math.max(0, Math.min(want, Math.floor(left / ratio)));
+
+      allowed.set(key, give);
+      budget.set(pid, Math.max(0, left - give * ratio));
+    });
+
+    return allowed;
+  },
+
+  /*
+   * Cắt quà thì phải nói, nhưng chỉ nói KHI CÓ THAY ĐỔI.
+   *
+   * syncPromotionGiftCartItems() bị gọi lại sau gần như mọi thao tác giỏ; báo
+   * mỗi lần thì thu ngân ăn toast liên tục và sẽ thôi đọc chúng.
+   */
+  _notifyGiftTrim(manualGifts, allowed) {
+    const trimmed = manualGifts
+      .filter((gift) => {
+        const key = this._manualGiftKey(gift);
+        const want = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+        return this.isManualGiftEnabled(gift) && want > 0 && (allowed.get(key) ?? 0) < want;
+      })
+      .map((gift) => {
+        const key = this._manualGiftKey(gift);
+        return `${key}:${allowed.get(key) ?? 0}/${this.getManualGiftQty(gift)}`;
+      });
+
+    const signature = trimmed.join("|");
+    if (signature === (this._giftTrimSignature || "")) {
+      return;
+    }
+    this._giftTrimSignature = signature;
+
+    if (trimmed.length === 0 || typeof this.showToast !== "function") {
+      return;
+    }
+
+    const names = manualGifts
+      .filter((gift) => {
+        const key = this._manualGiftKey(gift);
+        const want = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+        return this.isManualGiftEnabled(gift) && want > 0 && (allowed.get(key) ?? 0) < want;
+      })
+      .map((gift) => String(gift?.productName || gift?.sku || "quà"));
+
+    const unique = Array.from(new Set(names));
+    this.showToast(
+      "warning",
+      `Không đủ tồn để tặng đủ suất: ${unique.slice(0, 2).join(", ")}`
+        + (unique.length > 2 ? ` và ${unique.length - 2} mã khác` : "")
+        + ". Số lượng quà đã hạ theo tồn còn lại.",
+    );
+  },
+
   syncPromotionGiftCartItems() {
     const tab = this.getCurrentTab();
     if (!tab || !Array.isArray(tab.cart)) {
@@ -2897,6 +3049,14 @@ window.posPromotionMethods = {
     const manualGifts = this.getGiftProducts().filter((gift) => gift?.isManualGift);
     const manualGiftMap = new Map();
     manualGifts.forEach((gift) => manualGiftMap.set(this._manualGiftKey(gift), gift));
+
+    /*
+     * Chia tồn TRƯỚC, rồi cả hai vòng dưới đều đọc từ một bảng cấp phát duy
+     * nhất. Nếu mỗi vòng tự tính lại thì thứ tự duyệt khác nhau sẽ ra kết quả
+     * khác nhau, và dòng quà cũ với dòng quà mới sẽ không khớp số.
+     */
+    const allowed = this._allocateGiftQuantities(manualGifts, tab);
+    this._notifyGiftTrim(manualGifts, allowed);
 
     tab.cart = tab.cart.filter((item) => {
       if (!item?.promotionGiftShadow) {
@@ -2909,7 +3069,7 @@ window.posPromotionMethods = {
         return false;
       }
 
-      const qty = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+      const qty = Math.max(0, allowed.get(key) ?? 0);
       if (!(qty > 0)) {
         return false;
       }
@@ -2935,7 +3095,7 @@ window.posPromotionMethods = {
 
     manualGifts.forEach((gift) => {
       const key = this._manualGiftKey(gift);
-      const qty = Math.max(0, parseInt(this.getManualGiftQty(gift), 10) || 0);
+      const qty = Math.max(0, allowed.get(key) ?? 0);
       if (!this.isManualGiftEnabled(gift) || !(qty > 0)) {
         return;
       }
@@ -2944,7 +3104,7 @@ window.posPromotionMethods = {
         (item) => item?.promotionGiftShadow && item?.promoGiftKey === key,
       );
       if (!existing) {
-        tab.cart.push(this.buildPromotionGiftCartItem(gift));
+        tab.cart.push(this.buildPromotionGiftCartItem(gift, qty));
       }
     });
 
