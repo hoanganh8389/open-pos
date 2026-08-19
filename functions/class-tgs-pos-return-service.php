@@ -189,7 +189,28 @@ class TGS_POS_Return_Service
 
         if (self::ensure_money_model()) {
             $line = TGS_POS_Money::from_item($row);
-            return max(0.0, floatval($line['thanh_tien'] ?? 0) / $qty);
+
+            /*
+             * ─── TIỀN HOÀN PHẢI BẰNG ĐÚNG TIỀN LÚC BÁN ──────────────────────
+             *
+             * POS chốt tiền của dòng lúc bán theo đúng công thức:
+             *     thành tiền = làm_tròn(tiền hàng sau CK + TIỀN THUẾ ĐÃ LƯU)
+             *
+             * Bản cũ ở đây lấy `thanh_tien` — tức TÍNH LẠI thuế từ thuế suất.
+             * Hai cách chênh 1đ mỗi khi chiết khấu có phần lẻ: hàng 450.000 giảm
+             * còn 430.000 thì màn hoàn hiện 429.999, trả thiếu khách 1đ và sổ
+             * quỹ lệch. Neo vào tiền thuế đã lưu là ra đúng số khách đã trả.
+             *
+             * Làm tròn CẢ DÒNG trước rồi mới chia cho số lượng — đúng nguyên
+             * tắc "làm tròn từng dòng rồi mới cộng"; chia trước thì phần lẻ lại
+             * chui vào đơn giá.
+             */
+            $stored_tax = floatval($row->local_ledger_item_tax_amount ?? 0);
+            $line_total = $stored_tax > 0
+                ? TGS_POS_Money::lam_tron_dong(floatval($line['tien_hang_sau_ck'] ?? 0) + $stored_tax)
+                : TGS_POS_Money::lam_tron_dong(floatval($line['thanh_tien'] ?? 0));
+
+            return max(0.0, $line_total / $qty);
         }
 
         // Chỉ dùng khi file mô hình tiền bị thiếu: ưu tiên snapshot giá hiển thị cũ.
