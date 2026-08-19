@@ -62,6 +62,16 @@ class TGS_POS_Shop_Theme
                 'preview'     => 'anh_nen_ban_hang.webp',
             ],
 
+            'xanh_la' => [
+                'label'       => 'Xanh lá',
+                'note'        => 'Tông xanh lá trên nền trắng ngà, nhẹ mắt cho ca dài.',
+                'shell_class' => 'pos-shop-theme--xanh-la',
+                'file'        => 'theme-xanh-la.php',
+                'preview'     => '',
+                'preview_bg'  => 'radial-gradient(120% 100% at 0% 100%, #CFE6C7 0%, transparent 62%), '
+                                 . 'radial-gradient(120% 100% at 100% 0%, #DCEFD6 0%, transparent 62%), #F5FAF3',
+            ],
+
             'co_dien' => [
                 'label'       => 'Cổ điển — HTsoft',
                 'note'        => 'Nền xanh thép, khung vuông, bảng kẻ ô như phần mềm cũ.',
