@@ -110,6 +110,14 @@ $shop_theme_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-shop-theme.php';
 if (file_exists($shop_theme_file)) {
     require_once $shop_theme_file;
     TGS_POS_Shop_Theme::register();
+
+    // Trang xem shop nào đang dùng giao diện nào — chỉ nạp trong wp-admin,
+    // màn bán hàng không cần biết gì về nó.
+    $shop_theme_report_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-shop-theme-report.php';
+    if (is_admin() && file_exists($shop_theme_report_file)) {
+        require_once $shop_theme_report_file;
+        TGS_POS_Shop_Theme_Report::register();
+    }
 }
 
 // Mã phiếu bán theo cách đặt của phần mềm cũ: {mã shop}{AA}{5 số}
