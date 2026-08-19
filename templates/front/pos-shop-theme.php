@@ -13,6 +13,15 @@ if (!defined('ABSPATH')) {
 
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 
+/*
+ * Mở được trang này nghĩa là đã biết có tính năng — tắt phần tô nổi bật ở nút
+ * menu. Ghi nhận lúc MỞ chứ không phải lúc lưu: xem xong không đổi gì thì cũng
+ * đã biết rồi.
+ */
+if (class_exists('TGS_POS_Shop_Theme')) {
+    TGS_POS_Shop_Theme::mark_seen();
+}
+
 $nonce = wp_create_nonce('tmd_pos_nonce');
 $themes = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::themes() : [];
 $active_key = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::active_key() : 'mac_dinh';

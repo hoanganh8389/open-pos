@@ -32,6 +32,15 @@ class TGS_POS_Shop_Theme
     const DEFAULT_KEY = 'mac_dinh';
 
     /**
+     * Site này đã có người mở menu chọn giao diện lần nào chưa.
+     *
+     * Dùng để tắt phần tô nổi bật trên nút menu: nổi bật là để BÁO CÓ TÍNH NĂNG
+     * MỚI, xem một lần là hết việc của nó. Để nổi mãi thì thành nhiễu, và nhân
+     * viên bắt đầu bỏ qua mọi thứ được tô nổi bật — kể cả cái thật sự cần.
+     */
+    const SEEN_OPTION = 'tgs_pos_shop_theme_seen';
+
+    /**
      * Danh mục giao diện.
      *
      *   label       — tên hiển thị trong menu chọn
@@ -141,6 +150,23 @@ class TGS_POS_Shop_Theme
         update_option(self::OPTION, $key, false);
 
         return $key;
+    }
+
+    /** Site này đã mở menu chọn giao diện lần nào chưa. */
+    public static function has_been_seen()
+    {
+        return (bool) get_option(self::SEEN_OPTION, 0);
+    }
+
+    /**
+     * Ghi nhận đã xem. Gọi lúc TRANG CHỌN được mở, không phải lúc lưu — chỉ cần
+     * biết là có tính năng đó, xem xong không đổi gì cũng là đã biết.
+     */
+    public static function mark_seen()
+    {
+        if (!self::has_been_seen()) {
+            update_option(self::SEEN_OPTION, 1, false);
+        }
     }
 
     /** Quay về giao diện mặc định. */
