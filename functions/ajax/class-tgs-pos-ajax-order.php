@@ -164,6 +164,17 @@ class TGS_POS_Ajax_Order
         $customer_address = sanitize_text_field($_POST['customer_address'] ?? '');
         $tgs_person_id = intval($_POST['tgs_person_id'] ?? 0);
         $delivery_method = sanitize_text_field($_POST['delivery_method'] ?? 'Tại chỗ');
+        /*
+         * NGUỒN BÁN — thay ô "Hình thức GH" ở giao diện.
+         *
+         * Chuẩn hoá NGAY TẠI CỬA: giá trị lạ (bản POS cũ trên máy chưa tải lại
+         * còn gửi delivery_method, hoặc ai đó sửa tay qua devtool) bị quy về mặc
+         * định. Cột này sinh ra để lọc và đối chiếu — lẫn vài giá trị rác là báo
+         * cáo sai mà không ai biết.
+         */
+        $sale_source = class_exists('TGS_POS_Sale_Source')
+            ? TGS_POS_Sale_Source::sanitize($_POST['sale_source'] ?? '')
+            : sanitize_text_field((string) ($_POST['sale_source'] ?? ''));
 
         // Promotion/Discount data
         $discount = self::normalize_money_amount($_POST['discount'] ?? 0);
@@ -374,6 +385,7 @@ class TGS_POS_Ajax_Order
             'receipt_no' => $receipt_no,
             'order_note' => $order_note,
             'delivery_method' => $delivery_method,
+            'sale_source' => $sale_source,
             'customer_id' => $customer_id,
             'customer_name' => $customer_name,
             'customer_phone' => $customer_phone,
@@ -6407,6 +6419,10 @@ class TGS_POS_Ajax_Order
             'sale_ledger_id' => $items_ledger_id,
             'order_note' => self::extract_order_note($order->local_ledger_note ?? ''),
             'delivery_method' => $delivery_method,
+            // Nguồn bán nằm ở cột JSON local_ledger_advance_meta, không phải cột riêng
+            'sale_source' => class_exists('TGS_POS_Sale_Source')
+                ? TGS_POS_Sale_Source::read_from_meta($order->local_ledger_advance_meta ?? '')
+                : '',
             'has_return' => $return_count > 0 ? 1 : 0,
             'return_count' => $return_count,
             'printed' => $printed,

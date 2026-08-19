@@ -141,6 +141,16 @@ if (
         bankInfo: <?php echo wp_json_encode($bank_info); ?>,
         selectedCategoryPaths: <?php echo json_encode(get_option('tgs_pos_selected_categories', [])); ?>,
         blogId: <?php echo intval(get_current_blog_id()); ?>,
+        /* Nguồn bán — danh sách và giá trị mặc định lấy từ TGS_POS_Sale_Source,
+           đúng bản mà server dùng để kiểm tra khi lưu. */
+        saleSourceOptions: <?php echo wp_json_encode(
+                                class_exists('TGS_POS_Sale_Source') ? TGS_POS_Sale_Source::options() : [],
+                                JSON_UNESCAPED_UNICODE
+                            ); ?>,
+        saleSourceDefault: <?php echo wp_json_encode(
+                                class_exists('TGS_POS_Sale_Source') ? TGS_POS_Sale_Source::DEFAULT_SOURCE : '',
+                                JSON_UNESCAPED_UNICODE
+                            ); ?>,
         /*
          * TỰ ĐỘNG IN BILL SAU KHI RA ĐƠN — ĐANG TẮT.
          *
@@ -958,13 +968,20 @@ if (
         z-index: 25;
     }
 
+    /*
+     * Nhãn VÀ nội dung của thanh thông tin phiếu đều để đậm.
+     *
+     * Đây là những thứ kế toán đối chiếu khi có sai lệch: số phiếu, ngày xuất,
+     * ca làm, hình thức thanh toán. Trước đây nhãn để màu nhạt (--pos-c-text-muted)
+     * cỡ 11px, đọc như chú thích phụ — nhìn lướt qua rất dễ bỏ sót.
+     */
     .pos-compact-field__label {
-        font-size: 11px;
+        font-size: 11.5px;
         line-height: 1.2;
-        font-weight: 700;
+        font-weight: 800;
         text-transform: uppercase;
-        letter-spacing: 0.06em;
-        color: var(--pos-c-text-muted);
+        letter-spacing: 0.05em;
+        color: var(--pos-c-text);
         margin-bottom: 5px;
     }
 
@@ -977,7 +994,8 @@ if (
         color: var(--pos-c-text);
         border-radius: 10px;
         font-size: 15px;
-        font-weight: 500;
+        /* Nội dung cũng đậm theo nhãn — xem chú thích ở .pos-compact-field__label */
+        font-weight: 700;
         line-height: 1.3;
         padding: 5px 12px;
         min-height: 38px;
@@ -1003,9 +1021,15 @@ if (
         cursor: pointer;
     }
 
+    /*
+     * Ô chỉ đọc GIỮ nền xám (báo là không sửa được) nhưng KHÔNG làm nhạt chữ.
+     *
+     * Số phiếu xuất, ngày xuất, ca làm việc đều nằm ở đây — đúng ba thứ kế toán
+     * đọc đầu tiên khi đối chiếu. Không sửa được không có nghĩa là ít quan trọng.
+     */
     .pos-compact-input[readonly] {
         background: #EEF1F5;
-        color: #47525F;
+        color: var(--pos-c-text);
     }
 
     .pos-compact-searchbox {
@@ -4303,11 +4327,19 @@ if (
                                         </template>
                                     </select>
                                 </div>
+                                <!--
+                                    NGUỒN BÁN — thay cho ô "Hình thức GH" cũ.
+
+                                    Khách biết tới shop / đặt qua đâu: Gần shop,
+                                    Zalo, Shopee, Livestream… Lưu vào cột JSON
+                                    local_ledger_advance_meta (khoá pos_sale_source)
+                                    để sau còn lọc và đối chiếu với phần mềm cũ.
+                                -->
                                 <div class="pos-compact-field">
-                                    <label class="pos-compact-field__label">Hình thức GH</label>
-                                    <select class="pos-compact-input" :value="getCurrentInvoiceMeta().deliveryMethod"
-                                        x-on:change="updateCurrentInvoiceMeta('deliveryMethod', $event.target.value)">
-                                        <template x-for="option in compactDeliveryOptions" :key="option">
+                                    <label class="pos-compact-field__label">Nguồn bán</label>
+                                    <select class="pos-compact-input" :value="getCurrentInvoiceMeta().saleSource"
+                                        x-on:change="updateCurrentInvoiceMeta('saleSource', $event.target.value)">
+                                        <template x-for="option in compactSaleSourceOptions" :key="option">
                                             <option :value="option" x-text="option"></option>
                                         </template>
                                     </select>

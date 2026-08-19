@@ -151,6 +151,10 @@ class TGS_POS_Order_Handler
         $change_amount = floatval($args['change'] ?? 0);
         $customer_cash_change = floatval($args['customer_cash_change'] ?? 0);
         $delivery_method = sanitize_text_field($args['delivery_method'] ?? 'Tại chỗ');
+        // Nguồn bán — ghi vào cột JSON local_ledger_advance_meta ở STEP 8c
+        $sale_source = class_exists('TGS_POS_Sale_Source')
+            ? TGS_POS_Sale_Source::sanitize($args['sale_source'] ?? '')
+            : sanitize_text_field((string) ($args['sale_source'] ?? ''));
         $checkout_token = sanitize_text_field($args['checkout_token'] ?? '');
         $source_type = intval($args['source_type'] ?? 1); // 1 = POS
         $employee_id = get_current_user_id();
@@ -243,6 +247,17 @@ class TGS_POS_Order_Handler
                 'now' => $now,
             ]);
 
+            /*
+             * STEP 8c: Nguồn bán vào cột JSON local_ledger_advance_meta.
+             *
+             * Cột đó đang chứa nhiều khoá của nhiều luồng (pos_payment,
+             * doc_files…) nên phải GỘP, không ghi đè cả cột — xem
+             * TGS_POS_Sale_Source::save_to_ledger().
+             */
+            if (class_exists('TGS_POS_Sale_Source')) {
+                TGS_POS_Sale_Source::save_to_ledger($sale_ledger_id, $sale_source);
+            }
+
             // STEP 9: Phiếu tách hàng mã Z — một phiếu bán đầy đủ, con của phiếu trên
             $promo_split = null;
             if ($should_split) {
@@ -253,6 +268,8 @@ class TGS_POS_Order_Handler
                     'products_data' => $promo_products,
                     'total' => $promo_total,
                     'delivery_method' => $delivery_method,
+                    // Phiếu tách mã Z là cùng một lần bán — cùng nguồn với phiếu cha
+                    'sale_source' => $sale_source,
                     'source_type' => $source_type,
                     'employee_id' => $employee_id,
                     'now' => $now,
@@ -561,6 +578,15 @@ class TGS_POS_Order_Handler
         );
         self::close_sale_order($promo_ledger_id, $employee_id, $now, 0, $delivery_method, [], '');
         self::auto_approve_pos_order($promo_ledger_id, $export_result['ledger_id'], $receipt_ids, $employee_id, $now);
+
+        // Phiếu tách mang cùng nguồn bán với phiếu cha: lọc theo nguồn mà phiếu
+        // con trống thì cộng ra thiếu hàng đã giao.
+        if (class_exists('TGS_POS_Sale_Source')) {
+            TGS_POS_Sale_Source::save_to_ledger(
+                $promo_ledger_id,
+                $args['sale_source'] ?? ''
+            );
+        }
 
         return [
             'order_id' => $promo_ledger_id,

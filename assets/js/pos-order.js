@@ -810,9 +810,10 @@ window.posOrderMethods = {
     );
 
     formData.append("order_note", this.orderNote || "");
+    // Nguồn bán — server chuẩn hoá lại theo TGS_POS_Sale_Source rồi mới ghi
     formData.append(
-      "delivery_method",
-      this.getCurrentInvoiceMeta?.()?.deliveryMethod || "Tại chỗ",
+      "sale_source",
+      this.getCurrentInvoiceMeta?.()?.saleSource || "",
     );
 
     if (this.isSplitPayment && this.splitPayments.length > 0) {

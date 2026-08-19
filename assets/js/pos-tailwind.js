@@ -722,7 +722,20 @@ function initPosApp() {
     selectedOrderHistoryCode: "",
     isLoadingOrderHistoryDetail: false,
     isLoadingOrders: false,
-    compactDeliveryOptions: ["Tại chỗ", "Giao nội bộ", "Giao đối tác", "Khách tự lấy"],
+    /*
+     * NGUỒN BÁN — thay ô "Hình thức giao hàng" cũ.
+     *
+     * Danh sách do server đổ xuống (TGS_POS_Sale_Source::options()) chứ không
+     * khai cứng ở đây: server còn dùng chính danh sách đó để chặn giá trị lạ
+     * trước khi ghi sổ. Khai hai bản thì thêm nguồn mới ở giao diện xong server
+     * lại từ chối, mà chẳng ai hiểu vì sao.
+     *
+     * Dự phòng chỉ để select không rỗng nếu config chưa kịp nạp.
+     */
+    compactSaleSourceOptions:
+      window.posTailwindConfig?.saleSourceOptions?.length
+        ? window.posTailwindConfig.saleSourceOptions
+        : ["Gần shop"],
     showConfirmModal: false,
     confirmModalTitle: "",
     confirmModalMessage: "",
@@ -1108,7 +1121,7 @@ function initPosApp() {
         paymentMethod: this.getDefaultCompactPaymentMethod(),
         isSplitPayment: false,
         splitPayments: [],
-        deliveryMethod: "Tại chỗ",
+        saleSource: window.posTailwindConfig?.saleSourceDefault || "Gần shop",
         invoiceCodeSource: normalizedInvoiceCode ? "backend" : "loading",
         checkoutToken: this.generateCheckoutToken(),
       };
@@ -1321,8 +1334,8 @@ function initPosApp() {
         if (!Array.isArray(currentMeta.splitPayments)) {
           currentMeta.splitPayments = [...fallbackMeta.splitPayments];
         }
-        if (!String(currentMeta.deliveryMethod || "").trim()) {
-          currentMeta.deliveryMethod = fallbackMeta.deliveryMethod;
+        if (!String(currentMeta.saleSource || "").trim()) {
+          currentMeta.saleSource = fallbackMeta.saleSource;
         }
         if (!String(currentMeta.invoiceCodeSource || "").trim()) {
           currentMeta.invoiceCodeSource = fallbackMeta.invoiceCodeSource;
@@ -1387,7 +1400,9 @@ function initPosApp() {
       currentTab.createdAt = nextCreatedAt;
       currentTab.meta = {
         ...nextMeta,
-        deliveryMethod: currentMeta.deliveryMethod || nextMeta.deliveryMethod,
+        // Giữ nguồn bán khi sang hoá đơn mới: bán liền mấy đơn cùng một
+        // nguồn là chuyện thường, bắt chọn lại mỗi đơn thì có ngày chọn bừa.
+        saleSource: currentMeta.saleSource || nextMeta.saleSource,
       };
       this.paymentMethod =
         currentTab.meta.paymentMethod || this.getDefaultCompactPaymentMethod();
