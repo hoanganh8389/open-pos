@@ -33,18 +33,28 @@ tgs_pos_layout_header('POS Orders', 'orders');
             <table class="min-w-full text-sm" id="orders-table" data-excel-server="true">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
-                        <th class="py-2 px-2 text-center">STT</th>
-                        <th class="py-2 px-2 orders-th-id">Mã đơn</th>
-                        <th class="py-2 px-2 orders-th-id">Khách hàng</th>
-                        <th class="py-2 px-2 orders-th-id">SĐT</th>
+                        <!--
+                            MỌI CỘT ĐỀU KHOÁ PX, TRỪ GHI CHÚ.
+
+                            pos-smart-grid chia đều chỗ thừa cho mọi cột. Nghĩa là
+                            cột "Số món" chứa đúng một chữ số cũng rộng bằng cột
+                            "Ghi chú" chứa cả câu — rồi ghi chú bị cắt cụt trong khi
+                            xung quanh toàn khoảng trắng.
+
+                            Khoá px hết những cột có bề rộng đoán trước được, để
+                            phần dư dồn cả cho Ghi chú. Số px lấy theo đúng nội dung
+                            dài nhất thực tế, không phải ước lượng cho tròn.
+                        -->
+                        <th class="py-2 px-2 text-center" data-grid-fixed="54">STT</th>
+                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="120">Mã đơn</th>
+                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="132">Khách hàng</th>
+                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="112">SĐT</th>
                         <!-- data-type="text": đây là HÌNH THỨC thanh toán, không phải
                              số tiền. Khai rõ để lưới không đoán nhầm sang cột tiền
-                             rồi lọc theo kiểu số. -->
-                        <th class="py-2 px-2" data-type="text">Thanh toán</th>
-                        <!-- Hai cột tiền khai cố định 118px: đủ cho số lớn nhất thực
-                             tế (11.375.500đ) cộng dấu sắp xếp. Không khai thì lưới
-                             chia đều chỗ thừa vào đây, hai cột tiền phình ra rộng
-                             hơn cả cột Ghi chú — nhìn lệch mà chẳng đọc thêm được gì. -->
+                             rồi lọc theo kiểu số. Rộng nhất là "Tiền mặt + QR đi". -->
+                        <th class="py-2 px-2" data-type="text" data-grid-fixed="128">Thanh toán</th>
+                        <!-- 118px: đủ cho số lớn nhất thực tế (11.375.500đ) cộng dấu
+                             sắp xếp. -->
                         <th class="py-2 px-2 text-right orders-th-money" data-grid-fixed="118">Tổng tiền</th>
                         <!-- Tiền THẬT đã thu (cộng mọi phiếu thu) và phần còn thiếu.
                              Trước đây phiếu thu luôn ghi bằng tổng đơn nên hai cột
@@ -57,8 +67,8 @@ tgs_pos_layout_header('POS Orders', 'orders');
                              Nhãn rút còn "Nợ" cho vừa; tiêu đề đầy đủ nằm ở title. -->
                         <th class="py-2 px-2 text-right orders-col-debt" data-grid-fixed="58"
                             title="Còn nợ">Nợ</th>
-                        <th class="py-2 px-2 text-right">Số món</th>
-                        <th class="py-2 px-2">Ngày tạo</th>
+                        <th class="py-2 px-2 text-right" data-grid-fixed="62">Số món</th>
+                        <th class="py-2 px-2" data-grid-fixed="140">Ngày tạo</th>
                         <!-- Cột dính "Bán tiếp" nằm ĐÈ lên mép phải bảng, mà Ghi chú
                              là cột ngay sát nó. Để mặc thì phần chữ cuối luôn bị che.
                              Không khai cố định: cột này nhận hết phần dư sau khi các
@@ -67,7 +77,7 @@ tgs_pos_layout_header('POS Orders', 'orders');
                         <!-- Chỉ có nghĩa khi trang này mở trong POS (modal iframe).
                              Mở thẳng bằng URL thì không có ai để nạp khách sang. -->
                         <th class="py-2 px-2 text-center js-sell-next-col orders-col-sticky" hidden
-                            data-grid-fixed="64">Bán tiếp</th>
+                            data-grid-fixed="86">Bán tiếp</th>
                     </tr>
                     <tr class="border-b">
                         <th class="py-2 px-2"></th>
@@ -278,30 +288,36 @@ include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-return-modal.php';
     font-weight: 700;
 }
 
-/* Nút "Bán tiếp": chỉ là mũi tên mờ, không nền. Nền đặc ở cột cuối mỗi dòng
-   kéo hết sự chú ý khỏi thứ nhân viên đang thật sự đọc — mã đơn, tiền, ghi chú. */
+/* Nút "Bán tiếp": chữ xanh, không nền. Nền đặc ở cột cuối mỗi dòng kéo hết sự
+   chú ý khỏi thứ nhân viên đang thật sự đọc — mã đơn, tiền, ghi chú. Nhưng chữ
+   phải còn đó: mũi tên suông thì không ai đoán ra nút làm gì. */
 .sell-next-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 26px;
-    height: 26px;
+    gap: 3px;
+    padding: 3px 5px;
     border-radius: 6px;
     border: 0;
     background: transparent;
-    color: #94a3b8;
+    color: #0e7490;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    white-space: nowrap;
     cursor: pointer;
     transition: color 0.15s ease, background 0.15s ease;
 }
 
 .sell-next-btn svg {
-    width: 15px;
-    height: 15px;
+    width: 13px;
+    height: 13px;
+    flex: 0 0 13px;
 }
 
 .sell-next-btn:hover {
-    color: var(--pos-accent, #0891b2);
-    background: #f1f5f9;
+    color: #155e75;
+    background: #ecfeff;
 }
 
 /* Chừa chỗ cho phần chữ cuối khỏi chui xuống dưới cột dính bên phải. */
@@ -874,21 +890,21 @@ function renderSellNextCell(order) {
     }
 
     /*
-     * Icon, không nền, không chữ.
+     * Chữ "Bán tiếp" màu xanh, KHÔNG nền.
      *
-     * Nút nền xanh đặc nằm ở cột cuối mỗi dòng thì cả bảng bị kéo mắt về nó,
-     * trong khi thứ nhân viên đang đọc là mã đơn, tiền, ghi chú. "Bán tiếp"
-     * là hành động thỉnh thoảng mới dùng — để nó mờ, hiện rõ khi rê chuột.
+     * Nền xanh đặc ở cột cuối mỗi dòng kéo hết sự chú ý khỏi thứ nhân viên
+     * đang đọc. Nhưng chỉ để mũi tên suông thì lại không ai đoán ra nó làm gì.
+     * Chữ + màu là đủ nổi để biết đơn này bán lại được, mà không đập vào mắt.
      */
     return `<button type="button" class="sell-next-btn"
                 data-phone="${escapeHtml(phone)}"
                 data-name="${escapeHtml(order.customer_name || '')}"
-                aria-label="Bán tiếp cho khách này"
-                title="Bán tiếp — chọn khách này rồi quay lại màn bán hàng">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                title="Chọn khách này rồi quay lại màn bán hàng">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
                     stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <path d="M5 12h13M13 6l6 6-6 6" />
                 </svg>
+                <span>Bán tiếp</span>
             </button>`;
 }
 
