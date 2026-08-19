@@ -2318,12 +2318,21 @@ window.posCartMethods = {
      * item.promoGiftKey — khoá của dòng thô đầu tiên — nên bấm × chỉ rụng một
      * suất, số lượng tụt xuống mà dòng vẫn nằm đó.
      */
-    const giftKeys = Array.from(new Set(
-      (rawItems.length > 0 ? rawItems : [item])
-        .filter((raw) => this.isPromotionGiftCartItem(raw))
-        .map((raw) => String(raw?.promoGiftKey || ""))
-        .filter(Boolean),
-    ));
+    /*
+     * Gộp hai nguồn: khoá lấy từ các dòng thô đang nằm trong giỏ, VÀ khoá lấy
+     * từ danh sách suất quà của dòng. Suất đang để số lượng 0 không có dòng
+     * trong giỏ nhưng vẫn đang bật — bỏ sót thì bấm × xong nó vẫn còn đó.
+     */
+    const fromCart = (rawItems.length > 0 ? rawItems : [item])
+      .filter((raw) => this.isPromotionGiftCartItem(raw))
+      .map((raw) => String(raw?.promoGiftKey || ""));
+
+    const fromUnits = typeof this._getGiftRowUnits === "function"
+      && this.isPromotionGiftCartItem(item)
+      ? this._getGiftRowUnits(item).map((u) => String(u.key || ""))
+      : [];
+
+    const giftKeys = Array.from(new Set([...fromCart, ...fromUnits].filter(Boolean)));
 
     if (giftKeys.length > 0 && typeof this.detachPromotionGiftKeys === "function") {
       this.detachPromotionGiftKeys(giftKeys);

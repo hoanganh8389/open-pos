@@ -1116,6 +1116,19 @@ window.posUiMethods = {
       return;
     }
 
+    /*
+     * Dòng quà đi đường riêng: số lượng quà nằm ở manualGiftQty chứ không nằm
+     * trong giỏ, setQtyByUnit() sửa vào giỏ thì lát sau
+     * syncPromotionGiftCartItems() dựng lại và ghi đè ngay — bấm − như không
+     * bấm. Trước đây chỉ nút + biết đường này, nút − thì không.
+     */
+    if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
+      if (typeof this.setGiftRowQty === "function") {
+        this.setGiftRowQty(item, currentQty - 1);
+      }
+      return;
+    }
+
     if (typeof this.setQtyByUnit === "function") {
       await this.setQtyByUnit(item, currentQty - 1);
     }
@@ -1126,8 +1139,23 @@ window.posUiMethods = {
     const currentQty = Math.max(0, parseInt(this.getDisplayQtyByUnit(item), 10) || 0);
 
     if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
-      if (typeof this.updatePromotionGiftCartItemQty === "function") {
-        this.updatePromotionGiftCartItemQty(item, currentQty + 1);
+      /*
+       * Chạm trần thì PHẢI nói lý do. Bấm + mà số đứng im, không một lời nào,
+       * là nhân viên bấm tiếp mấy lần rồi tưởng máy đơ.
+       */
+      const max = typeof this.getGiftRowMaxQty === "function"
+        ? this.getGiftRowMaxQty(item)
+        : Infinity;
+
+      if (Number.isFinite(max) && currentQty >= max) {
+        if (typeof this.showToast === "function" && typeof this.getGiftRowMaxReason === "function") {
+          this.showToast("warning", this.getGiftRowMaxReason(item));
+        }
+        return;
+      }
+
+      if (typeof this.setGiftRowQty === "function") {
+        this.setGiftRowQty(item, currentQty + 1);
       }
       return;
     }
@@ -1180,8 +1208,23 @@ window.posUiMethods = {
     }
 
     if (this.isPromotionGiftCartItem && this.isPromotionGiftCartItem(item)) {
-      if (typeof this.updatePromotionGiftCartItemQty === "function") {
-        this.updatePromotionGiftCartItemQty(item, nextQty);
+      /*
+       * Gõ thẳng số cũng phải đi chung đường với nút − / +, nếu không cùng một
+       * dòng quà sẽ có hai luật khác nhau: bấm + thì bị chặn ở trần, gõ tay thì
+       * không.
+       */
+      const max = typeof this.getGiftRowMaxQty === "function"
+        ? this.getGiftRowMaxQty(item)
+        : Infinity;
+
+      if (Number.isFinite(max) && nextQty > max) {
+        if (typeof this.showToast === "function" && typeof this.getGiftRowMaxReason === "function") {
+          this.showToast("warning", this.getGiftRowMaxReason(item));
+        }
+      }
+
+      if (typeof this.setGiftRowQty === "function") {
+        this.setGiftRowQty(item, nextQty);
       }
       return;
     }

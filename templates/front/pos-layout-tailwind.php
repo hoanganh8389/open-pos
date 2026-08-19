@@ -2622,6 +2622,16 @@ if (
     /* Dòng nhỏ dưới tên hàng: cho biết quà này do MUA GÌ mà có.
        Cùng một mã quà có thể do hai nhóm quy tắc khác nhau của cùng một
        chương trình tặng — không có dòng này thì hai dòng ra y hệt nhau. */
+    /* "tối đa 3" dưới ô số lượng của dòng quà */
+    .pos-compact-qty-max {
+        margin-top: 1px;
+        font-size: 10.5px;
+        line-height: 1.2;
+        color: #6B7280;
+        text-align: center;
+        white-space: nowrap;
+    }
+
     .pos-promo-trigger {
         margin-top: 2px;
         font-size: 11px;
@@ -4112,9 +4122,16 @@ if (
                                                         x-text="formatNumber(getDisplayQtyByUnit(item))"
                                                         x-on:click="startCompactQtyEdit(item)"></span>
                                                     <button type="button" class="pos-compact-qty-step"
+                                                        :disabled="isPromotionGiftCartItem(item) && getDisplayQtyByUnit(item) >= getGiftRowMaxQty(item)"
                                                         x-on:click="increaseCompactQty(item)">+</button>
                                                 </div>
                                             </template>
+                                            <!-- Dòng quà: nói rõ được tặng tối đa bao nhiêu, để nhân
+                                                 viên biết còn nâng được bao nhiêu nữa chứ không phải
+                                                 bấm + rồi đoán. -->
+                                            <div x-show="isPromotionGiftCartItem(item) && getGiftRowMaxLabel(item)"
+                                                class="pos-compact-qty-max" :title="getGiftRowMaxReason(item)"
+                                                x-text="getGiftRowMaxLabel(item)"></div>
                                             <template x-if="isCompactQtyEditing(item)">
                                                 <input type="text" class="pos-compact-qty-input"
                                                     x-model="compactQtyDraft"

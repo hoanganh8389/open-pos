@@ -20,6 +20,8 @@ window.posPromotionMethods = {
       giftHsdSelections: {},
       manualGiftEnabled: {},
       manualGiftQty: {},
+      // Suất quà nào nhân viên đã tự sửa số lượng — xem chỗ mặc định tặng tối đa
+      manualGiftQtyTouched: {},
       selectedRewards: [],
       customerPoints: 0,
       pointsToDeduct: 0,
@@ -64,6 +66,9 @@ window.posPromotionMethods = {
       manualGiftQty: JSON.parse(
         JSON.stringify(state?.manualGiftQty || defaults.manualGiftQty),
       ),
+      manualGiftQtyTouched: JSON.parse(
+        JSON.stringify(state?.manualGiftQtyTouched || defaults.manualGiftQtyTouched),
+      ),
       selectedRewards: JSON.parse(
         JSON.stringify(state?.selectedRewards || defaults.selectedRewards),
       ),
@@ -99,6 +104,7 @@ window.posPromotionMethods = {
       giftHsdSelections: this.giftHsdSelections,
       manualGiftEnabled: this.manualGiftEnabled,
       manualGiftQty: this.manualGiftQty,
+      manualGiftQtyTouched: this.manualGiftQtyTouched,
       selectedRewards: this.selectedRewards,
       customerPoints: this.customerPoints,
       pointsToDeduct: this.pointsToDeduct,
@@ -137,6 +143,7 @@ window.posPromotionMethods = {
     this.giftHsdSelections = state.giftHsdSelections;
     this.manualGiftEnabled = state.manualGiftEnabled || {};
     this.manualGiftQty = state.manualGiftQty || {};
+    this.manualGiftQtyTouched = state.manualGiftQtyTouched || {};
     this.selectedRewards = state.selectedRewards;
     this.customerPoints = state.customerPoints;
     this.pointsToDeduct = state.pointsToDeduct;
@@ -1598,7 +1605,19 @@ window.posPromotionMethods = {
         this._promotionSelectionRowMatchesGift(row, gift),
       );
       nextManualGiftEnabled[key] = isSelected;
-      if (isSelected && !(key in (this.manualGiftQty || {}))) {
+
+      /*
+       * MẶC ĐỊNH LÀ TẶNG TỐI ĐA.
+       *
+       * Không ai chọn quà rồi lại muốn tặng ít hơn mức được phép; giảm chỉ xảy
+       * ra khi ra quầy nhìn hàng thực tế không đủ. Nên mỗi lần khuyến mãi thay
+       * đổi (khách mua thêm, suất tăng lên) thì kéo thẳng về mức mới.
+       *
+       * Trừ suất nào nhân viên ĐÃ TỰ SỬA — con số đó là quyết định của người
+       * đứng quầy, không được ghi đè.
+       */
+      const touched = !!(this.manualGiftQtyTouched || {})[key];
+      if (isSelected && !touched) {
         this.manualGiftQty = {
           ...(this.manualGiftQty || {}),
           [key]: gift.suggestedQty ?? gift.quantity ?? 1,
@@ -3155,6 +3174,172 @@ window.posPromotionMethods = {
     this.setManualGiftQty(gift, parsed);
   },
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * SỬA SỐ LƯỢNG QUÀ NGAY TRÊN DÒNG GIỎ
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Chương trình ghi tặng 2, nhưng ra quầy nhân viên nhìn lại chỉ còn 1 hộp
+   * lành lặn — chuyện ngoài mong muốn nhưng có thật. Phải hạ được xuống 1 mà
+   * không phải bỏ nguyên suất quà.
+   *
+   * Chiều ngược lại thì KHÔNG cho vượt: trần là số chính sách cho, và tồn kho
+   * thực tế. Cho tăng bừa là hứa với khách thứ không lấy ra được.
+   *
+   * Mọi hàm dưới đây làm việc trên DÒNG HIỂN THỊ, có thể gồm nhiều suất quà
+   * gộp lại (bảng giỏ gộp theo sản phẩm + giá + ĐVT, mà quà thì luôn 0đ).
+   */
+
+  /**
+   * Các suất quà thuộc về một dòng giỏ.
+   *
+   * ─── VÌ SAO KHÔNG ĐẾM TỪ CÁC DÒNG TRONG GIỎ ─────────────────────────────
+   *
+   * Bản trước lấy khoá quà từ chính các dòng thô trong giỏ. Nghe hợp lý, nhưng
+   * hạ số lượng làm một suất về 0 thì dòng của suất đó biến mất khỏi giỏ — và
+   * thế là nó không còn được tính vào trần nữa. Trần tụt theo mỗi lần bấm −
+   * và KHÔNG BAO GIỜ LÊN LẠI: dòng gộp 2+2+3 hạ xuống 4 thì trần rơi từ 7
+   * xuống 4, hạ tiếp xuống 2 thì trần còn 2. Đúng thứ người dùng báo.
+   *
+   * Nay đếm theo SẢN PHẨM + ĐVT: mọi suất quà đang bật của cùng mã hàng đều
+   * thuộc về dòng này (giỏ gộp dòng theo sản phẩm + giá + ĐVT, mà quà luôn 0đ
+   * nên chúng chắc chắn nằm chung một dòng). Suất đang để 0 vẫn được đếm vào
+   * trần, nên nâng lại được.
+   */
+  _getGiftRowUnits(item) {
+    const pid = String(item?.productId || item?.tgsProductId || "");
+    if (!pid) return [];
+
+    const ratio = Math.max(1, Number(item?.selectedSaleUnitRatio || 1) || 1);
+
+    return this.getGiftProducts()
+      .filter((gift) => {
+        if (!gift?.isManualGift) return false;
+        if (String(gift.productId || "") !== pid) return false;
+        if (Math.max(1, Number(gift.unitRatio || 1) || 1) !== ratio) return false;
+        return this.isManualGiftEnabled(gift);
+      })
+      .map((gift) => ({
+        key: this._manualGiftKey(gift),
+        gift,
+        max: Math.max(0, parseInt(gift.suggestedQty ?? gift.quantity ?? 1, 10) || 0),
+      }));
+  },
+
+  /** Trần theo CHÍNH SÁCH: tổng số suất chương trình cho phép tặng */
+  getGiftRowPolicyMax(item) {
+    return this._getGiftRowUnits(item).reduce((sum, u) => sum + u.max, 0);
+  },
+
+  /**
+   * Trần theo TỒN: kho còn bao nhiêu sau khi trừ hàng bán và các dòng quà khác
+   * cùng mã. Không biết tồn thì trả Infinity — thà tặng thừa còn hơn tự cắt
+   * quà của khách vì một con số mình không có.
+   */
+  getGiftRowStockMax(item) {
+    const units = this._getGiftRowUnits(item);
+    if (units.length === 0) return Infinity;
+
+    const gift = units[0].gift;
+    const rawStock = gift?.stockQty;
+    const known = rawStock !== null
+      && rawStock !== undefined
+      && rawStock !== ""
+      && Number.isFinite(Number(rawStock));
+    if (!known) return Infinity;
+
+    const pid = String(gift?.productId || "");
+    const ratio = Math.max(1, Number(gift?.unitRatio || 1) || 1);
+    const mine = new Set(units.map((u) => u.key));
+
+    let usedElsewhere = 0;
+    const tab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
+    (tab?.cart || []).forEach((it) => {
+      if (String(it?.productId || it?.tgsProductId || "") !== pid) return;
+      // Bỏ qua chính các suất của dòng này, nếu không nó tự trừ tồn của mình
+      if (it?.promotionGiftShadow && mine.has(String(it?.promoGiftKey || ""))) return;
+      usedElsewhere += typeof this.getItemBaseQty === "function"
+        ? this.getItemBaseQty(it)
+        : Number(it?.qty || 0);
+    });
+
+    return Math.max(0, Math.floor((Math.max(0, Number(rawStock)) - usedElsewhere) / ratio));
+  },
+
+  /** Số lượng cao nhất dòng quà này được phép nhận */
+  getGiftRowMaxQty(item) {
+    return Math.min(this.getGiftRowPolicyMax(item), this.getGiftRowStockMax(item));
+  },
+
+  /** Dòng chữ nhỏ dưới ô số lượng: "tối đa 3" */
+  getGiftRowMaxLabel(item) {
+    if (!this.isPromotionGiftCartItem(item)) return "";
+    const max = this.getGiftRowMaxQty(item);
+    if (!Number.isFinite(max) || max <= 0) return "";
+    return "tối đa " + max;
+  },
+
+  /** Vì sao không tăng được nữa — để nói cho đúng chứ đừng im lặng */
+  getGiftRowMaxReason(item) {
+    const policy = this.getGiftRowPolicyMax(item);
+    const stock = this.getGiftRowStockMax(item);
+    if (Number.isFinite(stock) && stock < policy) {
+      return `Chương trình cho tặng ${policy}, nhưng kho chỉ còn đủ ${stock}.`;
+    }
+    return `Chương trình chỉ cho tặng tối đa ${policy}.`;
+  },
+
+  /**
+   * Đặt tổng số lượng cho cả dòng, rồi CHIA cho từng suất theo thứ tự.
+   *
+   * Dòng gộp 3 suất (2+2+3) mà hạ xuống 4 thì suất đầu giữ 2, suất hai giữ 2,
+   * suất ba về 0. Không có cách chia nào "đúng" hơn cách khác với khách hàng —
+   * họ nhận đúng 4 lọ — nên chọn cách đơn giản và ổn định để hai lần bấm liên
+   * tiếp không ra hai kết quả khác nhau.
+   */
+  setGiftRowQty(item, total) {
+    const units = this._getGiftRowUnits(item);
+    if (units.length === 0) return;
+
+    const max = this.getGiftRowMaxQty(item);
+    let left = Math.max(0, Math.min(parseInt(total, 10) || 0, Number.isFinite(max) ? max : Infinity));
+
+    if (left <= 0) {
+      this.detachPromotionGiftKeys(units.map((u) => u.key));
+      return;
+    }
+
+    const nextQty = { ...(this.manualGiftQty || {}) };
+    const nextEnabled = { ...(this.manualGiftEnabled || {}) };
+
+    const nextTouched = { ...(this.manualGiftQtyTouched || {}) };
+
+    units.forEach((u) => {
+      const give = Math.min(u.max, left);
+      left -= give;
+      nextQty[u.key] = give;
+
+      /*
+       * GIỮ BẬT ngay cả khi suất này về 0.
+       *
+       * Tắt đi thì dòng quà của nó rời khỏi giỏ, và suất đó biến mất khỏi phép
+       * tính trần — nhân viên hạ xuống rồi không nâng lại được nữa. Để bật với
+       * số lượng 0 thì không sinh dòng nào trong giỏ, không chiếm tồn, mà vẫn
+       * còn đó để nâng lên.
+       */
+      nextEnabled[u.key] = true;
+
+      // Đã sửa tay thì lần sau khuyến mãi đổi cũng không tự kéo về tối đa nữa
+      nextTouched[u.key] = true;
+    });
+
+    this.manualGiftQty = nextQty;
+    this.manualGiftEnabled = nextEnabled;
+    this.manualGiftQtyTouched = nextTouched;
+    this.syncPromotionGiftCartItems();
+    this.calculateTotalDiscount();
+  },
+
   detachPromotionGiftFromCartItem(item) {
     this.detachPromotionGiftKeys([String(item?.promoGiftKey || "")]);
   },
@@ -3190,10 +3375,23 @@ window.posPromotionMethods = {
     this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(nextSelections);
 
     const nextEnabled = { ...(this.manualGiftEnabled || {}) };
+    const nextTouched = { ...(this.manualGiftQtyTouched || {}) };
+    const nextQty = { ...(this.manualGiftQty || {}) };
+
     wanted.forEach((key) => {
       nextEnabled[key] = false;
+      /*
+       * Gỡ hẳn thì quên luôn số lượng đã sửa tay. Lần sau chọn lại là một lần
+       * tặng mới, phải bắt đầu ở mức tối đa chứ không mang theo con số nhân
+       * viên hạ xuống từ hoá đơn trước.
+       */
+      delete nextTouched[key];
+      delete nextQty[key];
     });
+
     this.manualGiftEnabled = nextEnabled;
+    this.manualGiftQtyTouched = nextTouched;
+    this.manualGiftQty = nextQty;
 
     this.syncAppliedPromotionsFromSelections();
   },
@@ -3361,6 +3559,9 @@ window.posPromotionMethods = {
             productName: opt.product_name || opt.sku || "Sản phẩm tặng",
             quantity: selectedQty * (opt.qty || 1),
             suggestedQty: selectedQty * (opt.qty || 1),
+            // Không mang tồn theo thì mọi cơ chế chặn theo tồn đều bỏ sót
+            // đúng dạng quà phổ biến nhất: "chọn 1 trong N".
+            stockQty: opt.stock_qty ?? opt.stockQty ?? null,
             unitName: opt.unit_name || "",
             unitRatio: Number(opt.unit_ratio || 1) || 1,
             isGift: true,
@@ -3470,6 +3671,7 @@ window.posPromotionMethods = {
                 productName: opt.product_name || opt.sku || "Sản phẩm tặng",
                 quantity: selectedQty * (opt.qty || 1),
                 suggestedQty: selectedQty * (opt.qty || 1),
+                stockQty: opt.stock_qty ?? opt.stockQty ?? null,
                 unitName: opt.unit_name || "",
                 unitRatio: Number(opt.unit_ratio || 1) || 1,
                 isGift: true,
