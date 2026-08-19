@@ -3156,18 +3156,45 @@ window.posPromotionMethods = {
   },
 
   detachPromotionGiftFromCartItem(item) {
-    const key = String(item?.promoGiftKey || "");
-    if (!key) return;
+    this.detachPromotionGiftKeys([String(item?.promoGiftKey || "")]);
+  },
+
+  /**
+   * Gỡ hẳn một loạt suất quà: bỏ tick ở bảng khuyến mãi VÀ tắt công tắc tặng.
+   *
+   * Nhận cả danh sách vì MỘT DÒNG TRONG GIỎ CÓ THỂ LÀ NHIỀU SUẤT GỘP LẠI.
+   * Bảng giỏ gộp dòng theo sản phẩm + giá + ĐVT, mà quà thì luôn 0đ, nên bốn
+   * chương trình cùng tặng một món sẽ hiện thành MỘT dòng SL 7. Bản trước gỡ
+   * theo item.promoGiftKey — mà khoá đó chỉ là của dòng thô ĐẦU TIÊN, nên bấm
+   * dấu × chỉ rụng một suất: số lượng tụt xuống thay vì cả dòng biến mất.
+   * Đúng thứ người dùng báo.
+   *
+   * Gom lại làm một lượt thay vì gọi lặp, vì mỗi lượt kéo theo cả việc tính
+   * lại khuyến mãi và dựng lại giỏ.
+   */
+  detachPromotionGiftKeys(keys) {
+    const wanted = new Set(
+      (Array.isArray(keys) ? keys : [keys])
+        .map((k) => String(k || ""))
+        .filter(Boolean),
+    );
+    if (wanted.size === 0) return;
 
     const nextSelections = { ...(this.selectedPromotionRowKeys || {}) };
     Object.keys(nextSelections).forEach((rowKey) => {
       const row = (this.promotionSelectionRows || []).find((candidate) => candidate.rowKey === rowKey);
-      if (row && row.rowType === "gift" && this._getPromotionSelectionRowGiftKey(row) === key) {
+      if (row && row.rowType === "gift" && wanted.has(this._getPromotionSelectionRowGiftKey(row))) {
         delete nextSelections[rowKey];
       }
     });
     this.selectedPromotionRowKeys = this.normalizeSelectedPromotionRowKeys(nextSelections);
-    this.manualGiftEnabled = { ...this.manualGiftEnabled, [key]: false };
+
+    const nextEnabled = { ...(this.manualGiftEnabled || {}) };
+    wanted.forEach((key) => {
+      nextEnabled[key] = false;
+    });
+    this.manualGiftEnabled = nextEnabled;
+
     this.syncAppliedPromotionsFromSelections();
   },
 

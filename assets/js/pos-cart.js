@@ -2304,13 +2304,37 @@ window.posCartMethods = {
   },
 
   removeFromCart(item) {
-    if (this.isPromotionGiftCartItem(item) && typeof this.detachPromotionGiftFromCartItem === "function") {
-      this.detachPromotionGiftFromCartItem(item);
-      return;
-    }
-
     const tab = this.getCurrentTab();
     const rawItems = this.getRawCartItemsForDisplayItem(item);
+
+    /*
+     * ─── BẤM × LÀ XOÁ CẢ DÒNG ───────────────────────────────────────────
+     *
+     * Một dòng trong bảng giỏ có thể là nhiều dòng thô gộp lại (cùng sản
+     * phẩm, cùng giá, cùng ĐVT). Với quà khuyến mãi thì chuyện này là thường:
+     * bốn chương trình cùng tặng một món → một dòng SL 7.
+     *
+     * Phải gỡ HẾT các suất quà gộp trong dòng đó. Bản trước chỉ gỡ theo
+     * item.promoGiftKey — khoá của dòng thô đầu tiên — nên bấm × chỉ rụng một
+     * suất, số lượng tụt xuống mà dòng vẫn nằm đó.
+     */
+    const giftKeys = Array.from(new Set(
+      (rawItems.length > 0 ? rawItems : [item])
+        .filter((raw) => this.isPromotionGiftCartItem(raw))
+        .map((raw) => String(raw?.promoGiftKey || ""))
+        .filter(Boolean),
+    ));
+
+    if (giftKeys.length > 0 && typeof this.detachPromotionGiftKeys === "function") {
+      this.detachPromotionGiftKeys(giftKeys);
+
+      // Dòng toàn quà thì gỡ xong là xong; còn lẫn hàng bán thì xử tiếp bên dưới
+      const hasSaleLine = rawItems.some((raw) => !this.isPromotionGiftCartItem(raw));
+      if (!hasSaleLine) {
+        return;
+      }
+    }
+
     if (rawItems.length === 0) return;
 
     tab.cart = tab.cart.filter((cartItem) => {
