@@ -43,11 +43,19 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 
     <div class="dashboard-finance-grid">
         <div class="dashboard-card">
-            <span class="dashboard-card__label">Tiền mặt thực thu</span>
+            <span class="dashboard-card__label">Tiền mặt thu được</span>
             <strong id="dashboard-cash-revenue" class="dashboard-card__value">0đ</strong>
-            <!-- Đây là TIỀN THẬT trong két (cộng từ phiếu thu), khác với tiền
-                 hàng của đơn. Chênh lệch nằm ở thẻ bên cạnh. -->
-            <span class="dashboard-card__hint">Tiền thật trong két · cộng từ phiếu thu</span>
+            <!--
+                KHÔNG gọi đây là "tiền thật trong két" nữa.
+
+                Phần mềm không còn theo dõi két (quỹ công ty cấp, tiền nộp ngân
+                hàng, tiền rút ra…) nên không có cơ sở nào để nói trong két đang
+                có bao nhiêu. Con số này chỉ là TỔNG THU TIỀN MẶT của các đơn bán
+                trong kỳ — đúng cho việc đối chiếu doanh thu, nhưng không phải
+                tồn két. Ghi rõ để không ai cầm nó đi đếm tiền.
+            -->
+            <span class="dashboard-card__hint">Cộng từ các đơn thu tiền mặt · số tham khảo, chưa trừ hoàn
+                trả</span>
         </div>
         <div class="dashboard-card">
             <span class="dashboard-card__label">Tiền hàng các đơn</span>
