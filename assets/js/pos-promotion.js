@@ -623,6 +623,14 @@ window.posPromotionMethods = {
           ? ""
           : (parseFloat(row.promoPrice) || 0),
         selectedQty: parseFloat(row.selectedQty || 0) || 0,
+        /*
+         * pushRow dựng lại dòng theo DANH SÁCH TRƯỜNG CỐ ĐỊNH, nên trường nào
+         * không khai ở đây là rơi mất, dù bên gọi đã gán. Thiếu hai dòng này
+         * thì nhãn "Do mua …" luôn tụt về "Nhóm 2 / Nhóm 3" — vô nghĩa với
+         * nhân viên, vì số nhóm chẳng nói lên điều gì.
+         */
+        buySku: String(row.buySku || ""),
+        buyQtyRequired: Number(row.buyQtyRequired || 0) || 0,
       };
       // Hàng tặng thì đơn giá là 0đ, KHÔNG phải giá bán lẻ được giảm về 0.
       // Để nguyên giá bán lẻ ở dòng quà là NVBH đọc bảng xong tưởng vẫn phải
