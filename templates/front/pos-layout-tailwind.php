@@ -512,7 +512,13 @@ if (
         position: relative;
         z-index: 40;
         display: flex;
-        flex-wrap: nowrap;
+        /*
+         * Cho xuống dòng. `nowrap` thì khi hết chỗ — đổi độ phân giải, hay chỉ
+         * cần để zoom 125% (viewport CSS còn ~1536px, chưa chạm breakpoint nào)
+         * — các nút không co nữa mà đẩy nhau chạy hẳn ra ngoài khung.
+         * Thêm một dòng thì xấu hơn chút; tràn ra ngoài thì hỏng hẳn.
+         */
+        flex-wrap: wrap;
         /* Khoảng cách đều 8px theo hệ spacing */
         gap: 8px;
         justify-content: flex-start;
@@ -639,6 +645,23 @@ if (
         white-space: nowrap;
         overflow: hidden;
         text-overflow: ellipsis;
+    }
+
+    /*
+     * Màn hẹp thì bỏ nhãn "NHÂN VIÊN PHỤ TRÁCH", chỉ giữ avatar + tên.
+     *
+     * Nút này thay cho nút "Đăng xuất" cũ nhưng rộng hơn nó, mà hàng menu ở
+     * 125% vốn đã sát. Nhãn phụ là thứ bỏ được: cái avatar đã nói đủ đây là
+     * tài khoản, còn tên thì vẫn nguyên.
+     */
+    @media (max-width: 1440px) {
+        .pos-compact-account__eyebrow {
+            display: none;
+        }
+
+        .pos-compact-account__name {
+            font-size: 12px;
+        }
     }
 
     .pos-compact-account__logout {
@@ -3167,14 +3190,26 @@ if (
         grid-template-rows: auto minmax(0, 1fr);
     }
 
+    /*
+     * Thanh tiêu đề SÁNG, không nền đen.
+     *
+     * Bản đen trông y hệt thanh tiêu đề của trình duyệt — nhân viên nhìn tưởng
+     * là thanh của Chrome nên không nghĩ đó là chỗ bấm để quay lại. Nay dùng
+     * nền sáng cùng tông với POS, và nút quay lại mang màu nhấn của phần mềm:
+     * nhìn ra ngay là nút của ứng dụng, không phải khung cửa sổ.
+     *
+     * Cũng bỏ màu đỏ: đây là việc thường ngày (xem xong thì quay ra bán tiếp),
+     * không phải hành động nguy hiểm cần cảnh báo.
+     */
     .pos-compact-page-modal__header {
         display: flex;
         align-items: center;
         justify-content: space-between;
         gap: 12px;
         padding: 10px 16px;
-        background: #1e293b;
-        color: #fff;
+        background: #F4F8FD;
+        border-bottom: 1px solid var(--pos-compact-border-strong);
+        color: var(--pos-c-text);
     }
 
     .pos-compact-page-modal__eyebrow {
@@ -3182,56 +3217,60 @@ if (
         font-weight: 700;
         letter-spacing: 0.08em;
         text-transform: uppercase;
-        color: #94a3b8;
+        color: var(--pos-c-text-muted);
     }
 
     .pos-compact-page-modal__name {
         font-size: 15px;
         font-weight: 700;
         line-height: 1.2;
+        color: var(--pos-c-text);
     }
 
     .pos-compact-page-modal__hint {
         font-size: 11.5px;
-        color: #cbd5e1;
+        color: var(--pos-c-text-muted);
     }
 
     .pos-compact-page-modal__hint kbd {
         display: inline-block;
         padding: 1px 6px;
-        border: 1px solid #64748b;
+        border: 1px solid #CBD5E1;
         border-radius: 4px;
-        background: #334155;
+        background: #fff;
         font-family: inherit;
         font-size: 11px;
         font-weight: 700;
-        color: #fff;
+        color: #334155;
     }
 
+    /* Mũi tên ← chứ không phải ✕: việc ở đây là QUAY LẠI chỗ vừa rời đi, không
+       phải đóng bỏ một hộp thoại. */
     .pos-compact-page-modal__close {
         display: inline-flex;
         align-items: center;
-        gap: 6px;
-        padding: 9px 14px;
+        gap: 7px;
+        padding: 10px 16px;
         border: 0;
-        border-radius: 8px;
-        background: #ef4444;
+        border-radius: 9px;
+        background: var(--pos-c-primary);
         color: #fff;
         font-size: 13px;
         font-weight: 700;
         line-height: 1;
         white-space: nowrap;
         cursor: pointer;
-        transition: background 0.15s ease;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12);
+        transition: filter 0.15s ease;
     }
 
     .pos-compact-page-modal__close svg {
-        width: 15px;
-        height: 15px;
+        width: 16px;
+        height: 16px;
     }
 
     .pos-compact-page-modal__close:hover {
-        background: #dc2626;
+        filter: brightness(0.94);
     }
 
     .pos-compact-page-modal__body {
@@ -4966,6 +5005,17 @@ if (
 
         <?php if ($is_compact_layout) : ?>
         <!-- Không padding: hộp thoại chiếm trọn màn hình, xem .pos-compact-page-modal__dialog -->
+        <?php
+        /*
+         * Modal đổi mật khẩu — mở từ dropdown tài khoản ở header.
+         *
+         * ĐẶT Ở GỐC, cạnh hộp thoại trang con. Đặt lẫn vào trong modal hoá đơn
+         * (x-show="showReceiptModal") thì nó nằm trong một nhánh DOM đang ẩn:
+         * gọi open() vẫn chạy, style vẫn đổi, mà không có gì hiện ra cả.
+         */
+        include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-change-password-modal.php';
+        ?>
+
         <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal"
             style="display:none;">
             <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
@@ -4990,11 +5040,11 @@ if (
                     <div class="flex items-center gap-3">
                         <span class="pos-compact-page-modal__hint">Nhấn <kbd>Esc</kbd> để quay lại</span>
                         <button type="button" class="pos-compact-page-modal__close" data-compact-page-close="1">
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
-                                stroke-linecap="round" aria-hidden="true">
-                                <path d="M6 6l12 12M18 6L6 18" />
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M19 12H5M11 18l-6-6 6-6" />
                             </svg>
-                            Đóng, quay lại bán hàng
+                            Quay lại bán hàng
                         </button>
                     </div>
                 </div>
@@ -9689,11 +9739,7 @@ if (
             <div x-ref="receiptModalScroller"
                 x-effect="if (showReceiptModal && !isReceiptLoading) { window.requestAnimationFrame(() => { window.requestAnimationFrame(() => { $el.scrollTop = 0; }); }); }"
                 class="flex-1 min-h-0 overflow-y-auto">
-                <?php
-                // Modal đổi mật khẩu — mở từ dropdown tài khoản ở header
-                include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-change-password-modal.php';
-                include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php';
-                ?>
+                <?php include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-receipt-template.php'; ?>
             </div>
 
             <div class="shrink-0 p-6 bg-gray-50 border-t relative">
