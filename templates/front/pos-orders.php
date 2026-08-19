@@ -109,73 +109,10 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
 <?php
 include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.php';
+// Modal hoàn dùng chung với Sổ chăm sóc khách hàng — xem đầu file partial
+include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-return-modal.php';
 ?>
 
-<div id="return-modal" class="fixed inset-0 z-50 items-center justify-center p-4 hidden">
-    <div class="fixed inset-0 bg-black bg-opacity-50" onclick="closeReturnModal()"></div>
-    <div class="relative bg-white rounded-2xl flex flex-col overflow-hidden shadow-2xl"
-        style="width:97vw;max-width:1600px;max-height:92vh;">
-        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
-            <div>
-                <h3 class="text-lg font-bold text-gray-900">Hoàn hàng</h3>
-                <p class="text-xs text-gray-500 mt-0.5">Chọn sản phẩm và số lượng cần hoàn</p>
-            </div>
-            <button type="button" onclick="closeReturnModal()"
-                class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500 text-xl leading-none">✕</button>
-        </div>
-
-        <!-- Gợi ý phiếu liên quan: đơn có tách bill mã Z thì hoàn một phiếu
-             thường chưa đủ. Chỉ NHẮC, nhân viên tự mở phiếu kia thao tác. -->
-        <div id="return-modal-related"
-            class="hidden mx-5 mt-3 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-xs text-purple-900">
-        </div>
-
-        <div id="return-modal-body" class="flex-1 overflow-y-auto px-5 py-4 space-y-3"></div>
-
-        <div id="return-modal-error"
-            class="hidden mx-5 mb-2 px-4 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
-
-        <div class="px-5 pb-5 pt-3 border-t border-gray-100 space-y-3">
-            <!-- Tổng tiền hoàn: số cuối cùng nhân viên đối chiếu với tiền đưa lại khách -->
-            <div class="flex items-center justify-between rounded-xl bg-rose-50 border border-rose-200 px-4 py-2">
-                <span class="text-sm font-semibold text-rose-900">Tổng tiền hoàn khách</span>
-                <span id="return-total-amount" class="text-xl font-extrabold text-rose-600">0đ</span>
-            </div>
-            <div class="grid grid-cols-2 gap-3">
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Phương thức hoàn tiền</label>
-                    <input type="hidden" id="return-payment-method" value="cash">
-                    <div
-                        class="w-full border border-gray-200 rounded-lg text-sm px-3 h-10 bg-gray-50 text-gray-700 font-semibold flex items-center gap-2">
-                        <svg class="h-4 w-4 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"
-                            stroke-width="1.8">
-                            <path stroke-linecap="round" stroke-linejoin="round"
-                                d="M3.75 8.25h16.5v7.5H3.75zM12 10.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3z" />
-                        </svg>
-                        Tiền mặt
-                    </div>
-                </div>
-                <div>
-                    <label class="block text-sm font-medium text-gray-700 mb-1">Lý do hoàn <span
-                            class="text-gray-400 font-normal">(tùy chọn)</span></label>
-                    <textarea id="return-reason" rows="1"
-                        class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 focus:outline-none focus:ring-2 focus:ring-rose-400"
-                        placeholder="Nhập lý do..."></textarea>
-                </div>
-            </div>
-            <div class="flex gap-3">
-                <button type="button" onclick="closeReturnModal()"
-                    class="flex-1 h-11 border border-gray-300 rounded-xl text-sm font-medium text-gray-700 hover:bg-gray-50">
-                    Hủy
-                </button>
-                <button type="button" id="return-submit-btn" onclick="submitReturn()" disabled
-                    class="flex-1 h-11 bg-rose-500 rounded-xl text-sm font-medium text-white hover:bg-rose-600 disabled:opacity-50 disabled:cursor-not-allowed">
-                    Xác nhận hoàn
-                </button>
-            </div>
-        </div>
-    </div>
-</div>
 
 <?php include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-payment-history-modal.php'; ?>
 
@@ -397,8 +334,6 @@ let filteredOrders = [];
 let ordersPagination = { page: 1, total: 0, total_pages: 1 };
 let orderFilterTimer = null;
 let currentOrderDetail = null;
-let returnModalSaleLedgerId = null;
-let returnModalItems = [];
 let isOrdersLoading = false;
 const returnAllowedWorkingDays = 3;
 const returnWorkingWeekdays = [1, 2, 3, 4, 5, 6];
@@ -453,53 +388,7 @@ function parseLocalDateTime(dateStr) {
     return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function getReturnDeadline(dateStr) {
-    const saleDate = parseLocalDateTime(dateStr);
-    if (!saleDate) return null;
 
-    const deadline = new Date(
-        saleDate.getFullYear(),
-        saleDate.getMonth(),
-        saleDate.getDate(),
-        0,
-        0,
-        0,
-        0
-    );
-
-    let addedDays = 0;
-    while (addedDays < returnAllowedWorkingDays) {
-        deadline.setDate(deadline.getDate() + 1);
-        if (returnWorkingWeekdays.includes(deadline.getDay())) {
-            addedDays++;
-        }
-    }
-
-    deadline.setHours(23, 59, 59, 999);
-    return deadline;
-}
-
-function getReturnEligibilityInfo(orderDetail) {
-    if (!orderDetail || !orderDetail.created_at) {
-        return {
-            eligible: false,
-            deadline: null
-        };
-    }
-
-    const deadline = getReturnDeadline(orderDetail.created_at);
-    if (!deadline) {
-        return {
-            eligible: false,
-            deadline: null
-        };
-    }
-
-    return {
-        eligible: Date.now() <= deadline.getTime(),
-        deadline,
-    };
-}
 
 function getPaymentMethodText(method) {
     const methods = {
@@ -1105,413 +994,37 @@ function reprintOrder() {
     printOrderFromDetail(currentOrderDetail);
 }
 
-async function openReturnModal(saleLedgerId) {
-    returnModalSaleLedgerId = saleLedgerId;
-    returnModalItems = [];
-    const modal = document.getElementById('return-modal');
-    const body = document.getElementById('return-modal-body');
-    const errEl = document.getElementById('return-modal-error');
-    const submitBtn = document.getElementById('return-submit-btn');
-    errEl.classList.add('hidden');
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Xác nhận hoàn';
-    body.innerHTML =
-        '<div class="text-center text-gray-500 py-6"><div class="spinner mx-auto mb-2"></div><span>Đang tải dữ liệu...</span></div>';
-    modal.classList.remove('hidden');
-    modal.classList.add('flex');
 
-    try {
-        const fd = new FormData();
-        fd.append('action', 'tgs_pos_prepare_return_order');
-        fd.append('nonce', nonce);
-        fd.append('blog_id', String(window.posTailwindConfig?.blogId || ''));
-        fd.append('sale_ledger_id', String(saleLedgerId));
-        const res = await fetch(ajaxUrl, {
-            method: 'POST',
-            body: fd
-        });
-        const data = await res.json();
-        if (!data.success) throw new Error(data?.data?.message || 'Không tải được dữ liệu đơn');
-        returnModalItems = data.data.items || [];
-        renderReturnRelatedTickets(data.data);
-        body.innerHTML = renderReturnItems(returnModalItems);
-        // Tiền hoàn phải hiện ngay, và đổi theo từng lần gõ số lượng
-        body.querySelectorAll('.return-qty-input').forEach((el) => {
-            el.addEventListener('input', () => {
-                const item = returnModalItems[Number(el.dataset.itemIdx)];
-                if (item) clampReturnQtyInput(el, item);
-                recalcReturnTotals();
-            });
-        });
-        recalcReturnTotals();
-        submitBtn.disabled = returnModalItems.every(item => Number(item.remaining_qty || 0) <= 0);
-    } catch (err) {
-        body.innerHTML = '';
-        errEl.textContent = err.message;
-        errEl.classList.remove('hidden');
-    }
-}
 
-/**
- * Dải nhắc phiếu cha ↔ phiếu tách mã Z ở đầu modal hoàn.
- * Đơn tách bill mà chỉ hoàn một phiếu là sót hàng, nên nhắc ngay chỗ thao tác.
- */
-function renderReturnRelatedTickets(payload) {
-    const box = document.getElementById('return-modal-related');
-    if (!box) return;
 
-    const child = payload?.promo_split || null;
-    const parent = payload?.parent_sale || null;
 
-    if (!child && !parent) {
-        box.classList.add('hidden');
-        box.innerHTML = '';
-        return;
-    }
 
-    const parts = [];
-    if (child) {
-        parts.push(
-            '<div><span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span> ' +
-            '<span class="font-mono font-semibold">' + escapeHtml(child.sale_code || '') + '</span>' +
-            ' — nếu khách trả lại cả hàng tặng thì mở phiếu đó hoàn thêm.</div>'
-        );
-    }
-    if (parent) {
-        parts.push(
-            '<div><span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span> Phiếu bán gốc là ' +
-            '<span class="font-mono font-semibold">' + escapeHtml(parent.sale_code || '') + '</span>' +
-            ' — cân nhắc hoàn cả phiếu gốc nếu khách trả hàng chính.</div>'
-        );
-    }
 
-    box.innerHTML = parts.join('');
-    box.classList.remove('hidden');
-}
 
-function closeReturnModal() {
-    const relatedBox = document.getElementById('return-modal-related');
-    if (relatedBox) {
-        relatedBox.classList.add('hidden');
-        relatedBox.innerHTML = '';
-    }
-    document.getElementById('return-modal').classList.add('hidden');
-    document.getElementById('return-modal').classList.remove('flex');
-    document.getElementById('return-modal-error').classList.add('hidden');
-    document.getElementById('return-modal-error').textContent = '';
-    returnModalSaleLedgerId = null;
-    returnModalItems = [];
-}
+
+
+
+
+
 
 
 /*
- * ─── MODAL HOÀN HÀNG = PHIẾU BÁN CHIẾU NGƯỢC ────────────────────────────────
+ * Nối module hoàn dùng chung vào trang này: nó cần biết bill nào đang mở, cách
+ * đóng bill, và làm gì sau khi hoàn xong.
  *
- * Hoàn hàng là trả lại đúng thứ đã bán, nên bảng này dựng lại y hệt phiếu bán:
- * cùng ĐVT lúc bán (Vỉ_4 chứ không phải Hộp), cùng đơn giá, cùng chiết khấu.
- * Nhân viên chỉ được sửa MỘT cột — số lượng hoàn; mọi con số còn lại đi theo
- * phiếu bán đã lưu, không cho gõ tay.
- *
- * Bản cũ hiện "Bán: 4 | Còn lại: 4" theo ĐƠN VỊ NHỎ NHẤT: bán 1 vỉ mà bảng ghi
- * 4, không có giá, không có chiết khấu — nhân viên không đối chiếu được với
- * bill đang cầm trên tay, và rất dễ gõ nhầm 4 thành "4 vỉ".
+ * GỌI TRONG DOMContentLoaded, KHÔNG gọi ở top-level: pos-return-modal.js nạp
+ * bằng `defer` nên chạy SAU khối inline này. Gọi thẳng ở đây thì TGSReturnModal
+ * còn chưa tồn tại, ném ReferenceError và giết luôn cả khối script — mất cả
+ * loadOrders() lẫn initEvents(), trang trắng trơn "Chưa có đơn hàng nào".
  */
-function fmtReturnMoney(n) {
-    return (Math.round(Number(n) || 0)).toLocaleString('vi-VN');
-}
-
-function getReturnLineUnitPrice(item) {
-    // Tiền thực trả cho trọn 1 ĐVT bán (sau CK, đã gồm thuế) — đây là số hoàn lại
-    const byUnit = Number(item.unit_price_by_sale_unit || 0);
-    if (byUnit > 0) return byUnit;
-    return Number(item.unit_price || item.price || 0) * Math.max(1, Number(item.unit_ratio || 1));
-}
-
-function getReturnLineAmount(item, unitQty) {
-    return getReturnLineUnitPrice(item) * (Number(unitQty) || 0);
-}
-
-function clampReturnQtyInput(input, item) {
-    const max = Math.max(0, Number(item.remaining_unit_qty ?? item.remaining_qty ?? 0));
-    const raw = parseFloat(input.value);
-    let value = Number.isFinite(raw) ? raw : 0;
-    let clamped = false;
-
-    if (value < 0) { value = 0; clamped = true; }
-    if (value > max) { value = max; clamped = true; }
-
-    if (clamped) {
-        input.value = String(value);
-        const unit = String(item.unit_name || '').trim();
-        showReturnQtyNotice(`Chỉ còn hoàn được ${max}${unit ? ' ' + unit : ''} của "${item.product_name || 'sản phẩm'}".`);
-    }
-    return value;
-}
-
-function showReturnQtyNotice(message) {
-    const el = document.getElementById('return-modal-error');
-    if (!el) return;
-    el.textContent = message;
-    el.classList.remove('hidden');
-    clearTimeout(window.__tgsReturnQtyNoticeTimer);
-    window.__tgsReturnQtyNoticeTimer = setTimeout(() => el.classList.add('hidden'), 3000);
-}
-
-function recalcReturnTotals() {
-    let total = 0;
-    returnModalItems.forEach((item, idx) => {
-        const input = document.querySelector(`.return-qty-input[data-item-idx="${idx}"]`);
-        const unitQty = input ? (parseFloat(input.value) || 0) : 0;
-        const amount = getReturnLineAmount(item, unitQty);
-        total += amount;
-        const cell = document.querySelector(`[data-return-line-amount="${idx}"]`);
-        if (cell) {
-            cell.textContent = amount > 0 ? fmtReturnMoney(amount) : '—';
-            cell.classList.toggle('text-rose-600', amount > 0);
-            cell.classList.toggle('font-bold', amount > 0);
-        }
+function initReturnModal() {
+    if (!window.TGSReturnModal) return;
+    TGSReturnModal.init({
+        getOrderDetail: () => currentOrderDetail,
+        closeOrderDetail: () => closeOrderDetail(),
+        onDone: () => loadOrders(),
     });
-    const totalEl = document.getElementById('return-total-amount');
-    if (totalEl) totalEl.textContent = fmtReturnMoney(total) + 'đ';
 }
-
-function renderReturnItems(items) {
-    if (!items || !items.length) return '<p class="text-sm text-gray-400 text-center py-4">Không có sản phẩm nào.</p>';
-    const allReturned = items.every(item => Number(item.remaining_unit_qty ?? item.remaining_qty ?? 0) <= 0);
-    if (allReturned) return '<p class="text-sm text-amber-600 text-center py-4">Đơn này đã hoàn toàn bộ sản phẩm.</p>';
-
-    /*
-     * Chỉ điền sẵn số lượng khi đơn CÓ ĐÚNG MỘT dòng còn hoàn được — đúng tình
-     * huống thường gặp (khách trả lại món vừa mua), bấm Xác nhận là xong.
-     * Đơn nhiều dòng thì để 0: điền sẵn cả loạt là nhân viên phải nhớ xoá những
-     * dòng không trả, quên một dòng là hoàn nhầm hàng và sinh luôn hoá đơn
-     * điều chỉnh sai.
-     */
-    const returnable = items.filter(it => Number(it.remaining_unit_qty ?? it.remaining_qty ?? 0) > 0);
-    const prefillIdx = returnable.length === 1 ? items.indexOf(returnable[0]) : -1;
-
-    const rows = items.map((item, idx) => {
-        const ratio = Math.max(1, Number(item.unit_ratio || 1));
-        const unitName = String(item.unit_name || '').trim() || 'ĐVT';
-        const soldUnit = Number(item.sold_unit_qty ?? (Number(item.sold_qty || 0) / ratio));
-        const returnedUnit = Number(item.returned_unit_qty ?? (Number(item.returned_qty || 0) / ratio));
-        const remainUnit = Math.max(0, Number(item.remaining_unit_qty ?? (soldUnit - returnedUnit)));
-        const disabled = remainUnit <= 0 ? 'disabled' : '';
-        const prefill = idx === prefillIdx ? Math.min(1, remainUnit) : 0;
-        const listPrice = Number(item.list_unit_price_by_sale_unit || 0) || getReturnLineUnitPrice(item);
-        const discount = Number(item.discount_amount || 0);
-        const discountPct = Number(item.discount_percent || 0);
-
-        // Số lẻ (0,5 vỉ) vẫn hiện đúng, số chẵn thì bỏ phần thập phân
-        const num = (v) => (Math.abs(v - Math.round(v)) < 0.001 ? String(Math.round(v)) : String(v));
-
-        return `
-            <tr class="${remainUnit <= 0 ? 'opacity-50' : ''} border-b border-gray-100 last:border-b-0">
-                <td class="px-1.5 py-2 text-center text-gray-500">${idx + 1}</td>
-                <td class="px-1.5 py-2 text-gray-600 whitespace-nowrap">${escapeHtml(item.product_sku || '')}</td>
-                <td class="px-1.5 py-2">
-                    <div class="font-medium text-gray-900">${escapeHtml(item.product_name || 'Sản phẩm')}</div>
-                    ${Number(item.is_gift || 0) ? '<span class="text-[11px] font-semibold text-emerald-700">Hàng tặng — hoàn 0đ</span>' : ''}
-                    ${item.tax_excluded ? '<div class="text-[11px] font-semibold text-slate-600">Không gửi hoá đơn điều chỉnh — xử lý nội bộ</div>' : ''}
-                </td>
-                <td class="px-1.5 py-2 text-center whitespace-nowrap">
-                    <span class="inline-block px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 font-semibold">${escapeHtml(unitName)}</span>
-                </td>
-                <td class="px-1.5 py-2 text-right whitespace-nowrap text-gray-700">${fmtReturnMoney(listPrice)}</td>
-                <td class="px-1.5 py-2 text-right whitespace-nowrap ${discount > 0 ? 'text-amber-700' : 'text-gray-400'}">
-                    ${discount > 0 ? fmtReturnMoney(discount) + (discountPct > 0 ? `<div class="text-[11px]">(${discountPct}%)</div>` : '') : '—'}
-                </td>
-                <td class="px-1.5 py-2 text-center text-gray-700">${num(soldUnit)}</td>
-                <td class="px-1.5 py-2 text-center ${returnedUnit > 0 ? 'text-amber-700 font-semibold' : 'text-gray-400'}">${num(returnedUnit)}</td>
-                <td class="px-1.5 py-2 text-center font-semibold text-gray-900">${num(remainUnit)}</td>
-                <td class="px-1.5 py-2 text-center">
-                    <input type="number" min="0" max="${remainUnit}" step="1" value="${prefill}"
-                        class="return-qty-input w-20 text-center border-2 border-rose-300 rounded-lg text-sm font-bold h-9 focus:outline-none focus:ring-2 focus:ring-rose-400"
-                        data-item-idx="${idx}" ${disabled}>
-                </td>
-                <td class="px-1.5 py-2 text-right whitespace-nowrap" data-return-line-amount="${idx}">—</td>
-            </tr>
-        `;
-    }).join('');
-
-    return `
-        <div class="overflow-x-auto -mx-1">
-            <table class="w-full text-sm table-auto">
-                <thead>
-                    <tr class="bg-gray-50 text-gray-600 text-xs uppercase">
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">STT</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-left">Mã hàng</th>
-                        <th class="px-1.5 py-2 font-semibold text-left w-full">Tên hàng</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">ĐVT</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-right">Đơn giá</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-right">CK</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">Đã bán</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">Đã hoàn</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center">Còn lại</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-center text-rose-600">SL hoàn</th>
-                        <th class="px-1.5 py-2 font-semibold whitespace-nowrap text-right">Tiền hoàn</th>
-                    </tr>
-                </thead>
-                <tbody>${rows}</tbody>
-            </table>
-        </div>
-        <p class="mt-2 text-xs text-gray-500">
-            Đơn giá và chiết khấu lấy nguyên từ phiếu bán, không sửa được. Số lượng tính theo
-            <strong>đúng ĐVT lúc bán</strong>.
-        </p>
-    `;
-}
-
-async function submitReturn() {
-    const errEl = document.getElementById('return-modal-error');
-    errEl.classList.add('hidden');
-    const reason = document.getElementById('return-reason').value.trim();
-    const returnItems = [];
-
-    returnModalItems.forEach((item, idx) => {
-        const qtyInput = document.querySelector(`.return-qty-input[data-item-idx="${idx}"]`);
-        if (!qtyInput) return;
-        const unitQty = clampReturnQtyInput(qtyInput, item);
-        if (!(unitQty > 0)) return;
-
-        /*
-         * Ô nhập là ĐVT BÁN (1 vỉ), còn kho ghi sổ theo đơn vị nhỏ nhất (4 hộp)
-         * — phải nhân lại tỷ lệ trước khi gửi, không thì hoàn 1 vỉ mà kho chỉ
-         * trừ 1 hộp.
-         */
-        const ratio = Math.max(1, Number(item.unit_ratio || 1));
-        returnItems.push({
-            source_item_id: item.source_item_id,
-            local_product_name_id: item.local_product_name_id,
-            return_qty: unitQty * ratio,
-            price: item.price || 0,
-            is_tracking: item.is_tracking || 0,
-            lot_ids_to_return: [],
-        });
-    });
-
-    if (!returnItems.length) {
-        errEl.textContent = 'Vui lòng nhập số lượng hoàn cho ít nhất 1 sản phẩm.';
-        errEl.classList.remove('hidden');
-        return;
-    }
-
-    /*
-     * ─── CHẾ ĐỘ ĐỐI TRỪ: KHÔNG TẠO PHIẾU Ở ĐÂY ──────────────────────────
-     *
-     * Chỉ chuyển danh sách hàng hoàn sang màn bán hàng. Phiếu hoàn và phiếu
-     * bán mới được tạo CÙNG MỘT LÚC khi thanh toán.
-     *
-     * Tạo phiếu hoàn ngay tại đây rồi mới đi bán sẽ để lại phiếu hoàn mồ côi
-     * mỗi lần nhân viên bỏ dở giữa chừng — mà bỏ dở là chuyện thường: khách
-     * đổi ý, không tìm được hàng thay thế, hết tồn.
-     */
-    if (returnModalOffsetMode) {
-        /*
-         * Tiền hoàn tính lại từ ĐÚNG hàm đang vẽ ra cột "Tiền hoàn" trên màn
-         * hình. Cộng tay ở đây là tự tạo cơ hội cho hai con số lệch nhau, mà
-         * nhân viên thì đối chiếu bằng con số họ nhìn thấy.
-         */
-        let refundTotal = 0;
-        returnModalItems.forEach((item, idx) => {
-            const input = document.querySelector(`.return-qty-input[data-item-idx="${idx}"]`);
-            const unitQty = input ? (parseFloat(input.value) || 0) : 0;
-            refundTotal += getReturnLineAmount(item, unitQty);
-        });
-
-        window.parent.postMessage({
-            type: 'tgs_pos_exchange_start',
-            payload: {
-                saleLedgerId: returnModalSaleLedgerId,
-                exportLedgerId: 0,
-                saleCode: (currentOrderDetail && currentOrderDetail.code) || '',
-                returnItems: returnItems,
-                refundTotal: Math.round(refundTotal),
-                reason: reason,
-            },
-        }, window.location.origin);
-
-        returnModalOffsetMode = false;
-        closeReturnModal();
-        return;
-    }
-
-    const submitBtn = document.getElementById('return-submit-btn');
-    submitBtn.disabled = true;
-    submitBtn.textContent = 'Đang xử lý...';
-
-    try {
-        const fd = new FormData();
-        fd.append('action', 'tgs_pos_commit_return_order');
-        fd.append('nonce', nonce);
-        fd.append('blog_id', String(window.posTailwindConfig?.blogId || ''));
-        fd.append('sale_ledger_id', String(returnModalSaleLedgerId));
-        fd.append('return_items', JSON.stringify(returnItems));
-        fd.append('reason', reason);
-        fd.append('idempotency_key', 'ret_' + returnModalSaleLedgerId + '_' + Date.now());
-        var paymentMethodInput = document.getElementById('return-payment-method');
-        fd.append('payment_method', (paymentMethodInput && paymentMethodInput.value) || 'cash');
-
-        const res = await fetch(ajaxUrl, {
-            method: 'POST',
-            body: fd
-        });
-        const data = await res.json();
-        if (!data.success) throw new Error(data?.data?.message || 'Hoàn hàng thất bại');
-
-        closeReturnModal();
-
-        /*
-         * ─── HOÀN XONG LÀ XONG, THUẾ GỬI SAU ────────────────────────────────
-         *
-         * Trước đây hoàn xong là mở ngay màn xem trước hoá đơn điều chỉnh, bắt
-         * nhân viên xử lý tại chỗ. Nhưng đó lại đúng là khâu hay hỏng nhất —
-         * INVOICE_NULL, mã số thuế người mua sai, hoá đơn gốc chưa được CQT cấp
-         * mã — và bắt xử lý mấy thứ đó trong lúc khách đang đứng chờ là ngược.
-         *
-         * Bỏ được vì MỌI lần hoàn đều đã ghi một dòng vào hàng đợi thuế (xem
-         * upsert_queue trong class-tgs-viettel-invoice-return-adjustment.php,
-         * kể cả nhánh blocked lẫn skipped). Không mất phiếu nào; kế toán vào
-         * màn Gửi thuế xử lý sau, ở đó có sẵn xem lại, bỏ tích dòng, gửi lại.
-         *
-         * Kho và tiền đã xong tại đây — đó mới là việc của quầy.
-         */
-        const taxAdjustment = data?.data?.tax_adjustment || { status: 'not_required' };
-        const taxStatus = taxAdjustment.status || 'not_required';
-        const message = data?.data?.message || 'Đã hoàn hàng thành công.';
-
-        notifyReturnDone(message, taxStatus, taxAdjustment);
-
-    } catch (err) {
-        errEl.textContent = err.message;
-        errEl.classList.remove('hidden');
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Xác nhận hoàn';
-    }
-}
-
-/**
- * Báo kết quả hoàn, và nói rõ hoá đơn điều chỉnh nằm ở đâu.
- *
- * Không im lặng, cũng không kéo nhân viên vào màn gửi thuế. Chỉ một câu cho
- * biết phiếu đang ở đâu để lát nữa kế toán tìm.
- */
-function notifyReturnDone(message, taxStatus, taxAdjustment) {
-    const NOTES = {
-        not_required: 'Đơn này không có hoá đơn thuế để điều chỉnh.',
-        skipped: 'Đơn này không có dòng nào đã kê thuế nên không cần hoá đơn điều chỉnh.',
-        blocked: 'Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại.',
-        error: 'Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại.',
-    };
-
-    const note = NOTES[taxStatus]
-        || 'Hoá đơn điều chỉnh đã được xếp hàng — gửi ở màn Gửi thuế khi rảnh.';
-
-    const detail = String((taxAdjustment && taxAdjustment.message) || '').trim();
-
-    alert(message + '\n\n' + note + (detail !== '' ? '\n(' + detail + ')' : ''));
-}
-
 
 function initEvents() {
     document.querySelectorAll('[data-order-detail-close]').forEach((button) => {
@@ -1597,7 +1110,7 @@ function updateOrderDetailActions() {
 
     if (returnBtn) {
         const hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
-        const eligibility = getReturnEligibilityInfo(currentOrderDetail);
+        const eligibility = TGSReturnModal.getEligibility(currentOrderDetail);
         const deadlineText = eligibility.deadline ? formatDateTime(eligibility.deadline) : '';
 
         /*
@@ -1642,14 +1155,12 @@ function updateOrderDetailActions() {
  *           lúc thanh toán, để không có cửa nào tạo ra phiếu hoàn mồ côi khi
  *           nhân viên bỏ dở giữa chừng.
  */
-let returnModalOffsetMode = false;
 
 function openOffsetReturnFromDetail() {
-    returnModalOffsetMode = true;
-    openReturnModalFromDetail();
+    openReturnModalFromDetail({ offset: true });
 }
 
-function openReturnModalFromDetail() {
+function openReturnModalFromDetail(options) {
     const orderId = Number((currentOrderDetail && currentOrderDetail.id) || 0);
 
     /*
@@ -1665,7 +1176,7 @@ function openReturnModalFromDetail() {
      * hết số thì ô nhập tự mờ, hết sạch thì báo đã hoàn toàn bộ.
      */
 
-    const eligibility = getReturnEligibilityInfo(currentOrderDetail);
+    const eligibility = TGSReturnModal.getEligibility(currentOrderDetail);
     if (!eligibility.eligible) {
         const deadlineText = eligibility.deadline ? formatDateTime(eligibility.deadline) : '';
         alert(deadlineText ?
@@ -1681,7 +1192,7 @@ function openReturnModalFromDetail() {
     }
 
     closeOrderDetail();
-    openReturnModal(orderId);
+    TGSReturnModal.open(orderId, options);
 }
 
 (function() {
@@ -1744,6 +1255,7 @@ document.getElementById('orders-table')?.addEventListener('pos:excel-export-all'
 });
 
 document.addEventListener('DOMContentLoaded', () => {
+    initReturnModal();
     initEvents();
     loadOrders();
 });

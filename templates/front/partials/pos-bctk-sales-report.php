@@ -134,6 +134,8 @@ tgs_pos_layout_header($config['title'], $report_type);
 <?php if (!empty($config['order_details'])) : ?>
     <?php
     include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-order-detail-modal.php';
+    // Modal hoàn dùng chung với màn Đơn hàng — xem đầu file partial
+    include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-return-modal.php';
     ?>
 
     <?php include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-payment-history-modal.php'; ?>
@@ -156,38 +158,6 @@ tgs_pos_layout_header($config['title'], $report_type);
         </div>
     </div>
 
-    <div id="report-return-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true">
-        <button type="button" class="fixed inset-0 bg-black bg-opacity-50" data-return-close aria-label="Đóng hoàn hàng"></button>
-        <div class="relative flex w-full max-w-lg flex-col overflow-hidden rounded-xl border border-slate-300 bg-white shadow-2xl" style="max-height: 90vh;">
-            <div class="flex items-center justify-between border-b border-slate-300 bg-slate-50 px-5 py-4">
-                <div>
-                    <h3 class="text-lg font-bold text-slate-900">Hoàn hàng</h3>
-                    <p class="text-sm text-slate-500">Chọn sản phẩm và số lượng cần hoàn</p>
-                </div>
-                <button type="button" class="pos-btn pos-btn-secondary" data-return-close>Đóng</button>
-            </div>
-            <div id="report-return-body" class="flex-1 space-y-3 overflow-y-auto px-5 py-4"></div>
-            <div id="report-return-error" class="mx-5 mb-2 hidden rounded-lg border border-rose-300 bg-rose-50 px-4 py-2 text-sm text-rose-700"></div>
-            <div class="space-y-3 border-t border-slate-300 bg-slate-50 px-5 py-4">
-                <div class="grid grid-cols-2 gap-3">
-                    <label class="text-sm font-medium text-slate-700">Phương thức hoàn tiền
-                        <select id="report-return-payment" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm">
-                            <option value="cash">Tiền mặt</option>
-                            <option value="bank_transfer">Chuyển khoản</option>
-                            <option value="card">Thẻ</option>
-                        </select>
-                    </label>
-                    <label class="text-sm font-medium text-slate-700">Lý do hoàn
-                        <textarea id="report-return-reason" rows="1" class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm" placeholder="Nhập lý do..."></textarea>
-                    </label>
-                </div>
-                <div class="flex gap-3">
-                    <button type="button" class="pos-btn pos-btn-secondary flex-1" data-return-close>Hủy</button>
-                    <button type="button" id="report-return-submit" class="pos-btn pos-btn-primary flex-1" disabled>Xác nhận hoàn</button>
-                </div>
-            </div>
-        </div>
-    </div>
     <?php $receipt_template_path = TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-template.js'; ?>
     <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo esc_attr(file_exists($receipt_template_path) ? filemtime($receipt_template_path) : '1'); ?>"></script>
 <?php endif; ?>

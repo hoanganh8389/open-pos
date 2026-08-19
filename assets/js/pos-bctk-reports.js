@@ -26,14 +26,34 @@
         if (window.TGSOrderDetailModal) window.TGSOrderDetailModal.renderRelated(detail);
     }
     var noteModal = document.getElementById('report-order-note-modal');
-    var returnModal = document.getElementById('report-return-modal');
-    var returnItems = [];
-    var returnSaleLedgerId = 0;
-    var returnAllowedWorkingDays = 3;
     var today = new Date().toISOString().slice(0, 10);
 
     from.value = today;
     to.value = today;
+
+    /*
+     * Modal hoàn dùng chung — xem assets/js/pos-return-modal.js
+     *
+     * PHẢI ĐỢI DOM SẴN SÀNG. File này nạp ở footer không `defer` nên chạy NGAY
+     * lúc phân tích trang, còn pos-return-modal.js nạp ở head có `defer` nên
+     * chạy SAU. Gọi thẳng ở đây thì window.TGSReturnModal còn chưa có: không
+     * nổ lỗi, chỉ lặng lẽ bỏ qua init — modal hoàn mở lên vẫn chạy nhưng không
+     * biết đóng bill nào, hoàn xong không tải lại danh sách.
+     * Script `defer` luôn chạy xong trước DOMContentLoaded, nên chờ ở đây là đủ.
+     */
+    function initReturnModal() {
+        if (!window.TGSReturnModal) return;
+        window.TGSReturnModal.init({
+            getOrderDetail: function () { return currentOrderDetail; },
+            closeOrderDetail: function () { closeOrderDetail(); },
+            onDone: function () { load(); },
+        });
+    }
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initReturnModal);
+    } else {
+        initReturnModal();
+    }
 
     /*
      * ─── MỞ SẴN THEO MỘT KHÁCH ──────────────────────────────────────────
@@ -127,36 +147,41 @@
         currentOrderDetail = null;
     }
 
-    function returnDeadline(createdAt) {
-        var saleDate = new Date(String(createdAt || '').replace(' ', 'T'));
-        if (Number.isNaN(saleDate.getTime())) return null;
-        var deadline = new Date(saleDate.getFullYear(), saleDate.getMonth(), saleDate.getDate());
-        var added = 0;
-        while (added < returnAllowedWorkingDays) {
-            deadline.setDate(deadline.getDate() + 1);
-            if ([1, 2, 3, 4, 5, 6].indexOf(deadline.getDay()) !== -1) added += 1;
-        }
-        deadline.setHours(23, 59, 59, 999);
-        return deadline;
-    }
 
+    /*
+     * Trạng thái hai nút hoàn ở bill — dùng CHUNG luật với màn Đơn hàng.
+     *
+     * Trước đây màn này tự tính hạn hoàn bằng một hàm riêng. Hai bản luật cho
+     * cùng một câu hỏi "đơn này còn hoàn được không" là kiểu gì cũng có ngày
+     * trả lời khác nhau, mà không ai biết bản nào đúng.
+     */
     function updateOrderActions() {
         var returnButton = document.getElementById('detail-return-btn');
-        if (!returnButton) return;
+        var offsetButton = document.getElementById('detail-offset-return-btn');
+        if (!returnButton || !window.TGSReturnModal) return;
 
-        var deadline = currentOrderDetail ? returnDeadline(currentOrderDetail.created_at) : null;
+        var eligibility = window.TGSReturnModal.getEligibility(currentOrderDetail);
         var hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
-        var expired = !deadline || Date.now() > deadline.getTime();
-        // Đã hoàn một lần vẫn cho hoàn tiếp phần còn lại — xem pos-orders.php
-        returnButton.disabled = !currentOrderDetail || expired;
-        returnButton.textContent = expired ? 'Hết hạn hoàn' : (hasReturn ? 'Hoàn tiếp' : 'Hoàn hàng');
+        var when = eligibility.deadline
+            ? window.TGSReturnModal.formatDateTime(eligibility.deadline) : '';
+
+        // Đã hoàn một lần vẫn cho hoàn tiếp phần còn lại — xem docs/HOAN-HANG-VA-DOI-TRU.md
+        returnButton.disabled = !eligibility.eligible;
+        returnButton.textContent = eligibility.eligible
+            ? (hasReturn ? 'Hoàn tiếp' : 'Hoàn hàng')
+            : 'Quá hạn hoàn';
+        returnButton.title = eligibility.eligible
+            ? (when ? 'Được hoàn đến hết ' + when + '.' : '')
+            : (when ? 'Chỉ được hoàn trong vòng 3 ngày làm việc, đến hết ' + when + '.'
+                    : 'Đơn đã quá hạn hoàn.');
         returnButton.classList.toggle('opacity-50', returnButton.disabled);
         returnButton.classList.toggle('cursor-not-allowed', returnButton.disabled);
-        returnButton.title = deadline
-            ? 'Được hoàn đến hết ' + deadline.toLocaleString('vi-VN', {
-                day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'
-            }) + '.'
-            : 'Không xác định được hạn hoàn hàng.';
+
+        if (offsetButton && !offsetButton.hidden) {
+            offsetButton.disabled = returnButton.disabled;
+            offsetButton.classList.toggle('opacity-50', offsetButton.disabled);
+            offsetButton.classList.toggle('cursor-not-allowed', offsetButton.disabled);
+        }
     }
 
     function fetchOrderDetail(orderId) {
@@ -263,130 +288,37 @@
             });
     }
 
-    function renderReturnItems(items) {
-        if (!items.length) return '<p class="py-4 text-center text-sm text-slate-500">Không có sản phẩm nào.</p>';
-        if (items.every(function (item) { return Number(item.remaining_qty || 0) <= 0; })) {
-            return '<p class="py-4 text-center text-sm text-amber-700">Đơn này đã hoàn toàn bộ sản phẩm.</p>';
-        }
-        return items.map(function (item, index) {
-            var remaining = Number(item.remaining_qty || 0);
-            return '<div class="rounded-lg border border-slate-300 p-3 ' + (remaining <= 0 ? 'opacity-50' : '') + '">' +
-                '<div class="flex items-start justify-between gap-3">' +
-                    '<div class="min-w-0"><div class="truncate text-sm font-medium text-slate-900" title="' + esc(item.product_name || '') + '">' + esc(item.product_name || 'Sản phẩm') + '</div>' +
-                    '<div class="text-sm text-slate-500">Bán: ' + num(item.sold_qty) + ' | Đã hoàn: ' + num(item.returned_qty) + ' | Còn lại: <strong>' + num(remaining) + '</strong></div></div>' +
-                    '<label class="text-sm text-slate-500">Số lượng hoàn<input type="number" min="0" max="' + remaining + '" value="0" data-return-item-index="' + index + '" class="mt-1 block w-24 rounded-lg border border-slate-300 px-2 py-2 text-right text-sm" ' + (remaining <= 0 ? 'disabled' : '') + '></label>' +
-                '</div></div>';
-        }).join('');
-    }
 
-    function closeReturnModal() {
-        if (!returnModal) return;
-        returnModal.classList.add('hidden');
-        returnModal.classList.remove('flex');
-        returnItems = [];
-        returnSaleLedgerId = 0;
-    }
 
-    function openReturnModal(orderDetail) {
-        orderDetail = orderDetail || currentOrderDetail;
-        if (!orderDetail || !returnModal) return;
-        returnSaleLedgerId = Number(orderDetail.id || 0);
-        var returnBody = document.getElementById('report-return-body');
-        var errorBox = document.getElementById('report-return-error');
-        var submitButton = document.getElementById('report-return-submit');
-        errorBox.classList.add('hidden');
-        errorBox.textContent = '';
-        returnBody.innerHTML = '<p class="py-6 text-center text-slate-500">Đang tải dữ liệu...</p>';
-        submitButton.disabled = true;
-        returnModal.classList.remove('hidden');
-        returnModal.classList.add('flex');
 
-        var data = new FormData();
-        data.append('action', 'tgs_pos_prepare_return_order');
-        data.append('nonce', settings.nonce || '');
-        data.append('blog_id', String(config.blogId || ''));
-        data.append('sale_ledger_id', String(returnSaleLedgerId));
-        fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
-            .then(function (response) { return response.json(); })
-            .then(function (response) {
-                if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Không tải được dữ liệu đơn.');
-                returnItems = Array.isArray(response.data.items) ? response.data.items : [];
-                returnBody.innerHTML = renderReturnItems(returnItems);
-                submitButton.disabled = returnItems.every(function (item) { return Number(item.remaining_qty || 0) <= 0; });
-            })
-            .catch(function (error) {
-                returnBody.innerHTML = '';
-                errorBox.textContent = error.message;
-                errorBox.classList.remove('hidden');
-            });
-    }
+    /*
+     * Hoàn hàng đi qua ĐÚNG module mà màn Đơn hàng dùng.
+     *
+     * Trước đây màn này tự dựng một modal riêng, chỉ có ô nhập số lượng — không
+     * ĐVT, không đơn giá, không biết còn hoàn được bao nhiêu. Cùng một việc mà
+     * nhân viên thấy hai giao diện khác nhau tuỳ mở từ đâu.
+     */
+    function openReturnFromDetail(options) {
+        if (!currentOrderDetail || !window.TGSReturnModal) return;
 
-    function openReturnFromDetail() {
-        if (!currentOrderDetail || document.getElementById('detail-return-btn').disabled) return;
-        var orderDetail = currentOrderDetail;
-        closeOrderDetail();
-        openReturnModal(orderDetail);
-    }
-
-    function submitReturn() {
-        var errorBox = document.getElementById('report-return-error');
-        var submitButton = document.getElementById('report-return-submit');
-        var selected = [];
-        errorBox.classList.add('hidden');
-        returnItems.forEach(function (item, index) {
-            var input = document.querySelector('[data-return-item-index="' + index + '"]');
-            var quantity = input ? parseInt(input.value || '0', 10) : 0;
-            if (quantity <= 0) return;
-            selected.push({
-                source_item_id: item.source_item_id,
-                local_product_name_id: item.local_product_name_id,
-                return_qty: quantity,
-                price: item.price || 0,
-                is_tracking: item.is_tracking || 0,
-                lot_ids_to_return: []
-            });
-        });
-        if (!selected.length) {
-            errorBox.textContent = 'Vui lòng nhập số lượng hoàn cho ít nhất một sản phẩm.';
-            errorBox.classList.remove('hidden');
+        var eligibility = window.TGSReturnModal.getEligibility(currentOrderDetail);
+        if (!eligibility.eligible) {
+            var when = eligibility.deadline
+                ? window.TGSReturnModal.formatDateTime(eligibility.deadline) : '';
+            alert(when
+                ? 'Chỉ được hoàn hàng trong vòng 3 ngày làm việc, đến hết ' + when + '.'
+                : 'Đơn này đã quá hạn hoàn hàng.');
             return;
         }
 
-        submitButton.disabled = true;
-        submitButton.textContent = 'Đang xử lý...';
-        var data = new FormData();
-        data.append('action', 'tgs_pos_commit_return_order');
-        data.append('nonce', settings.nonce || '');
-        data.append('blog_id', String(config.blogId || ''));
-        data.append('sale_ledger_id', String(returnSaleLedgerId));
-        data.append('return_items', JSON.stringify(selected));
-        data.append('reason', document.getElementById('report-return-reason').value.trim());
-        data.append('payment_method', document.getElementById('report-return-payment').value || 'cash');
-        data.append('idempotency_key', 'ret_' + returnSaleLedgerId + '_' + Date.now());
-        fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
-            .then(function (response) { return response.json(); })
-            .then(function (response) {
-                if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Hoàn hàng thất bại.');
-                delete detailCache[returnSaleLedgerId];
-                var taxAdjustment = response.data && response.data.tax_adjustment ? response.data.tax_adjustment : { status: 'not_required' };
-                var taxStatus = taxAdjustment.status || 'not_required';
-                var message = response.data.message || 'Đã hoàn hàng thành công.';
-                closeReturnModal();
-                // Thuế gửi sau ở màn Gửi thuế — xem giải thích đầy đủ trong pos-orders.php
-                alert(message + "\n\n" + ((taxStatus === "error" || taxStatus === "blocked")
-                    ? "Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại. Kho và tiền đã hoàn xong."
-                    : "Hoá đơn điều chỉnh đã được xếp hàng — vào màn Gửi thuế để gửi khi rảnh. Kho và tiền đã hoàn xong."));
-                load();
-            })
-            .catch(function (error) {
-                errorBox.textContent = error.message;
-                errorBox.classList.remove('hidden');
-            })
-            .finally(function () {
-                submitButton.disabled = false;
-                submitButton.textContent = 'Xác nhận hoàn';
-            });
+        closeOrderDetail();
+        window.TGSReturnModal.open(Number(currentOrderDetail.id || 0), options);
     }
+
+    function openOffsetReturnFromDetail() {
+        openReturnFromDetail({ offset: true });
+    }
+
 
     function load() {
         body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">\u0110ang t\u1ea3i d\u1eef li\u1ec7u...</td></tr>';
@@ -444,19 +376,32 @@
             });
         }
         document.getElementById('detail-note-btn').addEventListener('click', openOrderNote);
-        document.getElementById('detail-return-btn').addEventListener('click', openReturnFromDetail);
+        document.getElementById('detail-return-btn').addEventListener('click', function () {
+            openReturnFromDetail();
+        });
+
+        /*
+         * Nút "Hoàn đối trừ" chỉ có nghĩa khi trang này mở TRONG POS: nó gửi
+         * hàng hoàn sang màn bán hàng để bán tiếp. Mở thẳng bằng URL thì không
+         * có giỏ nào bên ngoài để nhận.
+         */
+        var offsetButton = document.getElementById('detail-offset-return-btn');
+        if (offsetButton && window.parent && window.parent !== window) {
+            offsetButton.hidden = false;
+            offsetButton.addEventListener('click', openOffsetReturnFromDetail);
+        }
         document.getElementById('report-order-note-save').addEventListener('click', saveOrderNote);
-        document.getElementById('report-return-submit').addEventListener('click', submitReturn);
         document.querySelectorAll('[data-order-note-close]').forEach(function (button) {
             button.addEventListener('click', closeOrderNote);
         });
-        document.querySelectorAll('[data-return-close]').forEach(function (button) {
-            button.addEventListener('click', closeReturnModal);
-        });
+
+        /*
+         * Modal hoàn tự lo phím Esc và nút đóng của nó (pos-return-modal.js).
+         * Trang này chỉ còn xử lý hai modal của riêng mình.
+         */
         document.addEventListener('keydown', function (event) {
             if (event.key !== 'Escape') return;
             if (noteModal && !noteModal.classList.contains('hidden')) closeOrderNote();
-            else if (returnModal && !returnModal.classList.contains('hidden')) closeReturnModal();
             else if (detailModal && !detailModal.classList.contains('hidden')) closeOrderDetail();
         });
     }

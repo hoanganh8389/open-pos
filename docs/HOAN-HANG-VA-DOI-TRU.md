@@ -250,6 +250,59 @@ có dòng hàng nào.
 
 ---
 
+## 5d. Một bản modal hoàn cho mọi màn
+
+Màn **Đơn hàng** và **Sổ chăm sóc khách hàng** đều cho xem lại bill rồi hoàn.
+Trước đây mỗi màn tự dựng một modal:
+
+| | Màn Đơn hàng | Sổ CSKH (cũ) |
+|---|---|---|
+| Mô phỏng phiếu bán (ĐVT, đơn giá, CK) | có | **không** |
+| Biết còn hoàn được bao nhiêu | có | không |
+| Nút "Hoàn đối trừ" | có | **không** |
+| Luật tính hạn hoàn | `getReturnEligibilityInfo` | hàm riêng `returnDeadline` |
+
+Hai bộ luật cho cùng câu hỏi *"đơn này còn hoàn được không"* là kiểu gì cũng có
+ngày trả lời khác nhau, mà không ai biết bản nào đúng.
+
+**Nay một bản:**
+
+- `templates/front/partials/pos-return-modal.php` — markup
+- `assets/js/pos-return-modal.js` — toàn bộ logic, nạp ở `pos-layout-common.php`
+
+```js
+TGSReturnModal.init({
+  getOrderDetail:   () => currentOrderDetail,
+  closeOrderDetail: () => closeOrderDetail(),
+  onDone:           () => loadOrders(),      // hoặc load() ở màn báo cáo
+});
+
+TGSReturnModal.open(saleLedgerId);                   // hoàn thường
+TGSReturnModal.open(saleLedgerId, { offset: true }); // hoàn đối trừ
+```
+
+Module **tự chứa**: mang theo `escapeHtml`, `formatNumber`, `formatDateTime`,
+`parseLocalDateTime` của riêng nó, và tự lo phím Esc. Hai trang đang dùng đặt
+tên helper khác nhau (`escapeHtml` / `esc`), và để trang chủ quản lo Esc thì có
+trang sẽ quên — Sổ CSKH đã từng quên đúng chỗ đó.
+
+> ⚠️ **`init()` phải đợi DOM sẵn sàng — đừng gọi ở top-level.**
+> `pos-return-modal.js` nạp ở `<head>` bằng `defer`, nên nó chạy **sau** hai chỗ dùng nó:
+>
+> | Nơi gọi | Nạp kiểu gì | Gọi thẳng ở top-level thì sao |
+> |---|---|---|
+> | `pos-orders.php` | `<script>` inline | `ReferenceError` → **chết cả khối script**, mất luôn `loadOrders()` và `initEvents()` → trang trắng "Chưa có đơn hàng nào", ô ngày trống |
+> | `pos-bctk-reports.js` | footer, không `defer` | Có `if (window.TGSReturnModal)` nên không nổ, chỉ **lặng lẽ bỏ qua init** → modal mở được nhưng không đóng bill, hoàn xong không tải lại danh sách |
+>
+> Script `defer` luôn chạy xong trước `DOMContentLoaded`, nên chờ sự kiện đó là đủ.
+> Cả hai nơi đều bọc trong `initReturnModal()` và gọi khi DOM sẵn sàng. Có test chặn.
+
+> ⚠️ Markup gọi `TGSReturnModal.close()` / `.submit()`, **không** gọi
+> `closeReturnModal()` trực tiếp: các hàm đó nằm trong IIFE, không còn toàn cục.
+> Có test chặn việc vô tình đổi lại thành hàm toàn cục.
+
+---
+
 ## 6. Những gì đã gỡ bỏ, và vì sao
 
 | Đã bỏ | Lý do |
@@ -257,6 +310,8 @@ có dòng hàng nào.
 | Nút `Chọn khách để hoàn` ở màn bán hàng | Vào Sổ CSKH tìm theo mã hàng/tên khách là ra hoá đơn, xem lại bill rồi hoàn từ đó. Không cần một lối vào riêng. |
 | Modal `Hoàn hàng / đổi hàng` (357 dòng) | Bảng bán hàng con trong modal — xem mục 3. |
 | `openExchangeReturnModal`, `closeExchangeReturnModal`, `canOpenExchangeReturn` | Mở một modal không còn tồn tại. |
+| Modal hoàn riêng của Sổ CSKH (**32 dòng markup + 114 dòng JS**) | Trùng chức năng với màn Đơn hàng nhưng thiếu ĐVT, đơn giá, chiết khấu và nút đối trừ — xem mục 5d. |
+| `returnDeadline` | Bộ luật hạn hoàn **thứ hai**, bản riêng của Sổ CSKH. Hai bộ luật cho cùng câu hỏi "đơn này còn hoàn được không" thì kiểu gì cũng có ngày trả lời khác nhau. Nay chỉ còn `TGSReturnModal.getEligibility`. |
 | 22 hàm còn lại của modal cũ (**386 dòng**) | Bộ chọn đơn, bảng hàng hoàn, cụm lưu nháp theo tab — không ai gọi nữa. `loadExchangeReturnOrders` còn gọi `canOpenExchangeReturn()` đã bị xoá, gọi vào là nổ. |
 | Toàn bộ trường thừa của state đổi hàng | Chỉ còn `pending`. Giữ lại các ô của modal đã gỡ chỉ khiến người đọc sau tưởng chúng còn dùng rồi đi tìm chỗ ghi vào. Bản sao dự phòng trong `pos-tailwind.js` cũng rút theo — chép state ra hai nơi là chắc chắn có ngày lệch. |
 

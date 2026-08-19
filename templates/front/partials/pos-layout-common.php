@@ -39,6 +39,8 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-pagination.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-pagination.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order-detail-modal.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-order-detail-modal.js')); ?>" defer></script>
             <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+            <!-- Modal hoàn dùng chung: màn Đơn hàng và Sổ chăm sóc khách hàng cùng gọi -->
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-modal.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-modal.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-table-excel-tools.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-smart-grid.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js')); ?>" defer></script>
