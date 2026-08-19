@@ -233,6 +233,7 @@ window.posKeyboardMethods = {
     return !!(
       this.showConfirmModal
       || this.showCashInputModal
+      || this.showExchangeConfirmModal
       || this.showSplitPaymentModal
       || this.showReceiptModal
       || this.showQRModal
@@ -244,7 +245,6 @@ window.posKeyboardMethods = {
       || this.showCompactSearchModal
       || this.showCartNoteModal
       || this.showCartVerifyModal
-      || this.showExchangeReturnModal
       || this.showSessionExpiredModal
       || this.viettelItemReview?.showModal
       || this.viettelCQT?.showModal

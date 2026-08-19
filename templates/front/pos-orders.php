@@ -831,6 +831,10 @@ function renderSellNextCell(order) {
 function initSellNextColumn() {
     if (!IS_EMBEDDED_IN_POS) return;
 
+    // Bán tiếp và Hoàn đối trừ đều cần màn bán hàng ở ngoài mới có nghĩa
+    const offsetBtn = document.getElementById('detail-offset-return-btn');
+    if (offsetBtn) offsetBtn.hidden = false;
+
     document.querySelectorAll('.js-sell-next-col').forEach((cell) => {
         cell.hidden = false;
     });
@@ -1392,6 +1396,46 @@ async function submitReturn() {
         return;
     }
 
+    /*
+     * ─── CHẾ ĐỘ ĐỐI TRỪ: KHÔNG TẠO PHIẾU Ở ĐÂY ──────────────────────────
+     *
+     * Chỉ chuyển danh sách hàng hoàn sang màn bán hàng. Phiếu hoàn và phiếu
+     * bán mới được tạo CÙNG MỘT LÚC khi thanh toán.
+     *
+     * Tạo phiếu hoàn ngay tại đây rồi mới đi bán sẽ để lại phiếu hoàn mồ côi
+     * mỗi lần nhân viên bỏ dở giữa chừng — mà bỏ dở là chuyện thường: khách
+     * đổi ý, không tìm được hàng thay thế, hết tồn.
+     */
+    if (returnModalOffsetMode) {
+        /*
+         * Tiền hoàn tính lại từ ĐÚNG hàm đang vẽ ra cột "Tiền hoàn" trên màn
+         * hình. Cộng tay ở đây là tự tạo cơ hội cho hai con số lệch nhau, mà
+         * nhân viên thì đối chiếu bằng con số họ nhìn thấy.
+         */
+        let refundTotal = 0;
+        returnModalItems.forEach((item, idx) => {
+            const input = document.querySelector(`.return-qty-input[data-item-idx="${idx}"]`);
+            const unitQty = input ? (parseFloat(input.value) || 0) : 0;
+            refundTotal += getReturnLineAmount(item, unitQty);
+        });
+
+        window.parent.postMessage({
+            type: 'tgs_pos_exchange_start',
+            payload: {
+                saleLedgerId: returnModalSaleLedgerId,
+                exportLedgerId: 0,
+                saleCode: (currentOrderDetail && currentOrderDetail.code) || '',
+                returnItems: returnItems,
+                refundTotal: Math.round(refundTotal),
+                reason: reason,
+            },
+        }, window.location.origin);
+
+        returnModalOffsetMode = false;
+        closeReturnModal();
+        return;
+    }
+
     const submitBtn = document.getElementById('return-submit-btn');
     submitBtn.disabled = true;
     submitBtn.textContent = 'Đang xử lý...';
@@ -1416,23 +1460,28 @@ async function submitReturn() {
         if (!data.success) throw new Error(data?.data?.message || 'Hoàn hàng thất bại');
 
         closeReturnModal();
-        const taxAdjustment = data?.data?.tax_adjustment || {
-            status: 'not_required'
-        };
+
+        /*
+         * ─── HOÀN XONG LÀ XONG, THUẾ GỬI SAU ────────────────────────────────
+         *
+         * Trước đây hoàn xong là mở ngay màn xem trước hoá đơn điều chỉnh, bắt
+         * nhân viên xử lý tại chỗ. Nhưng đó lại đúng là khâu hay hỏng nhất —
+         * INVOICE_NULL, mã số thuế người mua sai, hoá đơn gốc chưa được CQT cấp
+         * mã — và bắt xử lý mấy thứ đó trong lúc khách đang đứng chờ là ngược.
+         *
+         * Bỏ được vì MỌI lần hoàn đều đã ghi một dòng vào hàng đợi thuế (xem
+         * upsert_queue trong class-tgs-viettel-invoice-return-adjustment.php,
+         * kể cả nhánh blocked lẫn skipped). Không mất phiếu nào; kế toán vào
+         * màn Gửi thuế xử lý sau, ở đó có sẵn xem lại, bỏ tích dòng, gửi lại.
+         *
+         * Kho và tiền đã xong tại đây — đó mới là việc của quầy.
+         */
+        const taxAdjustment = data?.data?.tax_adjustment || { status: 'not_required' };
         const taxStatus = taxAdjustment.status || 'not_required';
         const message = data?.data?.message || 'Đã hoàn hàng thành công.';
-        if (taxStatus !== 'not_required' && window.TGSReturnTaxPreview?.open) {
-            await window.TGSReturnTaxPreview.open(taxAdjustment);
-        } else if (taxStatus === 'error' || taxStatus === 'blocked') {
-            alert(message + '\n\nLưu ý: kho và tiền đã hoàn thành; kế toán cần xử lý trạng thái hóa đơn nêu trên.');
-        } else if (taxStatus !== 'preview_required') {
-            /*
-             * Đơn không có hoá đơn để điều chỉnh thì KHÔNG mở màn xem trước —
-             * nhưng phải nói vì sao. Không có câu này, nhân viên thấy modal
-             * đóng cái rụp là tưởng hệ thống bỏ sót bước gửi thuế.
-             */
-            alert(taxAdjustment.message || message);
-        }
+
+        notifyReturnDone(message, taxStatus, taxAdjustment);
+
     } catch (err) {
         errEl.textContent = err.message;
         errEl.classList.remove('hidden');
@@ -1440,6 +1489,29 @@ async function submitReturn() {
         submitBtn.textContent = 'Xác nhận hoàn';
     }
 }
+
+/**
+ * Báo kết quả hoàn, và nói rõ hoá đơn điều chỉnh nằm ở đâu.
+ *
+ * Không im lặng, cũng không kéo nhân viên vào màn gửi thuế. Chỉ một câu cho
+ * biết phiếu đang ở đâu để lát nữa kế toán tìm.
+ */
+function notifyReturnDone(message, taxStatus, taxAdjustment) {
+    const NOTES = {
+        not_required: 'Đơn này không có hoá đơn thuế để điều chỉnh.',
+        skipped: 'Đơn này không có dòng nào đã kê thuế nên không cần hoá đơn điều chỉnh.',
+        blocked: 'Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại.',
+        error: 'Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại.',
+    };
+
+    const note = NOTES[taxStatus]
+        || 'Hoá đơn điều chỉnh đã được xếp hàng — gửi ở màn Gửi thuế khi rảnh.';
+
+    const detail = String((taxAdjustment && taxAdjustment.message) || '').trim();
+
+    alert(message + '\n\n' + note + (detail !== '' ? '\n(' + detail + ')' : ''));
+}
+
 
 function initEvents() {
     document.querySelectorAll('[data-order-detail-close]').forEach((button) => {
@@ -1452,6 +1524,7 @@ function initEvents() {
     });
     document.getElementById('detail-note-btn')?.addEventListener('click', openOrderNoteFromDetail);
     document.getElementById('detail-return-btn')?.addEventListener('click', openReturnModalFromDetail);
+    document.getElementById('detail-offset-return-btn')?.addEventListener('click', openOffsetReturnFromDetail);
 
     document.querySelectorAll('.column-filter').forEach((input) => {
         const onFilterChanged = (event) => {
@@ -1556,6 +1629,24 @@ function updateOrderDetailActions() {
         returnBtn.classList.toggle('cursor-not-allowed', !canReturn);
         returnBtn.classList.toggle('hover:bg-rose-600', canReturn);
     }
+}
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ * MODAL HOÀN CHẠY HAI CHẾ ĐỘ
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ *   false → hoàn thẳng: gọi tgs_pos_return_create, xong là xong.
+ *   true  → đối trừ: KHÔNG tạo phiếu gì ở đây cả, chỉ gửi danh sách hàng hoàn
+ *           sang màn bán hàng. Phiếu hoàn và phiếu bán mới được tạo CÙNG LÚC
+ *           lúc thanh toán, để không có cửa nào tạo ra phiếu hoàn mồ côi khi
+ *           nhân viên bỏ dở giữa chừng.
+ */
+let returnModalOffsetMode = false;
+
+function openOffsetReturnFromDetail() {
+    returnModalOffsetMode = true;
+    openReturnModalFromDetail();
 }
 
 function openReturnModalFromDetail() {

@@ -578,6 +578,8 @@ function initPosApp() {
 
     // Cash input modal
     showCashInputModal: false,
+    // Hộp xác nhận đổi trả đối trừ — xem pos-exchange-return.js
+    showExchangeConfirmModal: false,
     cashInputValue: "",
     // Tiền trả lại khách do nhân viên chốt (bội số 1.000)
     cashChangeValue: "",
@@ -711,7 +713,6 @@ function initPosApp() {
 
     // UI / Modals
     showThemeModal: false,
-    showExchangeReturnModal: false,
     showCompactPromotionModal: false,
     showCompactPageModal: false,
     compactPageModalTitle: "",
@@ -727,25 +728,16 @@ function initPosApp() {
     confirmModalMessage: "",
     confirmModalCallback: null,
     showSessionExpiredModal: false,
+    /*
+     * Bản dự phòng chỉ cần ĐÚNG hình dạng tối thiểu.
+     *
+     * Trước đây ở đây chép lại nguyên bộ trường của createExchangeReturnState().
+     * Chép state ra hai nơi là chắc chắn có ngày lệch: bản kia đã dọn còn mỗi
+     * `pending`, bản này vẫn giữ `saleItems`, `orderPickerOpen`… của modal đã gỡ.
+     */
     exchangeReturn: (typeof exchangeReturnMethods.createExchangeReturnState === "function")
       ? exchangeReturnMethods.createExchangeReturnState()
-      : {
-          loadingOrders: false,
-          loadingSale: false,
-          submitting: false,
-          orders: [],
-          selectedSale: null,
-          selectedSaleId: 0,
-          selectedSaleCode: "",
-          exportLedgerId: 0,
-          saleItems: [],
-          reason: "",
-          replacementNote: "",
-          error: "",
-          orderPickerError: "",
-          orderPickerOpen: false,
-          lastResult: null,
-        },
+      : { pending: null },
     sessionExpiredTitle: "Phiên đăng nhập đã hết hạn",
     sessionExpiredMessage:
       "Phiên đăng nhập POS đã hết hạn. Vui lòng đăng nhập lại để tiếp tục bán hàng.",

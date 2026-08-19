@@ -104,6 +104,7 @@ window.posOrderMethods = {
     return Math.max(0, Math.round(this.getTotalWithTax() || 0));
   },
 
+
   /*
    * ═══════════════════════════════════════════════════════════════════════
    * THU TIỀN MẶT: LÀM TRÒN LÊN NGHÌN, HAI CHIỀU ĐƯA — TRẢ LẠI
@@ -572,6 +573,21 @@ window.posOrderMethods = {
   },
 
   saveOrderToServer() {
+    /*
+     * ─── HOÁ ĐƠN ĐANG ĐỐI TRỪ THÌ ĐI ĐƯỜNG KHÁC ─────────────────────────
+     *
+     * Rẽ nhánh ở ĐÚNG MỘT CHỖ này thay vì rải if khắp luồng thanh toán: mọi
+     * đường chốt đơn (bấm Thanh toán, phím tắt, in bill) đều đi qua đây, nên
+     * kẹp ở đây là không có ngả nào lọt.
+     *
+     * Trả về cùng hình dạng { success, data } nên phần gọi ở trên không cần
+     * biết mình vừa tạo một phiếu hay hai.
+     */
+    if (typeof this.hasPendingExchangeReturn === "function"
+      && this.hasPendingExchangeReturn()) {
+      return this.submitExchangeReturn();
+    }
+
     const tab = this.getCurrentTab();
     const orderCustomer = this.hasIdentifiedCustomer()
       ? this.normalizeCustomer(this.selectedCustomer)

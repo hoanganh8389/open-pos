@@ -1,0 +1,266 @@
+# Hoàn hàng và hoàn đối trừ
+
+Tài liệu cho người sẽ sửa luồng hoàn hàng ở POS. Ghi lại **vì sao** làm như hiện
+tại, không chỉ làm gì — phần "vì sao" mới là thứ đọc code không ra.
+
+Cập nhật: 19/08/2026.
+
+---
+
+## 1. Có đúng hai loại hoàn
+
+| Loại | Nút ở màn xem lại bill | Kết quả |
+|---|---|---|
+| **Hoàn thường** | `Hoàn hàng` (đỏ) | 1 phiếu hoàn. Trả hàng, trả tiền, xong. |
+| **Hoàn đối trừ** | `Hoàn đối trừ` (cam) | 1 phiếu hoàn + 1 phiếu bán mới, chốt cùng lúc. |
+
+Cố ý tách **hai nút** chứ không dùng một nút rồi hỏi lại. Nhân viên biết mình cần
+cái nào **trước khi** bấm; hỏi sau khi bấm chỉ là thêm một bước.
+
+Nút `Hoàn đối trừ` chỉ hiện khi màn Đơn hàng đang mở **bên trong POS** — mở thẳng
+bằng URL thì không có giỏ hàng nào để bán tiếp.
+
+---
+
+## 2. Vì sao đối trừ KHÔNG phải một loại phiếu riêng
+
+Dưới DB luôn là **hai phiếu tách bạch**:
+
+- một **phiếu hoàn** (`TGS_POS_Return_Service::create_return`)
+- một **phiếu bán mới** (`TGS_POS_Order_Handler::create_order`)
+
+Không có phiếu thứ ba tên "đối trừ". Lý do là **hoá đơn thuế của hai loại đi hai
+đường khác nhau**:
+
+- Hoá đơn **điều chỉnh** (cho phiếu hoàn) **bắt buộc có phiếu bán gốc làm cha** —
+  `originalInvoiceId` + `originalInvoiceIssueDate`.
+- Hoá đơn **bán mới** không có cha, phát hành như mọi đơn khác.
+
+Gộp thành một phiếu là tự tay phá cấu trúc mà cơ quan thuế yêu cầu.
+
+"Đối trừ" chỉ là **cách trình bày**: cho nhân viên biết rốt cuộc thu thêm hay trả
+lại bao nhiêu. Tiền hai bên tự hiểu — khách trả thêm thì thu, shop trả lại thì
+chi từ két.
+
+---
+
+## 3. Luồng đối trừ, theo đúng thứ tự xảy ra
+
+```
+Sổ CSKH / Đơn hàng  →  xem lại bill  →  bấm "Hoàn đối trừ"
+        │
+        ▼
+Modal hoàn (chế độ đối trừ)  ── chọn hàng + số lượng ──┐
+        │                                              │
+        │  KHÔNG tạo phiếu gì cả                       │
+        ▼                                              │
+postMessage 'tgs_pos_exchange_start'  ─────────────────┘
+        │
+        ▼
+POS ghi nhớ: exchangeReturn.pending = { saleLedgerId, returnItems, refundTotal… }
+        │
+        ▼
+Bán hàng BÌNH THƯỜNG trên giỏ thật — tìm hàng, khuyến mãi, đổi ĐVT…
+Dải đối trừ luôn hiện: Tiền hoàn − Hàng bán mới = thu thêm / trả lại
+(có link "Bỏ đối trừ" để quay về bán hàng bình thường)
+        │
+        ▼
+Nút "Thanh toán" ĐÃ BỊ THAY bằng "Xác nhận đổi trả đối trừ"
+        │
+        ▼
+Hộp xác nhận  →  confirmExchangeCheckout()  →  processSubmitOrder()
+        │
+        ▼
+saveOrderToServer() thấy pending  →  submitExchangeReturn()
+        │
+        ▼
+tgs_pos_exchange_commit  →  phiếu hoàn + phiếu bán mới, MỘT lần gọi
+```
+
+### Vì sao không tạo phiếu hoàn ngay khi bấm xác nhận ở modal
+
+Vì **bỏ dở giữa chừng là chuyện thường**: khách đổi ý, không tìm được hàng thay
+thế, hết tồn. Tạo phiếu hoàn trước rồi mới đi bán sẽ để lại **phiếu hoàn mồ côi**
+mỗi lần như vậy, và kho lệch mà không ai biết.
+
+Nên: chọn hàng hoàn chỉ là **ghi nhớ trong trình duyệt**. Chưa có gì xuống DB cho
+tới lúc bấm Thanh toán.
+
+### Vì sao bán hàng trên giỏ thật, không phải bảng con trong modal
+
+Bản cũ nhét việc bán hàng vào bảng "2. Hàng đổi mới" bên trong modal đổi hàng:
+không tìm được sản phẩm, không chạy khuyến mãi, không đổi được ĐVT — không giống
+gì màn bán thật. Nhân viên phải học **hai cách bán khác nhau** cho cùng một việc.
+
+Nay dùng đúng màn bán hàng. Không phải học gì thêm.
+
+---
+
+## 4. Rẽ nhánh ở đúng một chỗ
+
+```js
+// assets/js/pos-order.js
+saveOrderToServer() {
+  if (this.hasPendingExchangeReturn()) {
+    return this.submitExchangeReturn();
+  }
+  …
+}
+```
+
+Mọi đường chốt đơn — bấm Thanh toán, phím tắt, in bill — đều đi qua
+`saveOrderToServer()`. Kẹp ở **một** chỗ này thì không có ngả nào lọt, và thêm
+đường vào mới sau này cũng tự đúng.
+
+`submitExchangeReturn()` trả về **cùng hình dạng** `{ success, data, message }`
+như `saveOrderToServer()`, nên phần gọi ở trên không cần biết mình vừa tạo một
+phiếu hay hai.
+
+**Lỗi thì GIỮ nguyên `pending`** để nhân viên bấm lại được. Xoá lúc lỗi là mất
+luôn danh sách hàng hoàn vừa chọn.
+
+Hộp xác nhận đối trừ (mục 5b) cũng đi qua đây: `confirmExchangeCheckout()` gọi
+`processSubmitOrder()` như mọi đơn khác, rồi mới tới `saveOrderToServer()` và rẽ
+nhánh. Không có đường tắt nào bỏ qua chỗ rẽ này.
+
+---
+
+## 5. Thuế gửi sau, không gửi tại quầy
+
+Trước đây hoàn xong là mở ngay màn xem trước hoá đơn điều chỉnh. Đã bỏ.
+
+**Vì sao bỏ được:** mọi lần hoàn đều đã ghi một dòng vào hàng đợi thuế — xem
+`upsert_queue()` trong `tgs-viettel-invoice/includes/class-tgs-viettel-invoice-return-adjustment.php`,
+kể cả nhánh `blocked` lẫn `skipped`. Không mất phiếu nào.
+
+**Vì sao nên bỏ:** khâu thuế đúng là chỗ hay hỏng nhất — `INVOICE_NULL`, mã số
+thuế người mua sai, hoá đơn gốc chưa được CQT cấp mã. Bắt nhân viên xử lý mấy thứ
+đó trong lúc khách đứng chờ là ngược. Kho và tiền đã xong tại quầy; thuế là việc
+của kế toán, làm ở màn **Gửi thuế** — nơi đã có sẵn xem lại, bỏ tích từng dòng và
+gửi lại.
+
+Áp dụng cho **cả ba** lối vào hoàn: màn Đơn hàng, Sổ chăm sóc khách hàng, trang
+Khách hàng.
+
+> ⚠️ **Rủi ro đã biết:** hoãn thì dễ quên. Nên có số đếm phiếu chưa gửi trên menu
+> Gửi thuế. Chưa làm — nếu bạn đang đọc dòng này và nó vẫn chưa có, đó là việc
+> đáng làm tiếp.
+
+---
+
+## 5b. Chốt đơn đối trừ đi đường riêng
+
+Khi hoá đơn đang đối trừ, nút **Thanh toán** được thay bằng **Xác nhận đổi trả
+đối trừ** (màu cam). Bấm vào ra một hộp xác nhận, không đi qua luồng thanh toán
+thường.
+
+**Vì sao tách riêng:** luồng thường còn chọn hình thức trả, thu tiền mặt, QR,
+chia nhiều phương thức. Đối trừ thì **luôn tiền mặt** và số tiền đã chốt sẵn từ
+hai phiếu — đi chung chỉ tổ kéo theo một đống bước không dùng tới, và mỗi lần
+sửa luồng bán lại phải nhớ thử lại cả đối trừ.
+
+Hộp xác nhận trả lời đúng một câu: **cầm của khách bao nhiêu**.
+
+```
+Phiếu hoàn HD1_ZSKAB        −460.000
+Hàng bán mới (thu tiền mặt)   78.000
+─────────────────────────────────────
+Trả lại khách từ két         382.000 đ
+```
+
+### Con số HIỆN khác con số GHI SỔ
+
+| | Giá trị | Ở đâu |
+|---|---|---|
+| Hiện ở hộp xác nhận | phần chênh lệch | `getPendingExchangeDifference()` |
+| Ghi vào phiếu thu | **tiền của phiếu bán** | `customerCashGiven` |
+
+`confirmExchangeCheckout()` đặt `customerCashGiven = getTotalWithTax()` — tiền
+của **phiếu bán mới**, không phải phần chênh. Phiếu thu dựng trên số này
+(`build_payment_plan` phía server cũng dùng `$replacement_total`).
+
+**Ghi phần chênh vào là phiếu bán mang công nợ đúng bằng tiền hoàn** — sai sổ mà
+không ai thấy ngay. Có test chốt việc này.
+
+Két thực tế chênh đúng phần hiệu, vì phiếu hoàn chi tiền ra riêng.
+
+---
+
+## 6. Những gì đã gỡ bỏ, và vì sao
+
+| Đã bỏ | Lý do |
+|---|---|
+| Nút `Chọn khách để hoàn` ở màn bán hàng | Vào Sổ CSKH tìm theo mã hàng/tên khách là ra hoá đơn, xem lại bill rồi hoàn từ đó. Không cần một lối vào riêng. |
+| Modal `Hoàn hàng / đổi hàng` (357 dòng) | Bảng bán hàng con trong modal — xem mục 3. |
+| `openExchangeReturnModal`, `closeExchangeReturnModal`, `canOpenExchangeReturn` | Mở một modal không còn tồn tại. |
+| 22 hàm còn lại của modal cũ (**386 dòng**) | Bộ chọn đơn, bảng hàng hoàn, cụm lưu nháp theo tab — không ai gọi nữa. `loadExchangeReturnOrders` còn gọi `canOpenExchangeReturn()` đã bị xoá, gọi vào là nổ. |
+| Toàn bộ trường thừa của state đổi hàng | Chỉ còn `pending`. Giữ lại các ô của modal đã gỡ chỉ khiến người đọc sau tưởng chúng còn dùng rồi đi tìm chỗ ghi vào. Bản sao dự phòng trong `pos-tailwind.js` cũng rút theo — chép state ra hai nơi là chắc chắn có ngày lệch. |
+
+`assets/js/pos-exchange-return.js`: **699 → 307 dòng**, còn đúng 12 hàm.
+
+---
+
+## 7. Nơi cần sửa khi đổi luồng
+
+| Việc | File |
+|---|---|
+| Hai nút ở màn xem lại bill | `templates/front/partials/pos-order-detail-modal.php` |
+| Chế độ đối trừ của modal hoàn, gửi payload | `templates/front/pos-orders.php` (`returnModalOffsetMode`) |
+| Nhận payload, dải đối trừ | `templates/front/pos-layout-tailwind.php` |
+| Trạng thái `pending`, chốt đơn | `assets/js/pos-exchange-return.js` |
+| Nút + hộp xác nhận đối trừ | `templates/front/pos-layout-tailwind.php` (`showExchangeConfirmModal`) |
+| Mở / chốt hộp xác nhận | `assets/js/pos-exchange-return.js` (`openExchangeConfirmModal`, `confirmExchangeCheckout`) |
+| Rẽ nhánh lúc thanh toán | `assets/js/pos-order.js` (`saveOrderToServer`) |
+| Ghép hai phiếu phía server | `functions/class-tgs-pos-exchange-return-service.php` (`commit_exchange`) |
+
+---
+
+## 7b. Cách tự rà khi sửa xong
+
+```bash
+# JS trong <script> của template — php -l KHÔNG kiểm được phần này
+node tools/check-inline-js.js templates/front/*.php templates/front/partials/*.php
+```
+
+Và kiểm xem còn hàm nào không ai gọi: gom mọi tên hàm khai trong
+`pos-exchange-return.js` rồi tìm ngược trong `assets/js`, `templates/front`.
+Code chết ở đây nguy hiểm hơn nơi khác vì nó **trông vẫn chạy được** — cho tới
+lúc ai đó nối dây vào một hàm gọi tới thứ đã bị xoá.
+
+---
+
+## 8. Ba cái bẫy đã dẫm phải
+
+**Dòng chặn im lặng.** Nút đổi nhãn thành "Hoàn tiếp" khi đơn đã từng hoàn, nhưng
+trong hàm xử lý còn `if (has_return > 0) return;` — hai điều kiện đó là một, nên
+nút "Hoàn tiếp" **chưa bao giờ chạy được** và bấm vào không có một lời nào. Sửa
+xong mới thấy file còn **hai** hàm `openReturnModalFromDetail` trùng tên, bản sau
+ghi đè bản trước.
+
+Bài học: nút mà bấm không phản hồi gì thì hoặc làm việc, hoặc nói vì sao không.
+Không có cửa thứ ba.
+
+**Thêm cột mà quên một hàng.** Bảng có ba hàng — tiêu đề, hàng lọc, dòng dữ liệu.
+Thêm cột "Bán tiếp" mà chèn ô trống sai vị trí ở hàng lọc là mọi ô lọc lệch một
+cột; trình duyệt không báo gì. Có test đếm số cột của cả ba hàng, giữ lại.
+
+**JS trong `<script>` của file PHP không ai kiểm.** `php -l` chỉ kiểm PHP, mù
+hoàn toàn với JS bên trong. Một chuỗi bị xuống dòng giữa chừng:
+
+```js
+alert(message + '
+
+' + note);          // đáng ra là '\n\n'
+```
+
+làm chết **toàn bộ** script của trang — mở ra trắng trơn, không bảng, không dữ
+liệu — mà `php -l` vẫn báo "No syntax errors detected".
+
+Đã viết `tools/check-inline-js.js` để bịt: bóc từng khối `<script>`, thay
+`<?php … ?>` bằng chỗ trống rồi parse bằng `vm.Script`.
+
+```bash
+node tools/check-inline-js.js templates/front/*.php templates/front/partials/*.php
+```
+
+**Chạy nó mỗi lần đụng file template.** Đừng tin `php -l` cho phần JS.

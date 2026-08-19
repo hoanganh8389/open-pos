@@ -2624,6 +2624,72 @@ if (
        Cùng một mã quà có thể do hai nhóm quy tắc khác nhau của cùng một
        chương trình tặng — không có dòng này thì hai dòng ra y hệt nhau. */
     /* "tối đa 3" dưới ô số lượng của dòng quà */
+    /* Dải đối trừ ở panel thanh toán — xem chú thích tại chỗ dùng */
+    /* Nút thay cho "Thanh toán" khi hoá đơn đang đối trừ */
+    .pos-compact-submit--offset {
+        background: #B45309;
+    }
+
+    .pos-compact-submit--offset:hover:not(:disabled) {
+        background: #92400E;
+    }
+
+    .pos-offset-strip {
+        margin: 8px 0;
+        border: 1px solid #C7D2FE;
+        background: #EEF2FF;
+        border-radius: 10px;
+        padding: 8px 10px;
+        font-size: 12px;
+    }
+
+    .pos-offset-strip__head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        font-weight: 800;
+        color: #3730A3;
+        margin-bottom: 4px;
+    }
+
+    .pos-offset-strip__drop {
+        font-size: 11px;
+        font-weight: 600;
+        color: #6366F1;
+        text-decoration: underline;
+        background: none;
+        border: 0;
+        padding: 0;
+        cursor: pointer;
+    }
+
+    .pos-offset-strip__line {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        color: #4338CA;
+        padding: 1px 0;
+    }
+
+    .pos-offset-strip__result {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 5px;
+        padding-top: 5px;
+        border-top: 1px dashed #A5B4FC;
+        font-size: 13px;
+        font-weight: 800;
+    }
+
+    .pos-offset-strip__result.is-collect {
+        color: #B45309;
+    }
+
+    .pos-offset-strip__result.is-refund {
+        color: #047857;
+    }
+
     .pos-compact-qty-max {
         margin-top: 1px;
         font-size: 10.5px;
@@ -3536,7 +3602,8 @@ if (
 </head>
 
 <body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()"
-    x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)">
+    x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)"
+    x-on:tgs-pos-exchange-start.window="startPendingExchangeReturn($event.detail)">
 
     <?php
     /*
@@ -4394,11 +4461,6 @@ if (
                                         :title="hasIdentifiedCustomer()
                                             ? 'Xem lịch sử mua của khách đang chọn'
                                             : 'Mở sổ chăm sóc khách hàng'">Lịch sử khách mua</button>
-                                    <button type="button"
-                                        class="pos-compact-menu__btn pos-compact-customer-action pos-compact-customer-action--muted"
-                                        :class="!canOpenExchangeReturn() ? 'opacity-60 cursor-not-allowed bg-slate-200 text-slate-500 border-slate-300 hover:bg-slate-200' : ''"
-                                        x-on:click="canOpenExchangeReturn() ? openExchangeReturnModal() : promptSelectCustomerSearch()"
-                                        x-text="canOpenExchangeReturn() ? 'Hàng bán trả lại' : 'Chọn khách để hoàn'"></button>
                                 </div>
                             </div>
 
@@ -4629,6 +4691,42 @@ if (
                                 <span>Tổng thanh toán</span>
                                 <strong x-text="formatNumber(getTotalWithTax()) + ' đ'"></strong>
                             </div>
+                            <!--
+                                ═══════════════════════════════════════════════════════════
+                                DẢI ĐỐI TRỪ — chỉ hiện khi hoá đơn này đang gánh một phiếu hoàn
+                                ═══════════════════════════════════════════════════════════
+
+                                Bản chất vẫn là HAI phiếu: một phiếu hoàn và một phiếu bán mới.
+                                Dải này không tạo ra phiếu thứ ba, nó chỉ trả lời câu duy nhất
+                                nhân viên cần biết lúc đứng quầy: rốt cuộc thu thêm bao nhiêu,
+                                hay trả lại khách bao nhiêu.
+
+                                Luôn hiện, không phải bấm gì — giấu vào tab hay panel phụ thì
+                                đúng lúc cần nhất lại không thấy.
+                            -->
+                            <div x-show="hasPendingExchangeReturn()" x-cloak class="pos-offset-strip">
+                                <div class="pos-offset-strip__head">
+                                    <span>Đối trừ phiếu hoàn</span>
+                                    <button type="button" class="pos-offset-strip__drop"
+                                        x-on:click="cancelPendingExchangeReturn()"
+                                        title="Bỏ đối trừ, chỉ bán hàng bình thường">Bỏ đối trừ</button>
+                                </div>
+                                <div class="pos-offset-strip__line">
+                                    <span>Phiếu hoàn <strong x-text="pendingExchangeSaleCode()"></strong></span>
+                                    <strong x-text="'−' + formatNumber(getPendingExchangeRefundTotal())"></strong>
+                                </div>
+                                <div class="pos-offset-strip__line">
+                                    <span>Hàng bán mới</span>
+                                    <strong x-text="formatNumber(getTotalWithTax())"></strong>
+                                </div>
+                                <div class="pos-offset-strip__result"
+                                    :class="getPendingExchangeDifference() >= 0 ? 'is-collect' : 'is-refund'">
+                                    <span x-text="getPendingExchangeDifference() >= 0
+                                        ? 'Khách trả thêm' : 'Trả lại khách'"></span>
+                                    <strong x-text="formatNumber(Math.abs(getPendingExchangeDifference())) + ' đ'"></strong>
+                                </div>
+                            </div>
+
                             <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--light"
                                 :class="shouldFlashCompactPromotionButton() ? 'pos-compact-promo-trigger is-alert' : ''"
                                 x-on:click="openCompactPromotionModalChecked()">
@@ -4641,7 +4739,20 @@ if (
                                     class="ml-1 rounded-full bg-white/80 px-1.5 py-0.5 text-[10px]"
                                     x-text="promotionSelectionRows.length"></span>
                             </button>
-                            <button type="button" class="pos-compact-submit" :disabled="!canStartCompactCheckout()"
+                            <!--
+                                Hoá đơn đối trừ đi ĐƯỜNG RIÊNG, không dùng nút Thanh toán
+                                thường: nó kéo theo cả chuỗi chọn hình thức trả, thu tiền,
+                                QR — mà đối trừ thì luôn tiền mặt và số tiền đã chốt sẵn.
+                                Một nút riêng, một hộp xác nhận, xong.
+                            -->
+                            <button type="button" class="pos-compact-submit pos-compact-submit--offset"
+                                x-show="hasPendingExchangeReturn()" x-cloak
+                                :disabled="!canStartCompactCheckout()"
+                                x-on:click="openExchangeConfirmModal()">
+                                Xác nhận đổi trả đối trừ
+                            </button>
+                            <button type="button" class="pos-compact-submit" x-show="!hasPendingExchangeReturn()"
+                                :disabled="!canStartCompactCheckout()"
                                 x-on:click="handleCompactCheckout()">
                                 <span x-show="!isCompactCheckoutBusy()" class="inline-flex items-center justify-center gap-1.5">
                                     Thanh toán
@@ -9302,359 +9413,69 @@ if (
     </div>
     </div>
 
-    <!-- Receipt Modal -->
-    <div x-show="showExchangeReturnModal"
-        class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-60 p-4" x-cloak>
-        <div class="absolute inset-0" x-on:click="closeExchangeReturnModal()"></div>
-        <div class="relative z-10 flex w-full max-w-[1500px] flex-col overflow-hidden rounded-2xl bg-white"
-            style="height:85vh;">
-            <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
-                <div>
-                    <div class="text-base font-bold text-slate-800">Hoàn hàng / đổi hàng</div>
-                    <div class="text-[11px] text-slate-500">Đơn hoàn tạo phiếu hoàn riêng, hàng đổi tạo thành đơn bán
-                        mới.
+    <!--
+        ═══════════════════════════════════════════════════════════════════════
+        HỘP XÁC NHẬN ĐỔI TRẢ ĐỐI TRỪ
+        ═══════════════════════════════════════════════════════════════════════
+
+        Chỉ trả lời một câu: cầm của khách bao nhiêu, hay trả lại bao nhiêu.
+
+        Cố ý KHÔNG dùng luồng thanh toán thường. Luồng đó còn chọn hình thức
+        trả, thu tiền, QR, chia nhiều phương thức — trong khi đối trừ thì luôn
+        tiền mặt và số tiền đã chốt từ hai phiếu. Đi chung chỉ tổ kéo theo một
+        đống bước không dùng tới, và mỗi lần sửa luồng bán là phải nhớ thử lại
+        cả đối trừ.
+
+        Dưới DB vẫn là hai phiếu tách bạch — phiếu hoàn và phiếu bán mới.
+    -->
+    <div x-show="showExchangeConfirmModal" class="fixed inset-0 flex items-center justify-center p-4"
+        style="z-index:1080;" x-cloak
+        x-on:keydown.window.escape="showExchangeConfirmModal = false"
+        x-on:keydown.window.enter="showExchangeConfirmModal && confirmExchangeCheckout()">
+        <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="showExchangeConfirmModal = false"></div>
+
+        <div class="relative bg-white rounded-2xl shadow-2xl" style="width:min(460px,94vw);">
+            <div class="px-6 pt-6 text-center">
+                <h3 class="text-lg font-bold text-gray-900">Xác nhận đổi trả đối trừ</h3>
+                <p class="mt-1 text-sm text-gray-500">Hệ thống tạo 2 phiếu: một phiếu hoàn và một phiếu bán mới.</p>
+
+                <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+                    <div class="flex items-center justify-between py-0.5">
+                        <span class="text-slate-600">Phiếu hoàn
+                            <strong x-text="pendingExchangeSaleCode()"></strong></span>
+                        <strong class="text-emerald-700"
+                            x-text="'−' + formatNumber(getPendingExchangeRefundTotal())"></strong>
+                    </div>
+                    <div class="flex items-center justify-between py-0.5">
+                        <span class="text-slate-600">Hàng bán mới (thu tiền mặt)</span>
+                        <strong class="text-slate-800" x-text="formatNumber(getTotalWithTax())"></strong>
                     </div>
                 </div>
-                <button x-on:click="closeExchangeReturnModal()" class="text-gray-400 hover:text-gray-600">
-                    <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                        stroke="currentColor">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                            d="M6 18L18 6M6 6l12 12" />
-                    </svg>
-                </button>
-            </div>
 
-            <div class="flex-1 min-h-0 overflow-hidden bg-slate-100">
-                <div class="grid h-full min-h-0 gap-2 p-2 xl:grid-cols-12">
-                    <div class="min-h-0 xl:col-span-9 pos-exchange-layout-left">
-                        <section
-                            class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <div class="px-3 pt-2 text-[12px] font-semibold text-sky-700">1. Chọn đơn gốc và
-                                        hàng hoàn</div>
-                                    <div class="px-3 pb-2 text-[11px] text-slate-500">Chỉ đơn còn trong hạn 3 ngày làm
-                                        việc mới được chọn hoàn.</div>
-                                </div>
-                            </div>
-                            <div
-                                class="px-3 pb-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200">
-                                <div x-show="exchangeReturn.selectedSale" class="text-[12px] text-slate-700">
-                                    <span class="font-semibold" x-text="exchangeReturn.selectedSale?.code || ''"></span>
-                                    <span class="mx-2">|</span>
-                                    <span
-                                        x-text="'Tổng đơn: ' + formatNumber(exchangeReturn.selectedSale?.total || 0) + 'đ'"></span>
-                                    <span class="mx-2">|</span>
-                                    <span
-                                        x-text="'Hạn hoàn: ' + (exchangeReturn.selectedSale?.deadlineLabel || '--')"></span>
-                                </div>
-                                <div class="flex gap-2">
-                                    <button type="button"
-                                        class="pos-exchange-accent-btn rounded-lg px-2.5 py-1.5 text-sm font-medium"
-                                        x-on:click="loadExchangeReturnOrders()">Chọn đơn</button>
-                                </div>
-                            </div>
-
-                            <!-- Gợi ý phiếu liên quan: đơn có tách bill mã Z thì hoàn một phiếu
-                                 thường chưa đủ. Chỉ NHẮC, nhân viên tự vào phiếu kia thao tác. -->
-                            <div x-show="exchangeReturn.promoSplit || exchangeReturn.parentSale" x-cloak
-                                class="mx-3 mt-2 rounded-lg border border-purple-300 bg-purple-50 px-3 py-2 text-[12px] text-purple-900">
-                                <template x-if="exchangeReturn.promoSplit">
-                                    <div>
-                                        <span class="font-bold">Đơn này có phiếu khuyến mãi tách riêng:</span>
-                                        <span class="font-mono font-semibold"
-                                            x-text="exchangeReturn.promoSplit.sale_code"></span>
-                                        — nếu khách trả lại cả hàng tặng thì vào phiếu đó hoàn thêm.
-                                    </div>
-                                </template>
-                                <template x-if="exchangeReturn.parentSale">
-                                    <div>
-                                        <span class="font-bold">Đây là phiếu khuyến mãi (mã Z).</span>
-                                        Phiếu bán gốc là
-                                        <span class="font-mono font-semibold"
-                                            x-text="exchangeReturn.parentSale.sale_code"></span>
-                                        — cân nhắc hoàn cả phiếu gốc nếu khách trả hàng chính.
-                                    </div>
-                                </template>
-                            </div>
-
-                            <div x-show="exchangeReturn.orderPickerError"
-                                class="mx-3 mt-2 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1.5 text-sm text-rose-700"
-                                x-text="exchangeReturn.orderPickerError"></div>
-
-                            <div class="pos-exchange-table-wrap">
-                                <table class="pos-compact-table pos-compact-table--history pos-exchange-table--return">
-                                    <colgroup>
-                                        <col style="width:64px;">
-                                        <col style="width:220px;">
-                                        <col style="width:88px;">
-                                        <col style="width:72px;">
-                                        <col style="width:72px;">
-                                        <col style="width:72px;">
-                                        <col style="width:72px;">
-                                        <col style="width:100px;">
-                                        <col style="width:100px;">
-                                        <col style="width:54px;">
-                                    </colgroup>
-                                    <thead>
-                                        <tr>
-                                            <th>Chọn</th>
-                                            <th>Sản phẩm</th>
-                                            <th>SKU</th>
-                                            <th>Đã bán</th>
-                                            <th>Còn hoàn</th>
-                                            <th>SL hoàn</th>
-                                            <th>ĐVT</th>
-                                            <th>Đơn giá</th>
-                                            <th>Tiền hoàn</th>
-                                            <th>Ẩn</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <template x-if="exchangeReturn.saleItems.length === 0">
-                                            <tr class="pos-exchange-empty-state">
-                                                <td colspan="10" class="px-4 py-8 text-center text-sm text-slate-400">
-                                                    Chưa chọn đơn bán để hoàn.</td>
-                                            </tr>
-                                        </template>
-                                        <template x-for="item in exchangeReturn.saleItems" :key="item.rowKey">
-                                            <tr :class="item.selected ? 'is-selected' : ''">
-                                                <td>
-                                                    <input type="checkbox"
-                                                        class="h-4 w-4 rounded border-slate-300 text-[#2B5BA8]"
-                                                        :checked="item.selected"
-                                                        x-on:change="toggleExchangeReturnItem(item)">
-                                                </td>
-                                                <td class="text-left font-semibold" x-text="item.product_name || ''">
-                                                </td>
-                                                <td class="text-left" x-text="item.product_sku || ''"></td>
-                                                <td class="text-right" x-text="formatNumber(item.sold_unit_qty || 0)"></td>
-                                                <td class="text-right font-semibold text-emerald-700"
-                                                    x-text="formatNumber(item.remaining_unit_qty || 0)"></td>
-                                                <td class="text-right">
-                                                    <input type="number" min="0" step="1"
-                                                        class="w-20 rounded-md border border-slate-300 bg-white px-2 py-1 text-right"
-                                                        :max="item.max_qty || 0" :value="item.return_qty || 0"
-                                                        x-on:input="updateExchangeReturnQty(item, $event.target.value)">
-                                                </td>
-                                                <td class="text-center" x-text="item.unit_name || ''"></td>
-                                                <td class="text-right" x-text="formatNumber(item.unit_price_by_sale_unit || 0)"></td>
-                                                <td class="text-right font-semibold"
-                                                    x-text="formatNumber((item.return_qty || 0) * (item.unit_price_by_sale_unit || 0))">
-                                                </td>
-                                                <td class="text-center">
-                                                    <button type="button"
-                                                        class="rounded-md px-2 py-1 text-[10px] font-semibold text-rose-600 border border-rose-200 bg-rose-50 hover:bg-rose-100"
-                                                        x-on:click.stop="removeExchangeReturnItem(item)">Ẩn</button>
-                                                </td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                    <tfoot>
-                                        <tr>
-                                            <td colspan="5" class="text-right font-semibold">Tổng hoàn</td>
-                                            <td class="text-right font-semibold"
-                                                x-text="formatNumber((exchangeReturn.saleItems || []).filter(item => item && item.selected).reduce((sum, item) => sum + Number(item.return_qty || 0), 0))">
-                                            </td>
-                                            <td></td>
-                                            <td></td>
-                                            <td class="text-right font-semibold"
-                                                x-text="formatNumber(getExchangeReturnTotal())"></td>
-                                            <td></td>
-                                        </tr>
-                                    </tfoot>
-                                </table>
-                            </div>
-                        </section>
-
-                        <section
-                            class="rounded-xl border border-slate-200 bg-white shadow-sm overflow-hidden flex flex-col">
-                            <div class="flex flex-wrap items-center justify-between gap-2">
-                                <div>
-                                    <div class="px-3 pt-2 text-[12px] font-semibold text-sky-700">2. Hàng đổi mới</div>
-                                    <div class="px-3 pb-2 text-[11px] text-slate-500">Bảng dưới dùng chính giỏ hàng hiện
-                                        tại của tab POS đang mở.</div>
-                                </div>
-                            </div>
-                            <div class="px-3 pb-2 flex items-center justify-between gap-2 border-b border-slate-200">
-                                <div class="text-[11px] text-amber-700">Muốn thêm hàng đổi, hãy đóng modal để chọn thêm
-                                    sản phẩm vào giỏ hiện tại rồi mở lại.</div>
-                                <span class="text-[11px] font-medium text-slate-500"
-                                    x-text="getExchangeReplacementItems().length + ' dòng trong giỏ'"></span>
-                            </div>
-
-                            <div class="pos-exchange-table-wrap">
-                                <table
-                                    class="pos-compact-table pos-compact-table--history-detail pos-exchange-table--replacement">
-                                    <colgroup>
-                                        <col style="width:240px;">
-                                        <col style="width:92px;">
-                                        <col style="width:64px;">
-                                        <col style="width:92px;">
-                                        <col style="width:92px;">
-                                        <col style="width:92px;">
-                                    </colgroup>
-                                    <thead>
-                                        <tr>
-                                            <th>Sản phẩm</th>
-                                            <th>SKU</th>
-                                            <th>SL</th>
-                                            <th>Đơn giá</th>
-                                            <th>CK</th>
-                                            <th>Thành tiền</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <template x-if="getExchangeReplacementItems().length === 0">
-                                            <tr class="pos-exchange-empty-state">
-                                                <td colspan="6" class="px-4 py-8 text-center text-sm text-slate-400">Giỏ
-                                                    hàng hiện tại đang trống.</td>
-                                            </tr>
-                                        </template>
-                                        <template x-for="item in getExchangeReplacementItems()"
-                                            :key="item.displayKey || item.cartKey || item.sku">
-                                            <tr>
-                                                <td class="text-left font-semibold" x-text="item.name || ''"></td>
-                                                <td class="text-left" x-text="item.sku || ''"></td>
-                                                <td class="text-right" x-text="formatNumber(item.qty || 0)"></td>
-                                                <td class="text-right" x-text="formatNumber(item.price || 0)"></td>
-                                                <td class="text-right"
-                                                    x-text="formatNumber(getCartItemPromotionDiscount(item) || 0)"></td>
-                                                <td class="text-right font-semibold"
-                                                    x-text="formatNumber((item.qty || 0) * (item.price || 0) - (getCartItemPromotionDiscount(item) || 0))">
-                                                </td>
-                                            </tr>
-                                        </template>
-                                    </tbody>
-                                    <tfoot>
-                                        <tr>
-                                            <td colspan="2" class="text-right font-semibold">Tổng đổi</td>
-                                            <td class="text-right font-semibold"
-                                                x-text="formatNumber(getExchangeReplacementItems().reduce((sum, item) => sum + Number(item.qty || 0), 0))">
-                                            </td>
-                                            <td colspan="2"></td>
-                                            <td class="text-right font-semibold"
-                                                x-text="formatNumber(getExchangeReplacementTotal())"></td>
-                                        </tr>
-                                    </tfoot>
-                                </table>
-                            </div>
-                        </section>
-
-                    </div>
-
-                    <div class="pos-exchange-sidebar flex h-full min-h-0 flex-col gap-2 xl:col-span-3">
-                        <div class="rounded-2xl border border-slate-300 bg-white p-2.5 shadow-sm">
-                            <div class="mb-2 text-sm font-semibold text-slate-900">Tổng hợp chênh lệch</div>
-                            <div class="overflow-hidden rounded-xl border border-slate-300">
-                                <div
-                                    class="grid grid-cols-1 gap-1 border-b border-emerald-200 bg-emerald-50 px-3 py-2.5">
-                                    <div class="text-xs font-semibold uppercase text-emerald-700">Tổng tiền hoàn</div>
-                                    <div class="text-2xl font-extrabold text-emerald-800"
-                                        x-text="formatNumber(getExchangeReturnTotal()) + 'đ'"></div>
-                                </div>
-                                <div class="grid grid-cols-1 gap-1 border-b border-sky-200 bg-sky-50 px-3 py-2.5">
-                                    <div class="text-xs font-semibold uppercase text-sky-700">Tổng tiền đổi</div>
-                                    <div class="text-2xl font-extrabold text-sky-800"
-                                        x-text="formatNumber(getExchangeReplacementTotal()) + 'đ'"></div>
-                                </div>
-                                <div class="bg-slate-900 px-3 py-3 text-white">
-                                    <div class="text-xs font-semibold uppercase text-slate-300">Chênh lệch</div>
-                                    <div class="mt-2 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-slate-100">
-                                        <span class="text-sm font-medium"
-                                            x-text="getExchangeDifferenceActionText()"></span>
-                                        <span class="text-xl font-extrabold leading-none"
-                                            x-text="getExchangeDifferenceAmountText()"></span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div x-show="exchangeReturn.error"
-                            class="rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-2 text-sm text-rose-700"
-                            x-text="exchangeReturn.error"></div>
-
-                        <div class="rounded-2xl border border-slate-300 bg-white p-2.5">
-                            <label class="mb-1.5 block text-sm font-medium text-slate-700">Lý do hoàn</label>
-                            <textarea
-                                class="min-h-[120px] w-full rounded-lg border border-slate-300 px-2.5 py-2 text-sm outline-none focus:border-[#2B5BA8]"
-                                x-model="exchangeReturn.reason" x-on:input="queueExchangeReturnDraftSave()"
-                                placeholder="Ví dụ: khách đổi size / đổi hương vị / hàng không phù hợp"></textarea>
-                        </div>
-
-                        <div class="mt-auto flex gap-2">
-                            <button type="button"
-                                class="flex-1 rounded-2xl border border-slate-200 px-3 py-2.5 text-sm font-medium text-slate-600"
-                                x-on:click="closeExchangeReturnModal()">Đóng</button>
-                            <button type="button"
-                                class="pos-exchange-primary-btn flex-1 rounded-2xl px-3 py-2.5 text-sm font-semibold disabled:cursor-not-allowed"
-                                :disabled="exchangeReturn.submitting" x-on:click="submitExchangeReturn()">
-                                <span
-                                    x-text="exchangeReturn.submitting ? 'Đang xử lý...' : 'Tạo phiếu hoàn / đổi'"></span>
-                            </button>
-                        </div>
-                    </div>
+                <div class="mt-3 rounded-2xl px-4 py-4"
+                    :class="getPendingExchangeDifference() >= 0
+                        ? 'bg-amber-50 border-2 border-amber-200'
+                        : 'bg-emerald-50 border-2 border-emerald-200'">
+                    <p class="text-xs font-semibold uppercase tracking-wide"
+                        :class="getPendingExchangeDifference() >= 0 ? 'text-amber-700' : 'text-emerald-700'"
+                        x-text="getPendingExchangeDifference() >= 0
+                            ? 'Thu thêm của khách (tiền mặt)'
+                            : 'Trả lại khách từ két (tiền mặt)'"></p>
+                    <p class="mt-1 text-3xl font-extrabold leading-none"
+                        :class="getPendingExchangeDifference() >= 0 ? 'text-amber-700' : 'text-emerald-700'">
+                        <span x-text="formatNumber(Math.abs(getPendingExchangeDifference()))"></span><span
+                            class="text-xl"> đ</span>
+                    </p>
                 </div>
             </div>
 
-            <div x-show="exchangeReturn.orderPickerOpen"
-                class="absolute inset-0 z-20 flex items-center justify-center bg-black bg-opacity-50 p-5">
-                <div class="relative bg-white rounded-2xl w-full max-w-[1500px] overflow-hidden flex flex-col"
-                    style="height:70vh;">
-                    <div class="flex items-center justify-between border-b border-slate-200 px-4 py-2">
-                        <div>
-                            <div class="text-base font-bold text-slate-800">Chọn đơn bán của khách</div>
-                            <div class="text-[11px] text-slate-500">Chỉ đơn còn trong hạn hoàn mới được bấm chọn.</div>
-                        </div>
-                        <button x-on:click="exchangeReturn.orderPickerOpen = false"
-                            class="text-gray-400 hover:text-gray-600">
-                            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24"
-                                stroke="currentColor">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                    d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                        </button>
-                    </div>
-                    <div class="flex-1 overflow-hidden p-3 bg-slate-100">
-                        <div x-show="exchangeReturn.loadingOrders" class="py-10 text-center text-sm text-slate-500">Đang
-                            tải đơn bán...</div>
-                        <div x-show="!exchangeReturn.loadingOrders && exchangeReturn.orders.length === 0"
-                            class="py-10 text-center text-sm text-slate-400">Khách này chưa có đơn POS phù hợp.</div>
-                        <div class="h-full overflow-auto bg-white rounded-xl border border-slate-200">
-                            <table class="pos-compact-table pos-compact-table--history pos-exchange-table--orders">
-                                <thead>
-                                    <tr>
-                                        <th>Mã đơn</th>
-                                        <th>Ngày bán</th>
-                                        <th>Tổng đơn</th>
-                                        <th>Hạn hoàn</th>
-                                        <th>Cảnh báo</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    <template x-for="order in exchangeReturn.orders" :key="order.id">
-                                        <tr :class="Number(order.can_return || 0)
-                                            ? (exchangeReturn.loadingSale ? 'cursor-wait' : 'cursor-pointer')
-                                            : 'pos-exchange-order-row--expired cursor-not-allowed'"
-                                            x-on:click="Number(order.can_return || 0) && !exchangeReturn.loadingSale ? chooseExchangeReturnSale(order) : null">
-                                            <td class="text-left font-semibold" x-text="order.code"></td>
-                                            <td class="text-left"
-                                                x-text="formatExchangeReturnDateTime(order.created_at || '')"></td>
-                                            <td class="text-right font-semibold"
-                                                x-text="formatNumber(order.total || 0) + 'đ'"></td>
-                                            <td class="text-left"
-                                                x-text="formatExchangeReturnDate(order.return_deadline_label || '')">
-                                            </td>
-                                            <td class="text-left text-rose-700"
-                                                x-text="Number(order.can_return || 0) ? '' : (order.return_warning || 'Đơn đã quá hạn hoàn.')">
-                                            </td>
-                                        </tr>
-                                    </template>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
+            <div class="px-6 py-6 flex gap-3">
+                <button type="button"
+                    class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
+                    x-on:click="showExchangeConfirmModal = false">Hủy (Esc)</button>
+                <button type="button"
+                    class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700"
+                    x-on:click="confirmExchangeCheckout()">Xác nhận (Enter)</button>
             </div>
         </div>
     </div>
@@ -13530,6 +13351,16 @@ if (
                 }
 
                 var data = event.data || {};
+
+                // Màn Đơn hàng chuyển một phiếu hoàn sang để đối trừ
+                if (data.type === 'tgs_pos_exchange_start') {
+                    closeModal();
+                    window.dispatchEvent(new CustomEvent('tgs-pos-exchange-start', {
+                        detail: data.payload || {},
+                    }));
+                    return;
+                }
+
                 if (data.type !== 'tgs_pos_sell_next') {
                     return;
                 }

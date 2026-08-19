@@ -372,13 +372,10 @@
                 var taxStatus = taxAdjustment.status || 'not_required';
                 var message = response.data.message || 'Đã hoàn hàng thành công.';
                 closeReturnModal();
-                if (taxStatus !== 'not_required' && window.TGSReturnTaxPreview && typeof window.TGSReturnTaxPreview.open === 'function') {
-                    window.TGSReturnTaxPreview.open(taxAdjustment);
-                } else {
-                    alert((taxStatus === 'error' || taxStatus === 'blocked')
-                        ? message + '\n\nLưu ý: kho và tiền đã hoàn thành; kế toán cần xử lý trạng thái hóa đơn nêu trên.'
-                        : message);
-                }
+                // Thuế gửi sau ở màn Gửi thuế — xem giải thích đầy đủ trong pos-orders.php
+                alert(message + "\n\n" + ((taxStatus === "error" || taxStatus === "blocked")
+                    ? "Hoá đơn điều chỉnh CHƯA gửi được — vào màn Gửi thuế để xem lý do và gửi lại. Kho và tiền đã hoàn xong."
+                    : "Hoá đơn điều chỉnh đã được xếp hàng — vào màn Gửi thuế để gửi khi rảnh. Kho và tiền đã hoàn xong."));
                 load();
             })
             .catch(function (error) {

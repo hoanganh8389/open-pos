@@ -29,6 +29,21 @@ if (!defined('ABSPATH')) {
                 class="flex-1 min-w-[110px] rounded-xl bg-slate-500 py-3 text-sm font-medium text-white hover:bg-slate-600">Ghi chú</button>
             <button type="button" id="detail-return-btn"
                 class="flex-1 min-w-[110px] rounded-xl bg-rose-500 py-3 text-sm font-medium text-white hover:bg-rose-600">Hoàn hàng</button>
+            <!--
+                HAI loại hoàn, cố ý tách thành hai nút chứ không nhét vào một
+                nút rồi hỏi lại:
+
+                  • Hoàn hàng      — trả hàng, trả tiền, xong.
+                  • Hoàn đối trừ   — trả hàng rồi bán tiếp ngay, chỉ thu phần
+                                     chênh lệch.
+
+                Nhân viên biết mình cần cái nào TRƯỚC khi bấm, nên hỏi sau khi
+                bấm chỉ là thêm một bước. Nút này chỉ hiện khi màn Đơn hàng
+                đang mở trong POS — mở thẳng bằng URL thì không có giỏ nào để
+                bán tiếp.
+            -->
+            <button type="button" id="detail-offset-return-btn" hidden
+                class="flex-1 min-w-[110px] rounded-xl bg-amber-500 py-3 text-sm font-medium text-white hover:bg-amber-600">Hoàn đối trừ</button>
         </div>
     </div>
 </div>

@@ -1,478 +1,146 @@
 window.posExchangeReturnMethods = {
   createExchangeReturnState() {
+    /*
+     * Chỉ còn đúng những gì luồng đối trừ dùng.
+     *
+     * Modal "Hoàn hàng / đổi hàng" cũ mang theo cả bộ chọn đơn, danh sách hàng,
+     * bản nháp lưu theo tab… Modal đó đã gỡ, nên giữ lại các ô đó chỉ khiến
+     * người đọc sau tưởng chúng còn dùng rồi đi tìm chỗ ghi vào.
+     */
     return {
-      loadingOrders: false,
-      loadingSale: false,
-      submitting: false,
-      orders: [],
-      selectedSale: null,
-      selectedSaleId: 0,
-      selectedSaleCode: "",
-      // Phiếu tách mã Z / phiếu gốc của đơn đang hoàn — chỉ để gợi ý
-      promoSplit: null,
-      parentSale: null,
-      exportLedgerId: 0,
-      saleItems: [],
-      reason: "",
-      replacementNote: "",
-      error: "",
-      orderPickerError: "",
-      orderPickerOpen: false,
-      lastResult: null,
+      /*
+       * Phiếu hoàn mà hoá đơn đang mở sẽ ĐỐI TRỪ vào.
+       *
+       * null = bán hàng bình thường. Có giá trị = lúc thanh toán sẽ gọi
+       * tgs_pos_exchange_commit (một phiếu hoàn + một phiếu bán mới) thay vì
+       * tgs_pos_save_order.
+       *
+       * { saleLedgerId, exportLedgerId, saleCode, returnItems, refundTotal, reason }
+       */
+      pending: null,
     };
   },
 
-  getEmptyExchangeReturnState() {
-    return this.createExchangeReturnState();
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * ĐỐI TRỪ: HOÀN TRƯỚC, RỒI BÁN TIẾP TRÊN CHÍNH MÀN BÁN HÀNG
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Bản cũ nhét cả việc bán hàng vào một bảng con trong modal đổi hàng: không
+   * tìm được sản phẩm, không chạy khuyến mãi, không giống gì màn bán thật.
+   * Nhân viên phải học hai cách bán khác nhau cho cùng một việc.
+   *
+   * Nay: chọn hàng hoàn ở màn xem lại bill → POS ghi nhớ phiếu hoàn đó → bán
+   * hàng BÌNH THƯỜNG trên giỏ thật → lúc thanh toán mới gộp lại thành một lần
+   * gọi. Dải đối trừ luôn hiện để biết rốt cuộc thu thêm hay trả lại bao nhiêu.
+   *
+   * Dưới DB vẫn là hai phiếu tách bạch — phiếu hoàn và phiếu bán mới — vì hoá
+   * đơn thuế của hai loại đi hai đường: điều chỉnh thì cần phiếu bán gốc làm
+   * cha, bán mới thì không.
+   */
+
+  hasPendingExchangeReturn() {
+    return !!(this.exchangeReturn && this.exchangeReturn.pending);
   },
 
-  canOpenExchangeReturn() {
-    return !!(typeof this.hasIdentifiedCustomer === "function" && this.hasIdentifiedCustomer());
+  pendingExchangeSaleCode() {
+    return String(this.exchangeReturn?.pending?.saleCode || "");
   },
 
-  formatExchangeReturnDateTime(value) {
-    const source = String(value || "").trim();
-    if (!source) {
-      return "";
-    }
-
-    const normalized = source.replace(" ", "T");
-    const date = new Date(normalized);
-    if (!Number.isNaN(date.getTime())) {
-      const day = String(date.getDate()).padStart(2, "0");
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const year = String(date.getFullYear());
-      const hours = String(date.getHours()).padStart(2, "0");
-      const minutes = String(date.getMinutes()).padStart(2, "0");
-      return `${day}/${month}/${year} ${hours}:${minutes}`;
-    }
-
-    const match = source.match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2}))?/);
-    if (!match) {
-      return source;
-    }
-
-    return `${match[3]}/${match[2]}/${match[1]} ${match[4] || "00"}:${match[5] || "00"}`;
+  getPendingExchangeRefundTotal() {
+    return Math.max(0, Math.round(Number(this.exchangeReturn?.pending?.refundTotal || 0)));
   },
 
-  formatExchangeReturnDate(value) {
-    const source = String(value || "").trim();
-    if (!source) {
-      return "--";
-    }
-
-    const isoMatch = source.match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (isoMatch) {
-      return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
-    }
-
-    const vnMatch = source.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
-    if (vnMatch) {
-      return `${vnMatch[1]}/${vnMatch[2]}/${vnMatch[3]}`;
-    }
-
-    const normalized = source.replace(" ", "T");
-    const date = new Date(normalized);
-    if (!Number.isNaN(date.getTime())) {
-      const day = String(date.getDate()).padStart(2, "0");
-      const month = String(date.getMonth() + 1).padStart(2, "0");
-      const year = String(date.getFullYear());
-      return `${day}/${month}/${year}`;
-    }
-
-    return source.split(" ")[0] || source;
+  /** Dương = khách trả thêm, âm = shop trả lại khách */
+  getPendingExchangeDifference() {
+    if (!this.hasPendingExchangeReturn()) return 0;
+    return Math.round(this.getTotalWithTax() || 0) - this.getPendingExchangeRefundTotal();
   },
 
-  getExchangeReturnDraftCustomerId() {
-    return String(this.selectedCustomer?.id || this.selectedCustomer?.tgs_person_id || "").trim();
-  },
+  /** Màn xem lại bill gửi sang: bắt đầu một hoá đơn đối trừ */
+  startPendingExchangeReturn(payload) {
+    const saleLedgerId = Number(payload?.saleLedgerId || 0);
+    const returnItems = Array.isArray(payload?.returnItems) ? payload.returnItems : [];
 
-  normalizeExchangeReturnItem(item, index = 0) {
-    const unitRatio = Math.max(1, Number(item?.unit_ratio || item?.selectedSaleUnitRatio || 1));
-    const soldQty = Math.max(0, Number(item?.sold_qty || 0));
-    const remainingQty = Math.max(0, Number(item?.remaining_qty || 0));
-    const soldUnitQty = Math.max(0, Number(item?.sold_unit_qty ?? item?.unit_quantity ?? (soldQty / unitRatio)));
-    const remainingUnitQty = Math.max(0, Number(item?.remaining_unit_qty ?? (remainingQty / unitRatio)));
-    const unitPrice = Math.max(0, Number(item?.unit_price ?? item?.price ?? 0));
-
-    return {
-      ...item,
-      rowKey: item?.rowKey || `exchange_return_${item?.source_item_id || index}`,
-      selected: !!item?.selected,
-      return_qty: Math.max(0, Number(item?.return_qty || 0)),
-      max_qty: remainingUnitQty,
-      sold_qty: soldQty,
-      remaining_qty: remainingQty,
-      unit_ratio: unitRatio,
-      unit_name: item?.unit_name || item?.unit || "",
-      unit_quantity: soldUnitQty,
-      sold_unit_qty: soldUnitQty,
-      remaining_unit_qty: remainingUnitQty,
-      unit_price: unitPrice,
-      price: unitPrice,
-      unit_price_by_sale_unit: Math.max(
-        0,
-        Number(item?.unit_price_by_sale_unit ?? (unitPrice * unitRatio)),
-      ),
-    };
-  },
-
-  buildExchangeReturnDraft() {
-    const state =
-      this.exchangeReturn && typeof this.exchangeReturn === "object"
-        ? this.exchangeReturn
-        : this.createExchangeReturnState();
-    const selectedSaleId = Number(state.selectedSaleId || 0);
-    const saleItems = Array.isArray(state.saleItems)
-      ? state.saleItems.map((item, index) => this.normalizeExchangeReturnItem(item, index))
-      : [];
-    const reason = String(state.reason || "");
-    const replacementNote = String(state.replacementNote || "");
-
-    if (!selectedSaleId && saleItems.length === 0 && !reason.trim() && !replacementNote.trim()) {
-      return null;
-    }
-
-    return {
-      customerId: this.getExchangeReturnDraftCustomerId(),
-      orders: Array.isArray(state.orders) ? state.orders : [],
-      selectedSale:
-        state.selectedSale && typeof state.selectedSale === "object"
-          ? { ...state.selectedSale }
-          : null,
-      selectedSaleId,
-      selectedSaleCode: String(state.selectedSaleCode || ""),
-      exportLedgerId: Number(state.exportLedgerId || 0),
-      saleItems,
-      reason,
-      replacementNote,
-      savedAt: Date.now(),
-    };
-  },
-
-  syncExchangeReturnDraftToCurrentTab() {
-    const currentTab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
-    if (!currentTab) {
+    if (saleLedgerId <= 0 || returnItems.length === 0) {
+      this.showToast?.("warning", "Chưa chọn dòng hàng nào để hoàn.");
       return;
     }
 
-    const draft = this.buildExchangeReturnDraft();
-    if (draft) {
-      currentTab.exchangeReturnDraft = draft;
-    } else {
-      delete currentTab.exchangeReturnDraft;
-    }
-
-    if (typeof this.queueCartStateSave === "function") {
-      this.queueCartStateSave();
-    }
-  },
-
-  queueExchangeReturnDraftSave() {
-    clearTimeout(window.__tgs_exchange_return_save_debounce);
-    window.__tgs_exchange_return_save_debounce = setTimeout(() => {
-      this.syncExchangeReturnDraftToCurrentTab();
-    }, 120);
-  },
-
-  restoreExchangeReturnDraftFromCurrentTab() {
-    const currentTab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
-    const draft = currentTab?.exchangeReturnDraft;
-    if (!draft || typeof draft !== "object") {
-      return false;
-    }
-
-    const currentCustomerId = this.getExchangeReturnDraftCustomerId();
-    const draftCustomerId = String(draft.customerId || "").trim();
-    if (!currentCustomerId || !draftCustomerId || currentCustomerId !== draftCustomerId) {
-      delete currentTab.exchangeReturnDraft;
-      if (typeof this.queueCartStateSave === "function") {
-        this.queueCartStateSave();
-      }
-      return false;
-    }
-
-    const nextState = this.createExchangeReturnState();
-    nextState.orders = Array.isArray(draft.orders) ? draft.orders : [];
-    nextState.selectedSale =
-      draft.selectedSale && typeof draft.selectedSale === "object"
-        ? { ...draft.selectedSale }
-        : null;
-    nextState.selectedSaleId = Number(draft.selectedSaleId || nextState.selectedSale?.id || 0);
-    nextState.selectedSaleCode = String(draft.selectedSaleCode || nextState.selectedSale?.code || "");
-    nextState.exportLedgerId = Number(draft.exportLedgerId || 0);
-    nextState.saleItems = Array.isArray(draft.saleItems)
-      ? draft.saleItems.map((item, index) => this.normalizeExchangeReturnItem(item, index))
-      : [];
-    nextState.reason = String(draft.reason || "");
-    nextState.replacementNote = String(draft.replacementNote || "");
-    this.exchangeReturn = nextState;
-    return true;
-  },
-
-  clearExchangeReturnDraft(options = {}) {
-    const currentTab = typeof this.getCurrentTab === "function" ? this.getCurrentTab() : null;
-    if (currentTab && Object.prototype.hasOwnProperty.call(currentTab, "exchangeReturnDraft")) {
-      delete currentTab.exchangeReturnDraft;
-    }
-    if (typeof this.queueCartStateSave === "function") {
-      this.queueCartStateSave();
-    }
-    if (options.resetState) {
-      this.exchangeReturn = this.createExchangeReturnState();
-    }
-  },
-
-  openExchangeReturnModal() {
-    if (!this.canOpenExchangeReturn()) {
-      this.showToast?.("warning", "Cần chọn khách hàng trước khi hoàn hàng");
-      return;
-    }
-
-    if (!this.exchangeReturn || typeof this.exchangeReturn !== "object") {
+    if (!this.exchangeReturn) {
       this.exchangeReturn = this.createExchangeReturnState();
     }
 
-    const restoredDraft = this.restoreExchangeReturnDraftFromCurrentTab();
-    this.showExchangeReturnModal = true;
-    this.exchangeReturn.error = "";
-    this.exchangeReturn.lastResult = null;
-    this.exchangeReturn.orderPickerOpen = false;
+    this.exchangeReturn.pending = {
+      saleLedgerId,
+      exportLedgerId: Number(payload?.exportLedgerId || 0),
+      saleCode: String(payload?.saleCode || ""),
+      returnItems,
+      refundTotal: Math.max(0, Math.round(Number(payload?.refundTotal || 0))),
+      reason: String(payload?.reason || "").trim(),
+    };
 
-    if (
-      !restoredDraft ||
-      !Number(this.exchangeReturn.selectedSaleId || 0) ||
-      this.exchangeReturn.saleItems.length === 0
-    ) {
-      this.loadExchangeReturnOrders();
-      return;
-    }
-
-    this.loadExchangeReturnOrders({ openPicker: false });
-  },
-
-  closeExchangeReturnModal(options = {}) {
-    if (options.saveDraft !== false) {
-      this.syncExchangeReturnDraftToCurrentTab();
-    }
-    this.showExchangeReturnModal = false;
-    this.exchangeReturn.orderPickerOpen = false;
-  },
-
-  async loadExchangeReturnOrders(options = {}) {
-    if (!this.canOpenExchangeReturn()) {
-      return;
-    }
-
-    const shouldOpenPicker = options.openPicker !== false;
-    if (shouldOpenPicker) {
-      this.exchangeReturn.orderPickerOpen = true;
-    }
-    this.exchangeReturn.loadingOrders = true;
-    this.exchangeReturn.orders = [];
-    this.exchangeReturn.orderPickerError = "";
-    const formData = new FormData();
-    formData.append("action", "tgs_pos_exchange_list_customer_orders");
-    formData.append("nonce", window.posTailwindConfig?.nonce || "");
-    formData.append("blog_id", window.posCommonConfig?.blogId || "");
-    formData.append("customer_id", this.selectedCustomer?.id || this.selectedCustomer?.tgs_person_id || "");
-
-    try {
-      const response = await fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-      });
-      const result = await response.json();
-      if (!result?.success) {
-        throw new Error(result?.data?.message || "Không tải được danh sách đơn");
-      }
-      this.exchangeReturn.orders = Array.isArray(result.data?.orders) ? result.data.orders : [];
-      this.queueExchangeReturnDraftSave();
-    } catch (error) {
-      this.exchangeReturn.orderPickerError = error?.message || "Không tải được danh sách đơn";
-    } finally {
-      this.exchangeReturn.loadingOrders = false;
-    }
-  },
-
-  async chooseExchangeReturnSale(order) {
-    if (!order?.id) return;
-    if (!Number(order.can_return || 0)) {
-      this.exchangeReturn.orderPickerError = order?.return_warning || "Đơn đã quá hạn hoàn.";
-      return;
-    }
-
-    this.exchangeReturn.loadingSale = true;
-    this.exchangeReturn.orderPickerError = "";
-    const formData = new FormData();
-    formData.append("action", "tgs_pos_exchange_prepare_sale");
-    formData.append("nonce", window.posTailwindConfig?.nonce || "");
-    formData.append("blog_id", window.posCommonConfig?.blogId || "");
-    formData.append("sale_ledger_id", order.id);
-
-    try {
-      const response = await fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-      });
-      const result = await response.json();
-      if (!result?.success) {
-        throw new Error(result?.data?.message || "Không chuẩn bị được đơn hoàn");
-      }
-
-      const payload = result.data || {};
-      this.exchangeReturn.selectedSale = {
-        id: Number(payload.sale_ledger_id || order.id || 0),
-        code: payload.sale_code || order.code || "",
-        total: Number(payload.sale_total || order.total || 0),
-        createdAt: payload.created_at || order.created_at || "",
-        deadlineLabel: payload.return_deadline_label || order.return_deadline_label || "",
-      };
-      this.exchangeReturn.selectedSaleId = this.exchangeReturn.selectedSale.id;
-      this.exchangeReturn.selectedSaleCode = this.exchangeReturn.selectedSale.code;
-      // Phiếu tách mã Z / phiếu gốc — chỉ để gợi ý cho nhân viên
-      this.exchangeReturn.promoSplit = payload.promo_split || null;
-      this.exchangeReturn.parentSale = payload.parent_sale || null;
-      this.exchangeReturn.exportLedgerId = Number(payload.export_ledger_id || 0);
-      this.exchangeReturn.saleItems = (Array.isArray(payload.items) ? payload.items : []).map((item, index) =>
-        this.normalizeExchangeReturnItem(
-          {
-            ...item,
-            rowKey: `exchange_return_${item.source_item_id || index}`,
-            selected: false,
-            return_qty: 0,
-          },
-          index,
-        ),
-      );
-      this.exchangeReturn.orderPickerOpen = false;
-      this.exchangeReturn.error = "";
-      this.syncExchangeReturnDraftToCurrentTab();
-    } catch (error) {
-      this.exchangeReturn.orderPickerError = error?.message || "Không chuẩn bị được đơn hoàn";
-    } finally {
-      this.exchangeReturn.loadingSale = false;
-    }
-  },
-
-  toggleExchangeReturnItem(item) {
-    if (!item) return;
-    item.selected = !item.selected;
-    item.return_qty = item.selected
-      ? Math.max(1, Math.min(Number(item.max_qty || 0), Number(item.return_qty || 1)))
-      : 0;
-    this.queueExchangeReturnDraftSave();
-  },
-
-  updateExchangeReturnQty(item, rawValue) {
-    if (!item) return;
-    const maxQty = Math.max(0, Number(item.max_qty || 0));
-    const nextQty = Math.max(0, Math.min(maxQty, Number(rawValue || 0)));
-    item.return_qty = nextQty;
-    item.selected = nextQty > 0;
-    this.queueExchangeReturnDraftSave();
-  },
-
-  removeExchangeReturnItem(item) {
-    if (!item || !Array.isArray(this.exchangeReturn?.saleItems)) {
-      return;
-    }
-
-    const sourceItemId = Number(item.source_item_id || 0);
-    this.exchangeReturn.saleItems = this.exchangeReturn.saleItems.filter((row) => {
-      if (!row) {
-        return false;
-      }
-      if (sourceItemId > 0) {
-        return Number(row.source_item_id || 0) !== sourceItemId;
-      }
-      return row.rowKey !== item.rowKey;
-    });
-
-    this.queueExchangeReturnDraftSave();
-  },
-
-  getExchangeReturnSelectedItems() {
-    const rows = Array.isArray(this.exchangeReturn?.saleItems) ? this.exchangeReturn.saleItems : [];
-    return rows
-      .filter((item) => item && item.selected && Number(item.return_qty || 0) > 0)
-      .map((item) => {
-        const unitRatio = Math.max(1, Number(item.unit_ratio || 1));
-        const displayQty = Number(item.return_qty || 0);
-        const baseQty = displayQty * unitRatio;
-        const lots = Array.isArray(item.list_product_lots) ? item.list_product_lots : [];
-        const selectedLots = lots
-          .slice(0, Math.max(0, Math.round(baseQty)))
-          .map((lot) => (typeof lot === "object" && lot !== null ? Number(lot.id || 0) : Number(lot || 0)))
-          .filter((lotId) => lotId > 0);
-
-        return {
-          source_item_id: Number(item.source_item_id || 0),
-          local_product_name_id: Number(item.local_product_name_id || 0),
-          return_qty: baseQty,
-          return_unit_qty: displayQty,
-          unit_ratio: unitRatio,
-          unit_name: item.unit_name || "",
-          price: Number(item.price || item.unit_price || 0),
-          is_tracking: Number(item.is_tracking || 0),
-          lot_ids_to_return: selectedLots,
-          exp_date: item.exp_date || "",
-        };
-      });
-  },
-
-  getExchangeReturnTotal() {
-    const rows = Array.isArray(this.exchangeReturn?.saleItems) ? this.exchangeReturn.saleItems : [];
-    return rows.filter((item) => item && item.selected && Number(item.return_qty || 0) > 0).reduce(
-      (sum, item) =>
-        sum + Number(item.unit_price_by_sale_unit || 0) * Number(item.return_qty || 0),
-      0,
+    this.showToast?.(
+      "success",
+      `Đã ghi nhận hoàn ${this.formatNumber(this.getPendingExchangeRefundTotal())}đ. `
+        + "Chọn hàng bán mới rồi bấm Thanh toán như bình thường.",
     );
   },
 
-  getExchangeReplacementItems() {
-    return this.getDisplayCartItems();
+  /**
+   * Mở hộp xác nhận đổi trả.
+   *
+   * Không đi qua nút Thanh toán thường vì luồng đó còn chọn hình thức trả, thu
+   * tiền, QR, chia nhiều phương thức — đối trừ thì luôn tiền mặt và số tiền đã
+   * chốt sẵn từ hai phiếu.
+   */
+  openExchangeConfirmModal() {
+    if (!this.hasPendingExchangeReturn()) {
+      this.showToast?.("warning", "Hoá đơn này không có phiếu hoàn nào để đối trừ.");
+      return;
+    }
+
+    if (!Array.isArray(this.getCurrentTab()?.cart) || this.getCurrentTab().cart.length === 0) {
+      this.showToast?.(
+        "warning",
+        "Chưa có hàng bán mới. Muốn hoàn suông thì bấm 'Bỏ đối trừ' rồi hoàn lại từ màn Đơn hàng.",
+      );
+      return;
+    }
+
+    this.showExchangeConfirmModal = true;
   },
+
+  /**
+   * Chốt: phiếu bán mới luôn TIỀN MẶT, thu đủ tiền hàng của chính nó.
+   *
+   * customerCashGiven phải là tiền của PHIẾU BÁN, không phải phần chênh lệch.
+   * Phiếu thu dựng trên số này; ghi phần chênh vào là phiếu bán mang công nợ
+   * đúng bằng tiền hoàn — sai sổ mà không ai thấy ngay. Phần chênh chỉ là thứ
+   * nhân viên cầm tay, hiện ở hộp xác nhận.
+   */
+  confirmExchangeCheckout() {
+    if (!this.hasPendingExchangeReturn()) return;
+
+    this.showExchangeConfirmModal = false;
+    this.paymentMethod = "cash";
+    this.customerCashGiven = Math.max(0, Math.round(this.getTotalWithTax() || 0));
+    this.customerCashChange = 0;
+
+    this.processSubmitOrder();
+  },
+
+  cancelPendingExchangeReturn() {
+    if (!this.hasPendingExchangeReturn()) return;
+    this.exchangeReturn.pending = null;
+    this.showToast?.("info", "Đã bỏ đối trừ. Hoá đơn này giờ là bán hàng bình thường.");
+  },
+
 
   getExchangeReplacementTotal() {
     return Math.round(this.getTotalWithTax() || 0);
   },
 
-  getExchangeDifference() {
-    return this.getExchangeReplacementTotal() - this.getExchangeReturnTotal();
-  },
-
-  getExchangeDifferenceLabel() {
-    const diff = this.getExchangeDifference();
-    if (diff > 0) {
-      return `Khách cần trả thêm ${this.formatNumber(diff)}đ`;
-    }
-    if (diff < 0) {
-      return `Shop cần hoàn ${this.formatNumber(Math.abs(diff))}đ`;
-    }
-    return "Hai bên cân tiền";
-  },
-
-  getExchangeDifferenceActionText() {
-    const diff = this.getExchangeDifference();
-    if (diff > 0) {
-      return "Khách cần trả thêm";
-    }
-    if (diff < 0) {
-      return "Shop cần hoàn";
-    }
-    return "Hai bên cân tiền";
-  },
-
-  getExchangeDifferenceAmountText() {
-    const diff = Math.abs(Number(this.getExchangeDifference() || 0));
-    if (diff <= 0) {
-      return "";
-    }
-    return `${this.formatNumber(diff)}đ`;
-  },
 
   buildExchangeReplacementProducts() {
     const orderCartItems = Array.isArray(this.getCurrentTab()?.cart) ? this.getCurrentTab().cart : [];
@@ -542,19 +210,18 @@ window.posExchangeReturnMethods = {
     return products;
   },
 
+  /**
+   * Chốt một hoá đơn ĐỐI TRỪ: một phiếu hoàn + một phiếu bán mới, một lần gọi.
+   *
+   * Trả về cùng hình dạng { success, data, message } như saveOrderToServer(),
+   * để luồng thanh toán ở trên không cần biết mình đang đi nhánh nào.
+   */
   async submitExchangeReturn() {
-    const returnItems = this.getExchangeReturnSelectedItems();
-    if (!this.exchangeReturn?.selectedSaleId) {
-      this.exchangeReturn.error = "Cần chọn đơn bán trước.";
-      return;
-    }
-    if (returnItems.length === 0) {
-      this.exchangeReturn.error = "Cần chọn ít nhất 1 dòng hàng để hoàn.";
-      return;
+    const pending = this.exchangeReturn?.pending;
+    if (!pending) {
+      return { success: false, message: "Không còn phiếu hoàn nào để đối trừ." };
     }
 
-    this.exchangeReturn.submitting = true;
-    this.exchangeReturn.error = "";
     const replacementProducts = this.buildExchangeReplacementProducts();
     const replacementTotal = this.getExchangeReplacementTotal();
     const orderCustomer = this.hasIdentifiedCustomer()
@@ -570,15 +237,15 @@ window.posExchangeReturnMethods = {
     formData.append("action", "tgs_pos_exchange_commit");
     formData.append("nonce", window.posTailwindConfig?.nonce || "");
     formData.append("blog_id", window.posCommonConfig?.blogId || "");
-    formData.append("sale_ledger_id", this.exchangeReturn.selectedSaleId);
-    formData.append("export_ledger_id", this.exchangeReturn.exportLedgerId || 0);
-    formData.append("return_items", JSON.stringify(returnItems));
-    formData.append("reason", this.exchangeReturn.reason || "Đổi/hoàn hàng tại POS");
+    formData.append("sale_ledger_id", pending.saleLedgerId);
+    formData.append("export_ledger_id", pending.exportLedgerId || 0);
+    formData.append("return_items", JSON.stringify(pending.returnItems));
+    formData.append("reason", pending.reason || "Hoàn đối trừ với phiếu bán mới tại POS");
     formData.append("payment_method", this.paymentMethod || "cash");
     formData.append("replacement_products", JSON.stringify(replacementProducts));
     formData.append("replacement_total", replacementTotal);
     formData.append("replacement_sale_code", this.getCurrentInvoiceMeta?.()?.invoiceCode || "");
-    formData.append("replacement_note", this.exchangeReturn.replacementNote || "");
+    formData.append("replacement_note", `Đối trừ phiếu hoàn của đơn ${pending.saleCode || pending.saleLedgerId}`);
     formData.append("customer_id", orderCustomer?.id || "");
     formData.append("tgs_person_id", orderCustomer?.tgs_person_id || orderCustomer?.id || "");
     formData.append("customer_name", orderCustomer?.name || "");
@@ -587,8 +254,8 @@ window.posExchangeReturnMethods = {
     formData.append("customer_address", orderCustomer?.address || "");
     formData.append("applied_promotions", JSON.stringify(effectiveAppliedPromotions));
     formData.append("discount", this.calculatePromotionDiscountTotal(effectiveAppliedPromotions) || 0);
-    formData.append("customer_cash_given", this.customerCashGiven || replacementTotal || 0);
-    formData.append("idempotency_key", `exchange_${Date.now()}`);
+    formData.append("customer_cash_given", this.customerCashGiven || 0);
+    formData.append("idempotency_key", `exchange_${pending.saleLedgerId}_${Date.now()}`);
 
     if (this.isSplitPayment && Array.isArray(this.splitPayments) && this.splitPayments.length > 0) {
       formData.append(
@@ -596,104 +263,45 @@ window.posExchangeReturnMethods = {
         JSON.stringify(
           this.splitPayments
             .filter((row) => Number(row?.amount || 0) > 0)
-            .map((row) => ({
-              method: row.method,
-              amount: row.amount,
-              label: row.label,
-            })),
+            .map((row) => ({ method: row.method, amount: Number(row.amount || 0) })),
         ),
       );
     }
 
     try {
-      const response = await fetch(window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php", {
-        method: "POST",
-        body: formData,
-        credentials: "same-origin",
-      });
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
       const result = await response.json();
+
       if (!result?.success) {
-        throw new Error(result?.data?.message || "Không thể hoàn tất đổi trả");
-      }
-
-      this.exchangeReturn.lastResult = result.data || {};
-      const taxAdjustment = result.data?.return_result?.tax_adjustment || null;
-      if (taxAdjustment && taxAdjustment.status !== "not_required") {
-        if (window.TGSReturnTaxPreview?.open) {
-          await window.TGSReturnTaxPreview.open(taxAdjustment);
-        } else if (taxAdjustment.message) {
-          this.showToast?.(
-            taxAdjustment.status === "blocked" || taxAdjustment.status === "error" ? "warning" : "info",
-            taxAdjustment.message,
-          );
-        }
-      }
-      if (result.data?.partial_success) {
-        this.exchangeReturn.error =
-          result.data?.replacement_error || "Phiếu hoàn đã tạo nhưng đơn đổi chưa tạo được.";
-        this.showToast?.("warning", this.exchangeReturn.error);
-        return;
-      }
-
-      const replacementResult = result.data?.replacement_result || null;
-      const canOpenReplacementReceipt =
-        replacementResult &&
-        Number(replacementTotal || 0) > 0 &&
-        Number(replacementResult.order_id || 0) > 0;
-
-      if (canOpenReplacementReceipt) {
-        this.resetReceiptWorkflowState?.();
-        this.receiptNo = replacementResult.sale_code || this.receiptNo || "";
-        this.receiptDate = this.formatDate ? this.formatDate(new Date()) : "";
-        this.lastOrderCart = JSON.parse(
-          JSON.stringify(this.getCurrentTab()?.cart || []),
-        );
-        this.lastOrderCustomer = orderCustomer ? { ...orderCustomer } : null;
-        this.lastOrderPayment = {
-          cash: this.cash || replacementTotal || 0,
-          change: this.change || 0,
-          customerCashGiven: this.customerCashGiven || replacementTotal || 0,
-          paymentMethod: this.paymentMethod,
-          isSplitPayment: this.isSplitPayment || false,
-          splitPayments: this.isSplitPayment
-            ? JSON.parse(JSON.stringify(this.splitPayments || []))
-            : [],
-        };
-        this.lastOrderPromotions = JSON.parse(
-          JSON.stringify(effectiveAppliedPromotions || []),
-        );
-        this.lastOrderDiscount = this.totalDiscount || 0;
-        this.lastOrderLoyaltyPoints = Number(this.getTotalLoyaltyPoints?.() || 0);
-        this.lastOrderGiftProducts = JSON.parse(
-          JSON.stringify(effectiveGiftProducts || []),
-        );
-        this.lastOrderPointsUsed = this.pointsToDeduct || 0;
-        this.lastOrderInfo = {
-          ...(replacementResult || {}),
-          applied_promotions: JSON.parse(JSON.stringify(effectiveAppliedPromotions || [])),
-          gift_products: JSON.parse(JSON.stringify(effectiveGiftProducts || [])),
-          customer_cash_given: this.customerCashGiven || replacementTotal || 0,
+        return {
+          success: false,
+          message: result?.data?.message || "Tạo phiếu hoàn đối trừ thất bại.",
         };
       }
 
-      this.showToast?.("success", "Đã tạo phiếu hoàn/đổi thành công");
-      if (replacementTotal > 0) {
-        this.clearCart();
-        this.clearSelectedRewards?.();
-        this.resetCurrentTabInvoiceMeta?.();
-      }
-      this.clearExchangeReturnDraft();
-      this.closeExchangeReturnModal({ saveDraft: false });
-      this.exchangeReturn = this.createExchangeReturnState();
+      /*
+       * Hoá đơn thuế của CẢ HAI phiếu đều gửi sau ở màn Gửi thuế.
+       *
+       * Điều chỉnh cần phiếu bán gốc làm cha, bán mới thì không — hai đường
+       * khác nhau, và cả hai đều đã được xếp hàng. Bắt nhân viên xử lý ngay tại
+       * quầy là chỗ hay kẹt nhất, xem giải thích ở pos-orders.php.
+       */
+      this.exchangeReturn.pending = null;
 
-      if (canOpenReplacementReceipt) {
-        this.isPrintPending = true;
-        this.showReceiptModal = true;
-      }
+      const data = result.data || {};
+      return {
+        success: true,
+        data: data.replacement_result || data,
+        message: data.message || "Đã tạo phiếu hoàn và phiếu bán mới.",
+      };
     } catch (error) {
-      this.exchangeReturn.error = error?.message || "Không thể hoàn tất đổi trả";
-    } finally {
-      this.exchangeReturn.submitting = false;
+      return {
+        success: false,
+        message: error?.message || "Không gọi được máy chủ để chốt đối trừ.",
+      };
     }
   },
 };
