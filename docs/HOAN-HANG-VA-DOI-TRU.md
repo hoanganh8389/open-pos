@@ -213,6 +213,43 @@ Két thực tế chênh đúng phần hiệu, vì phiếu hoàn chi tiền ra ri
 
 ---
 
+## 5c. Hai phiếu, và chuyện phiếu thứ hai hỏng
+
+`commit_exchange()` tạo phiếu hoàn **trước**, phiếu bán mới **sau**. Nếu phiếu
+bán hỏng, server vẫn trả `success: true` nhưng kèm:
+
+```php
+'partial_success'    => 1,
+'replacement_error'  => '<lý do>',
+```
+
+`submitExchangeReturn()` **phải** coi đó là lỗi. Bỏ qua cờ này là POS in bill cho
+một phiếu chưa từng tồn tại — nhân viên đưa hàng cho khách, kho không trừ, tìm
+trong Đơn hàng cũng không thấy. Đã xảy ra thật.
+
+Cũng coi là lỗi khi `replacement_result` rỗng dù không có cờ `partial_success` —
+đúng cái bẫy bên dưới.
+
+**Vẫn xoá `pending` dù báo lỗi.** Phiếu hoàn ĐÃ tạo rồi; giữ lại thì bấm lần nữa
+là ra phiếu hoàn thứ hai cho cùng số hàng.
+
+### Đơn 0đ vẫn phải tạo phiếu bán
+
+Chỗ này từng chặn:
+
+```php
+if (empty($replacement_products) || $replacement_total <= 0) return $response;
+```
+
+Hàng mã **Z luôn là 0đ**. Khách trả hàng có tiền rồi lấy một món quà 0đ là chuyện
+bình thường — con số 0 nói về **tiền**, không nói rằng không có hàng.
+
+Dòng chặn đó tạo ra tình huống tệ nhất: phiếu hoàn có, phiếu bán không, mà
+`partial_success` vẫn là 0 nên không ai biết. Nay chỉ còn chặn khi thật sự không
+có dòng hàng nào.
+
+---
+
 ## 6. Những gì đã gỡ bỏ, và vì sao
 
 | Đã bỏ | Lý do |

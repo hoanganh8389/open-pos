@@ -359,6 +359,7 @@ class TGS_POS_Exchange_Return_Service
         self::update_ledger_meta($return_ledger_id, [
             'exchange_group_id' => $exchange_group_id,
             'exchange_mode' => empty($replacement_products) ? 'return_only' : 'return_and_exchange',
+            // Hạ về 0 ngay khi tạo xong phiếu bán; còn 1 nghĩa là chưa tạo được
             'replacement_sale_pending' => empty($replacement_products) ? 0 : 1,
         ]);
 
@@ -369,7 +370,20 @@ class TGS_POS_Exchange_Return_Service
             'partial_success' => 0,
         ];
 
-        if (empty($replacement_products) || $replacement_total <= 0) {
+        /*
+         * ─── ĐƠN 0đ VẪN PHẢI TẠO PHIẾU BÁN ──────────────────────────────
+         *
+         * Ở đây từng chặn thêm `|| $replacement_total <= 0`. Nhưng hàng mã Z
+         * LUÔN là 0đ — khách trả hàng có tiền rồi lấy một món quà 0đ là chuyện
+         * bình thường. Con số 0 nói về TIỀN, không nói rằng không có hàng.
+         *
+         * Hậu quả của dòng chặn đó: phiếu hoàn được tạo, phiếu bán thì không,
+         * mà `partial_success` vẫn là 0 nên POS tưởng xong xuôi và in bill cho
+         * một phiếu chưa từng tồn tại. Hàng mã Z rời quầy mà kho không trừ.
+         *
+         * Chỉ còn chặn khi THẬT SỰ không có dòng hàng nào.
+         */
+        if (empty($replacement_products)) {
             return $response;
         }
 

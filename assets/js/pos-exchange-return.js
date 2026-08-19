@@ -321,6 +321,34 @@ window.posExchangeReturnMethods = {
         };
       }
 
+      const data = result.data || {};
+
+      /*
+       * ─── PHIẾU HOÀN XONG MÀ PHIẾU BÁN HỎNG ──────────────────────────
+       *
+       * Server trả `success: true` kèm `partial_success: 1` cho tình huống này
+       * — phiếu hoàn đã ghi, phiếu bán mới thì không. Bản trước của hàm này bỏ
+       * qua cờ đó, nên POS in bill cho một phiếu chưa từng tồn tại: nhân viên
+       * đưa hàng cho khách, kho không trừ, tìm trong Đơn hàng cũng không thấy.
+       *
+       * XOÁ `pending` dù báo lỗi: phiếu hoàn ĐÃ tạo rồi. Giữ lại thì bấm lần
+       * nữa là ra phiếu hoàn thứ hai cho cùng số hàng.
+       */
+      this.exchangeReturn.pending = null;
+
+      const madeSale = !!(data.replacement_result
+        && (data.replacement_result.order_id || data.replacement_result.sale_code));
+
+      if (data.partial_success || !madeSale) {
+        const why = String(data.replacement_error || "").trim();
+        return {
+          success: false,
+          message: "Đã tạo phiếu hoàn, NHƯNG chưa tạo được phiếu bán mới"
+            + (why !== "" ? `: ${why}` : ".")
+            + " Kiểm tra ở màn Đơn hàng rồi bán lại phần hàng mới.",
+        };
+      }
+
       /*
        * Hoá đơn thuế của CẢ HAI phiếu đều gửi sau ở màn Gửi thuế.
        *
@@ -328,12 +356,9 @@ window.posExchangeReturnMethods = {
        * khác nhau, và cả hai đều đã được xếp hàng. Bắt nhân viên xử lý ngay tại
        * quầy là chỗ hay kẹt nhất, xem giải thích ở pos-orders.php.
        */
-      this.exchangeReturn.pending = null;
-
-      const data = result.data || {};
       return {
         success: true,
-        data: data.replacement_result || data,
+        data: data.replacement_result,
         message: data.message || "Đã tạo phiếu hoàn và phiếu bán mới.",
       };
     } catch (error) {
