@@ -12821,8 +12821,18 @@ if (
         ở đây là bản build sẵn — class nào không nằm trong bản build thì im lặng
         không có tác dụng gì.
     -->
-    <div x-show="fakeStock.showModal" class="fixed inset-0 flex items-center justify-center p-4" style="z-index:1090;"
-        x-cloak x-on:keydown.window.escape="fakeStock.showModal = false">
+    <!--
+        x-if chu KHONG phai x-show: modal phai biến mất khỏi DOM khi đóng.
+
+        Bên trong modal có một ô nhập mật khẩu. Chrome hễ thấy trang có ô mật
+        khẩu là coi cả trang là form đăng nhập, rồi bung danh sách tài khoản đã
+        lưu ra ô text gần nhất — ở đây là ô TÌM SẢN PHẨM, che mất chỗ nhân viên
+        gõ suốt ngày. x-show chỉ ẩn bằng CSS, ô mật khẩu vẫn nằm trong DOM nên
+        vẫn dính. x-if thì không dựng phần tử nào cả cho tới lúc bấm mở.
+    -->
+    <template x-if="fakeStock.showModal">
+    <div class="fixed inset-0 flex items-center justify-center p-4" style="z-index:1090;"
+        x-on:keydown.window.escape="fakeStock.showModal = false">
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="fakeStock.showModal = false"></div>
 
         <div class="relative bg-white rounded-2xl shadow-2xl flex flex-col"
@@ -12846,8 +12856,8 @@ if (
                 <div class="flex-1" style="min-width:240px;">
                     <label class="block text-xs font-semibold text-gray-600 mb-1">Tìm / thêm mã hàng khác</label>
                     <input type="text" x-model="fakeStock.keyword" x-on:input="onFakeStockKeyword()"
-                        placeholder="Gõ SKU hoặc tên sản phẩm…" class="w-full border rounded-lg text-sm px-3 py-2"
-                        style="outline:none;">
+                        placeholder="Gõ SKU hoặc tên sản phẩm…" autocomplete="off"
+                        class="w-full border rounded-lg text-sm px-3 py-2" style="outline:none;">
                     <p class="text-xs text-gray-400 mt-1 mb-0" x-show="fakeStock.isSearching">Đang tìm trong danh mục…
                     </p>
                 </div>
@@ -12915,8 +12925,14 @@ if (
                 <div class="flex flex-wrap items-end gap-3">
                     <div class="flex-1" style="min-width:200px;">
                         <label class="block text-xs font-semibold text-gray-600 mb-1">Mật khẩu mở khoá</label>
+                        <!--
+                            autocomplete="new-password" để Chrome hiểu đây là ô
+                            đặt mật khẩu mới, không phải ô đăng nhập — nhờ vậy
+                            nó không chào mời tài khoản đã lưu.
+                        -->
                         <input type="password" x-model="fakeStock.password" placeholder="Nhập mật khẩu để tạo phiếu"
-                            x-on:keydown.enter="submitFakeStock()" class="w-full border rounded-lg text-sm px-3 py-2"
+                            x-on:keydown.enter="submitFakeStock()" autocomplete="new-password"
+                            name="tgs_adjust_stock_pass" class="w-full border rounded-lg text-sm px-3 py-2"
                             style="outline:none;">
                     </div>
                     <div class="text-sm text-gray-600" style="padding-bottom:9px;">
@@ -12935,6 +12951,7 @@ if (
             </div>
         </div>
     </div>
+    </template>
 
 
     <!-- Print Area -->
