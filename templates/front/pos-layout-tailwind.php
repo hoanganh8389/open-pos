@@ -3150,6 +3150,73 @@ if (
         grid-template-rows: auto minmax(0, 1fr);
     }
 
+    .pos-compact-page-modal__header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 16px;
+        background: #1e293b;
+        color: #fff;
+    }
+
+    .pos-compact-page-modal__eyebrow {
+        font-size: 10.5px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #94a3b8;
+    }
+
+    .pos-compact-page-modal__name {
+        font-size: 15px;
+        font-weight: 700;
+        line-height: 1.2;
+    }
+
+    .pos-compact-page-modal__hint {
+        font-size: 11.5px;
+        color: #cbd5e1;
+    }
+
+    .pos-compact-page-modal__hint kbd {
+        display: inline-block;
+        padding: 1px 6px;
+        border: 1px solid #64748b;
+        border-radius: 4px;
+        background: #334155;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        color: #fff;
+    }
+
+    .pos-compact-page-modal__close {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 9px 14px;
+        border: 0;
+        border-radius: 8px;
+        background: #ef4444;
+        color: #fff;
+        font-size: 13px;
+        font-weight: 700;
+        line-height: 1;
+        white-space: nowrap;
+        cursor: pointer;
+        transition: background 0.15s ease;
+    }
+
+    .pos-compact-page-modal__close svg {
+        width: 15px;
+        height: 15px;
+    }
+
+    .pos-compact-page-modal__close:hover {
+        background: #dc2626;
+    }
+
     .pos-compact-page-modal__body {
         position: relative;
         min-height: 0;
@@ -4857,14 +4924,32 @@ if (
             <div class="fixed inset-0" style="background: rgba(2, 6, 23, 0.38);" data-compact-page-close="1">
             </div>
             <div class="pos-compact-page-modal__dialog relative">
-                <div class="pos-compact-search-modal__header">
-                    <div>
-                        <div class="pos-compact-brand__eyebrow">Tiện ích</div>
-                        <div id="pos-compact-page-modal-title" class="text-sm font-semibold text-slate-800">
+                <!--
+                    THANH TIÊU ĐỀ PHẢI NÓI ĐƯỢC HAI ĐIỀU: đang ở đâu, và về lại
+                    bằng cách nào.
+
+                    Từ lúc hộp thoại chiếm trọn màn hình, không còn thấy màn bán
+                    hàng phía sau nữa — nhân viên mất mốc, có người không biết
+                    đường quay ra. Nên thanh này tô màu đậm (rõ là lớp phủ, không
+                    phải trang mới), nút đóng to, có dấu ✕ và nhắc luôn phím Esc.
+                -->
+                <div class="pos-compact-page-modal__header">
+                    <div class="min-w-0">
+                        <div class="pos-compact-page-modal__eyebrow">Tiện ích</div>
+                        <div id="pos-compact-page-modal-title" class="pos-compact-page-modal__name">
                             Tiện ích
                         </div>
                     </div>
-                    <button type="button" class="pos-compact-menu__btn" data-compact-page-close="1">Đóng</button>
+                    <div class="flex items-center gap-3">
+                        <span class="pos-compact-page-modal__hint">Nhấn <kbd>Esc</kbd> để quay lại</span>
+                        <button type="button" class="pos-compact-page-modal__close" data-compact-page-close="1">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                                stroke-linecap="round" aria-hidden="true">
+                                <path d="M6 6l12 12M18 6L6 18" />
+                            </svg>
+                            Đóng, quay lại bán hàng
+                        </button>
+                    </div>
                 </div>
                 <div class="pos-compact-page-modal__body">
                     <iframe id="pos-compact-page-modal-iframe" src="about:blank"
@@ -13387,6 +13472,17 @@ if (
                         closeModal();
                     }
                 }
+            });
+
+            /*
+             * Esc bấm khi con trỏ đang ở TRONG iframe không đến được đây — phím
+             * chỉ tới document đang giữ con trỏ. Trang con chuyển ra bằng
+             * postMessage; xem pos-layout-common.php.
+             */
+            window.addEventListener('message', function(event) {
+                if (event.origin !== window.location.origin) return;
+                if (!event.data || event.data.type !== 'tgs_pos_close_page_modal') return;
+                if (modal.style.display !== 'none') closeModal();
             });
 
             iframe.addEventListener('load', function() {

@@ -12,7 +12,9 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 tgs_pos_layout_header('POS Orders', 'orders');
 ?>
 
-<div class="flex-1 overflow-y-auto p-6">
+<!-- pb-10: chừa khoảng thở dưới cùng. Hộp thoại chiếm trọn màn hình nên
+     phân trang nằm sát mép dưới, nhìn như bị cắt mất. -->
+<div class="flex-1 overflow-y-auto p-6 pb-10">
     <div class="flex items-center justify-between mb-4">
         <div class="flex items-center gap-3">
             <h1 class="text-xl font-bold pos-accent mb-0">Lịch sử đơn hàng</h1>
@@ -419,8 +421,15 @@ select.column-filter {
     color: #4b5563;
 }
 
+/*
+ * Ghi chú cắt theo ĐÚNG bề rộng cột đang có, không cắt theo số ký tự.
+ *
+ * Trước đây cắt hai lần: JS cắt cứng 42 ký tự rồi CSS lại chặn 220px. Cột có
+ * nới rộng ra bao nhiêu cũng vô ích — vẫn "…" ở đúng chữ thứ 42, phần còn lại
+ * là khoảng trắng. Nay chỉ CSS cắt, mà cắt ngay tại mép ô thật.
+ */
 .order-note-cell {
-    max-width: 220px;
+    flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -538,12 +547,6 @@ function escapeHtml(value) {
 
 function formatNumber(num) {
     return Number(num || 0).toLocaleString('vi-VN');
-}
-
-function truncateText(value, maxLength = 42) {
-    const normalized = String(value || '').trim();
-    if (normalized.length <= maxLength) return normalized;
-    return `${normalized.slice(0, Math.max(0, maxLength - 1)).trimEnd()}…`;
 }
 
 function formatDateTime(dateStr) {
@@ -992,7 +995,7 @@ function renderOrdersTable() {
                                 </svg>
                             </button>
                             ${order.order_note
-                                ? `<span class="order-note-cell block min-w-0" title="${escapeHtml(order.order_note || '')}">${escapeHtml(truncateText(order.order_note || ''))}</span>`
+                                ? `<span class="order-note-cell min-w-0" title="${escapeHtml(order.order_note || '')}">${escapeHtml(order.order_note || '')}</span>`
                                 : '<span class="text-gray-300">-</span>'}
                         </div>
                     </td>

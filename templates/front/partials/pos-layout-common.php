@@ -56,6 +56,30 @@ if (!function_exists('tgs_pos_layout_header')) {
             $tgs_pos_common_user = wp_get_current_user();
             ?>
             <script>
+                /*
+                 * ESC TRONG IFRAME PHẢI ĐÓNG ĐƯỢC CẢ HỘP THOẠI BÊN NGOÀI.
+                 *
+                 * Trang chủ có bắt Esc, nhưng phím chỉ đến được document đang
+                 * giữ con trỏ. Nhân viên bấm vào bảng một cái là từ đó Esc rơi
+                 * hết vào iframe, trang ngoài không nghe thấy gì — nên có người
+                 * bảo Esc đóng được, có người bảo không.
+                 *
+                 * Chỉ chuyển ra ngoài khi trang con KHÔNG còn hộp thoại nào mở:
+                 * lúc đó Esc là của hộp thoại đó, đóng cả trang là cướp phím.
+                 */
+                document.addEventListener('keydown', function (event) {
+                    if (event.key !== 'Escape' || event.defaultPrevented) return;
+                    if (window.parent === window) return;
+
+                    var busy = Array.prototype.some.call(
+                        document.querySelectorAll('[id$="-modal"]'),
+                        function (node) { return node.offsetParent !== null; }
+                    );
+                    if (busy) return;
+
+                    window.parent.postMessage({ type: 'tgs_pos_close_page_modal' }, window.location.origin);
+                });
+
                 window.tgsPosCurrentUser = {
                     name: '<?php echo esc_js($tgs_pos_common_user->display_name); ?>',
                     login: '<?php echo esc_js($tgs_pos_common_user->user_login); ?>'
