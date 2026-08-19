@@ -1109,9 +1109,7 @@ function updateOrderDetailActions() {
     if (!returnBtn) return;
 
     if (returnBtn) {
-        const hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
         const eligibility = TGSReturnModal.getEligibility(currentOrderDetail);
-        const deadlineText = eligibility.deadline ? formatDateTime(eligibility.deadline) : '';
 
         /*
          * ─── ĐÃ HOÀN MỘT LẦN VẪN PHẢI CHO HOÀN TIẾP ─────────────────────────
@@ -1127,17 +1125,21 @@ function updateOrderDetailActions() {
          */
         const canReturn = eligibility.eligible;
 
+        // Nhãn và tooltip do module hoàn quyết định — xem describeReturnButtons()
+        const labels = TGSReturnModal.describeButtons(currentOrderDetail);
+
         returnBtn.disabled = !canReturn;
-        returnBtn.textContent = canReturn
-            ? (hasReturn ? 'Hoàn tiếp' : 'Hoàn hàng')
-            : 'Quá hạn hoàn';
-        returnBtn.title = canReturn
-            ? (hasReturn
-                ? `Đơn này đã có phiếu hoàn — vẫn hoàn tiếp được phần còn lại.${deadlineText ? ` Được hoàn đến hết ${deadlineText}.` : ''}`
-                : (deadlineText ? `Được hoàn đến hết ${deadlineText}.` : ''))
-            : (deadlineText
-                ? `Chỉ được hoàn trong vòng 3 ngày làm việc, đến hết ${deadlineText}.`
-                : 'Đơn đã quá hạn hoàn.');
+        returnBtn.textContent = labels.plain.label;
+        returnBtn.title = labels.plain.title;
+
+        const offsetBtn = document.getElementById('detail-offset-return-btn');
+        if (offsetBtn && !offsetBtn.hidden) {
+            offsetBtn.disabled = !canReturn;
+            offsetBtn.textContent = labels.offset.label;
+            offsetBtn.title = labels.offset.title;
+            offsetBtn.classList.toggle('opacity-50', !canReturn);
+            offsetBtn.classList.toggle('cursor-not-allowed', !canReturn);
+        }
         returnBtn.classList.toggle('opacity-50', !canReturn);
         returnBtn.classList.toggle('cursor-not-allowed', !canReturn);
         returnBtn.classList.toggle('hover:bg-rose-600', canReturn);

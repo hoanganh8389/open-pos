@@ -21,14 +21,28 @@ defined('ABSPATH') || exit;
     <div class="fixed inset-0 bg-black bg-opacity-50" onclick="TGSReturnModal.close()"></div>
     <div class="relative bg-white rounded-2xl flex flex-col overflow-hidden shadow-2xl"
         style="width:97vw;max-width:1600px;max-height:92vh;">
-        <div class="px-5 py-4 border-b border-gray-200 flex items-center justify-between">
+        <!--
+            Tiêu đề đổi theo loại hoàn. Hai luồng nhìn giống hệt nhau ở bước
+            chọn hàng, nên nếu tiêu đề cũng như nhau thì nhân viên bấm nhầm nút
+            xong không có cách nào biết — đến lúc nhận ra thì phiếu đã tạo.
+        -->
+        <div class="px-5 py-4 border-b border-gray-200 flex items-start justify-between gap-3">
             <div>
-                <h3 class="text-lg font-bold text-gray-900">Hoàn hàng</h3>
-                <p class="text-xs text-gray-500 mt-0.5">Chọn sản phẩm và số lượng cần hoàn</p>
+                <h3 id="return-modal-title" class="text-lg font-bold text-gray-900">Hoàn hàng</h3>
+                <p id="return-modal-subtitle" class="text-xs text-gray-500 mt-0.5">Chọn sản phẩm và số lượng cần hoàn</p>
             </div>
             <button type="button" onclick="TGSReturnModal.close()"
-                class="w-9 h-9 rounded-full hover:bg-gray-100 text-gray-500 text-xl leading-none">✕</button>
+                class="w-9 h-9 flex-shrink-0 rounded-full hover:bg-gray-100 text-gray-500 text-xl leading-none">✕</button>
         </div>
+
+        <!--
+            Thông tin cơ bản của lần hoàn này, đọc như đầu phiếu bán: hoàn cho
+            phiếu nào, của khách nào, ai đứng hoàn, lúc mấy giờ. Nhân viên đối
+            chiếu ngay tại chỗ, và khi có tranh cãi thì đây là thứ họ chụp lại.
+        -->
+        <div id="return-modal-meta"
+            class="hidden mx-5 mt-3 grid gap-x-5 gap-y-1.5 rounded-lg border border-gray-200 bg-gray-50 px-4 py-2.5 text-xs"
+            style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));"></div>
 
         <!-- Gợi ý phiếu liên quan: đơn có tách bill mã Z thì hoàn một phiếu
              thường chưa đủ. Chỉ NHẮC, nhân viên tự mở phiếu kia thao tác. -->

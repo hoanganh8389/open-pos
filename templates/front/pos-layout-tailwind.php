@@ -4706,10 +4706,10 @@ if (
                             -->
                             <div x-show="hasPendingExchangeReturn()" x-cloak class="pos-offset-strip">
                                 <div class="pos-offset-strip__head">
-                                    <span>Đối trừ phiếu hoàn</span>
+                                    <span>Hoàn hàng kết hợp đổi trả</span>
                                     <button type="button" class="pos-offset-strip__drop"
                                         x-on:click="cancelPendingExchangeReturn()"
-                                        title="Bỏ đối trừ, chỉ bán hàng bình thường">Bỏ đối trừ</button>
+                                        title="Bỏ phần hoàn, quay lại bán hàng bình thường">Bỏ phần hoàn</button>
                                 </div>
                                 <div class="pos-offset-strip__line">
                                     <span>Phiếu hoàn <strong x-text="pendingExchangeSaleCode()"></strong></span>
@@ -4749,7 +4749,7 @@ if (
                                 x-show="hasPendingExchangeReturn()" x-cloak
                                 :disabled="!canStartCompactCheckout()"
                                 x-on:click="openExchangeConfirmModal()">
-                                Xác nhận đổi trả đối trừ
+                                Xác nhận hoàn kết hợp đổi trả
                             </button>
                             <button type="button" class="pos-compact-submit" x-show="!hasPendingExchangeReturn()"
                                 :disabled="!canStartCompactCheckout()"
@@ -9436,7 +9436,7 @@ if (
 
         <div class="relative bg-white rounded-2xl shadow-2xl" style="width:min(460px,94vw);">
             <div class="px-6 pt-6 text-center">
-                <h3 class="text-lg font-bold text-gray-900">Xác nhận đổi trả đối trừ</h3>
+                <h3 class="text-lg font-bold text-gray-900">Xác nhận hoàn hàng kết hợp đổi trả</h3>
                 <p class="mt-1 text-sm text-gray-500">Hệ thống tạo 2 phiếu: một phiếu hoàn và một phiếu bán mới.</p>
 
                 <div class="mt-4 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm">

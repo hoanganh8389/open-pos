@@ -96,14 +96,14 @@ window.posExchangeReturnMethods = {
    */
   openExchangeConfirmModal() {
     if (!this.hasPendingExchangeReturn()) {
-      this.showToast?.("warning", "Hoá đơn này không có phiếu hoàn nào để đối trừ.");
+      this.showToast?.("warning", "Hoá đơn này không có phiếu hoàn nào để đối trừ tiền.");
       return;
     }
 
     if (!Array.isArray(this.getCurrentTab()?.cart) || this.getCurrentTab().cart.length === 0) {
       this.showToast?.(
         "warning",
-        "Chưa có hàng bán mới. Muốn hoàn suông thì bấm 'Bỏ đối trừ' rồi hoàn lại từ màn Đơn hàng.",
+        "Chưa có hàng bán mới. Muốn hoàn suông thì bấm 'Bỏ phần hoàn' rồi hoàn lại từ màn Đơn hàng.",
       );
       return;
     }
@@ -143,7 +143,7 @@ window.posExchangeReturnMethods = {
     if (chosen !== "" && chosen !== "cash") {
       this.showToast?.(
         "info",
-        "Đổi trả đối trừ chỉ hỗ trợ tiền mặt — đã chuyển hình thức thanh toán về tiền mặt.",
+        "Hoàn kết hợp đổi trả chỉ hỗ trợ tiền mặt — đã chuyển hình thức thanh toán về tiền mặt.",
       );
     }
 
@@ -172,7 +172,7 @@ window.posExchangeReturnMethods = {
   cancelPendingExchangeReturn() {
     if (!this.hasPendingExchangeReturn()) return;
     this.exchangeReturn.pending = null;
-    this.showToast?.("info", "Đã bỏ đối trừ. Hoá đơn này giờ là bán hàng bình thường.");
+    this.showToast?.("info", "Đã bỏ phần hoàn. Hoá đơn này giờ là bán hàng bình thường.");
   },
 
 

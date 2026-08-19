@@ -128,6 +128,108 @@ window.TGSReturnModal = (function () {
             deadline,
         };
     }
+    /*
+     * Tiêu đề nói RÕ đang làm loại hoàn nào.
+     *
+     * Hai luồng dùng chung y hệt bảng chọn hàng, nên bấm nhầm nút xong nhìn vào
+     * màn hình không có gì phân biệt. Với luồng đổi trả còn phải nói thêm là
+     * đây mới là bước 1 — hoàn xong chưa xong việc, còn phải chọn hàng mới.
+     */
+    /*
+     * Nhãn + tooltip của HAI nút hoàn trên modal bill.
+     *
+     * Trước đây màn Đơn hàng và Sổ CSKH mỗi nơi tự ghép chuỗi này, nên đổi chữ
+     * ở một chỗ là hai màn nói khác nhau ngay. Nút nào cũng phải nói ĐIỀU SẼ
+     * XẢY RA: "đối trừ" là chữ của kế toán, người đứng quầy đọc xong vẫn phải
+     * hỏi lại — nên nhãn ghi thẳng "kết hợp đổi trả".
+     */
+    function describeReturnButtons(detail) {
+        const eligibility = getReturnEligibilityInfo(detail);
+        const hasReturn = Number((detail && detail.has_return) || 0) > 0;
+        const when = eligibility.deadline ? formatDateTime(eligibility.deadline) : '';
+        const ok = !!eligibility.eligible;
+
+        const overdue = when
+            ? 'Chỉ được hoàn trong vòng 3 ngày làm việc, đến hết ' + when + '.'
+            : 'Đơn đã quá hạn hoàn.';
+        const within = when ? 'Được hoàn đến hết ' + when + '.' : '';
+
+        return {
+            eligible: ok,
+            deadlineText: when,
+            plain: {
+                label: ok ? (hasReturn ? 'Hoàn tiếp (không đổi trả)' : 'Hoàn hàng (không đổi trả)')
+                          : 'Quá hạn hoàn',
+                title: ok
+                    ? (hasReturn
+                        ? 'Đơn này đã có phiếu hoàn — vẫn hoàn tiếp được phần còn lại. ' + within
+                        : 'Trả hàng, trả tiền khách, kết thúc. ' + within).trim()
+                    : overdue,
+            },
+            offset: {
+                label: 'Hoàn hàng kết hợp đổi trả',
+                title: ok
+                    ? 'Trả hàng rồi bán tiếp ngay trên màn bán hàng, chỉ thu hoặc trả phần chênh lệch. ' + within
+                    : overdue,
+            },
+        };
+    }
+
+    function submitLabel() {
+        /*
+         * Ở luồng đổi trả, bấm nút CHƯA tạo phiếu gì — chỉ chuyển hàng hoàn
+         * sang màn bán hàng. Ghi "Xác nhận hoàn" ở đó là nói sai việc vừa xảy
+         * ra. Để một hàm duy nhất quyết định nhãn, tránh hai chỗ đặt lệch nhau.
+         */
+        return returnModalOffsetMode ? 'Tiếp tục: chọn hàng đổi' : 'Xác nhận hoàn';
+    }
+
+    function renderReturnHeader() {
+        const titleEl = document.getElementById('return-modal-title');
+        const subEl = document.getElementById('return-modal-subtitle');
+        if (titleEl) {
+            titleEl.textContent = returnModalOffsetMode
+                ? 'Hoàn hàng kết hợp đổi trả — Bước 1/2: chọn hàng hoàn'
+                : 'Hoàn hàng (không đổi trả)';
+        }
+        if (subEl) {
+            subEl.textContent = returnModalOffsetMode
+                ? 'Chọn hàng khách trả lại. Bước sau chọn hàng mới ngay trên màn bán hàng, chỉ thu hoặc trả phần chênh lệch.'
+                : 'Chọn hàng khách trả lại. Trả tiền khách và kết thúc, không bán thêm gì.';
+        }
+    }
+
+    /*
+     * Dải thông tin cơ bản, đọc như đầu một phiếu bán: hoàn cho phiếu nào, của
+     * khách nào, ai đứng hoàn, lúc mấy giờ. Giờ lấy lúc MỞ modal — là lúc nhân
+     * viên bắt đầu thao tác — nên có thể lệch vài phút với giờ ghi vào phiếu.
+     */
+    function renderReturnMeta() {
+        const box = document.getElementById('return-modal-meta');
+        if (!box) return;
+
+        const detail = cfg.getOrderDetail() || {};
+        const staff = (window.tgsPosCurrentUser && window.tgsPosCurrentUser.name) || '';
+        const customer = detail.customer_name || 'Khách lẻ';
+        const phone = detail.customer_phone || '';
+
+        const rows = [
+            ['Phiếu bán gốc', detail.code || ('#' + returnModalSaleLedgerId)],
+            ['Khách hàng', customer + (phone ? ' · ' + phone : '')],
+            ['Ngày bán', detail.created_at ? formatDateTime(detail.created_at) : '—'],
+            ['Nhân viên hoàn', staff || '—'],
+            ['Thời điểm hoàn', formatDateTime(new Date())],
+        ];
+
+        box.innerHTML = rows.map(([label, value]) =>
+            '<div class="flex items-baseline gap-2">'
+            + '<span class="text-gray-500 flex-shrink-0">' + escapeHtml(label) + ':</span>'
+            + '<span class="font-semibold text-gray-900 truncate" title="' + escapeHtml(value) + '">'
+            + escapeHtml(value) + '</span></div>'
+        ).join('');
+        box.classList.remove('hidden');
+    }
+
     async function openReturnModal(saleLedgerId) {
         returnModalSaleLedgerId = saleLedgerId;
         returnModalItems = [];
@@ -137,9 +239,11 @@ window.TGSReturnModal = (function () {
         const submitBtn = document.getElementById('return-submit-btn');
         errEl.classList.add('hidden');
         submitBtn.disabled = true;
-        submitBtn.textContent = 'Xác nhận hoàn';
+        submitBtn.textContent = submitLabel();
         body.innerHTML =
             '<div class="text-center text-gray-500 py-6"><div class="spinner mx-auto mb-2"></div><span>Đang tải dữ liệu...</span></div>';
+        renderReturnHeader();
+        renderReturnMeta();
         modal.classList.remove('hidden');
         modal.classList.add('flex');
 
@@ -501,7 +605,7 @@ window.TGSReturnModal = (function () {
             errEl.textContent = err.message;
             errEl.classList.remove('hidden');
             submitBtn.disabled = false;
-            submitBtn.textContent = 'Xác nhận hoàn';
+            submitBtn.textContent = submitLabel();
         }
     }
     /**
@@ -549,6 +653,7 @@ window.TGSReturnModal = (function () {
         close: closeReturnModal,
         submit: submitReturn,
         getEligibility: getReturnEligibilityInfo,
+        describeButtons: describeReturnButtons,
         formatDateTime,
     };
 })();

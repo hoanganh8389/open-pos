@@ -11,14 +11,53 @@ Cập nhật: 19/08/2026.
 
 | Loại | Nút ở màn xem lại bill | Kết quả |
 |---|---|---|
-| **Hoàn thường** | `Hoàn hàng` (đỏ) | 1 phiếu hoàn. Trả hàng, trả tiền, xong. |
-| **Hoàn đối trừ** | `Hoàn đối trừ` (cam) | 1 phiếu hoàn + 1 phiếu bán mới, chốt cùng lúc. |
+| **Hoàn thường** | `Hoàn hàng (không đổi trả)` (đỏ) | 1 phiếu hoàn. Trả hàng, trả tiền, xong. |
+| **Hoàn kèm đổi trả** | `Hoàn hàng kết hợp đổi trả` (cam) | 1 phiếu hoàn + 1 phiếu bán mới, chốt cùng lúc. |
 
 Cố ý tách **hai nút** chứ không dùng một nút rồi hỏi lại. Nhân viên biết mình cần
 cái nào **trước khi** bấm; hỏi sau khi bấm chỉ là thêm một bước.
 
-Nút `Hoàn đối trừ` chỉ hiện khi màn Đơn hàng đang mở **bên trong POS** — mở thẳng
-bằng URL thì không có giỏ hàng nào để bán tiếp.
+Nút `Hoàn hàng kết hợp đổi trả` chỉ hiện khi màn Đơn hàng đang mở **bên trong
+POS** — mở thẳng bằng URL thì không có giỏ hàng nào để bán tiếp.
+
+### Nhãn nút nói việc sẽ xảy ra, không nói tên nghiệp vụ
+
+Nút cam trước đây ghi `Hoàn đối trừ`. "Đối trừ" là chữ của kế toán: nửa số người
+đứng quầy đọc xong vẫn phải hỏi lại nó khác `Hoàn hàng` chỗ nào. Nay cả hai nhãn
+đều mô tả **kết quả**: một cái *không* đổi trả, một cái *kết hợp* đổi trả.
+
+Chữ "đối trừ" chỉ còn ở nơi nó thật sự là phép tính — số tiền bù trừ giữa hàng
+hoàn và hàng bán mới.
+
+Nhãn + tooltip của cả hai nút do **một hàm duy nhất** sinh ra:
+`TGSReturnModal.describeButtons(detail)`. Trước đây màn Đơn hàng và Sổ CSKH mỗi
+nơi tự ghép chuỗi, nên đổi chữ một chỗ là hai màn nói khác nhau ngay.
+
+### Modal hoàn tự giới thiệu nó đang làm gì
+
+Hai luồng dùng **chung** bảng chọn hàng. Bấm nhầm nút xong nhìn vào màn hình
+không có gì phân biệt — đến lúc nhận ra thì phiếu đã tạo. Nên:
+
+| | Tiêu đề modal | Nút xác nhận |
+|---|---|---|
+| Hoàn thường | Hoàn hàng (không đổi trả) | `Xác nhận hoàn` |
+| Hoàn kèm đổi trả | Hoàn hàng kết hợp đổi trả — **Bước 1/2: chọn hàng hoàn** | `Tiếp tục: chọn hàng đổi` |
+
+Nút ở luồng đổi trả **không** ghi "Xác nhận hoàn" vì bấm nó chưa tạo phiếu gì cả
+— chỉ chuyển hàng hoàn sang màn bán hàng (mục 3). Ghi "xác nhận" ở đó là nói sai
+về thứ vừa xảy ra.
+
+Ngay dưới tiêu đề là dải thông tin cơ bản, đọc như đầu một phiếu bán:
+
+```
+Phiếu bán gốc: HD1_26EVK    Khách hàng: Nguyễn Văn A · 0912...
+Ngày bán: 19/08/2026 10:12  Nhân viên hoàn: Thuỷ    Thời điểm hoàn: 19/08/2026 23:41
+```
+
+Giờ hoàn lấy lúc **mở modal** — là lúc nhân viên bắt đầu thao tác — nên có thể
+lệch vài phút với giờ ghi vào phiếu. Tên nhân viên lấy từ `window.tgsPosCurrentUser`,
+khai ở `pos-layout-common.php`: các trang con mở trong iframe là document riêng,
+không với sang `posTailwindConfig.cashierName` của màn POS chính được.
 
 ---
 
@@ -47,7 +86,7 @@ chi từ két.
 ## 3. Luồng đối trừ, theo đúng thứ tự xảy ra
 
 ```
-Sổ CSKH / Đơn hàng  →  xem lại bill  →  bấm "Hoàn đối trừ"
+Sổ CSKH / Đơn hàng  →  xem lại bill  →  bấm "Hoàn hàng kết hợp đổi trả"
         │
         ▼
 Modal hoàn (chế độ đối trừ)  ── chọn hàng + số lượng ──┐
@@ -62,10 +101,10 @@ POS ghi nhớ: exchangeReturn.pending = { saleLedgerId, returnItems, refundTotal
         ▼
 Bán hàng BÌNH THƯỜNG trên giỏ thật — tìm hàng, khuyến mãi, đổi ĐVT…
 Dải đối trừ luôn hiện: Tiền hoàn − Hàng bán mới = thu thêm / trả lại
-(có link "Bỏ đối trừ" để quay về bán hàng bình thường)
+(có link "Bỏ phần hoàn" để quay về bán hàng bình thường)
         │
         ▼
-Nút "Thanh toán" ĐÃ BỊ THAY bằng "Xác nhận đổi trả đối trừ"
+Nút "Thanh toán" ĐÃ BỊ THAY bằng "Xác nhận hoàn kết hợp đổi trả"
         │
         ▼
 Hộp xác nhận  →  confirmExchangeCheckout()  →  processSubmitOrder()
@@ -150,8 +189,8 @@ Khách hàng.
 
 ## 5b. Chốt đơn đối trừ đi đường riêng
 
-Khi hoá đơn đang đối trừ, nút **Thanh toán** được thay bằng **Xác nhận đổi trả
-đối trừ** (màu cam). Bấm vào ra một hộp xác nhận, không đi qua luồng thanh toán
+Khi hoá đơn đang đối trừ, nút **Thanh toán** được thay bằng **Xác nhận hoàn kết
+hợp đổi trả** (màu cam). Bấm vào ra một hộp xác nhận, không đi qua luồng thanh toán
 thường.
 
 **Vì sao tách riêng:** luồng thường còn chọn hình thức trả, thu tiền mặt, QR,
@@ -259,7 +298,7 @@ Trước đây mỗi màn tự dựng một modal:
 |---|---|---|
 | Mô phỏng phiếu bán (ĐVT, đơn giá, CK) | có | **không** |
 | Biết còn hoàn được bao nhiêu | có | không |
-| Nút "Hoàn đối trừ" | có | **không** |
+| Nút hoàn kèm đổi trả | có | **không** |
 | Luật tính hạn hoàn | `getReturnEligibilityInfo` | hàm riêng `returnDeadline` |
 
 Hai bộ luật cho cùng câu hỏi *"đơn này còn hoàn được không"* là kiểu gì cũng có
@@ -311,6 +350,7 @@ trang sẽ quên — Sổ CSKH đã từng quên đúng chỗ đó.
 | Modal `Hoàn hàng / đổi hàng` (357 dòng) | Bảng bán hàng con trong modal — xem mục 3. |
 | `openExchangeReturnModal`, `closeExchangeReturnModal`, `canOpenExchangeReturn` | Mở một modal không còn tồn tại. |
 | Modal hoàn riêng của Sổ CSKH (**32 dòng markup + 114 dòng JS**) | Trùng chức năng với màn Đơn hàng nhưng thiếu ĐVT, đơn giá, chiết khấu và nút đối trừ — xem mục 5d. |
+| Nhãn nút hoàn ghép tay ở `pos-orders.php` và `pos-bctk-reports.js` | Hai màn tự ghép chuỗi cho cùng một nút. Nay `TGSReturnModal.describeButtons()` — xem mục 1. |
 | `returnDeadline` | Bộ luật hạn hoàn **thứ hai**, bản riêng của Sổ CSKH. Hai bộ luật cho cùng câu hỏi "đơn này còn hoàn được không" thì kiểu gì cũng có ngày trả lời khác nhau. Nay chỉ còn `TGSReturnModal.getEligibility`. |
 | 22 hàm còn lại của modal cũ (**386 dòng**) | Bộ chọn đơn, bảng hàng hoàn, cụm lưu nháp theo tab — không ai gọi nữa. `loadExchangeReturnOrders` còn gọi `canOpenExchangeReturn()` đã bị xoá, gọi vào là nổ. |
 | Toàn bộ trường thừa của state đổi hàng | Chỉ còn `pending`. Giữ lại các ô của modal đã gỡ chỉ khiến người đọc sau tưởng chúng còn dùng rồi đi tìm chỗ ghi vào. Bản sao dự phòng trong `pos-tailwind.js` cũng rút theo — chép state ra hai nơi là chắc chắn có ngày lệch. |
@@ -323,8 +363,13 @@ trang sẽ quên — Sổ CSKH đã từng quên đúng chỗ đó.
 
 | Việc | File |
 |---|---|
-| Hai nút ở màn xem lại bill | `templates/front/partials/pos-order-detail-modal.php` |
-| Chế độ đối trừ của modal hoàn, gửi payload | `templates/front/pos-orders.php` (`returnModalOffsetMode`) |
+| Hai nút ở màn xem lại bill (markup) | `templates/front/partials/pos-order-detail-modal.php` |
+| **Nhãn + tooltip hai nút** | `assets/js/pos-return-modal.js` (`describeReturnButtons`) — đừng ghép chuỗi ở trang |
+| Markup modal hoàn (tiêu đề, dải thông tin) | `templates/front/partials/pos-return-modal.php` |
+| Tiêu đề / nhãn nút theo từng luồng | `assets/js/pos-return-modal.js` (`renderReturnHeader`, `submitLabel`) |
+| Dải thông tin đầu modal hoàn | `assets/js/pos-return-modal.js` (`renderReturnMeta`) |
+| Tên nhân viên cho trang con | `templates/front/partials/pos-layout-common.php` (`window.tgsPosCurrentUser`) |
+| Chế độ đối trừ của modal hoàn, gửi payload | `assets/js/pos-return-modal.js` (`returnModalOffsetMode`) |
 | Nhận payload, dải đối trừ | `templates/front/pos-layout-tailwind.php` |
 | Trạng thái `pending`, chốt đơn | `assets/js/pos-exchange-return.js` |
 | Nút + hộp xác nhận đối trừ | `templates/front/pos-layout-tailwind.php` (`showExchangeConfirmModal`) |

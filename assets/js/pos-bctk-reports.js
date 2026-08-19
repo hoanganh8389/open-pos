@@ -160,25 +160,20 @@
         var offsetButton = document.getElementById('detail-offset-return-btn');
         if (!returnButton || !window.TGSReturnModal) return;
 
-        var eligibility = window.TGSReturnModal.getEligibility(currentOrderDetail);
-        var hasReturn = !!currentOrderDetail && Number(currentOrderDetail.has_return || 0) > 0;
-        var when = eligibility.deadline
-            ? window.TGSReturnModal.formatDateTime(eligibility.deadline) : '';
+        // Nhãn, tooltip và luật hạn hoàn đều do module quyết định — không tự ghép
+        // chuỗi ở đây, hai màn ghép riêng là hai màn nói khác nhau.
+        var labels = window.TGSReturnModal.describeButtons(currentOrderDetail);
 
-        // Đã hoàn một lần vẫn cho hoàn tiếp phần còn lại — xem docs/HOAN-HANG-VA-DOI-TRU.md
-        returnButton.disabled = !eligibility.eligible;
-        returnButton.textContent = eligibility.eligible
-            ? (hasReturn ? 'Hoàn tiếp' : 'Hoàn hàng')
-            : 'Quá hạn hoàn';
-        returnButton.title = eligibility.eligible
-            ? (when ? 'Được hoàn đến hết ' + when + '.' : '')
-            : (when ? 'Chỉ được hoàn trong vòng 3 ngày làm việc, đến hết ' + when + '.'
-                    : 'Đơn đã quá hạn hoàn.');
+        returnButton.disabled = !labels.eligible;
+        returnButton.textContent = labels.plain.label;
+        returnButton.title = labels.plain.title;
         returnButton.classList.toggle('opacity-50', returnButton.disabled);
         returnButton.classList.toggle('cursor-not-allowed', returnButton.disabled);
 
         if (offsetButton && !offsetButton.hidden) {
             offsetButton.disabled = returnButton.disabled;
+            offsetButton.textContent = labels.offset.label;
+            offsetButton.title = labels.offset.title;
             offsetButton.classList.toggle('opacity-50', offsetButton.disabled);
             offsetButton.classList.toggle('cursor-not-allowed', offsetButton.disabled);
         }

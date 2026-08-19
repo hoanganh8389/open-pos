@@ -46,6 +46,21 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js')); ?>" defer></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/vn.js"></script>
+            <?php
+            /*
+             * Tên người đang đăng nhập, cho mọi trang con dùng chung.
+             * Trang POS chính có `posTailwindConfig.cashierName`, nhưng các
+             * trang con mở trong iframe là document riêng — không với sang
+             * được. Phiếu hoàn cần ghi ai đứng hoàn, nên khai ở đây một lần.
+             */
+            $tgs_pos_common_user = wp_get_current_user();
+            ?>
+            <script>
+                window.tgsPosCurrentUser = {
+                    name: '<?php echo esc_js($tgs_pos_common_user->display_name); ?>',
+                    login: '<?php echo esc_js($tgs_pos_common_user->user_login); ?>'
+                };
+            </script>
             <?php tgs_pos_render_theme_accent_bootstrap(); ?>
             <style>
                 .pos-accent {
