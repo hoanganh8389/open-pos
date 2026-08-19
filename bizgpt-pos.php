@@ -105,6 +105,12 @@ if (file_exists($sync_integration_file)) {
     require_once $sync_integration_file;
 }
 
+// Mã phiếu bán theo cách đặt của phần mềm cũ: {mã shop}{AA}{5 số}
+$sale_code_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sale-code.php';
+if (file_exists($sale_code_file)) {
+    require_once $sale_code_file;
+}
+
 // Nguồn bán (thay ô "Hình thức GH" cũ) — danh sách dùng chung cho giao diện
 // và cho phần kiểm tra ở server. Xem class-tgs-pos-sale-source.php.
 $sale_source_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sale-source.php';

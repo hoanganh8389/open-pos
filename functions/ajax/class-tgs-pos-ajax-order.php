@@ -810,6 +810,14 @@ class TGS_POS_Ajax_Order
      */
     private static function generate_sale_code()
     {
+        /*
+         * Dạng mới, theo phần mềm cũ: {mã shop}{AA}{5 số} — 29001AA06404.
+         * Xem TGS_POS_Sale_Code để biết quy luật và cách chống trùng.
+         */
+        if (class_exists('TGS_POS_Sale_Code')) {
+            return TGS_POS_Sale_Code::generate();
+        }
+
         if (function_exists('tgs_shop_generate_sale_invoice_code')) {
             return tgs_shop_generate_sale_invoice_code();
         }
@@ -858,8 +866,19 @@ class TGS_POS_Ajax_Order
         return $suffix !== '' && substr($sale_code, -strlen($suffix)) === $suffix;
     }
 
+    /**
+     * Nhận CẢ dạng mới lẫn dạng cũ.
+     *
+     * Sổ đang có hàng nghìn phiếu mã HD1_A4K9Q. Chỉ nhận dạng mới thì mọi chỗ
+     * kiểm tra sẽ coi đơn cũ là mã hỏng — mở lại bill, hoàn hàng, gửi thuế
+     * hỏng theo.
+     */
     private static function is_valid_sale_code($sale_code)
     {
+        if (class_exists('TGS_POS_Sale_Code')) {
+            return TGS_POS_Sale_Code::is_valid($sale_code);
+        }
+
         return (bool) preg_match('/^HD\d+_[A-Z0-9]+$/', strtoupper(trim((string) $sale_code)));
     }
 

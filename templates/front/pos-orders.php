@@ -48,7 +48,11 @@ tgs_pos_layout_header('POS Orders', 'orders');
                             dài nhất thực tế, không phải ước lượng cho tròn.
                         -->
                         <th class="py-2 px-2 text-center" data-grid-fixed="54">STT</th>
-                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="120">Mã đơn</th>
+                        <!-- 168px: mã dài nhất thực tế là CNTESTAA00002Z (14 ký tự,
+                             site chưa khai tgs_site_code nên dùng tiền tố CNTEST) cộng
+                             thêm icon quà của phiếu tách. Mã dạng cũ HD1_LFLV4 ngắn hơn
+                             nhiều, nhưng cột phải vừa cái dài nhất. -->
+                        <th class="py-2 px-2 orders-th-id" data-grid-fixed="168">Mã đơn</th>
                         <th class="py-2 px-2 orders-th-id" data-grid-fixed="132">Khách hàng</th>
                         <th class="py-2 px-2 orders-th-id" data-grid-fixed="112">SĐT</th>
                         <!-- data-type="text": đây là HÌNH THỨC thanh toán, không phải

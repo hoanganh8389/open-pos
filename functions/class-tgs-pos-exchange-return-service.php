@@ -107,6 +107,13 @@ class TGS_POS_Exchange_Return_Service
             return (string) tgs_shop_generate_sale_invoice_code();
         }
 
+        // Cùng một cách đặt mã với phiếu bán thường — xem TGS_POS_Sale_Code.
+        // Tự sinh riêng ở đây thì phiếu bán của luồng đổi trả mang dạng mã khác
+        // hẳn các phiếu còn lại, và không qua được bước chống trùng.
+        if (class_exists('TGS_POS_Sale_Code')) {
+            return TGS_POS_Sale_Code::generate();
+        }
+
         return 'HD' . get_current_blog_id() . '_' . strtoupper(wp_generate_password(5, false, false));
     }
 
