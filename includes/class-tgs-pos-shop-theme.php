@@ -40,6 +40,8 @@ class TGS_POS_Shop_Theme
      *                 dưới class này, để tắt giao diện là sạch hoàn toàn.
      *   file        — file CSS + lớp nền riêng (trong partials/shop-theme/)
      *   preview     — ảnh nền dùng làm hình xem trước ở menu chọn
+     *   preview_bg  — dùng khi giao diện KHÔNG có ảnh: một giá trị CSS
+     *                 background để vẽ ô xem trước, thay vì bỏ trống
      */
     public static function themes()
     {
@@ -58,6 +60,16 @@ class TGS_POS_Shop_Theme
                 'shell_class' => 'pos-shop-theme--trung-thu',
                 'file'        => 'theme-trung-thu.php',
                 'preview'     => 'anh_nen_ban_hang.webp',
+            ],
+
+            'co_dien' => [
+                'label'       => 'Cổ điển — HTsoft',
+                'note'        => 'Nền xanh thép, khung vuông, bảng kẻ ô như phần mềm cũ.',
+                'shell_class' => 'pos-shop-theme--co-dien',
+                'file'        => 'theme-co-dien.php',
+                'preview'     => '',
+                // Không có ảnh nền — vẽ ô xem trước bằng chính tông màu của nó
+                'preview_bg'  => 'linear-gradient(160deg, #DCE9F7 0%, #CFE0F5 55%, #F2F7FD 100%)',
             ],
         ];
 
@@ -194,5 +206,23 @@ class TGS_POS_Shop_Theme
         }
 
         return TMDPOS_PLUGIN_URL . 'assets/images/' . $file;
+    }
+
+    /**
+     * Giá trị CSS background cho ô xem trước.
+     *
+     * Ưu tiên ảnh; không có ảnh thì dùng preview_bg. Giao diện không khai gì cả
+     * (bản mặc định) thì trả rỗng và ô xem trước hiện chữ "Nền trắng".
+     */
+    public static function preview_style($theme)
+    {
+        $url = self::preview_url($theme);
+        if ($url !== '') {
+            return "url('" . esc_url($url) . "')";
+        }
+
+        $bg = is_array($theme) ? trim((string) ($theme['preview_bg'] ?? '')) : '';
+
+        return $bg;
     }
 }

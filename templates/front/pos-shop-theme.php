@@ -38,14 +38,15 @@ tgs_pos_layout_header('Giao diện bán hàng', 'shop_theme');
 
     <div class="shop-theme-grid">
         <?php foreach ($themes as $key => $theme) :
-            $preview = TGS_POS_Shop_Theme::preview_url($theme);
+            // Ảnh nếu có, không thì dải màu của chính giao diện đó
+            $preview = TGS_POS_Shop_Theme::preview_style($theme);
             $is_active = ($key === $active_key);
         ?>
             <button type="button" class="shop-theme-card<?php echo $is_active ? ' is-active' : ''; ?>"
                 data-theme-key="<?php echo esc_attr($key); ?>"
                 aria-pressed="<?php echo $is_active ? 'true' : 'false'; ?>">
                 <span class="shop-theme-card__preview"
-                    <?php if ($preview) : ?>style="background-image:url('<?php echo esc_url($preview); ?>');" <?php endif; ?>>
+                    <?php if ($preview) : ?>style="background-image:<?php echo esc_attr($preview); ?>;" <?php endif; ?>>
                     <?php if (!$preview) : ?>
                         <span class="shop-theme-card__plain">Nền trắng</span>
                     <?php endif; ?>
