@@ -1101,6 +1101,21 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         return Math.round(lineAfterDiscount(it, qty));
     }
     function lineWithTax(it, qty, taxPct) {
+        /*
+         * Phải ra ĐÚNG số tiền của dòng lúc bán:
+         *     thành tiền = làm tròn(tiền hàng sau CK + TIỀN THUẾ ĐÃ LƯU)
+         *
+         * Tính lại thuế từ thuế suất thì lệch 1đ mỗi khi chiết khấu có phần lẻ
+         * (450.000 giảm còn 430.000 → xem trước ra 429.999). Dòng cũ chưa lưu
+         * tiền thuế thì mới tính lại như trước.
+         *
+         * GIỐNG HỆT bản ở pos-layout-tailwind.php (xem trước lúc bán) — hai màn
+         * cùng dựng một hoá đơn thì không được ra hai con số.
+         */
+        var storedTax = parseFloat(it.tax_amount) || 0;
+        if (storedTax > 0) {
+            return Math.round(lineAfterDiscount(it, qty) + storedTax);
+        }
         return Math.round(lineAfterDiscount(it, qty) * (1 + (parseFloat(taxPct) || 0) / 100));
     }
     function lineDiscountText(it) {
