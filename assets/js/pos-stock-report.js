@@ -5,7 +5,6 @@
     var body = document.getElementById('pos-stock-body');
     var foot = document.getElementById('pos-stock-foot');
     var count = document.getElementById('pos-stock-count');
-    var search = document.getElementById('pos-stock-search');
     var groupContainer = document.getElementById('pos-stock-groups');
     var allRows = [];
     var groupOptions = [];
@@ -132,13 +131,12 @@
     }
 
     function applyFilters() {
-        var needle = normalize(search.value);
         var rows = allRows.filter(function (row) {
             var rowGroups = Array.isArray(row.strategic_groups) ? row.strategic_groups : [];
             if (selectedGroups.length && !rowGroups.some(function (name) { return selectedGroups.indexOf(name) !== -1; })) {
                 return false;
             }
-            return !needle || normalize([row.sku, row.name, row.alias].join(' ')).indexOf(needle) !== -1;
+            return true;
         });
         render(rows);
     }
@@ -166,8 +164,6 @@
     }
 
     document.getElementById('pos-stock-refresh').addEventListener('click', load);
-    document.getElementById('pos-stock-search-btn').addEventListener('click', applyFilters);
-    search.addEventListener('keydown', function (event) { if (event.key === 'Enter') applyFilters(); });
     groupContainer.addEventListener('click', function (event) {
         var button = event.target.closest('[data-group-index]');
         if (!button || !groupContainer.contains(button)) return;

@@ -15,6 +15,7 @@
     isVersionCheckInFlight: false,
     dataVersion: "",
     selectedStrategicGroups: [],
+    strategicGroupsOpen: false,
     productFilters: {
       index: "",
       name: "",
@@ -111,6 +112,7 @@
 
         state.productsTab = tab;
         state.selectedStrategicGroups = [];
+        state.strategicGroupsOpen = false;
         syncProductsTabs();
         renderProductsByActiveTab();
       });
@@ -129,12 +131,28 @@
 
     if (elements.strategicGroups) {
       elements.strategicGroups.addEventListener("click", (event) => {
-        const button = event.target.closest(".dashboard-strategic-chip");
-        if (!button) {
+        event.stopPropagation();
+        const toggle = event.target.closest(".dashboard-strategic-select__toggle");
+        if (toggle) {
+          state.strategicGroupsOpen = !state.strategicGroupsOpen;
+          renderStrategicGroupFilters(getRawProductsByActiveTab());
           return;
         }
 
-        const groupName = String(button.dataset.groupName || "");
+        const clearButton = event.target.closest(".dashboard-strategic-select__clear");
+        if (clearButton) {
+          event.stopPropagation();
+          state.selectedStrategicGroups = [];
+          renderProductsByActiveTab();
+          return;
+        }
+
+        const option = event.target.closest(".dashboard-strategic-select__option");
+        if (!option) {
+          return;
+        }
+
+        const groupName = String(option.dataset.groupName || "");
         if (!groupName) {
           return;
         }
@@ -147,6 +165,22 @@
         }
 
         renderProductsByActiveTab();
+      });
+
+      document.addEventListener("click", (event) => {
+        if (!state.strategicGroupsOpen || elements.strategicGroups.contains(event.target)) {
+          return;
+        }
+        state.strategicGroupsOpen = false;
+        renderStrategicGroupFilters(getRawProductsByActiveTab());
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "Escape" || !state.strategicGroupsOpen) {
+          return;
+        }
+        state.strategicGroupsOpen = false;
+        renderStrategicGroupFilters(getRawProductsByActiveTab());
       });
     }
 
@@ -181,6 +215,7 @@
     state.isLoading = true;
     if (!silent) {
       state.selectedStrategicGroups = [];
+      state.strategicGroupsOpen = false;
     }
     if (!silent && elements.loading) {
       elements.loading.classList.remove("hidden");
@@ -374,20 +409,48 @@
 
     if (!options.length) {
       elements.strategicGroups.innerHTML = "";
+      state.strategicGroupsOpen = false;
       return;
     }
 
-    elements.strategicGroups.innerHTML = options
+    const selectedCount = state.selectedStrategicGroups.length;
+    const selectedLabel = selectedCount === 0
+      ? "Tất cả nhóm hàng chiến lược"
+      : selectedCount === 1
+        ? state.selectedStrategicGroups[0]
+        : `Đã chọn ${formatNumber(selectedCount)} nhóm`;
+    const optionMarkup = options
       .map((option) => {
         const isActive = state.selectedStrategicGroups.indexOf(option.name) !== -1;
         return `
-          <button type="button" class="dashboard-strategic-chip${isActive ? " active" : ""}" data-group-name="${escapeHtml(option.name)}">
-            <span>${escapeHtml(option.name)}</span>
-            <span class="dashboard-strategic-chip-count">${escapeHtml(formatNumber(option.count))}</span>
+          <button type="button" role="option" aria-selected="${isActive ? "true" : "false"}"
+            class="dashboard-strategic-select__option${isActive ? " is-selected" : ""}"
+            data-group-name="${escapeHtml(option.name)}">
+            <span class="dashboard-strategic-select__check" aria-hidden="true">${isActive ? "✓" : ""}</span>
+            <span class="dashboard-strategic-select__name">${escapeHtml(option.name)}</span>
+            <span class="dashboard-strategic-select__count">${escapeHtml(formatNumber(option.count))}</span>
           </button>
         `;
       })
       .join("");
+
+    elements.strategicGroups.innerHTML = `
+      <div class="dashboard-strategic-select${state.strategicGroupsOpen ? " is-open" : ""}">
+        <button type="button" class="dashboard-strategic-select__toggle" aria-haspopup="listbox"
+          aria-expanded="${state.strategicGroupsOpen ? "true" : "false"}">
+          <span class="dashboard-strategic-select__toggle-label">${escapeHtml(selectedLabel)}</span>
+          <span class="dashboard-strategic-select__toggle-meta">${escapeHtml(formatNumber(selectedCount))}/${escapeHtml(formatNumber(options.length))}</span>
+          <span class="dashboard-strategic-select__chevron" aria-hidden="true">⌄</span>
+        </button>
+        <div class="dashboard-strategic-select__dropdown" role="listbox" aria-multiselectable="true">
+          <div class="dashboard-strategic-select__header">
+            <strong>Chọn nhóm hàng</strong>
+            <button type="button" class="dashboard-strategic-select__clear"${selectedCount ? "" : " disabled"}>Bỏ chọn</button>
+          </div>
+          <div class="dashboard-strategic-select__options">${optionMarkup}</div>
+        </div>
+      </div>
+    `;
   }
 
   function getStrategicGroupOptions(products) {
@@ -452,14 +515,6 @@
         hint: "Doanh thu quy đổi từ các nhóm HCL đang hiển thị",
       },
     ];
-
-    summaryItems.slice(0, 6).forEach((item) => {
-      cards.push({
-        label: item.group_label,
-        value: `${formatNumber(item.qty_sold)} SP`,
-        hint: formatCurrency(item.revenue),
-      });
-    });
 
     elements.strategicSummary.innerHTML = cards
       .map(

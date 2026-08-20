@@ -245,6 +245,10 @@ function formatCustomerDate(value) {
     return match ? `${match[3]}/${match[2]}/${match[1]}` : '-';
 }
 
+function formatCustomerDateTime(value) {
+    return window.posFormatDateTime ? window.posFormatDateTime(value) : String(value || '-');
+}
+
 function renderCustomerStats(stats) {
     const element = document.getElementById('customers-new-this-month');
     if (!element) return;
@@ -423,7 +427,7 @@ function renderCustomerOrders(orders, customerInfo) {
                 <tr class="border-b hover:bg-blue-50 cursor-pointer" data-order-id="${Number(order.id || 0)}"
                     tabindex="0" role="button" title="Bấm để xem chi tiết phiếu">
                     <td class="py-2 px-3"><span class="inline-flex items-center">${escapeCustomerHtml(order.code || '')}${promoGiftIcon}</span></td>
-                    <td class="py-2 px-3">${order.created_at || ''}</td>
+                    <td class="py-2 px-3">${formatCustomerDateTime(order.created_at)}</td>
                     <td class="py-2 px-3 text-right">${formatNumber(order.total || 0)}đ</td>
                 </tr>
             `;

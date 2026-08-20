@@ -72,6 +72,7 @@ $config['columns'] = array_values(array_filter($config['columns'], static functi
 include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
 tgs_pos_layout_header($config['title'], $report_type);
 ?>
+<style>#pos-bctk-search-btn { display: none !important; }</style>
 <main class="pos-bctk-report flex-1 overflow-y-auto p-2 md:p-3" data-report-type="<?php echo esc_attr($report_type); ?>">
     <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h1 class="text-xl font-bold text-slate-900"><?php echo esc_html($config['title']); ?></h1>
@@ -98,16 +99,19 @@ tgs_pos_layout_header($config['title'], $report_type);
                     <select id="pos-bctk-kind" class="pos-filter-input"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select>
                 </label>
             <?php endif; ?>
-            <label class="pos-filter-label pos-report-filter-search">
+            <label class="hidden pos-filter-label pos-report-filter-search">
                 <span class="pos-filter-label-text">Tìm kiếm</span>
                 <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="Mã phiếu, mã hàng, khách hàng...">
             </label>
             <button id="pos-bctk-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
     </section>
+    <div class="mb-2 flex justify-end">
+        <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary">Lọc</button>
+    </div>
     <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
         <div class="pos-bctk-table-wrap overflow-auto">
-            <table id="pos-bctk-table" class="w-full text-sm">
+            <table id="pos-bctk-table" class="w-full text-sm" data-excel-server="true">
                 <colgroup>
                     <col data-bctk-key="stt" style="width: var(--pos-bctk-col-stt);">
                     <?php foreach ($config['columns'] as $column) : ?>
@@ -130,6 +134,7 @@ tgs_pos_layout_header($config['title'], $report_type);
             </table>
         </div>
     </section>
+    <div id="pos-bctk-pagination" class="mt-2"></div>
 </main>
 <?php if (!empty($config['order_details'])) : ?>
     <?php

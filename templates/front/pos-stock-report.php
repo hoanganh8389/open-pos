@@ -19,7 +19,7 @@ tgs_pos_layout_header('Tồn kho', 'stock_report');
     </div>
 
     <section class="pos-page-card pos-report-filter-card">
-        <div class="pos-report-filter-grid is-search-only">
+        <div class="hidden pos-report-filter-grid is-search-only">
             <label class="pos-filter-label pos-report-filter-search">
                 <span class="pos-filter-label-text">Tìm mã hàng hoặc tên hàng</span>
                 <input id="pos-stock-search" type="search" class="pos-filter-input" placeholder="Nhập để lọc...">
