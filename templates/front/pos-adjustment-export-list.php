@@ -183,8 +183,14 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
                     </div>
                 </div>
 
+                <div class="mb-2 flex justify-end">
+                    <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="adj-detail-table" data-export-filename="chi-tiet-xuat-dieu-chinh">
+                        <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                    </div>
+                </div>
+
                 <div class="overflow-x-auto border border-slate-300 bg-white">
-                    <table class="adj-table-bordered min-w-full text-sm">
+                    <table id="adj-detail-table" class="adj-table-bordered min-w-full text-sm">
                         <thead>
                             <tr class="text-left text-gray-700">
                                 <th>STT</th>
@@ -195,6 +201,15 @@ tgs_pos_layout_header('POS Adjustment Export', 'adjustment_export');
                             </tr>
                         </thead>
                         <tbody id="adj-detail-items"></tbody>
+                        <tfoot>
+                            <tr class="font-semibold text-gray-700">
+                                <td id="adj-detail-total-lines">Tổng: 0 dòng</td>
+                                <td></td>
+                                <td></td>
+                                <td class="text-right" id="adj-detail-total-qty">0</td>
+                                <td></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>
@@ -646,6 +661,7 @@ async function adjOpenDetail(poId) {
     document.getElementById('adj-d-created').textContent = adjFormatDateTime(h.created_at || '');
     document.getElementById('adj-d-note').textContent = h.note || '-';
 
+    const detailTotalQty = items.reduce((sum, it) => sum + (Number(it.quantity || 0) || 0), 0);
     document.getElementById('adj-detail-items').innerHTML = items.map((it, idx) => `
             <tr class="border-b border-slate-200 last:border-b-0">
                 <td class="text-gray-500">${idx + 1}</td>
@@ -656,8 +672,15 @@ async function adjOpenDetail(poId) {
             </tr>
         `).join('') || '<tr><td colspan="5" class="py-2 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
 
+    document.getElementById('adj-detail-total-lines').textContent = `Tổng: ${items.length} dòng`;
+    document.getElementById('adj-detail-total-qty').textContent = adjFmtNumber(detailTotalQty);
     document.getElementById('adj-detail-loading').classList.add('hidden');
     document.getElementById('adj-detail-main').classList.remove('hidden');
+    document.querySelector('#adj-detail-modal [data-pos-excel-tools]')?.setAttribute(
+        'data-export-filename',
+        h.po_code || 'chi-tiet-xuat-dieu-chinh'
+    );
+    window.tgsPosTableExcelToolsInit?.(document.getElementById('adj-detail-modal'));
 }
 
 async function adjSubmit() {

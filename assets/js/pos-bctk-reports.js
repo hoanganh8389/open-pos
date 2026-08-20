@@ -9,7 +9,7 @@
     var count = document.getElementById('pos-bctk-count');
     var from = document.getElementById('pos-bctk-from');
     var to = document.getElementById('pos-bctk-to');
-    var search = document.getElementById('pos-bctk-search');
+    var searchQuery = '';
     var kind = document.getElementById('pos-bctk-kind');
     var detailModal = document.getElementById('order-detail-modal');
     var detailLoading = document.getElementById('order-detail-loading');
@@ -17,6 +17,9 @@
     var detailTitle = document.getElementById('order-detail-title');
     var detailCache = {};
     var currentOrderDetail = null;
+    var reportRows = [];
+    var currentPage = 1;
+    var pageSize = 50;
 
     /**
      * Dải nhắc phiếu cha ↔ phiếu tách mã Z, giống hệt màn Đơn hàng.
@@ -70,7 +73,7 @@
     var presetPhone = (initialParams.get('phone') || '').trim();
 
     if (presetPhone !== '') {
-        search.value = presetPhone;
+        searchQuery = presetPhone;
 
         var yearAgo = new Date();
         yearAgo.setFullYear(yearAgo.getFullYear() - 1);
@@ -91,16 +94,40 @@
         return num(value) + ' \u0111';
     }
 
+    function dateTime(value) {
+        if (window.posFormatDateTime) return window.posFormatDateTime(value);
+        var text = String(value == null ? '' : value).trim();
+        var match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/);
+        return match ? match[3] + '/' + match[2] + '/' + match[1] + (match[4] ? ' ' + match[4] + ':' + match[5] : '') : text;
+    }
+
     function display(value, column) {
         if (column.money) return value === '' || value == null ? '' : money(value);
         if (column.number) return num(value);
         if (column.key === 'tra_lai') return value ? 'C\u00f3' : '';
         var text = String(value == null ? '' : value);
-        return /^\d{4}-\d{2}-\d{2}T/.test(text) ? text.replace('T', ' ') : text;
+        if (column.key === 'ngay' || column.key === 'created_at' || column.key === 'updated_at') return dateTime(text);
+        return text;
     }
 
     function colspan() {
         return config.columns.length + 1;
+    }
+
+    function renderPagination() {
+        if (!window.TGSPosPagination) {
+            document.addEventListener('DOMContentLoaded', renderPagination, { once: true });
+            return;
+        }
+        window.TGSPosPagination.render('pos-bctk-pagination', {
+            page: currentPage,
+            total: reportRows.length,
+            pages: Math.max(1, Math.ceil(reportRows.length / pageSize)),
+            per_page: pageSize,
+        }, function (page) {
+            currentPage = page;
+            render(reportRows);
+        });
     }
 
     function cell(key, value, classes) {
@@ -108,20 +135,26 @@
     }
 
     function render(rows) {
+        reportRows = Array.isArray(rows) ? rows : [];
+        var totalPages = Math.max(1, Math.ceil(reportRows.length / pageSize));
+        currentPage = Math.min(currentPage, totalPages);
+        var pageStart = (currentPage - 1) * pageSize;
+        var visibleRows = reportRows.slice(pageStart, pageStart + pageSize);
         if (count) count.textContent = rows.length.toLocaleString('vi-VN') + ' ' + (config.count || 'd\u00f2ng');
 
-        if (!rows.length) {
+        if (!reportRows.length) {
             body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u.</td></tr>';
             foot.classList.add('hidden');
+            renderPagination();
             return;
         }
 
-        body.innerHTML = rows.map(function (row, rowIndex) {
+        body.innerHTML = visibleRows.map(function (row, rowIndex) {
             var orderId = Number(row.sale_ledger_id || 0);
             var rowAttrs = config.orderDetails && orderId > 0
                 ? ' data-order-id="' + orderId + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem chi tiết phiếu"'
                 : '';
-            return '<tr' + rowAttrs + '>' + cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
+            return '<tr' + rowAttrs + '>' + cell('stt', (pageStart + rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
                 var align = column.money || column.number ? ' text-right' : '';
                 return cell(column.key, display(row[column.key], column), align);
             }).join('') + '</tr>';
@@ -138,6 +171,7 @@
             return cell(column.key, totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '', 'text-right');
         }).join('') + '</tr>';
         foot.classList.remove('hidden');
+        renderPagination();
     }
 
     function closeOrderDetail() {
@@ -326,13 +360,14 @@
         data.append('nonce', settings.nonce || '');
         data.append('from', from.value);
         data.append('to', to.value);
-        data.append('search', search.value || '');
+        data.append('search', searchQuery);
         if (kind) data.append('kind', kind.value);
 
         fetch(settings.ajaxUrl, { method: 'POST', body: data, credentials: 'same-origin' })
             .then(function (response) { return response.json(); })
             .then(function (response) {
                 if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
+                currentPage = 1;
                 render(Array.isArray(response.data.rows) ? response.data.rows : []);
             })
             .catch(function (error) {
@@ -343,11 +378,16 @@
     }
 
     document.getElementById('pos-bctk-refresh').addEventListener('click', load);
-    document.getElementById('pos-bctk-search-btn').addEventListener('click', load);
-    search.addEventListener('keydown', function (event) {
-        if (event.key === 'Enter') load();
+    document.getElementById('pos-bctk-apply').addEventListener('click', load);
+
+    document.getElementById('pos-bctk-table').addEventListener('pos:excel-export-all', function (event) {
+        event.detail.handled = true;
+        event.detail.resolve(reportRows.map(function (row, index) {
+            return [index + 1].concat(config.columns.map(function (column) {
+                return display(row[column.key], column);
+            }));
+        }));
     });
-    if (kind) kind.addEventListener('change', load);
     if (config.orderDetails) {
         body.addEventListener('click', function (event) {
             var row = event.target.closest('tr[data-order-id]');

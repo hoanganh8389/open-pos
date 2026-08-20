@@ -72,8 +72,14 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                     <div class="md:col-span-2"><span class="font-semibold">Ghi chú:</span> <span id="poa-d-note"></span></div>
                 </div>
 
+                <div class="mb-2 flex justify-end">
+                    <div class="pos-table-tools" data-pos-excel-tools="1" data-table-id="poa-detail-table" data-export-filename="chi-tiet-phieu-chuyen-hang">
+                        <button type="button" class="pos-btn pos-btn-sm pos-btn-primary pos-excel-export-btn">Xuất Excel</button>
+                    </div>
+                </div>
+
                 <div class="overflow-x-auto border border-gray-100 rounded-lg">
-                    <table class="min-w-full text-sm">
+                    <table id="poa-detail-table" class="min-w-full text-sm">
                         <thead>
                             <tr class="text-left text-gray-600 border-b">
                                 <th class="py-2 px-3">#</th>
@@ -85,6 +91,16 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
                             </tr>
                         </thead>
                         <tbody id="poa-detail-items"></tbody>
+                        <tfoot>
+                            <tr class="font-semibold text-gray-700">
+                                <td class="py-2 px-3" id="poa-detail-total-lines">Tổng: 0 dòng</td>
+                                <td class="py-2 px-3"></td>
+                                <td class="py-2 px-3"></td>
+                                <td class="py-2 px-3 text-right" id="poa-detail-total-qty">0</td>
+                                <td class="py-2 px-3"></td>
+                                <td class="py-2 px-3"></td>
+                            </tr>
+                        </tfoot>
                     </table>
                 </div>
             </div>
@@ -256,6 +272,7 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
         document.getElementById('poa-d-note').textContent = h.note || '-';
 
         const tbody = document.getElementById('poa-detail-items');
+        const totalQty = items.reduce((sum, it) => sum + (Number(it.quantity || 0) || 0), 0);
         tbody.innerHTML = items.map((it, idx) => `
             <tr class="border-b last:border-b-0">
                 <td class="py-2 px-3 text-gray-500">${idx + 1}</td>
@@ -267,8 +284,15 @@ tgs_pos_layout_header('POS Transfer Request List', 'transfer_request');
             </tr>
         `).join('') || '<tr><td colspan="6" class="py-4 text-center text-gray-400">Không có dòng sản phẩm.</td></tr>';
 
+        document.getElementById('poa-detail-total-lines').textContent = `Tổng: ${items.length} dòng`;
+        document.getElementById('poa-detail-total-qty').textContent = poaFmtNumber(totalQty);
         document.getElementById('poa-detail-loading').classList.add('hidden');
         document.getElementById('poa-detail-main').classList.remove('hidden');
+        document.querySelector('#poa-detail-modal [data-pos-excel-tools]')?.setAttribute(
+            'data-export-filename',
+            h.po_code || 'chi-tiet-phieu-chuyen-hang'
+        );
+        window.tgsPosTableExcelToolsInit?.(document.getElementById('poa-detail-modal'));
     }
 
     document.addEventListener('click', function (e) {

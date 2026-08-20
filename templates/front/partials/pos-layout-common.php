@@ -38,7 +38,7 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui-system.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-ui-system.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-pagination.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-pagination.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-order-detail-modal.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-order-detail-modal.js')); ?>" defer></script>
-            <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+            <script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js" defer></script>
             <!-- Modal hoàn dùng chung: màn Đơn hàng và Sổ chăm sóc khách hàng cùng gọi -->
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-modal.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-modal.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-table-excel-tools.js')); ?>" defer></script>
@@ -120,6 +120,13 @@ if (!function_exists('tgs_pos_layout_header')) {
 
                 window.posGetTodayIso = function() {
                     return window.posFormatLocalDate(new Date());
+                };
+
+                window.posFormatDateTime = function(value) {
+                    var text = String(value || '').trim();
+                    var match = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2})?)?/);
+                    if (!match) return text || '-';
+                    return match[3] + '/' + match[2] + '/' + match[1] + (match[4] ? ' ' + match[4] + ':' + match[5] : '');
                 };
 
                 window.posSetDateInputValue = function(inputOrId, value) {
