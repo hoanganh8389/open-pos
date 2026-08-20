@@ -1029,6 +1029,57 @@ function initViettelTaxPage() {
       this.openLedgerDetail(item);
     },
 
+    /**
+     * NĂM CON SỐ CỦA MÀN HÌNH — đủ để biết còn việc gì phải làm.
+     *
+     * Bảng dưới có hàng chục dòng trộn hai loại chứng từ và sáu trạng thái;
+     * nhìn bảng không trả lời được câu duy nhất kế toán cần: "còn gì chưa gửi".
+     *
+     * Chỉ đếm trong KHOẢNG NGÀY ĐANG XEM — cùng dữ liệu với bảng, không gọi
+     * thêm gì. Ba nhóm tách riêng vì cách xử lý khác hẳn nhau:
+     *
+     *   • Không cần gửi — đơn mã Z và phần hàng trả vốn không khai thuế.
+     *     Không phải việc phải làm, nhưng phải đếm ra, nếu không kế toán thấy
+     *     "23 chứng từ mà chỉ 15 đã gửi" rồi đi tìm 8 cái không tồn tại.
+     *   • Phiếu bán chưa gửi / lỗi — quầy tự bấm gửi lại được.
+     *   • Điều chỉnh chưa xong — thường phải chờ hoá đơn gốc, quầy không tự lo.
+     */
+    getTaxSummary() {
+      const items = Array.isArray(this.statusPanel.items) ? this.statusPanel.items : [];
+      const sum = { khongCanGui: 0, banChuaGui: 0, banLoi: 0, dieuChinhChuaXong: 0, thanhCong: 0 };
+
+      items.forEach((item) => {
+        const state = String(item?.invoice_state || '').toLowerCase();
+        const isAdjust = item?.document_type === 'return_adjustment';
+
+        // Đếm trước, vì đơn mã Z không thuộc nhóm nào phía dưới
+        if (state === 'skipped' || (!isAdjust && this.isPromoOnlySale(item))) {
+          sum.khongCanGui++;
+          return;
+        }
+
+        if (state === 'done' || state === 'issued') {
+          sum.thanhCong++;
+          return;
+        }
+
+        if (isAdjust) {
+          sum.dieuChinhChuaXong++;
+          return;
+        }
+
+        // Gộp mọi kiểu lỗi làm một: quầy chỉ cần biết "phải bấm gửi lại"
+        if (['error', 'issue_error', 'cqt_error', 'validate_error'].includes(state)) {
+          sum.banLoi++;
+          return;
+        }
+
+        sum.banChuaGui++;
+      });
+
+      return sum;
+    },
+
     /** Toàn bộ đơn là mã Z — khác với "lọt vài dòng mã Z" */
     isPromoOnlySale(item) {
       return Number(item?.is_promo_only || 0) === 1
