@@ -32,8 +32,8 @@ if (!defined('ABSPATH')) {
  * File PNG gốc vẫn nằm nguyên trong assets/images để sau này cần sửa lại ảnh.
  * Tạo lại hai bản nén sau khi thay ảnh gốc: xem docs/giao-dien-man-cho.md.
  */
-$tt_bg_webp = TMDPOS_PLUGIN_URL . 'assets/images/anh_nen_trung_thu.webp';
-$tt_bg_jpg  = TMDPOS_PLUGIN_URL . 'assets/images/anh_nen_trung_thu.jpg';
+$tt_bg_webp = tgs_pos_asset_url('assets/images/anh_nen_trung_thu.webp');
+$tt_bg_jpg  = tgs_pos_asset_url('assets/images/anh_nen_trung_thu.jpg');
 ?>
 <style id="pos-splash-theme-trung-thu">
     /* =========================================================

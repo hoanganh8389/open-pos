@@ -24,7 +24,7 @@ defined('ABSPATH') || exit;
  * ra bốn góc) — KHÔNG dùng ảnh của màn chờ. Ảnh màn chờ là khổ dọc cho một hộp
  * thoại giữa màn hình, kéo ra full màn thì trang trí đè vào giữa bảng hàng.
  */
-$tgs_trung_thu_bg = TMDPOS_PLUGIN_URL . 'assets/images/anh_nen_ban_hang.webp';
+$tgs_trung_thu_bg = tgs_pos_asset_url('assets/images/anh_nen_ban_hang.webp');
 ?>
 
 <style>
