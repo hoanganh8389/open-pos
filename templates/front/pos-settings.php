@@ -9,7 +9,6 @@ include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.ph
 
 $current_theme_color = function_exists('tgs_pos_get_theme_accent') ? tgs_pos_get_theme_accent() : '#2B5BA8';
 $reset_theme_color = function_exists('tgs_pos_get_theme_accent_default') ? tgs_pos_get_theme_accent_default() : '#2B5BA8';
-$current_layout_mode = get_option('tgs_pos_layout_mode', 'compact');
 
 tgs_pos_layout_header('POS Settings', 'settings');
 ?>
@@ -34,27 +33,6 @@ tgs_pos_layout_header('POS Settings', 'settings');
                     class="px-3 py-2 text-sm font-medium text-gray-700 border border-gray-300 rounded-lg hover:bg-gray-50 transition-colors">
                     Màu mặc định
                 </button>
-            </div>
-        </div>
-        <div>
-            <h3 class="text-sm font-semibold text-gray-700 mb-1.5">Layout POS</h3>
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <label class="flex items-start gap-3 rounded-lg border border-gray-200 px-4 py-3 cursor-pointer hover:bg-gray-50">
-                    <input type="radio" name="pos-layout-mode" value="compact" class="mt-1"
-                        <?php checked($current_layout_mode, 'compact'); ?>>
-                    <div>
-                        <div class="text-sm font-semibold text-gray-800">Layout mới</div>
-                        <div class="text-xs text-gray-500">Giao diện 3 hàng, bảng Excel compact.</div>
-                    </div>
-                </label>
-                <label class="flex items-start gap-3 rounded-lg border border-gray-200 px-4 py-3 cursor-pointer hover:bg-gray-50">
-                    <input type="radio" name="pos-layout-mode" value="classic" class="mt-1"
-                        <?php checked($current_layout_mode, 'classic'); ?>>
-                    <div>
-                        <div class="text-sm font-semibold text-gray-800">Layout cũ</div>
-                        <div class="text-xs text-gray-500">Giao diện 3 cột truyền thống.</div>
-                    </div>
-                </label>
             </div>
         </div>
         <div class="flex items-center justify-between">
@@ -490,8 +468,6 @@ tgs_pos_layout_header('POS Settings', 'settings');
     saveBtn.onclick = async () => {
         const themeColor = colorInput.value || colorInput.dataset.defaultColor || '#2B5BA8';
     const previousThemeColor = localStorage.getItem('tgs_pos_theme_color') || colorInput.dataset.defaultColor || '#2B5BA8';
-        const layoutModeInput = document.querySelector('input[name="pos-layout-mode"]:checked');
-        const layoutMode = layoutModeInput ? layoutModeInput.value : 'compact';
 
         localStorage.setItem('tgs_pos_camera_enabled', cameraInput.checked ? 'true' : 'false');
         applyColor(themeColor);
@@ -511,7 +487,6 @@ tgs_pos_layout_header('POS Settings', 'settings');
             formData.append('action', 'tgs_pos_save_receipt_settings');
             formData.append('tgs_nonce', nonce);
             formData.append('theme_color', themeColor);
-            formData.append('layout_mode', layoutMode);
             formData.append('store_phone', storePhoneInput.value);
             formData.append('store_website', storeWebsiteInput.value);
             formData.append('store_hours', storeHoursInput.value);
