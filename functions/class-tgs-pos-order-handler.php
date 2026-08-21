@@ -398,6 +398,21 @@ class TGS_POS_Order_Handler
                 }
             }
 
+            /*
+             * VẪN CHƯA CÓ MÃ THÌ LẤY SĐT LÀM MÃ — không được để rỗng.
+             *
+             * Zalo ZNS từ chối NGUYÊN GÓI tin nếu có bất kỳ tham số nào là chuỗi
+             * rỗng, báo về đúng một câu "Template data không hợp lệ" chứ không
+             * nói tham số nào. Khách vãng lai ở shop phần lớn chưa có mã khách
+             * và chưa có tài khoản, nên nhánh này mới là nhánh chạy thường
+             * xuyên nhất — cứ để rỗng là cả cửa hàng không gửi được tin nào.
+             *
+             * Lấy SĐT vì đó là thứ khách tự nhận ra được, hơn là điền "N/A".
+             */
+            if ($customer_code === '' && $person_phone !== '') {
+                $customer_code = preg_replace('/\D+/', '', (string) $person_phone);
+            }
+
             $now = $args['now'] ?? current_time('mysql');
             $shop_name = get_bloginfo('name');
             $shop_address = get_option('tgs_shop_address', $shop_name);
