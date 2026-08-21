@@ -14,15 +14,12 @@
     }
 
     /*
-     * KHÔNG nhớ việc "đã đóng".
+     * CHƯA GỬI ĐỦ THÌ KHOÁ, GỬI ĐỦ MỚI BÁN HÀNG ĐƯỢC.
      *
-     * Chưa gửi ảnh QR thì mỗi lần mở trang bán hàng là hỏi lại, kể cả vừa bấm
-     * "Để sau" xong. Mục đích là mọi nhân viên trong ca đều phải biết có việc
-     * này, nên lời nhắc phải lì. Bấm đóng chỉ để làm tiếp việc đang dở, không
-     * phải để tắt hẳn lời nhắc.
-     *
-     * Gửi ảnh xong thì tự khắc hết hỏi - is_configured() bên PHP lo việc đó.
+     * Ba đường thoát, bịt cả ba: nút × và nút "Để sau" thì PHP không in ra, nền
+     * ngoài PHP không gắn data-qrm-close, còn Esc chặn ở dưới đây.
      */
+    var locked = !!tgsPosQrModal.locked;
 
     var $modal = $('#tgsQrModal');
 
@@ -40,6 +37,10 @@
     }
 
     function closeModal() {
+        if (locked) {
+            return;
+        }
+
         $modal.prop('hidden', true).attr('aria-hidden', 'true');
         $('body').css('overflow', '');
     }
@@ -47,7 +48,7 @@
     $modal.on('click', '[data-qrm-close]', closeModal);
 
     $(document).on('keyup', function (e) {
-        if (e.key === 'Escape' && !$modal.prop('hidden')) {
+        if (e.key === 'Escape' && !locked && !$modal.prop('hidden')) {
             closeModal();
         }
     });
@@ -91,14 +92,14 @@
             return;
         }
 
-        // Đã gửi ảnh rồi thì thôi. Chưa gửi thì lần nào mở trang cũng hỏi lại.
+        // Đã gửi đủ rồi thì thôi.
         if (tgsPosQrModal.configured || !tgsPosQrModal.autoOpen) {
             return;
         }
 
-        // Chờ một nhịp cho giao diện POS dựng xong, tránh modal nhảy ra giữa lúc
-        // màn hình còn đang lắp ráp
-        setTimeout(openModal, 700);
+        // Đang khoá thì mở ngay: chờ 700ms là 700ms nhân viên còn bấm được vào
+        // màn bán hàng. Chỉ chờ khi nó là lời nhắc chứ không phải chốt chặn.
+        setTimeout(openModal, locked ? 0 : 700);
     });
 
     /* ------------------------------------------------------------------
@@ -241,6 +242,13 @@
 
             tgsPosQrModal.configured = true;
             originalLabel = 'Gửi lại';
+
+            // Vừa gửi xong lúc đang khoá thì tải lại trang: trang này dựng ra khi
+            // còn khoá nên không có nút đóng nào cả.
+            if (locked) {
+                setTimeout(function () { window.location.reload(); }, 1600);
+                return;
+            }
 
             setTimeout(closeModal, 1600);
         }).fail(function () {
