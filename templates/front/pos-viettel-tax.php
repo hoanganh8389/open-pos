@@ -104,6 +104,46 @@ $bill_store_config = [
         </div>
     </div>
 
+    <!--
+        DẢI TỔNG HỢP — năm con số, một hàng.
+
+        Bảng dưới trộn hai loại chứng từ và sáu trạng thái, nhìn bảng không trả
+        lời được câu duy nhất kế toán cần: "còn gì chưa gửi". Đây là câu trả lời
+        đó, đọc trong một dòng.
+
+        Cố ý KHÔNG làm thẻ to nhiều dòng: màn này chính là cái bảng, mọi thứ
+        thêm vào đều đẩy bảng xuống dưới màn hình.
+
+        Ẩn khi đang tải hoặc không có chứng từ nào — dải toàn số 0 chỉ tổ chiếm chỗ.
+    -->
+    <div x-show="!statusPanel.isLoading && (statusPanel.items?.length || 0) > 0" x-cloak
+        class="tax-summary">
+        <template x-if="true">
+            <div class="tax-summary__row">
+                <span class="tax-summary__chip tax-summary__chip--ok">
+                    <b x-text="getTaxSummary().thanhCong"></b> đã gửi thành công
+                </span>
+                <span class="tax-summary__chip tax-summary__chip--todo"
+                    title="Phiếu bán chưa gửi lên cơ quan thuế — quầy bấm Gửi lại được">
+                    <b x-text="getTaxSummary().banChuaGui"></b> phiếu bán chưa gửi
+                </span>
+                <span class="tax-summary__chip tax-summary__chip--err"
+                    x-show="getTaxSummary().banLoi > 0"
+                    title="Gửi hỏng, cần kiểm tra rồi gửi lại">
+                    <b x-text="getTaxSummary().banLoi"></b> phiếu bán lỗi
+                </span>
+                <span class="tax-summary__chip tax-summary__chip--wait"
+                    title="Điều chỉnh giảm chưa gửi được — thường phải chờ hoá đơn gốc">
+                    <b x-text="getTaxSummary().dieuChinhChuaXong"></b> điều chỉnh chưa xong
+                </span>
+                <span class="tax-summary__chip"
+                    title="Đơn mã Z và phần hàng trả vốn không khai thuế — không phải làm gì">
+                    <b x-text="getTaxSummary().khongCanGui"></b> không cần gửi
+                </span>
+            </div>
+        </template>
+    </div>
+
     <!-- ── Global message / action result ────────────────────────────── -->
     <div x-show="statusPanel.message" class="mb-4 rounded-xl border border-rose-300 bg-rose-50 px-4 py-3 text-sm text-rose-700" x-text="statusPanel.message" x-cloak></div>
     <div x-show="statusPanel.debugInfo" class="mb-4 rounded-xl border border-amber-300 bg-amber-50" x-cloak>
@@ -943,6 +983,70 @@ HTML;
 </div><!-- #tgs-pos-viettel-tax-page -->
 
 <style>
+    /* ── Dải tổng hợp: một hàng chip nhỏ, không phải thẻ thống kê ─────────── */
+    .tax-summary {
+        margin-bottom: 12px;
+    }
+
+    .tax-summary__row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .tax-summary__chip {
+        display: inline-flex;
+        align-items: baseline;
+        gap: 5px;
+        padding: 5px 11px;
+        border: 1px solid #e2e8f0;
+        border-radius: 999px;
+        background: #f8fafc;
+        font-size: 12.5px;
+        color: #475569;
+        white-space: nowrap;
+    }
+
+    .tax-summary__chip b {
+        font-size: 14px;
+        font-weight: 800;
+        color: #0f172a;
+    }
+
+    .tax-summary__chip--ok {
+        border-color: #a7f3d0;
+        background: #ecfdf5;
+        color: #047857;
+    }
+
+    .tax-summary__chip--ok b { color: #047857; }
+
+    /* Việc quầy tự làm được — để nổi hơn hai nhóm còn lại */
+    .tax-summary__chip--todo {
+        border-color: #fcd34d;
+        background: #fffbeb;
+        color: #92400e;
+    }
+
+    .tax-summary__chip--todo b { color: #b45309; }
+
+    .tax-summary__chip--err {
+        border-color: #fecaca;
+        background: #fef2f2;
+        color: #b91c1c;
+    }
+
+    .tax-summary__chip--err b { color: #b91c1c; }
+
+    /* Chờ hoá đơn gốc — quầy không tự lo được, nên KHÔNG tô như việc phải làm */
+    .tax-summary__chip--wait {
+        border-color: #ddd6fe;
+        background: #f5f3ff;
+        color: #6d28d9;
+    }
+
+    .tax-summary__chip--wait b { color: #6d28d9; }
+
 #tgs-pos-viettel-tax-page.pos-viettel-report {
     padding: 0.5rem 0.75rem 0.75rem;
 }
@@ -1101,6 +1205,21 @@ window.tgsCalcInvoicePreview = function(giftItems, mainItems, under24MainSkus) {
         return Math.round(lineAfterDiscount(it, qty));
     }
     function lineWithTax(it, qty, taxPct) {
+        /*
+         * Phải ra ĐÚNG số tiền của dòng lúc bán:
+         *     thành tiền = làm tròn(tiền hàng sau CK + TIỀN THUẾ ĐÃ LƯU)
+         *
+         * Tính lại thuế từ thuế suất thì lệch 1đ mỗi khi chiết khấu có phần lẻ
+         * (450.000 giảm còn 430.000 → xem trước ra 429.999). Dòng cũ chưa lưu
+         * tiền thuế thì mới tính lại như trước.
+         *
+         * GIỐNG HỆT bản ở pos-layout-tailwind.php (xem trước lúc bán) — hai màn
+         * cùng dựng một hoá đơn thì không được ra hai con số.
+         */
+        var storedTax = parseFloat(it.tax_amount) || 0;
+        if (storedTax > 0) {
+            return Math.round(lineAfterDiscount(it, qty) + storedTax);
+        }
         return Math.round(lineAfterDiscount(it, qty) * (1 + (parseFloat(taxPct) || 0) / 100));
     }
     function lineDiscountText(it) {

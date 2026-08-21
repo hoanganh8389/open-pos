@@ -769,26 +769,78 @@ class TGS_POS_Return_Service
                 floatval($orig->local_ledger_item_tax_percent ?? 0)
             );
 
+            /*
+             * ─── TIỀN HOÀN NEO VÀO TIỀN THUẾ ĐÃ LƯU CỦA DÒNG BÁN ────────────
+             *
+             * Lúc bán, POS chốt tiền dòng theo:
+             *     thành tiền = làm_tròn( tiền hàng sau CK + TIỀN THUẾ ĐÃ LƯU )
+             *
+             * Nếu ở đây tính lại thuế từ thuế suất (TGS_POS_Money::refund →
+             * `thanh_tien`) thì hai cách chênh 1đ mỗi khi chiết khấu có phần lẻ:
+             * hàng 450.000 giảm còn 430.000, màn hoàn hiện 430.000 mà phiếu lưu
+             * 429.999 — trả thiếu khách 1đ và sổ quỹ lệch. Đã xảy ra thật.
+             *
+             * Đúng theo mo-hinh-tien-va-bang-local-ledger-item.md, mục 4.4:
+             * "Tiền hoàn của một dòng … đều suy từ tiền thuế đã lưu của dòng bán
+             * gốc rồi nhân theo tỉ lệ hoàn — hoàn hết thì ra đúng con số của hoá
+             * đơn gốc."
+             *
+             * Bản hiển thị (resolve_source_sale_item_unit_return_price) đã neo
+             * đúng như vậy từ trước; chỗ LƯU này thì chưa — nên nhìn một số mà
+             * lưu một số khác.
+             */
+            $stored_tax = max(0.0, floatval($orig->local_ledger_item_tax_amount ?? 0));
+            $src_line = TGS_POS_Money::from_item($orig);
+            $sale_line_total = $stored_tax > 0
+                ? TGS_POS_Money::lam_tron_dong(floatval($src_line['tien_hang_sau_ck'] ?? 0) + $stored_tax)
+                : TGS_POS_Money::lam_tron_dong(floatval($src_line['thanh_tien'] ?? 0));
+
+            /*
+             * ─── HOÀN LÀM NHIỀU ĐỢT VẪN PHẢI CỘNG ĐÚNG TIỀN BÁN ─────────────
+             *
+             * Không tính riêng đợt này rồi làm tròn, mà lấy HIỆU của hai mốc
+             * luỹ kế: tiền hoàn tính tới hết đợt này, trừ đi tiền đã hoàn.
+             *
+             * Làm tròn riêng từng đợt thì phần lẻ rơi mất: đơn 1.330.000 hoàn
+             * ba lần mỗi lần 1 cái → 443.333 × 3 = 1.329.999, thiếu khách 1đ so
+             * với hoàn một lần. Lấy hiệu luỹ kế thì đợt cuối tự gánh phần lẻ và
+             * tổng luôn khớp đúng tiền đã bán.
+             */
+            $prev_qty = min($source_qty, max(0.0, floatval($already_returned[$src_id] ?? 0)));
+            $next_qty = min($source_qty, $prev_qty + $return_qty);
+
+            $refunded_before = $source_qty > 0
+                ? TGS_POS_Money::lam_tron_dong($sale_line_total * ($prev_qty / $source_qty))
+                : 0.0;
+            $refunded_after = $source_qty > 0
+                ? TGS_POS_Money::lam_tron_dong($sale_line_total * ($next_qty / $source_qty))
+                : 0.0;
+
+            $refund_total = max(0.0, $refunded_after - $refunded_before);
+
+            // Thuế của dòng hoàn cũng chia theo tỉ lệ từ thuế ĐÃ LƯU, không
+            // tính lại — dòng hoá đơn điều chỉnh giảm phải khớp hoá đơn gốc.
+            $refund_tax = $stored_tax > 0
+                ? $stored_tax * $ratio
+                : max(0.0, floatval($line['thue'] ?? 0));
+
             $return_money_map[$src_id] = [
                 'price' => floatval($orig->price ?? 0),
                 'discount_amount' => $return_discount,
                 'tax_percent' => floatval($orig->local_ledger_item_tax_percent ?? 0),
-                'tax_amount' => max(0.0, floatval($line['thue'] ?? 0)),
+                'tax_amount' => $refund_tax,
                 'price_after_discount' => max(0.0, floatval($line['don_gia_gui_thue'] ?? 0)),
-                'unit_price_after_tax' => $return_qty > 0
-                    ? max(0.0, floatval($line['thanh_tien'] ?? 0) / $return_qty)
-                    : 0.0,
-                'total' => max(0.0, floatval($line['thanh_tien'] ?? 0)),
+                'unit_price_after_tax' => $return_qty > 0 ? $refund_total / $return_qty : 0.0,
+                'total' => $refund_total,
             ];
+
             /*
              * Tiền hoàn phải TRÒN ĐỒNG THEO TỪNG DÒNG rồi mới cộng — đúng quy
              * tắc ở mo-hinh-tien-va-bang-local-ledger-item.md, mục 2. Cộng thô
              * rồi để nguyên thì phiếu chi ghi 45.999,5926đ, quầy trả tay tròn
              * số nên quỹ không bao giờ khớp.
              */
-            $total_return_amount += TGS_POS_Money::lam_tron_dong(
-                TGS_POS_Money::refund($orig, $return_qty)
-            );
+            $total_return_amount += $refund_total;
         }
 
         // ═════════════════════════════════════════════════════════════════════
