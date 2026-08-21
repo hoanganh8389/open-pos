@@ -56,9 +56,19 @@ $tgs_quoc_khanh_bg = TMDPOS_PLUGIN_URL . 'assets/images/banner_ban_hang_quoc_kha
      * Không tách thành hai lớp mờ chồng nhau — hai lớp nhân vào nhau thì ảnh
      * gần như biến mất (đã mắc đúng lỗi này ở bản Trung Thu).
      *
-     * Đậm ở trên vì mép trên của ảnh là chỗ đỏ đặc nhất; để nguyên thì dải viền
-     * 10px quanh khung POS biến thành một viền đỏ tách hẳn khỏi panel trắng,
-     * nhìn ra như bố cục bị đẩy xuống.
+     * ── LỚP PHỦ RẤT NHẸ, VÀ ĐẬM DẦN XUỐNG DƯỚI ─────────────────────────────
+     *
+     * Bản ảnh đầu tiên là nền đỏ đặc nên phải phủ trắng 0.72 ở đỉnh. Ảnh hiện
+     * tại (bản thiết kế lại) ngược hẳn: nền kem rất nhạt, chỉ có dải sóng đỏ ở
+     * ĐÁY. Giữ nguyên con số cũ là phủ trắng lên một tấm vốn đã trắng — ảnh coi
+     * như biến mất, đúng cái lỗi đang tránh.
+     *
+     * Nên đảo lại: đỉnh gần như không phủ (0.20), đậm dần xuống đáy (0.46) —
+     * chỗ duy nhất cần dịu bớt là dải sóng đỏ, mà đó cũng là chỗ có khối tổng
+     * tiền và nút Thanh toán nằm đè lên.
+     *
+     * ⚠ Thay ảnh nền là phải xem lại mấy con số này: chúng đi theo độ sáng của
+     * đúng tấm ảnh đang dùng, không phải hằng số dùng chung.
      */
     .pos-shop-theme--quoc-khanh::before {
         content: '';
@@ -68,9 +78,9 @@ $tgs_quoc_khanh_bg = TMDPOS_PLUGIN_URL . 'assets/images/banner_ban_hang_quoc_kha
         pointer-events: none;
         background-image:
             linear-gradient(180deg,
-                rgba(255, 250, 245, 0.72) 0%,
-                rgba(255, 250, 245, 0.44) 24%,
-                rgba(255, 250, 245, 0.36) 100%),
+                rgba(255, 250, 245, 0.20) 0%,
+                rgba(255, 250, 245, 0.24) 55%,
+                rgba(255, 250, 245, 0.46) 100%),
             url('<?php echo esc_url($tgs_quoc_khanh_bg); ?>');
         background-size: cover;
         background-position: center;
