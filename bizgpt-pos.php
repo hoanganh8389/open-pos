@@ -105,15 +105,6 @@ if (file_exists($sync_integration_file)) {
     require_once $sync_integration_file;
 }
 
-/*
- * Đường dẫn ảnh kèm dấu phiên bản. Nạp TRƯỚC các file giao diện vì chúng gọi
- * tgs_pos_asset_url() ngay lúc dựng CSS.
- */
-$asset_url_file = TMDPOS_PLUGIN_PATH . 'includes/tgs-pos-asset-url.php';
-if (file_exists($asset_url_file)) {
-    require_once $asset_url_file;
-}
-
 // Giao diện màn bán hàng — mỗi site tự chọn, lưu bằng option
 $shop_theme_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-shop-theme.php';
 if (file_exists($shop_theme_file)) {

@@ -45,7 +45,7 @@ if (!defined('ABSPATH')) {
  * là làm chậm chính cái mình đang bảo người ta chờ. File PNG gốc vẫn nằm trong
  * assets/images để sau này cần sửa ảnh.
  */
-$qk_bg = tgs_pos_asset_url('assets/images/banner_vao_chinh_quoc_khanh.webp');
+$qk_bg = TMDPOS_PLUGIN_URL . 'assets/images/banner_vao_chinh_quoc_khanh.webp';
 ?>
 <style id="pos-splash-theme-quoc-khanh">
     /* =========================================================
