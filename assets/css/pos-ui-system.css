@@ -391,6 +391,12 @@ body.pos-ui-v2 [class*="filter-grid"] {
   gap: 8px;
 }
 
+@media (min-width: 768px) {
+  body.pos-ui-v2 .pos-filter-grid.has-extra {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
 body.pos-ui-v2 .pos-page-card:has(.pos-filter-grid),
 body.pos-ui-v2 section:has([class*="filter-grid"]),
 body.pos-ui-v2 .pos-filter-panel {

@@ -34,18 +34,25 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     ?>
 
     <div id="dashboard-content-region" class="dashboard-content-region">
-        <div id="dashboard-loading-overlay" class="dashboard-loading-overlay hidden" aria-live="polite" aria-busy="true">
+        <div id="dashboard-loading-overlay" class="dashboard-loading-overlay hidden" aria-live="polite"
+            aria-busy="true">
             <div class="dashboard-loading-overlay__panel">
                 <div class="spinner"></div>
                 <span>Đang tải dữ liệu...</span>
             </div>
         </div>
 
-    <div class="dashboard-finance-grid">
-        <div class="dashboard-card">
-            <span class="dashboard-card__label">Tiền mặt thu được (ước tính)</span>
-            <strong id="dashboard-cash-revenue" class="dashboard-card__value">0đ</strong>
-            <!--
+        <div class="dashboard-finance-grid">
+            <div class="dashboard-card">
+                <span class="dashboard-card__label">Tiền hàng các đơn</span>
+                <strong id="dashboard-orders-amount" class="dashboard-card__value">0đ</strong>
+                <span class="dashboard-card__hint">Số phải thu theo hoá đơn
+                    · <span id="dashboard-collected-diff" class="font-semibold">0đ</span></span>
+            </div>
+            <div class="dashboard-card">
+                <span class="dashboard-card__label">Tiền mặt thu được (ước tính)</span>
+                <strong id="dashboard-cash-revenue" class="dashboard-card__value">0đ</strong>
+                <!--
                 KHÔNG gọi đây là "tiền thật trong két" nữa.
 
                 Phần mềm không còn theo dõi két (quỹ công ty cấp, tiền nộp ngân
@@ -54,39 +61,34 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 trong kỳ — đúng cho việc đối chiếu doanh thu, nhưng không phải
                 tồn két. Ghi rõ để không ai cầm nó đi đếm tiền.
             -->
-            <span class="dashboard-card__hint">Cộng từ các đơn thu tiền mặt · chưa trừ hoàn trả</span>
-        </div>
-        <div class="dashboard-card">
-            <span class="dashboard-card__label">Tiền hàng các đơn</span>
-            <strong id="dashboard-orders-amount" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Số phải thu theo hoá đơn
-                · <span id="dashboard-collected-diff" class="font-semibold">0đ</span></span>
-        </div>
-        <div class="dashboard-card">
-            <span class="dashboard-card__label">Chuyển khoản/Thẻ</span>
-            <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản và thẻ</span>
-        </div>
-        <div class="dashboard-card dashboard-card--refund">
-            <span class="dashboard-card__label">Tổng phiếu chi</span>
-            <strong id="dashboard-refund-amount" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Tiền hoàn trả khách</span>
-        </div>
-        <div class="dashboard-card dashboard-card--net">
-            <span class="dashboard-card__label">Doanh thu cuối cùng</span>
-            <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
-            <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản/Thẻ - Tiền hoàn</span>
-        </div>
-    </div>
-
-    <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
-        <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
-            <div>
-                <h2 class="pos-section-title mb-1">Thống kê sản phẩm</h2>
-                <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian đã chọn.</p>
+                <span class="dashboard-card__hint">Cộng từ các đơn thu tiền mặt · chưa trừ hoàn trả</span>
+            </div>
+            <div class="dashboard-card">
+                <span class="dashboard-card__label">Chuyển khoản/Thẻ</span>
+                <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
+                <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản và thẻ</span>
+            </div>
+            <div class="dashboard-card dashboard-card--refund">
+                <span class="dashboard-card__label">Tổng phiếu chi</span>
+                <strong id="dashboard-refund-amount" class="dashboard-card__value">0đ</strong>
+                <span class="dashboard-card__hint">Tiền hoàn trả khách</span>
+            </div>
+            <div class="dashboard-card dashboard-card--net">
+                <span class="dashboard-card__label">Doanh thu cuối cùng</span>
+                <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
+                <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản/Thẻ - Tiền hoàn</span>
             </div>
         </div>
-        <?php
+
+        <section class="bg-white rounded-2xl shadow-sm border border-gray-200 p-4 mb-6">
+            <div class="flex flex-col gap-1 mb-4 md:flex-row md:items-center md:justify-between">
+                <div>
+                    <h2 class="pos-section-title mb-1">Thống kê sản phẩm</h2>
+                    <p class="pos-section-subtitle mb-0">Theo dõi toàn bộ hàng bán và hàng tặng trong khoảng thời gian
+                        đã chọn.</p>
+                </div>
+            </div>
+            <?php
         tgs_pos_render_filter_table_card([
             'card_class' => 'p-0 border-0 shadow-none bg-transparent',
             'table_id' => 'dashboard-products-table',
@@ -112,7 +114,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 . '</div>',
         ]);
         ?>
-    </section>
+        </section>
     </div>
 </div>
 
@@ -126,9 +128,12 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         <div class="px-6 py-4 border-b border-gray-200 flex items-center justify-between gap-3">
             <div>
                 <h3 class="text-lg font-semibold text-gray-900 mb-1">Khung giờ đông khách</h3>
-                <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.</p>
+                <p class="text-sm text-gray-500 mb-0">Tổng hợp số đơn và doanh thu theo từng giờ trong khoảng đã chọn.
+                </p>
             </div>
-            <button type="button" class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100" data-hourly-close="1" aria-label="Đóng modal">
+            <button type="button"
+                class="w-10 h-10 rounded-full inline-flex items-center justify-center text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                data-hourly-close="1" aria-label="Đóng modal">
                 ×
             </button>
         </div>
@@ -137,7 +142,8 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <p class="text-xs text-gray-500 mb-1">Giờ cao điểm</p>
                 <p id="dashboard-modal-peak-hour" class="text-sm font-semibold text-gray-800 mb-0">Chưa có dữ liệu</p>
             </div>
-            <div id="dashboard-hourly-empty" class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
+            <div id="dashboard-hourly-empty"
+                class="hidden rounded-xl border border-dashed border-gray-200 bg-gray-50 px-4 py-10 text-center text-sm text-gray-400">
                 Chưa có đơn hàng trong khoảng thời gian đã chọn.
             </div>
             <div id="dashboard-hourly-chart" class="dashboard-hourly-chart"></div>
@@ -606,7 +612,9 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
 }
 </style>
 
-<script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>"></script>
+<script
+    src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-stats-dashboard.js'); ?>?ver=<?php echo esc_attr($dashboard_js_ver); ?>">
+</script>
 
 <script>
 </script>
