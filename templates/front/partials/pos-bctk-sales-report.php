@@ -83,8 +83,8 @@ tgs_pos_layout_header($config['title'], $report_type);
             <button id="pos-bctk-refresh" type="button" class="pos-btn pos-btn-sm border border-blue-600 bg-white text-blue-600 hover:bg-blue-50">Làm mới</button>
         </div>
     </div>
-    <section class="pos-page-card pos-report-filter-card">
-        <div class="pos-report-filter-grid<?php echo !empty($config['kind']) ? ' has-kind' : ''; ?>">
+    <section class="pos-page-card pos-report-filter-card" data-pos-date-filter-card="1" data-start-id="pos-bctk-from" data-end-id="pos-bctk-to" data-reset-id="pos-bctk-reset">
+        <div class="pos-filter-grid<?php echo !empty($config['kind']) ? ' has-extra' : ''; ?>">
             <label class="pos-filter-label">
                 <span class="pos-filter-label-text">Từ ngày</span>
                 <input id="pos-bctk-from" type="date" class="pos-filter-input" data-date-locale="vi" lang="vi">
@@ -99,6 +99,8 @@ tgs_pos_layout_header($config['title'], $report_type);
                     <select id="pos-bctk-kind" class="pos-filter-input"><option value="sale">Bán hàng</option><option value="return">Trả hàng</option><option value="all">Tất cả</option></select>
                 </label>
             <?php endif; ?>
+            <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary">L&#7885;c</button>
+            <button id="pos-bctk-reset" type="button" class="pos-btn pos-btn-secondary pos-today-btn">H&#244;m nay</button>
             <label class="hidden pos-filter-label pos-report-filter-search">
                 <span class="pos-filter-label-text">Tìm kiếm</span>
                 <input id="pos-bctk-search" type="search" class="pos-filter-input" placeholder="Mã phiếu, mã hàng, khách hàng...">
@@ -106,9 +108,6 @@ tgs_pos_layout_header($config['title'], $report_type);
             <button id="pos-bctk-search-btn" type="button" class="pos-btn pos-btn-primary">Tìm kiếm</button>
         </div>
     </section>
-    <div class="mb-2 flex justify-end">
-        <button id="pos-bctk-apply" type="button" class="pos-btn pos-btn-primary">Lọc</button>
-    </div>
     <section class="mt-2 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-sm">
         <div class="pos-bctk-table-wrap overflow-auto">
             <table id="pos-bctk-table" class="w-full text-sm" data-excel-server="true">

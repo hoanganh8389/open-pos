@@ -379,6 +379,17 @@
 
     document.getElementById('pos-bctk-refresh').addEventListener('click', load);
     document.getElementById('pos-bctk-apply').addEventListener('click', load);
+    document.getElementById('pos-bctk-reset').addEventListener('click', function () {
+        var today = new Date().toISOString().slice(0, 10);
+        if (window.posSetDateInputValue) {
+            window.posSetDateInputValue(from, today);
+            window.posSetDateInputValue(to, today);
+        } else {
+            from.value = today;
+            to.value = today;
+        }
+        load();
+    });
 
     document.getElementById('pos-bctk-table').addEventListener('pos:excel-export-all', function (event) {
         event.detail.handled = true;
