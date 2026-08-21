@@ -172,43 +172,12 @@ window.posUiMethods = {
     });
   },
 
-  toggleMobileCart() {
-    if (this.mobileCartExpanded) {
-      this.collapseMobileCart();
-    } else {
-      this.expandMobileCart();
-    }
-  },
-
   expandMobileCart() {
     this.mobileCartExpanded = true;
-    const $cartPanel = jQuery(".cart-panel");
-    const expandedHeight = window.innerHeight * 0.85;
-
-    $cartPanel.stop(true, false).animate(
-      {
-        height: expandedHeight + "px",
-      },
-      800,
-      "swing",
-    );
-
-    jQuery(".mobile-collapse-btn svg").css("transform", "rotate(0deg)");
   },
 
   collapseMobileCart() {
     this.mobileCartExpanded = false;
-    const $cartPanel = jQuery(".cart-panel");
-
-    $cartPanel.stop(true, false).animate(
-      {
-        height: "150px",
-      },
-      800,
-      "swing",
-    );
-
-    jQuery(".mobile-collapse-btn svg").css("transform", "rotate(180deg)");
   },
 
   preventMobileRefresh() {
@@ -220,7 +189,7 @@ window.posUiMethods = {
 
       return Boolean(
         target.closest(
-          "input, textarea, select, option, [contenteditable='true'], [contenteditable=''], .selectable-text, .receipt-content, .product-card, .cart-content-section, .cart-content-section-inner, .top-bar, .products-area, .overflow-y-auto",
+          "input, textarea, select, option, [contenteditable='true'], [contenteditable=''], .selectable-text, .receipt-content, .product-card, .overflow-y-auto",
         ),
       );
     };
@@ -303,62 +272,11 @@ window.posUiMethods = {
     }
   },
 
-  toggleMobileMenu() {
-    this.isMobileMenuOpen = !this.isMobileMenuOpen;
-  },
-
   closeMobileMenu() {
     this.isMobileMenuOpen = false;
   },
 
-  startCartDrag(e) {
-    if (!this.isMobile) return;
 
-    this.isDraggingCart = true;
-    this.dragStartY = e.type.includes("touch")
-      ? e.touches[0].clientY
-      : e.clientY;
-    this.dragStartHeight = this.cartPanelHeight;
-
-    document.addEventListener(
-      "mousemove",
-      (this.handleCartDragBound = this.handleCartDrag.bind(this)),
-    );
-    document.addEventListener(
-      "mouseup",
-      (this.stopCartDragBound = this.stopCartDrag.bind(this)),
-    );
-    document.addEventListener("touchmove", this.handleCartDragBound, {
-      passive: false,
-    });
-    document.addEventListener("touchend", this.stopCartDragBound);
-  },
-
-  handleCartDrag(e) {
-    if (!this.isDraggingCart) return;
-
-    e.preventDefault();
-
-    const currentY = e.type.includes("touch")
-      ? e.touches[0].clientY
-      : e.clientY;
-    const deltaY = this.dragStartY - currentY;
-    const deltaVh = (deltaY / window.innerHeight) * 100;
-
-    let newHeight = this.dragStartHeight + deltaVh;
-    newHeight = Math.max(37, Math.min(90, newHeight));
-
-    this.cartPanelHeight = newHeight;
-  },
-
-  stopCartDrag() {
-    this.isDraggingCart = false;
-
-    document.removeEventListener("mousemove", this.handleCartDragBound);
-    document.removeEventListener("mouseup", this.stopCartDragBound);
-    document.removeEventListener("touchmove", this.handleCartDragBound);
-    document.removeEventListener("touchend", this.stopCartDragBound);
-  },
 
   // === LOADER ===
 

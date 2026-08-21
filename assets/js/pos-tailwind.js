@@ -474,7 +474,6 @@ function initPosApp() {
     allProductsLoaded: false,
     isLoadingProducts: false, // simple search tự quản lý trạng thái tải riêng
     showCategoryModal: false,
-    showCategoryCol: false,
     flashedProductId: null,
     _flashTimer: null,
 
@@ -546,10 +545,6 @@ function initPosApp() {
     checkoutStep: 1,
     isMobile: window.innerWidth < 1025,
     isMobileMenuOpen: false,
-    cartPanelHeight: 50,
-    isDraggingCart: false,
-    dragStartY: 0,
-    dragStartHeight: 50,
 
     // Payment
     paymentMethod: "cash",
@@ -839,41 +834,6 @@ function initPosApp() {
       });
       window.addEventListener("resize", () => this.checkMobile());
       this.preventMobileRefresh();
-    },
-
-    // ===== PRODUCT DATABASE (Client-Side Search) =====
-
-    async initProductDatabase() {
-      // Đợi TGS_POS_Inventory init trước (có stock data)
-      await new Promise(resolve => {
-        const check = () => {
-          if (window.TGS_POS_Inventory && Object.keys(window.TGS_POS_Inventory.inventory).length > 0) {
-            resolve();
-          } else {
-            setTimeout(check, 100);
-          }
-        };
-        // Đợi tối đa 10s
-        setTimeout(resolve, 10000);
-        check();
-      });
-
-      try {
-        if (window.TGS_POS_ProductDB) {
-          await window.TGS_POS_ProductDB.loadAllProducts();
-          // Merge stock từ realtime inventory vào product DB
-          if (window.TGS_POS_Inventory) {
-            window.TGS_POS_ProductDB.mergeStock(window.TGS_POS_Inventory.getInventoryMap());
-          }
-          this.isLoadingProducts = false;
-          console.log('[POS] Product DB ready:', window.TGS_POS_ProductDB.getCount(), 'products');
-        } else {
-          this.isLoadingProducts = false;
-        }
-      } catch (error) {
-        console.error('[POS] Product DB init error:', error);
-        this.isLoadingProducts = false;
-      }
     },
 
     openCompactPageModal(title, url) {

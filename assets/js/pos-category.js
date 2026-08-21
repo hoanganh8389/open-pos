@@ -5,9 +5,6 @@ window.posCategoryMethods = {
   // Category state
   expandedCategories: {},
   selectedCategoryPath: "",
-  categoryStack: [],
-  slideDirection: "left",
-  slideKey: 0,
   totalPages: 1,
   totalCount: 0,
 
@@ -119,35 +116,6 @@ window.posCategoryMethods = {
         : this.categoryProducts;
 
     return this.getFilteredProductsByMode(list);
-  },
-
-  getVisibleProducts() {
-    const isQuickSearch = (this.productQuickSearch || "").trim().length >= 2;
-    if (isQuickSearch) {
-      const list = this.productQuickResults;
-      const start = (this.productPage - 1) * (this.productPageSize || 24);
-      return list.slice(start, start + (this.productPageSize || 24));
-    }
-    return this.categoryProducts;
-  },
-
-  totalProductPages() {
-    const isQuickSearch = (this.productQuickSearch || "").trim().length >= 2;
-    if (isQuickSearch) {
-      const list = this.productQuickResults;
-      return Math.max(1, Math.ceil(list.length / (this.productPageSize || 24)));
-    }
-    return this.totalPages || 1;
-  },
-
-  goProductPage(page) {
-    const total = this.totalProductPages();
-    if (page < 1 || page > total) return;
-    this.loadCategoryProducts(
-      this.selectedCategoryId || 0,
-      this.selectedCategoryPath || "",
-      page,
-    );
   },
 
   loadCategories() {
@@ -331,111 +299,6 @@ window.posCategoryMethods = {
     this.loadCategoryProducts(catId, catPath);
     this.showCategoryModal = false;
     this.categorySearch = "";
-  },
-
-  getCurrentSlideCategories() {
-    const term = (this.categorySearch || "").toLowerCase();
-    let cats;
-    if (this.categoryStack.length === 0) {
-      cats = (this.categoryTree || []).filter((c) => {
-        if (c.has_products_in_subtree === false) return false;
-        return this.isCategoryAllowed(c.path, 0);
-      });
-    } else {
-      cats = this.categoryStack[this.categoryStack.length - 1].categories || [];
-    }
-    if (term) {
-      cats = cats.filter((c) =>
-        (c.name || c.code || "").toLowerCase().includes(term),
-      );
-    }
-    return cats;
-  },
-
-  navigateToChildren(cat) {
-    this.loadCategoryProducts(cat.id, cat.path);
-
-    const children = (cat.children || []).filter((c) => {
-      if (c.has_products_in_subtree === false) return false;
-      return this.isCategoryAllowed(c.path, this.categoryStack.length + 1);
-    });
-    if (children.length > 0) {
-      this.slideDirection = "left";
-      this.slideKey++;
-      this.categoryStack.push({
-        parentPath: cat.path,
-        parentName: cat.name || cat.code,
-        parentId: cat.id,
-        categories: children,
-      });
-    }
-  },
-
-  navigateBack() {
-    if (this.categoryStack.length === 0) return;
-    this.slideDirection = "right";
-    this.slideKey++;
-    this.categoryStack.pop();
-
-    if (this.categoryStack.length > 0) {
-      const parent = this.categoryStack[this.categoryStack.length - 1];
-      this.loadCategoryProducts(parent.parentId, parent.parentPath);
-    } else {
-      this.loadCategoryProducts(0, "");
-    }
-  },
-
-  getProductHeading() {
-    const categoryName = this.selectedCategoryPath
-      ? this.getCategoryName(this.selectedCategoryPath)
-      : "";
-
-    if (this.productFilterMode === "best_selling") {
-      return categoryName
-        ? `${categoryName} - Sản phẩm bán chạy`
-        : "Sản phẩm bán chạy";
-    }
-
-    if (this.productFilterMode === "strategic") {
-      return categoryName
-        ? `${categoryName} - Sản phẩm chiến lược`
-        : "Sản phẩm chiến lược";
-    }
-
-    if (this.productFilterMode === "under_24m") {
-      return categoryName
-        ? `${categoryName} - Sản phẩm 0-24 tháng`
-        : "Sản phẩm 0-24 tháng";
-    }
-
-    return categoryName || "Tất cả sản phẩm";
-  },
-
-  getBackLabel() {
-    if (this.categoryStack.length === 0) return "Tất cả danh mục";
-    return this.categoryStack[this.categoryStack.length - 1].parentName;
-  },
-
-  getCategoryName(catIdOrPath) {
-    if (!catIdOrPath || catIdOrPath === 0) return "Tất cả";
-
-    if (typeof catIdOrPath === "string" && catIdOrPath !== "") {
-      const findInTree = (nodes) => {
-        for (const node of nodes) {
-          if (node.path === catIdOrPath) return node.name || node.code;
-          if (node.children) {
-            const found = findInTree(node.children);
-            if (found) return found;
-          }
-        }
-        return null;
-      };
-      const name = findInTree(this.categoryTree);
-      if (name) return name;
-    }
-
-    const cat = this.categoryTree.find((c) => c.id === catIdOrPath);
-    return cat ? cat.name : "Danh mục";
   },
 
   loadCategoryProducts(catId, catPath = "", page = 1) {
