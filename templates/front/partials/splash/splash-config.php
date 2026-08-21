@@ -43,13 +43,37 @@ if (!function_exists('tgs_pos_splash_seasons')) {
     function tgs_pos_splash_seasons()
     {
         return [
-            // [ ngày bắt đầu, ngày kết thúc, giao diện ] — tính theo giờ Việt Nam
+            /*
+             * [ ngày bắt đầu, ngày kết thúc, giao diện ] — tính theo giờ Việt Nam
+             *
+             * Quốc Khánh rơi đúng 2/9 dương lịch hằng năm nên khai một lần dùng
+             * mãi, không như Trung Thu phải ghi từng năm. Bắt đầu từ 25/8 để kịp
+             * không khí, kết thúc 5/9.
+             */
+            ['2025-08-25', '2025-09-05', 'quoc_khanh'],
+            ['2026-08-25', '2026-09-05', 'quoc_khanh'],
+            ['2027-08-25', '2027-09-05', 'quoc_khanh'],
+
             ['2025-09-20', '2025-10-08', 'trung_thu'],
             ['2026-09-10', '2026-09-28', 'trung_thu'],
-            ['2027-08-30', '2027-09-17', 'trung_thu'],
+            /*
+             * Rằm tháng 8 năm 2027 rơi vào 15/9. Khoảng gốc mở từ 30/8 thì đè lên
+             * mùa Quốc Khánh — mà hàm tự đổi lấy khoảng ĐẦU TIÊN khớp, nên Trung
+             * Thu 2027 sẽ không bao giờ hiện. Dời sang 6/9, ngay sau khi Quốc
+             * Khánh kết thúc.
+             */
+            ['2027-09-06', '2027-09-17', 'trung_thu'],
 
-            // Mốc chạy thử mùa 2026 — xoá đi khi không cần nữa
-            ['2026-08-01', '2026-08-31', 'trung_thu'],
+            /*
+             * Mốc chạy thử — mở màn Quốc Khánh sớm vài ngày cho shop xem trước.
+             * Xoá hẳn dòng này khi không cần nữa; xoá xong thì mùa bắt đầu đúng
+             * 25/8 như các năm.
+             *
+             * Trước đây chỗ này là mốc chạy thử Trung Thu 01–31/8. Hàm tự đổi
+             * lấy khoảng ĐẦU TIÊN khớp, nên để nguyên thì Trung Thu luôn thắng
+             * và 2/9 không bao giờ hiện.
+             */
+            ['2026-08-20', '2026-08-24', 'quoc_khanh'],
         ];
     }
 }
@@ -99,6 +123,18 @@ if (!function_exists('tgs_pos_splash_themes')) {
                 'thanks_emoji' => '👋',
                 'thanks_title' => 'Cảm ơn bạn đã kiên nhẫn chờ đợi!',
                 'thanks_text'  => 'Chúng tôi đang chuẩn bị trải nghiệm tốt nhất cho bạn.',
+            ],
+
+            'quoc_khanh' => [
+                'label'        => 'Quốc Khánh 2/9',
+                'wrap_class'   => 'giao_dien_quoc_khanh',
+                'file'         => 'theme-quoc-khanh.php',
+                'title'        => 'POS Bán Hàng',
+                'subtitle'     => 'Chào mừng Quốc Khánh 2/9 — Tự hào là người Việt Nam!',
+                'subtitle_sm'  => 'Hệ thống sẽ sẵn sàng trong giây lát 🇻🇳',
+                'thanks_emoji' => '🇻🇳',
+                'thanks_title' => 'Tự hào hàng Việt — Vững bước tương lai ❤️',
+                'thanks_text'  => 'Chúc bạn một ngày làm việc hiệu quả và tràn đầy năng lượng!',
             ],
 
             'trung_thu' => [
