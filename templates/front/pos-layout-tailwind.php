@@ -9829,46 +9829,53 @@ if (
                     x-on:click="closeSplitPaymentModal()">Đóng</button>
             </div>
 
-            <!-- Hướng dẫn ngắn: đọc một lần là dùng được -->
-            <div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 space-y-1">
-                <p><strong>Cách dùng:</strong> tick vào hình thức khách trả, rồi sửa số tiền nếu cần.</p>
-                <p>Phần còn lại tự dồn vào
-                    <strong x-text="getSplitMethodLabel(getSplitBalanceMethod())"></strong>
-                    nên tổng luôn khớp tổng đơn.</p>
-                <p>Voucher chỉ nhận <strong>bội số mệnh giá</strong> (2 tờ 20K = 40.000đ). Phần lẻ trả bằng
-                    hình thức khác.</p>
-            </div>
+            <!--
+                Hướng dẫn gói trong MỘT dòng.
+                Ba dòng như bản trước đẩy hàng nút xuống dưới mép màn — nhân viên
+                phải cuộn mới bấm được Xác nhận, mà đó là nút bấm mỗi đơn.
+            -->
+            <p class="mb-3 text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2">
+                Tick hình thức khách trả · phần còn lại tự dồn vào
+                <strong x-text="getSplitMethodLabel(getSplitBalanceMethod())"></strong>
+                · voucher có mệnh giá chỉ nhận bội số (20K/37K), voucher thường nhập tự do
+            </p>
 
-            <!-- Hai cột: màn quầy rộng, xếp một cột thì phải cuộn mới thấy hết -->
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+            <!--
+                MỖI HÌNH THỨC MỘT HÀNG NGANG, hai cột.
+                Bản trước mỗi hình thức là một thẻ vuông cao gần 130px: năm hình
+                thức chiếm hơn nửa màn, đẩy hàng nút ra ngoài. Xếp ngang thì một
+                hàng còn ~50px, cả năm vừa gọn trong một khung nhìn.
+            -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-3">
                 <template x-for="(row, idx) in splitPayments" :key="'compact_split_' + row.method">
-                    <div class="rounded-xl border-2 px-3 py-3 transition-colors"
+                    <div class="rounded-lg border px-2.5 py-2 transition-colors"
                         :class="row.active
                             ? (getSplitRowError(idx) ? 'border-rose-300 bg-rose-50' : 'border-cyan-300 bg-cyan-50')
                             : 'border-gray-200 bg-white'">
 
-                        <label class="flex items-center gap-2 cursor-pointer select-none">
-                            <input type="checkbox" class="h-5 w-5 rounded border-gray-300 text-cyan-600"
-                                :checked="row.active" x-on:change="toggleSplitRowActive(idx)">
-                            <span class="text-sm font-semibold text-gray-800" x-text="row.label"></span>
-                        </label>
+                        <div class="flex items-center gap-2">
+                            <!-- Chỉ bọc <label> quanh ô tick và tên: bọc cả ô số thì
+                                 bấm vào ô số cũng bật/tắt hình thức -->
+                            <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
+                                <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-gray-300 text-cyan-600"
+                                    :checked="row.active" x-on:change="toggleSplitRowActive(idx)">
+                                <span class="text-sm font-medium text-gray-800 truncate" x-text="row.label"></span>
+                            </label>
 
-                        <div class="mt-2 flex items-center gap-2">
                             <input type="text" inputmode="numeric"
-                                class="w-full border rounded-xl px-3 py-2.5 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400 disabled:bg-gray-100 disabled:text-gray-400"
+                                class="w-32 shrink-0 border rounded-lg px-2 py-1.5 text-base font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400 disabled:bg-gray-50 disabled:text-gray-300"
                                 :class="getSplitRowError(idx) ? 'border-rose-300' : 'border-gray-300'"
                                 :disabled="!row.active" :value="row.amount ? formatNumber(row.amount) : ''"
                                 placeholder="0" x-on:input="updateCompactSplitAmount(idx, $event.target.value)">
-                            <span class="text-sm text-gray-400">đ</span>
                         </div>
 
-                        <!-- Voucher: đếm hộ ra bao nhiêu tờ, khỏi nhẩm -->
+                        <!-- Chỉ chiếm chỗ khi có gì để nói: đếm số tờ, hoặc câu sai -->
                         <p x-show="row.active && isSplitVoucherMethod(row.method) && !getSplitRowError(idx)" x-cloak
-                            class="mt-1 text-xs font-semibold text-cyan-700"
+                            class="mt-1 ml-6 text-[11px] font-semibold text-cyan-700"
                             x-text="getSplitVoucherCount(idx) + ' tờ'"></p>
 
                         <p x-show="row.active && getSplitRowError(idx)" x-cloak
-                            class="mt-1 text-xs font-semibold text-rose-600" x-text="getSplitRowError(idx)"></p>
+                            class="mt-1 ml-6 text-[11px] font-semibold text-rose-600" x-text="getSplitRowError(idx)"></p>
                     </div>
                 </template>
             </div>
@@ -9894,12 +9901,16 @@ if (
                 </div>
             </div>
 
-            <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 mb-5 text-sm text-amber-800">
-                Nếu có dòng quét mã với số tiền lớn hơn 0, sau khi lưu bill hệ thống sẽ tự mở mã QR đúng số tiền của
-                dòng đó.
-            </div>
+            <p class="mb-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Có dòng quét mã thì sau khi lưu bill hệ thống tự mở mã QR đúng số tiền dòng đó.
+            </p>
 
-            <div class="flex gap-3">
+            <!--
+                Hàng nút GHIM ĐÁY hộp thoại. Danh sách hình thức có thể dài thêm
+                khi shop cấu hình nhiều cổng quét mã — nút chốt đơn không được
+                trôi theo nó ra khỏi màn.
+            -->
+            <div class="flex gap-3 sticky bottom-0 bg-white pt-2">
                 <button type="button"
                     class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
                     x-on:click="closeSplitPaymentModal()">Hủy (Esc)</button>

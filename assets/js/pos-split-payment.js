@@ -77,10 +77,16 @@ window.posSplitPaymentMethods = {
       { value: "card", label: "Thẻ" },
       ...qrOptions,
       /*
-       * Voucher giấy của TGS Dokma. Mệnh giá cố định nên số tiền điền vào phải
-       * là bội số của nó — khách đưa hai tờ 20K thì ghi 40.000, không có
-       * chuyện ghi 45.000 rồi bảo là voucher.
+       * BA LOẠI VOUCHER, KHÁC NHAU Ở CHỖ CÓ MỆNH GIÁ HAY KHÔNG.
+       *
+       * "Voucher" trơn: số tiền tự do — voucher in tay, voucher tri ân, phiếu
+       * giảm giá lẻ… nhập bao nhiêu cũng được.
+       *
+       * Hai loại còn lại có mệnh giá cố định nên số tiền phải là BỘI SỐ: khách
+       * đưa hai tờ 20K thì ghi 40.000, không có chuyện ghi 45.000 rồi bảo là
+       * voucher 20K. Mệnh giá khai ở SPLIT_VOUCHER_DENOMS.
        */
+      { value: "voucher", label: "Voucher" },
       { value: "voucher_20k", label: "Voucher 20K - TGS Dokma" },
       { value: "voucher_37k", label: "Voucher 37K - TGS Dokma" },
     ].filter(
