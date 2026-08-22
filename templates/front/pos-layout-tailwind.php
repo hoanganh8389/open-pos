@@ -9959,15 +9959,19 @@ if (
     <div x-show="showCashInputModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <!--
-            MÀN THU TIỀN MẶT — CHỈ LÀ MỘT HỘP XÁC NHẬN.
+            MÀN THU TIỀN MẶT — MÁY TÍNH NHẨM CHO NHÂN VIÊN.
 
-            Bản này thu đúng số tiền trên hoá đơn: không nợ, không thối. Tiền lẻ
-            nhân viên và khách tự trao đổi, hệ thống không ghi nhận. Vậy nên
-            không còn ô "Khách đưa" / "Trả lại khách", không còn dòng thu dôi —
-            gõ được hai ô đó tức là mở lại đường bán nợ, mà bill in ra lại ghi
-            một số khác số khách trả.
+            Ô "Khách đưa" điền sẵn đúng tiền hoá đơn: khách đưa vừa đủ thì Enter
+            là xong. Khách đưa dư thì gõ đè, máy tính hộ tiền thối ngay bên dưới
+            — chỗ nhẩm tay hay nhầm nhất trong cả ca.
 
-            Còn đúng một câu hỏi: đã thu đủ chưa. Enter là xong.
+            TIỀN GHI SỔ KHÔNG PHỤ THUỘC Ô ĐÓ. Phiếu thu luôn đúng bằng tổng đơn,
+            vì tiền trả lại được tính bằng khách đưa − tổng đơn, nên thực nhận
+            (đưa − trả lại) rút gọn lại đúng bằng tổng đơn. Đó cũng là lý do ô
+            trả lại chỉ hiện chứ không cho gõ.
+
+            Bản có ô nhập tự do cả hai chiều (bán nợ, thu dôi) là luồng CŨ và đã
+            bỏ — đừng dựng lại từ đây.
 
             Chiều cao đặt bằng inline style: Tailwind ở đây là bản build sẵn,
             class kiểu max-h-[92vh] phải khai tay mới có.
@@ -9984,20 +9988,55 @@ if (
                 </div>
 
                 <h3 class="text-lg font-bold text-gray-900">Thu tiền mặt</h3>
-                <p class="mt-1 text-sm text-gray-500">Thu đủ số tiền dưới đây rồi bấm xác nhận</p>
+                <p class="mt-1 text-sm text-gray-500">Gõ số khách đưa, máy tính hộ tiền trả lại khách</p>
 
-                <div class="mt-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 px-4 py-4">
-                    <p class="text-3xl font-extrabold text-emerald-700 leading-none">
-                        <span x-text="formatNumber(getCashDueAmount())"></span><span class="text-xl"> đ</span>
-                    </p>
+                <!-- Tiền phải thu: con số của hoá đơn, không bao giờ đổi -->
+                <div class="mt-4 flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5">
+                    <span class="text-sm text-slate-500">Tiền hàng phải thu</span>
+                    <span class="text-lg font-bold text-slate-800">
+                        <span x-text="formatNumber(getCashDueAmount())"></span> đ
+                    </span>
                 </div>
+
+                <!-- Khách đưa: ô DUY NHẤT gõ được trong màn này -->
+                <div class="mt-3 text-left">
+                    <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                        Khách đưa
+                    </label>
+                    <input type="text" inputmode="numeric" x-ref="cashInputField"
+                        class="w-full rounded-2xl border-2 px-4 py-3 text-2xl font-extrabold text-right focus:outline-none"
+                        :class="getCashValidationError()
+                            ? 'border-rose-300 bg-rose-50 text-rose-700'
+                            : 'border-emerald-200 bg-emerald-50 text-emerald-700'"
+                        x-model="cashInputValue"
+                        x-on:input="onCashGivenInput($event)"
+                        x-on:focus="$event.target.select()"
+                        x-on:keydown.enter.prevent="handleCashInputEnter()">
+                </div>
+
+                <!--
+                    Tiền trả lại: CHỈ HIỆN, không cho gõ.
+
+                    Số này luôn bằng khách đưa − tiền hàng, nhờ vậy tiền thực
+                    nhận luôn đúng bằng hoá đơn. Cho sửa là phá mất chỗ đó.
+                -->
+                <div class="mt-3 flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
+                    <span class="text-sm font-semibold text-amber-700">Trả lại khách</span>
+                    <span class="text-2xl font-extrabold text-amber-700">
+                        <span x-text="formatNumber(getCashChangeSuggestion())"></span> đ
+                    </span>
+                </div>
+
+                <p x-show="getCashValidationError()" x-cloak
+                    class="mt-2 text-sm font-semibold text-rose-600" x-text="getCashValidationError()"></p>
 
             </div>
 
             <div class="px-6 pb-6 flex gap-3">
                 <button class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
                     x-on:click="showCashInputModal = false">Hủy (Esc)</button>
-                <button class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700"
+                <button class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 disabled:opacity-50"
+                    :disabled="!!getCashValidationError()"
                     x-on:click="confirmCashInput()">Xác nhận (Enter)</button>
             </div>
         </div>

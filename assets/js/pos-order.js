@@ -200,6 +200,46 @@ window.posOrderMethods = {
     return this.getCashActualReceived() - this.getCashDueAmount();
   },
 
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * KHÁCH ĐƯA — TRẢ LẠI: CHỈ LÀ CÁI MÁY TÍNH NHẨM CHO NHÂN VIÊN
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Nhân viên gõ số khách vừa đưa, máy tính hộ phải thối lại bao nhiêu. Khách
+   * đưa 800.000 cho đơn 757.778 thì trả lại 42.222 — nhẩm tay chỗ đó là chỗ hay
+   * nhầm nhất trong cả ca.
+   *
+   * TIỀN GHI SỔ KHÔNG ĐỔI. Phiếu thu vẫn đúng bằng tổng đơn, vì:
+   *
+   *      thực nhận = khách đưa − trả lại = khách đưa − (khách đưa − tổng đơn)
+   *                = tổng đơn
+   *
+   * Ô trả lại vì thế KHÔNG cho sửa: sửa được là phá mất đẳng thức trên, và
+   * phiếu thu bắt đầu lệch hoá đơn. Chênh lệch tiền lẻ ngoài quầy là chuyện
+   * giữa nhân viên và khách, hệ thống không ghi nhận.
+   *
+   * Số lẻ được phép (24.555 cũng nhận): tiền thối do người đếm, không phải do
+   * máy làm tròn.
+   */
+  getCashChangeSuggestion() {
+    const given = this.getCashGivenAmount();
+    const due = this.getCashDueAmount();
+    return Math.max(0, given - due);
+  },
+
+  /**
+   * Nhân viên gõ vào ô "Khách đưa".
+   *
+   * Định dạng lại ngay (1.000.000 chứ không phải 1000000) và cập nhật luôn số
+   * trả lại — hai con số phải khớp nhau từng nhịp gõ, để nhân viên nhìn là biết
+   * phải thối bao nhiêu, không phải bấm gì thêm.
+   */
+  onCashGivenInput(event) {
+    const raw = this.parseCashInputValue(event?.target?.value ?? this.cashInputValue);
+    this.cashInputValue = raw > 0 ? this.formatNumber(raw) : '';
+    this.setCashChangeAmount(this.getCashChangeSuggestion());
+  },
+
   /** Tiền trả lại gợi ý theo số khách vừa đưa, đã làm tròn xuống nghìn */
   getSuggestedChangeAmount() {
     const raw = this.getCashGivenAmount() - this.getCashDueAmount();
@@ -246,19 +286,20 @@ window.posOrderMethods = {
   getCashValidationError() {
     const due = this.getCashDueAmount();
     const given = this.getCashGivenAmount();
-    const change = this.getCashChangeAmount();
 
     // Đơn 0đ (toàn hàng tặng) vẫn phải ra được đơn
     if (due <= 0) {
       return '';
     }
 
-    if (given !== due) {
-      return `Số tiền thu phải đúng ${this.formatNumber(due)}đ theo hoá đơn.`;
-    }
-
-    if (change !== 0) {
-      return 'Số tiền thu phải đúng bằng hoá đơn.';
+    /*
+     * Chỉ chặn đúng một trường hợp: khách đưa THIẾU.
+     *
+     * Đưa thiếu là bán nợ, mà bản này không bán nợ. Đưa thừa thì không sao —
+     * phần thừa thối lại ngay, tiền ghi sổ vẫn đúng bằng hoá đơn.
+     */
+    if (given < due) {
+      return `Khách đưa đang thiếu ${this.formatNumber(due - given)}đ so với hoá đơn.`;
     }
 
     return '';
@@ -280,6 +321,8 @@ window.posOrderMethods = {
    */
   openCashInputModal() {
     const due = this.getCashDueAmount();
+    // Điền sẵn ĐÚNG tiền hoá đơn: khách đưa vừa đủ là trường hợp hay gặp nhất,
+    // lúc đó nhân viên chỉ việc Enter. Cần sửa thì ô đang bôi đen sẵn.
     this.cashInputValue = this.formatCashInputValue(due);
     this.setCashChangeAmount(0);
     this.customerCashGiven = 0;
@@ -404,14 +447,30 @@ window.posOrderMethods = {
    * nhầm rằng hệ thống vẫn cho bán nợ.
    */
   confirmCashInput() {
-    this.finalizeCashInput(this.getCashDueAmount());
+    if (this.getCashValidationError()) {
+      return;
+    }
+
+    this.finalizeCashInput(this.getCashGivenAmount());
   },
 
+  /**
+   * @param {number} given Số khách đưa. Truyền tổng đơn vào là luồng "không
+   *        hỏi gì thêm" (đối trừ đổi trả) — lúc đó không phải thối đồng nào.
+   */
   finalizeCashInput(given) {
+    const due = this.getCashDueAmount();
+    const paid = Math.max(due, Math.round(Number(given) || 0));
+
     this.showCashInputModal = false;
-    this.customerCashGiven = given;
-    // Thu đúng tiền hoá đơn nên không thối lại đồng nào
-    this.customerCashChange = 0;
+    this.customerCashGiven = paid;
+
+    /*
+     * Trả lại = khách đưa − tổng đơn. Đúng công thức này thì thực nhận (khách
+     * đưa − trả lại) luôn bằng tổng đơn, nên phiếu thu không bao giờ lệch hoá
+     * đơn dù nhân viên gõ số khách đưa là bao nhiêu.
+     */
+    this.customerCashChange = Math.max(0, paid - due);
 
     this.processSubmitOrder();
   },
