@@ -560,6 +560,17 @@
         var header = state.headers[columnIndex];
         var label = header ? normalize(header.dataset.label || header.textContent || "") : "";
         var type = header ? inferType(header) : "text";
+
+        /*
+         * Gắn tên cột vào ô, để lớp điện thoại (pos-mobile-subpage.css) còn
+         * biết mà in nhãn khi bảng đổi thành danh sách thẻ — lúc đó hàng tiêu
+         * đề bị giấu, nhìn con số trơ trọi không biết là tổng của cột nào.
+         * Trên PC thuộc tính này không đổi gì cả.
+         */
+        if (header) {
+          cell.dataset.col = String(header.dataset.label || header.textContent || "").trim();
+        }
+
         if (/^(stt|#)$/.test(label)) {
           cell.textContent = visibleRows.length.toLocaleString("vi-VN");
           cell.title = "Tổng: " + visibleRows.length.toLocaleString("vi-VN") + " dòng";

@@ -146,6 +146,59 @@
         content: none;
     }
 
+    /*
+     * HÀNG TỔNG Ở CUỐI BẢNG.
+     *
+     * pos-smart-grid.js tự sinh một <tfoot> cộng tổng từng cột (ensureFooter).
+     * Để nguyên dạng bảng thì bảy ô tổng bị bóp vào 390px, nhìn ra một dãy số
+     * cụt lủn không hiểu gì. Nó lại đúng là thứ có ích lúc kiểm hàng — đang
+     * xem bao nhiêu mặt hàng, tổng tồn là bao nhiêu — nên cho thành một dải
+     * tóm tắt chứ đừng giấu đi.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tfoot {
+        display: block;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tfoot tr {
+        display: block;
+        padding: 9px 10px;
+        border-top: 2px solid var(--pos-ui-border);
+        background: #f8fafc;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tfoot td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        height: auto;
+        max-width: none;
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+        padding: 1px 0 !important;
+        border: 0;
+        font-weight: 700;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tfoot td[data-col]::before {
+        content: attr(data-col);
+        flex: 0 0 auto;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--pos-ui-text-muted, #94a3b8);
+    }
+
+    /*
+     * Cột chữ (tên, mã…) không cộng tổng được nên ô để rỗng. Vẫn in nhãn thì
+     * thành mấy dòng "MÃ HÀNG" trơ trọi chẳng có số nào — bỏ hẳn ô đó đi.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tfoot td:empty {
+        display: none;
+    }
+
     /* Nút xuất Excel trên điện thoại chiếm chỗ mà gần như không ai bấm */
     body.pos-ui-v2 .pos-mobile-cards-wrap ~ .pos-table-tools,
     body.pos-ui-v2 .pos-table-tools:has(+ .pos-mobile-cards-wrap) {

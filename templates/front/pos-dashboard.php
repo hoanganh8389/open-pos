@@ -838,6 +838,86 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         padding: 12px 10px 2px;
         border-bottom: 0;
     }
+
+    /*
+     * HÀNG TỔNG Ở CUỐI — xếp cùng dáng với thẻ sản phẩm để mắt đỡ phải đổi
+     * kiểu đọc: ba số nhỏ bên trái, tổng tồn cuối trong ô xanh bên phải.
+     *
+     * Ô đầu là số dòng đang xem. Nhãn gốc của cột đó là "#" — vô nghĩa khi
+     * đứng một mình, nên viết lại thành chữ.
+     */
+    body.pos-ui-v2 table#dashboard-products-table tfoot tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) 74px;
+        column-gap: 8px;
+        align-items: start;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tfoot td {
+        display: block;
+        justify-content: flex-start;
+        gap: 0;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(1) {
+        grid-column: 1 / 4;
+        grid-row: 1;
+        margin-bottom: 4px;
+        font-size: 12.5px;
+        color: #0f172a;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(1)::before {
+        content: "Đang xem";
+        display: inline;
+        margin-right: 6px;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(4),
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(5),
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(6) {
+        grid-row: 2;
+        font-size: 12.5px;
+        color: #334155;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(4) { grid-column: 1; }
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(5) { grid-column: 2; }
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(6) { grid-column: 3; }
+
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(4)::before,
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(5)::before,
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(6)::before {
+        display: block;
+        font-size: 9.5px;
+        font-weight: 700;
+    }
+
+    /* Tổng tồn cuối: cùng chỗ, cùng màu với ô tồn của từng thẻ */
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(7) {
+        grid-column: 4;
+        grid-row: 1 / 3;
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        padding: 4px 2px !important;
+        border-radius: 10px;
+        background: #d1fae5;
+        border: 1px solid #6ee7b7;
+        font-size: 17px;
+        font-weight: 800;
+        color: #065f46;
+        text-align: center;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tfoot td:nth-child(7)::before {
+        font-size: 8.5px;
+        font-weight: 700;
+        color: #047857;
+    }
 }
 
 </style>
