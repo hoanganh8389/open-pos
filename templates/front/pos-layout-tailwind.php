@@ -4856,6 +4856,17 @@ if (
                     <div class="pos-compact-customer">
                         <div class="pos-compact-customer__grid">
                             <div class="pos-compact-customer__main">
+                                <?php
+                                /*
+                                 * Ô TÌM KHÁCH — dựng sẵn vào biến, in ra đúng chỗ theo giao diện.
+                                 *
+                                 * Trên điện thoại nó xuống nằm trong dải tiền ghim đáy màn: gõ số
+                                 * điện thoại khách là việc làm ở gần cuối, ngay trước lúc thu tiền,
+                                 * mà khối Khách hàng thì nằm dưới cùng — mỗi lần cần lại phải cuộn
+                                 * qua cả giỏ hàng. Giao diện PC in nguyên tại chỗ, không đổi gì.
+                                 */
+                                ob_start();
+                                ?>
                                 <div class="pos-compact-field customer-search-container">
                                     <label class="pos-compact-field__label">Khách hàng</label>
                                     <div class="pos-compact-customer-search">
@@ -4924,6 +4935,12 @@ if (
                                         </div>
                                     </div>
                                 </div>
+                                <?php
+                                $tgs_customer_search_html = ob_get_clean();
+                                if (!$tgs_mobile_theme) {
+                                    echo $tgs_customer_search_html;
+                                }
+                                ?>
 
                                 <!--
                                     Hai nút này TRƯỚC ĐÂY mở hai modal riêng, tự dựng bảng, tự
@@ -5140,7 +5157,13 @@ if (
                         <div class="pos-compact-summary__totals" :class="getPaymentCardClass()"
                             x-init="initPaymentCardPrefs()">
                             <?php
-                            // Giao diện điện thoại: ghim ô Hình thức TT ngay trên dòng tiền
+                            /*
+                             * Giao diện điện thoại: hai ô hay dùng nhất lúc chốt đơn — tìm khách
+                             * và Hình thức TT — ghim luôn vào dải tiền, khỏi cuộn đi tìm.
+                             */
+                            if ($tgs_mobile_theme && isset($tgs_customer_search_html)) {
+                                echo $tgs_customer_search_html;
+                            }
                             if ($tgs_mobile_theme && isset($tgs_payment_field_html)) {
                                 echo $tgs_payment_field_html;
                             }

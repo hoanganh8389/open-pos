@@ -89,11 +89,22 @@ defined('ABSPATH') || exit;
          * cùng, nếu không thì phần cuối nội dung nằm khuất sau dải, cuộn hết cỡ
          * cũng không đọc được.
          */
-        --m-pay-h: 236px;
+        --m-pay-h: 252px;
 
         max-width: 480px;
         margin: 0 auto;
-        padding: 8px 8px var(--m-pay-h);
+        padding: 8px 8px 0;
+        /*
+         * KHÔNG BỊ KÉO CAO BẰNG KHUNG CHA.
+         *
+         * Khung POS là con của một khối flex cao 98vh. Mặc định flex kéo con
+         * cao bằng cha, nên dù đặt height: auto thì khung vẫn bị chốt ở 98vh:
+         * phần nội dung dài hơn tràn ra NGOÀI hộp, và cái padding-bottom chừa
+         * chỗ cho dải tiền nằm lại ở mốc 98vh — tức là nằm giữa nội dung, không
+         * còn tác dụng gì. Đó là lý do cuộn tới cuối vẫn không thấy khối khách
+         * hàng: nó bị dải tiền che, mà không cuộn thêm được nữa.
+         */
+        align-self: flex-start;
         /*
          * Cao theo nội dung, cho tràn ra ngoài để CẢ TRANG cuộn như một trang
          * web trên điện thoại. Bản gốc khoá height:100% + overflow:hidden cho
@@ -109,6 +120,19 @@ defined('ABSPATH') || exit;
          * có chữ.
          */
         background: var(--m-bg);
+    }
+
+    /*
+     * Chỗ trống cuối trang, chừa đúng bằng chiều cao dải tiền.
+     *
+     * Làm bằng một phần tử thật chứ không bằng padding của khung: phần tử nằm
+     * TRONG luồng nội dung nên cuộn tới nó là cuộn qua được dải tiền, bất kể
+     * khung có bị flex kéo cao hay không.
+     */
+    .pos-shop-theme--mobile .pos-compact-shell__grid::after {
+        content: "";
+        display: block;
+        height: var(--m-pay-h);
     }
 
     /* Màn rộng: viền hai bên cho ra dáng một chiếc máy, khỏi tưởng vỡ layout */
@@ -966,7 +990,8 @@ defined('ABSPATH') || exit;
     /* Dòng 1: ảnh + tên hàng (kèm nhãn TẶNG / KM nếu có) */
     .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="name"] {
         grid-row: 1;
-        grid-column: 1 / -1;
+        /* Cột 1 thôi — cột 2 của hàng này là chỗ của nút X xoá dòng */
+        grid-column: 1;
         display: flex;
         align-items: center;
         justify-content: flex-start;
@@ -1203,9 +1228,47 @@ defined('ABSPATH') || exit;
     .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="stock"],
     .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="tax"],
     .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="discount_percent"],
-    .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="expiry"],
-    .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="note"] {
+    .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="expiry"] {
         display: none;
+    }
+
+    /*
+     * Ô GHI CHÚ Ở LẠI — VÌ NÚT X XOÁ DÒNG NẰM TRONG ĐÓ.
+     *
+     * Bản trước giấu cả ô này cùng nhóm "ít dùng", và thế là mất luôn cách xoá
+     * một dòng khỏi giỏ: bấm nhầm một món trên điện thoại thì chỉ còn nước Xoá
+     * giỏ rồi gõ lại từ đầu. Nay giữ ô lại, giấu phần chữ ghi chú, để riêng cái
+     * nút X ở góc trên phải thẻ — ngang hàng tên món nó sắp xoá.
+     */
+    .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="note"] {
+        grid-row: 1;
+        grid-column: 2;
+        justify-self: end;
+        display: flex;
+        justify-content: flex-end;
+        padding: 0;
+    }
+
+    .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="note"] > div {
+        gap: 0;
+    }
+
+    /* Chữ ghi chú thì giấu: trên khổ này nó chiếm mất chỗ của tên món */
+    .pos-shop-theme--mobile #pos-compact-cart-table tbody td[data-cell-key="note"] span {
+        display: none;
+    }
+
+    /* Bản gốc 18px — vừa cho chuột, không đủ cho ngón tay */
+    .pos-shop-theme--mobile .pos-compact-row-remove {
+        width: 42px;
+        min-width: 42px;
+        height: 42px;
+        min-height: 42px;
+        border-radius: 12px;
+        border-color: #FDA29B;
+        background: #FEF3F2;
+        color: #B42318;
+        font-size: 24px;
     }
 
     /* Nút +/- số lượng: chỗ chạm nhiều nhất, cho to hẳn */
@@ -1303,9 +1366,12 @@ defined('ABSPATH') || exit;
         transform: translateX(-50%);
         width: min(480px, 100%);
         max-width: 100%;
-        /* Bàn phím bật lên thì màn còn rất thấp: cho dải tự cuộn, đừng tràn */
-        max-height: 62vh;
-        overflow-y: auto;
+        max-height: 72vh;
+        /*
+         * overflow PHẢI để visible: danh sách khách hiện ra khi gõ là khối định
+         * vị tuyệt đối, cho dải tự cuộn thì nó bị cắt cụt ngay mép trên.
+         */
+        overflow: visible;
         z-index: 30;
 
         display: flex;
@@ -1332,9 +1398,58 @@ defined('ABSPATH') || exit;
         to   { transform: translateX(-50%); opacity: 1; }
     }
 
-    /* Hình thức TT: nhãn và ô chọn nằm ngang, tiết kiệm được một dòng */
+    /*
+     * THỨ TỰ BÀY TRONG DẢI — không theo thứ tự thẻ trong HTML.
+     *
+     *     [Khuyến mãi 13]                          [Thu gọn]
+     *     [👤 tên hoặc SĐT khách   ] [ Tiền mặt ▾ ]
+     *     Tiền hàng 489.000        |  Chiết khấu 0
+     *     TỔNG THANH TOÁN               489.000 đ
+     *     [            THANH TOÁN                 ]
+     *
+     * Dải ghim đáy nên mỗi dòng thêm vào là một dòng giỏ hàng mất đi — hai ô
+     * nhập ghép chung một hàng, và nút Thanh toán được trọn hàng cuối.
+     */
+    .pos-shop-theme--mobile .pos-compact-summary__totals > .pos-compact-menu__btn { order: 1; }
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-pay-tools { order: 2; }
+    .pos-shop-theme--mobile .pos-compact-summary__totals .customer-search-container { order: 3; }
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-field--payment { order: 4; }
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-pay-detail { order: 5; }
+    .pos-shop-theme--mobile .pos-compact-summary__line--grand { order: 6; }
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-offset-strip { order: 7; }
+    .pos-shop-theme--mobile .pos-compact-submit { order: 8; }
+
+    /* Ô tìm khách và ô Hình thức TT chia nhau một hàng */
+    .pos-shop-theme--mobile .pos-compact-summary__totals .customer-search-container {
+        flex: 1 1 56%;
+        min-width: 0;
+        margin: 0;
+        padding: 0;
+    }
+
+    /* Nhãn "Khách hàng" bỏ đi — cái hình người trong ô đã nói rồi, mà dải này
+       đang phải tiết kiệm từng dòng một */
+    .pos-shop-theme--mobile .pos-compact-summary__totals .customer-search-container > .pos-compact-field__label {
+        display: none;
+    }
+
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-customer-search__input {
+        min-height: 42px;
+    }
+
+    /*
+     * Danh sách khách MỞ NGƯỢC LÊN TRÊN. Dải đã nằm sát đáy màn, mở xuống dưới
+     * là chui hết ra ngoài màn hình.
+     */
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-customer-dropdown {
+        top: auto;
+        bottom: calc(100% + 6px);
+        max-height: 46vh;
+    }
+
     .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-field--payment {
-        flex: 1 1 100%;
+        flex: 1 1 40%;
+        min-width: 0;
         display: flex;
         align-items: center;
         gap: 8px;
@@ -1343,9 +1458,9 @@ defined('ABSPATH') || exit;
         border: 0;
     }
 
+    /* Nhãn nằm ngang, và chỉ hiện khi còn chỗ — ô chọn quan trọng hơn cái nhãn */
     .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-field--payment .pos-compact-field__label {
-        flex: 0 0 auto;
-        margin: 0;
+        display: none;
     }
 
     .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-field--payment .pos-compact-input {
@@ -1357,8 +1472,7 @@ defined('ABSPATH') || exit;
 
     /* Chip "Thu gọn" vẫn giữ: bàn phím bật lên thì cần hạ dải xuống cho thấp */
     .pos-shop-theme--mobile .pos-compact-summary__totals .pos-pay-tools {
-        order: -1;
-        flex: 1 1 100%;
+        flex: 1 1 auto;
         justify-content: flex-end;
         margin: 0;
     }
@@ -1400,27 +1514,52 @@ defined('ABSPATH') || exit;
      * còn lại. Thanh toán là nút bấm nhiều nhất cả ca, trên điện thoại nó phải
      * to và nằm chỗ ngón cái với tới.
      */
+    /*
+     * Khuyến mãi lên hàng trên cùng, cạnh chip "Thu gọn": nó là việc thỉnh
+     * thoảng mới làm, không đáng chiếm chỗ của nút Thanh toán.
+     */
     .pos-shop-theme--mobile .pos-compact-summary__totals > .pos-compact-menu__btn {
-        flex: 0 0 118px;
-        min-height: 54px;
+        flex: 0 0 auto;
+        /* Vẫn phải đủ 42px như mọi thứ bấm được khác — ngón tay không nhỏ lại
+           chỉ vì cái nút được xếp xuống hàng phụ */
+        min-height: 42px;
         margin: 0;
-        padding: 6px 8px;
+        padding: 4px 12px;
         font-size: 13px;
         white-space: nowrap;
     }
 
+    /*
+     * NÚT THANH TOÁN ĂN TRỌN HÀNG CUỐI.
+     *
+     * Bản trước chia hàng với nút Khuyến mãi nên còn chưa tới hai phần ba bề
+     * ngang — nút bấm nhiều nhất cả ca mà lại nhỏ hơn cả dòng tổng tiền.
+     */
     .pos-shop-theme--mobile .pos-compact-submit {
-        flex: 1 1 0;
+        flex: 1 1 100%;
         min-width: 0;
-        min-height: 54px;
+        min-height: 64px;
         margin: 0;
-        font-size: 19px;
+        padding: 10px 12px;
+        font-size: 22px;
         font-weight: 800;
+        letter-spacing: 0.2px;
     }
 
-    /* Nút hoàn kết hợp đổi trả chữ dài gấp ba, cho nó nguyên một hàng */
+    /*
+     * "Thu gọn" vẫn phải thu được thật.
+     *
+     * Bản gốc hạ nút xuống 44px khi thu gọn, nhưng luật đó nằm trước luật ở đây
+     * nên bị luật 64px này đè — bấm Thu gọn mà dải vẫn cao y nguyên. Khai lại
+     * cho đúng trạng thái thu gọn: thấp hơn, nhưng vẫn đủ khổ chạm.
+     */
+    .pos-shop-theme--mobile .pos-compact-summary__totals.is-mini .pos-compact-submit {
+        min-height: 48px;
+        font-size: 17px;
+    }
+
+    /* Nút hoàn kết hợp đổi trả chữ dài gấp ba, hạ cỡ chữ cho vừa một hàng */
     .pos-shop-theme--mobile .pos-compact-submit--offset {
-        flex: 1 1 100%;
         font-size: 15px;
     }
 
@@ -1615,6 +1754,27 @@ defined('ABSPATH') || exit;
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-search-modal__footer > div > button {
         flex: 1 1 0;
         justify-content: center;
+    }
+
+    /*
+     * DÒNG "KHÔNG CÓ GÌ" PHẢI TRÙM CẢ HÀNG.
+     *
+     * Hai bảng này đã bày lại thành thẻ: mỗi hàng là một lưới 5 cột hẹp. Ô báo
+     * rỗng vốn là một ô colspan="10" trải hết bảng, nay rơi vào đúng một cột
+     * con con — chữ bị bẻ dọc, mỗi dòng một chữ cái, nhìn như giao diện vỡ. Đó
+     * chính là cái ảnh chụp lúc đơn chưa có khuyến mãi nào.
+     */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td.pos-compact-table__empty,
+    .pos-shop-theme--mobile .pos-compact-table--search tbody td.pos-compact-table__empty {
+        grid-column: 1 / -1;
+        justify-self: stretch;
+        width: auto !important;
+        min-width: 0 !important;
+        max-width: none !important;
+        padding: 18px 12px;
+        text-align: center;
+        white-space: normal;
+        color: #6B7280;
     }
 
     /* Ô lọc và hàng nút: cùng khổ chạm với phần còn lại của giao diện */
