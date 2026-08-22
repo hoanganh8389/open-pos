@@ -94,8 +94,15 @@ class TGS_POS_Shop_Theme_Report
                 ? sanitize_key((string) $options[TGS_POS_Shop_Theme::OPTION]->option_value)
                 : $default;
 
-            // Option chứa khoá đã bị gỡ khỏi danh mục thì thực tế đang chạy mặc định
-            $known = isset($themes[$key]);
+            /*
+             * Option chứa khoá đã bị gỡ khỏi danh mục thì thực tế đang chạy mặc định.
+             *
+             * Tính luôn hai bản màn chạm: shop nào còn sót 'dien_thoai' từ hồi
+             * chúng vẫn chọn được thì máy quầy của họ nay đã chạy mặc định rồi —
+             * báo cáo phải nói đúng cái đang hiện trên màn, không phải cái còn
+             * nằm trong bảng.
+             */
+            $known = isset($themes[$key]) && !TGS_POS_Shop_Theme::is_auto_only($key);
             if (!$known) {
                 $key = $default;
             }

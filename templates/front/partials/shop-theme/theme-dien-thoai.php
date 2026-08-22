@@ -84,10 +84,16 @@ defined('ABSPATH') || exit;
         /* Bậc đậm của CHÍNH màu nhấn — dùng cho trạng thái đang mở / đang bấm */
         --m-accent-dark: #4338CA;
         --m-accent-soft: #EEF0FF;
+        /*
+         * Chiều cao dải tiền ghim đáy màn. Khung chừa đúng chừng này ở dưới
+         * cùng, nếu không thì phần cuối nội dung nằm khuất sau dải, cuộn hết cỡ
+         * cũng không đọc được.
+         */
+        --m-pay-h: 236px;
 
         max-width: 480px;
         margin: 0 auto;
-        padding: 8px 8px 0;
+        padding: 8px 8px var(--m-pay-h);
         /*
          * Cao theo nội dung, cho tràn ra ngoài để CẢ TRANG cuộn như một trang
          * web trên điện thoại. Bản gốc khoá height:100% + overflow:hidden cho
@@ -1271,21 +1277,43 @@ defined('ABSPATH') || exit;
     }
 
     /* =========================================================
-     * 9. TỔNG TIỀN + NÚT THANH TOÁN — dính đáy màn
+     * 9. DẢI TIỀN + NÚT THANH TOÁN — GHIM CỨNG ĐÁY MÀN
      *
-     * Bản gốc là thẻ nổi position:fixed ghim góc phải dưới, rộng 292px; trên
-     * khổ 480px nó đè lên khối khách hàng. Kéo về trong luồng, rộng hết khung.
+     * position: sticky ở bản trước KHÔNG dính được. Khối này là con cuối cùng
+     * của khung, mép dưới của cha trùng luôn mép dưới của nó, nên chẳng còn
+     * quãng nào để nó trượt — kết quả là nó chỉ nằm ở cuối trang, cuộn lên xem
+     * giỏ hàng là mất hút. Mà tiền hàng, chiết khấu, tổng và nút Thanh toán là
+     * bốn thứ nhân viên liếc liên tục lúc thu tiền.
+     *
+     * Nay ghim cứng vào đáy MÀN (fixed), bó đúng khổ khung 480px và canh giữa.
+     *
+     * Bày lại cho thấp hết mức — dải này ăn màn của giỏ hàng:
+     *
+     *     Hình thức TT [ Tiền mặt ▾ ]            (Thu gọn)
+     *     Tiền hàng 450.000   |   Chiết khấu 0
+     *     TỔNG THANH TOÁN            450.000 đ
+     *     [ Khuyến mãi 2 ][     THANH TOÁN     ]
      * ======================================================= */
 
     .pos-shop-theme--mobile .pos-compact-summary__totals {
-        position: sticky;
-        left: auto;
+        position: fixed;
+        left: 50%;
         right: auto;
         bottom: 0;
-        width: auto;
+        transform: translateX(-50%);
+        width: min(480px, 100%);
+        max-width: 100%;
+        /* Bàn phím bật lên thì màn còn rất thấp: cho dải tự cuộn, đừng tràn */
+        max-height: 62vh;
+        overflow-y: auto;
         z-index: 30;
+
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
         padding: 8px;
-        margin: 8px -8px 0;
+        margin: 0;
         background: var(--m-surface);
         border: 0;
         border-top: 1px solid var(--m-line);
@@ -1294,43 +1322,106 @@ defined('ABSPATH') || exit;
         animation: dt-thanh-len 240ms ease-out both;
     }
 
+    /*
+     * Khung hình đã canh giữa bằng translateX(-50%) nên hiệu ứng phải giữ lấy
+     * phép dịch đó ở cả hai đầu; viết transform: none như bản trước là dải nhảy
+     * sang phải nửa khổ ngay khi chạy xong.
+     */
     @keyframes dt-thanh-len {
-        from { transform: translateY(8px); opacity: 0; }
-        to   { transform: none; opacity: 1; }
+        from { transform: translate(-50%, 10px); opacity: 0; }
+        to   { transform: translateX(-50%); opacity: 1; }
     }
 
-    /*
-     * Ô Hình thức TT được PHP in xuống đây (xem $tgs_payment_field_html) — nó
-     * là thứ đổi thường xuyên nhất lúc thu tiền, phải nằm cạnh chỗ nhìn số.
-     */
+    /* Hình thức TT: nhãn và ô chọn nằm ngang, tiết kiệm được một dòng */
     .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-field--payment {
-        margin-bottom: 6px;
-        padding-bottom: 6px;
-        border-bottom: 1px solid var(--m-line-soft);
+        flex: 1 1 100%;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0;
+        padding: 0;
+        border: 0;
+    }
+
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-field--payment .pos-compact-field__label {
+        flex: 0 0 auto;
+        margin: 0;
     }
 
     .pos-shop-theme--mobile .pos-compact-summary__totals .pos-compact-field--payment .pos-compact-input {
-        min-height: 44px;
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 42px;
         font-weight: 700;
     }
 
-    .pos-shop-theme--mobile .pos-compact-summary__line--grand {
-        background: var(--m-accent);
-        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24);
+    /* Chip "Thu gọn" vẫn giữ: bàn phím bật lên thì cần hạ dải xuống cho thấp */
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-pay-tools {
+        order: -1;
+        flex: 1 1 100%;
+        justify-content: flex-end;
+        margin: 0;
+    }
+
+    /* Tiền hàng và Chiết khấu chia đôi một hàng, khỏi tốn hai dòng */
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-pay-detail {
+        flex: 1 1 calc(50% - 3px);
+        min-width: 0;
+        margin: 0;
+        padding: 0 2px;
+        font-size: 12.5px;
+    }
+
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-pay-detail strong {
+        font-size: 13.5px;
     }
 
     .pos-shop-theme--mobile .pos-compact-summary__line--grand {
+        flex: 1 1 100%;
+        margin: 0;
         padding: 7px 12px 8px;
         border-radius: 10px;
+        background: var(--m-accent);
+        box-shadow: 0 4px 12px rgba(79, 70, 229, 0.24);
     }
 
     .pos-shop-theme--mobile .pos-compact-summary__line--grand strong {
         font-size: 23px;
     }
 
+    /* Dải đối trừ chiếm nguyên một hàng: đó là mấy con số phải đọc kỹ */
+    .pos-shop-theme--mobile .pos-compact-summary__totals .pos-offset-strip {
+        flex: 1 1 100%;
+        margin: 0;
+    }
+
+    /*
+     * Hàng cuối: Khuyến mãi bó đúng bề ngang nó cần, Thanh toán ăn hết phần
+     * còn lại. Thanh toán là nút bấm nhiều nhất cả ca, trên điện thoại nó phải
+     * to và nằm chỗ ngón cái với tới.
+     */
+    .pos-shop-theme--mobile .pos-compact-summary__totals > .pos-compact-menu__btn {
+        flex: 0 0 118px;
+        min-height: 54px;
+        margin: 0;
+        padding: 6px 8px;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
     .pos-shop-theme--mobile .pos-compact-submit {
-        min-height: 48px;
-        font-size: 17px;
+        flex: 1 1 0;
+        min-width: 0;
+        min-height: 54px;
+        margin: 0;
+        font-size: 19px;
+        font-weight: 800;
+    }
+
+    /* Nút hoàn kết hợp đổi trả chữ dài gấp ba, cho nó nguyên một hàng */
+    .pos-shop-theme--mobile .pos-compact-submit--offset {
+        flex: 1 1 100%;
+        font-size: 15px;
     }
 
     /* =========================================================
@@ -1381,11 +1472,21 @@ defined('ABSPATH') || exit;
     }
 
     /* Mỗi dòng khuyến mãi là một thẻ: ô tick bên trái, thông tin bên phải */
+    /*
+     * NĂM CỘT, KHÔNG PHẢI BA.
+     *
+     * Bản trước ba cột, rồi nhét cả ĐVT · SL tặng · tồn vào chung MỘT ô lưới và
+     * đẩy chúng ra khỏi nhau bằng margin-left cố định. Các ô cùng một chỗ trên
+     * lưới thì CHỒNG LÊN NHAU — chỉ cần một hàng có ĐVT dài hơn ("Hộp lớn") là
+     * chữ đè chữ. Nay mỗi mảnh một cột thật, dài ngắn thế nào cũng tự tránh.
+     *
+     *   c1: ô tick   c2: ĐVT   c3: SL tặng   c4: tồn (co giãn)   c5: số tiền
+     */
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody tr {
         display: grid;
-        grid-template-columns: 30px minmax(0, 1fr) auto;
+        grid-template-columns: 30px auto auto minmax(0, 1fr) auto;
         align-items: center;
-        gap: 2px 10px;
+        gap: 2px 8px;
         padding: 10px 12px;
         border-bottom: 1px solid #E4E7EC;
     }
@@ -1416,13 +1517,13 @@ defined('ABSPATH') || exit;
     /* Hàng 1: nhãn ưu đãi + tên hàng đi liền nhau */
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="loai"] {
         grid-row: 1;
-        grid-column: 2;
+        grid-column: 2 / 5;
         justify-self: start;
     }
 
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="ten"] {
         grid-row: 2;
-        grid-column: 2 / -1;
+        grid-column: 2 / 5;
         justify-self: start;
         font-size: 13.5px;
         font-weight: 700;
@@ -1433,34 +1534,35 @@ defined('ABSPATH') || exit;
     /* Hàng 1 bên phải: mã hàng — mốc dò hàng, để đậm màu nhấn */
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sku"] {
         grid-row: 1;
-        grid-column: 3;
+        grid-column: 5;
         justify-self: end;
         font-size: 12.5px;
         font-weight: 700;
         color: #4F46E5;
     }
 
-    /*
-     * Hàng 3: ĐVT · SL tặng · tồn — ba ô vốn là ba cột riêng, nay xếp cùng một
-     * hàng và tự nối bằng dấu chấm giữa, đọc như một dòng chú thích.
-     */
+    /* Hàng 3: ĐVT · tặng · tồn — ba cột riêng, đọc như một dòng chú thích */
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="dvt"],
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_tang"],
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_ton"] {
         grid-row: 3;
-        grid-column: 2;
-        display: inline-block;
+        justify-self: start;
         width: auto !important;
         font-size: 12px;
+        white-space: nowrap;
         color: #667085;
     }
 
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="dvt"] {
+        grid-column: 2;
+    }
+
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_tang"] {
-        margin-left: 44px;
+        grid-column: 3;
     }
 
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_ton"] {
-        margin-left: 96px;
+        grid-column: 4 / -1;
     }
 
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_tang"]::before {
@@ -1474,7 +1576,7 @@ defined('ABSPATH') || exit;
     /* Giá khuyến mãi: con số quyết định, nằm bên phải hàng 2 */
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="gia_km"] {
         grid-row: 2;
-        grid-column: 3;
+        grid-column: 5;
         justify-self: end;
         font-size: 14.5px;
         font-weight: 800;
@@ -1528,7 +1630,9 @@ defined('ABSPATH') || exit;
     }
 
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-search-modal__footer button {
-        min-height: 46px;
+        min-height: 52px;
+        font-size: 15px;
+        font-weight: 700;
     }
 
     /* =========================================================

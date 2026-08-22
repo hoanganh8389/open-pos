@@ -3856,6 +3856,21 @@ if (
 
     <?php
     /*
+     * DO KHỔ MÀN NGAY ĐẦU TRANG.
+     *
+     * Đặt ở đây, trước mọi khối có chữ, để lần đầu một máy mở bằng điện
+     * thoại thì nó tải lại sớm nhất có thể, không kịp bày ra một màn sản phẩm
+     * theo kiểu máy bàn rồi mới giật.
+     *
+     * $reload = true: đây đúng là màn có markup đổi theo khổ.
+     */
+    if (class_exists('TGS_POS_Shop_Theme')) {
+        TGS_POS_Shop_Theme::render_device_probe(true);
+    }
+    ?>
+
+    <?php
+    /*
      * Giao diện màn chờ có nhiều mẫu (mặc định / Trung Thu / …). Đổi mẫu ở
      * templates/front/partials/splash/splash-config.php — chỉ một hằng số.
      * Phần bán hàng phía dưới không liên quan gì tới khối này.
