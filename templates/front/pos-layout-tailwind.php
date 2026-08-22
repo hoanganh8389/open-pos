@@ -4074,6 +4074,9 @@ if (
          */
         $tgs_touch_theme = (strpos(' ' . $tgs_shop_theme_class . ' ', ' pos-shop-theme--mobile ') !== false);
 
+        // Riêng máy tính bảng: màn rộng nên vài khối được mở sẵn, không gập
+        $tgs_tablet_theme = (strpos(' ' . $tgs_shop_theme_class . ' ', ' pos-shop-theme--tablet ') !== false);
+
         /*
          * BA KHỐI GẬP LẠI TRÊN ĐIỆN THOẠI.
          *
@@ -4088,20 +4091,49 @@ if (
          *
          * CHỈ in cho giao diện điện thoại. Giao diện PC không sinh thêm thẻ nào.
          */
-        $tgs_fold_open = static function ($label, $hint = '') use ($tgs_touch_theme) {
+        /*
+         * $mo_san_tren_tablet — khối này KHÔNG gập trên máy tính bảng.
+         *
+         * Màn 1024px rộng gấp đôi điện thoại: mấy ô thông tin phiếu (số phiếu,
+         * ngày, ca, nguồn bán) bày ba cột là vừa một hàng, không việc gì phải
+         * bắt nhân viên chạm mở rồi chạm đóng. Trên điện thoại thì vẫn gập, ở
+         * đó từng dòng đều là chỗ của giỏ hàng.
+         *
+         * $tgs_fold_kieu nhớ từng khối đã mở kiểu nào, để đóng cho đúng thẻ —
+         * <details> và <div> đóng khác nhau.
+         */
+        $tgs_fold_kieu = [];
+
+        $tgs_fold_open = static function ($label, $hint = '', $mo_san_tren_tablet = false) use (
+            $tgs_touch_theme,
+            $tgs_tablet_theme,
+            &$tgs_fold_kieu
+        ) {
             if (!$tgs_touch_theme) {
                 return;
             }
+
+            if ($mo_san_tren_tablet && $tgs_tablet_theme) {
+                $tgs_fold_kieu[] = 'mo';
+                echo '<div class="pos-m-fold pos-m-fold--mo">'
+                    . '<div class="pos-m-fold__head">'
+                    . '<span class="pos-m-fold__label">' . esc_html($label) . '</span>'
+                    . '</div><div class="pos-m-fold__body">';
+                return;
+            }
+
+            $tgs_fold_kieu[] = 'gap';
             echo '<details class="pos-m-fold"><summary class="pos-m-fold__head">'
                 . '<span class="pos-m-fold__label">' . esc_html($label) . '</span>'
                 . ($hint !== '' ? '<span class="pos-m-fold__hint">' . esc_html($hint) . '</span>' : '')
                 . '</summary><div class="pos-m-fold__body">';
         };
 
-        $tgs_fold_close = static function () use ($tgs_touch_theme) {
-            if ($tgs_touch_theme) {
-                echo '</div></details>';
+        $tgs_fold_close = static function () use ($tgs_touch_theme, &$tgs_fold_kieu) {
+            if (!$tgs_touch_theme) {
+                return;
             }
+            echo array_pop($tgs_fold_kieu) === 'mo' ? '</div></div>' : '</div></details>';
         };
         if (class_exists('TGS_POS_Shop_Theme')) {
             TGS_POS_Shop_Theme::render();
@@ -4502,7 +4534,7 @@ if (
                                 </div>
                             </div>
 
-<?php $tgs_fold_open('Thông tin phiếu', 'số phiếu · ngày · ca · TT'); ?>
+<?php $tgs_fold_open('Thông tin phiếu', 'số phiếu · ngày · ca · TT', true); ?>
                             <div class="pos-compact-meta-grid">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Số phiếu xuất</label>
