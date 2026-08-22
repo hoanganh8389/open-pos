@@ -3845,9 +3845,12 @@ if (
          * chẳng có lỗi nào báo. Đã dính đúng vậy một lần.
          */
         $tgs_body_shell_class = (string) (TGS_POS_Shop_Theme::active()['shell_class'] ?? '');
-        $tgs_body_theme_slug = str_replace('pos-shop-theme--', '', $tgs_body_shell_class);
-        if ($tgs_body_theme_slug !== '') {
-            echo ' pos-theme-' . esc_attr($tgs_body_theme_slug);
+        // Khung có thể mang nhiều class (bản máy tính bảng mang cả hai) — in đủ
+        foreach (preg_split('/\s+/', trim($tgs_body_shell_class)) as $tgs_body_one) {
+            $tgs_body_theme_slug = str_replace('pos-shop-theme--', '', (string) $tgs_body_one);
+            if ($tgs_body_theme_slug !== '') {
+                echo ' pos-theme-' . esc_attr($tgs_body_theme_slug);
+            }
         }
     }
 ?>" x-data="initPosApp()" x-init="init()"
@@ -4060,7 +4063,16 @@ if (
          * rất khó phân biệt hàng, có ảnh mới nhận ra nhanh. Kèm loading="lazy"
          * nên lúc bảng gợi ý còn đóng cũng không tải ảnh nào.
          */
-        $tgs_mobile_theme = ($tgs_shop_theme_class === 'pos-shop-theme--mobile');
+        /*
+         * Bật cho MỌI giao diện màn chạm, không riêng điện thoại.
+         *
+         * Bản máy tính bảng mang cả hai class (xem TGS_POS_Shop_Theme::themes)
+         * vì nó là bản điện thoại nới rộng — nên phần markup riêng của màn chạm
+         * ở dưới cũng phải in ra cho nó. So sánh bằng dấu === như bản trước thì
+         * chuỗi hai class không khớp, tablet mất sạch khối gập, ảnh sản phẩm,
+         * thẻ nhân viên và ô Hình thức TT trong dải tiền.
+         */
+        $tgs_touch_theme = (strpos(' ' . $tgs_shop_theme_class . ' ', ' pos-shop-theme--mobile ') !== false);
 
         /*
          * BA KHỐI GẬP LẠI TRÊN ĐIỆN THOẠI.
@@ -4076,8 +4088,8 @@ if (
          *
          * CHỈ in cho giao diện điện thoại. Giao diện PC không sinh thêm thẻ nào.
          */
-        $tgs_fold_open = static function ($label, $hint = '') use ($tgs_mobile_theme) {
-            if (!$tgs_mobile_theme) {
+        $tgs_fold_open = static function ($label, $hint = '') use ($tgs_touch_theme) {
+            if (!$tgs_touch_theme) {
                 return;
             }
             echo '<details class="pos-m-fold"><summary class="pos-m-fold__head">'
@@ -4086,8 +4098,8 @@ if (
                 . '</summary><div class="pos-m-fold__body">';
         };
 
-        $tgs_fold_close = static function () use ($tgs_mobile_theme) {
-            if ($tgs_mobile_theme) {
+        $tgs_fold_close = static function () use ($tgs_touch_theme) {
+            if ($tgs_touch_theme) {
                 echo '</div></details>';
             }
         };
@@ -4156,7 +4168,7 @@ if (
 
                         <?php
                         // Giao diện điện thoại: thẻ nhân viên nằm ngay cạnh tên shop
-                        if ($tgs_mobile_theme) {
+                        if ($tgs_touch_theme) {
                             echo $tgs_account_html;
                         }
                         ?>
@@ -4327,7 +4339,7 @@ if (
                              * Nên với giao diện điện thoại, khối này được in ở hàng đầu trang,
                              * cạnh logo. Markup y hệt nhau, chỉ khác chỗ in.
                              */
-                            if (!$tgs_mobile_theme) {
+                            if (!$tgs_touch_theme) {
                                 echo $tgs_account_html;
                             }
                             ?>
@@ -4395,7 +4407,7 @@ if (
                                                         x-text="product.sku || product.barcodeMain || '—'"></td>
                                                     <td data-search-key="name" class="text-left"
                                                         :title="product.name">
-                                                        <?php if ($tgs_mobile_theme) : ?>
+                                                        <?php if ($tgs_touch_theme) : ?>
                                                             <img class="pos-search-thumb" alt="" loading="lazy"
                                                                 :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
                                                                 onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">
@@ -4534,7 +4546,7 @@ if (
                                 </div>
                                 <?php
                                 $tgs_payment_field_html = ob_get_clean();
-                                if (!$tgs_mobile_theme) {
+                                if (!$tgs_touch_theme) {
                                     echo $tgs_payment_field_html;
                                 }
                                 ?>
@@ -4647,7 +4659,7 @@ if (
                                              "KM -x" (được giảm tiền) — thay cho icon ở cột STT vì
                                              icon chỉ nói có ưu đãi, không nói ưu đãi kiểu gì. -->
                                         <td data-cell-key="name" class="text-left">
-                                            <?php if ($tgs_mobile_theme) : ?>
+                                            <?php if ($tgs_touch_theme) : ?>
                                                 <?php
                                                 /*
                                                  * Ảnh hàng trong giỏ — chỉ in cho giao diện điện thoại.
@@ -4937,7 +4949,7 @@ if (
                                 </div>
                                 <?php
                                 $tgs_customer_search_html = ob_get_clean();
-                                if (!$tgs_mobile_theme) {
+                                if (!$tgs_touch_theme) {
                                     echo $tgs_customer_search_html;
                                 }
                                 ?>
@@ -5161,10 +5173,10 @@ if (
                              * Giao diện điện thoại: hai ô hay dùng nhất lúc chốt đơn — tìm khách
                              * và Hình thức TT — ghim luôn vào dải tiền, khỏi cuộn đi tìm.
                              */
-                            if ($tgs_mobile_theme && isset($tgs_customer_search_html)) {
+                            if ($tgs_touch_theme && isset($tgs_customer_search_html)) {
                                 echo $tgs_customer_search_html;
                             }
-                            if ($tgs_mobile_theme && isset($tgs_payment_field_html)) {
+                            if ($tgs_touch_theme && isset($tgs_payment_field_html)) {
                                 echo $tgs_payment_field_html;
                             }
                             ?>

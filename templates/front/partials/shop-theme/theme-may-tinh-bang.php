@@ -2,331 +2,243 @@
 
 /**
  * GIAO DIỆN BÁN HÀNG — MÁY TÍNH BẢNG
+ * =============================================================================
  *
- * Không phải "bản thu nhỏ của màn PC". Đây là màn hình CHẠM: ngón tay to hơn
- * con trỏ chuột nhiều lần, và nhân viên đứng bán chứ không ngồi.
+ * ĐÂY LÀ BẢN ĐIỆN THOẠI NỚI RỘNG RA, KHÔNG PHẢI MỘT BỘ CSS KHÁC.
  *
- * ── BỐN THỨ ĐỔI SO VỚI BẢN MẶC ĐỊNH ────────────────────────────────────────
+ * Bản trước là bản PC phóng to: nút to hơn, chữ lớn hơn, còn cách bày vẫn là
+ * bảng 13 cột. Mỗi lần đụng vào lại lòi ra một lỗi bày biện, mà bản điện thoại
+ * thì đã đi qua rất nhiều vòng chỉnh trên máy thật — bảng hàng thành thẻ, dải
+ * tiền ghim đáy màn, ô tìm khách ngay trong dải, nút xoá dòng đủ khổ chạm.
  *
- * 1. MỌI THỨ BẤM ĐƯỢC ≥ 44px. Đây là mức tối thiểu để ngón tay bấm trúng mà
- *    không phải nhắm. Nút 32px của bản PC trên tablet là bấm ba lần trúng một.
+ * Nên bản này nạp thẳng bản điện thoại rồi chỉ chỉnh phần khác đi:
  *
- * 2. Chữ to hơn một bậc (15px). Tablet để trên quầy, mắt xa hơn màn laptop.
+ *   1. include theme-dien-thoai.php  → toàn bộ cách bày đã chỉnh xong
+ *   2. khối CSS bên dưới             → nới cho hợp màn rộng
  *
- * 3. Hàng trong bảng cao hơn, và giãn cách giữa các dòng rộng ra — chạm nhầm
- *    dòng bên cạnh là sửa số lượng của món khác.
+ * Khung mang CẢ HAI class (xem TGS_POS_Shop_Theme::themes):
  *
- * 4. Màn hẹp thì GIẤU BỚT CỘT, không thu nhỏ chữ. Ẩn theo data-cell-key nên
- *    luôn đúng cột dù sau này đảo thứ tự cột trong bảng.
+ *      pos-shop-theme--mobile   → luật của bản điện thoại ăn vào đây
+ *      pos-shop-theme--tablet   → phần nới rộng, viết trong file này
  *
- * ── GIỮ NGUYÊN NHƯ MỌI GIAO DIỆN KHÁC ──────────────────────────────────────
+ * Sửa cách bày thì sửa bên bản điện thoại, cả hai máy cùng theo. Chép hẳn một
+ * bộ CSS thứ hai thì sớm muộn hai máy cũng hiện hai kiểu khác nhau.
  *
- * Mọi selector nằm dưới .pos-shop-theme--tablet. Chỉ đổi NỀN, MÀU, KÍCH THƯỚC —
- * không đụng cách bán, cách tính tiền, cách trừ kho.
+ * ── KHÁC BẢN ĐIỆN THOẠI Ở ĐÂU ──────────────────────────────────────────────
+ *
+ *   • Khung trải hết bề ngang (tối đa 1024px) thay vì bó 480px
+ *   • Thẻ hàng trong giỏ xếp HAI cột — màn rộng nhìn được nhiều dòng hơn
+ *   • Dải tiền ghim đáy bày ngang: ô nhập một hàng, tổng tiền và nút một hàng
+ *   • Chữ và ảnh sản phẩm lớn hơn một bậc; máy để trên quầy, mắt xa hơn
  *
  * @package tgs_pos
  */
 
 defined('ABSPATH') || exit;
+
+/*
+ * Nạp bản điện thoại trước. Thứ tự quan trọng: luật ở file này phải đứng SAU
+ * để đè được luật cùng độ mạnh của bản kia.
+ */
+require __DIR__ . '/theme-dien-thoai.php';
 ?>
 
 <style>
-    /* ── Khung ngoài: xanh mòng két trên nền xám lạnh ────────────────────── */
-    /*
-     * BÓ BỀ NGANG VỀ ĐÚNG KHỔ MÁY TÍNH BẢNG — KỂ CẢ KHI MỞ TRÊN MÁY TÍNH.
+    /* =========================================================
+     * 1. KHUNG — TRẢI HẾT BỀ NGANG
      *
-     * Giao diện này do shop CHỌN, không phải do màn hình quyết định. Mở trên
-     * máy tính mà vẫn trải hết 1920px thì không xem thử được, cũng không dò lỗi
-     * được trước khi giao máy cho nhân viên.
+     * Bản điện thoại bó khung ở 480px và canh giữa: đúng cho màn 390px, nhưng
+     * trên máy tính bảng 1024px thì thành một cột hẹp giữa màn, hai bên bỏ
+     * trống hơn nửa màn hình.
      *
-     * 1024px = tablet nằm ngang. Trên máy tính bảng thật thì con số này không
-     * có tác dụng gì, nên hai bên nhìn y hệt nhau.
-     */
+     * 1024px = máy tính bảng nằm ngang. Trên máy thật con số này không cắt gì
+     * cả; nó chỉ có tác dụng khi mở xem thử trên máy tính màn rộng, để còn dò
+     * lỗi trước khi giao máy cho nhân viên.
+     * ======================================================= */
+
     .pos-shop-theme--tablet {
         max-width: 1024px;
-        margin: 0 auto;
-        background:
-            radial-gradient(680px 420px at 100% 0%, rgba(13, 148, 136, 0.10), transparent 70%),
-            #EEF3F6;
+        padding: 12px 12px 0;
         font-size: 15px;
 
         /*
-         * Khai làm "khung chứa" để luật giấu cột bên dưới đo BỀ NGANG CỦA CHÍNH
-         * KHUNG NÀY, không đo bề ngang cửa sổ trình duyệt. Đo cửa sổ thì mở
-         * trên máy tính 1920px sẽ không giấu cột nào, trong khi khung thật chỉ
-         * rộng 1024px — 13 cột chen nhau, xem thử ra một thứ khác hẳn máy thật.
+         * Dải tiền bên dưới thấp hơn bản điện thoại (ô nhập dồn được vào một
+         * hàng), nên chỗ chừa ở cuối trang cũng rút lại theo.
          */
-        container-type: inline-size;
-        container-name: pos-tablet;
-    }
-
-    /* Trên màn rộng thì viền lại cho ra dáng một chiếc máy, khỏi tưởng vỡ layout */
-    @media (min-width: 1280px) {
-        .pos-shop-theme--tablet {
-            border-left: 1px solid #CBD9DE;
-            border-right: 1px solid #CBD9DE;
-            box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.06), 0 18px 50px rgba(11, 71, 65, 0.14);
-        }
-    }
-
-    .pos-shop-theme--tablet .pos-compact-panel {
-        background: #FFFFFF;
-        border-color: #CBD9DE;
-        border-radius: 16px;
-        animation: tb-vao 260ms ease-out both;
-    }
-
-    /* Vào màn một nhịp rất nhẹ — đủ để thấy các khối tách nhau, không phải hiệu ứng */
-    @keyframes tb-vao {
-        from { opacity: 0; transform: translateY(4px); }
-        to   { opacity: 1; transform: none; }
-    }
-
-    /* ── Thanh menu: nút to, bấm bằng ngón cái ───────────────────────────── */
-    .pos-shop-theme--tablet .pos-compact-menu__group-toggle {
-        min-height: 46px;
-        padding-left: 16px;
-        padding-right: 16px;
-        font-size: 15px;
-        background: #0F766E;
-        border-color: #0F766E;
-        color: #FFFFFF;
-    }
-
-    .pos-shop-theme--tablet .pos-compact-menu__group.is-open .pos-compact-menu__group-toggle {
-        background: #115E59;
-        border-color: #115E59;
-    }
-
-    .pos-shop-theme--tablet .pos-compact-menu__btn--child {
-        min-height: 44px;
-        font-size: 15px;
-        background: #F0FAF8;
-        border-color: #B7E0DA;
-        color: #0F5F59;
-    }
-
-    .pos-shop-theme--tablet .pos-compact-menu__btn--promoted {
-        min-height: 46px;
-        padding-left: 16px;
-        padding-right: 16px;
-        background: #F0FAF8;
-        border-color: #B7E0DA;
-        color: #0F5F59;
+        --m-pay-h: 208px;
     }
 
     /*
-     * Xóa giỏ giữ kiểu trung tính của bản gốc — hành động phá hoại thì không tô
-     * cùng tông với phần còn lại. Chỉ nới cho đủ to để bấm.
+     * Máy tính bảng CHÍNH LÀ cái máy, không cần vẽ thêm viền cho ra dáng máy.
+     * Bản điện thoại vẽ viền hai bên từ 768px trở lên để lúc xem thử trên máy
+     * tính không tưởng là vỡ layout — ở đây thì thừa.
      */
-    .pos-shop-theme--tablet .pos-compact-menu__btn--danger {
-        min-height: 46px;
-        background: #FFFFFF;
-        border-color: #E5E7EB;
-        color: #6B7280;
+    @media (min-width: 768px) {
+        .pos-shop-theme--tablet {
+            border-left: 0;
+            border-right: 0;
+            box-shadow: none;
+        }
     }
 
-    .pos-shop-theme--tablet .pos-compact-menu__btn--danger:hover {
-        background: #FEF2F2;
-        border-color: #FCA5A5;
-        color: #B91C1C;
+    /* =========================================================
+     * 2. GIỎ HÀNG — THẺ XẾP HAI CỘT
+     *
+     * Màn rộng gấp đôi thì nhìn được gấp đôi số dòng mà không phải cuộn. Mỗi
+     * thẻ vẫn y nguyên cách bày của bản điện thoại, chỉ là hai thẻ một hàng.
+     * ======================================================= */
+
+    .pos-shop-theme--tablet #pos-compact-cart-table tbody {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 0 10px 10px;
     }
 
-    .pos-shop-theme--tablet .pos-compact-account {
-        min-height: 46px;
-        border-color: #CBD9DE;
+    .pos-shop-theme--tablet #pos-compact-cart-table tbody tr {
+        margin: 0;
     }
 
-    .pos-shop-theme--tablet .pos-compact-account__avatar {
-        background: #0F766E;
+    /* Dòng "chưa có sản phẩm" trải cả hai cột, không nép vào nửa trái */
+    .pos-shop-theme--tablet #pos-compact-cart-table tbody tr.pos-compact-table__empty-row {
+        grid-column: 1 / -1;
     }
 
-    /* ── Ô nhập: cao hơn, chữ to hơn ─────────────────────────────────────── */
-    .pos-shop-theme--tablet .pos-compact-field__label {
-        font-size: 12px;
-        color: #0F5F59;
-    }
-
-    .pos-shop-theme--tablet .pos-compact-input,
-    .pos-shop-theme--tablet .pos-compact-textarea,
-    .pos-shop-theme--tablet .pos-compact-searchbox__input {
-        min-height: 46px;
-        font-size: 15px;
-        border-color: #CBD9DE;
-        border-radius: 12px;
-    }
-
-    .pos-shop-theme--tablet .pos-compact-input:focus,
-    .pos-shop-theme--tablet .pos-compact-textarea:focus,
-    .pos-shop-theme--tablet .pos-compact-searchbox__input:focus {
-        border-color: #0F766E;
-        box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
-    }
-
-    /* Ô tìm sản phẩm là ô gõ nhiều nhất — cho to hơn hẳn phần còn lại */
-    .pos-shop-theme--tablet .pos-compact-searchbox__input {
-        min-height: 52px;
-        font-size: 16px;
-    }
-
-    /* ── Bảng hàng: hàng cao, chạm không nhầm dòng ───────────────────────── */
-    .pos-shop-theme--tablet .pos-compact-table thead th {
-        background: #E7F1F0;
-        color: #0B4741;
-        font-size: 13.5px;
-        padding-top: 12px;
-        padding-bottom: 12px;
-    }
-
-    .pos-shop-theme--tablet .pos-compact-table tbody td {
-        padding-top: 12px;
-        padding-bottom: 12px;
+    /* Chữ và ảnh lớn hơn một bậc: máy để trên quầy, mắt xa hơn màn điện thoại */
+    .pos-shop-theme--tablet #pos-compact-cart-table tbody td[data-cell-key="name"] {
         font-size: 15px;
     }
 
-    .pos-shop-theme--tablet .pos-compact-table tbody tr:nth-of-type(even) td {
-        background: #F7FAFB;
+    .pos-shop-theme--tablet .pos-cart-thumb,
+    .pos-shop-theme--tablet .pos-search-thumb {
+        flex: 0 0 60px;
+        width: 60px;
+        height: 60px;
     }
 
-    .pos-shop-theme--tablet .pos-compact-table tbody tr:not(.pos-compact-table__empty-row):hover td {
-        background: #E7F1F0;
+    /* Ba dòng chữ dưới ảnh lùi vào cho thẳng hàng với khổ ảnh mới */
+    .pos-shop-theme--tablet .pos-compact-table--search tbody td[data-search-key="sku"],
+    .pos-shop-theme--tablet .pos-compact-table--search tbody td[data-search-key="unit"] {
+        padding-left: 70px;
     }
 
-    /* Ô số lượng: hai nút +/- là chỗ chạm nhiều nhất trong cả màn hình */
-    .pos-shop-theme--tablet .pos-compact-qty-cell button,
-    .pos-shop-theme--tablet .pos-compact-qty-cell input {
-        min-width: 44px;
-        min-height: 44px;
+    /* =========================================================
+     * 3. DẢI TIỀN GHIM ĐÁY — BÀY NGANG
+     *
+     *     [Khuyến mãi]                                    [Thu gọn]
+     *     [👤 khách hàng ] [Tiền mặt ▾] [Tiền hàng] [Chiết khấu]
+     *     [ TỔNG THANH TOÁN      ] [      THANH TOÁN       ]
+     *
+     * Bản điện thoại xếp năm hàng vì bề ngang chỉ có 480px. Ở đây bốn ô nhập
+     * và hai con số dồn được vào một hàng, dải thấp đi gần một phần ba — phần
+     * đó trả lại cho giỏ hàng.
+     * ======================================================= */
+
+    .pos-shop-theme--tablet .pos-compact-summary__totals {
+        width: min(1024px, 100%);
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .pos-shop-theme--tablet .pos-compact-summary__totals .customer-search-container {
+        flex: 1 1 36%;
+    }
+
+    .pos-shop-theme--tablet .pos-compact-summary__totals .pos-compact-field--payment {
+        flex: 1 1 24%;
+    }
+
+    .pos-shop-theme--tablet .pos-compact-summary__totals .pos-pay-detail {
+        flex: 1 1 16%;
+        font-size: 13px;
+    }
+
+    .pos-shop-theme--tablet .pos-compact-summary__totals .pos-pay-detail strong {
         font-size: 15px;
     }
 
-    .pos-shop-theme--tablet .pos-compact-table--footer td {
-        background: #E7F1F0;
-        color: #0B4741;
-        font-size: 15px;
-        padding-top: 12px;
-        padding-bottom: 12px;
-    }
-
-    /* ── Thẻ hoá đơn ─────────────────────────────────────────────────────── */
-    .pos-shop-theme--tablet .pos-compact-tab {
-        min-height: 44px;
-        padding-left: 18px;
-        padding-right: 18px;
-        font-size: 15px;
-        border-color: #CBD9DE;
-        color: #0F5F59;
-    }
-
-    .pos-shop-theme--tablet .pos-compact-tab.is-active {
-        background: #0F766E;
-        border-color: #0F766E;
-        color: #FFFFFF;
-    }
-
-    /* ── Khối tiền và nút chốt ───────────────────────────────────────────── */
+    /* Tổng tiền và nút chốt đơn chia nhau hàng cuối */
     .pos-shop-theme--tablet .pos-compact-summary__line--grand {
-        background: linear-gradient(135deg, #0F766E 0%, #14B8A6 100%);
-        box-shadow: 0 4px 14px rgba(15, 118, 110, 0.3);
-        padding-top: 10px;
-        padding-bottom: 11px;
+        flex: 1 1 56%;
+        padding: 8px 14px 9px;
     }
 
     .pos-shop-theme--tablet .pos-compact-summary__line--grand strong {
-        font-size: 30px;
+        font-size: 28px;
     }
 
-    /* Nút chốt đơn: to nhất màn hình, không bao giờ phải nhắm mới bấm trúng */
     .pos-shop-theme--tablet .pos-compact-submit {
-        min-height: 64px;
-        font-size: 20px;
-        border-radius: 14px;
+        flex: 1 1 40%;
+        min-height: 68px;
+        font-size: 23px;
     }
 
-    .pos-shop-theme--tablet .pos-compact-customer-action {
-        min-height: 46px;
-        font-size: 15px;
-        background: #F0FAF8;
-        border-color: #B7E0DA;
-        color: #0F5F59;
+    /* Dải đối trừ là mấy con số phải đọc kỹ — giữ nguyên một hàng riêng */
+    .pos-shop-theme--tablet .pos-compact-summary__totals .pos-offset-strip {
+        flex: 1 1 100%;
     }
-
-    /*
-     * Nút "Xác nhận đổi trả" GIỮ NGUYÊN màu cam của bản gốc. Nó cố ý khác nút
-     * Thanh toán để nhân viên không bấm nhầm.
-     */
 
     /* =========================================================
-     * KHUNG HẸP DẦN — GIẤU CỘT, KHÔNG THU NHỎ CHỮ
-     *
-     * Đo bằng @container (bề ngang của chính khung POS) chứ không @media (bề
-     * ngang cửa sổ): khung đã bó ở 1024px nên hai con số đó khác nhau hẳn khi
-     * mở trên máy tính.
-     *
-     * Ẩn theo data-cell-key/data-column-key chứ không theo thứ tự cột: đảo cột
-     * trong bảng sau này thì luật ẩn vẫn trúng đúng cột.
-     *
-     * Thứ tự hi sinh, ít quan trọng bỏ trước:
-     *   940px : SL tồn, HSD      (tra được ở chỗ khác)
-     *   820px : Thuế, CK(%)      (còn CK bằng tiền là đủ đọc)
-     *   700px : STT, Ghi chú     (chỉ còn: mã, tên, SL, ĐVT, giá, CK, tiền)
-     *
-     * Trình duyệt quá cũ không hiểu @container thì không giấu cột nào — bảng
-     * chật hơn nhưng vẫn bán được, không vỡ.
+     * 4. PHẦN ĐẦU TRANG VÀ MENU
      * ======================================================= */
 
-    @container pos-tablet (max-width: 940px) {
-
-        .pos-shop-theme--tablet .pos-compact-table th[data-column-key="stock"],
-        .pos-shop-theme--tablet .pos-compact-table td[data-cell-key="stock"],
-        .pos-shop-theme--tablet .pos-compact-table th[data-column-key="expiry"],
-        .pos-shop-theme--tablet .pos-compact-table td[data-cell-key="expiry"] {
-            display: none;
-        }
+    /* Khối gập: cao hơn cho dễ chạm, chữ lớn hơn */
+    .pos-shop-theme--tablet .pos-m-fold__head {
+        min-height: 50px;
     }
 
-    @container pos-tablet (max-width: 820px) {
-
-        .pos-shop-theme--tablet .pos-compact-table th[data-column-key="tax"],
-        .pos-shop-theme--tablet .pos-compact-table td[data-cell-key="tax"],
-        .pos-shop-theme--tablet .pos-compact-table th[data-column-key="discount_percent"],
-        .pos-shop-theme--tablet .pos-compact-table td[data-cell-key="discount_percent"] {
-            display: none;
-        }
-
-        /* Đầu trang xếp dọc: logo + tên shop nằm trên, phần còn lại xuống dưới */
-        .pos-shop-theme--tablet .pos-compact-panel--header {
-            grid-template-columns: 1fr;
-        }
-
-        .pos-shop-theme--tablet .pos-compact-meta-grid {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
-        }
-
-        .pos-shop-theme--tablet .pos-compact-summary__line--grand strong {
-            font-size: 26px;
-        }
+    .pos-shop-theme--tablet .pos-m-fold__label {
+        font-size: 14.5px;
     }
 
-    @container pos-tablet (max-width: 700px) {
-
-        .pos-shop-theme--tablet .pos-compact-table th[data-column-key="stt"],
-        .pos-shop-theme--tablet .pos-compact-table td[data-cell-key="stt"],
-        .pos-shop-theme--tablet .pos-compact-table th[data-column-key="note"],
-        .pos-shop-theme--tablet .pos-compact-table td[data-cell-key="note"] {
-            display: none;
-        }
-
-        /* Còn ít cột thì tên hàng ăn hết phần trống, khỏi cắt cụt */
-        .pos-shop-theme--tablet .pos-compact-table td[data-cell-key="name"] {
-            white-space: normal;
-        }
+    /* Menu ba cột: tên nhóm dài, hai cột thì chữ bị cắt */
+    .pos-shop-theme--tablet .pos-compact-menu {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
-    /* Người đã tắt hiệu ứng: bỏ nhịp vào màn, giữ nguyên mọi thứ khác */
-    @media (prefers-reduced-motion: reduce) {
-        .pos-shop-theme--tablet .pos-compact-panel {
-            animation: none !important;
-        }
+    /* Ô thông tin phiếu và thông tin khách: ba cột thay vì một */
+    .pos-shop-theme--tablet .pos-compact-meta-grid,
+    .pos-shop-theme--tablet .pos-compact-customer__details {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* Ô tìm sản phẩm: việc chính của cả màn, cho cao hơn nữa */
+    .pos-shop-theme--tablet .pos-compact-searchbox__input {
+        min-height: 56px;
+        font-size: 17px;
+    }
+
+    /* =========================================================
+     * 5. HỘP THOẠI
+     *
+     * Bản điện thoại cho hộp thoại chiếm trọn màn (480px, không bo góc) vì màn
+     * bé thì nửa vời chỉ tổ chật. Màn rộng thì trả nó về dạng hộp thoại thật,
+     * đứng giữa, có bo góc — phần màn còn lại vẫn thấy được giỏ hàng.
+     * ======================================================= */
+
+    body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-search-modal__dialog {
+        max-width: 780px;
+        height: auto;
+        max-height: 88vh;
+        border-radius: 16px;
+    }
+
+    /* Thẻ khuyến mãi cũng xếp hai cột cho đỡ phải cuộn */
+    body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-table--promo tbody {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 8px;
+    }
+
+    body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-table--promo tbody tr {
+        border: 1px solid #E4E7EC;
+        border-radius: 12px;
+    }
+
+    /* Dòng báo rỗng trải cả hai cột */
+    body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-table--promo tbody tr:has(td.pos-compact-table__empty) {
+        grid-column: 1 / -1;
+        border: 0;
     }
 </style>

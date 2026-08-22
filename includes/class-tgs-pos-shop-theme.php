@@ -55,7 +55,12 @@ class TGS_POS_Shop_Theme
     const MAX_MOBILE = 650;
     const MAX_TABLET = 1024;
 
-    /** Khổ màn → khoá giao diện tự bật. Khổ máy bàn không ép gì cả. */
+    /**
+     * Khổ màn → khoá giao diện tự bật. Khổ máy bàn không ép gì cả.
+     *
+     * Máy tính bảng đi bản riêng, nhưng bản đó DỰNG TRÊN bản điện thoại — xem
+     * theme-may-tinh-bang.php.
+     */
     private static function band_map()
     {
         return [
@@ -125,8 +130,21 @@ class TGS_POS_Shop_Theme
              */
             'may_tinh_bang' => [
                 'label'       => 'Máy tính bảng',
-                'note'        => 'Nút to, chữ lớn, màn hẹp tự giấu bớt cột. Tông xanh mòng két.',
-                'shell_class' => 'pos-shop-theme--tablet',
+                'note'        => 'Bày như bản điện thoại nhưng trải hết bề ngang: thẻ hàng hai cột, chữ lớn hơn.',
+                /*
+                 * HAI CLASS, KHÔNG PHẢI MỘT.
+                 *
+                 * Bản máy tính bảng là bản điện thoại nới rộng ra, không phải
+                 * một bộ CSS khác. Khung mang cả 'pos-shop-theme--mobile' nên
+                 * toàn bộ cách bày đã chỉnh xong của bản điện thoại (bảng hàng
+                 * thành thẻ, dải tiền ghim đáy, ô tìm khách trong dải, nút xoá
+                 * dòng) áp thẳng vào đây; class 'pos-shop-theme--tablet' chỉ
+                 * dùng cho phần chỉnh lại theo màn rộng.
+                 *
+                 * Nhờ vậy sửa cách bày là sửa MỘT nơi. Nuôi hai bộ CSS song
+                 * song thì sớm muộn hai máy cũng hiện hai kiểu.
+                 */
+                'shell_class' => 'pos-shop-theme--mobile pos-shop-theme--tablet',
                 'file'        => 'theme-may-tinh-bang.php',
                 'preview'     => '',
                 'preview_bg'  => 'linear-gradient(150deg, #0F766E 0%, #14B8A6 45%, #E7F1F0 100%)',
