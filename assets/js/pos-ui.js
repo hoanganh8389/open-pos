@@ -157,21 +157,6 @@ window.posUiMethods = {
     this.checkoutStep = 1;
   },
 
-  calculateCartItemsHeight() {
-    this.$nextTick(() => {
-      const wrapper = this.$refs.checkoutStepsWrapper;
-      const actionSection = wrapper?.querySelector(".checkout-section");
-      if (wrapper && actionSection) {
-        const wrapperHeight = wrapper.offsetHeight;
-        const actionHeight = actionSection.offsetHeight;
-        const cartContent = wrapper.querySelector(".cart-content-section");
-        if (cartContent) {
-          cartContent.style.height = wrapperHeight - actionHeight + "px";
-        }
-      }
-    });
-  },
-
   expandMobileCart() {
     this.mobileCartExpanded = true;
   },

@@ -756,8 +756,6 @@ function initPosApp() {
       this.loadProducts();
 
       // Load tất cả sản phẩm vào bộ nhớ (simple search) — cơ chế DUY NHẤT.
-      // Đã bỏ initProductDatabase() vì nó tải SP trùng lần nữa + chờ TGS_POS_Inventory
-      // (không tồn tại ở layout này) đủ 10s timeout, gây nặng lúc mở POS.
       this.isLoadingProducts = false;
       if (window.posProductSimpleSearch) {
         window.posProductSimpleSearch.loadAllProducts().catch(err => {
@@ -822,7 +820,6 @@ function initPosApp() {
 
         if (
           !e.target.closest(".pos-compact-field--search") &&
-          !e.target.closest(".search-container") &&
           !(
             typeof this.shouldIgnoreCompactSearchOutsideClose === "function" &&
             this.shouldIgnoreCompactSearchOutsideClose()

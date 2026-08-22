@@ -305,17 +305,11 @@ if (
     }
 
     .sidebar-panel button,
-    .sidebar-panel [role="button"],
-    .cart-panel button,
-    .payment-method,
-    .payment-method-woo,
-    .cart-drag-handle {
+    .sidebar-panel [role="button"] {
         -webkit-tap-highlight-color: transparent;
     }
 
     /* Allow scrolling for specific areas */
-    .products-area,
-    .cart-iten-section,
     .overflow-y-auto,
     input,
     textarea {
@@ -8910,7 +8904,7 @@ if (
             <div class="px-6 py-6">
                 <div class="flex items-center justify-center gap-6">
                     <button
-                        class="qty-change-btn w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl transition-colors font-bold text-xl"
+                        class="w-6 h-6 flex items-center justify-center bg-gray-200 hover:bg-gray-300 text-gray-700 rounded-xl transition-colors font-bold text-xl"
                         x-on:click="quantityToAdd > 1 && quantityToAdd--" :disabled="quantityToAdd <= 1"
                         :class="quantityToAdd <= 1 ? 'opacity-50 cursor-not-allowed' : ''">
                         -
@@ -8920,7 +8914,7 @@ if (
                         x-model.number="quantityToAdd" min="1" :max="getMaxQuantityToAdd()"
                         x-on:keydown.enter="confirmQuantitySelection()" />
                     <button
-                        class="qty-change-btn w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl transition-colors font-bold text-xl"
+                        class="w-6 h-6 flex items-center justify-center bg-cyan-500 hover:bg-cyan-600 text-white rounded-xl transition-colors font-bold text-xl"
                         x-on:click="quantityToAdd < getMaxQuantityToAdd() && quantityToAdd++"
                         :disabled="quantityToAdd >= getMaxQuantityToAdd()"
                         :class="quantityToAdd >= getMaxQuantityToAdd() ? 'opacity-50 cursor-not-allowed' : ''">
@@ -9254,7 +9248,6 @@ if (
                                 'cat-depth-1 ml-3': cat.depth === 1,
                                 'cat-depth-2 ml-6': cat.depth === 2,
                                 'cat-depth-3 ml-9': cat.depth >= 3,
-                                'cat-active': selectedCategoryPath === cat.path,
                                 'hover:bg-gray-50': selectedCategoryPath !== cat.path
                             }" :style="{ 
                                 paddingLeft: '12px',
@@ -9319,7 +9312,7 @@ if (
 
                                 <!-- Product count badge -->
                                 <span x-show="cat.total_product_count > 0"
-                                    class="cat-badge flex-shrink-0 text-xs leading-none rounded-full px-1.5 py-0.5 font-medium transition-colors"
+                                    class="flex-shrink-0 text-xs leading-none rounded-full px-1.5 py-0.5 font-medium transition-colors"
                                     :class="selectedCategoryPath === cat.path ? 'bg-white/25 text-white' : 'bg-gray-100 text-gray-500'"
                                     x-text="cat.total_product_count">
                                 </span>
