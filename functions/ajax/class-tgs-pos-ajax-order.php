@@ -2951,6 +2951,13 @@ class TGS_POS_Ajax_Order
             'transfer_revenue' => floatval($receipt_summary['transfer'] ?? 0),
             'voucher_revenue' => floatval($receipt_summary['voucher'] ?? 0),
             /*
+             * Chia nhỏ để màn thống kê hiện ngay trong ô: trong 64.555đ voucher
+             * có bao nhiêu là 20K, bao nhiêu là 37K. Gộp lại một con số thì
+             * muốn biết phải đi mở từng đơn.
+             */
+            'transfer_breakdown' => array_values($receipt_summary['breakdown']['transfer'] ?? []),
+            'voucher_breakdown' => array_values($receipt_summary['breakdown']['voucher'] ?? []),
+            /*
              * Hai con số phải tách bạch, trước đây bị lẫn làm một:
              *   orders_amount    — tiền hàng của các đơn (số PHẢI thu)
              *   collected_amount — tiền THẬT đã thu, cộng từ phiếu thu
@@ -3631,6 +3638,8 @@ class TGS_POS_Ajax_Order
             'cash' => 0,
             'transfer' => 0,
             'voucher' => 0,
+            // Chia nhỏ trong từng nhóm: nhóm => [khoá hình thức => [label, amount]]
+            'breakdown' => [],
         ];
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $meta_table = $wpdb->prefix . 'local_ledger_meta';
@@ -3674,6 +3683,17 @@ class TGS_POS_Ajax_Order
 
             $meta = json_decode((string) ($row['local_ledger_meta_value'] ?? ''), true);
             $meta = is_array($meta) ? $meta : [];
+
+            /*
+             * Hình thức GỐC (voucher_20k, ttck_up_mb…) để chia nhỏ trong nhóm.
+             * Phiếu cũ chưa có khoá này thì chỉ còn khoá đã gộp — vẫn xếp đúng
+             * nhóm, chỉ là không tách ra được, hiện dưới tên chung của nó.
+             */
+            $source_method = $meta['receipt_method_source']
+                ?? $meta['receipt_method']
+                ?? $meta['payment_method']
+                ?? 'cash';
+
             $method = self::normalize_list_order_payment_method(
                 $meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash'
             );
@@ -3689,11 +3709,41 @@ class TGS_POS_Ajax_Order
                 ? TGS_POS_Payment_Method::group($method)
                 : ($method === 'cash' ? 'cash' : 'transfer');
 
-            if (isset($summary[$group])) {
-                $summary[$group] += $amount;
-            } else {
-                $summary['transfer'] += $amount;
+            if (!isset($summary[$group])) {
+                $group = 'transfer';
             }
+            $summary[$group] += $amount;
+
+            $label = trim((string) ($meta['payment_method_label'] ?? ''));
+
+            /*
+             * Khoá gom nhóm cho phần chia nhỏ.
+             *
+             * Phiếu MỚI có hình thức gốc thì gom theo nó. Phiếu CŨ chỉ còn khoá
+             * đã gộp — cả hai loại voucher đều là 'voucher' — nhưng mỗi phiếu
+             * vẫn giữ NHÃN riêng lúc bán ("Voucher 20K - TGS Dokma"). Gom theo
+             * nhãn thì mấy đơn cũ vẫn tách ra được, thay vì dồn hết vào một
+             * dòng chung chung.
+             */
+            $has_source = isset($meta['receipt_method_source']);
+            if ($has_source) {
+                $key = strtolower(trim((string) $source_method));
+            } elseif ($label !== '') {
+                $key = 'label:' . mb_strtolower($label);
+            } else {
+                $key = strtolower(trim((string) $source_method));
+            }
+
+            if ($label === '') {
+                $label = class_exists('TGS_POS_Payment_Method')
+                    ? TGS_POS_Payment_Method::label($source_method)
+                    : strtoupper((string) $source_method);
+            }
+
+            if (!isset($summary['breakdown'][$group][$key])) {
+                $summary['breakdown'][$group][$key] = ['label' => $label, 'amount' => 0];
+            }
+            $summary['breakdown'][$group][$key]['amount'] += $amount;
         }
 
         return $summary;

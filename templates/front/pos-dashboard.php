@@ -18,6 +18,35 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
     <?php tgs_pos_render_page_topbar('Thống kê bán hàng'); ?>
 
     <?php
+    /*
+     * Dòng chia nhỏ trong ô thống kê: chữ nhỏ, một hàng một hình thức, số căn
+     * phải để mắt dóng thẳng cột.
+     */
+    ?>
+    <style>
+        .dashboard-card__breakdown {
+            margin-top: 6px;
+            display: grid;
+            gap: 2px;
+        }
+
+        .dashboard-card__breakdown-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 12px;
+            color: #475467;
+        }
+
+        .dashboard-card__breakdown-row strong {
+            font-weight: 600;
+            color: #101828;
+            white-space: nowrap;
+        }
+    </style>
+    <?php
+
     tgs_pos_render_date_filter_card([
         'start_id' => 'dashboard-start-date',
         'end_id' => 'dashboard-end-date',
@@ -66,6 +95,8 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <div class="dashboard-card">
                 <span class="dashboard-card__label">Chuyển khoản/Thẻ</span>
                 <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
+                <!-- Chia nhỏ ngay trong ô: chuyển khoản bao nhiêu, thẻ bao nhiêu -->
+                <div id="dashboard-transfer-breakdown" class="dashboard-card__breakdown"></div>
                 <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản và thẻ</span>
             </div>
             <!--
@@ -77,6 +108,9 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <div class="dashboard-card" id="dashboard-voucher-card" style="display:none;">
                 <span class="dashboard-card__label">Voucher</span>
                 <strong id="dashboard-voucher-revenue" class="dashboard-card__value">0đ</strong>
+                <!-- Ba loại voucher gộp lại một con số thì muốn biết loại nào
+                     phải đi mở từng đơn — tách ngay ở đây -->
+                <div id="dashboard-voucher-breakdown" class="dashboard-card__breakdown"></div>
                 <span class="dashboard-card__hint">Voucher khách trả · không phải tiền vào két</span>
             </div>
             <div class="dashboard-card dashboard-card--refund">

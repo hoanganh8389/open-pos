@@ -37,6 +37,8 @@
     cashRevenue: document.getElementById("dashboard-cash-revenue"),
     voucherRevenue: document.getElementById("dashboard-voucher-revenue"),
     voucherCard: document.getElementById("dashboard-voucher-card"),
+    transferBreakdown: document.getElementById("dashboard-transfer-breakdown"),
+    voucherBreakdown: document.getElementById("dashboard-voucher-breakdown"),
     ordersAmount: document.getElementById("dashboard-orders-amount"),
     collectedDiff: document.getElementById("dashboard-collected-diff"),
     transferRevenue: document.getElementById("dashboard-transfer-revenue"),
@@ -319,6 +321,36 @@
       elements.rangeLabel.textContent =
         data.range_label || buildFallbackRangeLabel(state.startDate, state.endDate);
     }
+    /*
+     * Vẽ mấy dòng chia nhỏ trong một ô thống kê.
+     *
+     * Vẽ từ MỘT dòng trở lên.
+     *
+     * Bản trước chỉ vẽ khi có từ hai dòng, định bụng tránh lặp lại con số lớn
+     * phía trên. Nhưng đơn cũ chỉ có một loại (toàn quét mã, hoặc toàn voucher
+     * 20K) nên chẳng ô nào chia ra cả — nhìn vào tưởng tính năng không chạy.
+     * Một dòng ghi rõ ĐÓ LÀ LOẠI NÀO vẫn hơn không có gì.
+     */
+    function renderBreakdown(box, rows) {
+      if (!box) return;
+
+      const list = Array.isArray(rows)
+        ? rows.filter((row) => Number(row?.amount || 0) > 0)
+        : [];
+
+      if (list.length === 0) {
+        box.innerHTML = "";
+        return;
+      }
+
+      box.innerHTML = list
+        .map(
+          (row) =>
+            `<div class="dashboard-card__breakdown-row"><span>${escapeHtml(row.label || "")}</span><strong>${formatCurrency(row.amount || 0)}</strong></div>`,
+        )
+        .join("");
+    }
+
     if (elements.cashRevenue) {
       elements.cashRevenue.textContent = formatCurrency(summary.cash_revenue || 0);
     }
@@ -342,6 +374,7 @@
     if (elements.transferRevenue) {
       elements.transferRevenue.textContent = formatCurrency(summary.transfer_revenue || 0);
     }
+    renderBreakdown(elements.transferBreakdown, summary.transfer_breakdown);
     /*
      * Ô voucher chỉ hiện khi trong kỳ có nhận voucher. Shop không dùng voucher
      * mà vẫn thấy một ô 0đ nằm giữa dãy thì chỉ tổ phải hỏi "cái này là gì".
@@ -349,6 +382,7 @@
     if (elements.voucherRevenue) {
       const voucher = summary.voucher_revenue || 0;
       elements.voucherRevenue.textContent = formatCurrency(voucher);
+      renderBreakdown(elements.voucherBreakdown, summary.voucher_breakdown);
       if (elements.voucherCard) {
         elements.voucherCard.style.display = voucher > 0 ? "" : "none";
       }
