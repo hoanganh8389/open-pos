@@ -289,10 +289,37 @@ class TGS_POS_Ajax_Order
                 wp_send_json_success($existing_order);
             }
 
-            $existing_pending = self::find_pending_wc_order_by_checkout_token($checkout_token);
-            if (!empty($existing_pending)) {
-                $existing_pending['idempotent_replay'] = true;
-                wp_send_json_success($existing_pending);
+            /*
+             * ─── MÃ QR CŨ CHỈ ĐƯỢC DÙNG LẠI KHI ĐƠN Y NGUYÊN ────────────────
+             *
+             * Chốt đơn hai lần với cùng một checkout_token thì lần sau phải trả
+             * lại đúng yêu cầu thanh toán của lần đầu — nếu không, bấm hai lần
+             * là khách nhận hai mã QR cho cùng một đơn.
+             *
+             * NHƯNG: nhân viên bấm Huỷ ở màn QR rồi chia lại tiền (22.222 tiền
+             * mặt + 427.778 quét mã → 45.000 + 405.000) cũng đi đúng đường này.
+             * Trả lại mã cũ thì màn hình hiện 427.778 trong khi bill sắp ghi
+             * 405.000 — khách quét và trả sai số tiền, không ai thấy cho tới
+             * lúc đối soát.
+             *
+             * Nên so lại: yêu cầu đang treo có còn khớp đơn hiện tại không.
+             * Khớp thì phát lại như cũ; khác đi thì HUỶ nó rồi tạo mã mới —
+             * yêu cầu cũ để nguyên là khách vẫn quét được vào mã đã bỏ.
+             */
+            $pending_ctx = self::find_pending_payment_by_checkout_token($checkout_token);
+            if (!empty($pending_ctx)) {
+                if (self::pending_payment_matches_order($pending_ctx['payload'], $payment_plan, $total)) {
+                    $existing_pending = self::find_pending_wc_order_by_checkout_token($checkout_token);
+                    if (!empty($existing_pending)) {
+                        $existing_pending['idempotent_replay'] = true;
+                        wp_send_json_success($existing_pending);
+                    }
+                } elseif (class_exists('TTCK_API')) {
+                    TTCK_API::cancel_payment(
+                        intval($pending_ctx['payment']['id'] ?? 0),
+                        'POS đổi số tiền hoặc hình thức thanh toán trước khi khách quét'
+                    );
+                }
             }
         }
 
@@ -2005,6 +2032,81 @@ class TGS_POS_Ajax_Order
             'checkout_token' => $checkout_token,
             'message' => 'Don da duoc ghi nhan truoc do',
         ];
+    }
+
+    /**
+     * Yêu cầu thanh toán còn treo của checkout_token này (bản ghi + payload).
+     *
+     * Tách riêng khỏi find_pending_wc_order_by_checkout_token() vì chỗ gọi cần
+     * NGÓ VÀO payload để so với đơn hiện tại, chứ không chỉ cần cái response đã
+     * đóng gói sẵn.
+     *
+     * @return array{payment: array, payload: array}|array Rỗng nếu không có.
+     */
+    private static function find_pending_payment_by_checkout_token($checkout_token)
+    {
+        $checkout_token = self::normalize_checkout_token($checkout_token);
+        if ($checkout_token === '' || !class_exists('TTCK_API')) {
+            return [];
+        }
+
+        $payment = TTCK_API::find_payment_by_source('pos', $checkout_token);
+        if (!$payment) {
+            return [];
+        }
+
+        $payload = TTCK_API::get_payload(intval($payment['id']));
+        if (($payment['payload_status'] ?? '') !== 'pending' || !is_array($payload)) {
+            return [];
+        }
+
+        return ['payment' => $payment, 'payload' => $payload];
+    }
+
+    /**
+     * Yêu cầu thanh toán đang treo có còn đúng với đơn đang chốt không.
+     *
+     * So hai thứ, thiếu một là không dùng lại được:
+     *
+     *   • Tổng đơn — giỏ hàng đổi thì mã QR cũ ghi sai số tiền.
+     *   • Cách chia tiền — cùng tổng nhưng chia lại (45.000 tiền mặt + 405.000
+     *     quét mã thay vì 22.222 + 427.778) thì số tiền trên mã QR cũng khác.
+     *
+     * So bằng "vân tay" chứ không so nguyên mảng: mảng payment_plan còn mang cả
+     * nhãn hiển thị, thứ tự khoá cũng có thể khác nhau giữa hai lần dựng.
+     */
+    private static function pending_payment_matches_order($payload, $payment_plan, $total)
+    {
+        $payload = is_array($payload) ? $payload : [];
+
+        $old_total = round(floatval($payload['total'] ?? 0), 2);
+        $new_total = round(floatval($total), 2);
+        if (abs($old_total - $new_total) >= 0.01) {
+            return false;
+        }
+
+        return self::payment_plan_fingerprint($payload['payment_plan'] ?? [])
+            === self::payment_plan_fingerprint($payment_plan);
+    }
+
+    /** Chuỗi rút gọn của cách chia tiền: cổng nào, mỗi dòng bao nhiêu. */
+    private static function payment_plan_fingerprint($plan)
+    {
+        $plan = is_array($plan) ? $plan : [];
+
+        $rows = [];
+        foreach (['initial_receipts', 'pending_payment_receipts'] as $key) {
+            $list = is_array($plan[$key] ?? null) ? $plan[$key] : [];
+            foreach ($list as $row) {
+                $rows[] = strtolower(trim((string) ($row['method'] ?? '')))
+                    . ':' . number_format(floatval($row['amount'] ?? 0), 2, '.', '');
+            }
+        }
+        sort($rows);
+
+        return strtolower(trim((string) ($plan['payment_method'] ?? '')))
+            . '|' . strtolower(trim((string) ($plan['online_gateway_id'] ?? '')))
+            . '|' . implode(',', $rows);
     }
 
     private static function find_pending_wc_order_by_checkout_token($checkout_token)
