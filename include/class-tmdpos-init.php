@@ -146,6 +146,12 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-fake-stock.php';
             }
 
+            // CÔNG CỤ TẠM (giai đoạn thử nghiệm): sửa hình thức thanh toán của
+            // một phiếu thu, có mật khẩu chặn. Cách gỡ ghi ở đầu file đó.
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php';
+            }
+
             // TGS POS Return Order (hoàn hàng)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/class-tgs-pos-return-service.php';

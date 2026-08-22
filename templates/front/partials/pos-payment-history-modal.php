@@ -142,6 +142,66 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
     </div>
 </div>
 
+<?php
+/* ══════════════════════════════════════════════════════════════════════════
+ * CÔNG CỤ TẠM (giai đoạn thử nghiệm) — SỬA HÌNH THỨC THANH TOÁN CỦA PHIẾU THU
+ *
+ * Bấm nhầm hình thức lúc bán, mà chữa bằng cách huỷ đơn bán lại thì mất luôn
+ * dữ liệu đang cần xem. Nút "Sửa hình thức" ở mỗi dòng mở modal này.
+ *
+ * Ai đang đăng nhập POS cũng sửa được, kể cả shop — cố ý, xem phần "AI ĐƯỢC
+ * SỬA" trong functions/ajax/class-tgs-pos-ajax-receipt-method.php. Ở đó cũng
+ * ghi cách gỡ cả tính năng.
+ *
+ * Gỡ: xoá từ dòng này tới hết khối đánh dấu "HẾT CÔNG CỤ TẠM" bên dưới, cộng
+ * thêm dòng nút "Sửa hình thức" trong render() (có chú thích đánh dấu).
+ * ══════════════════════════════════════════════════════════════════════════ */
+$tgs_receipt_method_options = class_exists('TGS_POS_Ajax_Receipt_Method')
+    ? TGS_POS_Ajax_Receipt_Method::options()
+    : [];
+?>
+<div id="tgs-receipt-method-modal" class="fixed inset-0 items-center justify-center p-4 hidden"
+    style="z-index: 1400;">
+    <div class="fixed inset-0 bg-black bg-opacity-60" aria-hidden="true"></div>
+    <div class="relative bg-white rounded-2xl w-full max-w-sm shadow-2xl overflow-hidden">
+        <div class="px-5 py-4 border-b border-gray-200">
+            <h3 class="text-base font-bold text-gray-900 mb-0">Sửa hình thức thanh toán</h3>
+            <p class="text-xs text-gray-500 mt-0.5" id="tgs-receipt-method-info">—</p>
+        </div>
+
+        <div class="px-5 py-4 space-y-3">
+            <div>
+                <label class="block text-sm font-medium text-gray-700 mb-1">Hình thức mới</label>
+                <select id="tgs-receipt-method-select"
+                    class="w-full border border-gray-300 rounded-lg text-sm px-3 py-2 h-10 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-400">
+                    <?php foreach ($tgs_receipt_method_options as $tgs_option) : ?>
+                        <option value="<?php echo esc_attr($tgs_option['key']); ?>"
+                            data-receipt="<?php echo esc_attr($tgs_option['receipt'] ?? $tgs_option['key']); ?>">
+                            <?php echo esc_html($tgs_option['label']); ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <p class="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2 m-0">
+                Đổi hình thức là đổi số của báo cáo (quỹ tiền mặt, chuyển khoản, voucher).
+                Số tiền phiếu thu giữ nguyên.
+            </p>
+            <div id="tgs-receipt-method-error"
+                class="hidden px-3 py-2 bg-red-50 border border-red-200 rounded-lg text-sm text-red-700"></div>
+        </div>
+
+        <div class="px-5 py-4 border-t border-gray-200 grid grid-cols-2 gap-3">
+            <button type="button" onclick="tgsCloseReceiptMethodEdit()"
+                class="h-11 rounded-xl border border-gray-300 text-sm font-semibold text-gray-700 hover:bg-gray-50">Hủy</button>
+            <button type="button" id="tgs-receipt-method-save" onclick="tgsSaveReceiptMethod()"
+                class="h-11 rounded-xl bg-indigo-600 text-sm font-bold text-white hover:bg-indigo-700 disabled:opacity-50">
+                Lưu
+            </button>
+        </div>
+    </div>
+</div>
+<!-- HẾT CÔNG CỤ TẠM (phần khung) -->
+
 <script>
 (function () {
     if (window.tgsOpenPaymentHistory) {
@@ -233,7 +293,17 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
                     + '<div class="text-xs text-gray-400">' + esc(fmtTime(item.created_at))
                     + (item.cashier_name ? ' · ' + esc(item.cashier_name) : '') + '</div>'
                     + '</div>'
-                    + '<div class="text-sm font-bold text-emerald-700 flex-shrink-0">' + fmt(item.amount) + 'đ</div>'
+                    + '<div class="flex-shrink-0 text-right">'
+                    + '<div class="text-sm font-bold text-emerald-700">' + fmt(item.amount) + 'đ</div>'
+                    /*
+                     * CÔNG CỤ TẠM: nút sửa hình thức. Gỡ nguyên dòng dưới là xong.
+                     *
+                     * Để nút chìm (chữ nhỏ gạch chân) thì shop không thấy —
+                     * mà chính shop mới là người phát hiện phiếu ghi nhầm.
+                     * Nên cho nó ra dáng nút hẳn, viền xanh, có icon bút.
+                     */
+                    + '<button type="button" class="mt-1.5 inline-flex items-center gap-1 px-2.5 h-7 rounded-lg border border-indigo-300 bg-indigo-50 text-[12px] font-bold text-indigo-700 hover:bg-indigo-100" onclick="tgsOpenReceiptMethodEdit(' + Number(item.receipt_id || 0) + ')"><span aria-hidden="true">✎</span> Sửa hình thức</button>'
+                    + '</div>'
                     + '</div>';
             }).join('');
 
@@ -283,6 +353,10 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
 
     window.tgsClosePaymentHistory = function () {
         window.tgsCloseExtraPaymentQr();
+        // CÔNG CỤ TẠM: gọi có điều kiện để gỡ khối kia đi thì chỗ này vẫn chạy
+        if (typeof window.tgsCloseReceiptMethodEdit === 'function') {
+            window.tgsCloseReceiptMethodEdit();
+        }
         var modal = el('tgs-payment-history-modal');
         modal.classList.add('hidden');
         modal.classList.remove('flex');
@@ -449,5 +523,123 @@ define('TGS_POS_PAYMENT_HISTORY_MODAL_RENDERED', true);
             window.tgsOpenExtraPaymentQr();
         }
     });
+
+    /* ══════════════════════════════════════════════════════════════════════
+     * CÔNG CỤ TẠM (giai đoạn thử nghiệm) — SỬA HÌNH THỨC THANH TOÁN
+     *
+     * Gỡ: xoá nguyên khối này tới dấu "HẾT CÔNG CỤ TẠM" bên dưới.
+     * ══════════════════════════════════════════════════════════════════════ */
+
+    var editingReceiptId = 0;
+
+    function findPayment(receiptId) {
+        var list = (currentPayload && currentPayload.payments) || [];
+        for (var i = 0; i < list.length; i++) {
+            if (Number(list[i].receipt_id) === Number(receiptId)) {
+                return list[i];
+            }
+        }
+        return null;
+    }
+
+    /*
+     * Chọn sẵn đúng hình thức phiếu đang là.
+     *
+     * DB chỉ lưu khoá đã gộp ('bank_transfer', 'voucher'), còn ô chọn in khoá
+     * gốc ('transfer', 'voucher_20k'…). Nên dò hai vòng: khoá gốc trước, không
+     * thấy thì dò tới khoá gộp của từng lựa chọn.
+     */
+    function preselectMethod(item) {
+        var select = el('tgs-receipt-method-select');
+        var wanted = String((item && item.method) || '').toLowerCase();
+
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].value.toLowerCase() === wanted) {
+                select.selectedIndex = i;
+                return;
+            }
+        }
+        for (var j = 0; j < select.options.length; j++) {
+            if (String(select.options[j].dataset.receipt || '').toLowerCase() === wanted) {
+                select.selectedIndex = j;
+                return;
+            }
+        }
+        select.selectedIndex = 0;
+    }
+
+    window.tgsOpenReceiptMethodEdit = function (receiptId) {
+        var item = findPayment(receiptId);
+        if (!item) return;
+
+        editingReceiptId = Number(receiptId);
+        el('tgs-receipt-method-info').textContent =
+            item.code + ' · ' + fmt(item.amount) + 'đ · đang là ' + (item.method_label || '');
+        preselectMethod(item);
+        el('tgs-receipt-method-error').classList.add('hidden');
+
+        var modal = el('tgs-receipt-method-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        el('tgs-receipt-method-select').focus();
+    };
+
+    window.tgsCloseReceiptMethodEdit = function () {
+        var modal = el('tgs-receipt-method-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        editingReceiptId = 0;
+    };
+
+    window.tgsSaveReceiptMethod = async function () {
+        if (!editingReceiptId || !currentPayload) return;
+
+        var orderId = Number(currentPayload.order_id || 0);
+        var method = el('tgs-receipt-method-select').value;
+        var errEl = el('tgs-receipt-method-error');
+        var btn = el('tgs-receipt-method-save');
+
+        errEl.classList.add('hidden');
+        btn.disabled = true;
+        btn.textContent = 'Đang lưu...';
+
+        try {
+            var fd = new FormData();
+            fd.append('action', 'tgs_pos_update_receipt_method');
+            fd.append('nonce', nonce());
+            fd.append('receipt_id', String(editingReceiptId));
+            fd.append('method', method);
+
+            var res = await fetch(ajaxUrl(), { method: 'POST', body: fd, credentials: 'same-origin' });
+            var data = await res.json();
+            if (!data || !data.success) {
+                throw new Error((data && data.data && data.data.message) || 'Không sửa được hình thức.');
+            }
+
+            window.tgsCloseReceiptMethodEdit();
+
+            // Tải lại lịch sử để thấy ngay nhãn mới, rồi làm mới màn đơn hàng
+            await window.tgsOpenPaymentHistory(orderId);
+            if (typeof window.loadOrders === 'function') {
+                window.loadOrders();
+            }
+        } catch (error) {
+            errEl.textContent = error.message;
+            errEl.classList.remove('hidden');
+        } finally {
+            btn.disabled = false;
+            btn.textContent = 'Lưu';
+        }
+    };
+
+    // Enter ở ô chọn = bấm Lưu
+    el('tgs-receipt-method-select').addEventListener('keydown', function (event) {
+        if (event.key === 'Enter') {
+            event.preventDefault();
+            window.tgsSaveReceiptMethod();
+        }
+    });
+
+    /* ══ HẾT CÔNG CỤ TẠM ══════════════════════════════════════════════════ */
 })();
 </script>
