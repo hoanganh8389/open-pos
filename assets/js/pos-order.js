@@ -2049,23 +2049,43 @@ window.posOrderMethods = {
     }
   },
 
+  /**
+   * Các dòng hình thức in trên bill — CHỈ những dòng có tiền.
+   *
+   * Màn đa hình thức nay bày sẵn mọi hình thức, dòng không dùng để 0. Hai chỗ
+   * hỏng nếu để nguyên mấy dòng 0đ ấy:
+   *
+   *   • Bill in ra "Tiền mặt 0 / Thẻ 0 / Voucher 37K 0" — dài thêm mà không
+   *     nói gì, khách phải dò xem rốt cuộc trả bằng cách nào.
+   *   • isReceiptCashPayment() đếm số dòng để biết đơn có phải thuần tiền mặt
+   *     không. Năm dòng (bốn dòng 0đ) là nó kết luận "không phải tiền mặt", và
+   *     bill mất luôn hai dòng "Khách thanh toán / Tiền trả lại khách".
+   */
   getReceiptPaymentLines() {
+    const coTien = (rows) => rows.filter((row) => Number(row?.amount || 0) > 0);
+
     const payment = this.lastOrderPayment;
     if (payment?.isSplitPayment && Array.isArray(payment.splitPayments) && payment.splitPayments.length > 0) {
-      return payment.splitPayments.map(sp => ({
-        method: sp.method || "",
-        label: sp.label || this.getPaymentMethodText(sp.method),
-        amount: sp.amount || 0,
-      }));
+      const rows = coTien(payment.splitPayments);
+      if (rows.length > 0) {
+        return rows.map(sp => ({
+          method: sp.method || "",
+          label: sp.label || this.getPaymentMethodText(sp.method),
+          amount: sp.amount || 0,
+        }));
+      }
     }
     // Check lastOrderInfo for payment_receipts from server
     const info = this.lastOrderInfo;
     if (info?.payment_receipts && Array.isArray(info.payment_receipts) && info.payment_receipts.length > 0) {
-      return info.payment_receipts.map(pr => ({
-        method: pr.method || "",
-        label: pr.label || this.getPaymentMethodText(pr.method),
-        amount: pr.amount || 0,
-      }));
+      const rows = coTien(info.payment_receipts);
+      if (rows.length > 0) {
+        return rows.map(pr => ({
+          method: pr.method || "",
+          label: pr.label || this.getPaymentMethodText(pr.method),
+          amount: pr.amount || 0,
+        }));
+      }
     }
     // Cổng quét mã có tên riêng ("QR Vietinbank") — dùng tên đã chụp lúc chốt
     // đơn. Không có thì mới rơi về nhãn theo mã hình thức.

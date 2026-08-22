@@ -8,13 +8,47 @@ window.posSplitPaymentMethods = {
   isSplitPayment: false,
   splitPayments: [],
 
-  createSplitPaymentRow(method = "cash", amount = 0, label = "Tiền mặt") {
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * MỖI HÌNH THỨC MỘT DÒNG CỐ ĐỊNH, TICK VÀO ĐỂ DÙNG
+   * ═══════════════════════════════════════════════════════════════════════
+   *
+   * Bản trước để nhân viên tự "+ Thêm hình thức" rồi chọn trong ô xổ xuống,
+   * dòng nào thừa thì "Xóa". Ba thao tác cho một việc, và luôn phải nhớ hình
+   * thức nào đã dùng ở dòng nào.
+   *
+   * Nay bày sẵn TẤT CẢ hình thức đang có, mỗi cái một ô: tick vào là dùng, bỏ
+   * tick là thôi. Không thêm, không xoá, không trùng lặp.
+   *
+   * Dòng không tick thì số tiền về 0 — mà chỗ gửi lên máy chủ vốn đã lọc bỏ
+   * dòng 0đ, nên phía sau không phải sửa gì.
+   */
+
+  /** Mệnh giá voucher: số tiền điền phải là bội số của con số này */
+  SPLIT_VOUCHER_DENOMS: {
+    voucher_20k: 20000,
+    voucher_37k: 37000,
+  },
+
+  createSplitPaymentRow(method = "cash", amount = 0, label = "Tiền mặt", active = null) {
+    const value = Math.max(0, Math.round(Number(amount || 0)));
+
     return {
       method,
-      amount: Math.max(0, Math.round(Number(amount || 0))),
+      amount: value,
       label,
+      // Chưa nói rõ thì suy từ số tiền: có tiền nghĩa là đang dùng
+      active: active === null ? value > 0 : !!active,
       _previousMethod: method,
     };
+  },
+
+  getSplitVoucherDenom(method = "") {
+    return this.SPLIT_VOUCHER_DENOMS[String(method || "")] || 0;
+  },
+
+  isSplitVoucherMethod(method = "") {
+    return this.getSplitVoucherDenom(method) > 0;
   },
 
   isSplitQrMethod(method = "") {
@@ -42,6 +76,13 @@ window.posSplitPaymentMethods = {
       { value: "cash", label: "Tiền mặt" },
       { value: "card", label: "Thẻ" },
       ...qrOptions,
+      /*
+       * Voucher giấy của TGS Dokma. Mệnh giá cố định nên số tiền điền vào phải
+       * là bội số của nó — khách đưa hai tờ 20K thì ghi 40.000, không có
+       * chuyện ghi 45.000 rồi bảo là voucher.
+       */
+      { value: "voucher_20k", label: "Voucher 20K - TGS Dokma" },
+      { value: "voucher_37k", label: "Voucher 37K - TGS Dokma" },
     ].filter(
       (option, index, list) =>
         list.findIndex((item) => item.value === option.value) === index,
@@ -62,54 +103,78 @@ window.posSplitPaymentMethods = {
     return matched?.label || String(method || "");
   },
 
-  createDefaultSplitPayments() {
-    const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+  /**
+   * DÒNG CÂN BẰNG — nơi phần tiền còn lại tự dồn về.
+   *
+   * Ưu tiên quét mã (chuyển khoản), không có thì Thẻ, cuối cùng mới Tiền mặt.
+   * Nhờ có nó, tổng các dòng LUÔN khớp tổng đơn: nhân viên chỉ cần gõ mấy dòng
+   * mình biết (voucher 20.000, tiền mặt 50.000), phần dư máy tự đẩy về đây.
+   *
+   * KHÔNG chọn voucher làm dòng cân bằng: số tiền ở đó phải là bội mệnh giá,
+   * dồn phần lẻ vào là sai ngay.
+   */
+  getSplitBalanceMethod() {
     const qrMethod = this.getDefaultSplitQrMethod();
-    const secondMethod = qrMethod || "card";
+    if (qrMethod) {
+      return qrMethod;
+    }
 
-    return [
-      this.createSplitPaymentRow("cash", total, this.getSplitMethodLabel("cash")),
-      this.createSplitPaymentRow(secondMethod, 0, this.getSplitMethodLabel(secondMethod)),
-    ];
+    const options = this.getSplitBaseMethodOptions();
+    const card = options.find((option) => option.value === "card");
+    return card ? "card" : "cash";
   },
 
+  createDefaultSplitPayments() {
+    const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
+    const balanceMethod = this.getSplitBalanceMethod();
+
+    // Mở màn: mọi hình thức đều có mặt, tiền dồn hết vào dòng cân bằng
+    return this.getSplitBaseMethodOptions().map((option) =>
+      this.createSplitPaymentRow(
+        option.value,
+        option.value === balanceMethod ? total : 0,
+        option.label,
+        option.value === balanceMethod,
+      ),
+    );
+  },
+
+  /**
+   * Dựng lại đủ danh sách: mỗi hình thức đang có một dòng, giữ nguyên số tiền
+   * và trạng thái tick của những dòng đã gõ trước đó.
+   *
+   * Hình thức nào biến mất khỏi cấu hình (gỡ một cổng QR chẳng hạn) thì dòng đó
+   * rơi ra luôn — giữ lại là gửi lên máy chủ một cổng không còn tồn tại.
+   */
   normalizeSplitPaymentRows(rows = [], { ensureMinimum = false } = {}) {
-    const normalized = [];
-    const usedMethods = new Set();
+    const daGo = new Map();
 
     (Array.isArray(rows) ? rows : []).forEach((row) => {
       if (!row || typeof row !== "object") {
         return;
       }
-
       const method = String(row.method || "").trim();
-      if (!method || method === "split" || usedMethods.has(method)) {
+      if (!method || method === "split" || daGo.has(method)) {
         return;
       }
+      daGo.set(method, row);
+    });
 
-      usedMethods.add(method);
-      normalized.push(
-        this.createSplitPaymentRow(
-          method,
-          Math.max(0, Math.round(Number(row.amount || 0))),
-          String(row.label || this.getSplitMethodLabel(method)).trim() ||
-            this.getSplitMethodLabel(method),
-        ),
+    const normalized = this.getSplitBaseMethodOptions().map((option) => {
+      const cu = daGo.get(option.value);
+      const amount = Math.max(0, Math.round(Number(cu?.amount || 0)));
+
+      return this.createSplitPaymentRow(
+        option.value,
+        amount,
+        option.label,
+        cu ? (cu.active === undefined ? amount > 0 : !!cu.active) : false,
       );
     });
 
-    if (ensureMinimum) {
-      const defaults = this.createDefaultSplitPayments();
-      defaults.forEach((row) => {
-        if (normalized.length >= 2) {
-          return;
-        }
-        if (usedMethods.has(row.method)) {
-          return;
-        }
-        usedMethods.add(row.method);
-        normalized.push(row);
-      });
+    // Chưa có dòng nào được dùng thì mở màn như lúc mới vào
+    if (ensureMinimum && !normalized.some((row) => row.active)) {
+      return this.createDefaultSplitPayments();
     }
 
     return normalized;
@@ -210,72 +275,84 @@ window.posSplitPaymentMethods = {
     }));
   },
 
-  canAddSplitPaymentRow() {
-    return this.splitPayments.length < this.getSplitBaseMethodOptions().length;
-  },
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * BẬT / TẮT MỘT HÌNH THỨC
+   * ═══════════════════════════════════════════════════════════════════════
+   */
 
-  addSplitRow() {
-    this.addCompactSplitRow();
-  },
-
-  addCompactSplitRow() {
-    if (!this.canAddSplitPaymentRow()) {
-      this.showToast("warning", "Đã dùng hết các hình thức thanh toán khả dụng.");
-      return;
-    }
-
-    const usedMethods = this.getUsedSplitMethods();
-    const nextOption = this.getSplitBaseMethodOptions().find(
-      (option) => !usedMethods.has(option.value),
-    );
-
-    if (!nextOption) {
-      this.showToast("warning", "Không còn hình thức thanh toán nào để thêm.");
-      return;
-    }
-
-    this.splitPayments.push(
-      this.createSplitPaymentRow(nextOption.value, 0, nextOption.label),
-    );
-    this.syncSplitPaymentStateToCurrentTab();
-  },
-
-  removeCompactSplitRow(index) {
-    if (this.splitPayments.length <= 2) {
-      return;
-    }
-
-    this.splitPayments.splice(index, 1);
-
-    this.rebalanceSplitPaymentsAfterRowChange();
-
-    this.syncSplitPaymentStateToCurrentTab();
-  },
-
-  removeSplitRow(index) {
-    this.removeCompactSplitRow(index);
-  },
-
-  rebalanceSplitPaymentsAfterRowChange() {
-    if (!Array.isArray(this.splitPayments) || this.splitPayments.length === 0) {
-      return;
-    }
-
+  /** Số tiền chưa được xếp vào đâu (bỏ qua dòng đang xét) */
+  getSplitUnassignedAmount(exceptIndex = -1) {
     const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
-    const currentTotal = this.splitPayments.reduce((sum, row) => {
+    const daXep = (this.splitPayments || []).reduce((sum, row, idx) => {
+      if (idx === exceptIndex || !row?.active) {
+        return sum;
+      }
       return sum + Math.max(0, Math.round(Number(row?.amount || 0)));
     }, 0);
-    const difference = total - currentTotal;
 
-    if (difference === 0) {
-      return;
+    return total - daXep;
+  },
+
+  /**
+   * Số tiền điền sẵn khi vừa tick vào một hình thức.
+   *
+   * Voucher: mệnh giá cố định nên chỉ điền được BỘI SỐ. Đơn còn thiếu 45.000
+   * mà tick voucher 20K thì điền 40.000 (hai tờ), phần 5.000 còn lại để dòng
+   * cân bằng lo — điền 45.000 vào đó là ghi sai một loại phiếu.
+   *
+   * Hình thức thường: điền trọn phần còn thiếu, khỏi phải gõ.
+   */
+  getSplitPrefillAmount(index) {
+    const conThieu = Math.max(0, this.getSplitUnassignedAmount(index));
+    const denom = this.getSplitVoucherDenom(this.splitPayments?.[index]?.method);
+
+    if (denom > 0) {
+      return Math.floor(conThieu / denom) * denom;
     }
 
-    const firstRow = this.splitPayments[0];
-    firstRow.amount = Math.max(
-      0,
-      Math.round(Number(firstRow?.amount || 0)) + difference,
+    return conThieu;
+  },
+
+  toggleSplitRowActive(index) {
+    const row = this.splitPayments?.[index];
+    if (!row) return;
+
+    if (row.active) {
+      row.active = false;
+      row.amount = 0;
+    } else {
+      row.active = true;
+      row.amount = this.getSplitPrefillAmount(index);
+    }
+
+    this.rebalanceSplitToBalanceRow(index);
+    this.syncSplitPaymentStateToCurrentTab();
+  },
+
+  /**
+   * Dồn phần chênh về DÒNG CÂN BẰNG để tổng luôn khớp tổng đơn.
+   *
+   * Không đụng tới dòng nhân viên vừa gõ (exceptIndex) — sửa ngay dưới tay
+   * người đang gõ là thứ khó chịu nhất.
+   *
+   * Dòng cân bằng chưa tick, hoặc chính nó vừa được gõ, thì thôi: để lệch và
+   * hiện câu "còn thiếu…" cho nhân viên tự quyết, còn hơn tự ý bật một hình
+   * thức thanh toán mà họ không chọn.
+   */
+  rebalanceSplitToBalanceRow(exceptIndex = -1) {
+    const balanceMethod = this.getSplitBalanceMethod();
+    const idx = (this.splitPayments || []).findIndex(
+      (row) => String(row?.method || "") === balanceMethod,
     );
+
+    if (idx < 0 || idx === exceptIndex) return;
+
+    const row = this.splitPayments[idx];
+    if (!row?.active) return;
+
+    const conLai = this.getSplitUnassignedAmount(idx);
+    row.amount = Math.max(0, conLai);
   },
 
   handleCompactSplitMethodChange(index, method) {
@@ -302,21 +379,112 @@ window.posSplitPaymentMethods = {
   },
 
   updateCompactSplitAmount(index, value) {
-    const row = this.splitPayments[index];
+    const row = this.splitPayments?.[index];
     if (!row) return;
 
     const total = Math.max(0, Math.round(Number(this.getTotalWithTax() || 0)));
-    const oldAmount = Math.max(0, Math.round(Number(row.amount || 0)));
-    const requestedAmount = parseInt(String(value || "").replace(/\D/g, ""), 10) || 0;
-    const newAmount = Math.min(Math.max(0, requestedAmount), total);
-    const delta = newAmount - oldAmount;
+    const requested = parseInt(String(value || "").replace(/\D/g, ""), 10) || 0;
 
-    row.amount = newAmount;
-    if (delta !== 0) {
-      this.redistributeSplitPaymentDelta(index, delta, total);
+    row.amount = Math.min(Math.max(0, requested), total);
+    // Gõ số vào một dòng tức là đang dùng nó
+    row.active = row.amount > 0 ? true : row.active;
+
+    this.rebalanceSplitToBalanceRow(index);
+    this.syncSplitPaymentStateToCurrentTab();
+  },
+
+  /*
+   * ═══════════════════════════════════════════════════════════════════════
+   * SOI LẠI TRƯỚC KHI CHỐT
+   * ═══════════════════════════════════════════════════════════════════════
+   */
+
+  /** Câu sai của riêng một dòng, rỗng nghĩa là dòng đó ổn */
+  getSplitRowError(index) {
+    const row = this.splitPayments?.[index];
+    if (!row || !row.active) {
+      return "";
     }
 
-    this.syncSplitPaymentStateToCurrentTab();
+    const amount = Math.max(0, Math.round(Number(row.amount || 0)));
+    const denom = this.getSplitVoucherDenom(row.method);
+
+    if (denom > 0) {
+      if (amount <= 0) {
+        return `Cần ít nhất 1 tờ ${this.formatNumber(denom)}đ`;
+      }
+      if (amount % denom !== 0) {
+        const so = Math.floor(amount / denom);
+        return `Phải là bội số của ${this.formatNumber(denom)}đ — gần nhất: ${this.formatNumber(so * denom)}đ`;
+      }
+      return "";
+    }
+
+    if (amount <= 0) {
+      return "Chưa nhập số tiền";
+    }
+
+    return "";
+  },
+
+  /** Số tờ voucher của một dòng, để hiện cho nhân viên đếm lại */
+  getSplitVoucherCount(index) {
+    const row = this.splitPayments?.[index];
+    const denom = this.getSplitVoucherDenom(row?.method);
+    if (denom <= 0) return 0;
+
+    return Math.floor(Math.max(0, Math.round(Number(row?.amount || 0))) / denom);
+  },
+
+  /** Câu chặn chung, rỗng nghĩa là cho chốt đơn */
+  getSplitValidationError() {
+    const rows = Array.isArray(this.splitPayments) ? this.splitPayments : [];
+    const dangDung = rows.filter((row) => row?.active);
+
+    if (dangDung.length === 0) {
+      return "Chọn ít nhất một hình thức thanh toán.";
+    }
+
+    for (let i = 0; i < rows.length; i += 1) {
+      const loi = this.getSplitRowError(i);
+      if (loi) {
+        return `${rows[i].label}: ${loi}`;
+      }
+    }
+
+    const remaining = this.getSplitRemaining();
+    if (Math.abs(remaining) >= 1) {
+      return remaining > 0
+        ? `Còn thiếu ${this.formatNumber(remaining)}đ so với tổng đơn.`
+        : `Đang thừa ${this.formatNumber(Math.abs(remaining))}đ so với tổng đơn.`;
+    }
+
+    return "";
+  },
+
+  /*
+   * ─── BA HÀM CŨ, GIỮ LẠI CHO HAI BỐ CỤC ĐỜI TRƯỚC ───────────────────────
+   *
+   * Bố cục 'classic' vẫn còn nút "+ Thêm hình thức" / "Xóa" và ô xổ xuống chọn
+   * hình thức. Mô hình mới không còn thêm/xoá dòng nữa (mọi hình thức đã bày
+   * sẵn), nhưng bỏ hẳn ba hàm này thì mấy nút đó gọi vào chỗ trống và Alpine
+   * chết cả màn. Ánh xạ chúng về việc gần nhất trong mô hình mới.
+   */
+  addSplitRow() {
+    this.showToast("info", "Mọi hình thức đã bày sẵn — tick vào ô cần dùng.");
+  },
+
+  removeSplitRow(index) {
+    const row = this.splitPayments?.[index];
+    if (!row || !row.active) return;
+    this.toggleSplitRowActive(index);
+  },
+
+  handleSplitMethodChange(index, method) {
+    const row = this.splitPayments?.[index];
+    if (!row) return;
+    // Không đổi hình thức của một dòng nữa: mỗi hình thức đã có dòng riêng
+    row.method = row._previousMethod || row.method;
   },
 
   updateSplitAmount(index, value) {
@@ -456,26 +624,14 @@ window.posSplitPaymentMethods = {
       ensureMinimum: true,
     });
 
-    if (this.splitPayments.length < 2) {
-      this.showToast("warning", "Đa HTTT cần tối thiểu 2 dòng thanh toán.");
-      return;
-    }
-
-    if (!this.isSplitPaymentValid()) {
-      const remaining = this.getSplitRemaining();
-      if (remaining > 0) {
-        this.showToast(
-          "warning",
-          `Còn thiếu ${this.formatNumber(remaining)}đ để khớp tổng tiền.`,
-        );
-      } else if (remaining < 0) {
-        this.showToast(
-          "warning",
-          `Đã nhập thừa ${this.formatNumber(Math.abs(remaining))}đ.`,
-        );
-      } else {
-        this.showToast("warning", "Kiểm tra lại các hình thức thanh toán đã chọn.");
-      }
+    /*
+     * Một câu chặn duy nhất cho mọi lỗi: chưa tick dòng nào, voucher lẻ mệnh
+     * giá, hay tổng chưa khớp. Trước đây mỗi loại lỗi một nhánh riêng mà vẫn bỏ
+     * sót — voucher thì chưa có luật nào để sót.
+     */
+    const loi = this.getSplitValidationError();
+    if (loi) {
+      this.showToast("warning", loi);
       return;
     }
 

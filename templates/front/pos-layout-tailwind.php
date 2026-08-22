@@ -9795,10 +9795,27 @@ if (
         </div>
     </div>
 
-    <!-- Cash Input Modal (tiền mặt) -->
+    <!--
+        ═══════════════════════════════════════════════════════════════════════
+        ĐA HÌNH THỨC THANH TOÁN
+        ═══════════════════════════════════════════════════════════════════════
+
+        Bày sẵn MỌI hình thức đang có, mỗi cái một ô, xếp hai cột. Tick vào ô
+        nào là dùng hình thức đó — không còn "+ Thêm hình thức", không còn ô xổ
+        xuống chọn, không còn nút "Xóa".
+
+        Vì sao đổi: ba thao tác cũ (thêm dòng → chọn hình thức → nhập tiền) chỉ
+        để làm một việc, và nhân viên luôn phải nhớ hình thức nào đã dùng ở dòng
+        nào. Bày sẵn thì nhìn một cái là biết còn những cách nào.
+
+        Phần tiền chưa xếp vào đâu tự dồn về DÒNG CÂN BẰNG (quét mã, hoặc Thẻ
+        nếu shop chưa cấu hình QR), nên tổng luôn khớp tổng đơn mà không phải
+        bấm máy tính.
+    -->
     <div x-show="showSplitPaymentModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeSplitPaymentModal()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-3xl shadow-xl p-6">
+        <div class="relative bg-white rounded-2xl w-full max-w-4xl shadow-xl p-6"
+            style="max-height: 92vh; overflow-y: auto;">
             <div class="flex items-start justify-between gap-4 mb-4">
                 <div>
                     <h3 class="text-lg font-bold text-gray-800 mb-1">Đa hình thức thanh toán</h3>
@@ -9812,35 +9829,51 @@ if (
                     x-on:click="closeSplitPaymentModal()">Đóng</button>
             </div>
 
-            <div class="space-y-3 mb-4">
-                <template x-for="(row, idx) in splitPayments" :key="'compact_split_' + idx">
-                    <div class="flex gap-2">
-                        <select
-                            class="w-full border border-gray-300 rounded-xl px-3 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                            :value="row.method" x-on:change="handleCompactSplitMethodChange(idx, $event.target.value)">
-                            <template x-for="option in getSplitMethodOptions(idx)" :key="option.value">
-                                <option :value="option.value" :disabled="option.disabled" x-text="option.label">
-                                </option>
-                            </template>
-                        </select>
+            <!-- Hướng dẫn ngắn: đọc một lần là dùng được -->
+            <div class="mb-4 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 space-y-1">
+                <p><strong>Cách dùng:</strong> tick vào hình thức khách trả, rồi sửa số tiền nếu cần.</p>
+                <p>Phần còn lại tự dồn vào
+                    <strong x-text="getSplitMethodLabel(getSplitBalanceMethod())"></strong>
+                    nên tổng luôn khớp tổng đơn.</p>
+                <p>Voucher chỉ nhận <strong>bội số mệnh giá</strong> (2 tờ 20K = 40.000đ). Phần lẻ trả bằng
+                    hình thức khác.</p>
+            </div>
 
-                        <input type="text" inputmode="numeric"
-                            class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                            :value="row.amount ? formatNumber(row.amount) : ''" placeholder="0"
-                            x-on:input="updateCompactSplitAmount(idx, $event.target.value)">
+            <!-- Hai cột: màn quầy rộng, xếp một cột thì phải cuộn mới thấy hết -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+                <template x-for="(row, idx) in splitPayments" :key="'compact_split_' + row.method">
+                    <div class="rounded-xl border-2 px-3 py-3 transition-colors"
+                        :class="row.active
+                            ? (getSplitRowError(idx) ? 'border-rose-300 bg-rose-50' : 'border-cyan-300 bg-cyan-50')
+                            : 'border-gray-200 bg-white'">
 
-                        <button type="button"
-                            class="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            :disabled="splitPayments.length <= 2" x-on:click="removeCompactSplitRow(idx)">Xóa</button>
+                        <label class="flex items-center gap-2 cursor-pointer select-none">
+                            <input type="checkbox" class="h-5 w-5 rounded border-gray-300 text-cyan-600"
+                                :checked="row.active" x-on:change="toggleSplitRowActive(idx)">
+                            <span class="text-sm font-semibold text-gray-800" x-text="row.label"></span>
+                        </label>
+
+                        <div class="mt-2 flex items-center gap-2">
+                            <input type="text" inputmode="numeric"
+                                class="w-full border rounded-xl px-3 py-2.5 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400 disabled:bg-gray-100 disabled:text-gray-400"
+                                :class="getSplitRowError(idx) ? 'border-rose-300' : 'border-gray-300'"
+                                :disabled="!row.active" :value="row.amount ? formatNumber(row.amount) : ''"
+                                placeholder="0" x-on:input="updateCompactSplitAmount(idx, $event.target.value)">
+                            <span class="text-sm text-gray-400">đ</span>
+                        </div>
+
+                        <!-- Voucher: đếm hộ ra bao nhiêu tờ, khỏi nhẩm -->
+                        <p x-show="row.active && isSplitVoucherMethod(row.method) && !getSplitRowError(idx)" x-cloak
+                            class="mt-1 text-xs font-semibold text-cyan-700"
+                            x-text="getSplitVoucherCount(idx) + ' tờ'"></p>
+
+                        <p x-show="row.active && getSplitRowError(idx)" x-cloak
+                            class="mt-1 text-xs font-semibold text-rose-600" x-text="getSplitRowError(idx)"></p>
                     </div>
                 </template>
             </div>
 
-            <div class="flex items-center justify-between gap-3 mb-4">
-                <button type="button"
-                    class="rounded-xl border border-cyan-300 bg-cyan-50 px-4 py-2.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                    :disabled="!canAddSplitPaymentRow()" x-on:click="addCompactSplitRow()">+ Thêm hình thức</button>
-
+            <div class="flex items-center justify-end gap-3 mb-4">
                 <div class="text-right text-sm">
                     <div class="text-gray-500">Đã nhập:
                         <span class="font-semibold text-gray-800" x-text="formatNumber(getSplitTotal())"></span>

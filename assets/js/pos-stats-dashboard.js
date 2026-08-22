@@ -35,6 +35,8 @@
     loading: document.getElementById("dashboard-loading-overlay"),
     rangeLabel: document.getElementById("dashboard-range-label"),
     cashRevenue: document.getElementById("dashboard-cash-revenue"),
+    voucherRevenue: document.getElementById("dashboard-voucher-revenue"),
+    voucherCard: document.getElementById("dashboard-voucher-card"),
     ordersAmount: document.getElementById("dashboard-orders-amount"),
     collectedDiff: document.getElementById("dashboard-collected-diff"),
     transferRevenue: document.getElementById("dashboard-transfer-revenue"),
@@ -340,6 +342,17 @@
     if (elements.transferRevenue) {
       elements.transferRevenue.textContent = formatCurrency(summary.transfer_revenue || 0);
     }
+    /*
+     * Ô voucher chỉ hiện khi trong kỳ có nhận voucher. Shop không dùng voucher
+     * mà vẫn thấy một ô 0đ nằm giữa dãy thì chỉ tổ phải hỏi "cái này là gì".
+     */
+    if (elements.voucherRevenue) {
+      const voucher = summary.voucher_revenue || 0;
+      elements.voucherRevenue.textContent = formatCurrency(voucher);
+      if (elements.voucherCard) {
+        elements.voucherCard.style.display = voucher > 0 ? "" : "none";
+      }
+    }
     if (elements.refundAmount) {
       elements.refundAmount.textContent = formatCurrency(summary.refund_amount || 0);
     }
@@ -350,7 +363,8 @@
           : Math.max(
               0,
               (summary.cash_revenue || 0) +
-                (summary.transfer_revenue || 0) -
+                (summary.transfer_revenue || 0) +
+                (summary.voucher_revenue || 0) -
                 (summary.refund_amount || 0),
             );
       elements.netRevenue.textContent = formatCurrency(netRevenue);

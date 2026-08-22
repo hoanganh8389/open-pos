@@ -1630,8 +1630,19 @@ class TGS_POS_Order_Handler
     {
         $pos_method = sanitize_text_field((string) $pos_method);
 
+        /*
+         * Khoá ghi xuống phiếu thu lấy từ danh mục chung — thêm hình thức mới
+         * chỉ phải khai một chỗ. Xem class-tgs-pos-payment-method.php.
+         */
+        if (class_exists('TGS_POS_Payment_Method')) {
+            return TGS_POS_Payment_Method::receipt_code($pos_method);
+        }
+
         if (strpos($pos_method, 'ttck_up_') === 0) {
             return 'bank_transfer';
+        }
+        if (strpos($pos_method, 'voucher') === 0) {
+            return 'voucher';
         }
 
         $mapping = [

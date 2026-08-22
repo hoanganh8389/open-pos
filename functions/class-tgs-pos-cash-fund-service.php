@@ -549,7 +549,17 @@ class TGS_POS_Cash_Fund_Service
          * (`receipt_method` ở luồng bán, `payment_method` ở luồng cũ / đồng bộ
          * QR) — nơi khác cũng đọc cả hai, xem collect_order_payments().
          */
-        $non_cash_methods = ['bank_transfer', 'transfer', 'card', 'qr'];
+        /*
+         * Danh sách này quyết định tiền nào được tính là TIỀN MẶT (đếm bằng
+         * cách loại trừ). Thiếu một khoá là khoản đó bị coi là tiền mặt —
+         * voucher từng dính đúng lỗi này: két thiếu đúng bằng số voucher nhận
+         * được mà không có dòng nào giải thích.
+         *
+         * Nên lấy thẳng từ danh mục chung, đừng chép tay lại.
+         */
+        $non_cash_methods = class_exists('TGS_POS_Payment_Method')
+            ? TGS_POS_Payment_Method::non_cash_keys()
+            : ['bank_transfer', 'transfer', 'card', 'qr', 'voucher', 'voucher_20k', 'voucher_37k'];
         $patterns = [];
         foreach (['receipt_method', 'payment_method'] as $key) {
             foreach ($non_cash_methods as $method) {

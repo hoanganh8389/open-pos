@@ -1619,13 +1619,21 @@ class TGS_POS_Ajax_Order
             return self::format_payment_gateway_label(self::get_gateway_title($method));
         }
 
+        // 'split' không phải một hình thức, nó là "đơn có nhiều hình thức"
+        if ($method === 'split') {
+            return 'Hỗn hợp';
+        }
+
+        if (class_exists('TGS_POS_Payment_Method')) {
+            return TGS_POS_Payment_Method::label($method);
+        }
+
         $labels = [
             'cash' => 'Tiền mặt',
             'transfer' => 'Chuyển khoản',
             'bank_transfer' => 'Chuyển khoản',
             'card' => 'Thẻ',
             'qr' => 'QR CODE',
-            'split' => 'Hỗn hợp',
         ];
 
         return $labels[$method] ?? strtoupper($method);
@@ -2941,6 +2949,7 @@ class TGS_POS_Ajax_Order
             'total_revenue' => 0,
             'cash_revenue' => floatval($receipt_summary['cash'] ?? 0),
             'transfer_revenue' => floatval($receipt_summary['transfer'] ?? 0),
+            'voucher_revenue' => floatval($receipt_summary['voucher'] ?? 0),
             /*
              * Hai con số phải tách bạch, trước đây bị lẫn làm một:
              *   orders_amount    — tiền hàng của các đơn (số PHẢI thu)
@@ -3001,7 +3010,8 @@ class TGS_POS_Ajax_Order
         // giữ lại sẽ thành trừ hai lần.
         $summary['net_revenue'] = max(
             0,
-            $summary['cash_revenue'] + $summary['transfer_revenue'] - $summary['refund_amount']
+            $summary['cash_revenue'] + $summary['transfer_revenue']
+                + ($summary['voucher_revenue'] ?? 0) - $summary['refund_amount']
         );
 
         // Thực thu vs tiền hàng — chỗ nhân viên đối chiếu quỹ cuối ngày
@@ -3620,6 +3630,7 @@ class TGS_POS_Ajax_Order
         $summary = [
             'cash' => 0,
             'transfer' => 0,
+            'voucher' => 0,
         ];
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $meta_table = $wpdb->prefix . 'local_ledger_meta';
@@ -3667,9 +3678,20 @@ class TGS_POS_Ajax_Order
                 $meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash'
             );
 
-            if ($method === 'cash') {
-                $summary['cash'] += $amount;
-            } elseif (in_array($method, ['transfer', 'card'], true)) {
+            /*
+             * Xếp theo NHÓM của danh mục chung, không liệt kê tay từng khoá.
+             *
+             * Bản trước liệt kê tay nên khoản nào không thuộc hai danh sách đó
+             * (voucher chẳng hạn) rơi ra ngoài luôn: doanh thu cuối ngày thiếu
+             * đúng bằng số đó mà không ô nào hiện ra.
+             */
+            $group = class_exists('TGS_POS_Payment_Method')
+                ? TGS_POS_Payment_Method::group($method)
+                : ($method === 'cash' ? 'cash' : 'transfer');
+
+            if (isset($summary[$group])) {
+                $summary[$group] += $amount;
+            } else {
                 $summary['transfer'] += $amount;
             }
         }

@@ -68,6 +68,17 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
                 <strong id="dashboard-transfer-revenue" class="dashboard-card__value">0đ</strong>
                 <span class="dashboard-card__hint">Tổng phiếu thu chuyển khoản và thẻ</span>
             </div>
+            <!--
+                VOUCHER ĐỨNG RIÊNG MỘT Ô.
+                Nó vào doanh thu nhưng KHÔNG vào két và cũng không vào tài
+                khoản — gộp vào ô nào cũng làm sai ô đó. Ô này chỉ hiện khi
+                trong kỳ thật sự có nhận voucher.
+            -->
+            <div class="dashboard-card" id="dashboard-voucher-card" style="display:none;">
+                <span class="dashboard-card__label">Voucher</span>
+                <strong id="dashboard-voucher-revenue" class="dashboard-card__value">0đ</strong>
+                <span class="dashboard-card__hint">Voucher khách trả · không phải tiền vào két</span>
+            </div>
             <div class="dashboard-card dashboard-card--refund">
                 <span class="dashboard-card__label">Tổng phiếu chi</span>
                 <strong id="dashboard-refund-amount" class="dashboard-card__value">0đ</strong>
@@ -76,7 +87,7 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <div class="dashboard-card dashboard-card--net">
                 <span class="dashboard-card__label">Doanh thu cuối cùng</span>
                 <strong id="dashboard-net-revenue" class="dashboard-card__value">0đ</strong>
-                <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản/Thẻ - Tiền hoàn</span>
+                <span class="dashboard-card__hint">Tiền mặt + Chuyển khoản/Thẻ + Voucher - Tiền hoàn</span>
             </div>
         </div>
 

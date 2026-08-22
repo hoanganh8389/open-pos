@@ -112,6 +112,10 @@ window.TGSReceiptTemplate = {
       card: "Thẻ",
       qr: "QR Code",
       split: "Hỗn hợp",
+      // Voucher giấy — xem includes/class-tgs-pos-payment-method.php
+      voucher: "Voucher",
+      voucher_20k: "Voucher 20K - TGS Dokma",
+      voucher_37k: "Voucher 37K - TGS Dokma",
     };
 
     return methodMap[method] || String(method || "Tiền mặt");
@@ -478,9 +482,21 @@ window.TGSReceiptTemplate = {
     if (taxAmount > 0 && subtotalAmount > 0 && finalTotal !== subtotalAmount) {
       taxAmount = Math.round((taxAmount * finalTotal) / subtotalAmount);
     }
+    /*
+     * CHỈ IN DÒNG CÓ TIỀN.
+     *
+     * Màn đa hình thức nay bày sẵn mọi hình thức, dòng nào không dùng thì để 0.
+     * In cả mấy dòng 0đ ra bill thì khách cầm tờ giấy ghi "Tiền mặt 0 / Thẻ 0 /
+     * Voucher 37K 0" — dài thêm mà không nói gì, lại làm người đọc phải dò xem
+     * rốt cuộc trả bằng cách nào.
+     */
+    const paymentRows = (Array.isArray(payment_receipts) ? payment_receipts : []).filter(
+      (line) => Number(line?.amount || 0) > 0,
+    );
+
     const paymentLines =
-      Array.isArray(payment_receipts) && payment_receipts.length > 0
-        ? payment_receipts
+      paymentRows.length > 0
+        ? paymentRows
         : [
             {
               method: payment_method,
