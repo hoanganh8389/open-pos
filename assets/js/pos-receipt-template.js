@@ -4,6 +4,16 @@
  *
  * Usage:
  *   const html = window.TGSReceiptTemplate.generate(orderData, storeConfig);
+ *
+ * ⚠ BA NƠI DÙNG CHUNG FILE NÀY — sửa là cả ba đổi theo:
+ *   1. Bill in lúc bán           (pos-layout-tailwind.php)
+ *   2. Bill in lại               (màn Đơn hàng)
+ *   3. TRANG TRA CỨU CÔNG KHAI   (plugin tra-cuu-hoa-don-dien-tu)
+ *
+ * Nơi thứ ba là trang khách tự mở từ tin Zalo. Sửa bill xong nhớ mở
+ * /tra-cuu-hoa-don-dien-tu xem lại — đó là tờ bill khách đối chiếu với tờ giấy
+ * đang cầm trong tay. Chi tiết:
+ * wp-content/plugins/tra-cuu-hoa-don-dien-tu/docs/bill-va-tra-cuu.md
  */
 
 window.TGSReceiptTemplate = {

@@ -6020,11 +6020,45 @@ class TGS_POS_Ajax_Order
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-        global $wpdb;
         $order_id = intval($_POST['order_id'] ?? 0);
 
         if ($order_id <= 0) {
             wp_send_json_error(['message' => 'Thiếu order_id']);
+        }
+
+        $data = self::get_order_receipt_data($order_id);
+
+        if (is_wp_error($data)) {
+            wp_send_json_error(['message' => $data->get_error_message()]);
+        }
+
+        wp_send_json_success($data);
+    }
+
+    /**
+     * DỮ LIỆU DỰNG BILL — MỘT NGUỒN DUY NHẤT.
+     *
+     * Tách khỏi get_order_detail() để chỗ khác gọi lại được, không phải chép
+     * công thức tiền sang nơi thứ hai. Đang có hai nơi dùng:
+     *
+     *   1. Màn Đơn hàng của POS (in lại bill) — qua get_order_detail().
+     *   2. Trang tra cứu hóa đơn điện tử công khai (plugin
+     *      tra-cuu-hoa-don-dien-tu) — gọi thẳng hàm này sau switch_to_blog().
+     *
+     * Vì sao phải dùng chung: bill khách cầm ở quầy và bill khách tự tra trên
+     * mạng phải ra CÙNG một con số. Chép công thức làm tròn sang nơi thứ hai là
+     * sớm muộn hai bên lệch nhau 1đ, mà lúc đó không ai biết bên nào đúng.
+     *
+     * @param int $order_id local_ledger_id của phiếu bán (type SALE_ORDER).
+     * @return array|WP_Error Mảng đúng dạng TGSReceiptTemplate.generate() cần.
+     */
+    public static function get_order_receipt_data($order_id)
+    {
+        global $wpdb;
+
+        $order_id = intval($order_id);
+        if ($order_id <= 0) {
+            return new WP_Error('missing_order_id', 'Thiếu order_id');
         }
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -6042,7 +6076,7 @@ class TGS_POS_Ajax_Order
         ));
 
         if (!$order) {
-            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng']);
+            return new WP_Error('order_not_found', 'Không tìm thấy đơn hàng');
         }
 
         // Xác định ledger chứa items
@@ -6413,7 +6447,7 @@ class TGS_POS_Ajax_Order
             $customer_cash_given = $payment_snapshot['customer_paid'];
         }
 
-        wp_send_json_success([
+        return [
             'id' => $order_id,
             'code' => $order->local_ledger_code ?? '',
             'customer_name' => $order->local_ledger_person_name ?? 'Khách lẻ',
@@ -6458,7 +6492,7 @@ class TGS_POS_Ajax_Order
              * dựng ngược từ tổng đơn — bản in lại phải giống hệt tờ khách cầm.
              */
             'payment_snapshot' => $payment_snapshot,
-        ]);
+        ];
     }
 
     /**

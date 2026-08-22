@@ -203,6 +203,30 @@ chạy qua `normalizeSaleUnitConfigs()`.
 
 ---
 
+## 6b. BILL IN RA — BA ĐƯỜNG, MỘT NGUỒN
+
+Đơn giá và số lượng in trên bill theo **ĐVT lúc bán**, không quy về ĐVT gốc. Có
+ba đường in dùng chung một mẫu:
+
+| Đường in | Nơi dựng HTML | Nơi lấy số |
+|---|---|---|
+| Lúc bán | `partials/pos-receipt-template.php` | giỏ hàng trên màn |
+| In lại (màn Đơn hàng) | `TGSReceiptTemplate.generate()` | `TGS_POS_Ajax_Order::get_order_receipt_data()` |
+| **Tra cứu công khai** | `TGSReceiptTemplate.generate()` | cùng hàm trên |
+
+Đường thứ ba là trang `/tra-cuu-hoa-don-dien-tu` (plugin `tra-cuu-hoa-don-dien-tu`)
+— khách mở từ nút **TRA CỨU HÓA ĐƠN** trong tin Zalo và **đối chiếu với tờ giấy
+đang cầm trong tay**. Nó suy ra shop từ mã đơn (`wp_blogs.tgs_site_code`) rồi
+`switch_to_blog()`, và in cả phiếu tách mã Z ngay dưới phiếu cha.
+
+⚠ Sửa cách tính tiền / ĐVT trên bill thì sửa ở `get_order_receipt_data()` — cả
+hai đường sau đổi theo. Đừng sửa trong plugin tra cứu: có test chặn việc thêm
+công thức tiền vào đó.
+
+Chi tiết: `wp-content/plugins/tra-cuu-hoa-don-dien-tu/docs/bill-va-tra-cuu.md`
+
+---
+
 ## 7. NƠI ĐÃ ĐẤU NỐI
 
 | File | Vai trò |
