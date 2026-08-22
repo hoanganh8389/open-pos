@@ -49,6 +49,10 @@ phải chụp lại từ đầu.
 Mở trang `/pos` mà shop **chưa gửi ảnh QR** thì modal tự hiện sau ~0.7 giây, nhắc tải ảnh QR đang dán
 tại quầy cho khách quét. Đóng được bằng nút X, nút "Để sau", phím Esc hoặc bấm ra nền.
 
+> **Chưa gửi ảnh vẫn bán hàng được.** Đã có giai đoạn modal khoá cứng cho tới khi gửi đủ ảnh QR và
+> ảnh phiếu. Bỏ vì cái giá quá lớn: shop chưa kịp chụp ảnh là cả cửa hàng dừng bán, trong khi việc
+> thu ảnh chậm vài hôm không ảnh hưởng gì tới doanh thu. Nay chỉ còn là lời nhắc.
+
 - **Hỏi lại MỖI LẦN mở trang**, kể cả vừa bấm "Để sau" xong. Cố ý làm lời nhắc lì như vậy để mọi
   nhân viên trong ca đều biết có việc này. Bấm đóng chỉ để làm tiếp việc đang dở, không phải để tắt
   hẳn lời nhắc. **Không lưu trạng thái "đã đóng" ở bất kỳ đâu** — đừng thêm lại `sessionStorage`.
