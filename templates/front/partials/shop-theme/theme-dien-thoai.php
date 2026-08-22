@@ -1334,24 +1334,25 @@ defined('ABSPATH') || exit;
     }
 
     /* =========================================================
-     * 11. HỘP THOẠI CHỌN KHUYẾN MÃI
+     * 11. HỘP THOẠI CHỌN KHUYẾN MÃI — BÀY NHƯ DANH SÁCH GỢI Ý
      *
-     * Hộp thoại được in ở GỐC TRANG, ngoài khung POS — nên phần này neo vào
-     * class ở <body> (pos-theme-mobile), không phải class của khung.
+     * Hộp thoại in ở GỐC TRANG, ngoài khung POS, nên phần này neo vào class ở
+     * <body> (pos-theme-mobile) chứ không phải class của khung.
      *
-     * Bảng gốc 10 cột: trên khổ điện thoại nó tràn quá nửa màn, cắt cụt tên
-     * hàng và giá, hàng nút dưới đáy thì đè lên bảng. Bày lại thành thẻ:
+     * Bảng gốc 10 cột, trên khổ điện thoại phải cuộn ngang mới đọc hết — mà
+     * đây là lúc nhân viên đang chọn quà cho khách đứng đợi. Bày lại y như danh
+     * sách gợi ý sản phẩm, mỗi dòng một thẻ, không cuộn ngang:
      *
-     *     [✓]  TẶNG 2                    201031015Z
-     *          (Z) Yến sào Ban Mai 1.8g 70ml
-     *          Lọ · tặng 2 · tồn 204              0đ
+     *     [✓] TẶNG 2   (Z) Yến sào Ban Mai - Tổ yến chưng…
+     *                  201031015Z                       0đ
+     *                  Lọ · tặng 2 · tồn 204
      * ======================================================= */
 
     body.pos-theme-mobile .pos-compact-promo-modal {
         padding: 0;
     }
 
-    /* Hộp thoại chiếm trọn màn: bảng chọn quà là việc cần cả màn để làm */
+    /* Hộp thoại chiếm trọn màn: chọn quà là việc cần cả màn để làm */
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-search-modal__dialog {
         width: 100%;
         max-width: 480px;
@@ -1360,7 +1361,13 @@ defined('ABSPATH') || exit;
         border-radius: 0;
     }
 
-    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo thead {
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-promo-table-wrap {
+        overflow-x: hidden;
+    }
+
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo thead,
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo colgroup,
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo col {
         display: none;
     }
 
@@ -1370,14 +1377,16 @@ defined('ABSPATH') || exit;
         width: 100% !important;
         min-width: 0 !important;
         max-width: 100% !important;
+        table-layout: auto !important;
     }
 
+    /* Mỗi dòng khuyến mãi là một thẻ: ô tick bên trái, thông tin bên phải */
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody tr {
         display: grid;
-        grid-template-columns: 34px minmax(0, 1fr) auto;
+        grid-template-columns: 30px minmax(0, 1fr) auto;
         align-items: center;
-        gap: 2px 8px;
-        padding: 10px;
+        gap: 2px 10px;
+        padding: 10px 12px;
         border-bottom: 1px solid #E4E7EC;
     }
 
@@ -1389,99 +1398,129 @@ defined('ABSPATH') || exit;
         padding: 0;
         border: 0;
         white-space: normal;
+        text-align: left;
     }
 
-    /* Ô tick: cột 1, cao trọn thẻ */
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="chon"] {
+    /* Ô tick: cột 1, cao trọn thẻ, to đủ để chạm */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="chon"] {
         grid-row: 1 / -1;
         grid-column: 1;
         justify-self: start;
     }
 
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="chon"] input {
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="chon"] input {
         width: 22px;
         height: 22px;
     }
 
-    /* Hàng 1: nhãn ưu đãi bên trái, mã hàng bên phải */
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="loai"] {
+    /* Hàng 1: nhãn ưu đãi + tên hàng đi liền nhau */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="loai"] {
         grid-row: 1;
         grid-column: 2;
         justify-self: start;
     }
 
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="sku"] {
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="ten"] {
+        grid-row: 2;
+        grid-column: 2 / -1;
+        justify-self: start;
+        font-size: 13.5px;
+        font-weight: 700;
+        line-height: 1.3;
+        color: #101828;
+    }
+
+    /* Hàng 1 bên phải: mã hàng — mốc dò hàng, để đậm màu nhấn */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sku"] {
         grid-row: 1;
         grid-column: 3;
         justify-self: end;
-        font-size: 12px;
+        font-size: 12.5px;
         font-weight: 700;
         color: #4F46E5;
     }
 
-    /* Hàng 2: tên hàng, ăn hết hai cột chữ */
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="ten"] {
-        grid-row: 2;
-        grid-column: 2 / -1;
-        justify-self: start;
-        font-size: 13px;
-        font-weight: 600;
-        line-height: 1.3;
-        color: #101828;
-        text-align: left;
-    }
-
     /*
-     * Hàng 3: ĐVT · SL tặng · tồn gom vào một dòng xám, giá KM bên phải.
-     * Ba ô này vốn là ba cột riêng — xếp cùng hàng rồi nối bằng dấu chấm giữa.
+     * Hàng 3: ĐVT · SL tặng · tồn — ba ô vốn là ba cột riêng, nay xếp cùng một
+     * hàng và tự nối bằng dấu chấm giữa, đọc như một dòng chú thích.
      */
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="dvt"],
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="sl_tang"],
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="sl_ton"] {
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="dvt"],
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_tang"],
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_ton"] {
         grid-row: 3;
-        justify-self: start;
+        grid-column: 2;
+        display: inline-block;
+        width: auto !important;
         font-size: 12px;
         color: #667085;
     }
 
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="dvt"] {
-        grid-column: 2;
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_tang"] {
+        margin-left: 44px;
     }
 
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="sl_tang"]::before {
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_ton"] {
+        margin-left: 96px;
+    }
+
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_tang"]::before {
         content: "· tặng ";
     }
 
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="sl_ton"]::before {
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="sl_ton"]::before {
         content: "· tồn ";
     }
 
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="sl_tang"],
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="sl_ton"] {
-        grid-column: 2;
-        display: inline-block;
-    }
-
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="gia_km"] {
-        grid-row: 3;
+    /* Giá khuyến mãi: con số quyết định, nằm bên phải hàng 2 */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="gia_km"] {
+        grid-row: 2;
         grid-column: 3;
         justify-self: end;
-        font-size: 13.5px;
+        font-size: 14.5px;
         font-weight: 800;
         color: #101828;
     }
 
     /*
      * Giá bán lẻ và cột "Đã chọn" giấu đi: giá lẻ đã có trong giỏ, còn số đã
-     * chọn thì ô tick bên trái đã nói rồi. Trên màn này chúng chỉ đẩy tên hàng
+     * chọn thì ô tick bên trái đã nói. Trên màn này chúng chỉ đẩy tên hàng
      * xuống dưới tầm mắt.
      */
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="gia_le"],
-    body.pos-theme-mobile .pos-compact-promo-modal td[data-promo-key="da_chon"] {
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="gia_le"],
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-table--promo tbody td[data-promo-key="da_chon"] {
         display: none;
     }
 
-    /* Hàng nút dưới đáy: hai nút chia đôi, đủ cao để bấm */
+    /*
+     * Bỏ dòng "Enter để tiến hành thanh toán".
+     *
+     * Điện thoại không có bàn phím cứng để bấm Enter, mà dải đó chiếm nguyên
+     * một hàng ngay trên hai nút — đẩy nút "Đóng" ra khỏi tầm nhìn. Bản gốc đã
+     * ẩn nó dưới 640px (class sm:flex của Tailwind), nhưng khi xem thử trên máy
+     * tính thì cửa sổ vẫn rộng nên nó hiện lại.
+     */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-search-modal__footer > span:first-child {
+        display: none !important;
+    }
+
+    /* Hai nút chia đôi hàng dưới, "Đóng" luôn thấy */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-search-modal__footer > div {
+        flex: 1 1 100%;
+        display: flex;
+        gap: 8px;
+    }
+
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-search-modal__footer > div > button {
+        flex: 1 1 0;
+        justify-content: center;
+    }
+
+    /* Ô lọc và hàng nút: cùng khổ chạm với phần còn lại của giao diện */
+    body.pos-theme-mobile .pos-compact-promo-modal .pos-promo-search__input {
+        min-height: 44px;
+        font-size: 16px;
+    }
+
     body.pos-theme-mobile .pos-compact-promo-modal .pos-compact-search-modal__footer {
         flex-wrap: wrap;
         gap: 8px;

@@ -3836,9 +3836,18 @@ if (
      * để mấy luật viết cho khung không vô tình ăn xuống cả trang.
      */
     if (class_exists('TGS_POS_Shop_Theme')) {
-        $tgs_body_theme_key = TGS_POS_Shop_Theme::active_key();
-        if ($tgs_body_theme_key !== '' && $tgs_body_theme_key !== 'mac_dinh') {
-            echo ' pos-theme-' . esc_attr(str_replace('_', '-', $tgs_body_theme_key));
+        /*
+         * Lấy từ SHELL_CLASS, không lấy từ khoá giao diện.
+         *
+         * Khoá là 'dien_thoai' còn class của khung là 'pos-shop-theme--mobile'
+         * — hai tên khác nhau. Lấy theo khoá thì body thành pos-theme-dien-thoai
+         * trong khi CSS viết cho pos-theme-mobile: không rule nào ăn, mà cũng
+         * chẳng có lỗi nào báo. Đã dính đúng vậy một lần.
+         */
+        $tgs_body_shell_class = (string) (TGS_POS_Shop_Theme::active()['shell_class'] ?? '');
+        $tgs_body_theme_slug = str_replace('pos-shop-theme--', '', $tgs_body_shell_class);
+        if ($tgs_body_theme_slug !== '') {
+            echo ' pos-theme-' . esc_attr($tgs_body_theme_slug);
         }
     }
 ?>" x-data="initPosApp()" x-init="init()"
