@@ -1631,6 +1631,58 @@ defined('ABSPATH') || exit;
     }
 
     /* =========================================================
+     * 10a. GỠ LỀ HAI BÊN CỦA CHỦ ĐỀ WORDPRESS
+     *
+     * Trang POS tự dựng <html>/<head>/<body> nhưng vẫn gọi wp_head(), nên chủ
+     * đề đang bật (Twenty Twenty-Five) chèn theo bộ style toàn cục của nó —
+     * trong đó có lề trái/phải cỡ 24–32px mỗi bên (theme.json: spacing 50).
+     *
+     * Trên máy tính để bàn thì mất chừng đó không ai để ý. Trên máy tính bảng
+     * 820px thì đó là gần một phần mười màn hình, và nhìn ra là "giao diện bị
+     * bó lại, không trải hết".
+     *
+     * Chỉ gỡ trên màn chạm (class này chỉ có ở hai giao diện đó) — giao diện
+     * máy quầy giữ nguyên như đang chạy.
+     * ======================================================= */
+
+    body.pos-theme-mobile,
+    body.pos-theme-mobile .wp-site-blocks {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+        max-width: none !important;
+    }
+
+    body.pos-theme-mobile #pos-tailwind-app {
+        width: 100%;
+    }
+
+    /* =========================================================
+     * 10b. MÀN KIỂM HÀNG TRƯỚC KHI GỬI THUẾ — BỎ TỜ HOÁ ĐƠN BÊN PHẢI
+     *
+     * Màn đó chia hai: bên trái là danh sách hàng để tích, bên phải là tờ hoá
+     * đơn xem trước. Bên trái chốt cứng 420px, nên trên máy tính bảng 820px thì
+     * tờ hoá đơn còn chưa tới 400px: mỗi ô bảng gãy làm ba dòng, tiêu đề "HOÁ
+     * ĐƠN GIÁ TRỊ GIA TĂNG" xuống dòng từng chữ — đọc không ra gì.
+     *
+     * Mà tờ đó chỉ để XEM THAM KHẢO, không lưu, không quyết định gì; việc phải
+     * làm ở màn này là tích chọn hàng bên trái. Nên trên màn chạm bỏ hẳn nó,
+     * nhường trọn bề ngang cho danh sách hàng. Cần soi tờ hoá đơn thì mở trên
+     * máy tính.
+     *
+     * Hộp thoại này in ở GỐC TRANG, ngoài khung POS — neo vào class ở <body>.
+     * ======================================================= */
+
+    body.pos-theme-mobile .pos-tax-review__preview {
+        display: none;
+    }
+
+    body.pos-theme-mobile .pos-tax-review__check {
+        width: auto !important;
+        flex: 1 1 auto;
+        border-right: 0;
+    }
+
+    /* =========================================================
      * 11. HỘP THOẠI CHỌN KHUYẾN MÃI — BÀY NHƯ DANH SÁCH GỢI Ý
      *
      * Hộp thoại in ở GỐC TRANG, ngoài khung POS, nên phần này neo vào class ở

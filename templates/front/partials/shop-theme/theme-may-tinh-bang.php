@@ -57,8 +57,35 @@ require __DIR__ . '/theme-dien-thoai.php';
      * ======================================================= */
 
     .pos-shop-theme--tablet {
-        max-width: 1024px;
-        padding: 12px 12px 0;
+        /*
+         * TRÊN MÁY THẬT: KHÔNG BÓ GÌ CẢ.
+         *
+         * Bản trước chốt cứng 1024px. Máy tính bảng nằm ngang rộng hơn thế
+         * (iPad Air ngang 1180px) thì hai bên hở ra hai dải xám, màn đang rộng
+         * mà nội dung lại co vào giữa.
+         *
+         * Cái trần đó chỉ có ích khi mở xem thử trên máy tính màn rộng — nên
+         * chuyển hẳn xuống khối @media bên dưới, chỗ nào cần thì mới bó.
+         */
+        max-width: 100%;
+
+        /*
+         * BA DÒNG DƯỚI ĐÂY LÀ THỨ THẬT SỰ LÀM KHUNG TRẢI HẾT.
+         *
+         * Bản điện thoại bó khung 480px rồi canh giữa bằng `margin: 0 auto`.
+         * Đổi trần thành 100% thôi thì chưa đủ: khung là một ô flex, mà lề tự
+         * động hai bên nuốt hết phần trống còn lại nên bề ngang khung rốt cuộc
+         * đo theo NỘI DUNG. Nhìn ra đúng cái đã thấy: đóng khối thông tin phiếu
+         * thì khung hẹp lại, mở ra thì khung tự nới rộng bằng dãy ô bên trong.
+         *
+         * Nên phải nói thẳng: rộng 100%, không lề tự động. Phần canh giữa chỉ
+         * bật lại ở khối xem thử trên máy tính bên dưới.
+         */
+        width: 100%;
+        margin-left: 0;
+        margin-right: 0;
+
+        padding: 10px 10px 0;
         font-size: 15px;
 
         /*
@@ -93,6 +120,30 @@ require __DIR__ . '/theme-dien-thoai.php';
             border-left: 0;
             border-right: 0;
             box-shadow: none;
+        }
+    }
+
+    /*
+     * TỪ 1200px TRỞ LÊN LÀ ĐANG XEM THỬ TRÊN MÁY TÍNH.
+     *
+     * Không máy tính bảng nào rộng tới đây (iPad Pro ngang 1366px thì đúng là
+     * có, nhưng khổ đó đã rơi về giao diện máy quầy — xem band_map). Bó khung
+     * lại đúng khổ tablet để dò lỗi cho giống máy thật, và vẽ viền hai bên cho
+     * ra dáng một chiếc máy.
+     */
+    @media (min-width: 1200px) {
+        .pos-shop-theme--tablet {
+            max-width: 1024px;
+            /* Xem thử trên máy tính: bó khung rồi canh giữa cho ra dáng máy thật */
+            margin-left: auto;
+            margin-right: auto;
+            border-left: 1px solid #CBD9DE;
+            border-right: 1px solid #CBD9DE;
+            box-shadow: 0 0 0 1px rgba(15, 118, 110, 0.06), 0 18px 50px rgba(11, 71, 65, 0.14);
+        }
+
+        .pos-shop-theme--tablet .pos-compact-summary__totals {
+            width: min(1024px, 100%);
         }
     }
 
@@ -150,7 +201,7 @@ require __DIR__ . '/theme-dien-thoai.php';
      * ======================================================= */
 
     .pos-shop-theme--tablet .pos-compact-summary__totals {
-        width: min(1024px, 100%);
+        width: 100%;
         gap: 8px;
         padding: 10px 12px;
     }

@@ -10377,7 +10377,7 @@ if (
             <div class="flex-1 flex min-h-0 overflow-hidden">
 
                 <!-- LEFT: item checklist -->
-                <div class="flex-shrink-0 bg-white flex flex-col overflow-y-auto border-r border-gray-200"
+                <div class="pos-tax-review__check flex-shrink-0 bg-white flex flex-col overflow-y-auto border-r border-gray-200"
                     style="width:420px;"
                     x-on:change="if(window.tgsCalcInvoicePreview){ viettelItemReview._preview = window.tgsCalcInvoicePreview([], (viettelItemReview.taxBillItems||[]).filter(function(it){ return !it.excluded; }), viettelItemReview.under24MainSkus||[]); }">
                     <div class="px-4 py-4 space-y-3">
@@ -10676,8 +10676,14 @@ if (
                     </div>
                 </div><!-- /LEFT -->
 
-                <!-- RIGHT: invoice preview -->
-                <div class="flex-1 bg-gray-100 overflow-y-auto">
+                <!--
+                    RIGHT: invoice preview
+
+                    Đặt tên class để giao diện màn chạm gọi tới được: trên máy tính
+                    bảng và điện thoại, tờ hoá đơn này bị bóp còn hơn 300px, chữ
+                    xuống dòng từng từ, đọc không ra — ở đó bỏ hẳn nó đi.
+                -->
+                <div class="pos-tax-review__preview flex-1 bg-gray-100 overflow-y-auto">
 
                     <!-- KHÔNG CÓ DÒNG NÀO KHAI THUẾ: bỏ hẳn tờ hoá đơn.
                          Tờ hoá đơn toàn số 0 chẳng nói lên điều gì, chỉ làm nhân
