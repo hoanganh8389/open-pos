@@ -207,18 +207,19 @@ require __DIR__ . '/theme-dien-thoai.php';
     }
 
     /* =========================================================
-     * 4b. HÀNG TRÊN — Ô TÌM TRƯỚC, THÔNG TIN PHIẾU MỞ SẴN, MENU XUỐNG DƯỚI
+     * 4b. HÀNG TRÊN — Ô TÌM XUỐNG SÁT NGAY TRÊN GIỎ HÀNG
      *
-     * Trên điện thoại thứ tự là: menu → ô tìm → thông tin phiếu (gập). Màn rộng
-     * thì đảo lại cho hợp việc:
-     *
-     *     [ TÌM SẢN PHẨM .................................... ]
-     *     [ Số phiếu | Ngày xuất | Ca làm việc | Nguồn bán ]   ← mở sẵn
      *     [ Menu chức năng ▾ ]
+     *     [ Thông tin phiếu      CNTESTAA02670 · 22/08 22:46 · Chiều ▾ ]
+     *     [ TÌM SẢN PHẨM .................................... ]
+     *     ┌── Hoá đơn 1 ────────────────────────────────────┐
      *
-     * Ô tìm là việc làm liên tục nên lên trên cùng; thông tin phiếu bày ba cột
-     * vừa một hàng nên không gập nữa (xem $mo_san_tren_tablet ở layout); menu
-     * thỉnh thoảng mới mở thì xuống dưới.
+     * Gõ tìm → nhìn kết quả → hàng rơi vào giỏ: cả ca lặp đúng vòng đó, nên ô
+     * tìm phải nằm SÁT giỏ hàng, mắt không phải nhảy qua hai khối khác. Menu và
+     * thông tin phiếu thỉnh thoảng mới đụng thì đẩy lên trên.
+     *
+     * Đây cũng đúng thứ tự của bản điện thoại — hai máy một nếp, nhân viên đổi
+     * máy không phải học lại chỗ nào nằm đâu.
      * ======================================================= */
 
     .pos-shop-theme--tablet .pos-compact-header-main {
@@ -227,35 +228,77 @@ require __DIR__ . '/theme-dien-thoai.php';
         gap: 8px;
     }
 
-    .pos-shop-theme--tablet .pos-compact-header-main > .pos-compact-toolbar {
+    .pos-shop-theme--tablet .pos-compact-header-main > .pos-m-fold {
         order: 1;
     }
 
-    .pos-shop-theme--tablet .pos-compact-header-main > .pos-m-fold {
+    .pos-shop-theme--tablet .pos-compact-header-main > .pos-compact-toolbar {
         order: 2;
     }
 
-    /* Khối mở sẵn: không có mũi tên, tên khối thành một dòng nhãn nhỏ */
-    .pos-shop-theme--tablet .pos-m-fold--mo .pos-m-fold__head {
-        min-height: 0;
-        padding: 8px 12px 0;
-        cursor: default;
+    /*
+     * Trong thanh công cụ, thứ tự thẻ là [ô tìm] rồi [khối phiếu]. Bản điện
+     * thoại được luật gốc ở khổ ≤767px đảo lại giúp; khổ máy tính bảng không
+     * rơi vào luật đó nên phải tự đảo.
+     */
+    .pos-shop-theme--tablet .pos-compact-toolbar > .pos-m-fold {
+        order: 1;
     }
 
-    .pos-shop-theme--tablet .pos-m-fold--mo .pos-m-fold__head::after {
-        display: none;
+    .pos-shop-theme--tablet .pos-compact-toolbar > .pos-compact-field--search {
+        order: 2;
+        margin-bottom: 0;
     }
 
-    .pos-shop-theme--tablet .pos-m-fold--mo .pos-m-fold__label {
-        font-size: 11px;
-        font-weight: 700;
+    /*
+     * ĐÓNG LẠI NHƯNG VẪN ĐỌC ĐƯỢC.
+     *
+     * Khối thông tin phiếu gập như cũ cho đỡ tốn chỗ, nhưng đầu khối hiện luôn
+     * mấy giá trị cần liếc:
+     *
+     *     Thông tin phiếu     CNTESTAA02589 · 22/08 22:38 · Chiều  ⌄
+     *
+     * Số phiếu tô màu nhấn vì đó là thứ dùng để đối chiếu; ngày và ca đi sau,
+     * nhạt hơn, và bị cắt trước nếu hàng chật.
+     */
+    .pos-shop-theme--tablet .pos-m-fold__hint--live {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: baseline;
+        justify-content: flex-end;
+        gap: 6px;
+        min-width: 0;
+        overflow: hidden;
+        font-size: 12.5px;
+    }
+
+    .pos-shop-theme--tablet .pos-m-fold__hint--live strong {
+        flex: 0 1 auto;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        color: var(--m-accent);
+        font-size: 14px;
+        font-weight: 800;
+        letter-spacing: 0.01em;
+    }
+
+    .pos-shop-theme--tablet .pos-m-fold__hint--live span {
+        flex: 0 1 auto;
+        overflow: hidden;
+        white-space: nowrap;
+        text-overflow: ellipsis;
         color: var(--m-muted);
-        text-transform: uppercase;
-        letter-spacing: 0.05em;
     }
 
-    .pos-shop-theme--tablet .pos-m-fold--mo .pos-m-fold__body {
-        border-top: 0;
+    .pos-shop-theme--tablet .pos-m-fold__hint--live span::before {
+        content: "· ";
+    }
+
+    /* Khối thông tin phiếu: nền tông nhạt để tách khỏi khối menu ngay dưới */
+    .pos-shop-theme--tablet .pos-compact-toolbar > .pos-m-fold {
+        background: var(--m-accent-soft);
+        border-color: #BFDCD8;
     }
 
     /* =========================================================
@@ -392,12 +435,6 @@ require __DIR__ . '/theme-dien-thoai.php';
         border-color: #CBD9DE;
     }
 
-    /* Khối thông tin phiếu (mở sẵn): nền tông nhạt, tách khỏi thẻ trắng bên trên */
-    .pos-shop-theme--tablet .pos-m-fold--mo {
-        background: var(--m-accent-soft);
-        border-color: #BFDCD8;
-    }
-
     /* Nhãn của từng ô: xanh thẫm thay vì xám, đọc ra là nhãn chứ không phải dữ liệu */
     .pos-shop-theme--tablet .pos-compact-field__label {
         color: #0F5F59;
@@ -406,6 +443,59 @@ require __DIR__ . '/theme-dien-thoai.php';
     /* Hàng tiêu đề của bảng gợi ý và thẻ hoá đơn đang mở: cùng một tông */
     .pos-shop-theme--tablet .pos-compact-tab {
         border-color: #CBD9DE;
+    }
+
+    /* =========================================================
+     * 4f. KHỐI KHÁCH HÀNG + GHI CHÚ — HAI CỘT RÕ RÀNG
+     *
+     *     KHÁCH HÀNG                              │ GHI CHÚ TỔNG
+     *     [Khách mua hôm nay][Lịch sử][Doanh thu] │ [ Ghi chú hoá đơn… ]
+     *     [Thông tin khách hàng ▾]                │
+     *
+     * Ba nút phụ và khối "Thông tin khách hàng" đang bị bản gốc xếp cạnh nhau
+     * theo lưới 260px + 420px — cộng lại rộng hơn chỗ có thật nên khối bên phải
+     * bị tràn ra ngoài mép, cắt mất một nửa. Nay ép hai thứ đó xếp dọc trong
+     * cột trái, còn ô ghi chú lấy trọn cột phải.
+     *
+     * Selector cố ý dài hơn một bậc (.pos-compact-customer .pos-compact-...):
+     * luật của bản gốc cho khối này nằm rải trong nhiều khối @media, cứ ngang
+     * cơ nhau thì lại phụ thuộc thứ tự file — dài hơn một bậc là hết chuyện.
+     * ======================================================= */
+
+    .pos-shop-theme--tablet .pos-compact-panel.pos-compact-panel--footer {
+        grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+        gap: 12px;
+        align-items: start;
+    }
+
+    .pos-shop-theme--tablet .pos-compact-customer .pos-compact-customer__grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 8px;
+    }
+
+    .pos-shop-theme--tablet .pos-compact-customer .pos-compact-customer__actions--inline {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 8px;
+    }
+
+    /* Bốn ô thông tin khách: hai cột, đủ chỗ cho "Nguyễn Văn Thuỷ" không bị cắt */
+    .pos-shop-theme--tablet .pos-compact-customer .pos-compact-customer__details {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    /* Ô ghi chú: cao bằng cột bên trái cho hai cột bằng nhau, khỏi hở đáy */
+    .pos-shop-theme--tablet .pos-compact-summary .pos-compact-textarea {
+        min-height: 96px;
+    }
+
+    /*
+     * Khổ hẹp (máy tính bảng dựng đứng) thì hai cột không còn đáng: ô ghi chú
+     * chỉ còn hơn 300px mà ba nút bên trái cũng chật. Xếp dọc lại.
+     */
+    @media (max-width: 899px) {
+        .pos-shop-theme--tablet .pos-compact-panel.pos-compact-panel--footer {
+            grid-template-columns: minmax(0, 1fr);
+        }
     }
 
     /* =========================================================
