@@ -333,6 +333,82 @@ require __DIR__ . '/theme-dien-thoai.php';
     }
 
     /* =========================================================
+     * 4d. MÁY TÍNH BẢNG DỰNG ĐỨNG — VỀ LẠI MỘT CỘT
+     *
+     * Hai cột chỉ đáng khi mỗi cột còn đủ chỗ cho một thẻ hàng đọc được. iPad
+     * dựng đứng rộng 820px: chia đôi còn ~390px một cột, hẹp hơn cả màn điện
+     * thoại — tên hàng gãy làm ba dòng ("Bimbos / 1 400g"), nhãn khuyến mãi
+     * chen vào giữa. Dưới 900px thì một cột vẫn hơn.
+     * ======================================================= */
+
+    @media (max-width: 899px) {
+
+        .pos-shop-theme--tablet #pos-compact-cart-table tbody,
+        body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-table--promo tbody {
+            grid-template-columns: minmax(0, 1fr);
+        }
+
+        /* Dải tiền cũng vậy: 12 cột trên khổ hẹp thì mỗi ô còn hơn 60px */
+        .pos-shop-theme--tablet .pos-compact-summary__totals .customer-search-container {
+            grid-column: 1 / 7;
+        }
+
+        .pos-shop-theme--tablet .pos-compact-summary__totals .pos-compact-field--payment {
+            grid-column: 7 / -1;
+        }
+
+        .pos-shop-theme--tablet .pos-compact-summary__totals .pos-pay-detail:nth-of-type(4) {
+            grid-column: 1 / 7;
+            grid-row: 3;
+        }
+
+        .pos-shop-theme--tablet .pos-compact-summary__totals .pos-pay-detail:nth-of-type(5) {
+            grid-column: 7 / -1;
+            grid-row: 3;
+        }
+
+        .pos-shop-theme--tablet .pos-compact-summary__line--grand {
+            grid-row: 4;
+        }
+
+        .pos-shop-theme--tablet .pos-compact-submit {
+            grid-row: 4;
+        }
+
+        .pos-shop-theme--tablet .pos-compact-summary__totals .pos-offset-strip {
+            grid-row: 5;
+        }
+    }
+
+    /* =========================================================
+     * 4e. MÀU — ĐỦ ĐỂ PHÂN BIỆT KHỐI, KHÔNG THÀNH SẶC SỠ
+     *
+     * Cả màn đang là thẻ trắng trên nền xám: đúng nhưng nhạt, nhìn lâu không
+     * biết khối nào là khối nào. Thêm đúng vài chỗ có màu, toàn bộ lấy từ biến
+     * tông của bản này nên không lệch nhau.
+     * ======================================================= */
+
+    .pos-shop-theme--tablet .pos-compact-panel {
+        border-color: #CBD9DE;
+    }
+
+    /* Khối thông tin phiếu (mở sẵn): nền tông nhạt, tách khỏi thẻ trắng bên trên */
+    .pos-shop-theme--tablet .pos-m-fold--mo {
+        background: var(--m-accent-soft);
+        border-color: #BFDCD8;
+    }
+
+    /* Nhãn của từng ô: xanh thẫm thay vì xám, đọc ra là nhãn chứ không phải dữ liệu */
+    .pos-shop-theme--tablet .pos-compact-field__label {
+        color: #0F5F59;
+    }
+
+    /* Hàng tiêu đề của bảng gợi ý và thẻ hoá đơn đang mở: cùng một tông */
+    .pos-shop-theme--tablet .pos-compact-tab {
+        border-color: #CBD9DE;
+    }
+
+    /* =========================================================
      * 5. HỘP THOẠI
      *
      * Bản điện thoại cho hộp thoại chiếm trọn màn (480px, không bo góc) vì màn
@@ -340,11 +416,41 @@ require __DIR__ . '/theme-dien-thoai.php';
      * đứng giữa, có bo góc — phần màn còn lại vẫn thấy được giỏ hàng.
      * ======================================================= */
 
+    /*
+     * HÀNG NÚT PHẢI LUÔN THẤY.
+     *
+     * Bản điện thoại cho hộp thoại cao đúng 100% màn, và bên trong bản gốc đã
+     * xếp sẵn: vùng bảng co giãn, hàng nút bám đáy. Đổi sang cao "theo nội
+     * dung" mà quên xếp lại thì vùng bảng cứ dài ra theo số dòng khuyến mãi,
+     * đẩy hàng nút xuống dưới mép hộp — hộp cắt mất, nhìn ra là một danh sách
+     * dài không có nút nào để bấm, đúng ảnh chụp.
+     *
+     * Nên khai lại tường minh: hộp là cột dọc, vùng bảng là phần co giãn và tự
+     * cuộn, hàng nút không co.
+     */
     body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-search-modal__dialog {
+        display: flex;
+        flex-direction: column;
         max-width: 780px;
         height: auto;
         max-height: 88vh;
         border-radius: 16px;
+    }
+
+    /*
+     * Phan co gian la __body (khoi boc ca dai thong bao, o loc va bang), khong
+     * phai rieng bang. Dat nham vao bang thi dai thong bao "Da ap dung gia
+     * khuyen mai" van day duoc hang nut xuong duoi mep hop.
+     */
+    body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-search-modal__body {
+        flex: 1 1 auto;
+        min-height: 0;
+        overflow-y: auto;
+    }
+
+    body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-search-modal__header,
+    body.pos-theme-tablet .pos-compact-promo-modal .pos-compact-search-modal__footer {
+        flex: 0 0 auto;
     }
 
     /* Thẻ khuyến mãi cũng xếp hai cột cho đỡ phải cuộn */
