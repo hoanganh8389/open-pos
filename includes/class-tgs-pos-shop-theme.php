@@ -79,6 +79,31 @@ class TGS_POS_Shop_Theme
                 'preview'     => 'banner_ban_hang_quoc_khanh.webp',
             ],
 
+            /*
+             * HAI BẢN CHO MÀN CHẠM.
+             *
+             * Khác các giao diện còn lại ở chỗ: chúng không chỉ đổi màu mà đổi
+             * cả CÁCH BÀY — nút to lên, cột ít đi, bảng hàng thành thẻ. Shop tự
+             * chọn theo máy đang dùng ở quầy; hệ thống không tự đoán.
+             */
+            'may_tinh_bang' => [
+                'label'       => 'Máy tính bảng',
+                'note'        => 'Nút to, chữ lớn, màn hẹp tự giấu bớt cột. Tông xanh mòng két.',
+                'shell_class' => 'pos-shop-theme--tablet',
+                'file'        => 'theme-may-tinh-bang.php',
+                'preview'     => '',
+                'preview_bg'  => 'linear-gradient(150deg, #0F766E 0%, #14B8A6 45%, #E7F1F0 100%)',
+            ],
+
+            'dien_thoai' => [
+                'label'       => 'Điện thoại',
+                'note'        => 'Bảng hàng thành thẻ, tổng tiền và nút Thanh toán dính đáy màn.',
+                'shell_class' => 'pos-shop-theme--mobile',
+                'file'        => 'theme-dien-thoai.php',
+                'preview'     => '',
+                'preview_bg'  => 'linear-gradient(150deg, #4F46E5 0%, #7C3AED 45%, #EDECFD 100%)',
+            ],
+
             'xanh_la' => [
                 'label'       => 'Xanh lá',
                 'note'        => 'Tông xanh lá trên nền trắng ngà, nhẹ mắt cho ca dài.',

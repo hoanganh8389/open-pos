@@ -3822,7 +3822,26 @@ if (
     </style>
 </head>
 
-<body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()"
+<body class="bg-blue-gray-50 pos-splash-active<?php
+    /*
+     * Class giao diện gắn CẢ Ở BODY, không chỉ ở khung POS.
+     *
+     * Các hộp thoại (chọn khuyến mãi, trang con, hoá đơn…) được in ở gốc trang,
+     * NGOÀI khung .pos-compact-shell — nên CSS của giao diện bọc trong class của
+     * khung không với tới được. Giao diện điện thoại cần chỉnh cả mấy hộp thoại
+     * đó (bảng 10 cột trong hộp chọn khuyến mãi tràn hết màn), nên cần một mốc
+     * neo ở ngoài cùng.
+     *
+     * Đặt tên khác class của khung (pos-theme-mobile ≠ pos-shop-theme--mobile)
+     * để mấy luật viết cho khung không vô tình ăn xuống cả trang.
+     */
+    if (class_exists('TGS_POS_Shop_Theme')) {
+        $tgs_body_theme_key = TGS_POS_Shop_Theme::active_key();
+        if ($tgs_body_theme_key !== '' && $tgs_body_theme_key !== 'mac_dinh') {
+            echo ' pos-theme-' . esc_attr(str_replace('_', '-', $tgs_body_theme_key));
+        }
+    }
+?>" x-data="initPosApp()" x-init="init()"
     x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)"
     x-on:tgs-pos-exchange-start.window="startPendingExchangeReturn($event.detail)">
 
@@ -4002,10 +4021,104 @@ if (
          */
         $tgs_shop_theme = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::active() : [];
         $tgs_shop_theme_class = trim((string) ($tgs_shop_theme['shell_class'] ?? ''));
+
+        /*
+         * CHỈ giao diện điện thoại mới in ảnh sản phẩm vào bảng gợi ý.
+         *
+         * Quyết định ở PHP chứ không bằng CSS `display:none`, vì lý do đã ghi ở
+         * khối tìm kiếm bản cũ: danh sách kết quả nằm trong x-show nên Alpine
+         * VẪN dựng DOM khi đang ẩn — mỗi phím gõ là trình duyệt tải ảnh cho toàn
+         * bộ kết quả, mà ảnh nằm trên domain khác nên phần lớn trả về
+         * ERR_BLOCKED. Ẩn bằng CSS thì vẫn tải; không in ra thì mới thật sự
+         * không tải.
+         *
+         * Trên khổ điện thoại thì đổi lại: một hàng chữ trơn giữa mấy con số
+         * rất khó phân biệt hàng, có ảnh mới nhận ra nhanh. Kèm loading="lazy"
+         * nên lúc bảng gợi ý còn đóng cũng không tải ảnh nào.
+         */
+        $tgs_mobile_theme = ($tgs_shop_theme_class === 'pos-shop-theme--mobile');
+
+        /*
+         * BA KHỐI GẬP LẠI TRÊN ĐIỆN THOẠI.
+         *
+         * Màn điện thoại cao chưa tới 700px. Menu 6 nhóm, 5 ô thông tin phiếu và
+         * 6 ô thông tin khách chiếm gần trọn màn, đẩy giỏ hàng — thứ nhân viên
+         * nhìn nhiều nhất — xuống dưới đáy. Mà mấy khối đó mở ra thì chỉ dùng
+         * vài giây rồi thôi.
+         *
+         * Nên bọc bằng <details>: mặc định đóng, chạm vào mới mở. Dùng thẻ HTML
+         * sẵn có chứ không viết JS đóng/mở — không thêm một dòng logic nào, và
+         * bấm được cả khi JS chưa kịp chạy.
+         *
+         * CHỈ in cho giao diện điện thoại. Giao diện PC không sinh thêm thẻ nào.
+         */
+        $tgs_fold_open = static function ($label, $hint = '') use ($tgs_mobile_theme) {
+            if (!$tgs_mobile_theme) {
+                return;
+            }
+            echo '<details class="pos-m-fold"><summary class="pos-m-fold__head">'
+                . '<span class="pos-m-fold__label">' . esc_html($label) . '</span>'
+                . ($hint !== '' ? '<span class="pos-m-fold__hint">' . esc_html($hint) . '</span>' : '')
+                . '</summary><div class="pos-m-fold__body">';
+        };
+
+        $tgs_fold_close = static function () use ($tgs_mobile_theme) {
+            if ($tgs_mobile_theme) {
+                echo '</div></details>';
+            }
+        };
         if (class_exists('TGS_POS_Shop_Theme')) {
             TGS_POS_Shop_Theme::render();
         }
         ?>
+        <?php
+        /*
+         * Dựng sẵn khối thẻ nhân viên vào biến, để bên dưới in ra đúng chỗ theo
+         * từng giao diện (xem chú thích ở chỗ in).
+         */
+        ob_start();
+        ?>
+                            <div class="pos-compact-menu__group pos-compact-menu__group--account"
+                                data-compact-menu-group="account">
+                                <button type="button"
+                                    class="pos-compact-menu__btn pos-compact-menu__group-toggle pos-compact-account"
+                                    aria-expanded="false" aria-haspopup="true"
+                                    title="Tài khoản: đổi mật khẩu, đăng xuất">
+                                    <span class="pos-compact-account__avatar" aria-hidden="true">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                            stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
+                                        </svg>
+                                    </span>
+                                    <span class="pos-compact-account__text">
+                                        <span class="pos-compact-account__eyebrow">Nhân viên phụ trách</span>
+                                        <span class="pos-compact-account__name" x-text="cashierName"></span>
+                                    </span>
+                                </button>
+                                <div class="pos-compact-menu__group-items">
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child"
+                                        x-on:click="TGSChangePassword.open()">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
+                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M16.5 10.5V7.75a4.5 4.5 0 10-9 0v2.75M6.25 10.5h11.5v8.75H6.25z" />
+                                        </svg>
+                                        <span>Đổi mật khẩu</span>
+                                    </button>
+                                    <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
+                                        class="pos-compact-menu__btn pos-compact-menu__btn--child pos-compact-account__logout">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
+                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
+                                        </svg>
+                                        <span>Đăng xuất</span>
+                                    </a>
+                                </div>
+                            </div>
+        <?php $tgs_account_html = ob_get_clean(); ?>
+
         <div class="pos-compact-shell flex-1 min-w-0 h-full<?php echo $tgs_shop_theme_class ? ' ' . esc_attr($tgs_shop_theme_class) : ''; ?>"
             :class="getPosShellClass()">
             <div class="pos-compact-shell__grid">
@@ -4016,9 +4129,17 @@ if (
                                 class="pos-compact-brand__logo">
                         </div>
                         <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
+
+                        <?php
+                        // Giao diện điện thoại: thẻ nhân viên nằm ngay cạnh tên shop
+                        if ($tgs_mobile_theme) {
+                            echo $tgs_account_html;
+                        }
+                        ?>
                     </div>
 
                     <div class="pos-compact-header-main">
+<?php $tgs_fold_open('Menu chức năng', 'chạm để mở'); ?>
                         <div class="pos-compact-menu">
                             <?php
                             $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
@@ -4169,46 +4290,25 @@ if (
                                 được sẵn: đóng khi bấm ra ngoài, đóng khi bấm Esc,
                                 mở nhóm này thì nhóm kia tự đóng.
                             -->
-                            <div class="pos-compact-menu__group pos-compact-menu__group--account"
-                                data-compact-menu-group="account">
-                                <button type="button"
-                                    class="pos-compact-menu__btn pos-compact-menu__group-toggle pos-compact-account"
-                                    aria-expanded="false" aria-haspopup="true"
-                                    title="Tài khoản: đổi mật khẩu, đăng xuất">
-                                    <span class="pos-compact-account__avatar" aria-hidden="true">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                            stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
-                                        </svg>
-                                    </span>
-                                    <span class="pos-compact-account__text">
-                                        <span class="pos-compact-account__eyebrow">Nhân viên phụ trách</span>
-                                        <span class="pos-compact-account__name" x-text="cashierName"></span>
-                                    </span>
-                                </button>
-                                <div class="pos-compact-menu__group-items">
-                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child"
-                                        x-on:click="TGSChangePassword.open()">
-                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
-                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M16.5 10.5V7.75a4.5 4.5 0 10-9 0v2.75M6.25 10.5h11.5v8.75H6.25z" />
-                                        </svg>
-                                        <span>Đổi mật khẩu</span>
-                                    </button>
-                                    <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
-                                        class="pos-compact-menu__btn pos-compact-menu__btn--child pos-compact-account__logout">
-                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
-                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
-                                        </svg>
-                                        <span>Đăng xuất</span>
-                                    </a>
-                                </div>
-                            </div>
+<?php
+                            /*
+                             * THẺ NHÂN VIÊN: in ở đâu tuỳ giao diện.
+                             *
+                             * Bản PC in ngay tại đây — cuối thanh menu, ghim góc phải trên.
+                             * Bản điện thoại thì menu nằm trong khối gập, mà thẻ nhân viên là
+                             * thứ phải THẤY NGAY (biết đang đăng nhập bằng ai) và BẤM ĐƯỢC NGAY
+                             * (đổi mật khẩu, đăng xuất) — chôn trong khối gập là mỗi lần dùng
+                             * phải mở menu ra.
+                             *
+                             * Nên với giao diện điện thoại, khối này được in ở hàng đầu trang,
+                             * cạnh logo. Markup y hệt nhau, chỉ khác chỗ in.
+                             */
+                            if (!$tgs_mobile_theme) {
+                                echo $tgs_account_html;
+                            }
+                            ?>
                         </div>
+<?php $tgs_fold_close(); ?>
 
                         <div class="pos-compact-toolbar">
                             <div class="pos-compact-field pos-compact-field--search">
@@ -4269,8 +4369,15 @@ if (
                                                     <td data-search-key="stt" x-text="index + 1"></td>
                                                     <td data-search-key="sku"
                                                         x-text="product.sku || product.barcodeMain || '—'"></td>
-                                                    <td data-search-key="name" class="text-left" x-text="product.name"
-                                                        :title="product.name"></td>
+                                                    <td data-search-key="name" class="text-left"
+                                                        :title="product.name">
+                                                        <?php if ($tgs_mobile_theme) : ?>
+                                                            <img class="pos-search-thumb" alt="" loading="lazy"
+                                                                :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
+                                                                onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">
+                                                        <?php endif; ?>
+                                                        <span x-text="product.name"></span>
+                                                    </td>
                                                     <td data-search-key="unit"
                                                         x-text="product.large_unit || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
                                                     </td>
@@ -4359,6 +4466,7 @@ if (
                                 </div>
                             </div>
 
+<?php $tgs_fold_open('Thông tin phiếu', 'số phiếu · ngày · ca · TT'); ?>
                             <div class="pos-compact-meta-grid">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Số phiếu xuất</label>
@@ -4375,6 +4483,22 @@ if (
                                     <input type="text" class="pos-compact-input"
                                         :value="getCurrentInvoiceMeta().workShift" readonly>
                                 </div>
+                                <?php
+                                /*
+                                 * HÌNH THỨC THANH TOÁN: in ở đâu tuỳ giao diện.
+                                 *
+                                 * Bản PC in ngay tại đây, trong dãy thông tin phiếu.
+                                 * Bản điện thoại thì dãy đó nằm trong khối gập — mà hình
+                                 * thức TT là thứ đổi thường xuyên nhất lúc thu tiền (tiền
+                                 * mặt / chuyển khoản / quẹt mã), chôn trong khối gập là
+                                 * mỗi đơn phải mở ra một lần. Nên với giao diện điện
+                                 * thoại, ô này được in xuống ngay trên dòng Tiền hàng —
+                                 * cạnh chỗ nhìn số tiền.
+                                 *
+                                 * Markup y hệt nhau, chỉ khác chỗ in.
+                                 */
+                                ob_start();
+                                ?>
                                 <div class="pos-compact-field pos-compact-field--payment">
                                     <label class="pos-compact-field__label">Hình thức TT</label>
                                     <select class="pos-compact-input" x-model="paymentMethod"
@@ -4384,6 +4508,12 @@ if (
                                         </template>
                                     </select>
                                 </div>
+                                <?php
+                                $tgs_payment_field_html = ob_get_clean();
+                                if (!$tgs_mobile_theme) {
+                                    echo $tgs_payment_field_html;
+                                }
+                                ?>
                                 <!--
                                     NGUỒN BÁN — thay cho ô "Hình thức GH" cũ.
 
@@ -4402,6 +4532,7 @@ if (
                                     </select>
                                 </div>
                             </div>
+<?php $tgs_fold_close(); ?>
                         </div>
                     </div>
                 </section>
@@ -4492,6 +4623,18 @@ if (
                                              "KM -x" (được giảm tiền) — thay cho icon ở cột STT vì
                                              icon chỉ nói có ưu đãi, không nói ưu đãi kiểu gì. -->
                                         <td data-cell-key="name" class="text-left">
+                                            <?php if ($tgs_mobile_theme) : ?>
+                                                <?php
+                                                /*
+                                                 * Ảnh hàng trong giỏ — chỉ in cho giao diện điện thoại.
+                                                 * Cùng lý do với ảnh ở bảng gợi ý: ẩn bằng CSS thì trình
+                                                 * duyệt vẫn tải, mà giỏ có bao nhiêu dòng là bấy nhiêu ảnh.
+                                                 */
+                                                ?>
+                                                <img class="pos-cart-thumb" alt="" loading="lazy"
+                                                    :src="item.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
+                                                    onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">
+                                            <?php endif; ?>
                                             <span x-show="isZeroValueGiftCartItem(item)" x-cloak
                                                 class="pos-cart-tag pos-cart-tag--gift"
                                                 title="Hàng tặng, đơn giá 0đ">TẶNG</span>
@@ -4792,6 +4935,7 @@ if (
                                 </div>
                             </div>
 
+<?php $tgs_fold_open('Thông tin khách hàng', 'tên · địa chỉ · MST · email'); ?>
                             <div class="pos-compact-customer__details">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Tên KH</label>
@@ -4946,6 +5090,7 @@ if (
                                     </div>
                                 </div>
                             </div>
+<?php $tgs_fold_close(); ?>
 
                         </div>
                     </div>
@@ -4970,6 +5115,12 @@ if (
 
                         <div class="pos-compact-summary__totals" :class="getPaymentCardClass()"
                             x-init="initPaymentCardPrefs()">
+                            <?php
+                            // Giao diện điện thoại: ghim ô Hình thức TT ngay trên dòng tiền
+                            if ($tgs_mobile_theme && isset($tgs_payment_field_html)) {
+                                echo $tgs_payment_field_html;
+                            }
+                            ?>
                             <div class="pos-pay-tools">
                                 <button type="button" class="pos-pay-tool" x-on:click="togglePaymentCardMini()">
                                     <template x-if="!isPaymentCardMini">
@@ -5232,16 +5383,16 @@ if (
                             <table class="pos-compact-table pos-compact-table--promo">
                                 <thead>
                                     <tr>
-                                        <th>Chọn</th>
-                                        <th class="text-left">Loại</th>
-                                        <th class="text-left">Mã hàng</th>
-                                        <th class="text-left">Tên hàng</th>
-                                        <th class="text-left">ĐVT</th>
-                                        <th>SL tặng</th>
-                                        <th>SL tồn</th>
-                                        <th>Giá bán lẻ</th>
-                                        <th>Giá KM</th>
-                                        <th>Đã chọn</th>
+                                        <th data-promo-key="chon">Chọn</th>
+                                        <th data-promo-key="loai" class="text-left">Loại</th>
+                                        <th data-promo-key="sku" class="text-left">Mã hàng</th>
+                                        <th data-promo-key="ten" class="text-left">Tên hàng</th>
+                                        <th data-promo-key="dvt" class="text-left">ĐVT</th>
+                                        <th data-promo-key="sl_tang">SL tặng</th>
+                                        <th data-promo-key="sl_ton">SL tồn</th>
+                                        <th data-promo-key="gia_le">Giá bán lẻ</th>
+                                        <th data-promo-key="gia_km">Giá KM</th>
+                                        <th data-promo-key="da_chon">Đã chọn</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -5256,7 +5407,7 @@ if (
                                             ]"
                                             :title="row.outOfStock ? 'Hết tồn — không xuất quà được' : (row.disabled ? 'Trùng sản phẩm với khuyến mãi đã tick' : 'Bấm vào dòng để chọn / bỏ chọn')"
                                             x-on:click="togglePromotionSelectionRow(row.rowKey)">
-                                            <td class="text-center">
+                                            <td data-promo-key="chon" class="text-center">
                                                 <span class="pos-promo-check" aria-hidden="true"
                                                     :class="[row.selected ? 'is-checked' : '', row.disabled ? 'is-locked' : '']">
                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
@@ -5269,13 +5420,13 @@ if (
                                             </td>
                                             <!-- "TẶNG 2" / "GIẢM 30%": đọc nhãn là biết loại ưu đãi và
                                                  mức ưu đãi, khỏi phải dò hai cột giá. -->
-                                            <td class="text-left">
+                                            <td data-promo-key="loai" class="text-left">
                                                 <span class="pos-promo-tag"
                                                     :class="row.outOfStock ? 'pos-promo-tag--off' : (row.rowType === 'gift' ? 'pos-promo-tag--gift' : 'pos-promo-tag--sale')"
                                                     x-text="row.outOfStock ? 'HẾT TỒN' : getPromotionSelectionRowTypeLabel(row)"></span>
                                             </td>
-                                            <td class="text-left" x-text="row.sku"></td>
-                                            <td class="text-left">
+                                            <td data-promo-key="sku" class="text-left" x-text="row.sku"></td>
+                                            <td data-promo-key="ten" class="text-left">
                                                 <div x-text="row.productName"></div>
                                                 <!-- Nhãn phân biệt hai dòng quà trông y hệt nhau:
                                                      cùng mã hàng, cùng chương trình, nhưng do hai
@@ -5284,13 +5435,13 @@ if (
                                                     class="pos-promo-trigger"
                                                     x-text="getGiftGroupLabel(row)"></div>
                                             </td>
-                                            <td class="text-left" x-text="row.unitName"></td>
-                                            <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
-                                            <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
+                                            <td data-promo-key="dvt" class="text-left" x-text="row.unitName"></td>
+                                            <td data-promo-key="sl_tang" x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                            <td data-promo-key="sl_ton" :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
                                                 x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
                                             </td>
                                             <!-- Hàng tặng: 0đ, KHÔNG hiện giá bán lẻ của mã đó -->
-                                            <td>
+                                            <td data-promo-key="gia_le">
                                                 <template x-if="row.rowType === 'gift'">
                                                     <span class="pos-promo-free">0đ</span>
                                                 </template>
@@ -5300,8 +5451,8 @@ if (
                                                         x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></span>
                                                 </template>
                                             </td>
-                                            <td x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
-                                            <td x-text="formatNumber(row.selectedQty || 0)"></td>
+                                            <td data-promo-key="gia_km" x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
+                                            <td data-promo-key="da_chon" x-text="formatNumber(row.selectedQty || 0)"></td>
                                         </tr>
                                     </template>
                                     <tr x-show="promotionSelectionRows.length === 0">
