@@ -136,6 +136,8 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             <?php
         tgs_pos_render_filter_table_card([
             'card_class' => 'p-0 border-0 shadow-none bg-transparent',
+            // Điện thoại: bảng thành danh sách thẻ, xem pos-mobile-subpage.css
+            'mobile_cards' => true,
             'table_id' => 'dashboard-products-table',
             'table_class' => 'pos-table min-w-full text-sm',
             'filter_input_class' => 'dashboard-column-filter pos-column-filter',
@@ -152,6 +154,11 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
             'render_empty_row' => false,
             'before_table_html' => '<div id="dashboard-strategic-summary" class="dashboard-strategic-summary"></div>'
                 . '<div id="dashboard-strategic-groups" class="dashboard-strategic-groups"></div>'
+                // Ô tìm nhanh: chỉ hiện trên điện thoại, thay cả hàng lọc theo cột
+                . '<div class="dashboard-mobile-search">'
+                . '<input type="search" id="dashboard-mobile-search" inputmode="search" autocomplete="off"'
+                . ' placeholder="Tìm mã hàng hoặc tên sản phẩm">'
+                . '</div>'
                 . '<div class="mb-3 inline-flex gap-2 rounded-xl bg-gray-50 p-1 border border-gray-200" id="dashboard-products-tabs">'
                 . '<button type="button" id="dashboard-products-tab-all" data-tab="all" class="dashboard-products-tab is-active">Tất cả</button>'
                 . '<button type="button" id="dashboard-products-tab-sold" data-tab="sold" class="dashboard-products-tab">Hàng bán</button>'
@@ -655,6 +662,184 @@ $dashboard_js_ver = filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-stats-dashboar
         min-width: 48rem;
     }
 }
+
+/*
+ * ══════════════════════════════════════════════════════════════════════════
+ * ĐIỆN THOẠI — MÀN ĐI KIỂM HÀNG
+ *
+ * Phần CƠ CHẾ (bảng thành thẻ, gỡ khung cuộn ngang, gỡ max-width:0 của ô)
+ * nằm ở assets/css/pos-mobile-subpage.css, dùng chung cho mọi trang con.
+ * Ở đây chỉ còn cách xếp riêng của màn này: shop cầm điện thoại đi giữa kệ
+ * nên mã hàng và tồn cuối phải đập vào mắt trước.
+ *
+ *   ┌──────────────────────────────┬────────┐
+ *   │ Bimbosan 1 400g              │ TỒN    │
+ *   │ BIM400                       │ CUỐI   │
+ *   │ TỒN ĐẦU   BÁN   DOANH THU    │   8    │
+ *   └──────────────────────────────┴────────┘
+ * ══════════════════════════════════════════════════════════════════════════
+ */
+
+.dashboard-mobile-search {
+    display: none;
+    margin-bottom: 0.6rem;
+}
+
+.dashboard-mobile-search input {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    font-size: 15px;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    background: #fff;
+    color: #0f172a;
+}
+
+.dashboard-mobile-search input:focus {
+    outline: none;
+    border-color: var(--pos-accent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pos-accent) 18%, transparent);
+}
+
+@media (max-width: 700px) {
+    .dashboard-mobile-search {
+        display: block;
+    }
+
+    /* Ba ô tổng xếp dọc chiếm gần trọn màn trước khi thấy được bảng */
+    .dashboard-strategic-summary {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0.4rem;
+    }
+
+    .dashboard-strategic-card {
+        padding: 0.5rem 0.55rem;
+        border-radius: 0.7rem;
+        box-shadow: none;
+    }
+
+    .dashboard-strategic-card__label {
+        font-size: 0.6rem;
+        letter-spacing: 0.02em;
+        margin-bottom: 0.15rem;
+    }
+
+    .dashboard-strategic-card__value {
+        font-size: 1rem;
+    }
+
+    /* Dòng giải thích dài dòng, đi kiểm hàng không ai đọc */
+    .dashboard-strategic-card__hint {
+        display: none;
+    }
+
+    /* Xếp bảy ô thành thẻ, thay cho kiểu mỗi ô một hàng mặc định */
+    body.pos-ui-v2 table#dashboard-products-table tbody tr {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) 74px;
+        column-gap: 8px;
+        align-items: start;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td {
+        display: block;
+        justify-content: flex-start;
+        gap: 0;
+    }
+
+    /* Số thứ tự: đi kiểm hàng không ai dùng tới */
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(1) {
+        display: none;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(2) {
+        grid-column: 1 / 4;
+        grid-row: 1;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(2)::before {
+        content: none;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(2) > div {
+        font-size: 14.5px;
+        line-height: 1.3;
+        font-weight: 600;
+        color: #0f172a;
+        white-space: normal;
+    }
+
+    /* Mã hàng — thứ shop dò trên vỏ hộp, chữ đều để đọc số cho nhanh */
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(3) {
+        grid-column: 1 / 4;
+        grid-row: 2;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+        font-size: 12.5px;
+        letter-spacing: 0.02em;
+        color: #475569;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(3)::before {
+        content: none;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(4),
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(5),
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(6) {
+        grid-row: 3;
+        margin-top: 5px;
+        font-size: 12.5px;
+        font-weight: 600;
+        color: #334155;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(4) { grid-column: 1; }
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(5) { grid-column: 2; }
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(6) { grid-column: 3; }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(4)::before,
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(5)::before,
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(6)::before {
+        display: block;
+        font-size: 9.5px;
+        font-weight: 700;
+    }
+
+    /* TỒN CUỐI — con số đem đối chiếu với đếm tay, cho to và tách hẳn ra */
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(7) {
+        grid-column: 4;
+        grid-row: 1 / 4;
+        align-self: stretch;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 1px;
+        padding: 4px 2px !important;
+        border-radius: 10px;
+        background: #ecfdf5;
+        border: 1px solid #a7f3d0;
+        font-size: 19px;
+        font-weight: 800;
+        color: #047857;
+        text-align: center;
+    }
+
+    body.pos-ui-v2 table#dashboard-products-table tbody td:nth-child(7)::before {
+        font-size: 8.5px;
+        font-weight: 700;
+        color: #059669;
+    }
+
+    /* Hàng tên nhóm hàng: trải hết bề ngang, tách khỏi thẻ phía dưới */
+    body.pos-ui-v2 table#dashboard-products-table tbody tr.dashboard-group-row {
+        display: block;
+        padding: 12px 10px 2px;
+        border-bottom: 0;
+    }
+}
+
 </style>
 
 <script

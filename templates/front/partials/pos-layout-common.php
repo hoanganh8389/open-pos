@@ -33,6 +33,17 @@ if (!function_exists('tgs_pos_layout_header')) {
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-ui-system.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-ui-system.css')); ?>">
+            <?php
+            /*
+             * Lớp điện thoại cho TẤT CẢ trang con.
+             *
+             * Layout này không đi qua hệ thống chủ đề của màn bán hàng (nó tự
+             * phát <body> riêng, lại nằm trong iframe), nên theme-dien-thoai
+             * không với tới đây. Đặt một file dùng chung ở đây thay vì rải CSS
+             * vào từng trang. Nạp SAU pos-ui-system.css để đè được.
+             */
+            ?>
+            <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-mobile-subpage.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-mobile-subpage.css')); ?>">
             <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui-system.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-ui-system.js')); ?>" defer></script>

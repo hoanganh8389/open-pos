@@ -357,6 +357,20 @@ if (!function_exists('tgs_pos_render_filter_table_card')) {
         $smart_grid_schema = isset($config['smart_grid_schema']) ? (string) $config['smart_grid_schema'] : '1';
         $tfoot_html = isset($config['tfoot_html']) ? $config['tfoot_html'] : '';
 
+        /*
+         * BẢNG NÀY CÓ THÀNH DANH SÁCH THẺ TRÊN ĐIỆN THOẠI KHÔNG.
+         *
+         * Không bật đại trà vì mỗi bảng số cột và mức quan trọng một khác.
+         * Bật thì gắn class cho cả <table> lẫn khung bọc, phần kiểu nằm ở
+         * assets/css/pos-mobile-subpage.css. Nhãn từng ô lấy từ data-col trên
+         * <td>, mà <td> do JS của từng trang dựng nên phải tự gắn ở đó.
+         */
+        $mobile_cards = isset($config['mobile_cards']) ? (bool) $config['mobile_cards'] : false;
+        if ($mobile_cards) {
+            $table_class .= ' pos-mobile-cards';
+            $table_wrap_class .= ' pos-mobile-cards-wrap';
+        }
+
         if ($table_id === '') {
             $excel_tools = false;
         }

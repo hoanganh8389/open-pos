@@ -25,9 +25,19 @@
       revenue: "",
       ending: "",
     },
+    /*
+     * Ô TÌM NHANH — chỉ hiện trên điện thoại.
+     *
+     * Bảy ô lọc theo cột nhét vừa màn 390px thì mỗi ô rộng chừng 40px, gõ
+     * không nổi (lớp điện thoại giấu hẳn hàng đó đi). Mà lúc cầm điện thoại đi
+     * kiểm hàng, thứ cần chỉ là "tìm đúng mã này". Nên thay bằng một ô duy
+     * nhất dò CẢ tên LẪN mã — hoặc, chứ không phải và, xem applyProductFilters.
+     */
+    quickSearch: "",
   };
 
   const elements = {
+    quickSearch: document.getElementById("dashboard-mobile-search"),
     startDate: document.getElementById("dashboard-start-date"),
     endDate: document.getElementById("dashboard-end-date"),
     applyButton: document.getElementById("dashboard-apply-filter"),
@@ -121,6 +131,13 @@
         renderProductsByActiveTab();
       });
     });
+
+    if (elements.quickSearch) {
+      elements.quickSearch.addEventListener("input", () => {
+        state.quickSearch = normalizeSearchText(elements.quickSearch.value || "");
+        renderProductsByActiveTab();
+      });
+    }
 
     elements.columnFilters.forEach((input) => {
       input.addEventListener("input", () => {
@@ -706,14 +723,14 @@
           ` : ""}
           <tr class="border-b border-gray-100 last:border-b-0">
             <td class="px-1 py-1 font-semibold text-gray-600">${index + 1}</td>
-            <td class="px-1 py-1">
+            <td class="px-1 py-1" data-col="Sản phẩm">
               <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
             </td>
-            <td class="px-1 py-1 text-gray-500">${sku}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${beginningInv}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${qtySold}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${escapeHtml(revenue)}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${endingInv}</td>
+            <td class="px-1 py-1 text-gray-500" data-col="Mã hàng">${sku}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Tồn đầu">${beginningInv}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Bán">${qtySold}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Doanh thu">${escapeHtml(revenue)}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Tồn cuối">${endingInv}</td>
           </tr>
         `;
       })
@@ -794,6 +811,19 @@
         revenue: normalizeSearchText(formatCurrency(item?.revenue || 0)),
         ending: normalizeSearchText(formatNumber(item?.ending_inventory || 0)),
       };
+
+      /*
+       * Tìm nhanh dò tên HOẶC mã. Cố ý là "hoặc": nhét cùng một từ khoá vào
+       * hai ô lọc cột thì thành "và" — gõ tên sản phẩm là mã không khớp, mất
+       * sạch kết quả.
+       */
+      if (state.quickSearch) {
+        const hit = checks.name.includes(state.quickSearch)
+          || checks.sku.includes(state.quickSearch);
+        if (!hit) {
+          return false;
+        }
+      }
 
       return Object.keys(state.productFilters).every((key) => {
         const keyword = state.productFilters[key];
