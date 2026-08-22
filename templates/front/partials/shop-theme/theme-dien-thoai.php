@@ -850,11 +850,22 @@ defined('ABSPATH') || exit;
         padding: 8px 10px 0;
     }
 
+    /*
+     * DÃY THẺ HOÁ ĐƠN XUỐNG DÒNG, KHÔNG CUỘN NGANG.
+     *
+     * Bản trước cho dãy thẻ cuộn ngang. Trên điện thoại thanh cuộn ngang gần
+     * như vô hình: mở tới hoá đơn thứ tư là thẻ thứ tư nằm ngoài mép màn, không
+     * có dấu hiệu gì cho biết còn thẻ nữa ở bên phải — nhân viên tưởng mất hoá
+     * đơn. Cho nó xuống dòng: bao nhiêu hoá đơn cũng thấy hết, chỉ tốn thêm
+     * chiều cao mà chiều cao thì cuộn dọc được.
+     */
     .pos-shop-theme--mobile .pos-compact-tabs__list {
         flex: 1 1 100%;
         min-width: 0;
-        overflow-x: auto;
-        scrollbar-width: thin;
+        flex-wrap: wrap;
+        overflow-x: visible;
+        gap: 6px;
+        padding-bottom: 0;
     }
 
     .pos-shop-theme--mobile .pos-compact-tabs__actions {
@@ -887,11 +898,67 @@ defined('ABSPATH') || exit;
      */
     .pos-shop-theme--mobile .pos-compact-focus-btn {
         min-height: 42px;
+        max-width: 100%;
         padding: 0 12px;
         font-size: 12px;
         border-color: var(--m-line-soft);
         color: var(--m-muted);
         background: var(--m-field);
+    }
+
+    /*
+     * BỎ QUẦNG SÁNG NHẤP NHÁY QUANH NÚT.
+     *
+     * Bản gốc vẽ một quầng nở ra 9px quanh nút (::before, nhịp 2.4s) để mời gọi
+     * người dùng thử tính năng mới. Trên khổ 390px thì 9px đó tràn sang nút
+     * "Xóa giỏ" ngay cạnh và lên cả dãy thẻ hoá đơn phía trên — nhìn ra thành
+     * một mảng xanh nhòe đè lên hàng khác, tưởng vỡ giao diện.
+     */
+    .pos-shop-theme--mobile .pos-compact-focus-btn::before {
+        display: none;
+    }
+
+    /*
+     * Đang bật toàn cảnh: chữ đổi thành "Thoát toàn cảnh" — dài gấp rưỡi. Cho
+     * nó co lại và cắt bằng dấu ba chấm thay vì đẩy nút "Xóa giỏ" ra khỏi màn.
+     */
+    .pos-shop-theme--mobile .pos-compact-focus-btn.is-on {
+        background: var(--m-accent);
+        border-color: var(--m-accent);
+        color: #FFFFFF;
+    }
+
+    .pos-shop-theme--mobile .pos-compact-focus-btn > span {
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .pos-shop-theme--mobile .pos-compact-focus-btn svg {
+        flex: 0 0 auto;
+    }
+
+    /* Cụm nút không được cao hơn khổ chạm, và không tràn ra ngoài hàng */
+    .pos-shop-theme--mobile .pos-compact-tabs__actions > * {
+        min-width: 0;
+    }
+
+    /*
+     * TOÀN CẢNH BẬT THÌ GIẤU LUÔN HAI KHỐI GẬP.
+     *
+     * Toàn cảnh là thu gọn phần đầu để nhìn giỏ hàng. Bản gốc giấu logo, menu
+     * và dãy ô thông tin phiếu — nhưng trên điện thoại hai thứ sau nằm TRONG
+     * khối gập, nên chỉ ruột bị giấu: hai thanh "Menu chức năng" và "Thông tin
+     * phiếu" vẫn nằm đó, bấm vào mở ra một khoảng trống rỗng.
+     *
+     * Khối gập của menu là con trực tiếp của .pos-compact-header-main, còn khối
+     * gập thông tin phiếu là con trực tiếp của .pos-compact-toolbar — không cần
+     * :has() để phân biệt.
+     */
+    .pos-shop-theme--mobile.is-focus-mode .pos-compact-header-main > .pos-m-fold,
+    .pos-shop-theme--mobile.is-focus-mode .pos-compact-toolbar > .pos-m-fold {
+        display: none;
     }
 
     .pos-shop-theme--mobile .pos-compact-panel--table {
