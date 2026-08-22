@@ -42,14 +42,32 @@ if (!defined('TGS_POS_SPLASH_THEME')) {
 if (!function_exists('tgs_pos_splash_seasons')) {
     function tgs_pos_splash_seasons()
     {
+        /*
+         * [ ngày bắt đầu, ngày kết thúc, giao diện ] — tính theo giờ Việt Nam
+         *
+         * ⚠ HÀM LẤY KHOẢNG ĐẦU TIÊN KHỚP, KHÔNG PHẢI KHOẢNG KHỚP NHẤT. Hai mùa
+         * chồng ngày lên nhau thì mùa đứng sau không bao giờ chạy, mà chẳng có
+         * gì báo lỗi. Đã dính đúng lỗi này hai lần: mốc chạy thử Trung Thu
+         * 01–31/8 nuốt trọn mùa Quốc Khánh, và Trung Thu 2027 mở từ 30/8 đè lên
+         * 2/9. Có test soi chồng ngày trong test-splash-theme.js.
+         *
+         * Lịch này phải TRÙNG với TGS_Seasonal_Login::seasons() bên plugin
+         * tgs-seasonal-login — màn đăng nhập và màn chờ nối tiếp nhau trong cùng
+         * một lần vào ca, hai bên lệch mùa thì nhân viên đăng nhập thấy cờ đỏ
+         * rồi chờ thấy đèn lồng.
+         */
         return [
-            // [ ngày bắt đầu, ngày kết thúc, giao diện ] — tính theo giờ Việt Nam
-            ['2025-09-20', '2025-10-08', 'trung_thu'],
-            ['2026-09-10', '2026-09-28', 'trung_thu'],
-            ['2027-08-30', '2027-09-17', 'trung_thu'],
+            /*
+             * Quốc Khánh: 20/8 → 3/9, rồi nối thẳng sang Trung Thu. Quốc Khánh
+             * rơi đúng 2/9 dương lịch hằng năm nên khai một lần dùng mãi, không
+             * như Trung Thu phải ghi từng năm theo rằm tháng 8 âm.
+             */
+            ['2026-08-20', '2026-09-03', 'quoc_khanh'],
+            ['2027-08-20', '2027-09-03', 'quoc_khanh'],
 
-            // Mốc chạy thử mùa 2026 — xoá đi khi không cần nữa
-            ['2026-08-01', '2026-08-31', 'trung_thu'],
+            ['2025-09-20', '2025-10-08', 'trung_thu'],
+            ['2026-09-04', '2026-09-28', 'trung_thu'],
+            ['2027-09-04', '2027-09-17', 'trung_thu'],
         ];
     }
 }
@@ -99,6 +117,18 @@ if (!function_exists('tgs_pos_splash_themes')) {
                 'thanks_emoji' => '👋',
                 'thanks_title' => 'Cảm ơn bạn đã kiên nhẫn chờ đợi!',
                 'thanks_text'  => 'Chúng tôi đang chuẩn bị trải nghiệm tốt nhất cho bạn.',
+            ],
+
+            'quoc_khanh' => [
+                'label'        => 'Quốc Khánh 2/9',
+                'wrap_class'   => 'giao_dien_quoc_khanh',
+                'file'         => 'theme-quoc-khanh.php',
+                'title'        => 'POS Bán Hàng',
+                'subtitle'     => 'Chào mừng Quốc Khánh 2/9 — Tự hào là người Việt Nam!',
+                'subtitle_sm'  => 'Hệ thống sẽ sẵn sàng trong giây lát 🇻🇳',
+                'thanks_emoji' => '🇻🇳',
+                'thanks_title' => 'Tự hào hàng Việt — Vững bước tương lai ❤️',
+                'thanks_text'  => 'Chúc bạn một ngày làm việc hiệu quả và tràn đầy năng lượng!',
             ],
 
             'trung_thu' => [

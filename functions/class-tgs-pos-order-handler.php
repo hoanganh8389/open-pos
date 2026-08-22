@@ -314,6 +314,31 @@ class TGS_POS_Order_Handler
              */
             do_action('tgs_after_order_create', $sale_ledger_id, $order_data, $products_data, $metas);
 
+            /*
+             * Sự kiện "bán xong" cho các plugin ngoài (Zalo ZNS, tích điểm…).
+             *
+             * Luồng bán POS được tách ra khỏi TGS_API_Sales::create_sale()
+             * nhưng `tgs_sale_completed` không đi theo, nên đơn bán tại quầy
+             * không đẩy được tin nào vào hàng đợi Zalo — chỉ đơn tạo qua REST
+             * mới có. Bắn tại đây, sau COMMIT, đúng chỗ luồng cũ vẫn bắn.
+             */
+            self::fire_sale_completed($sale_ledger_id, [
+                'sale_code'        => $sale_code,
+                'export_ledger_id' => $export_ledger_id,
+                'receipt_ids'      => $receipt_ids,
+                'customer_id'      => $customer_id,
+                'customer_name'    => $customer_name,
+                'customer_phone'   => $customer_phone,
+                'customer_email'   => $customer_email,
+                'products_data'    => $products_data,
+                'total'            => $total,
+                'discount'         => $discount,
+                'source_type'      => $source_type,
+                'employee_id'      => $employee_id,
+                'order_note'       => $order_note,
+                'now'              => $now,
+            ]);
+
             return [
                 'success' => true,
                 'order_id' => $sale_ledger_id,
@@ -326,6 +351,113 @@ class TGS_POS_Order_Handler
         } catch (Exception $e) {
             $wpdb->query('ROLLBACK');
             return new WP_Error('order_creation_failed', $e->getMessage());
+        }
+    }
+
+    /**
+     * Bắn `tgs_sale_completed` — hợp đồng dữ liệu chung cho plugin bên ngoài.
+     *
+     * Bộ khoá giữ NGUYÊN như TGS_API_Sales::create_sale() bắn ra, để bên nhận
+     * (tgs-zalo-notification) không phải biết đơn tới từ POS hay từ REST.
+     *
+     * Sự kiện này chỉ để thông báo: một listener lỗi thì kệ nó, tuyệt đối
+     * không được làm hỏng đơn đã commit.
+     *
+     * @param array $args sale_code · export_ledger_id · receipt_ids ·
+     *                    customer_id · products_data · total · discount ·
+     *                    source_type · employee_id · order_note · now
+     */
+    private static function fire_sale_completed($sale_ledger_id, array $args)
+    {
+        global $wpdb;
+
+        try {
+            $person_table = $wpdb->prefix . 'local_ledger_person';
+            $customer = $wpdb->get_row($wpdb->prepare(
+                "SELECT * FROM {$person_table} WHERE local_ledger_person_id = %d",
+                intval($args['customer_id'] ?? 0)
+            ));
+
+            /*
+             * SĐT ưu tiên số nhân viên vừa nhập ở màn bán, hồ sơ khách chỉ là
+             * số dự phòng — khách cũ tra ra theo tgs_person_id có thể là hồ sơ
+             * cũ chưa có SĐT, mà tin ZNS thì phải gửi theo số của lần bán này.
+             * KHÔNG có số nào thì bên nhận tự bỏ qua (xem TGS_Zalo_Hooks).
+             */
+            $person_name  = ($args['customer_name'] ?? '') ?: ($customer->local_ledger_person_name ?? '');
+            $person_phone = ($args['customer_phone'] ?? '') ?: ($customer->local_ledger_person_phone ?? '');
+            $person_email = ($args['customer_email'] ?? '') ?: ($customer->local_ledger_person_email ?? '');
+            $customer_code = $customer->local_ledger_person_code ?? '';
+            $customer_wp_user_id = intval($customer->user_wp_id ?? 0);
+
+            // Khách đã có tài khoản nhưng chưa gán mã thì lấy user_login làm mã
+            if ($customer_code === '' && $customer_wp_user_id > 0) {
+                $wp_user = get_user_by('id', $customer_wp_user_id);
+                if ($wp_user && !empty($wp_user->user_login)) {
+                    $customer_code = $wp_user->user_login;
+                }
+            }
+
+            /*
+             * VẪN CHƯA CÓ MÃ THÌ LẤY SĐT LÀM MÃ — không được để rỗng.
+             *
+             * Zalo ZNS từ chối NGUYÊN GÓI tin nếu có bất kỳ tham số nào là chuỗi
+             * rỗng, báo về đúng một câu "Template data không hợp lệ" chứ không
+             * nói tham số nào. Khách vãng lai ở shop phần lớn chưa có mã khách
+             * và chưa có tài khoản, nên nhánh này mới là nhánh chạy thường
+             * xuyên nhất — cứ để rỗng là cả cửa hàng không gửi được tin nào.
+             *
+             * Lấy SĐT vì đó là thứ khách tự nhận ra được, hơn là điền "N/A".
+             */
+            if ($customer_code === '' && $person_phone !== '') {
+                $customer_code = preg_replace('/\D+/', '', (string) $person_phone);
+            }
+
+            $now = $args['now'] ?? current_time('mysql');
+            $shop_name = get_bloginfo('name');
+            $shop_address = get_option('tgs_shop_address', $shop_name);
+            $order_date_display = wp_date('H:i:s d/m/Y', strtotime($now));
+            $sale_code = (string) ($args['sale_code'] ?? '');
+            $total_amount = floatval($args['total'] ?? 0);
+            $price = intval(round($total_amount));
+            $earned_points = max(0, (int) floor($price / 1000));
+            $products = is_array($args['products_data'] ?? null) ? $args['products_data'] : [];
+
+            do_action('tgs_sale_completed', [
+                'sale_ledger_id'      => $sale_ledger_id,
+                'sale_code'           => $sale_code,
+                'order_code'          => $sale_code,
+                'export_ledger_id'    => $args['export_ledger_id'] ?? 0,
+                'receipt_ids'         => $args['receipt_ids'] ?? [],
+                'total_items'         => count($products),
+                'total_amount'        => $total_amount,
+                'price'               => $price,
+                'point'               => $earned_points,
+                'earned_points'       => $earned_points,
+                'total_point'         => 0,
+                'total_points'        => 0,
+                'person_name'         => $person_name,
+                'person_phone'        => $person_phone,
+                'person_email'        => $person_email,
+                'customer_id'         => $args['customer_id'] ?? 0,
+                'customer_code'       => $customer_code,
+                'customer_wp_user_id' => $customer_wp_user_id,
+                'employee_id'         => $args['employee_id'] ?? 0,
+                'source_type'         => $args['source_type'] ?? 1,
+                'source_id'           => 0,
+                'blog_id'             => get_current_blog_id(),
+                'products'            => $products,
+                'discount'            => floatval($args['discount'] ?? 0),
+                'order_date'          => $order_date_display,
+                'order_date_display'  => $order_date_display,
+                'sale_date'           => $order_date_display,
+                'shop_name'           => $shop_name,
+                'shop_address'        => $shop_address,
+                'sale_note'           => $args['order_note'] ?? '',
+                'note'                => 'Tích điểm thành công tại cửa hàng ' . $shop_address,
+            ]);
+        } catch (Exception $e) {
+            error_log('[TGS POS] tgs_sale_completed listener lỗi: ' . $e->getMessage());
         }
     }
 

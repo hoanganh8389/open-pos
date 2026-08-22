@@ -9,7 +9,10 @@
  * nút ở chân LUÔN nhìn thấy, kể cả khi các chị để màn hình 125% hay dùng laptop
  * màn thấp.
  *
- * Biến có sẵn từ nơi gọi: $config, $banks, $can_edit, $has_qr, $has_bill, $missing
+ * Biến có sẵn từ nơi gọi: $config, $banks, $can_edit, $has_qr, $has_bill,
+ * $missing, $locked
+ *
+ * $locked = chưa gửi đủ: bỏ nút đóng, bỏ nút "Để sau", nền không bấm ra được.
  */
 
 if (!defined('ABSPATH')) {
@@ -19,7 +22,7 @@ if (!defined('ABSPATH')) {
 
 <div class="tgs-qrm" id="tgsQrModal" hidden aria-hidden="true" role="dialog" aria-modal="true"
      aria-labelledby="tgsQrModalTitle">
-    <div class="tgs-qrm__backdrop" data-qrm-close></div>
+    <div class="tgs-qrm__backdrop"<?php echo $locked ? '' : ' data-qrm-close'; ?>></div>
 
     <div class="tgs-qrm__panel" role="document">
 
@@ -35,7 +38,9 @@ if (!defined('ABSPATH')) {
                 <h2 id="tgsQrModalTitle">Gửi ảnh mã QR và phiếu bán hàng</h2>
                 <p class="tgs-qrm__shop"><?php echo esc_html(get_bloginfo('name')); ?></p>
             </div>
-            <button type="button" class="tgs-qrm__close" data-qrm-close aria-label="Đóng">&times;</button>
+            <?php if (!$locked) : ?>
+                <button type="button" class="tgs-qrm__close" data-qrm-close aria-label="Đóng">&times;</button>
+            <?php endif; ?>
         </div>
 
         <?php if (!$can_edit) : ?>
@@ -297,7 +302,9 @@ if (!defined('ABSPATH')) {
 
             <!-- Tầng 3: chân, không cuộn -->
             <div class="tgs-qrm__foot">
-                <button type="button" class="tgs-qrm__btn tgs-qrm__btn--ghost" data-qrm-close>Để sau</button>
+                <?php if (!$locked) : ?>
+                    <button type="button" class="tgs-qrm__btn tgs-qrm__btn--ghost" data-qrm-close>Để sau</button>
+                <?php endif; ?>
                 <button type="submit" class="tgs-qrm__btn tgs-qrm__btn--primary" id="tgsQrmSubmit">
                     <?php echo empty($missing) ? 'Gửi lại' : 'Gửi thông tin'; ?>
                 </button>

@@ -565,6 +565,16 @@ window.TGSReturnModal = (function () {
                     returnItems: returnItems,
                     refundTotal: Math.round(refundTotal),
                     reason: reason,
+                    /*
+                     * Khách của phiếu bán gốc đi kèm sang màn bán hàng để nạp
+                     * sẵn vào hoá đơn đổi — nhân viên khỏi gõ lại SĐT vừa đọc
+                     * ngay trên đầu modal này, và phiếu bán mới mới có khách
+                     * để gửi ZNS. Khách lẻ thì phone rỗng, bên kia tự bỏ qua.
+                     */
+                    customer: {
+                        phone: String(returnModalDetail.customer_phone || '').trim(),
+                        name: String(returnModalDetail.customer_name || '').trim(),
+                    },
                 },
             }, window.location.origin);
 

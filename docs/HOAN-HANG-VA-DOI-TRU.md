@@ -309,7 +309,7 @@ Trước đây mỗi màn tự dựng một modal:
 | Mô phỏng phiếu bán (ĐVT, đơn giá, CK) | có | **không** |
 | Biết còn hoàn được bao nhiêu | có | không |
 | Nút hoàn kèm đổi trả | có | **không** |
-| Luật tính hạn hoàn | `getReturnEligibilityInfo` | hàm riêng `returnDeadline` |
+| Luật tính hạn hoàn | `getReturnEligibilityInfo` | hàm riêng `returnDeadline` *(đã xoá)* |
 
 Hai bộ luật cho cùng câu hỏi *"đơn này còn hoàn được không"* là kiểu gì cũng có
 ngày trả lời khác nhau, mà không ai biết bản nào đúng.

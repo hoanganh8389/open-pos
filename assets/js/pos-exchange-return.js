@@ -80,6 +80,32 @@ window.posExchangeReturnMethods = {
       reason: String(payload?.reason || "").trim(),
     };
 
+    /*
+     * ─── NẠP SẴN KHÁCH CỦA PHIẾU BÁN GỐC ────────────────────────────────
+     *
+     * Bước chọn hàng hoàn đã hiện rõ "Khách hàng: <tên> · <sđt>", nên bắt
+     * nhân viên gõ lại đúng số đó ở màn bán hàng là thừa. Tệ hơn: quên gõ thì
+     * phiếu bán mới thành khách lẻ — mất luôn tin ZNS của lần đổi này, mà
+     * không có gì báo.
+     *
+     * Dùng chung đường của nút "Bán tiếp" (applySellNextCustomer) chứ không
+     * gán thẳng selectedCustomer: đường đó còn tra lại hồ sơ trên server để
+     * lấy mã KH, điểm tích luỹ, công nợ — hai trường tên/SĐT ở đây không đủ.
+     *
+     * Nhân viên vẫn đổi sang khách khác được như bình thường; đổi thì cả phiếu
+     * bán mới lẫn ZNS đều theo khách mới.
+     */
+    const returnedPhone = String(payload?.customer?.phone || "").trim();
+    const currentPhone = String(this.selectedCustomer?.phone || "").trim();
+
+    // Khách lẻ (không SĐT) thì bỏ qua, và đang đúng khách rồi thì khỏi tra lại
+    if (returnedPhone !== "" && returnedPhone !== currentPhone) {
+      this.applySellNextCustomer?.({
+        phone: returnedPhone,
+        name: String(payload?.customer?.name || "").trim(),
+      });
+    }
+
     this.showToast?.(
       "success",
       `Đã ghi nhận hoàn ${this.formatNumber(this.getPendingExchangeRefundTotal())}đ. `

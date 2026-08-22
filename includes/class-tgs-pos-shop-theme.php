@@ -71,6 +71,14 @@ class TGS_POS_Shop_Theme
                 'preview'     => 'anh_nen_ban_hang.webp',
             ],
 
+            'quoc_khanh' => [
+                'label'       => 'Quốc Khánh 2/9',
+                'note'        => 'Ảnh nền cờ hoa làm chìm, tông đỏ — vàng sao, dải cờ chạy ở mép trên.',
+                'shell_class' => 'pos-shop-theme--quoc-khanh',
+                'file'        => 'theme-quoc-khanh.php',
+                'preview'     => 'banner_ban_hang_quoc_khanh.webp',
+            ],
+
             'xanh_la' => [
                 'label'       => 'Xanh lá',
                 'note'        => 'Tông xanh lá trên nền trắng ngà, nhẹ mắt cho ca dài.',

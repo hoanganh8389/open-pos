@@ -20,6 +20,7 @@ define('TGS_POS_SPLASH_THEME', 'tu_dong');
 |---|---|
 | `'mac_dinh'` | Giao diện xanh dương nguyên bản |
 | `'trung_thu'` | Giao diện Trung Thu (trăng, đèn lồng, thỏ ngọc) |
+| `'quoc_khanh'` | Giao diện Quốc Khánh 2/9 (pháo hoa, phi đội bay, bồ câu, bóng bay, kim tuyến) |
 | `'tu_dong'` | Tự đổi theo lịch trong năm, hết mùa tự quay về mặc định |
 
 **Xem thử không cần sửa file:** thêm `?splash_theme=trung_thu` vào URL trang POS.
@@ -41,15 +42,27 @@ add_filter('tgs_pos_splash_theme', function ($key) {
 Khi để `'tu_dong'`, giao diện chọn theo bảng trong `tgs_pos_splash_seasons()`:
 
 ```php
-['2026-09-10', '2026-09-28', 'trung_thu'],
+['2026-08-20', '2026-09-03', 'quoc_khanh'],
+['2026-09-04', '2026-09-28', 'trung_thu'],
 ```
 
-Trung Thu là rằm tháng 8 âm lịch nên ngày dương lệch nhau mỗi năm — vì vậy ghi
-thẳng khoảng ngày dương cho từng năm, chắc chắn đúng và ai đọc cũng kiểm tra
-được, thay vì đi tính lịch âm trong code.
+Quốc Khánh rơi đúng 2/9 dương lịch nên khoảng ngày giống nhau mọi năm: **20/8 →
+3/9**, rồi nối thẳng sang Trung Thu từ 4/9. Trung Thu là rằm tháng 8 âm lịch nên
+ngày dương lệch nhau mỗi năm — ghi thẳng khoảng ngày dương cho từng năm, chắc
+chắn đúng và ai đọc cũng kiểm tra được, thay vì đi tính lịch âm trong code.
 
-⚠ Hiện đang có một mốc **chạy thử** `['2026-08-01', '2026-08-31', 'trung_thu']`
-để xem trước. Xoá dòng đó khi không cần nữa.
+### ⚠ Hai điều dễ sai
+
+**a) Hàm lấy khoảng ĐẦU TIÊN khớp, không phải khoảng khớp nhất.** Hai mùa chồng
+ngày lên nhau thì mùa đứng sau **không bao giờ chạy**, mà chẳng có gì báo lỗi.
+Đã dính đúng lỗi này hai lần: mốc chạy thử Trung Thu `01–31/8` nuốt trọn mùa
+Quốc Khánh, và Trung Thu 2027 (mở từ 30/8) đè lên 2/9 năm đó.
+
+**b) Lịch này phải TRÙNG với lịch trang đăng nhập** — plugin `tgs-seasonal-login`,
+hàm `TGS_Seasonal_Login::seasons()`. Đăng nhập xong là vào thẳng màn chờ; hai bên
+lệch mùa thì nhân viên đăng nhập thấy cờ đỏ rồi chờ thấy đèn lồng.
+
+Có test soi cả hai điều trên: `test-splash-theme.js` và `test-seasonal-login.js`.
 
 ---
 
@@ -100,6 +113,46 @@ Bước 3 là bắt buộc, vì hai lý do:
 | Thanh tiến trình | vệt sáng chạy — báo máy vẫn đang chạy, không treo |
 | Đèn lồng ở hộp lời chúc | đung đưa |
 
+---
+
+## 4b. Giao diện Quốc Khánh 2/9 có gì
+
+Ảnh nền cờ hoa + các lớp chuyển động chồng lên:
+
+| Thành phần | Chuyển động |
+|---|---|
+| 4 cụm pháo hoa | nở ra rồi tắt, mỗi cụm lệch nhịp nhau |
+| 18 ngôi sao | nhấp nháy, vị trí cố định theo chỉ số (không ngẫu nhiên) |
+| 2 con bồ câu | bay ngang màn hình, 26s và 34s một lượt |
+| Phi đội 3 máy bay | bay ngang dải trên, mỗi chiếc kéo một vệt khói màu cờ |
+| 4 quả bóng bay | thả lên từ đáy màn, lệch giờ và lệch tốc độ nhau |
+| 16 mảnh kim tuyến | rơi xoay, xen kẽ đỏ và vàng |
+| Dải cờ mép trên panel | đỏ–vàng trôi ngang, 18s một vòng |
+| Huy hiệu ★ 2·9·1945 | thả từ trên xuống lúc mở, sao xoay chậm |
+| Dòng chữ chúc | chuyển sắc đỏ → vàng sao chạy ngang |
+| Thanh tiến trình | vệt sáng chạy — báo máy vẫn đang chạy, không treo |
+| Cờ ở hộp lời nhắn | phất nhẹ, biên độ nhỏ |
+
+Đây là ngày lễ của đất nước chứ không phải một mùa khuyến mãi, nên trang trí giữ
+ở mức trang trọng: pháo hoa nở chậm, sao lấp lánh nhẹ. Không có emoji nhảy nhót
+hay chữ đổi màu liên tục.
+
+Sao và kim tuyến rải bằng vòng lặp PHP với toạ độ tính theo chỉ số, **không
+random** — mỗi lần tải trông giống nhau, tránh cảm giác giao diện tự đổi.
+
+Máy bay và vệt khói nằm **chung một thẻ** và cùng dịch chuyển. Tách thành hai thẻ
+rồi cho chạy riêng thì kiểu gì cũng có lúc khói đi trước máy bay.
+
+### Panel giữa màn phải hẹp và trong bớt
+
+Bản đầu để nguyên panel gốc (rộng `60rem`, nền trắng đặc `0.94`): tấm trắng đó
+chùm kín khoảng giữa, che mất cả lá cờ bên trái lẫn khối chữ 2/9 bên phải của ảnh
+nền — nhìn ra một hộp trắng nằm giữa nền đỏ, không ra không khí lễ.
+
+Nay còn `46rem`, nền `0.88` + làm mờ nhẹ phía sau, viền vàng kim. Ảnh lộ rộng hai
+bên mà chữ vẫn nằm trên nền sáng nên không khó đọc hơn. Có test chốt hai con số
+này.
+
 ### Vì sao chỉ dùng `transform` và `opacity`
 
 Màn chờ chạy đúng lúc máy đang bận tải hàng nghìn sản phẩm. Hai thuộc tính này
@@ -120,6 +173,9 @@ thường yếu, mà màn nhỏ thì mấy thứ đó cũng chen vào chữ ch�
 | `anh_nen_trung_thu.png` | 1.651 KB | **Bản gốc, để dành sửa lại ảnh**. Không dùng để hiển thị |
 | `anh_nen_trung_thu.jpg` | 145 KB | Bản dùng thật, chạy trên mọi trình duyệt |
 | `anh_nen_trung_thu.webp` | 66 KB | Bản dùng thật, trình duyệt mới lấy bản này |
+| `banervaochinhquockhanh.png` | 1.803 KB | **Bản gốc Quốc Khánh**. Không dùng để hiển thị |
+| `bannerbanhangquockhanh.png` | 1.361 KB | Bản gốc ảnh nền màn BÁN HÀNG Quốc Khánh |
+| `banner_vao_chinh_quoc_khanh.webp` | 115 KB | Bản dùng thật của màn chờ Quốc Khánh |
 
 Đây là màn chờ trong lúc máy đang tải sản phẩm — nhét thêm 1,6 MB vào đúng lúc
 đó là làm chậm chính cái mình đang bảo người ta chờ. Ảnh chỉ là tranh nền mờ nên
@@ -152,8 +208,10 @@ imagedestroy($im);
 |---|---|
 | `templates/front/partials/splash/splash-config.php` | **Chỗ đổi giao diện** + danh mục + lịch mùa |
 | `templates/front/partials/splash/theme-trung-thu.php` | CSS + trang trí động của Trung Thu |
+| `templates/front/partials/splash/theme-quoc-khanh.php` | CSS + trang trí động của Quốc Khánh 2/9 |
 | `templates/front/pos-layout-tailwind.php` | Khung markup chung (dùng lại cho mọi theme) |
-| `assets/images/anh_nen_trung_thu.*` | Ảnh nền |
+| `assets/images/anh_nen_trung_thu.*` | Ảnh nền Trung Thu |
+| `assets/images/banner_vao_chinh_quoc_khanh.webp` | Ảnh nền Quốc Khánh |
 
 Trong `pos-layout-tailwind.php` chỉ có 4 chỗ dính tới hệ thống này: nạp config,
 gắn `wrap_class` vào `#pos-startup-splash`, gọi
@@ -161,3 +219,30 @@ gắn `wrap_class` vào `#pos-startup-splash`, gọi
 (logo, 4 thẻ trạng thái, thanh tiến trình, chân trang) và JavaScript chạy tiến
 trình **giữ nguyên, dùng chung cho mọi giao diện** — thêm theme mới không phải
 đụng vào file đó nữa.
+
+
+---
+
+## 7. Đừng nhầm với giao diện MÀN BÁN HÀNG
+
+Hai hệ thống khác nhau, cùng có bản Trung Thu và Quốc Khánh nên rất dễ lẫn:
+
+| | Màn chờ (tài liệu này) | Màn bán hàng | Trang đăng nhập |
+|---|---|---|---|
+| Plugin | `tgs_pos` | `tgs_pos` | `tgs-seasonal-login` |
+| Khai ở | `splash/splash-config.php` | `includes/class-tgs-pos-shop-theme.php` | `includes/class-tgs-seasonal-login.php` |
+| Chọn bằng | hằng số + lịch mùa, chung cả hệ thống | menu **Giao diện bán hàng**, riêng từng shop | hằng số + lịch mùa |
+| Class bọc | `#pos-startup-splash.giao_dien_*` | `.pos-shop-theme--*` | `body.login.giao_dien_*` |
+| Tiền tố hiệu ứng | `qk-` | `qkb-` | `qkl-` |
+| Ảnh Quốc Khánh | `banner_vao_chinh_quoc_khanh.webp` (khổ dọc) | `banner_ban_hang_quoc_khanh.webp` (khổ ngang) | `anh_nen_quoc_khanh.webp` (bản sao của ảnh màn chờ) |
+
+Màn chờ và trang đăng nhập **dùng chung một lịch mùa** và phải giữ trùng nhau —
+xem mục 2. Màn bán hàng thì không: shop tự chọn, không theo mùa.
+
+Ảnh **không dùng chéo được**: ảnh màn chờ là khổ dọc cho một hộp thoại giữa màn
+hình, kéo ra full màn thì trang trí đè thẳng vào giữa bảng hàng.
+
+Tên `@keyframes` **không có phạm vi** và màn chờ với màn bán hàng cùng nằm trên
+một trang, nên mỗi file phải đặt tiền tố riêng (`tt-`, `qk-`, `qkb-`, `qkl-`).
+Trùng tên là hiệu ứng của file này âm thầm chạy theo file kia. Có test soi trùng
+tên trên cả hai thư mục.

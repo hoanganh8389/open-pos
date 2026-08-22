@@ -7,10 +7,8 @@
  *
  * Hai lối vào, dùng chung MỘT modal:
  *   1. Menu "Cấu hình QR" trong nhóm Thiết lập trên thanh trên cùng.
- *   2. Tự bật MỖI LẦN mở trang bán hàng khi shop chưa gửi ảnh QR. Đóng được để
- *      làm tiếp việc đang dở, nhưng lần vào sau vẫn hỏi lại - cố ý làm lời nhắc
- *      lì như vậy để mọi nhân viên trong ca đều biết có việc này. Gửi ảnh xong
- *      thì tự khắc hết hỏi.
+ *   2. Chưa gửi đủ thì tự bật và KHOÁ LẠI - không có nút đóng, không bấm ra
+ *      ngoài được, không Esc được. Gửi đủ mới bán hàng được.
  *
  * Vì sao là modal chứ không phải một trang POS riêng: các trang POS
  * (pos-settings, pos-training...) là bài viết WordPress được tạo trong
@@ -103,9 +101,10 @@ class TGS_POS_QR_Frontend
             'canEdit'    => TGS_POS_QR_Config::can_submit(),
             'shopName'   => get_bloginfo('name'),
 
-            // Chỉ nhắc trên trang bán hàng chính. Mở menu ở trang khác vẫn dùng
-            // được, nhưng không tự bật modal để khỏi cắt ngang việc đang làm.
-            'autoOpen'   => is_page('pos'),
+            // Chưa gửi đủ là khoá, và khoá ở MỌI trang POS: chặn mỗi trang bán
+            // hàng thì nhân viên sang Đơn hàng hay Sổ CSKH là làm việc tiếp được.
+            'locked'     => !TGS_POS_QR_Config::is_configured(),
+            'autoOpen'   => !TGS_POS_QR_Config::is_configured(),
         ));
     }
 
@@ -125,6 +124,9 @@ class TGS_POS_QR_Frontend
         // Danh sách thứ còn thiếu - modal nói thẳng ra để shop bổ sung đúng cái
         // đang thiếu, không bắt làm lại từ đầu
         $missing = TGS_POS_QR_Config::missing_items();
+
+        // Chưa gửi đủ thì modal khoá lại: không in nút đóng, không bấm nền được.
+        $locked = !empty($missing);
 
         require TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-qr-modal.php';
     }
