@@ -42,50 +42,55 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
 ?>
 
 <!-- ══ DẢI TÓM TẮT ══════════════════════════════════════════════════════ -->
-<div id="tgs-activity-strip" class="tgs-activity-strip">
-    <div class="tgs-activity-strip__items">
-        <span class="tgs-activity-strip__item">
-            <span class="tgs-activity-strip__label">Hôm nay</span>
-            <strong><?php echo esc_html(number_format_i18n((int) $tgs_sum['total']['orders'])); ?></strong> đơn
-        </span>
-        <span class="tgs-activity-strip__item">
-            <span class="tgs-activity-strip__label">Đã dùng</span>
-            <strong><?php echo esc_html(number_format_i18n($tgs_sum['hours'], 1)); ?></strong> giờ
-        </span>
-        <span class="tgs-activity-strip__item">
-            <span class="tgs-activity-strip__label">Phủ ca</span>
-            <strong><?php echo esc_html((int) $tgs_sum['shift_percent']); ?>%</strong>
-        </span>
-        <?php
-        /*
-         * KHÔNG hiện "Hạng #N". Đây không phải cuộc đua — xem activity_band().
-         * Mức tương tác nói đủ điều cần nói mà không đặt shop nào lên trên
-         * shop nào.
-         */
-        $tgs_band = TGS_POS_Activity_Stats::activity_band($tgs_board, get_current_blog_id());
-        ?>
-        <span class="tgs-activity-strip__item">
-            <span class="tgs-activity-strip__label">Mức tương tác</span>
-            <strong><?php echo esc_html($tgs_band['label']); ?></strong>
-        </span>
+<div id="tgs-activity-strip" class="tgs-strip">
+    <span class="tgs-strip__dot" aria-hidden="true"></span>
+
+    <div class="tgs-strip__body">
+        <div class="tgs-strip__title">Hoạt động hôm nay của shop</div>
+
+        <div class="tgs-strip__nums">
+            <span class="tgs-strip__num">
+                <b><?php echo esc_html(number_format_i18n((int) $tgs_sum['total']['orders'])); ?></b> đơn
+            </span>
+            <span class="tgs-strip__sep">·</span>
+            <span class="tgs-strip__num">
+                <b><?php echo esc_html(number_format_i18n($tgs_sum['hours'], 1)); ?></b> giờ dùng
+            </span>
+            <span class="tgs-strip__sep">·</span>
+            <span class="tgs-strip__num">
+                phủ ca <b><?php echo esc_html((int) $tgs_sum['shift_percent']); ?>%</b>
+            </span>
+
+            <?php
+            /*
+             * KHÔNG hiện "Hạng #N". Đây không phải cuộc đua — xem activity_band().
+             * Mức tương tác nói đủ điều cần nói mà không đặt shop nào lên trên
+             * shop nào.
+             */
+            $tgs_band = TGS_POS_Activity_Stats::activity_band($tgs_board, get_current_blog_id());
+            ?>
+            <span class="tgs-strip__badge tgs-strip__badge--<?php echo esc_attr($tgs_band['key']); ?>">
+                <?php echo esc_html($tgs_band['label']); ?>
+            </span>
+        </div>
 
         <?php if ($tgs_goal['yesterday'] > 0 && !$tgs_goal['reached']) : ?>
-            <span class="tgs-activity-strip__item tgs-activity-strip__item--warn">
-                Cần thêm <strong><?php echo esc_html(number_format_i18n((int) $tgs_goal['remaining'])); ?></strong> đơn để bằng hôm qua
-            </span>
+            <div class="tgs-strip__hint">
+                Cần thêm <b><?php echo esc_html(number_format_i18n((int) $tgs_goal['remaining'])); ?></b> đơn nữa là bằng hôm qua
+            </div>
         <?php elseif ($tgs_goal['reached']) : ?>
-            <span class="tgs-activity-strip__item tgs-activity-strip__item--ok">Đã bằng/vượt hôm qua</span>
+            <div class="tgs-strip__hint tgs-strip__hint--ok">Đã bằng hoặc hơn hôm qua</div>
         <?php endif; ?>
     </div>
 
-    <a class="tgs-activity-strip__link" href="<?php echo esc_url($tgs_log_url); ?>"
+    <a class="tgs-strip__cta" href="<?php echo esc_url($tgs_log_url); ?>"
         data-compact-page-trigger="1"
         data-modal-title="Nhật ký hoạt động"
         data-modal-url="<?php echo esc_url($tgs_log_url); ?>">
-        Xem nhật ký hoạt động →
+        Xem nhật ký
     </a>
 
-    <button type="button" class="tgs-activity-strip__close" aria-label="Đóng">&times;</button>
+    <button type="button" class="tgs-strip__close" aria-label="Đóng">&times;</button>
 </div>
 
 <script>
@@ -97,7 +102,11 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
     // cung mot file vua kho doc vua lam moi phep tim kiem chi nham cho
     function anDaiTomTat() { strip.classList.add('is-hidden'); }
 
-    strip.querySelector('.tgs-activity-strip__close').addEventListener('click', anDaiTomTat);
+    strip.querySelector('.tgs-strip__close').addEventListener('click', anDaiTomTat);
+    strip.querySelector('.tgs-strip__cta').addEventListener('click', anDaiTomTat);
+
+    // Trượt vào sau một nhịp: hiện sẵn lúc trang đang dựng thì mắt lướt qua mất
+    window.setTimeout(function () { strip.classList.add('is-in'); }, 600);
 
     // Tự tắt sau một lúc: đây là tóm tắt lúc mở màn, không phải thứ cần đứng mãi
     window.setTimeout(anDaiTomTat, 15000);
@@ -115,8 +124,8 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
         <div class="tgs-tour__step" data-step="1">
             <h3>Giao diện bán hàng</h3>
             <p>
-                Phần mềm có nhiều <strong>giao diện bán hàng</strong> khác nhau. Nhiều shop
-                chưa biết là có tính năng này.
+                Shop có thể tự chọn <strong>giao diện bán hàng</strong> hợp với mình —
+                đổi màu, đổi cách bày cho quầy nhìn dễ chịu và may mắn cả ngày.
             </p>
             <p class="tgs-tour__note tgs-tour__note--calm">
                 Bấm tiếp để mở trang chọn giao diện — <strong>shop tự xem và tự chọn</strong>,
@@ -287,90 +296,172 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
  * lại: menu xuống dòng, bảng hàng co hết. Đã dính đúng lỗi đó.
  *
  * position: fixed thì thêm bao nhiêu cũng không đụng tới layout đang chạy.
+ *
+ * ── VÌ SAO TÔ ĐẬM MÀU ───────────────────────────────────────────────────
+ *
+ * Bản trước là viên thuốc trắng chữ xám, nằm lẫn vào nền trắng của màn bán
+ * hàng — không ai để ý. Một thông báo không được nhìn thấy thì bằng không.
+ * Nay nền đậm, chữ trắng, có chấm nhấp nháy và trượt vào sau một nhịp: mắt
+ * bắt được chuyển động, mà vẫn tự tắt nên không phiền.
  */
-.tgs-activity-strip {
+.tgs-strip {
     position: fixed;
     left: 50%;
-    bottom: 14px;
-    transform: translateX(-50%);
+    bottom: 18px;
+    transform: translateX(-50%) translateY(24px);
+    opacity: 0;
     z-index: 60;
+
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: min(720px, calc(100vw - 20px));
+    padding: 10px 12px 10px 16px;
+    border-radius: 14px;
+
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #fff;
+    box-shadow: 0 18px 40px rgba(79, 70, 229, 0.45);
+    transition: opacity .35s ease, transform .35s ease;
+}
+
+.tgs-strip.is-in {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+}
+
+.tgs-strip.is-hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateX(-50%) translateY(24px);
+}
+
+/* Chấm nhấp nháy: mắt bắt chuyển động nhanh hơn bắt chữ */
+.tgs-strip__dot {
+    flex: 0 0 auto;
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #a7f3d0;
+    box-shadow: 0 0 0 0 rgba(167, 243, 208, 0.7);
+    animation: tgsStripPulse 2s infinite;
+}
+
+@keyframes tgsStripPulse {
+    0% { box-shadow: 0 0 0 0 rgba(167, 243, 208, 0.7); }
+    70% { box-shadow: 0 0 0 9px rgba(167, 243, 208, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(167, 243, 208, 0); }
+}
+
+.tgs-strip__body {
+    min-width: 0;
+}
+
+.tgs-strip__title {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.72);
+    margin-bottom: 2px;
+}
+
+.tgs-strip__nums {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    justify-content: center;
-    gap: 10px 18px;
-    max-width: min(760px, calc(100vw - 24px));
-    padding: 8px 14px;
-    border: 1px solid #e2e8f0;
+    gap: 6px;
+    font-size: 14px;
+    line-height: 1.35;
+}
+
+.tgs-strip__num b {
+    font-weight: 800;
+    font-size: 15px;
+}
+
+.tgs-strip__sep {
+    color: rgba(255, 255, 255, 0.45);
+}
+
+.tgs-strip__badge {
+    margin-left: 2px;
+    padding: 2px 9px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.97);
-    box-shadow: 0 10px 28px rgba(2, 6, 23, 0.16);
-    font-size: 13px;
-    transition: opacity .25s ease, transform .25s ease;
+    font-size: 12px;
+    font-weight: 800;
+    background: rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    white-space: nowrap;
 }
 
-.tgs-activity-strip.is-hidden {
-    opacity: 0;
-    pointer-events: none;
-    transform: translateX(-50%) translateY(12px);
+.tgs-strip__badge--high { background: #10b981; border-color: #10b981; }
+.tgs-strip__badge--mid { background: rgba(255, 255, 255, 0.22); }
+.tgs-strip__badge--low { background: #f59e0b; border-color: #f59e0b; }
+.tgs-strip__badge--none { background: #ef4444; border-color: #ef4444; }
+
+.tgs-strip__hint {
+    margin-top: 3px;
+    font-size: 12.5px;
+    color: #fde68a;
 }
 
-.tgs-activity-strip__close {
+.tgs-strip__hint--ok {
+    color: #a7f3d0;
+}
+
+.tgs-strip__cta {
+    flex: 0 0 auto;
+    padding: 9px 14px;
+    border-radius: 10px;
+    background: #fff;
+    color: #4338ca;
+    font-weight: 800;
+    font-size: 13.5px;
+    text-decoration: none;
+    white-space: nowrap;
+}
+
+.tgs-strip__cta:hover {
+    background: #eef2ff;
+}
+
+.tgs-strip__close {
+    flex: 0 0 auto;
     border: 0;
     background: transparent;
-    color: #94a3b8;
+    color: rgba(255, 255, 255, 0.65);
     font-size: 20px;
     line-height: 1;
     cursor: pointer;
     padding: 0 2px;
 }
 
-.tgs-activity-strip__close:hover {
-    color: #0f172a;
+.tgs-strip__close:hover {
+    color: #fff;
 }
 
-.tgs-activity-strip__items {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 18px;
-}
+/*
+ * Màn hẹp: bám sát hai mép và cho xuống dòng. Giữ viên thuốc hẹp ở điện thoại
+ * thì chữ vỡ vụn thành nhiều dòng một chữ.
+ */
+@media (max-width: 700px) {
+    .tgs-strip {
+        left: 10px;
+        right: 10px;
+        max-width: none;
+        transform: translateY(24px);
+        flex-wrap: wrap;
+        gap: 8px 10px;
+    }
 
-.tgs-activity-strip__item {
-    color: #0f172a;
-    white-space: nowrap;
-}
+    .tgs-strip.is-in { transform: translateY(0); }
+    .tgs-strip.is-hidden { transform: translateY(24px); }
 
-.tgs-activity-strip__item strong {
-    font-weight: 800;
-}
-
-.tgs-activity-strip__label {
-    color: #64748b;
-    font-size: 11px;
-    text-transform: uppercase;
-    letter-spacing: 0.03em;
-    font-weight: 700;
-}
-
-.tgs-activity-strip__item--warn {
-    color: #b45309;
-}
-
-.tgs-activity-strip__item--ok {
-    color: #047857;
-    font-weight: 700;
-}
-
-.tgs-activity-strip__link {
-    color: #4338ca;
-    font-weight: 700;
-    text-decoration: none;
-    white-space: nowrap;
-}
-
-.tgs-activity-strip__link:hover {
-    text-decoration: underline;
+    .tgs-strip__cta {
+        flex: 1 1 auto;
+        text-align: center;
+    }
 }
 
 /* ── Hướng dẫn lần đầu ───────────────────────────────────────────────── */

@@ -174,9 +174,23 @@ class TGS_POS_Activity_Stats
         $out = [];
         foreach ($rows as $row) {
             $blog_id = (int) $row['blog_id'];
+            $ma = trim((string) ($row['tgs_site_code'] ?? ''));
+
+            /*
+             * CHỈ LẤY SITE CÓ MÃ SHOP.
+             *
+             * Trong mạng còn site kho, site mẫu và mấy site dựng để thử — chúng
+             * không có mã shop và cũng không bán hàng. Để chúng lẫn vào thì
+             * shop thật nhìn thấy một cái tên lạ đứng trên mình, và con số
+             * "bao nhiêu shop đang hoạt động" cũng sai.
+             */
+            if ($ma === '') {
+                continue;
+            }
+
             $out[$blog_id] = [
                 'blog_id' => $blog_id,
-                'site_code' => (string) ($row['tgs_site_code'] ?? ''),
+                'site_code' => $ma,
                 'name' => (string) get_blog_option($blog_id, 'blogname', ''),
             ];
         }
