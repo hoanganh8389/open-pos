@@ -200,6 +200,13 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!--
+        Gom sự kiện rồi gửi theo lô. Nạp TRƯỚC pos-barcode.js vì hàm tìm hàng
+        gọi tới window.tgsPosActivity. Bản thân nó không chặn gì: chỉ khai
+        vài hàm rồi thôi.
+    -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-activity-beacon.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+
     <!-- Simple Search - học từ trang Đơn hàng (load TRƯỚC pos-barcode.js) -->
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-product-simple-search.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
@@ -13916,7 +13923,21 @@ if (
                 return;
             }
 
-            function openModal(title, url) {
+            /*
+             * Trang tiện ích nào ứng với sự kiện nào.
+             *
+             * Tách riêng từng trang chứ không gộp một sự kiện "mở trang": câu
+             * hỏi cần trả lời là nhân viên hay dùng CHỨC NĂNG nào, mà gộp lại
+             * thì mọi trang thành một con số chung vô nghĩa.
+             */
+            var COMPACT_PAGE_EVENT = {
+                'pos-orders': 'order_list_view',
+                'pos-dashboard': 'dashboard_open',
+                'pos-cskh-log': 'cskh_view',
+                'pos-viettel-tax': 'tax_list_view'
+            };
+
+            function openModal(title, url, source) {
                 var normalizedUrl = String(url || '').trim();
                 if (!normalizedUrl || normalizedUrl === '#') {
                     return;
@@ -13933,6 +13954,38 @@ if (
                 iframe.src = normalizedUrl;
                 modal.style.display = 'flex';
                 document.body.style.overflow = 'hidden';
+
+                /*
+                 * GHI NHẬN Ở ĐÂY — PHỄU DUY NHẤT.
+                 *
+                 * Trang tiện ích mở được từ hai đường: nút trong Alpine ("Khách
+                 * mua hôm nay") và menu (thuộc tính data-compact-page-trigger).
+                 * Cả hai đều đổ về hàm này. Ghi ở từng nút thì thêm nút mới là
+                 * quên, ghi ở đây thì không bỏ sót đường nào.
+                 *
+                 * Chỉ đẩy vào bộ đệm, không gọi mạng — xem pos-activity-beacon.js.
+                 */
+                if (window.tgsPosActivity) {
+                    var slug = '';
+                    try {
+                        slug = new URL(normalizedUrl, window.location.origin).pathname
+                            .replace(/\/+$/, '').split('/').pop();
+                    } catch (e) {}
+
+                    /*
+                     * `source` do CHỖ GỌI truyền vào: nút nào trên màn bán hàng,
+                     * hay từ menu. Không suy ra được từ url — cùng một trang mở
+                     * được từ mấy đường khác nhau, mà đúng cái đó mới là hành vi
+                     * cần đo. Không ai truyền thì mặc định là menu.
+                     */
+                    window.tgsPosActivity.push(
+                        COMPACT_PAGE_EVENT[slug] || 'page_open',
+                        {
+                            page: slug || 'tien-ich',
+                            source: String(source || 'menu')
+                        }
+                    );
+                }
             }
 
             function closeModal() {
@@ -13979,7 +14032,7 @@ if (
                 if (trigger) {
                     event.preventDefault();
                     closeCompactMenuGroups();
-                    openModal(trigger.dataset.modalTitle, trigger.dataset.modalUrl);
+                    openModal(trigger.dataset.modalTitle, trigger.dataset.modalUrl, 'menu');
                     return;
                 }
 
@@ -14022,9 +14075,9 @@ if (
              * cả hai dùng CHUNG một hàm, thay vì viết bản mở modal thứ hai rồi
              * hai bản lệch nhau.
              */
-            window.tgsPosOpenPageModal = function(title, url) {
+            window.tgsPosOpenPageModal = function(title, url, source) {
                 closeCompactMenuGroups();
-                openModal(title, url);
+                openModal(title, url, source);
             };
 
             /*
