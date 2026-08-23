@@ -68,7 +68,7 @@ if (!function_exists('tgs_pos_layout_header')) {
              * rồi thôi, không chặn gì đáng kể.
              */
             ?>
-            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-activity-beacon.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-activity-beacon.js')); ?>" defer></script>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-activity-beacon.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-activity-beacon.js')); ?>"></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js')); ?>" defer></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/vn.js"></script>
