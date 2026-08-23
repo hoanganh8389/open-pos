@@ -41,6 +41,10 @@ class TGS_POS_Ajax_Activity_Beacon
         'tax_list_view',
         'tax_resend',
         'tax_pdf_view',
+        // Phiếu nội bộ và danh sách phiếu hoàn
+        'internal_transfer_list_view',
+        'internal_transfer_detail_view',
+        'return_list_view',
     ];
 
     /** Trần số dòng nhận một lần — bộ đệm bên kia tối đa 200 */

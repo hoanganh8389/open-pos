@@ -13934,7 +13934,14 @@ if (
                 'pos-orders': 'order_list_view',
                 'pos-dashboard': 'dashboard_open',
                 'pos-cskh-log': 'cskh_view',
-                'pos-viettel-tax': 'tax_list_view'
+                'pos-viettel-tax': 'tax_list_view',
+                'pos-internal-transfers': 'internal_transfer_list_view',
+                /*
+                 * Đây là DANH SÁCH phiếu hoàn, không phải tạo phiếu hoàn.
+                 * 'return_create' đã có sẵn cho việc tạo — đặt trùng tên thì
+                 * báo cáo sẽ đếm người xem danh sách thành người tạo phiếu.
+                 */
+                'pos-return-history': 'return_list_view'
             };
 
             function openModal(title, url, source) {

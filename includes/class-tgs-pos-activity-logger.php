@@ -75,6 +75,14 @@ class TGS_POS_Activity_Logger
         'tax_list_view' => 'Xem danh sách gửi thuế',
         'tax_resend' => 'Gửi lại hoá đơn lên cơ quan thuế',
         'tax_pdf_view' => 'Xem file hoá đơn thuế',
+        'internal_transfer_list_view' => 'Xem danh sách phiếu nội bộ',
+        'internal_transfer_detail_view' => 'Xem chi tiết phiếu nội bộ',
+        /*
+         * DANH SÁCH phiếu hoàn, không phải tạo phiếu hoàn. 'return_create' ở
+         * trên mới là việc tạo. Đặt tên lẫn lộn thì báo cáo đếm người xem
+         * thành người tạo phiếu hoàn — sai hẳn bản chất.
+         */
+        'return_list_view' => 'Xem danh sách phiếu hoàn',
     ];
 
     /**
