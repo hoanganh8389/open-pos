@@ -1,4 +1,4 @@
-﻿<?php
+<?php
 
 /**
  * POS Layout Tailwind - Enhanced Modern POS Interface v2
