@@ -117,7 +117,26 @@ class TGS_POS_Activity_Stats
     /** File nhật ký của một shop một ngày (POS đặt tên theo DD.MM.YYYY) */
     public static function log_file($blog_id, $ymd)
     {
-        return self::log_dir($blog_id) . '/' . date('d.m.Y', strtotime($ymd)) . '.jsonl';
+        return self::log_dir($blog_id) . '/' . self::doi_dinh_dang_ngay($ymd) . '.jsonl';
+    }
+
+    /**
+     * Đổi 'Y-m-d' sang 'd.m.Y' — thuần đổi cách viết một ngày.
+     *
+     * Khai múi giờ tường minh chứ không mượn múi giờ mặc định của tiến trình:
+     * ở đây không có giờ giấc gì cả, chỉ có ngày, nên phải nói rõ là phép này
+     * KHÔNG chịu ảnh hưởng của múi giờ. Cách cũ ghép strtotime() với date() thì
+     * đúng nhờ hai vế triệt tiêu nhau — đúng do tình cờ, và đọc không ra.
+     */
+    private static function doi_dinh_dang_ngay($ymd)
+    {
+        try {
+            $d = new DateTimeImmutable((string) $ymd . ' 00:00:00', new DateTimeZone('UTC'));
+        } catch (Exception $e) {
+            return '';
+        }
+
+        return $d->format('d.m.Y');
     }
 
     /**
@@ -127,20 +146,33 @@ class TGS_POS_Activity_Stats
     {
         $from = max((string) $from, self::LOG_START);
 
-        $start = strtotime($from . ' 00:00:00');
-        $end = strtotime((string) $to . ' 00:00:00');
+        /*
+         * Đếm ngày trong một múi giờ khai rõ, không mượn múi giờ mặc định.
+         *
+         * Đây là phép đếm NGÀY, không dính gì tới giờ giấc — nói rõ ra thì
+         * người đọc sau không phải tự hỏi con số này theo giờ nào.
+         */
+        try {
+            $utc = new DateTimeZone('UTC');
+            $cur = new DateTimeImmutable($from . ' 00:00:00', $utc);
+            $end = new DateTimeImmutable((string) $to . ' 00:00:00', $utc);
+        } catch (Exception $e) {
+            return [];
+        }
 
-        if (!$start || !$end || $start > $end) {
+        if ($cur > $end) {
             return [];
         }
 
         $days = [];
-        for ($ts = $start; $ts <= $end; $ts = strtotime('+1 day', $ts)) {
-            $days[] = date('Y-m-d', $ts);
+        while ($cur <= $end) {
+            $days[] = $cur->format('Y-m-d');
 
             if (count($days) >= self::MAX_DAYS) {
                 break;
             }
+
+            $cur = $cur->modify('+1 day');
         }
 
         return $days;
@@ -483,7 +515,10 @@ class TGS_POS_Activity_Stats
 
                 $la_don = ((string) $log['action'] === self::ACTION_ORDER);
                 $ts = (int) ($log['unix_timestamp'] ?? 0);
-                $gio = (int) date('G', $ts ?: time());
+                // wp_date: đổi epoch ra giờ ĐỊA PHƯƠNG. date() ở đây cho giờ
+                // UTC, cả biểu đồ khung giờ bị đẩy sớm 7 tiếng — ca 8h–18h
+                // hiện thành 1h–11h sáng.
+                $gio = (int) wp_date('G', $ts ?: time());
 
                 if ($ts > 0) {
                     $moc[$ymd][] = $ts;
@@ -533,12 +568,12 @@ class TGS_POS_Activity_Stats
 
             sort($ds);
 
-            $ngay['first_at'] = date('H:i', $ds[0]);
-            $ngay['last_at'] = date('H:i', $ds[count($ds) - 1]);
+            $ngay['first_at'] = wp_date('H:i', $ds[0]);
+            $ngay['last_at'] = wp_date('H:i', $ds[count($ds) - 1]);
 
             $gio_co = [];
             foreach ($ds as $t) {
-                $gio_co[(int) date('G', $t)] = true;
+                $gio_co[(int) wp_date('G', $t)] = true;
             }
             $ngay['hours_active'] = count($gio_co);
 
@@ -601,7 +636,8 @@ class TGS_POS_Activity_Stats
          * có cách nào kiểm bằng máy — mà đây là chỗ dễ sai (đếm nhầm thao tác
          * thành đơn, tính nhầm phần trăm).
          */
-        $hom_nay = $hom_nay !== '' ? $hom_nay : date('Y-m-d');
+        // current_time: từ 00h đến 07h sáng, date('Y-m-d') vẫn còn là hôm qua
+        $hom_nay = $hom_nay !== '' ? $hom_nay : current_time('Y-m-d');
         $hom_qua = date('Y-m-d', strtotime($hom_nay . ' -1 day'));
 
         $s = self::my_summary($hom_qua, $hom_nay);
@@ -628,8 +664,8 @@ class TGS_POS_Activity_Stats
     public static function my_log(array $args = [])
     {
         $blog_id = get_current_blog_id();
-        $from = (string) ($args['from'] ?? date('Y-m-d'));
-        $to = (string) ($args['to'] ?? date('Y-m-d'));
+        $from = (string) ($args['from'] ?? current_time('Y-m-d'));
+        $to = (string) ($args['to'] ?? current_time('Y-m-d'));
         $action = (string) ($args['action'] ?? '');
         $limit = max(1, min(500, (int) ($args['limit'] ?? 200)));
 

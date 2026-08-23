@@ -35,7 +35,7 @@ $blog_id = get_current_blog_id();
 $f_from = isset($_GET['from'])
     ? sanitize_text_field(wp_unslash($_GET['from']))
     : TGS_POS_Activity_Stats::ANNOUNCE_FROM;
-$f_to = isset($_GET['to']) ? sanitize_text_field(wp_unslash($_GET['to'])) : date('Y-m-d');
+$f_to = isset($_GET['to']) ? sanitize_text_field(wp_unslash($_GET['to'])) : current_time('Y-m-d');
 $f_action = isset($_GET['act']) ? sanitize_key(wp_unslash($_GET['act'])) : '';
 
 $board = TGS_POS_Activity_Stats::leaderboard($f_from, $f_to);
@@ -98,14 +98,14 @@ $tong_shop = max(1, (int) $board['shop_count']);
             <?php // Chặn ngay ở ô nhập: chọn trước mốc thì kết quả trống, shop tưởng lỗi ?>
             <input type="date" name="from" value="<?php echo esc_attr($f_from); ?>"
                 min="<?php echo esc_attr(TGS_POS_Activity_Stats::LOG_START); ?>"
-                max="<?php echo esc_attr(date('Y-m-d')); ?>"
+                max="<?php echo esc_attr(current_time('Y-m-d')); ?>"
                 class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
         </div>
         <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Đến ngày</label>
             <input type="date" name="to" value="<?php echo esc_attr($f_to); ?>"
                 min="<?php echo esc_attr(TGS_POS_Activity_Stats::LOG_START); ?>"
-                max="<?php echo esc_attr(date('Y-m-d')); ?>"
+                max="<?php echo esc_attr(current_time('Y-m-d')); ?>"
                 class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
         </div>
         <div>

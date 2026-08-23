@@ -274,7 +274,21 @@ class TGS_POS_Activity_Logger
                 $at = isset($event['at']) ? (int) $event['at'] : 0;
                 if ($at > 0 && abs(time() - $at) <= DAY_IN_SECONDS) {
                     $entry['unix_timestamp'] = $at;
-                    $entry['timestamp'] = date('Y-m-d H:i:s', $at);
+
+                    /*
+                     * wp_date() chứ KHÔNG phải date().
+                     *
+                     * WordPress đặt múi giờ mặc định của PHP là UTC, nên
+                     * date() trả về giờ UTC — sớm hơn giờ Việt Nam 7 tiếng.
+                     * Mọi dòng khác đóng dấu bằng current_time() (giờ địa
+                     * phương), nên chỉ riêng mấy dòng đi qua nhánh này bị lùi
+                     * 7 tiếng: thao tác lúc 16h07 chiều hiện thành 09h07 sáng,
+                     * nằm lẫn lên trên cả những dòng ghi trước nó.
+                     *
+                     * wp_date() đổi epoch ra chuỗi theo múi giờ của site, khớp
+                     * với current_time().
+                     */
+                    $entry['timestamp'] = wp_date('Y-m-d H:i:s', $at);
                 }
 
                 $lines .= json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
