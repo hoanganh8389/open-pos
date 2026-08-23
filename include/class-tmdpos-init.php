@@ -60,6 +60,19 @@ if (!class_exists('Tmdpos_Init')) {
             // add pos menu
             add_action('admin_init', array($this, 'tmdpos_add_pos_screen'));
 
+            /*
+             * TẠO TRANG CẢ Ở FRONT-END.
+             *
+             * tmdpos_add_pos_screen() chỉ chạy ở admin_init. Shop chỉ vào POS
+             * ở front-end nên hàm đó không bao giờ chạy, và trang mới không
+             * được tạo — bấm menu ra trang trắng. Đã dính đúng lỗi này.
+             *
+             * Không gọi lại cả hàm kia ở front-end vì nó truy vấn hàng chục
+             * lần mỗi request. Chỉ bảo đảm những trang THÊM SAU, và có cờ
+             * option chặn: đã tạo rồi thì chỉ tốn đúng một lần đọc option.
+             */
+            add_action('init', array($this, 'tgs_pos_ensure_new_pages'), 20);
+
             // Redirect POS admin page to frontend POS
             add_action('admin_init', array($this, 'tmdpos_redirect_pos_admin_page'));
 
@@ -115,6 +128,11 @@ if (!class_exists('Tmdpos_Init')) {
             // Đọc nhật ký + dựng bảng xếp hạng cho màn shop tự xem
             if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php';
+            }
+
+            // Ghi vet da xem huong dan lan dau (option cua shop)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-onboarding.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-onboarding.php';
             }
 
             // Nhận lô sự kiện trình duyệt gửi lên (tìm hàng, mở lại đơn cũ)
@@ -716,6 +734,43 @@ if (!class_exists('Tmdpos_Init')) {
         }
 
         /*tmd pos screen*/
+        /**
+         * Bảo đảm những trang được thêm SAU này có tồn tại, kể cả khi không
+         * ai vào wp-admin.
+         *
+         * Cờ option chặn ngay từ dòng đầu: chạy rồi thì hàm này chỉ tốn một
+         * lần đọc option, không truy vấn gì thêm. Thêm trang mới thì tăng số
+         * phiên bản trong khoá option.
+         */
+        public function tgs_pos_ensure_new_pages()
+        {
+            $co = 'tgs_pos_pages_v1';
+            if (get_option($co)) {
+                return;
+            }
+
+            $can_tao = array(
+                'pos-activity-log' => 'Pos Activity Log',
+            );
+
+            foreach ($can_tao as $slug => $tieu_de) {
+                if (self::tmdpos_find_page_by_slug($slug) || self::tmdpos_find_page($tieu_de)) {
+                    continue;
+                }
+
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => $tieu_de,
+                    'post_name' => $slug,
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            update_option($co, current_time('mysql'), false);
+        }
+
         public function tmdpos_add_pos_screen()
         {
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');

@@ -4253,7 +4253,7 @@ if (
                              * Giao diện bán hàng là tính năng mới: chôn trong menu con
                              * thì không ai biết là có thứ đó để chọn.
                              */
-                            $compact_promoted_keys = ['shop_theme'];
+                            $compact_promoted_keys = ['shop_theme', 'activity_log'];
 
                             // Nút tô nổi bật cho tới khi site này mở xem một lần
                             $compact_theme_is_new = class_exists('TGS_POS_Shop_Theme')
@@ -5361,6 +5361,14 @@ if (
          * gọi open() vẫn chạy, style vẫn đổi, mà không có gì hiện ra cả.
          */
         include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-change-password-modal.php';
+
+        /*
+         * Dải tóm tắt hoạt động + hướng dẫn lần đầu.
+         *
+         * ĐẶT Ở GỐC như modal trên: hướng dẫn phải nằm trên mọi lớp phủ khác,
+         * mà lồng vào trong một nhánh đang ẩn thì nó không bao giờ hiện ra.
+         */
+        include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-onboarding-tour.php';
         ?>
 
         <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal"

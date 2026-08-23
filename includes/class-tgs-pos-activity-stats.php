@@ -49,8 +49,45 @@ class TGS_POS_Activity_Stats
      */
     const LOG_START = '2026-08-23';
 
+    /**
+     * Ngày CÔNG BỐ với shop.
+     *
+     * Cố ý khác LOG_START một ngày: hệ thống bắt đầu ghi nhật ký từ 23/08,
+     * nhưng thông báo cho shop nói là tính từ 22/08. Ngày 22/08 không có dữ
+     * liệu nên không shop nào bị chấm điểm oan vì ngày đó — nói sớm hơn một
+     * ngày chỉ có lợi cho shop, không có hại.
+     *
+     * Đừng gộp hai hằng số này làm một: LOG_START là mốc ĐỌC DỮ LIỆU (đổi là
+     * số liệu đổi theo), ANNOUNCE_FROM chỉ là chữ hiện trên màn.
+     */
+    const ANNOUNCE_FROM = '2026-08-22';
+
     /** Hành động tính là "bán được hàng thật" */
     const ACTION_ORDER = 'order_create';
+
+    /**
+     * Ca làm việc mong muốn — dùng để đo mức phủ ca.
+     *
+     * Lấy theo giờ mở cửa in trên bill (7h–21h30). Đây là MỐC ĐỀ NGHỊ, không
+     * phải luật: shop mở muộn hơn không có nghĩa là sai, chỉ là phần mềm chưa
+     * được dùng suốt ca.
+     */
+    const SHIFT_START = 7;
+    const SHIFT_END = 21;
+
+    /**
+     * Nghỉ quá ngần này phút thì tính là một phiên mới.
+     *
+     * Nhật ký chỉ ghi từng thao tác rời rạc, không ghi "mở" và "đóng" phần
+     * mềm. Muốn ước lượng thời lượng dùng thì phải gom thao tác thành phiên:
+     * hai thao tác cách nhau vài phút là cùng một phiên đang làm việc, cách
+     * nhau nửa tiếng thì rõ ràng đã nghỉ giữa chừng.
+     *
+     * Cộng thêm GRACE_MINUTES cho phiên chỉ có một thao tác — không thì mở
+     * phần mềm ra tạo đúng một đơn sẽ bị tính là 0 phút.
+     */
+    const SESSION_GAP_MINUTES = 30;
+    const GRACE_MINUTES = 5;
 
     /** Đệm bảng xếp hạng ngần này giây */
     const CACHE_TTL = 600;
@@ -274,7 +311,67 @@ class TGS_POS_Activity_Stats
         return $data;
     }
 
-    /** Dòng của một shop trong bảng xếp hạng */
+    /**
+     * MỨC TƯƠNG TÁC của một shop — thay cho con số thứ hạng.
+     *
+     * Vì sao không hiện "#2 trên 70 shop": đây không phải cuộc đua. Một con số
+     * thứ hạng biến việc dùng phần mềm thành thi đấu, và shop đứng cuối bảng
+     * thì nản chứ không cố thêm. Mức tương tác nói đúng điều cần nói — shop
+     * đang dùng nhiều hay ít — mà không đặt shop nào lên trên shop nào.
+     *
+     * Chia theo vị trí tương đối trong nhóm đang hoạt động, không theo con số
+     * tuyệt đối: shop lớn và shop nhỏ có quy mô khác hẳn nhau.
+     */
+    public static function activity_band(array $board, $blog_id)
+    {
+        $me = self::my_row($board, $blog_id);
+
+        if (!$me || (int) $me['orders'] === 0) {
+            return [
+                'key' => 'none',
+                'label' => 'Chưa tạo đơn',
+                'hint' => 'Shop chưa tạo đơn nào trên phần mềm mới trong khoảng này',
+                'color' => 'gray',
+            ];
+        }
+
+        $tong = max(1, count($board['rows']));
+        $tren = 0;
+        foreach ($board['rows'] as $row) {
+            if ((int) $row['orders'] > (int) $me['orders']) {
+                $tren++;
+            }
+        }
+
+        $vi_tri = $tren / $tong;
+
+        if ($vi_tri <= 0.25) {
+            return [
+                'key' => 'high',
+                'label' => 'Rất tích cực',
+                'hint' => 'Shop nằm trong nhóm dùng phần mềm mới đều nhất',
+                'color' => 'emerald',
+            ];
+        }
+
+        if ($vi_tri <= 0.6) {
+            return [
+                'key' => 'mid',
+                'label' => 'Đều đặn',
+                'hint' => 'Shop dùng phần mềm mới tương đương mặt bằng chung',
+                'color' => 'indigo',
+            ];
+        }
+
+        return [
+            'key' => 'low',
+            'label' => 'Còn ít',
+            'hint' => 'Shop có dùng nhưng chưa nhiều — nhập song song thêm là số sẽ lên',
+            'color' => 'amber',
+        ];
+    }
+
+    /** Dòng của một shop trong danh sách hoạt động */
     public static function my_row(array $board, $blog_id)
     {
         foreach ($board['rows'] as $row) {
@@ -311,8 +408,12 @@ class TGS_POS_Activity_Stats
         $by_day = [];
         $tong = ['events' => 0, 'orders' => 0];
 
+        // Mốc thời gian từng thao tác, gom theo ngày — để tính thời lượng phiên
+        $moc = [];
+
         foreach (self::date_range($from, $to) as $ymd) {
             $by_day[$ymd] = ['events' => 0, 'orders' => 0];
+            $moc[$ymd] = [];
 
             $file = self::log_file($blog_id, $ymd);
             if (!is_readable($file)) {
@@ -335,7 +436,12 @@ class TGS_POS_Activity_Stats
                 }
 
                 $la_don = ((string) $log['action'] === self::ACTION_ORDER);
-                $gio = (int) date('G', (int) ($log['unix_timestamp'] ?? time()));
+                $ts = (int) ($log['unix_timestamp'] ?? 0);
+                $gio = (int) date('G', $ts ?: time());
+
+                if ($ts > 0) {
+                    $moc[$ymd][] = $ts;
+                }
 
                 $tong['events']++;
                 $by_day[$ymd]['events']++;
@@ -355,6 +461,55 @@ class TGS_POS_Activity_Stats
             fclose($handle);
         }
 
+        /*
+         * Ước lượng thời lượng dùng phần mềm.
+         *
+         * Nhật ký chỉ ghi từng thao tác rời rạc, KHÔNG ghi lúc mở và lúc đóng
+         * phần mềm — nên không có con số "đã dùng bao nhiêu tiếng" nào là
+         * chính xác tuyệt đối. Cách gần đúng và giải thích được: gom thao tác
+         * thành phiên, nghỉ quá SESSION_GAP_MINUTES thì coi là phiên mới.
+         *
+         * Nói rõ đây là ƯỚC LƯỢNG trên màn hình, đừng trưng ra như số đo thật.
+         */
+        $tong_phut = 0;
+        foreach ($by_day as $ymd => &$ngay) {
+            $ngay += ['minutes' => 0, 'first_at' => '', 'last_at' => '', 'hours_active' => 0];
+
+            $ds = $moc[$ymd] ?? [];
+            if (empty($ds)) {
+                continue;
+            }
+
+            sort($ds);
+
+            $ngay['first_at'] = date('H:i', $ds[0]);
+            $ngay['last_at'] = date('H:i', $ds[count($ds) - 1]);
+
+            $gio_co = [];
+            foreach ($ds as $t) {
+                $gio_co[(int) date('G', $t)] = true;
+            }
+            $ngay['hours_active'] = count($gio_co);
+
+            $phut = 0;
+            $dau = $ds[0];
+            $truoc = $ds[0];
+
+            foreach ($ds as $t) {
+                if (($t - $truoc) > self::SESSION_GAP_MINUTES * 60) {
+                    // Kết thúc một phiên, cộng dồn rồi mở phiên mới
+                    $phut += max(self::GRACE_MINUTES, (int) round(($truoc - $dau) / 60));
+                    $dau = $t;
+                }
+                $truoc = $t;
+            }
+            $phut += max(self::GRACE_MINUTES, (int) round(($truoc - $dau) / 60));
+
+            $ngay['minutes'] = $phut;
+            $tong_phut += $phut;
+        }
+        unset($ngay);
+
         // Giờ đông nhất tính theo ĐƠN, không theo lượt thao tác
         $gio_dinh = null;
         foreach ($by_hour as $h => $row) {
@@ -363,11 +518,29 @@ class TGS_POS_Activity_Stats
             }
         }
 
+        /*
+         * Mức phủ ca: bao nhiêu giờ trong ca làm việc có thao tác trên phần
+         * mềm. Đây là con số trả lời câu "shop có mở phần mềm suốt ca không",
+         * chứ không phải "shop có bận không".
+         */
+        $gio_trong_ca = 0;
+        for ($h = self::SHIFT_START; $h <= self::SHIFT_END; $h++) {
+            if ($by_hour[$h]['events'] > 0) {
+                $gio_trong_ca++;
+            }
+        }
+        $ca_dai = self::SHIFT_END - self::SHIFT_START + 1;
+
         return [
             'by_hour' => $by_hour,
             'by_day' => $by_day,
             'total' => $tong,
             'peak_hour' => ($gio_dinh !== null && $by_hour[$gio_dinh]['orders'] > 0) ? $gio_dinh : null,
+            'minutes' => $tong_phut,
+            'hours' => round($tong_phut / 60, 1),
+            'shift_hours_covered' => $gio_trong_ca,
+            'shift_hours_total' => $ca_dai,
+            'shift_percent' => $ca_dai > 0 ? (int) round($gio_trong_ca / $ca_dai * 100) : 0,
         ];
     }
 

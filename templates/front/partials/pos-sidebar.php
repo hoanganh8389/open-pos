@@ -29,7 +29,7 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                 'items' => [
                     ['key' => 'pos', 'label' => 'Bán hàng', 'url' => home_url('pos'), 'icon' => 'shopping-bag'],
                     ['key' => 'dashboard', 'label' => 'Tổng quan', 'url' => home_url('pos-dashboard'), 'icon' => 'chart'],
-                    ['key' => 'activity_log', 'label' => 'Nhật ký & xếp hạng', 'url' => home_url('pos-activity-log'), 'icon' => 'chart'],
+                    ['key' => 'activity_log', 'label' => 'Nhật ký hoạt động', 'url' => home_url('pos-activity-log'), 'icon' => 'chart'],
                     ['key' => 'training', 'label' => 'Đào tạo', 'url' => home_url('pos-training'), 'icon' => 'book-open'],
                     ['key' => 'orders', 'label' => 'Đơn hàng', 'url' => home_url('pos-orders'), 'icon' => 'receipt'],
                     ['key' => 'customers', 'label' => 'Khách hàng', 'url' => home_url('pos-customers'), 'icon' => 'users'],
