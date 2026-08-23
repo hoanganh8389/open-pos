@@ -4224,6 +4224,7 @@ if (
                             ];
                             $compact_menu_group_keys = [
                                 'dashboard' => 'overview',
+                                'activity_log' => 'overview',
                                 'training' => 'overview',
                                 'orders' => 'sales',
                                 'customers' => 'sales',

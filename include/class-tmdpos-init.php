@@ -112,6 +112,11 @@ if (!class_exists('Tmdpos_Init')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
             }
 
+            // Đọc nhật ký + dựng bảng xếp hạng cho màn shop tự xem
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php';
+            }
+
             // Nhận lô sự kiện trình duyệt gửi lên (tìm hàng, mở lại đơn cũ)
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-activity-beacon.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-activity-beacon.php';
@@ -409,7 +414,7 @@ if (!class_exists('Tmdpos_Init')) {
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
                               'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
-                              'pos-expiring', 'pos-training');
+                              'pos-expiring', 'pos-training', 'pos-activity-log');
 
             if (is_page($pos_pages)) {
                 wp_add_inline_style('wp-block-library', '
@@ -947,6 +952,18 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
+            $page = self::tmdpos_find_page('Pos Activity Log');
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Activity Log',
+                    'post_name' => 'pos-activity-log',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
             if (!$page) {
                 $page = self::tmdpos_find_page('Pos Money Transfer');
@@ -1149,6 +1166,11 @@ if (!class_exists('Tmdpos_Init')) {
             $page = self::tmdpos_find_page('Pos Internal Transfers');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
+            }
+
+            $page = self::tmdpos_find_page('Pos Activity Log');
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-activity-log.php';
             }
 
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');

@@ -1,0 +1,404 @@
+<?php
+
+/**
+ * MÀN NHẬT KÝ & XẾP HẠNG — SHOP TỰ XEM SỐ CỦA MÌNH.
+ *
+ * Thứ tự trên màn cố ý theo thứ tự shop quan tâm:
+ *   1. Mình đang đứng thứ mấy?      ← nhìn phát biết ngay
+ *   2. Các shop khác thế nào?       ← thứ thúc đẩy mạnh nhất
+ *   3. Mình đã làm những gì?        ← nhật ký chi tiết
+ *
+ * Lời nhắc "mọi thao tác đều được ghi" đặt ngay đầu, nói thẳng và đủ, không
+ * doạ: shop biết rõ luật chơi thì mới công bằng.
+ *
+ * @package tgs_pos
+ */
+
+if (!defined('ABSPATH')) {
+    exit;
+}
+
+include_once TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-layout-common.php';
+
+tgs_pos_layout_header('POS Nhật ký hoạt động', 'activity_log');
+
+$blog_id = get_current_blog_id();
+
+$f_from = isset($_GET['from']) ? sanitize_text_field(wp_unslash($_GET['from'])) : date('Y-m-d', strtotime('-6 days'));
+$f_to = isset($_GET['to']) ? sanitize_text_field(wp_unslash($_GET['to'])) : date('Y-m-d');
+$f_action = isset($_GET['act']) ? sanitize_key(wp_unslash($_GET['act'])) : '';
+
+$board = TGS_POS_Activity_Stats::leaderboard($f_from, $f_to);
+$me = TGS_POS_Activity_Stats::my_row($board, $blog_id);
+$log = TGS_POS_Activity_Stats::my_log([
+    'from' => $f_from,
+    'to' => $f_to,
+    'action' => $f_action,
+]);
+
+$labels = class_exists('TGS_POS_Activity_Logger')
+    ? (array) TGS_POS_Activity_Logger::get_action_types()
+    : [];
+
+$my_orders = $me ? (int) $me['orders'] : 0;
+$my_rank = $me ? (int) $me['rank'] : 0;
+$tong_shop = max(1, (int) $board['shop_count']);
+$tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
+
+// Đứng ở nhóm trên hay dưới — quyết định màu của khối "vị trí"
+$top_third = $my_rank > 0 && $my_rank <= max(1, (int) ceil($tong_shop / 3));
+?>
+
+<div class="flex-1 overflow-y-auto p-6">
+    <div class="flex items-center justify-between mb-4">
+        <h1 class="text-xl font-bold pos-accent mb-0">Nhật ký &amp; xếp hạng sử dụng</h1>
+    </div>
+
+    <!--
+        NÓI THẲNG TỪ ĐẦU. Shop biết rõ luật chơi thì mới công bằng, và biết
+        rồi thì con số phía dưới mới có sức nặng.
+    -->
+    <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 mb-5">
+        <p class="text-sm text-amber-900 mb-2">
+            <strong>Mọi thao tác trên phần mềm đều được ghi lại</strong> kể từ ngày
+            <strong><?php echo esc_html(date('d/m/Y', strtotime(TGS_POS_Activity_Stats::LOG_START))); ?></strong>:
+            đăng nhập, tìm sản phẩm, tạo đơn, xem báo cáo, mở lại đơn cũ…
+        </p>
+        <p class="text-sm text-amber-900 mb-0">
+            Ban lãnh đạo dùng số liệu này để đánh giá mức độ sử dụng phần mềm mới trong
+            giai đoạn chạy song song với phần mềm cũ. Số của shop mình và thứ hạng so với
+            các shop khác đều hiện ngay dưới đây — không có gì giấu.
+        </p>
+    </div>
+
+    <?php
+    /*
+     * Dùng form GET thường, KHÔNG dùng tgs_pos_render_date_filter_card.
+     *
+     * Cái card kia lọc bằng JS trên dữ liệu đã tải sẵn; màn này thì đổi ngày
+     * là phải quét lại file nhật ký ở server. Đặt cả hai lên cùng một màn thì
+     * có hai bộ chọn ngày, và người dùng không đoán được cái nào ăn.
+     */
+    ?>
+    <form method="get" class="flex flex-wrap items-end gap-3 mb-5">
+        <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Từ ngày</label>
+            <input type="date" name="from" value="<?php echo esc_attr($f_from); ?>"
+                class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Đến ngày</label>
+            <input type="date" name="to" value="<?php echo esc_attr($f_to); ?>"
+                class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
+        </div>
+        <div>
+            <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Loại thao tác</label>
+            <select name="act" class="border border-gray-300 rounded-lg px-3 h-10 text-sm bg-white">
+                <option value="">Tất cả</option>
+                <?php foreach ($labels as $key => $label) : ?>
+                    <option value="<?php echo esc_attr($key); ?>" <?php selected($f_action, $key); ?>>
+                        <?php echo esc_html($label); ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <button type="submit" class="h-10 px-5 rounded-lg bg-indigo-600 text-white text-sm font-bold hover:bg-indigo-700">
+            Xem
+        </button>
+    </form>
+
+    <!-- ── 1. SHOP MÌNH ĐANG ĐỨNG ĐÂU ────────────────────────────────── -->
+    <div class="grid gap-4 mb-6" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));">
+        <div class="rounded-xl border-2 p-4 <?php echo $top_third ? 'border-emerald-400 bg-emerald-50' : 'border-gray-200 bg-white'; ?>">
+            <div class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Vị trí của shop</div>
+            <div class="text-3xl font-extrabold <?php echo $top_third ? 'text-emerald-700' : 'text-gray-800'; ?>">
+                <?php echo $my_rank > 0 ? '#' . esc_html(number_format_i18n($my_rank)) : '—'; ?>
+            </div>
+            <div class="text-xs text-gray-500">
+                trên <?php echo esc_html(number_format_i18n($tong_shop)); ?> shop có hoạt động
+            </div>
+        </div>
+
+        <div class="rounded-xl border-2 border-indigo-300 bg-indigo-50 p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wide text-indigo-700">Đơn đã tạo</div>
+            <div class="text-3xl font-extrabold text-indigo-800"><?php echo esc_html(number_format_i18n($my_orders)); ?></div>
+            <div class="text-xs text-indigo-700">
+                trung bình các shop: <?php echo esc_html(number_format_i18n(round($tb, 1), 1)); ?>
+            </div>
+        </div>
+
+        <div class="rounded-xl border-2 border-gray-200 bg-white p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Lượt thao tác</div>
+            <div class="text-3xl font-extrabold text-gray-800">
+                <?php echo esc_html(number_format_i18n($me ? (int) $me['events'] : 0)); ?>
+            </div>
+            <div class="text-xs text-gray-500">mọi thao tác đã ghi trong khoảng này</div>
+        </div>
+
+        <div class="rounded-xl border-2 border-gray-200 bg-white p-4">
+            <div class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Đơn gần nhất</div>
+            <div class="text-lg font-bold text-gray-800 mt-2">
+                <?php
+                $last = $me ? (string) $me['last_order_at'] : '';
+                echo esc_html($last !== '' ? date('d/m H:i', strtotime($last)) : 'Chưa có');
+                ?>
+            </div>
+            <div class="text-xs text-gray-500">tạo trên phần mềm mới</div>
+        </div>
+    </div>
+
+    <?php
+    $goal = TGS_POS_Activity_Stats::today_goal();
+    $sum = TGS_POS_Activity_Stats::my_summary($f_from, $f_to);
+    ?>
+
+    <!-- ── MỤC TIÊU HÔM NAY ──────────────────────────────────────────────
+        Lấy HÔM QUA làm mốc chứ không phải một con số cố định: mỗi shop một
+        quy mô, áp chung một mốc thì shop nhỏ không bao giờ với tới còn shop
+        lớn thì đạt từ sáng. So với chính mình hôm qua là công bằng cho mọi shop.
+    -->
+    <div class="rounded-xl border-2 <?php echo $goal['reached'] ? 'border-emerald-400 bg-emerald-50' : 'border-indigo-300 bg-indigo-50'; ?> p-4 mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-2">
+            <h2 class="text-base font-bold mb-0 <?php echo $goal['reached'] ? 'text-emerald-800' : 'text-indigo-800'; ?>">
+                Mục tiêu hôm nay
+            </h2>
+            <span class="text-sm <?php echo $goal['reached'] ? 'text-emerald-700' : 'text-indigo-700'; ?>">
+                Hôm nay <strong><?php echo esc_html(number_format_i18n($goal['today'])); ?></strong> đơn
+                · Hôm qua <strong><?php echo esc_html(number_format_i18n($goal['yesterday'])); ?></strong> đơn
+            </span>
+        </div>
+
+        <div class="h-3 rounded-full bg-white/70 overflow-hidden mb-2">
+            <div class="h-full <?php echo $goal['reached'] ? 'bg-emerald-500' : 'bg-indigo-500'; ?>"
+                style="width:<?php echo (int) $goal['percent']; ?>%"></div>
+        </div>
+
+        <p class="text-sm mb-0 <?php echo $goal['reached'] ? 'text-emerald-800' : 'text-indigo-900'; ?>">
+            <?php if ($goal['yesterday'] === 0 && $goal['today'] === 0) : ?>
+                Hôm qua shop chưa tạo đơn nào trên phần mềm mới, nên chưa có mốc để so.
+                <strong>Tạo đơn đầu tiên hôm nay để bắt đầu có mốc.</strong>
+            <?php elseif ($goal['reached']) : ?>
+                <strong>Đã bằng hoặc vượt hôm qua.</strong>
+                Giữ nhịp này là shop nằm trong nhóm dùng phần mềm đều nhất.
+            <?php else : ?>
+                Cần thêm <strong><?php echo esc_html(number_format_i18n($goal['remaining'])); ?> đơn</strong>
+                nữa để bằng hôm qua.
+            <?php endif; ?>
+        </p>
+    </div>
+
+    <?php if ($my_orders === 0) : ?>
+        <div class="rounded-xl border border-red-300 bg-red-50 p-4 mb-6">
+            <p class="text-sm text-red-800 mb-0">
+                <strong>Shop chưa tạo đơn nào trên phần mềm mới trong khoảng này.</strong>
+                Số này đang được báo cáo lên cấp trên. Nếu shop vẫn đang bán bằng phần mềm cũ,
+                hãy nhập song song để số liệu phản ánh đúng.
+            </p>
+        </div>
+    <?php endif; ?>
+
+    <!-- ── KHUNG GIỜ HOẠT ĐỘNG ───────────────────────────────────────── -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+            <h2 class="text-base font-bold text-gray-800 mb-0">Khung giờ hoạt động</h2>
+            <?php if ($sum['peak_hour'] !== null) : ?>
+                <span class="text-sm text-gray-600">
+                    Đông nhất: <strong class="text-indigo-700"><?php echo esc_html(sprintf('%02d:00', $sum['peak_hour'])); ?></strong>
+                </span>
+            <?php endif; ?>
+        </div>
+        <p class="text-xs text-gray-500 mb-4">
+            Cột đậm là số đơn, nền nhạt là tổng thao tác. Biết giờ nào đông thì bố trí người cho đúng lúc.
+        </p>
+
+        <?php
+        // Chỉ vẽ khung giờ cửa hàng thật sự mở, 24 cột thì nửa số cột luôn trống
+        $gio_dau = 6;
+        $gio_cuoi = 23;
+
+        $max_ev = 1;
+        for ($h = $gio_dau; $h <= $gio_cuoi; $h++) {
+            $max_ev = max($max_ev, $sum['by_hour'][$h]['events']);
+        }
+        ?>
+
+        <div class="flex items-end gap-1 overflow-x-auto" style="height:150px;">
+            <?php for ($h = $gio_dau; $h <= $gio_cuoi; $h++) :
+                $ev = (int) $sum['by_hour'][$h]['events'];
+                $od = (int) $sum['by_hour'][$h]['orders'];
+                $cao_ev = (int) round($ev / $max_ev * 110);
+                $cao_od = $ev > 0 ? (int) round($od / $max_ev * 110) : 0;
+                $dinh = ($sum['peak_hour'] === $h);
+                ?>
+                <div class="flex-1 flex flex-col items-center justify-end" style="min-width:26px;"
+                    title="<?php echo esc_attr(sprintf('%02d:00 — %d đơn, %d thao tác', $h, $od, $ev)); ?>">
+                    <?php if ($od > 0) : ?>
+                        <span class="text-[10px] font-bold <?php echo $dinh ? 'text-indigo-700' : 'text-gray-500'; ?>">
+                            <?php echo esc_html($od); ?>
+                        </span>
+                    <?php endif; ?>
+
+                    <div class="w-full rounded-t relative" style="height:<?php echo max(2, $cao_ev); ?>px;background:#e5e7eb;">
+                        <?php if ($cao_od > 0) : ?>
+                            <div class="w-full rounded-t absolute bottom-0 <?php echo $dinh ? 'bg-indigo-600' : 'bg-indigo-400'; ?>"
+                                style="height:<?php echo max(2, $cao_od); ?>px;"></div>
+                        <?php endif; ?>
+                    </div>
+
+                    <span class="text-[10px] mt-1 <?php echo $dinh ? 'font-bold text-indigo-700' : 'text-gray-400'; ?>">
+                        <?php echo esc_html($h); ?>
+                    </span>
+                </div>
+            <?php endfor; ?>
+        </div>
+
+        <?php if ($sum['total']['events'] === 0) : ?>
+            <p class="text-sm text-gray-400 text-center mt-3 mb-0">Chưa có thao tác nào trong khoảng này.</p>
+        <?php endif; ?>
+    </div>
+
+    <!-- ── 2. CÁC SHOP KHÁC ──────────────────────────────────────────── -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4 mb-6">
+        <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-bold text-gray-800 mb-0">Bảng xếp hạng các shop</h2>
+            <span class="text-xs text-gray-400">
+                cập nhật <?php echo esc_html(date('H:i', strtotime($board['built_at']))); ?>
+            </span>
+        </div>
+
+        <p class="text-xs text-gray-500 mb-3">
+            Xếp theo <strong>số đơn tạo trên phần mềm mới</strong>. Bảng chỉ hiện con số tổng của
+            từng shop — nhật ký chi tiết là việc riêng của mỗi shop.
+        </p>
+
+        <div class="overflow-x-auto pos-table-scroll-frame">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="text-left text-gray-600 border-b">
+                        <th class="py-2 px-2 w-16">Hạng</th>
+                        <th class="py-2 px-2 w-20">Mã shop</th>
+                        <th class="py-2 px-2">Shop</th>
+                        <th class="py-2 px-2 w-24 text-right">Đơn</th>
+                        <th class="py-2 px-2 w-28 text-right">Lượt thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    $max_orders = max(1, (int) ($board['rows'][0]['orders'] ?? 1));
+
+                    foreach (array_slice($board['rows'], 0, 30) as $row) :
+                        $la_minh = ((int) $row['blog_id'] === $blog_id);
+                        $pct = (int) round(($row['orders'] / $max_orders) * 100);
+                        ?>
+                        <tr class="border-b border-gray-100 <?php echo $la_minh ? 'bg-indigo-50' : ''; ?>">
+                            <td class="py-2 px-2">
+                                <span class="font-extrabold <?php echo $row['rank'] <= 3 ? 'text-amber-600' : 'text-gray-500'; ?>">
+                                    #<?php echo esc_html(number_format_i18n($row['rank'])); ?>
+                                </span>
+                            </td>
+                            <td class="py-2 px-2 font-semibold"><?php echo esc_html($row['site_code'] !== '' ? $row['site_code'] : '—'); ?></td>
+                            <td class="py-2 px-2">
+                                <?php echo esc_html($row['name']); ?>
+                                <?php if ($la_minh) : ?>
+                                    <span class="ml-1 text-[10px] font-bold text-indigo-700 bg-indigo-100 border border-indigo-300 rounded px-1.5 py-0.5">SHOP MÌNH</span>
+                                <?php endif; ?>
+                                <div class="mt-1 h-1.5 rounded bg-gray-100 overflow-hidden">
+                                    <div class="h-full <?php echo $la_minh ? 'bg-indigo-500' : 'bg-gray-300'; ?>"
+                                        style="width:<?php echo (int) max(2, $pct); ?>%"></div>
+                                </div>
+                            </td>
+                            <td class="py-2 px-2 text-right font-bold"><?php echo esc_html(number_format_i18n($row['orders'])); ?></td>
+                            <td class="py-2 px-2 text-right text-gray-500"><?php echo esc_html(number_format_i18n($row['events'])); ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+
+                    <?php if ($me && $my_rank > 30) : ?>
+                        <tr class="bg-indigo-50 border-t-2 border-indigo-200">
+                            <td class="py-2 px-2 font-extrabold text-gray-500">#<?php echo esc_html(number_format_i18n($my_rank)); ?></td>
+                            <td class="py-2 px-2 font-semibold"><?php echo esc_html($me['site_code']); ?></td>
+                            <td class="py-2 px-2">
+                                <?php echo esc_html($me['name']); ?>
+                                <span class="ml-1 text-[10px] font-bold text-indigo-700 bg-indigo-100 border border-indigo-300 rounded px-1.5 py-0.5">SHOP MÌNH</span>
+                            </td>
+                            <td class="py-2 px-2 text-right font-bold"><?php echo esc_html(number_format_i18n($me['orders'])); ?></td>
+                            <td class="py-2 px-2 text-right text-gray-500"><?php echo esc_html(number_format_i18n($me['events'])); ?></td>
+                        </tr>
+                    <?php endif; ?>
+
+                    <?php if (empty($board['rows'])) : ?>
+                        <tr><td colspan="5" class="py-6 text-center text-gray-400">
+                            Chưa shop nào có hoạt động trong khoảng này.
+                        </td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ── 3. NHẬT KÝ CỦA SHOP MÌNH ──────────────────────────────────── -->
+    <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+        <h2 class="text-base font-bold text-gray-800 mb-1">Nhật ký của shop</h2>
+        <p class="text-xs text-gray-500 mb-3">
+            <?php echo esc_html(number_format_i18n($log['total'])); ?> thao tác trong khoảng đã chọn.
+            Đây là đúng những gì được ghi lại và báo cáo lên.
+        </p>
+
+        <?php if (!empty($log['counts'])) : ?>
+            <div class="flex flex-wrap gap-2 mb-4">
+                <?php foreach (array_slice($log['counts'], 0, 12, true) as $key => $n) : ?>
+                    <span class="text-xs rounded-full border border-gray-200 bg-gray-50 px-3 py-1">
+                        <?php echo esc_html($labels[$key] ?? $key); ?>
+                        <strong class="ml-1 text-gray-800"><?php echo esc_html(number_format_i18n($n)); ?></strong>
+                    </span>
+                <?php endforeach; ?>
+            </div>
+        <?php endif; ?>
+
+        <div class="overflow-x-auto pos-table-scroll-frame">
+            <table class="min-w-full text-sm">
+                <thead>
+                    <tr class="text-left text-gray-600 border-b">
+                        <th class="py-2 px-2 w-36">Thời gian</th>
+                        <th class="py-2 px-2 w-40">Nhân viên</th>
+                        <th class="py-2 px-2 w-52">Thao tác</th>
+                        <th class="py-2 px-2 w-28">Thiết bị</th>
+                        <th class="py-2 px-2">Chi tiết</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php foreach ($log['rows'] as $row) : ?>
+                        <tr class="border-b border-gray-100">
+                            <td class="py-2 px-2 whitespace-nowrap"><?php echo esc_html((string) ($row['timestamp'] ?? '')); ?></td>
+                            <td class="py-2 px-2"><?php echo esc_html((string) ($row['display_name'] ?? $row['user_login'] ?? '')); ?></td>
+                            <td class="py-2 px-2">
+                                <span class="inline-block rounded bg-gray-100 border border-gray-200 px-2 py-0.5 text-xs font-semibold">
+                                    <?php echo esc_html((string) ($row['action_label'] ?? $row['action'] ?? '')); ?>
+                                </span>
+                            </td>
+                            <td class="py-2 px-2 text-gray-500"><?php echo esc_html((string) ($row['device_label'] ?? '')); ?></td>
+                            <td class="py-2 px-2 text-gray-500">
+                                <?php
+                                $bits = [];
+                                foreach ((array) ($row['data'] ?? []) as $k => $v) {
+                                    if (is_scalar($v) && (string) $v !== '' && (string) $v !== '0') {
+                                        $bits[] = $k . ': ' . $v;
+                                    }
+                                }
+                                echo esc_html($bits ? implode(' · ', $bits) : '—');
+                                ?>
+                            </td>
+                        </tr>
+                    <?php endforeach; ?>
+
+                    <?php if (empty($log['rows'])) : ?>
+                        <tr><td colspan="5" class="py-6 text-center text-gray-400">
+                            Chưa có thao tác nào được ghi trong khoảng này.
+                        </td></tr>
+                    <?php endif; ?>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<?php tgs_pos_layout_footer(); ?>
