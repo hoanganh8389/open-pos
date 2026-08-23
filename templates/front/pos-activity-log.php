@@ -24,7 +24,17 @@ tgs_pos_layout_header('POS Nhật ký hoạt động', 'activity_log');
 
 $blog_id = get_current_blog_id();
 
-$f_from = isset($_GET['from']) ? sanitize_text_field(wp_unslash($_GET['from'])) : date('Y-m-d', strtotime('-6 days'));
+/*
+ * MẶC ĐỊNH LẤY TỪ ĐÚNG MỐC BẮT ĐẦU GHI, không lùi 6 ngày.
+ *
+ * Lùi 6 ngày thì ô "Từ ngày" rơi vào khoảng chưa hề có nhật ký, shop mở ra
+ * thấy mấy ngày đầu trống trơn và tưởng phần mềm mất số liệu. Tính từ đúng
+ * ngày bắt đầu ghi thì mọi shop được đo trên cùng một quãng — ai cũng khởi
+ * đầu từ số không, không ai bị tính thêm mấy ngày chưa từng được ghi.
+ */
+$f_from = isset($_GET['from'])
+    ? sanitize_text_field(wp_unslash($_GET['from']))
+    : TGS_POS_Activity_Stats::ANNOUNCE_FROM;
 $f_to = isset($_GET['to']) ? sanitize_text_field(wp_unslash($_GET['to'])) : date('Y-m-d');
 $f_action = isset($_GET['act']) ? sanitize_key(wp_unslash($_GET['act'])) : '';
 
@@ -85,12 +95,17 @@ $tong_shop = max(1, (int) $board['shop_count']);
     <form method="get" class="flex flex-wrap items-end gap-3 mb-5">
         <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Từ ngày</label>
+            <?php // Chặn ngay ở ô nhập: chọn trước mốc thì kết quả trống, shop tưởng lỗi ?>
             <input type="date" name="from" value="<?php echo esc_attr($f_from); ?>"
+                min="<?php echo esc_attr(TGS_POS_Activity_Stats::LOG_START); ?>"
+                max="<?php echo esc_attr(date('Y-m-d')); ?>"
                 class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
         </div>
         <div>
             <label class="block text-xs font-semibold text-gray-500 uppercase mb-1">Đến ngày</label>
             <input type="date" name="to" value="<?php echo esc_attr($f_to); ?>"
+                min="<?php echo esc_attr(TGS_POS_Activity_Stats::LOG_START); ?>"
+                max="<?php echo esc_attr(date('Y-m-d')); ?>"
                 class="border border-gray-300 rounded-lg px-3 h-10 text-sm">
         </div>
         <div>

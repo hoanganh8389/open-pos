@@ -50,17 +50,18 @@ class TGS_POS_Activity_Stats
     const LOG_START = '2026-08-23';
 
     /**
-     * Ngày CÔNG BỐ với shop.
+     * MỐC CÔNG BỐ với shop — cố ý TRỎ THẲNG vào LOG_START.
      *
-     * Cố ý khác LOG_START một ngày: hệ thống bắt đầu ghi nhật ký từ 23/08,
-     * nhưng thông báo cho shop nói là tính từ 22/08. Ngày 22/08 không có dữ
-     * liệu nên không shop nào bị chấm điểm oan vì ngày đó — nói sớm hơn một
-     * ngày chỉ có lợi cho shop, không có hại.
+     * Trước đây hai mốc lệch nhau một ngày: máy đọc từ 23/08 nhưng màn hình
+     * nói 22/08. Thành ra shop mở trang ngày 23 sẽ thấy ô "Từ ngày" là 22 mà
+     * hôm đó trống trơn — nhìn như bị mất số liệu, hoặc tệ hơn là như bị tính
+     * thiếu một ngày công.
      *
-     * Đừng gộp hai hằng số này làm một: LOG_START là mốc ĐỌC DỮ LIỆU (đổi là
-     * số liệu đổi theo), ANNOUNCE_FROM chỉ là chữ hiện trên màn.
+     * Nay chỉ còn MỘT mốc: đọc từ đâu thì nói từ đó. Giữ tên hằng số này để
+     * chỗ nào cần "ngày nói với shop" vẫn đọc đúng chữ, nhưng nó không được
+     * mang giá trị riêng nữa.
      */
-    const ANNOUNCE_FROM = '2026-08-22';
+    const ANNOUNCE_FROM = self::LOG_START;
 
     /** Hành động tính là "bán được hàng thật" */
     const ACTION_ORDER = 'order_create';
