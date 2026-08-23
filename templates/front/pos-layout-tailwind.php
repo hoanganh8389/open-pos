@@ -3827,9 +3827,38 @@ if (
         font-size: 0.75rem !important;
     }
     </style>
+
+    <?php
+    /*
+     * Dọn cách bày cho MÁY BÀN khi cửa sổ bị kéo hẹp (1025–1279px).
+     *
+     * Nạp sau wp_head() để nằm cuối thứ tự áp dụng, đè được mấy luật
+     * @media (max-width: 1279px) khai ở đầu tệp. Lý do và phạm vi viết
+     * đủ trong chính tệp partial.
+     */
+    $tgs_pc_hep = TMDPOS_PLUGIN_PATH . 'templates/front/partials/pc-man-hep.php';
+    if (file_exists($tgs_pc_hep)) {
+        include $tgs_pc_hep;
+    }
+    ?>
 </head>
 
 <body class="bg-blue-gray-50 pos-splash-active<?php
+    /*
+     * KHỔ MÀN của máy đang mở, in thành class để CSS neo vào được.
+     *
+     * Cần vì có những chỉnh chỉ đúng cho MÁY BÀN: điện thoại và máy tính bảng
+     * đã có bản bày riêng tự áp theo cookie đo khổ, chồng luật của máy bàn lên
+     * là hỏng bản của chúng. Chỉ @media không phân biệt được — một cửa sổ máy
+     * bàn kéo hẹp và một máy tính bảng nằm ngang cùng rơi vào một khoảng px.
+     *
+     * Không có cookie thì device_band() trả 'pc' (mặc định an toàn: máy quầy là
+     * số đông), và partial đo khổ ngay đầu trang sẽ ghi cookie rồi tải lại.
+     */
+    if (class_exists('TGS_POS_Shop_Theme')) {
+        echo ' pos-ux-' . esc_attr(TGS_POS_Shop_Theme::device_band());
+    }
+
     /*
      * Class giao diện gắn CẢ Ở BODY, không chỉ ở khung POS.
      *
