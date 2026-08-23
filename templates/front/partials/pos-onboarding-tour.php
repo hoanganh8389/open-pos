@@ -149,6 +149,7 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
             <span class="tgs-tour__dots">
                 <i class="is-on" data-dot="1"></i><i data-dot="2"></i>
             </span>
+            <?php // Không có nút bỏ qua: hướng dẫn chỉ 2 bước, đi hết cho biết đường ?>
             <button type="button" class="tgs-tour__btn" id="tgs-tour-next">Tiếp theo</button>
         </div>
     </div>
@@ -224,7 +225,18 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
         if (el) { el.classList.add('tgs-tour-spot'); }
     }
 
-    function dong(moTiep) {
+    /*
+     * ĐI HẾT HƯỚNG DẪN MỚI ĐÓNG ĐƯỢC.
+     *
+     * Hàm này CỐ Ý không có tham số "đóng suông". Trước đây bấm nền hoặc bấm
+     * Esc là thoát, mà thoát kiểu đó vẫn ghi vết "đã xem" — shop không đọc gì
+     * nhưng hệ thống coi như đã hướng dẫn xong, rồi cả tháng sau vẫn có shop
+     * không biết là có trang nhật ký.
+     *
+     * Nay chỉ còn MỘT lối ra duy nhất: bấm hết hai bước. Muốn thêm lối tắt
+     * thì phải sửa đúng chỗ này, không lỡ tay thêm được.
+     */
+    function dong() {
         tour.hidden = true;
         document.querySelectorAll('.tgs-tour-spot').forEach(function (e) {
             e.classList.remove('tgs-tour-spot');
@@ -244,7 +256,7 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
             }
         } catch (e) {}
 
-        if (moTiep && typeof window.tgsPosOpenPageModal === 'function') {
+        if (typeof window.tgsPosOpenPageModal === 'function') {
             window.tgsPosOpenPageModal('Nhật ký hoạt động',
                 <?php echo wp_json_encode($tgs_log_url); ?>, 'huong_dan');
         }
@@ -266,16 +278,30 @@ $tgs_start_label = date('d/m/Y', strtotime(TGS_POS_Activity_Stats::ANNOUNCE_FROM
             veBuoc();
             return;
         }
-        dong(true);
+        dong();
     });
 
-    tour.querySelector('.tgs-tour__backdrop').addEventListener('click', function () { dong(false); });
-
-    document.addEventListener('keyup', function (e) {
-        if (e.key === 'Escape' && !tour.hidden) { dong(false); }
-    });
+    /*
+     * KHÔNG gắn sự kiện đóng cho nền và cho phím Esc — xem chú thích ở dong().
+     * Nền vẫn phủ kín màn nên mọi cú bấm ra ngoài đều rơi vào nền và không đi
+     * đâu cả; shop chỉ có thể bấm nút trong hộp hướng dẫn.
+     */
 
     window.addEventListener('resize', function () { if (!tour.hidden) { veBuoc(); } });
+
+    /*
+     * Chặn Esc ở thì bắt (capture) khi hướng dẫn đang mở.
+     *
+     * Màn bán hàng và các trang con đều bắt Esc để quay lại, nên nếu không
+     * chặn thì shop bấm Esc sẽ đóng mất trang vừa được mở trong lúc hướng dẫn
+     * vẫn đang chỉ vào đó — nhìn như phần mềm lỗi.
+     */
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape' && !tour.hidden) {
+            e.stopPropagation();
+            e.preventDefault();
+        }
+    }, true);
 
     // Chờ một nhịp cho menu dựng xong rồi mới đo vị trí nút
     window.setTimeout(function () {

@@ -203,9 +203,21 @@ class TGS_POS_Activity_Stats
      * ------------------------------------------------------------------ */
 
     /**
-     * Xếp hạng shop theo số đơn tạo trên POS trong khoảng ngày.
+     * Bức tranh hoạt động chung của các shop.
      *
-     * @return array [ 'rows' => [...], 'total_orders' => n, 'built_at' => ... ]
+     * ── CHỈ SO GIỜ DÙNG VÀ LƯỢT THAO TÁC, KHÔNG SO SỐ ĐƠN ───────────────
+     *
+     * Số đơn phụ thuộc vào lượng khách của từng shop — shop ở chợ đông và
+     * shop trong ngõ không thể đặt cạnh nhau. Đem số đơn ra so thì shop bán ít
+     * mà chịu khó dùng phần mềm lại thành người đứng cuối, đúng những shop
+     * đang cố gắng nhất lại nản nhất.
+     *
+     * Giờ dùng và lượt thao tác thì khác: nó đo CÔNG SỨC bỏ ra với phần mềm
+     * mới, thứ mà shop nào cũng tự quyết được, không phụ thuộc khách đông hay
+     * vắng.
+     *
+     * Vì thế bảng này KHÔNG mang trường số đơn. Số đơn của chính shop lấy ở
+     * my_summary() — dữ liệu riêng, không phải để đặt cạnh shop khác.
      */
     public static function leaderboard($from, $to, $force = false)
     {
@@ -223,9 +235,8 @@ class TGS_POS_Activity_Stats
         $rows = [];
 
         foreach ($shops as $blog_id => $shop) {
-            $orders = 0;
             $events = 0;
-            $last = '';
+            $phut = 0;
 
             foreach ($days as $ymd) {
                 $file = self::log_file($blog_id, $ymd);
@@ -238,6 +249,7 @@ class TGS_POS_Activity_Stats
                     continue;
                 }
 
+                $moc = [];
                 while (($line = fgets($handle)) !== false) {
                     if (trim($line) === '') {
                         continue;
@@ -246,25 +258,18 @@ class TGS_POS_Activity_Stats
                     $events++;
 
                     /*
-                     * Lọc thô bằng strpos trước khi json_decode: một ngày của
-                     * shop đông khách có hàng nghìn dòng, mà chỉ vài dòng là
-                     * đơn hàng. Giải mã hết thì tốn gấp mấy lần.
+                     * Chỉ cần mốc thời gian để gom phiên. Lấy bằng regex thay
+                     * vì json_decode cả dòng: một ngày của shop đông khách có
+                     * hàng nghìn dòng, giải mã hết thì tốn gấp mấy lần.
                      */
-                    if (strpos($line, self::ACTION_ORDER) === false) {
-                        continue;
-                    }
-
-                    $log = json_decode($line, true);
-                    if (is_array($log) && ($log['action'] ?? '') === self::ACTION_ORDER) {
-                        $orders++;
-                        $at = (string) ($log['timestamp'] ?? '');
-                        if ($at > $last) {
-                            $last = $at;
-                        }
+                    if (preg_match('/"unix_timestamp":(\d+)/', $line, $m)) {
+                        $moc[] = (int) $m[1];
                     }
                 }
 
                 fclose($handle);
+
+                $phut += self::session_minutes($moc);
             }
 
             if ($events === 0) {
@@ -275,44 +280,31 @@ class TGS_POS_Activity_Stats
                 'blog_id' => $blog_id,
                 'site_code' => $shop['site_code'],
                 'name' => $shop['name'],
-                'orders' => $orders,
+                'minutes' => $phut,
+                'hours' => round($phut / 60, 1),
                 'events' => $events,
-                'last_order_at' => $last,
             ];
         }
 
         /*
-         * Xếp theo SỐ ĐƠN trước, lượt thao tác chỉ để phá thế hoà. Đơn mới là
-         * thứ nói lên shop có thật sự bán bằng phần mềm mới hay không — xếp
-         * theo lượt thao tác thì shop mở ra bấm loanh quanh lại đứng trên shop
-         * bán thật.
+         * Xếp theo GIỜ DÙNG, lượt thao tác chỉ để phá thế hoà. Không xếp theo
+         * số đơn — xem phần đầu hàm.
          */
         usort($rows, static function ($a, $b) {
-            if ($a['orders'] !== $b['orders']) {
-                return $b['orders'] <=> $a['orders'];
+            if ($a['minutes'] !== $b['minutes']) {
+                return $b['minutes'] <=> $a['minutes'];
             }
 
             return $b['events'] <=> $a['events'];
         });
-
-        $hang = 0;
-        $truoc = null;
-        foreach ($rows as $i => &$row) {
-            // Cùng số đơn thì cùng hạng — hai shop 10 đơn không thể kẻ nhất người nhì
-            if ($truoc === null || $row['orders'] !== $truoc) {
-                $hang = $i + 1;
-                $truoc = $row['orders'];
-            }
-            $row['rank'] = $hang;
-        }
-        unset($row);
 
         $data = [
             'rows' => $rows,
             'from' => $from,
             'to' => $to,
             'shop_count' => count($rows),
-            'total_orders' => array_sum(array_column($rows, 'orders')),
+            'total_minutes' => array_sum(array_column($rows, 'minutes')),
+            'total_events' => array_sum(array_column($rows, 'events')),
             'built_at' => current_time('mysql'),
         ];
 
@@ -323,6 +315,35 @@ class TGS_POS_Activity_Stats
         }
 
         return $data;
+    }
+
+    /**
+     * Gom mốc thời gian thành phiên rồi cộng số phút.
+     *
+     * Tách riêng để leaderboard() và my_summary() dùng CHUNG một cách tính —
+     * hai cách tính khác nhau thì shop thấy giờ của mình ở hai chỗ hai số.
+     */
+    public static function session_minutes(array $moc)
+    {
+        if (empty($moc)) {
+            return 0;
+        }
+
+        sort($moc);
+
+        $phut = 0;
+        $dau = $moc[0];
+        $truoc = $moc[0];
+
+        foreach ($moc as $t) {
+            if (($t - $truoc) > self::SESSION_GAP_MINUTES * 60) {
+                $phut += max(self::GRACE_MINUTES, (int) round(($truoc - $dau) / 60));
+                $dau = $t;
+            }
+            $truoc = $t;
+        }
+
+        return $phut + max(self::GRACE_MINUTES, (int) round(($truoc - $dau) / 60));
     }
 
     /**
@@ -340,19 +361,23 @@ class TGS_POS_Activity_Stats
     {
         $me = self::my_row($board, $blog_id);
 
-        if (!$me || (int) $me['orders'] === 0) {
+        if (!$me || (int) $me['minutes'] === 0) {
             return [
                 'key' => 'none',
-                'label' => 'Chưa tạo đơn',
-                'hint' => 'Shop chưa tạo đơn nào trên phần mềm mới trong khoảng này',
+                'label' => 'Chưa dùng',
+                'hint' => 'Shop chưa mở phần mềm mới lần nào trong khoảng này',
                 'color' => 'gray',
             ];
         }
 
+        /*
+         * Tính theo GIỜ DÙNG, không theo số đơn: số đơn phụ thuộc lượng khách,
+         * còn giờ dùng là công sức shop tự bỏ ra. Xem đầu hàm leaderboard().
+         */
         $tong = max(1, count($board['rows']));
         $tren = 0;
         foreach ($board['rows'] as $row) {
-            if ((int) $row['orders'] > (int) $me['orders']) {
+            if ((int) $row['minutes'] > (int) $me['minutes']) {
                 $tren++;
             }
         }
@@ -380,7 +405,7 @@ class TGS_POS_Activity_Stats
         return [
             'key' => 'low',
             'label' => 'Còn ít',
-            'hint' => 'Shop có dùng nhưng chưa nhiều — nhập song song thêm là số sẽ lên',
+            'hint' => 'Shop có dùng nhưng chưa nhiều — mở phần mềm suốt ca là số sẽ lên',
             'color' => 'amber',
         ];
     }
@@ -424,6 +449,12 @@ class TGS_POS_Activity_Stats
 
         // Mốc thời gian từng thao tác, gom theo ngày — để tính thời lượng phiên
         $moc = [];
+
+        /*
+         * Đơn gần nhất lấy ở đây chứ không lấy từ leaderboard(): bảng kia là
+         * dữ liệu SO SÁNH giữa các shop và cố ý không mang số đơn nữa.
+         */
+        $don_gan_nhat = '';
 
         foreach (self::date_range($from, $to) as $ymd) {
             $by_day[$ymd] = ['events' => 0, 'orders' => 0];
@@ -469,6 +500,11 @@ class TGS_POS_Activity_Stats
                     if (isset($by_hour[$gio])) {
                         $by_hour[$gio]['orders']++;
                     }
+
+                    $at = (string) ($log['timestamp'] ?? '');
+                    if ($at > $don_gan_nhat) {
+                        $don_gan_nhat = $at;
+                    }
                 }
             }
 
@@ -505,19 +541,8 @@ class TGS_POS_Activity_Stats
             }
             $ngay['hours_active'] = count($gio_co);
 
-            $phut = 0;
-            $dau = $ds[0];
-            $truoc = $ds[0];
-
-            foreach ($ds as $t) {
-                if (($t - $truoc) > self::SESSION_GAP_MINUTES * 60) {
-                    // Kết thúc một phiên, cộng dồn rồi mở phiên mới
-                    $phut += max(self::GRACE_MINUTES, (int) round(($truoc - $dau) / 60));
-                    $dau = $t;
-                }
-                $truoc = $t;
-            }
-            $phut += max(self::GRACE_MINUTES, (int) round(($truoc - $dau) / 60));
+            // Dùng chung cách tính với leaderboard(), không chép lại công thức
+            $phut = self::session_minutes($ds);
 
             $ngay['minutes'] = $phut;
             $tong_phut += $phut;
@@ -555,6 +580,7 @@ class TGS_POS_Activity_Stats
             'shift_hours_covered' => $gio_trong_ca,
             'shift_hours_total' => $ca_dai,
             'shift_percent' => $ca_dai > 0 ? (int) round($gio_trong_ca / $ca_dai * 100) : 0,
+            'last_order_at' => $don_gan_nhat,
         ];
     }
 

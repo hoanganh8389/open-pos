@@ -40,9 +40,15 @@ $labels = class_exists('TGS_POS_Activity_Logger')
     ? (array) TGS_POS_Activity_Logger::get_action_types()
     : [];
 
-$my_orders = $me ? (int) $me['orders'] : 0;
+/*
+ * SỐ RIÊNG CỦA SHOP lấy ở my_summary(), SỐ ĐỂ SO SÁNH lấy ở $board.
+ * Hai nguồn tách bạch có chủ đích: $board cố ý không mang số đơn nữa nên
+ * không thể lỡ tay đem số đơn của shop này đặt cạnh shop khác.
+ */
+$sum = TGS_POS_Activity_Stats::my_summary($f_from, $f_to);
+$my_orders = (int) $sum['total']['orders'];
+$my_events = (int) $sum['total']['events'];
 $tong_shop = max(1, (int) $board['shop_count']);
-$tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
 ?>
 
 <div class="flex-1 overflow-y-auto p-6">
@@ -122,14 +128,15 @@ $tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
             <div class="text-[11px] font-bold uppercase tracking-wide text-indigo-700">Đơn đã tạo</div>
             <div class="text-3xl font-extrabold text-indigo-800"><?php echo esc_html(number_format_i18n($my_orders)); ?></div>
             <div class="text-xs text-indigo-700">
-                mặt bằng chung các shop: <?php echo esc_html(number_format_i18n(round($tb, 1), 1)); ?>
+                <?php // Không đặt cạnh số đơn shop khác — xem đầu leaderboard() ?>
+                trong khoảng ngày đã chọn
             </div>
         </div>
 
         <div class="rounded-xl border-2 border-gray-200 bg-white p-4">
             <div class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Lượt thao tác</div>
             <div class="text-3xl font-extrabold text-gray-800">
-                <?php echo esc_html(number_format_i18n($me ? (int) $me['events'] : 0)); ?>
+                <?php echo esc_html(number_format_i18n($my_events)); ?>
             </div>
             <div class="text-xs text-gray-500">mọi thao tác đã ghi trong khoảng này</div>
         </div>
@@ -138,7 +145,7 @@ $tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
             <div class="text-[11px] font-bold uppercase tracking-wide text-gray-500">Đơn gần nhất</div>
             <div class="text-lg font-bold text-gray-800 mt-2">
                 <?php
-                $last = $me ? (string) $me['last_order_at'] : '';
+                $last = (string) $sum['last_order_at'];
                 echo esc_html($last !== '' ? date('d/m H:i', strtotime($last)) : 'Chưa có');
                 ?>
             </div>
@@ -148,7 +155,6 @@ $tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
 
     <?php
     $goal = TGS_POS_Activity_Stats::today_goal();
-    $sum = TGS_POS_Activity_Stats::my_summary($f_from, $f_to);
     ?>
 
     <!-- ── MỤC TIÊU HÔM NAY ──────────────────────────────────────────────
@@ -412,8 +418,10 @@ $tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
 
         <p class="text-xs text-gray-500 mb-3">
             <?php echo esc_html(number_format_i18n((int) $board['shop_count'])); ?> shop có hoạt động
-            trong khoảng này. Danh sách chỉ hiện con số tổng của từng shop —
-            nhật ký chi tiết là việc riêng của mỗi shop.
+            trong khoảng này. Ở đây chỉ so <strong>số giờ dùng phần mềm</strong> và
+            <strong>lượt thao tác</strong> — không so số đơn, vì shop đông khách hay
+            vắng khách là chuyện của địa bàn, không phải chuyện shop chăm hay lười.
+            Nhật ký chi tiết vẫn là việc riêng của mỗi shop.
         </p>
 
         <div class="overflow-x-auto pos-table-scroll-frame">
@@ -422,17 +430,18 @@ $tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
                     <tr class="text-left text-gray-600 border-b">
                         <th class="py-2 px-2 w-20">Mã shop</th>
                         <th class="py-2 px-2">Shop</th>
-                        <th class="py-2 px-2 w-24 text-right">Đơn</th>
+                        <th class="py-2 px-2 w-24 text-right">Giờ dùng</th>
                         <th class="py-2 px-2 w-28 text-right">Lượt thao tác</th>
                     </tr>
                 </thead>
                 <tbody>
                     <?php
-                    $max_orders = max(1, (int) ($board['rows'][0]['orders'] ?? 1));
+                    // Thanh dài ngắn theo GIỜ DÙNG, không theo số đơn
+                    $max_minutes = max(1, (int) ($board['rows'][0]['minutes'] ?? 1));
 
                     foreach ($hien as $row) :
                         $la_minh = ((int) $row['blog_id'] === $blog_id);
-                        $pct = (int) round(($row['orders'] / $max_orders) * 100);
+                        $pct = (int) round(($row['minutes'] / $max_minutes) * 100);
                         ?>
                         <tr class="border-b border-gray-100 <?php echo $la_minh ? 'bg-indigo-50' : ''; ?>">
                             <td class="py-2 px-2 font-semibold"><?php echo esc_html($row['site_code'] !== '' ? $row['site_code'] : '—'); ?></td>
@@ -446,7 +455,7 @@ $tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
                                         style="width:<?php echo (int) max(2, $pct); ?>%"></div>
                                 </div>
                             </td>
-                            <td class="py-2 px-2 text-right font-bold"><?php echo esc_html(number_format_i18n($row['orders'])); ?></td>
+                            <td class="py-2 px-2 text-right font-bold"><?php echo esc_html(number_format_i18n($row['hours'], 1)); ?></td>
                             <td class="py-2 px-2 text-right text-gray-500"><?php echo esc_html(number_format_i18n($row['events'])); ?></td>
                         </tr>
                     <?php endforeach; ?>
@@ -458,7 +467,7 @@ $tb = $tong_shop > 0 ? $board['total_orders'] / $tong_shop : 0;
                                 <?php echo esc_html($me['name']); ?>
                                 <span class="ml-1 text-[10px] font-bold text-indigo-700 bg-indigo-100 border border-indigo-300 rounded px-1.5 py-0.5">SHOP MÌNH</span>
                             </td>
-                            <td class="py-2 px-2 text-right font-bold"><?php echo esc_html(number_format_i18n($me['orders'])); ?></td>
+                            <td class="py-2 px-2 text-right font-bold"><?php echo esc_html(number_format_i18n($me['hours'], 1)); ?></td>
                             <td class="py-2 px-2 text-right text-gray-500"><?php echo esc_html(number_format_i18n($me['events'])); ?></td>
                         </tr>
                     <?php endif; ?>
