@@ -374,21 +374,24 @@ class TGS_POS_Shop_Theme
     /**
      * Khoá giao diện dùng để lấy phần TRANG TRÍ (ảnh nền, tông màu).
      *
-     * Khác active_key() đúng một chỗ: khổ điện thoại / máy tính bảng ép dùng
-     * hai bản giao diện theo khổ máy, mà hai bản đó chỉ lo cách BÀY, không mang
-     * trang trí nào. Gặp chúng thì hỏi tiếp giao diện shop ĐÃ LƯU — không thì
-     * shop bật Quốc Khánh xong mở trên điện thoại lại thấy trắng trơn.
+     * Y HỆT active_key() — và cái đó là một QUYẾT ĐỊNH, không phải hàm thừa.
      *
-     * Không ngã về vô điều kiện: đang xem thử "Xanh lá" (vốn không trang trí)
-     * mà vẫn hiện ảnh Quốc Khánh thì xem thử hoá ra sai.
+     * ── ĐIỆN THOẠI VÀ MÁY TÍNH BẢNG KHÔNG ĂN TRANG TRÍ CỦA SHOP ────────────
+     *
+     * Ở hai khổ đó, active_key() trả về hai bản giao diện theo khổ máy, mà hai
+     * bản này không khai 'bg' hay 'mv2' — nên hàm gọi tới đây nhận về rỗng và
+     * màn giữ nguyên bộ màu mặc định. Đó là điều MONG MUỐN: bộ màu mặc định
+     * hợp với khổ nhỏ hơn, nơi màn hẹp và người bán cầm máy trên tay.
+     *
+     * Từng có một bản ngã về giao diện shop ĐÃ LƯU khi gặp hai khoá đó, để
+     * điện thoại cũng đỏ rực dịp Quốc Khánh. Đã bỏ theo yêu cầu.
+     *
+     * Vẫn xem thử được: `?shop_theme=quoc_khanh` đi qua nhánh đầu của
+     * active_key() nên trang trí hiện ra kể cả trên điện thoại.
      */
     private static function decor_key()
     {
-        $key = self::active_key();
-
-        return in_array($key, array_filter(self::band_map()), true)
-            ? self::saved_key()
-            : $key;
+        return self::active_key();
     }
 
     public static function bg_url()

@@ -164,8 +164,14 @@ if (!function_exists('tgs_mv2_ticket')) {
  * CSS trong đó nhắm vào .pos-compact-shell, bảng hàng, ô nhập của bản cũ —
  * những thứ không tồn tại ở luồng này. Nạp vào thì phần lớn rơi vào hư không,
  * còn phần trúng thì trúng nhầm chỗ.
+ *
+ * Gắn khi VÀ CHỈ KHI giao diện đó thật sự có phần trang trí cho luồng này
+ * (mv2_tokens() khác rỗng). Trên điện thoại và máy tính bảng thì không có —
+ * xem chú thích ở decor_key() — nên vỏ ở hai khổ đó sạch class, không để lại
+ * một cái móc rỗng cho CSS sau này vô tình bắt vào.
  */
 $tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
+    && TGS_POS_Shop_Theme::mv2_tokens()
     ? trim((string) (TGS_POS_Shop_Theme::active()['shell_class'] ?? ''))
     : '';
 ?>
