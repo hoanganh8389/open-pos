@@ -1326,6 +1326,43 @@ window.posMobileFlowMethods = {
     if (this.isCompactCheckoutBusy()) return;
 
     /*
+     * ─── ĐƠN ĐANG GÁNH PHIẾU HOÀN ĐI ĐƯỜNG RIÊNG ─────────────────────────
+     *
+     * Phải chặn ở ĐÂY, trước mọi nhánh khác, vì đây là cái phễu mà mọi lối vào
+     * đều chảy qua: phím Enter, nút "Tiến hành thanh toán" trong hộp khuyến
+     * mãi, và bất cứ lối nào thêm sau này.
+     *
+     * Không chặn thì hộp khuyến mãi chọn xong là nhảy thẳng vào màn "Thanh
+     * toán — Bước 2/2": bày ra bốn hình thức (Tiền mặt / quét mã / Thẻ / Đa
+     * HTTT), ô "Khách đưa" điền sẵn 890.000 và nút "Hoàn tất đơn". Sai cả ba
+     * thứ cùng lúc:
+     *
+     *   • Đối trừ CHỈ tiền mặt — ba hình thức kia không tồn tại ở luồng này.
+     *   • Số phải thu là phần CHÊNH (852.500), không phải tiền hàng (890.000).
+     *   • Bấm "Hoàn tất đơn" ở đó là ra một phiếu bán thường, phiếu hoàn bị bỏ
+     *     lại — khách trả hàng xong vẫn bị tính đủ tiền.
+     *
+     * Đúng đường là hộp xác nhận đối trừ: số đã chốt sẵn, một nút, xong.
+     * openExchangeConfirmModal() tự lo hai chốt của nó (còn phiếu hoàn không,
+     * giỏ đã có hàng bán mới chưa) nên ở đây không kiểm lại.
+     *
+     * Kéo về màn bán hàng trước khi mở hộp: hộp bung ra giữa màn thu tiền thì
+     * đóng nó xong người bán đứng lại đúng cái màn không nên đứng.
+     */
+    if (
+      typeof this.hasPendingExchangeReturn === "function" &&
+      this.hasPendingExchangeReturn()
+    ) {
+      if (this.mobileScreen !== "ban_hang" && typeof this.mobileGoSell === "function") {
+        this.mobileGoSell();
+      }
+      if (typeof this.openExchangeConfirmModal === "function") {
+        this.openExchangeConfirmModal();
+      }
+      return;
+    }
+
+    /*
      * Đang đứng ở màn thu tiền rồi thì Enter nghĩa là "chốt đơn", không phải
      * "mở lại màn thu tiền" — mở lại còn xoá mất số tiền khách đưa vừa gõ.
      */
