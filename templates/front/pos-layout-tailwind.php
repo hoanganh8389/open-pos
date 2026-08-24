@@ -3980,6 +3980,23 @@ if (
 
     <?php
     /*
+     * HỘP HỎI CÁCH BÀY MÀN BÁN HÀNG — chỉ hiện đúng một lần, chỉ trên máy bàn,
+     * chỉ khi shop chưa từng trả lời. Tự im trong mọi trường hợp còn lại.
+     *
+     * In NGAY SAU khối đo khổ màn, trước mọi thứ khác: nó là câu hỏi chặn đường
+     * vào phần mềm, mà đo khổ màn lại là điều kiện để biết có nên hỏi hay không.
+     *
+     * Đặt ở đây cũng có nghĩa nó nằm NGOÀI mọi khung của hai giao diện — hộp
+     * dựng bằng CSS thuần, không mượn một class nào của Tailwind hay của luồng
+     * màn chạm, nên bày giống hệt nhau ở cả hai bên.
+     */
+    if (class_exists('TGS_POS_PC_UX_Choice')) {
+        TGS_POS_PC_UX_Choice::render();
+    }
+    ?>
+
+    <?php
+    /*
      * Giao diện màn chờ có nhiều mẫu (mặc định / Trung Thu / …). Đổi mẫu ở
      * templates/front/partials/splash/splash-config.php — chỉ một hằng số.
      * Phần bán hàng phía dưới không liên quan gì tới khối này.

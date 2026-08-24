@@ -141,6 +141,20 @@ if (file_exists($mobile_v2_file)) {
     require_once $mobile_v2_file;
 }
 
+/*
+ * Hộp hỏi shop thích bày màn bán hàng kiểu nào — hỏi đúng một lần, lưu vào
+ * option của site. Nạp SAU class mobile-v2 vì nó ghi vào công tắc của class đó
+ * (TGS_POS_Mobile_V2::OPTION_PC).
+ *
+ * Nạp ở CẢ hai phía: màn bán hàng cần để hỏi, wp-admin cần để báo cáo đọc được
+ * câu trả lời.
+ */
+$pc_ux_choice_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-pc-ux-choice.php';
+if (file_exists($pc_ux_choice_file)) {
+    require_once $pc_ux_choice_file;
+    TGS_POS_PC_UX_Choice::init();
+}
+
 // Mã phiếu bán theo cách đặt của phần mềm cũ: {mã shop}{AA}{5 số}
 $sale_code_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sale-code.php';
 if (file_exists($sale_code_file)) {
