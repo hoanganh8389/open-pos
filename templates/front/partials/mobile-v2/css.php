@@ -2185,6 +2185,29 @@ body.pos-theme-mobile-v2 .pos-compact-menu__btn--child {
 }
 <?php endif; ?>
 
+<?php if ($tgs_mv2_bg === '' && !empty($tgs_mv2_tokens['wash'])) : ?>
+/*
+ * ─── NỀN VẼ BẰNG GRADIENT (giao diện không có ảnh) ───────────────────────
+ *
+ * Vài vệt sáng ở góc, đủ để khung không phẳng lì. Không phải tải thêm file
+ * nào, và không có đường dẫn ảnh nào để sai.
+ *
+ * Vẫn phải gỡ nền đặc của các lớp nằm giữa, y như nhánh có ảnh — không thì
+ * chúng phủ kín và vệt sáng thành vô nghĩa.
+ */
+.pos-mobile-v2 {
+    background-image: <?php echo $tgs_mv2_tokens['wash']; ?>;
+}
+.pos-mobile-v2 .m-screen,
+.pos-mobile-v2--pc .m-screen,
+.pos-mobile-v2 .m-pc,
+.pos-mobile-v2 .m-body,
+.pos-mobile-v2 .m-pc__pick .m-pc__scroll { background: transparent; }
+
+.pos-mobile-v2 .m-pc__cart { background: rgba(255, 255, 255, .70); }
+.pos-mobile-v2 .m-pc__pick { background: rgba(255, 255, 255, .34); }
+<?php endif; ?>
+
 <?php if ($tgs_mv2_bg !== '') : ?>
 /*
  * ─── ẢNH NỀN ─────────────────────────────────────────────────────────────

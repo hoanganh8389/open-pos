@@ -215,6 +215,27 @@ class TGS_POS_Shop_Theme
                 'note'        => 'Tông xanh lá trên nền trắng ngà, nhẹ mắt cho ca dài.',
                 'shell_class' => 'pos-shop-theme--xanh-la',
                 'file'        => 'theme-xanh-la.php',
+                'mv2'         => [
+                    'primary'      => '#2F6B33',
+                    'primary_dark' => '#245227',
+                    'primary_weak' => '#F1F8EF',
+                    'primary_line' => '#CFE6C7',
+                    'card'         => '#FBFEFA',
+                    'canvas'       => '#EEF6EB',
+                    'strip'        => ['#2F6B33', '#86BE7A'],
+                    /* Ba sắc xanh kề nhau — pha tới đâu cũng còn tươi */
+                    'grand'        => 'linear-gradient(135deg,'
+                        . ' #245227 0%, #2F6B33 55%, #86BE7A 100%)',
+                    /*
+                     * Không có ẢNH nền, dùng hai vệt sáng ở hai góc — đúng cách
+                     * bản cổ điển của giao diện này làm. Khỏi tải thêm file, và
+                     * không có đường dẫn ảnh nào để sai.
+                     */
+                    'wash'         => 'radial-gradient(560px 380px at 0% 100%,'
+                        . ' rgba(134, 190, 122, .22), transparent 70%),'
+                        . ' radial-gradient(520px 340px at 100% 0%,'
+                        . ' rgba(134, 190, 122, .16), transparent 70%)',
+                ],
                 'preview'     => '',
                 'preview_bg'  => 'radial-gradient(120% 100% at 0% 100%, #CFE6C7 0%, transparent 62%), '
                                  . 'radial-gradient(120% 100% at 100% 0%, #DCEFD6 0%, transparent 62%), #F5FAF3',
@@ -225,6 +246,23 @@ class TGS_POS_Shop_Theme
                 'note'        => 'Nền xanh thép, khung vuông, bảng kẻ ô như phần mềm cũ.',
                 'shell_class' => 'pos-shop-theme--co-dien',
                 'file'        => 'theme-co-dien.php',
+                /*
+                 * CHỈ ĐỔI MÀU, KHÔNG TRANG TRÍ.
+                 *
+                 * Giao diện này dựng lại cảm giác phần mềm cũ — khung vuông,
+                 * chữ dày, không hoa lá. Gắn dải cờ chạy và vệt sáng quét vào
+                 * là phá đúng cái nó sinh ra để làm. Nhưng vẫn phải khai màu,
+                 * không thì ở luồng mới nó hiện ra xanh mặc định, tức là mất
+                 * luôn dấu hiệu nhận ra mình đang ở giao diện nào.
+                 */
+                'mv2'         => [
+                    'primary'      => '#14508F',
+                    'primary_dark' => '#0F3E70',
+                    'primary_weak' => '#E4EEFA',
+                    'primary_line' => '#4C86C6',
+                    'card'         => '#FFFFFF',
+                    'canvas'       => '#F2F7FD',
+                ],
                 'preview'     => '',
                 // Không có ảnh nền — vẽ ô xem trước bằng chính tông màu của nó
                 'preview_bg'  => 'linear-gradient(160deg, #DCE9F7 0%, #CFE0F5 55%, #F2F7FD 100%)',
