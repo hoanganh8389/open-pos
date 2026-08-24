@@ -283,6 +283,8 @@ window.TGSReceiptTemplate = {
       created_at = "",
       customer_name = "Khách lẻ",
       customer_phone = "",
+      // Có mã số thuế ⇒ không phải khách lẻ, dù tên là gì (tgs-retail-buyer.js)
+      customer_tax_code = "",
       items = [],
       total = 0,
       payment_method = "cash",
@@ -565,13 +567,23 @@ window.TGSReceiptTemplate = {
       { label: "Ngày giờ", value: receiptDate },
       { label: "NV bán hàng", value: cashier_name },
       {
+        /*
+         * Khách lẻ thì bill ghi ĐÚNG như hoá đơn gửi cơ quan thuế:
+         * "Bán cho người tiêu dùng". "Khách lẻ" chỉ là tên nội bộ của
+         * phần mềm — xem tgs-retail-buyer.js.
+         *
+         * Không nạp được file luật thì giữ nguyên tên đang có, không tự
+         * bịa nhãn — thà thiếu còn hơn ghi sai lên giấy tờ.
+         */
         label: "Khách hàng",
         value:
-          customer_name && customer_name !== "Khách lẻ"
-            ? customer_name
-            : customer_phone
-              ? "Khách lẻ"
-              : "",
+          typeof window !== "undefined" && window.tgsIsRetailBuyer
+            ? window.tgsBuyerDisplayName(customer_name, customer_tax_code)
+            : customer_name && customer_name !== "Khách lẻ"
+              ? customer_name
+              : customer_phone
+                ? "Khách lẻ"
+                : "",
       },
       { label: "Số điện thoại", value: maskedCustomerPhone },
     ]

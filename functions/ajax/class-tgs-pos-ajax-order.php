@@ -6240,9 +6240,21 @@ class TGS_POS_Ajax_Order
         $person_table = $wpdb->prefix . 'local_ledger_person';
         $lot_table = defined('TGS_TABLE_GLOBAL_PRODUCT_LOTS') ? TGS_TABLE_GLOBAL_PRODUCT_LOTS : 'wp_global_product_lots';
 
+        /*
+         * Cột mã số thuế được thêm sau nên shop cũ có thể chưa có — thiếu cột
+         * mà SELECT thẳng là vỡ cả câu, không in được bill.
+         */
+        $receipt_tax_code_select = $wpdb->get_var($wpdb->prepare(
+            "SHOW COLUMNS FROM `{$person_table}` LIKE %s",
+            'local_ledger_person_tax_code'
+        )) === 'local_ledger_person_tax_code'
+            ? 'p.local_ledger_person_tax_code'
+            : "'' AS local_ledger_person_tax_code";
+
         // Lấy thông tin đơn hàng (SALE_ORDER)
         $order = $wpdb->get_row($wpdb->prepare(
-            "SELECT l.*, p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id
+            "SELECT l.*, p.local_ledger_person_name, p.local_ledger_person_phone, p.user_wp_id,
+                    $receipt_tax_code_select
              FROM $ledger_table l
              LEFT JOIN $person_table p ON l.local_ledger_person_id = p.local_ledger_person_id
              WHERE l.local_ledger_id = %d AND (l.is_deleted = 0 OR l.is_deleted IS NULL)",
@@ -6626,6 +6638,12 @@ class TGS_POS_Ajax_Order
             'code' => $order->local_ledger_code ?? '',
             'customer_name' => $order->local_ledger_person_name ?? 'Khách lẻ',
             'customer_phone' => $order->local_ledger_person_phone ?? '',
+            /*
+             * Bill cần mã số thuế để biết có phải khách lẻ hay không:
+             * có MST ⇒ không phải khách lẻ, dù tên là gì.
+             * Xem assets/js/tgs-retail-buyer.js
+             */
+            'customer_tax_code' => $order->local_ledger_person_tax_code ?? '',
             'user_login' => $customer_user_login,
             'total' => floatval($order->local_ledger_total_amount ?? 0),
             'discount' => $discount,

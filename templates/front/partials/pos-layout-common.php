@@ -254,6 +254,14 @@ if (!function_exists('tgs_pos_layout_header')) {
                     window.posRefreshTodayButtons();
                 });
             </script>
+    <?php
+    /*
+     * Luật "khách lẻ ⇒ Bán cho người tiêu dùng" nằm ở MỘT file duy nhất,
+     * dùng chung với bill in ở quầy và trang tra cứu hoá đơn của khách.
+     * Phải khớp với TGS_Viettel_Invoice_Flow_Service::is_retail_buyer() bên PHP.
+     */
+    ?>
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/tgs-retail-buyer.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/tgs-retail-buyer.js')); ?>"></script>
         </head>
 
         <body class="pos-ui-v2 bg-blue-gray-50">

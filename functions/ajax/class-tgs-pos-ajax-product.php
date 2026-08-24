@@ -252,7 +252,9 @@ class TGS_POS_Ajax_Product
             }));
             $current_path = '';
             $ref =& $root;
-            foreach ($parts as $part) {
+            $last_index = count($parts) - 1;
+
+            foreach ($parts as $index => $part) {
                 $current_path = $current_path === '' ? $part : $current_path . '\\' . $part;
                 if (!isset($ref[$part])) {
                     $ref[$part] = [
@@ -268,17 +270,35 @@ class TGS_POS_Ajax_Product
                         'total_product_count' => 0,
                     ];
                 }
+
+                // Cả nhánh tính dồn: mã hàng nằm ở cấp con vẫn đếm cho cấp cha.
                 $ref[$part]['total_product_count'] += (int) $count;
+
+                /*
+                 * `product_count` chỉ đếm mã hàng nằm ĐÚNG ở cấp này, nên chỉ
+                 * cộng ở cấp cuối của đường dẫn.
+                 *
+                 * Trước đây phần này là một vòng lặp RIÊNG đi lại từ gốc:
+                 *
+                 *     $leaf =& $root;
+                 *     foreach ($parts as $part) { $leaf =& $leaf[$part]; }
+                 *
+                 * Vòng đó quên đi xuống qua `['children']`, nên từ cấp thứ hai
+                 * trở đi nó dò vào khoá không tồn tại — PHP tự tạo phần tử rỗng
+                 * rồi kêu "Undefined array key product_count". Danh mục sâu 3–5
+                 * cấp nên mỗi lần mở trang là hàng trăm dòng cảnh báo, và
+                 * `product_count` của mọi cấp từ 2 trở xuống KHÔNG BAO GIỜ được
+                 * cộng — luôn bằng 0.
+                 *
+                 * Cộng ngay trong vòng lặp này thì không cần đi lại lần nữa.
+                 */
+                if ($index === $last_index) {
+                    $ref[$part]['product_count'] += (int) $count;
+                }
+
                 $ref =& $ref[$part]['children'];
             }
-            if (!empty($parts)) {
-                $leaf =& $root;
-                foreach ($parts as $part) {
-                    $leaf =& $leaf[$part];
-                }
-                $leaf['product_count'] += (int) $count;
-            }
-            unset($ref, $leaf);
+            unset($ref);
         }
 
         $normalize = static function ($nodes) use (&$normalize) {

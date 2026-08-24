@@ -1739,6 +1739,42 @@ window.posOrderMethods = {
     return customer?.phone || customer?.local_ledger_person_phone || "";
   },
 
+  /*
+   * ─── TÊN NGƯỜI MUA IN LÊN BILL ────────────────────────────────────────────
+   *
+   * Khách lẻ thì bill phải ghi ĐÚNG như hoá đơn gửi cơ quan thuế:
+   * "Bán cho người tiêu dùng". Trước đây getCustomerName() trả rỗng cho khách
+   * lẻ, làm cả dòng "Khách hàng" bị ẩn — bill không có dòng nào về người mua.
+   *
+   * Luật nhận diện nằm ở assets/js/tgs-retail-buyer.js, dùng chung với
+   * PHP (is_retail_buyer) và với trang tra cứu hoá đơn.
+   */
+  getReceiptBuyerName() {
+    const customer = this.getReceiptCustomer() || {};
+
+    /*
+     * Dùng TÊN THÔ để xét, KHÔNG dùng getCustomerName() — hàm đó đã làm rỗng
+     * tên "Khách lẻ" trước rồi. Xét trên chuỗi rỗng thì khách tên "Khách lẻ"
+     * mà CÓ mã số thuế sẽ trả về rỗng ⇒ dòng "Khách hàng" bị ẩn mất.
+     */
+    const isGuest = this.isGuestCustomer(customer);
+    const rawName = isGuest
+      ? ""
+      : customer?.name || customer?.local_ledger_person_name || "";
+    const taxCode = isGuest
+      ? ""
+      : customer?.tax_code || customer?.local_ledger_person_tax_code || "";
+
+    // Thiếu file luật thì không tự bịa nhãn — giữ hành vi cũ.
+    if (typeof window === "undefined" || !window.tgsIsRetailBuyer) {
+      return this.getCustomerName();
+    }
+
+    return window.tgsIsRetailBuyer(rawName, taxCode)
+      ? window.TGS_RETAIL_BUYER_LABEL
+      : rawName;
+  },
+
   getMaskedCustomerPhone() {
     return this.maskPhoneForReceipt(this.getCustomerPhone());
   },

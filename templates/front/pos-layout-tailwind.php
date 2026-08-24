@@ -229,6 +229,18 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-promotion.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <?php
+    /*
+     * Luật "khách lẻ ⇒ Bán cho người tiêu dùng" — MỘT file duy nhất, dùng chung
+     * cho bill in ở quầy, các màn xem trước, và trang tra cứu hoá đơn của khách.
+     * Phải khớp với TGS_Viettel_Invoice_Flow_Service::is_retail_buyer() bên PHP.
+     *
+     * Nạp TRƯỚC những file gọi nó (pos-receipt-template.js, pos-order.js).
+     */
+    ?>
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/tgs-retail-buyer.js'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/tgs-retail-buyer.js'); ?>">
+    </script>
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-receipt-template.js'); ?>?ver=<?php echo filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-receipt-template.js'); ?>">
     </script>
@@ -7107,6 +7119,7 @@ if (
             taxBreakdowns: breakdowns
         };
     };
+
     window.tgsFmtNum = function(n) {
         // Làm tròn, KHÔNG cắt cụt: 398.147,67 phải hiện 398.148 cho khớp
         // với tiền của chính dòng đó, không thì nhìn như máy tính sai.
@@ -7561,11 +7574,20 @@ if (
                                     <tr>
                                         <td style="border:1px solid #555;padding:5px 7px;">
                                             <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;">
+                                                <?php
+                                                /*
+                                                 * Khách lẻ thì hoá đơn gửi lên thuế ghi
+                                                 * "Bán cho người tiêu dùng" ở cả hai dòng.
+                                                 * Màn xem trước phải hiện ĐÚNG thứ sẽ gửi, không
+                                                 * thì nhân viên không soát được trước khi bấm gửi.
+                                                 * Xem TGS_Viettel_Invoice_Flow_Service::is_retail_buyer()
+                                                 */
+                                                ?>
                                                 <div>Họ tên người mua: <strong
-                                                        x-text="viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || 'Khách lẻ'"></strong>
+                                                        x-text="window.tgsIsRetailBuyer((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || '')"></strong>
                                                 </div>
                                                 <div>Tên đơn vị: <span
-                                                        x-text="viettelItemReview.customerForm?.company_name || viettelItemReview.customer?.company_name || ''"></span>
+                                                        x-text="window.tgsIsRetailBuyer((viettelItemReview.customerForm?.customer_name || viettelItemReview.customer?.name || ''), (viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (viettelItemReview.customerForm?.company_name || viettelItemReview.customer?.company_name || '')"></span>
                                                 </div>
                                                 <div>Mã số thuế: <span
                                                         x-text="viettelItemReview.customerForm?.tax_code || viettelItemReview.customer?.tax_code || ''"></span>

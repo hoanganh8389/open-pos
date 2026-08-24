@@ -65,9 +65,16 @@ if (!defined('ABSPATH')) {
         <span class="r-meta-label">NV bán hàng</span>
         <span class="r-meta-value" x-text="cashierName"></span>
     </div>
-    <div class="r-meta" x-show="getCustomerName() || getCustomerPhone()">
+    <?php
+    /*
+     * Khách lẻ ⇒ "Bán cho người tiêu dùng", giống hoá đơn gửi cơ quan thuế.
+     * getReceiptBuyerName() luôn trả chuỗi có nội dung nên dòng này không còn bị ẩn.
+     * Luật ở assets/js/tgs-retail-buyer.js — xem thêm pos-order.js.
+     */
+    ?>
+    <div class="r-meta" x-show="getReceiptBuyerName() || getCustomerPhone()">
         <span class="r-meta-label">Khách hàng</span>
-        <span class="r-meta-value" x-text="getCustomerName() || 'Khách lẻ'"></span>
+        <span class="r-meta-value" x-text="getReceiptBuyerName()"></span>
     </div>
     <div class="r-meta" x-show="getCustomerPhone()">
         <span class="r-meta-label">Số điện thoại</span>

@@ -150,7 +150,15 @@
 
           '<table style="width:100%;border-collapse:collapse;margin-bottom:5px"><tr><td style="border:1px solid #555;padding:5px 7px">' +
             '<div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px">' +
-              '<div>Họ tên người mua: <strong>' + esc(buyer.name || "Khách lẻ") + '</strong></div>' +
+              /*
+               * Hiện ĐÚNG giá trị trong payload sẽ gửi đi, KHÔNG tự biến đổi.
+               *
+               * Hoá đơn điều chỉnh chép nguyên buyerInfo của hoá đơn GỐC. Đơn cũ
+               * phát hành trước khi đổi nhãn thì vẫn mang "Khách lẻ" — và đúng là
+               * phải giữ nguyên như bản gốc. Tự đổi ở đây là xem trước một đằng,
+               * gửi đi một nẻo.
+               */
+              '<div>Họ tên người mua: <strong>' + esc(buyer.name || "") + '</strong></div>' +
               '<div>Tên đơn vị: ' + esc(buyer.company_name || "") + '</div>' +
               '<div>Mã số thuế: ' + esc(buyer.tax_code || "") + '</div>' +
               '<div>Địa chỉ: ' + esc(buyer.address || "") + '</div>' +

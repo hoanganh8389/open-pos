@@ -618,8 +618,8 @@ HTML;
                                 <table style="width:100%;border-collapse:collapse;font-size:11px;margin-bottom:5px;">
                                     <tr><td style="border:1px solid #555;padding:5px 7px;">
                                         <div style="display:grid;grid-template-columns:1fr 1fr;gap:2px 16px;">
-                                            <div>Họ tên người mua: <strong x-text="itemReview.customerForm?.customer_name || itemReview.customer?.name || 'Khách lẻ'"></strong></div>
-                                            <div>Tên đơn vị: <span x-text="itemReview.customerForm?.company_name || itemReview.customer?.company_name || ''"></span></div>
+                                            <div>Họ tên người mua: <strong x-text="window.tgsIsRetailBuyer((itemReview.customerForm?.customer_name || itemReview.customer?.name || ''), (itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (itemReview.customerForm?.customer_name || itemReview.customer?.name || '')"></strong></div>
+                                            <div>Tên đơn vị: <span x-text="window.tgsIsRetailBuyer((itemReview.customerForm?.customer_name || itemReview.customer?.name || ''), (itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || '')) ? 'Bán cho người tiêu dùng' : (itemReview.customerForm?.company_name || itemReview.customer?.company_name || '')"></span></div>
                                             <div>Mã số thuế: <span x-text="itemReview.customerForm?.tax_code || itemReview.customer?.tax_code || ''"></span></div>
                                             <div>Địa chỉ: <span x-text="itemReview.customerForm?.address || itemReview.customer?.address || ''"></span></div>
                                             <div>Điện thoại: <span x-text="itemReview.customerForm?.phone || itemReview.customer?.phone || ''"></span></div>
@@ -1175,6 +1175,7 @@ HTML;
 
 <script>
 /* ── Invoice preview helpers (mirrors pos-layout-tailwind.php) ── */
+
 window.tgsFmtNum = function(n) { return (Math.round(parseFloat(n)) || 0).toLocaleString('vi-VN'); };
 window.tgsFmtInvoiceDate = function(s) {
     var d = s ? new Date(s) : new Date();
