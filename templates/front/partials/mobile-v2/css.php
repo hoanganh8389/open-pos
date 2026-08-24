@@ -1647,39 +1647,227 @@ button.m-search .m-search__input { text-align: left; }
 .m-pc.is-cart-wide { grid-template-columns: 1fr; }
 .m-pc.is-cart-wide .m-pc__pick { display: none; }
 
-/* Dòng hàng chia thành nhiều cột theo bề ngang có được — màn 1920 ra 4 cột,
-   tức nhìn được gần 20 món cùng lúc mà không cuộn. */
+/*
+ * Nút "+" mở giỏ cho khách khác: ẩn khi đang xem toàn giỏ.
+ *
+ * Chế độ này để ĐỌC LẠI một đơn rồi chốt, không phải để mở đơn thứ hai — mà
+ * nút "+" đứng sát ngay nút "Thu gọn". Bấm trượt một cái là nhảy sang giỏ
+ * trống, người bán tưởng vừa mất cả đơn đang đọc dở.
+ *
+ * Thu gọn lại là nó có ngay, nên không mất đường mở giỏ mới.
+ */
+.m-pc.is-cart-wide .m-tab--add { display: none; }
+
+/*
+ * Lưới dòng hàng: mỗi ô rộng tối thiểu 420px — màn 1920 ra 4 cột, màn 1366 ra
+ * 3 cột. Dưới 420px thì bộ +/− và tiền dòng bị ép vào tên hàng, đọc ra là một
+ * mớ chữ dính nhau chứ không còn là bảng.
+ */
 .pos-mobile-v2--pc .m-pc.is-cart-wide .m-pc__cart .m-list {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
     gap: 8px;
 }
 
 /*
- * ─── KHỐI ĐÁY KHI ĐANG XEM TOÀN GIỎ ──────────────────────────────────────
+ * ─── DÒNG HÀNG KHI XEM TOÀN GIỎ: BÀY NGANG, CAO ~56px ────────────────────
  *
- * Trải rộng thì mọi thứ ở đáy giãn theo: dải TỔNG THANH TOÁN và nút Thanh
- * toán kéo dài gần 1900px, nhìn như một cái băng rôn. Nút to hơn không có
- * nghĩa là dễ bấm hơn — quá một tầm tay thì chỉ còn là chỗ trống bị tô màu.
+ * Dáng thường của .m-line xếp DỌC: ảnh 46px một bên, bên kia là tên, mã, giá,
+ * rồi hàng +/− và tiền nằm dưới cùng. Ở cột giỏ rộng 460px thì đó là cách duy
+ * nhất đủ chỗ.
  *
- * Kẹp lại đúng bề ngang cột giỏ lúc thường (460px) và dồn về BÊN PHẢI: mắt
- * đọc danh sách từ trái sang, dừng ở mép phải, và tổng tiền nằm sẵn ở đó.
+ * Nhưng khi trải hết bề ngang, mỗi ô đã rộng 450px mà VẪN cao 150px: màn 1080
+ * bày nổi hai hàng, tức 8 món — bấm "Kiểm tra giỏ" xong vẫn phải cuộn y như
+ * lúc chưa bấm. Bề ngang thì thừa, chiều cao thì thiếu.
+ *
+ * Nên ở chế độ này xếp lại thành hai hàng ngang:
+ *
+ *     1 [ảnh] KM −50.000 Bimbosan 1 400g                            ×
+ *             100861007 · 450.000 /Lon · Tồn 107      [− 2 +]  850.000
+ *
+ * Vẫn đủ ba thứ để đối chiếu với khách (số thứ tự, tên, mã), đủ hai thứ để sửa
+ * (bộ +/− và nút xoá), mà cao chưa tới một phần ba dáng cũ.
+ *
+ * ── VÌ SAO KHÔNG SỬA MARKUP ───────────────────────────────────────────────
+ *
+ * dong-gio.php là MỘT file dùng chung cho cả khổ chạm lẫn máy bàn. Thêm một
+ * nhánh markup riêng cho chế độ này là mở đường cho hai cách bày dòng hàng rồi
+ * sớm muộn hai cách tính. Nên chỉ xếp lại bằng CSS: `display: contents` ở
+ * .m-line__body và .m-line__top làm mấy khối bên trong chúng trở thành ô của
+ * lưới .m-line, hộp bao biến mất mà không mất một thẻ nào.
  */
-.m-pc.is-cart-wide .m-pc__pay > * {
-    max-width: 460px;
-    margin-left: auto;
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line {
+    display: grid;
+    grid-template-columns: 16px 32px auto minmax(0, 1fr) auto 20px;
+    grid-template-areas:
+        "stt anh ten ten  ten  xoa"
+        "stt anh ma  phu  chot xoa";
+    align-items: center;
+    column-gap: 7px;
+    row-gap: 2px;
+    padding: 7px 10px;
+}
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__body,
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__top { display: contents; }
+
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__no {
+    grid-area: stt;
+    width: 100%;
+    padding-top: 0;
+}
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__thumb {
+    grid-area: anh;
+    width: 32px; height: 32px;
 }
 
 /*
- * Nút phải đổi sang display:flex mới dồn phải được.
+ * Tên hàng ăn TRỌN hàng trên — cả phần đứng trên bộ +/−.
  *
- * .m-btn khai `inline-flex`, mà phần tử mức INLINE thì `margin-left: auto`
- * không có tác dụng canh — auto chỉ ăn với hộp mức khối. Nên lúc đầu mọi hàng
- * trong khối đáy đều dồn phải, riêng nút Thanh toán nằm lại bên trái.
+ * Nhét tên vào đúng cột hẹp của mã hàng thì tên nào cũng gãy ba bốn dòng, mất
+ * sạch chỗ vừa tiết kiệm được. Cho nó cả bề ngang thì hầu hết tên gọn một
+ * dòng; tên dài lắm mới xuống dòng thứ hai rồi dừng ở đó — dài hơn nữa thì rê
+ * chuột vào đọc đủ (thuộc tính title ở dong-gio.php).
  */
-.m-pc.is-cart-wide .m-pc__pay > button { display: flex; }
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__name {
+    grid-area: ten;
+    font-size: 13px;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
 
-/* "Xóa toàn bộ giỏ" cũng vậy — một vệt đỏ dài cả màn vừa xấu vừa dễ bấm nhầm */
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__code {
+    grid-area: ma;
+    margin-top: 0;
+    font-size: 11px;
+    white-space: nowrap;
+    word-break: normal;
+}
+/* Dấu chấm nối mã hàng sang cụm giá — hai ô lưới rời nhau, không có nó thì đọc
+   ra như hai mẩu tin không liên quan */
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__code::after {
+    content: " ·";
+    color: var(--m-text-faint);
+}
+
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__sub {
+    grid-area: phu;
+    margin-top: 0;
+    flex-wrap: nowrap;
+    min-width: 0;
+    overflow: hidden;
+    font-size: 11px;
+}
+
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__foot {
+    grid-area: chot;
+    margin-top: 0;
+    justify-content: flex-end;
+    gap: 8px;
+}
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__total { font-size: 14px; }
+
+/* Bộ +/− co lại vừa hàng 32px, vẫn còn 26px bề ngang cho mỗi nút — đủ để bấm
+   chuột không trượt, chỉ nhỏ hơn cỡ ngón tay của khổ chạm (34px) */
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-qty__step { width: 26px; height: 24px; font-size: 16px; }
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-qty__val  { min-width: 26px; font-size: 13px; }
+
+/* Nút xoá dồn hẳn ra mép phải, cao bằng cả hai hàng */
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__del {
+    grid-area: xoa;
+    width: 20px; height: 20px; margin: 0;
+    font-size: 16px;
+}
+
+/* Ghi chú dòng và dòng "tặng tối đa" xuống hàng riêng, thụt vào ngang tên */
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__note,
+.pos-mobile-v2--pc .m-pc.is-cart-wide .m-line__body > .m-muted {
+    grid-column: 3 / -1;
+    margin-top: 0;
+}
+
+/*
+ * ─── KHỐI ĐÁY KHI XEM TOÀN GIỎ: MỘT DẢI NGANG ────────────────────────────
+ *
+ * Bản trước kẹp khối đáy lại 460px rồi dồn sang phải, cho khỏi thành cái băng
+ * rôn dài 1900px. Đúng về bề ngang nhưng hỏng về CHIỀU CAO: bảy hàng xếp chồng
+ * — khách hàng, ghi chú, tiền hàng, chiết khấu, tổng, khuyến mãi, nút chốt —
+ * ăn gần 350px, tức hơn một phần ba màn, trong khi bên trái là một mảng trắng
+ * rộng 1400px không dùng vào việc gì.
+ *
+ * Bấm "Kiểm tra giỏ" là để NHÌN ĐƯỢC NHIỀU DÒNG HÀNG HƠN. Cái khối đáy đó lấy
+ * mất đúng thứ vừa xin được.
+ *
+ * Nên ở chế độ này bày tất cả thành MỘT DẢI NGANG cao ~56px, dùng chính chỗ
+ * trống bên trái:
+ *
+ *   [👤 Khách lẻ] [✎ ghi chú ........] [Tiền hàng] [CK] [TỔNG] [KM] [Thanh toán]
+ *
+ * Vẫn đủ cả bảy thứ, không giấu cái nào, mà trả lại ~290px cho danh sách hàng.
+ *
+ * Máy hẹp (dưới ~1400px) thì flex-wrap cho xuống dòng chứ không cắt cụt: dải
+ * cao thành hai hàng vẫn còn gọn hơn hẳn bảy hàng.
+ */
+.m-pc.is-cart-wide .m-pc__pay {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+}
+/* Khe hở dọc của dáng xếp chồng: ở dải ngang nó thành lệch hàng */
+.m-pc.is-cart-wide .m-pc__pay > * { margin: 0; }
+
+.m-pc.is-cart-wide .m-pc__cust { flex: 0 1 220px; }
+.m-pc.is-cart-wide .m-pc__note { flex: 1 1 160px; }
+
+/*
+ * Ô ghi chú KHÔNG nở ra 48px như lúc xếp dọc.
+ *
+ * Nở thì cả dải cao thêm 28px, mà dải này ghim đáy nên 28px đó trừ thẳng vào
+ * danh sách hàng — đúng thứ vừa giành lại được. Ở dáng ngang ô đã rộng 400–600px,
+ * một dòng chứa non trăm chữ, thừa cho "giao chiều, khách hẹn quay lại".
+ */
+.m-pc.is-cart-wide .m-pc__note-input:focus,
+.m-pc.is-cart-wide .m-pc__note-input.is-filled { height: 20px; }
+
+/* Hai dòng tiền lẻ chỉ chiếm đúng bề ngang chữ của nó, không kéo dãn */
+.m-pc.is-cart-wide .m-sum__line {
+    flex: 0 0 auto;
+    gap: 8px;
+    padding: 0 4px;
+    white-space: nowrap;
+}
+
+.m-pc.is-cart-wide .m-grand { flex: 0 0 auto; padding: 9px 14px; }
+.m-pc.is-cart-wide .m-grand__value { font-size: 20px; }
+
+.m-pc.is-cart-wide .m-promo-row {
+    flex: 0 0 auto;
+    width: auto;
+    min-height: 42px;
+    padding: 0 12px;
+}
+
+/*
+ * Nút chốt: rộng vừa đủ, không kéo dài cả dải.
+ *
+ * .m-btn khai `width: 100%` cho dáng xếp dọc; để nguyên ở đây thì một mình nó
+ * đẩy mọi thứ khác xuống dòng.
+ */
+.m-pc.is-cart-wide .m-pc__pay > .m-btn {
+    flex: 0 0 auto;
+    width: auto;
+    /* Máy hẹp làm nút rớt xuống dòng hai: dồn phải để nó nằm ngay dưới cụm tiền,
+       không lạc sang mép trái nơi mắt không tìm */
+    margin-left: auto;
+    min-width: 190px;
+    min-height: 44px;
+}
+
+/* "Xóa toàn bộ giỏ" — một vệt đỏ dài cả màn vừa xấu vừa dễ bấm nhầm */
 .m-pc.is-cart-wide .m-pc__scroll > .m-rows {
     max-width: 460px;
     margin-left: auto;

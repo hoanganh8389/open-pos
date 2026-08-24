@@ -37,7 +37,7 @@ defined('ABSPATH') || exit;
 
         <div class="m-line__body">
             <div class="m-line__top">
-                <div class="m-line__name">
+                <div class="m-line__name" :title="item.name">
                     <!-- Nhãn ưu đãi đứng TRƯỚC tên: đọc là biết ngay dòng này
                          được tặng hay được giảm, khỏi dò xuống cột tiền. -->
                     <span x-show="isZeroValueGiftCartItem(item)" x-cloak
