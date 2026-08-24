@@ -1514,26 +1514,16 @@ body.pos-theme-mobile-v2 .pos-tax-review__panes {
     padding-bottom: 16px;
 
     /*
-     * ─── ĐÂY MỚI LÀ THỨ CHẶN VUỐT ────────────────────────────────────────
+     * KHÔNG cần khai `touch-action` ở đây.
      *
-     * Đầu pos-layout-tailwind.php có:
+     * Đầu trang có `#pos-tailwind-app { touch-action: pan-y }` siết cử chỉ chạm
+     * cho cả cây con — nhưng `pan-y` vốn đã cho vuốt DỌC, mà khối này chỉ cuộn
+     * dọc. Đã thử khai `touch-action: auto` ở đây trong lúc truy lỗi; gỡ ra rồi
+     * vẫn vuốt tốt, nên nó là dòng thừa.
      *
-     *     #pos-tailwind-app { touch-action: pan-y; }
-     *     .overflow-y-auto, input, textarea { touch-action: auto; }
-     *
-     * Luật thứ nhất siết cử chỉ chạm cho CẢ CÂY con bên trong; luật thứ hai là
-     * cửa thoát, mở cho những thẻ mang đúng class `.overflow-y-auto`.
-     *
-     * Khối này mang class Tailwind `overflow-hidden`, KHÔNG phải `overflow-y-auto`
-     * — nên nó không bao giờ đi qua cửa thoát đó. Bố cục đúng, chiều cao đúng,
-     * `overflow-y: auto` cũng đúng, nhưng ngón tay vuốt thì trình duyệt không
-     * cho. Nhìn ra ngoài y hệt lỗi bố cục, và đó là lý do bốn lần sửa kích
-     * thước trước đều không ăn.
-     *
-     * Khai thẳng touch-action ở đây thay vì đi thêm class: class là thứ ai đó
-     * sẽ xoá lúc dọn Tailwind, còn dòng này thì nói rõ vì sao nó tồn tại.
+     * Chỗ THẬT SỰ cần là tấm phủ tờ hoá đơn — nó kéo NGANG và phóng to, hai thứ
+     * `pan-y` chặn.
      */
-    touch-action: auto;
 }
 body.pos-theme-mobile-v2 .pos-tax-review__check {
     width: 100% !important;   /* đè style="width:420px" viết thẳng trên thẻ */
