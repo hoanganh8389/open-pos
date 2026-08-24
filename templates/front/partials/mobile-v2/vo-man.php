@@ -152,7 +152,24 @@ if (!function_exists('tgs_mv2_ticket')) {
 }
 ?>
 
-<div class="<?php echo esc_attr(TGS_POS_Mobile_V2::shell_class()); ?>"
+<?php
+/*
+ * Gắn thêm class của GIAO DIỆN SHOP (Quốc Khánh, Trung Thu…) lên vỏ.
+ *
+ * Bản bày cổ điển gắn class này ở khung ngoài của nó; luồng màn chạm là một
+ * nhánh khác nên trước giờ không nhận được gì — shop bật giao diện lễ xong mở
+ * màn bán hàng mới thì vẫn trắng trơn.
+ *
+ * Chỉ mượn CLASS để móc CSS. KHÔNG nạp file theme của bản cổ điển vào đây:
+ * CSS trong đó nhắm vào .pos-compact-shell, bảng hàng, ô nhập của bản cũ —
+ * những thứ không tồn tại ở luồng này. Nạp vào thì phần lớn rơi vào hư không,
+ * còn phần trúng thì trúng nhầm chỗ.
+ */
+$tgs_mv2_theme_class = class_exists('TGS_POS_Shop_Theme')
+    ? trim((string) (TGS_POS_Shop_Theme::active()['shell_class'] ?? ''))
+    : '';
+?>
+<div class="<?php echo esc_attr(trim(TGS_POS_Mobile_V2::shell_class() . ' ' . $tgs_mv2_theme_class)); ?>"
     x-init="mobileFlowInit()">
 
     <?php

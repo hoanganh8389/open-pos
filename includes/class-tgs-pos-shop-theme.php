@@ -108,6 +108,34 @@ class TGS_POS_Shop_Theme
                 'shell_class' => 'pos-shop-theme--trung-thu',
                 'file'        => 'theme-trung-thu.php',
                 'preview'     => 'anh_nen_ban_hang.webp',
+                'bg'          => 'anh_nen_ban_hang.webp',
+                'mv2'         => [
+                    'primary'      => '#7C3AED',
+                    'primary_dark' => '#6D28D9',
+                    'primary_weak' => '#F5F3FF',
+                    'primary_line' => '#DDD6FE',
+                    'card'         => '#FBF9FF',
+                    'canvas'       => '#F0EBFA',
+                    /*
+                     * Dải cờ là các vạch màu PHẲNG cạnh nhau, không pha vào
+                     * nhau — nên tím với vàng trăng đứng cạnh vẫn sạch.
+                     */
+                    'strip'        => ['#7C3AED', '#F4A521'],
+                    /*
+                     * Nền khối TỔNG THANH TOÁN thì NGƯỢC LẠI: nó pha liên tục
+                     * từ màu này sang màu kia.
+                     *
+                     * Bản đầu để tím → vàng trăng cho hợp Trung Thu, nhưng hai
+                     * màu đó nằm đối nhau trên vòng màu: đoạn giữa đi qua vùng
+                     * nâu xám đục, và đó lại đúng chỗ đặt con số tiền.
+                     *
+                     * Đổi sang tím sẫm → tím → hồng sen: ba màu kề nhau nên
+                     * chuyển tới đâu cũng còn tươi. Vàng trăng vẫn giữ, nhưng
+                     * chỉ ở dải cờ — nơi nó không phải pha với ai.
+                     */
+                    'grand'        => 'linear-gradient(135deg,'
+                        . ' #4C1D95 0%, #7C3AED 55%, #C026D3 100%)',
+                ],
             ],
 
             'quoc_khanh' => [
@@ -116,6 +144,27 @@ class TGS_POS_Shop_Theme
                 'shell_class' => 'pos-shop-theme--quoc-khanh',
                 'file'        => 'theme-quoc-khanh.php',
                 'preview'     => 'banner_ban_hang_quoc_khanh.webp',
+                'bg'          => 'banner_ban_hang_quoc_khanh.webp',
+                'mv2'         => [
+                    'primary'      => '#C1121F',
+                    'primary_dark' => '#8F1116',
+                    'primary_weak' => '#FDF1EF',
+                    'primary_line' => '#F1C6C0',
+                    /*
+                     * Mặt thẻ và nền khung ngả ẤM, không trắng tinh.
+                     *
+                     * Thẻ hàng chiếm phần lớn diện tích màn; để trắng #FFF thì
+                     * chúng át hết tông của bộ giao diện, nhìn ra vẫn là bản
+                     * xanh mặc định có dán thêm cái ảnh phía sau.
+                     */
+                    'card'         => '#FFF9F5',
+                    'canvas'       => '#F7EDE8',
+                    /* Dải cờ ở mép trên: hai màu lặp nhau — đỏ cờ, vàng sao */
+                    'strip'        => ['#C1121F', '#F4A521'],
+                    /* Nền khối TỔNG THANH TOÁN, cùng dải màu với bản cổ điển */
+                    'grand'        => 'linear-gradient(135deg,'
+                        . ' #C1121F 0%, #E0492E 55%, #F4A521 100%)',
+                ],
             ],
 
             /*
@@ -271,6 +320,60 @@ class TGS_POS_Shop_Theme
         }
 
         return self::saved_key();
+    }
+
+    /**
+     * Ảnh nền của giao diện đang dùng — rỗng nếu giao diện này không có ảnh.
+     *
+     * Khai ở bảng giao diện chứ không để mỗi nơi tự viết lại đường dẫn: ảnh nền
+     * giờ dùng ở HAI chỗ (bản bày cổ điển và luồng màn chạm), mà hai nơi cùng
+     * ghi cứng một tên file thì đổi ảnh là có ngày sót một nơi.
+     *
+     * KHÔNG dùng lại khoá 'preview'. Hiện hai khoá đang trỏ cùng một file, chỉ
+     * là trùng hợp: 'preview' là ảnh cho ô chọn giao diện, đổi lúc nào cũng
+     * được mà không ai nghĩ là mình vừa đổi cả nền màn bán hàng.
+     */
+    /**
+     * Khoá giao diện dùng để lấy phần TRANG TRÍ (ảnh nền, tông màu).
+     *
+     * Khác active_key() đúng một chỗ: khổ điện thoại / máy tính bảng ép dùng
+     * hai bản giao diện theo khổ máy, mà hai bản đó chỉ lo cách BÀY, không mang
+     * trang trí nào. Gặp chúng thì hỏi tiếp giao diện shop ĐÃ LƯU — không thì
+     * shop bật Quốc Khánh xong mở trên điện thoại lại thấy trắng trơn.
+     *
+     * Không ngã về vô điều kiện: đang xem thử "Xanh lá" (vốn không trang trí)
+     * mà vẫn hiện ảnh Quốc Khánh thì xem thử hoá ra sai.
+     */
+    private static function decor_key()
+    {
+        $key = self::active_key();
+
+        return in_array($key, array_filter(self::band_map()), true)
+            ? self::saved_key()
+            : $key;
+    }
+
+    public static function bg_url()
+    {
+        $file = (string) (self::themes()[self::decor_key()]['bg'] ?? '');
+
+        return $file === '' ? '' : TMDPOS_PLUGIN_URL . 'assets/images/' . $file;
+    }
+
+    /**
+     * Tông màu của giao diện, dịch sang token của luồng màn chạm.
+     *
+     * Ảnh nền một mình KHÔNG đủ để ra dáng một bộ giao diện ở cách bày mới:
+     * lưới hàng dày thẻ trắng, ảnh chạy phía sau chỉ thành nhiễu. Cái làm người
+     * ta nhận ra "đang là dịp lễ" là MÀU của nút và của số tiền.
+     *
+     * Rỗng nghĩa là giao diện này không đổi tông — giữ nguyên xanh mặc định.
+     */
+    public static function mv2_tokens()
+    {
+        $tokens = self::themes()[self::decor_key()]['mv2'] ?? [];
+
+        return is_array($tokens) ? $tokens : [];
     }
 
     /** Mô tả giao diện đang dùng, luôn hợp lệ. */

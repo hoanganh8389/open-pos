@@ -2026,4 +2026,242 @@ body.pos-theme-mobile-v2 {
    tiền khách đưa rồi. mobileConfirmPayment() vẫn cho submitOrder() mở nó lên
    để đi qua đủ cổng, nhưng chốt ngay trong cùng một nhịp — ẩn để không loé. */
 body.pos-theme-mobile-v2 #pos-cash-input-modal { display: none !important; }
+
+<?php
+/* ═══════════════════════════════════════════════════════════════════════════
+   ẢNH NỀN CỦA GIAO DIỆN SHOP (Quốc Khánh, Trung Thu…)
+   ═══════════════════════════════════════════════════════════════════════════ */
+$tgs_mv2_co_theme = class_exists('TGS_POS_Shop_Theme');
+$tgs_mv2_bg     = $tgs_mv2_co_theme ? TGS_POS_Shop_Theme::bg_url() : '';
+$tgs_mv2_tokens = $tgs_mv2_co_theme ? TGS_POS_Shop_Theme::mv2_tokens() : [];
+
+if ($tgs_mv2_tokens) :
+?>
+/*
+ * ─── TÔNG MÀU CỦA GIAO DIỆN ──────────────────────────────────────────────
+ *
+ * Đổi đúng bốn token màu chủ đạo, không đụng tới màu ĐỎ báo lỗi / XANH LÁ báo
+ * thành công — hai màu đó mang nghĩa cố định, đổi theo mùa là mất luôn nghĩa.
+ *
+ * Khai ở body chứ không ở khung: các hộp thoại dùng chung (chia tiền, hoá đơn,
+ * cổng thuế) in ở gốc trang, ngoài khung .pos-mobile-v2.
+ */
+body.pos-theme-mobile-v2 {
+<?php
+/*
+ * Đổi CẢ HAI bộ token, không chỉ bộ của luồng này:
+ *
+ *   --m-*      luồng màn chạm (nút, số tiền, thẻ hàng)
+ *   --pos-c-*  bản cổ điển
+ *
+ * Cần bộ thứ hai vì THANH MENU là thành phần dùng chung — chính file
+ * pos-compact-menu.php mà bản cổ điển dùng — và nút của nó tô bằng
+ * `var(--pos-c-primary)`, khai ở :root với màu xanh #2563EB. Chỉ đổi --m-primary
+ * thì cả màn ngả đỏ mà riêng hàng menu trên cùng vẫn xanh, nhìn như hai phần
+ * mềm dán vào nhau.
+ *
+ * Khai ở body nên thắng được :root mà không phải !important, và chỉ ăn trong
+ * phạm vi luồng này.
+ */
+foreach ([
+    'primary'      => ['--m-primary', '--pos-c-primary'],
+    'primary_dark' => ['--m-primary-dark', '--pos-c-primary-dark'],
+    'primary_weak' => ['--m-primary-weak'],
+    'primary_line' => ['--m-primary-line'],
+    'card'         => ['--m-card', '--pos-c-card'],
+    'canvas'       => ['--m-bg', '--pos-c-bg'],
+] as $tgs_k => $tgs_vars) :
+    if (empty($tgs_mv2_tokens[$tgs_k])) { continue; }
+    foreach ($tgs_vars as $tgs_var) : ?>
+    <?php echo $tgs_var; ?>: <?php echo esc_attr($tgs_mv2_tokens[$tgs_k]); ?>;
+<?php endforeach;
+endforeach; ?>
+}
+
+/*
+ * ─── HAI NÚT MENU PHỤ VÀ CÁC MỤC TRONG DANH SÁCH XỔ ──────────────────────
+ *
+ * "Nhật ký hoạt động", "Giao diện bán hàng" và mọi mục con trong menu xổ xuống
+ * tô bằng mã màu XANH GHI THẲNG trong pos-layout-tailwind.php, không qua token
+ * nào — nên đổi --pos-c-primary ở trên không với tới chúng. Sáu nút nhóm đã đỏ
+ * mà hai nút này còn xanh thì hàng menu nhìn như vá.
+ *
+ * Chỉ tô ba lớp NÀY. KHÔNG tô cả .pos-compact-menu__btn: lớp đó còn có Xóa giỏ
+ * (--danger, chữ xám nền trắng), Toàn cảnh (--light), nút test (--tester) —
+ * chúng mang bảng màu riêng, đè nền lên mà giữ nguyên màu chữ là chữ xám nằm
+ * trên nền đỏ. Bản cổ điển cũng dừng đúng ở ranh giới này.
+ */
+body.pos-theme-mobile-v2 .pos-compact-menu__btn--promoted,
+body.pos-theme-mobile-v2 .pos-compact-menu__btn--child {
+    background: var(--m-primary-weak);
+    border-color: var(--m-primary-line);
+    color: var(--m-primary-dark);
+}
+body.pos-theme-mobile-v2 .pos-compact-menu__btn--promoted:hover,
+body.pos-theme-mobile-v2 .pos-compact-menu__btn--child:hover {
+    background: color-mix(in srgb, var(--m-primary) 12%, #fff);
+    border-color: var(--m-primary);
+}
+/* Bóng đổ của mục con cũng đang xanh — kéo về tông chung */
+body.pos-theme-mobile-v2 .pos-compact-menu__btn--child {
+    box-shadow: 0 5px 14px color-mix(in srgb, var(--m-primary) 14%, transparent);
+}
+
+<?php if (!empty($tgs_mv2_tokens['strip'][0]) && !empty($tgs_mv2_tokens['strip'][1])) : ?>
+/*
+ * ─── DẢI CỜ Ở MÉP TRÊN ───────────────────────────────────────────────────
+ *
+ * Vẽ bằng gradient lặp, cao 3px, trôi ngang một vòng 24 giây. Bê nguyên cách
+ * làm của bản cổ điển, kể cả lý do đặt nó ở MÉP: nhìn thấy khi đưa mắt lên,
+ * nhưng không nhúc nhích trong tầm mắt lúc đang đọc số.
+ *
+ * Chỉ chạy background-position — không đụng thuộc tính bắt trình duyệt tính
+ * lại bố cục. Máy bán ở shop phần lớn yếu.
+ */
+.pos-mobile-v2::after {
+    content: '';
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    height: 3px;
+    z-index: 60;                 /* trên vỏ (z-index 40), dưới hộp thoại */
+    pointer-events: none;
+    background-image: repeating-linear-gradient(90deg,
+        <?php echo esc_attr($tgs_mv2_tokens['strip'][0]); ?> 0px,
+        <?php echo esc_attr($tgs_mv2_tokens['strip'][0]); ?> 46px,
+        <?php echo esc_attr($tgs_mv2_tokens['strip'][1]); ?> 46px,
+        <?php echo esc_attr($tgs_mv2_tokens['strip'][1]); ?> 78px);
+    background-size: 156px 100%;
+    animation: tgs-mv2-dai-co 24s linear infinite;
+}
+
+@keyframes tgs-mv2-dai-co {
+    to { background-position: 156px 0; }
+}
+<?php endif; ?>
+
+<?php if (!empty($tgs_mv2_tokens['grand'])) : ?>
+/*
+ * ─── KHỐI TỔNG THANH TOÁN: NỀN CHUYỂN MÀU + MỘT VỆT SÁNG QUÉT QUA ────────
+ *
+ * Đây là con số người bán đọc cho khách, nên vệt sáng phải đi QUA rồi ĐỨNG
+ * YÊN, không nhấp nháy thường trực. Giữ đúng nhịp của bản cổ điển: quét xong ở
+ * 55% của vòng 6 giây rồi nằm im tới hết — gần một nửa thời gian màn hoàn toàn
+ * tĩnh.
+ *
+ * Vệt chỉ phủ trắng 0.22, không đủ để làm chìm chữ ở bất kỳ khoảnh khắc nào.
+ */
+.pos-mobile-v2 .m-grand {
+    background: <?php echo esc_attr($tgs_mv2_tokens['grand']); ?>;
+    position: relative;
+    overflow: hidden;
+}
+.pos-mobile-v2 .m-grand::after {
+    content: '';
+    position: absolute;
+    top: 0; bottom: 0;
+    width: 45%;
+    pointer-events: none;
+    background: linear-gradient(100deg,
+        transparent 0%, rgba(255, 255, 255, .22) 50%, transparent 100%);
+    transform: translateX(-160%);
+    animation: tgs-mv2-quet-sang 6s ease-in-out infinite;
+}
+
+@keyframes tgs-mv2-quet-sang {
+    0%   { transform: translateX(-160%); }
+    55%  { transform: translateX(320%); }
+    100% { transform: translateX(320%); }
+}
+<?php endif; ?>
+
+/*
+ * Máy nào khai "bớt chuyển động" thì tắt hẳn cả hai. Bản cổ điển chưa có phần
+ * này; ở đây thêm vì nó gần như miễn phí, mà người bị chóng mặt vì chuyển động
+ * thì đứng bán cả ca chứ không xem một lát.
+ */
+@media (prefers-reduced-motion: reduce) {
+    .pos-mobile-v2::after,
+    .pos-mobile-v2 .m-grand::after { animation: none; }
+}
+<?php endif; ?>
+
+<?php if ($tgs_mv2_bg !== '') : ?>
+/*
+ * ─── ẢNH NỀN ─────────────────────────────────────────────────────────────
+ *
+ * Giữ đúng ba nguyên tắc mà bản bày cổ điển đã đặt ra (xem đầu
+ * theme-quoc-khanh.php), vì lý do của chúng không đổi theo cách bày:
+ *
+ *   1. NỀN PHẢI CHÌM. Nhân viên nhìn màn này suốt ca để đọc mã hàng và tiền —
+ *      ảnh nổi lên là đọc số sai.
+ *   2. MỘT lớp phủ duy nhất, khai chồng thẳng lên ảnh trong cùng một
+ *      background-image. Tách thành hai lớp mờ chồng nhau thì chúng nhân vào
+ *      nhau và ảnh gần như biến mất — lỗi đã mắc một lần ở bản Trung Thu.
+ *   3. KHÔNG hiệu ứng động. Bản cổ điển có dải cờ trôi ở mép trên; ở đây mép
+ *      trên là thanh menu và hàng tab hoá đơn, chỗ tay đang bấm.
+ *
+ * Ảnh gắn lên VỎ, không gắn lên từng màn: các màn chồng lên nhau bằng
+ * `position: absolute; inset: 0`, gắn từng màn là mỗi lần đổi màn ảnh lại nhảy
+ * một nhịp.
+ */
+.pos-mobile-v2 {
+    /*
+     * ⚠ Mấy con số phủ này đi theo độ sáng của ẢNH. Đổi ảnh là phải chỉnh lại.
+     *
+     * Đã đi qua hai lần sai để tới con số này:
+     *
+     *   0.88–0.93 — quá dày, nhìn như chưa gắn gì.
+     *   0.30–0.58 — bằng bản cổ điển, nhưng ở cách bày MỚI thì hỏng: ảnh vẽ
+     *     cho bản cũ, chỗ giữa để trống vì bản cũ có bảng hàng thưa ở giữa. Cách
+     *     bày mới nhét lưới thẻ hàng vào đúng chỗ đó, nên Tháp Rùa nằm sau các
+     *     thẻ và bị chúng cắt vụn — nhận ra là cái gì mà lại không đọc được, kiểu
+     *     khó chịu nhất.
+     *
+     * Nên ở đây phủ dày hơn bản cổ điển: đủ để ảnh chỉ còn là một mảng màu ám,
+     * không còn là một VẬT có hình thù đi tranh chỗ với thẻ hàng. Phần làm người
+     * ta nhận ra bộ giao diện đã chuyển sang tông màu ở khối trên.
+     */
+    background-image:
+        linear-gradient(180deg,
+            rgba(255, 255, 255, .74) 0%,
+            rgba(255, 255, 255, .70) 55%,
+            rgba(255, 255, 255, .58) 100%),
+        url('<?php echo esc_url($tgs_mv2_bg); ?>');
+    background-size: cover, cover;
+    background-position: center, center;
+    background-repeat: no-repeat, no-repeat;
+}
+
+/*
+ * Gỡ nền đặc của các lớp nằm giữa vỏ và nội dung. Không gỡ thì ảnh bị chính
+ * mấy lớp này phủ kín, và công gắn ảnh ở trên thành vô nghĩa.
+ */
+.pos-mobile-v2 .m-screen,
+.pos-mobile-v2--pc .m-screen,
+.pos-mobile-v2 .m-pc,
+.pos-mobile-v2 .m-pc__pick .m-pc__scroll { background: transparent; }
+
+/*
+ * HAI CỘT ĐỤC KHÁC NHAU, VÌ CHÚNG GÁNH VIỆC KHÁC NHAU.
+ *
+ *   • CỘT GIỎ (trái) — 0.88. Chỗ có số lượng, đơn giá, tổng tiền, đọc liên
+ *     tục. Gần như phẳng hẳn.
+ *   • LƯỚI HÀNG (phải) — 0.55. Thẻ hàng vốn trắng đặc nên chữ không hề bị lấn;
+ *     ảnh chỉ ló ra ở khe giữa các thẻ, đủ để thấy sắc màu của dịp lễ mà không
+ *     ai phải đọc chữ đè lên nó.
+ */
+.pos-mobile-v2 .m-pc__cart { background: rgba(255, 255, 255, .88); }
+.pos-mobile-v2 .m-pc__pick { background: rgba(255, 255, 255, .38); }
+
+/* Ô tìm ghim đỉnh cột phải: đục hơn phần lưới để chữ trong ô không bị nền lấn */
+.pos-mobile-v2 .m-pc__pick-head { background: rgba(255, 255, 255, .88); }
+
+/* Thân màn ở khổ điện thoại — để ảnh hiện giữa các thẻ */
+.pos-mobile-v2 .m-body { background: transparent; }
+
+/*
+ * Thẻ hàng, dải tiền, đầu cột, ô nhập giữ TRẮNG ĐẶC. Đó là các mặt phẳng để
+ * đọc số; ảnh chạy phía sau chữ là mất luôn cái lợi của việc bày rõ ràng.
+ */
+<?php endif; ?>
 </style>

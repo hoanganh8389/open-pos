@@ -37,7 +37,7 @@ defined('ABSPATH') || exit;
  *
  * Dùng bản .webp 40 KB, không dùng PNG gốc 1,3 MB.
  */
-$tgs_quoc_khanh_bg = TMDPOS_PLUGIN_URL . 'assets/images/banner_ban_hang_quoc_khanh.webp';
+$tgs_quoc_khanh_bg = TGS_POS_Shop_Theme::bg_url();
 ?>
 
 <style>
