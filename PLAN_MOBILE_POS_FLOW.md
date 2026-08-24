@@ -134,7 +134,7 @@ Mã màn khớp tên ảnh thiết kế đã gửi.
 | `1d` | Chọn khách hàng | ✅ | Tìm theo tên/SĐT, gần đây, hạng/điểm/công nợ, Tạo mới, Khách lẻ | **Đã dựng** |
 | `1e` | Khuyến mãi & chiết khấu | ✅ | KM áp dụng được, tích chọn, tổng giảm, Áp dụng | **Đã dựng** |
 | `1f` | Thanh toán & xác nhận | ✅ | Tiền hàng / KM / phải trả, Tiền mặt \| Chuyển khoản \| Đa HTTT, khách đưa, tiền thối | **Đã dựng** |
-| `1g` | Kiểm hàng trước khi gửi thuế | ✅ | Cảnh báo dưới 24 tháng, bill tách, dòng bị khoá, preview hoá đơn | **Đã bày lại cho khổ hẹp** — chưa bám sát ảnh |
+| `1g` | Kiểm hàng trước khi gửi thuế | ✅ | Cảnh báo dưới 24 tháng, bill tách, dòng bị khoá, preview hoá đơn | **Đã dựng** — xem mục 18 |
 | `1h` | Chuyển khoản / QR | ❌ | QR ngân hàng, chờ đối soát, xác nhận đã nhận | **Cần ảnh** |
 | `1i` | Đa hình thức thanh toán | ❌ | Chia tiền nhiều HTTT | **Cần ảnh** |
 | `1j` | Hoàn tất đơn | ❌ | Kết quả, số phiếu, in bill, bán tiếp | **Cần ảnh** |
@@ -332,6 +332,10 @@ Chạy trên **server test**, không kết luận bằng log máy local.
 | 24/08/2026 | Sửa | Bấm Hủy ở hộp QR / chia tiền bị đá về màn bán hàng | Điều kiện rời màn đổi thành "giỏ đã rỗng" |
 | 24/08/2026 | Sửa | Bàn phím ảo che mất ô đang gõ | Xem mục 16 |
 | 24/08/2026 | Sửa | Dải báo "Đã thêm…" đè lên nút ← của đầu màn | Đẩy xuống dưới đầu màn |
+| 24/08/2026 | Sửa | Cuộn màn không đóng bàn phím | Ba chốt để không đóng nhầm, xem mục 16 |
+| 24/08/2026 | Bám bản vẽ | Cổng thuế `1g`: đầu hộp trắng, bỏ nhắc phím tắt, tờ hoá đơn gấp được | Xem mục 18 |
+| 24/08/2026 | Sửa | Ra đơn xong vẫn đứng ở màn thu tiền — watcher `orderTabs` chưa từng chạy | Xem mục 13 |
+| 24/08/2026 | Sửa | Khối kiểm hàng của cổng thuế không cuộn được khi đơn nhiều dòng | Bẫy `min-height: auto` của flex — xem mục 19 |
 
 ---
 
@@ -435,8 +439,28 @@ nguyên giá trị cũ. Nhìn ra ngoài đúng như "màn bị treo, bấm gì c
 Nên biểu thức trong template phải **ngắn và không thể ném lỗi** — dài hơn một
 lời gọi hàm thì đưa vào `pos-mobile-flow.js`.
 
-**`$watch` bắt theo TÊN KHOÁ ở gốc dữ liệu**, không theo đường dẫn sâu. Muốn
-biết giỏ đổi thì phải bắt `orderTabs` rồi tự kiểm tra lại.
+**`$watch` chỉ nổ khi khoá ĐƯỢC GÁN Ở GỐC dữ liệu.** Đây là bẫy đắt nhất trong
+mục này, vì nó im lặng hoàn toàn.
+
+Alpine 2 tra `watchers[<khoá vừa gán>]` trên **object vừa bị gán**, không lần
+theo đường dẫn. Nên:
+
+```js
+this.$watch('orderTabs', cb)   // KHÔNG chạy khi clearCart() gán tab.cart = []
+```
+
+`clearCart()` gán khoá `cart` trên object *tab*, chứ không gán `orderTabs` ở
+gốc → Alpine tra `watchers['cart']`, không thấy, bỏ qua. Không lỗi, không log.
+Bản đầu của luồng này dùng đúng cách đó để biết "đơn đã xong" — và nó chưa từng
+chạy một lần nào.
+
+Muốn biết giỏ đổi thì **bắt một khoá thật sự được gán ở gốc** (`lastOrderInfo`,
+`showReceiptModal`) rồi tự kiểm tra lại tình trạng giỏ.
+
+Tham số thứ ba `{ deep: true }` cũng bị **bỏ qua** — Alpine 2 chỉ nhận hai tham
+số. `pos-persistence.js` có một `$watch('orderTabs', cb, { deep: true })` như
+vậy; giỏ vẫn được lưu vì mọi chỗ đổi giỏ đều gọi thẳng `queueCartStateSave()`,
+nhưng đừng tin vào cái watcher đó.
 
 ---
 
@@ -485,3 +509,164 @@ Tắt cho tất cả:
 Lần đầu một máy mở màn POS, cookie `tgs_pos_ux` chưa có nên PHP coi như máy bàn
 và dựng màn PC, rồi JS đo bề ngang, ghi cookie và **tải lại**. Nên lần mở đầu
 tiên thấy màn cũ loé một nhịp là đúng — từ lần sau vào thẳng.
+
+---
+
+## 18. Cổng thuế trên khổ hẹp
+
+Vẫn là hộp thoại `viettelItemReview` dùng chung với máy bàn — **một bộ luật
+chặn duy nhất**, không dựng bản thứ hai. Chỉ bày lại:
+
+**Đầu hộp dựng RIÊNG, không bày lại cái của máy bàn.** Đầu hộp máy bàn nhét bốn
+thứ vào một hàng ngang — icon, tiêu đề, mã đơn, nhắc phím tắt, chip "thời gian
+thực" — rồi tô trắng hết trên nền xanh chuyển sắc. Bóp xuống 390px thì phải vừa
+đổi nền, vừa đổi màu từng lớp chữ, vừa giấu bớt hai khối.
+
+Đã thử làm đúng như vậy bằng CSS, và kết quả là **mã đơn trắng trên nền trắng**
+— biến mất mà nhìn thì không hiểu vì sao. Bảy dòng markup riêng
+(`.pos-tax-review__head-m`, chỉ in cho luồng này) đổi lấy việc không phải đoán
+nữa; đầu hộp máy bàn ẩn hẳn bằng CSS.
+
+**Bài học:** bày lại một khối bằng CSS chỉ đáng làm khi khối đó có cấu trúc đơn
+giản. Khối càng nhiều lớp chữ chồng nhau thì càng nên dựng riêng — chi phí bằng
+nhau mà một bên thì chắc chắn.
+
+**Tờ hoá đơn mở thành TẤM PHỦ TOÀN MÀN.** Nó dựng theo khổ giấy A4 — rộng hơn
+màn, và dài hơn phần màn còn lại sau khi trừ đầu hộp với dải nút. Mở tại chỗ thì
+phải cuộn nó trong một khung cao chừng ba dòng, vừa cuộn vừa đoán mình đang ở
+đâu trong tờ hoá đơn.
+
+Bấm "Xem chi tiết" → phủ kín màn, cuộn được **cả dọc lẫn ngang**, đọc xong bấm
+Đóng. Cùng **một thẻ** đóng hai vai (`.is-collapsed` / `.is-sheet`), không dựng
+bản thứ hai để rồi hai bản lệch nhau; dải bấm dùng `position: sticky` nên lúc
+gấp là một hàng trong luồng, lúc mở là thanh tiêu đề của tấm phủ.
+
+Tấm phủ đặt `z-index: 1080`, cao hơn `1075` của chính hộp cổng thuế — cố ý: đang
+đọc hoá đơn thì không bấm "Gửi thuế & in bill" được.
+
+Bỏ cách cũ "ít dòng thì mở sẵn tại chỗ": tờ hoá đơn một dòng vẫn là khổ A4, mở
+sẵn cũng không đọc nổi. Một cách bày cho mọi đơn thì người dùng chỉ phải học một
+lần.
+
+**Vùng cuộn là chính khối kiểm hàng**, không phải cả trang: đầu hộp và dải nút
+đáy đứng yên, người bán cuộn ở giữa. Khối đó phải khai `background` — hai khung
+con chỉ cao bằng nội dung, phần cột còn thừa không có nền nào và lớp phủ đen của
+hộp thoại lộ ra thành một mảng đen. Hộp này cũng không bo góc: nó chiếm trọn
+màn, bo góc là cắt bốn góc để lộ lớp phủ.
+
+**Cờ mở/gấp chỉ in ra cho luồng màn chạm.** In `mobileTaxSheetOpen` ra cả màn
+máy bàn — nơi `pos-mobile-flow.js` không được nạp — là mỗi lần dữ liệu đổi lại
+ném lỗi, và Alpine 2 dừng cả lượt cập nhật DOM (mục 13).
+
+**Không đặt `<template x-if>` bên trong `<svg>`.** Alpine dựng x-if bằng
+`document.importNode` rồi chèn thẻ sinh ra làm anh em của `<template>`; trong
+không gian tên SVG thì `<template>` không hợp lệ — trình duyệt nuốt luôn, không
+vẽ gì và cũng không báo lỗi. Đổi icon thì dùng hai thẻ `<svg>` riêng với
+`x-show`.
+
+---
+
+## 19. Bẫy flex: `min-height: auto` làm khung phình vượt màn
+
+Triệu chứng: cổng thuế mở ra, đơn **ít dòng thì cuộn bình thường**, đơn **nhiều
+dòng thì không vuốt được** và phần cuối bị cắt cụt. Sửa `overflow` bao nhiêu lần
+cũng không ăn.
+
+Nguyên nhân không nằm ở khối cuộn mà ở **khung cha**:
+
+```
+.fixed.inset-0.flex.flex-col          ← cột, cao bằng màn
+   .pos-tax-review__shell (h-full)    ← flex item
+      đầu hộp / khối kiểm hàng / dải nút
+```
+
+Flex item mặc định mang `min-height: auto` — **không co nhỏ hơn nội dung của
+chính nó**. Cái `height: 100%` viết trên thẻ bị luật đó kẹp lại: nội dung dài
+hơn màn thì khung **phình to vượt màn**. Khung đã phình thì khối kiểm hàng bên
+trong không bao giờ bị bó lại, `overflow-y: auto` của nó chẳng có gì để cuộn, và
+phần thừa bị thẻ `position: fixed` bên ngoài cắt cụt.
+
+Chữa bằng `min-height: 0` trên khung cha — **và nếu vẫn phình thì bỏ hẳn khung
+đó khỏi dòng flex**:
+
+```css
+position: absolute; top: 0; right: 0; bottom: 0; left: 0; height: auto;
+```
+
+Chiều cao lúc đó do **bốn cạnh** quyết, không còn luật `min-height: auto` nào áp
+vào. Đây đúng là khuôn `.m-screen` của các màn bán hàng — dùng lại khuôn đã chạy
+thay vì tự nghĩ khuôn mới.
+
+**Vì sao các màn bán hàng không dính:** khung của chúng là
+`position: absolute; inset: 0` — không phải flex item, nên không có luật
+`min-height: auto` nào áp vào. Đó cũng là cách phân biệt nhanh: **giỏ hàng cuộn
+được mà chỗ kia không** thì lỗi nằm ở chuỗi flex, không phải ở trình duyệt hay
+chế độ giả lập.
+
+**Cách kiểm trong 10 giây** (mở DevTools lúc hộp đang hiện):
+
+```js
+var e = document.querySelector('.pos-tax-review__panes');
+console.log(getComputedStyle(e).overflowY, e.clientHeight, e.scrollHeight);
+```
+
+- `overflowY` khác `auto` → CSS không ăn, đi tìm luật nào đang thắng (mục 14).
+- `clientHeight` ≈ `scrollHeight` → khối cuộn đang cao bằng nội dung, tức là
+  **cha nó phình ra** — đúng ca này.
+
+---
+
+## 20. `touch-action` — lỗi trông y hệt lỗi bố cục
+
+Triệu chứng: một khối có `overflow-y: auto`, chiều cao đúng, nội dung tràn rõ
+ràng — **mà vuốt không ăn trên máy thật**. Sửa `overflow`, `min-height`,
+`position` bốn lần đều không đổi gì.
+
+Nguyên nhân nằm ở đầu `pos-layout-tailwind.php`:
+
+```css
+#pos-tailwind-app { touch-action: pan-y; }          /* siết cả cây con */
+.overflow-y-auto, input, textarea { touch-action: auto; }   /* cửa thoát */
+```
+
+Luật thứ nhất siết cử chỉ chạm cho **toàn bộ cây con**. Luật thứ hai là cửa
+thoát, và nó mở theo **tên class**, không theo thuộc tính CSS thật.
+
+`.pos-tax-review__panes` mang class Tailwind `overflow-hidden`, không phải
+`overflow-y-auto` — nên dù CSS của ta đặt `overflow-y: auto` cho nó, nó **không
+bao giờ đi qua cửa thoát**. Trình duyệt nhận ngón tay rồi không cho cuộn.
+
+**Cách nhận ra:** bố cục đúng (dải nút ghim đáy, nội dung bị cắt đúng chỗ) mà
+vẫn không vuốt được → đừng sửa kích thước nữa, đi kiểm `touch-action`.
+
+**Nhưng `touch-action` chỉ là NỬA câu chuyện.** Nguyên nhân còn lại nặng hơn:
+
+```
+.overflow-hidden { overflow: hidden !important; }     ← core.css (bộ tiện ích Bootstrap)
+```
+
+Trang nạp CẢ Tailwind lẫn một bộ tiện ích Bootstrap, và bộ sau khai
+`.overflow-hidden` **kèm `!important`**. Thẻ `.pos-tax-review__panes` mang class
+đó, nên `overflow-y: auto` của ta bị gạch ngang — bố cục đúng, chiều cao đúng,
+`touch-action` đúng, mà khối vẫn **không phải là khối cuộn**.
+
+Phải khai `overflow-y: auto !important` rồi dựa vào độ ưu tiên cao hơn
+(`body.pos-theme-mobile-v2 .pos-tax-review__panes` = 0,2,0 so với `.overflow-hidden`
+= 0,1,0) để phân thắng bại.
+
+**Cách chữa:** khai thẳng `touch-action: auto` trên khối cuộn. Đừng thêm class
+`overflow-y-auto` để lách — class là thứ sẽ bị xoá lúc ai đó dọn Tailwind, còn
+một dòng CSS có chú thích thì nói rõ vì sao nó tồn tại.
+
+Với tấm phủ tờ hoá đơn thì dùng `auto` thay vì `pan-x pan-y`: nó mở luôn cả
+chụm ngón để phóng to — cách đọc tự nhiên nhất cho một tờ A4 trên màn 6 inch.
+
+### Bài học chung: sửa CSS mà "không ăn" thì MỞ DEVTOOLS TRƯỚC
+
+Lỗi này ngốn năm vòng sửa. Bốn vòng đầu tôi đoán bằng cách đọc code, và cả bốn
+đều sai — vì cả `touch-action` lẫn `!important` đều **không nhìn thấy được**
+trong file mình đang sửa; chúng nằm ở stylesheet khác.
+
+Ảnh chụp bảng **Kiểu** của DevTools (thấy dòng bị gạch ngang và tên file thắng
+cuộc) chỉ ra thủ phạm trong mười giây. Lần sau: sửa hai lần không ăn thì dừng
+đoán, mở DevTools.

@@ -39,15 +39,33 @@ tgs_mv2_head('Thanh toán', [
             <span>Khuyến mãi &amp; chiết khấu</span>
             <strong x-text="'−' + formatNumber(getCombinedDiscountTotal())"></strong>
         </div>
-        <div class="m-sum__line" x-show="mobileCustomerLabel()" x-cloak>
-            <span>Khách hàng</span>
-            <strong x-text="mobileCustomerLabel()"></strong>
-        </div>
-
         <div class="m-pay-due">
             <span>Khách phải trả</span>
             <strong x-text="formatNumber(getTotalWithTax())"></strong>
         </div>
+    </div>
+
+    <div style="height:10px"></div>
+
+    <?php
+    /*
+     * KHÁCH HÀNG — CÒN ĐỔI ĐƯỢC Ở ĐÂY.
+     *
+     * Trước đây chỗ này chỉ là một dòng chữ để đọc. Nhưng quên chọn khách rồi
+     * tới bước thu tiền mới nhớ là chuyện thường ngày; bắt quay lại giỏ hàng
+     * chỉ để gắn tên là mất cả mạch thao tác, mà số tiền đang gõ dở cũng dễ
+     * bỏ luôn.
+     *
+     * Dùng đúng khối hàng của màn giỏ nên nhìn là biết bấm được.
+     */
+    ?>
+    <div class="m-rows">
+        <button type="button" class="m-row" x-on:click="mobileGo('chon_khach')">
+            <span class="m-row__label">Khách hàng</span>
+            <span class="m-row__value" :class="mobileCustomerLabel() ? '' : 'is-empty'"
+                x-text="mobileCustomerLabel() || 'Chọn'"></span>
+            <span class="m-row__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
+        </button>
     </div>
 
     <div style="height:10px"></div>

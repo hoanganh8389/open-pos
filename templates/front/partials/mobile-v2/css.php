@@ -1287,13 +1287,253 @@ body.pos-theme-mobile-v2 .toast-container .toast-body {
     line-height: 1.4;
 }
 
-/* ── CỔNG THUẾ (viettelItemReview) — MÀN 1g ────────────────────────────────
-   Cùng một hộp thoại với máy bàn, cùng một bộ luật chặn. Chỉ bày lại:
-   hai khung trái/phải xếp thành một cột, chữ đổi sang Inter, nút to lên. */
+/* ══════════════════════════════════════════════════════════════════════════
+   CỔNG THUẾ (viettelItemReview) — MÀN 1g
+   ──────────────────────────────────────────────────────────────────────────
+   Cùng một hộp thoại với máy bàn, cùng một bộ luật chặn. Chỉ bày lại cho khổ
+   hẹp: hai khung trái/phải xếp thành một cột, đầu hộp trắng như bản vẽ, tờ
+   hoá đơn gấp lại được.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/*
+ * ĐẦU HỘP: ẩn hẳn cái của máy bàn, dùng cái dựng riêng cho khổ hẹp.
+ *
+ * Đã thử bày lại cái cũ bằng CSS — đổi nền, đổi màu từng lớp chữ, giấu bớt hai
+ * khối. Kết quả: mã đơn trắng trên nền trắng, biến mất mà không hiểu vì sao.
+ * Đầu hộp đó nhét bốn thứ vào một hàng ngang; sửa nó bằng CSS là đoán mò.
+ *
+ * Markup thay thế nằm ở pos-layout-tailwind.php (.pos-tax-review__head-m),
+ * chỉ in ra cho luồng này.
+ */
+body.pos-theme-mobile-v2 .pos-tax-review__head { display: none; }
+
+/*
+ * Hộp cổng thuế chiếm TRỌN màn, không phải một thẻ nổi giữa trang — nên không
+ * bo góc. Luật bo góc chung cho hộp thoại ở trên sẽ cắt bốn góc và để lộ lớp
+ * phủ đen phía sau.
+ */
+body.pos-theme-mobile-v2 .pos-tax-review__shell {
+    border-radius: 0;
+    background: var(--m-card);
+
+    /*
+     * ─── BỎ HẲN KHỎI DÒNG FLEX ───────────────────────────────────────────
+     *
+     * Khung này vốn là flex item trong một cột (.fixed.inset-0.flex.flex-col),
+     * và flex item mặc định mang `min-height: auto` — **không co nhỏ hơn nội
+     * dung của chính nó**. Cái `h-full` viết trên thẻ bị luật đó kẹp lại: đơn
+     * ít dòng thì vừa màn, đơn 7 dòng thì khung PHÌNH vượt màn hình, khối kiểm
+     * hàng bên trong không bao giờ bị bó lại, và `overflow-y: auto` của nó
+     * chẳng có gì để cuộn.
+     *
+     * Thử chữa bằng `min-height: 0` — vẫn phình. Nên bỏ hẳn nó khỏi dòng flex:
+     * `position: absolute` + bốn cạnh dính 0 thì chiều cao do BỐN CẠNH quyết,
+     * không còn luật min-height:auto nào áp vào nữa. Đây đúng là khuôn mà các
+     * màn bán hàng dùng (.m-screen) — và chúng cuộn tốt.
+     *
+     * Thẻ cha đã là `position: fixed; inset: 0` nên nó chính là khung chứa.
+     */
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    height: auto;
+    min-height: 0;
+}
+
+body.pos-theme-mobile-v2 .pos-tax-review__head-m {
+    flex: 0 0 auto;
+    padding: 12px 14px;
+    background: var(--m-card);
+    border-bottom: 1px solid var(--m-line);
+}
+body.pos-theme-mobile-v2 .pos-tax-review__head-m-title {
+    font-size: 15px; font-weight: 700; line-height: 1.3;
+    color: var(--m-text);
+}
+body.pos-theme-mobile-v2 .pos-tax-review__head-m-code {
+    margin-top: 3px;
+    display: flex; align-items: baseline; gap: 6px;
+    font-size: 12px; color: var(--m-text-weak);
+}
+body.pos-theme-mobile-v2 .pos-tax-review__head-m-code strong {
+    font-size: 14px; font-weight: 700; color: var(--m-primary);
+    letter-spacing: -.01em;
+}
+
+/*
+ * ─── TỜ HOÁ ĐƠN: MỘT TẤM PHỦ TOÀN MÀN ────────────────────────────────────
+ *
+ * Cùng MỘT thẻ đóng hai vai, không dựng hai bản:
+ *
+ *   .is-collapsed — nằm trong luồng, chỉ hiện dải bấm "Xem chi tiết"
+ *   .is-sheet     — bung ra phủ kín màn, cuộn thoải mái cả dọc lẫn ngang
+ *
+ * Vì sao phải phủ kín màn: tờ hoá đơn dựng theo khổ giấy A4 — rộng hơn màn, và
+ * dài hơn phần màn còn lại sau khi trừ đầu hộp với dải nút. Mở tại chỗ thì phải
+ * cuộn nó trong một khung cao chừng ba dòng, vừa cuộn vừa đoán đang ở đâu trong
+ * tờ hoá đơn. Mà đây đúng là thứ phải đọc trước khi bấm gửi cục thuế.
+ *
+ * z-index 1080 > 1075 của chính hộp cổng thuế, nên tấm phủ nằm trên cả dải nút
+ * "Gửi thuế & in bill" — cố ý: đang đọc hoá đơn thì không nên bấm gửi được.
+ */
+body.pos-theme-mobile-v2 .pos-tax-review__preview.is-collapsed .pos-tax-review__paper { display: none; }
+body.pos-theme-mobile-v2 .pos-tax-review__preview.is-collapsed { background: var(--m-card); }
+
+/*
+ * ─── position: absolute, KHÔNG PHẢI fixed ────────────────────────────────
+ *
+ * Bản trước dùng `fixed` và không cuộn được. `fixed` trông thì gọn nhưng nó
+ * phụ thuộc vào việc KHÔNG có tổ tiên nào tạo khung chứa mới — chỉ cần một
+ * `transform`, `filter` hay `contain` ở đâu đó trên chuỗi là nó âm thầm neo
+ * vào thẻ đó rồi bị cắt theo overflow của thẻ đó.
+ *
+ * `absolute` + khung cha `.pos-tax-review__shell` (đã có class `relative`) là
+ * ĐÚNG khuôn mà các màn bán hàng đang dùng (.m-screen) — và những màn đó cuộn
+ * tốt. Dùng lại khuôn đã chạy thay vì tự nghĩ khuôn mới.
+ *
+ * Thẻ này nằm trong .pos-tax-review__panes vốn có overflow riêng, nhưng khung
+ * chứa của nó là .pos-tax-review__shell — nằm TRÊN thẻ cắt — nên nó thoát ra
+ * ngoài vùng cắt đó.
+ *
+ * height/width 100% khai kèm: có trình duyệt cũ chưa nhận `inset` viết gộp.
+ */
+body.pos-theme-mobile-v2 .pos-tax-review__preview.is-sheet {
+    position: absolute;
+    top: 0; right: 0; bottom: 0; left: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 20;
+    background: var(--m-bg);
+    /* !important cùng lý do với .pos-tax-review__panes: thẻ này cũng mang class
+       tiện ích overflow của bộ CSS khác. */
+    overflow: auto !important;      /* cả hai chiều — khổ A4 rộng hơn màn */
+    overscroll-behavior: contain;
+    /*
+     * `auto` chứ không phải `pan-x pan-y`: nó mở luôn cả chụm ngón để phóng to.
+     * Tờ hoá đơn khổ A4 trên màn 6 inch thì phóng to là cách đọc tự nhiên nhất,
+     * và đây là thứ phải đọc kỹ trước khi gửi cục thuế.
+     *
+     * Cũng cần để thoát khỏi `#pos-tailwind-app { touch-action: pan-y }` — xem
+     * chú thích dài ở .pos-tax-review__panes.
+     */
+    touch-action: auto;
+    padding-bottom: calc(24px + env(safe-area-inset-bottom, 0px));
+}
+
+/*
+ * Dải bấm: lúc gấp là một hàng trong luồng, lúc mở là thanh tiêu đề của tấm
+ * phủ. `position: sticky` lo cả hai vai — mở ra thì nó dính đỉnh tấm phủ, cuộn
+ * xuống tới đâu vẫn còn nút Đóng.
+ */
+body.pos-theme-mobile-v2 .pos-tax-review__peek {
+    position: sticky; top: 0; left: 0; z-index: 2;
+    width: 100%;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    min-height: 52px;
+    padding: 0 14px;
+    background: var(--m-card);
+    border: 0;
+    border-bottom: 1px solid var(--m-line);
+    cursor: pointer;
+}
+body.pos-theme-mobile-v2 .pos-tax-review__preview.is-sheet .pos-tax-review__peek {
+    box-shadow: 0 2px 8px rgba(16, 24, 40, .08);
+}
+body.pos-theme-mobile-v2 .pos-tax-review__peek-title {
+    font-size: 15px; font-weight: 700; color: var(--m-text);
+}
+body.pos-theme-mobile-v2 .pos-tax-review__peek-act {
+    display: flex; align-items: center; gap: 4px;
+    font-size: 14px; font-weight: 600; color: var(--m-primary);
+}
+body.pos-theme-mobile-v2 .pos-tax-review__peek-act svg { width: 17px; height: 17px; }
+
+/* Tờ hoá đơn giữ nguyên bề ngang giấy, không bóp lại — bóp thì chữ nát hết.
+   Người đọc kéo ngang, đó là cách đọc một tờ A4 trên màn hẹp. */
+body.pos-theme-mobile-v2 .pos-tax-review__preview.is-sheet .pos-tax-review__paper {
+    min-width: 680px;
+    padding: 14px;
+}
+/* Dải nút đáy: giữ nền trắng và luôn nằm trên cùng, đừng để nội dung trượt đè */
+/*
+ * Dải nút đáy của cổng thuế.
+ *
+ * Nhãn nút chính đổi theo bước ("Gửi thuế & in bill" → "Đã kiểm tra — gửi thuế
+ * & in bill"), dài ngắn không đoán trước được. Xếp ngang thì có bước vừa, có
+ * bước tràn. Xếp DỌC thì bước nào cũng vừa, và nút chính luôn nằm đúng một chỗ
+ * — ngón cái không phải đi tìm.
+ *
+ * `column-reverse` để nút chính (đứng sau trong markup) lên trên, nút Hủy
+ * xuống dưới: thứ hay bấm thì gần tầm ngón hơn.
+ */
+body.pos-theme-mobile-v2 .pos-tax-review__panes ~ div {
+    flex: 0 0 auto;
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: var(--m-card);
+}
+body.pos-theme-mobile-v2 .pos-tax-review__panes ~ div button { width: 100%; }
+
+/*
+ * ─── VÙNG CUỘN ───────────────────────────────────────────────────────────
+ *
+ * Hai khung trái/phải xếp thành một cột, và CHÍNH KHỐI NÀY là thứ cuộn — không
+ * phải cả trang. Người bán cuộn trong vùng kiểm hàng, còn đầu hộp và dải nút
+ * đáy đứng yên.
+ *
+ * `background` phải khai: hai khung con chỉ cao bằng nội dung, phần cột còn
+ * thừa không có nền nào cả và lớp phủ đen của hộp thoại lộ ra — đúng mảng đen
+ * xấu khi gấp tờ hoá đơn lại.
+ *
+ * `padding-bottom` để dòng cuối không nằm khuất dưới dải nút.
+ */
 body.pos-theme-mobile-v2 .pos-tax-review__panes {
+    flex: 1 1 auto;
+    min-height: 0;
     flex-direction: column;
-    overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
+    /*
+     * ─── !important Ở ĐÂY LÀ BẮT BUỘC ────────────────────────────────────
+     *
+     * Thẻ này mang class Tailwind `overflow-hidden`. Ngoài Tailwind, trang còn
+     * nạp một bộ tiện ích Bootstrap (core.css) khai:
+     *
+     *     .overflow-hidden { overflow: hidden !important; }
+     *
+     * `!important` thì không độ ưu tiên nào thắng nổi — DevTools gạch ngang
+     * dòng `overflow-y: auto` của ta. Bố cục đúng, chiều cao đúng, touch-action
+     * đúng, mà khối vẫn không phải là khối cuộn.
+     *
+     * Đây là lần thứ hai cùng một kiểu bẫy (xem dải báo ở mục 17): muốn thắng
+     * một luật đã mang sẵn !important thì phải !important, rồi dựa vào độ ưu
+     * tiên cao hơn để phân thắng bại.
+     */
+    overflow-y: auto !important;
+    overscroll-behavior: contain;
+    background: var(--m-card);
+    padding-bottom: 16px;
+
+    /*
+     * ─── ĐÂY MỚI LÀ THỨ CHẶN VUỐT ────────────────────────────────────────
+     *
+     * Đầu pos-layout-tailwind.php có:
+     *
+     *     #pos-tailwind-app { touch-action: pan-y; }
+     *     .overflow-y-auto, input, textarea { touch-action: auto; }
+     *
+     * Luật thứ nhất siết cử chỉ chạm cho CẢ CÂY con bên trong; luật thứ hai là
+     * cửa thoát, mở cho những thẻ mang đúng class `.overflow-y-auto`.
+     *
+     * Khối này mang class Tailwind `overflow-hidden`, KHÔNG phải `overflow-y-auto`
+     * — nên nó không bao giờ đi qua cửa thoát đó. Bố cục đúng, chiều cao đúng,
+     * `overflow-y: auto` cũng đúng, nhưng ngón tay vuốt thì trình duyệt không
+     * cho. Nhìn ra ngoài y hệt lỗi bố cục, và đó là lý do bốn lần sửa kích
+     * thước trước đều không ăn.
+     *
+     * Khai thẳng touch-action ở đây thay vì đi thêm class: class là thứ ai đó
+     * sẽ xoá lúc dọn Tailwind, còn dòng này thì nói rõ vì sao nó tồn tại.
+     */
+    touch-action: auto;
 }
 body.pos-theme-mobile-v2 .pos-tax-review__check {
     width: 100% !important;   /* đè style="width:420px" viết thẳng trên thẻ */
@@ -1304,6 +1544,11 @@ body.pos-theme-mobile-v2 .pos-tax-review__check {
 }
 body.pos-theme-mobile-v2 .pos-tax-review__preview {
     flex: 0 0 auto;
+    /*
+     * `visible` để khung này cao bằng nội dung và để KHỐI CHA cuộn — chỉ đúng
+     * lúc đang gấp. Lúc mở thành tấm phủ thì luật .is-sheet ở trên đè lại
+     * thành `auto` (độ ưu tiên cao hơn), và chính nó tự cuộn.
+     */
     overflow: visible;
 }
 /* Tờ hoá đơn xem trước rộng theo khổ giấy A4 — cho nó cuộn ngang trong khung

@@ -7207,10 +7207,10 @@ if (
         <div class="absolute inset-0 bg-black bg-opacity-70" style="z-index:-1;"></div>
 
         <!-- Full-height shell -->
-        <div class="relative flex flex-col h-full">
+        <div class="pos-tax-review__shell relative flex flex-col h-full">
 
             <!-- ── HEADER ── -->
-            <div class="flex-shrink-0 flex items-center justify-between px-5 py-3 gap-4"
+            <div class="pos-tax-review__head flex-shrink-0 flex items-center justify-between px-5 py-3 gap-4"
                 style="background:linear-gradient(135deg,#1e3a5f,#2563eb);">
                 <div class="flex items-center gap-3 min-w-0">
                     <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-yellow-300 flex-shrink-0" fill="none"
@@ -7231,6 +7231,29 @@ if (
                     gian thực
                 </span>
             </div>
+
+            <?php if (class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active()) : ?>
+            <!--
+                ── ĐẦU HỘP RIÊNG CHO KHỔ ĐIỆN THOẠI ──────────────────────────
+
+                Dựng riêng chứ không bày lại cái ở trên. Đầu hộp máy bàn nhét
+                bốn thứ vào một hàng ngang — icon, tiêu đề, mã đơn, nhắc phím
+                tắt, chip "thời gian thực" — rồi tô trắng hết trên nền xanh.
+                Bóp xuống 390px thì phải vừa đổi nền, vừa đổi màu từng chữ, vừa
+                giấu bớt hai thứ; chỉ cần một luật màu không ăn là mã đơn biến
+                mất trên nền trắng, mà nhìn thì không hiểu vì sao.
+
+                Bảy dòng markup ở đây đổi lấy việc không phải đoán nữa. Đầu hộp
+                máy bàn được ẩn hẳn bằng CSS.
+            -->
+            <div class="pos-tax-review__head-m">
+                <div class="pos-tax-review__head-m-title">Kiểm tra hàng trước khi gửi thuế</div>
+                <div class="pos-tax-review__head-m-code">
+                    <span>Đơn</span>
+                    <strong x-text="viettelItemReview.sale_code || viettelItemReview.saleLedgerId"></strong>
+                </div>
+            </div>
+            <?php endif; ?>
 
             <!-- ── BODY: left checklist + right preview ── -->
             <!--
@@ -7548,7 +7571,60 @@ if (
                     bảng và điện thoại, tờ hoá đơn này bị bóp còn hơn 300px, chữ
                     xuống dòng từng từ, đọc không ra — ở đó bỏ hẳn nó đi.
                 -->
-                <div class="pos-tax-review__preview flex-1 bg-gray-100 overflow-y-auto">
+                <div class="pos-tax-review__preview flex-1 bg-gray-100 overflow-y-auto"
+                    <?php
+                    /*
+                     * Cờ thu gọn CHỈ in ra cho luồng màn chạm.
+                     *
+                     * Alpine 2 dừng cả lượt cập nhật DOM khi gặp biểu thức lỗi.
+                     * In `mobileTaxSheetOpen` ra cả màn máy bàn — nơi
+                     * pos-mobile-flow.js không được nạp — là mỗi lần dữ liệu đổi
+                     * lại ném lỗi, và cả trang đứng im.
+                     */
+                    if (class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active()) :
+                    ?> :class="mobileTaxSheetOpen ? 'is-sheet' : 'is-collapsed'"<?php endif; ?>>
+
+                    <?php if (class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active()) : ?>
+                    <!--
+                        DẢI MỞ TỜ HOÁ ĐƠN — chỉ có ở màn chạm.
+
+                        Bấm vào là tờ hoá đơn bung ra thành TẤM PHỦ TOÀN MÀN, cuộn
+                        được cả dọc lẫn ngang. Nó dựng theo khổ giấy A4 — rộng hơn
+                        màn, và dài hơn phần màn còn lại sau khi trừ đầu hộp với
+                        dải nút; nhét vào giữa danh sách kiểm hàng thì phải cuộn
+                        trong một khung cao chừng ba dòng.
+
+                        Khi mở, chính dải này thành thanh tiêu đề của tấm phủ —
+                        cùng một thẻ, không dựng thêm cái thứ hai để rồi hai cái
+                        lệch nhau.
+                    -->
+                    <button type="button" class="pos-tax-review__peek"
+                        x-show="getReviewTaxSendCount() > 0"
+                        x-on:click="mobileToggleTaxSheet()">
+                        <span class="pos-tax-review__peek-title">Preview hóa đơn</span>
+                        <span class="pos-tax-review__peek-act">
+                            <span x-text="mobileTaxSheetOpen ? 'Đóng' : 'Xem chi tiết'"></span>
+                            <!--
+                                HAI THẺ <svg> RIÊNG, KHÔNG DÙNG <template x-if> BÊN TRONG.
+
+                                Alpine dựng x-if bằng document.importNode rồi chèn
+                                thẻ sinh ra làm anh em của <template>. Trong không
+                                gian tên SVG thì <template> không hợp lệ — trình
+                                duyệt nuốt luôn, không vẽ gì và cũng không báo lỗi.
+                            -->
+                            <svg x-show="!mobileTaxSheetOpen" viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <path d="M9 18l6-6-6-6" />
+                            </svg>
+                            <svg x-show="mobileTaxSheetOpen" x-cloak viewBox="0 0 24 24" fill="none"
+                                stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                                stroke-linejoin="round">
+                                <path d="M18 6L6 18M6 6l12 12" />
+                            </svg>
+                        </span>
+                    </button>
+                    <?php endif; ?>
 
                     <!-- KHÔNG CÓ DÒNG NÀO KHAI THUẾ: bỏ hẳn tờ hoá đơn.
                          Tờ hoá đơn toàn số 0 chẳng nói lên điều gì, chỉ làm nhân
@@ -7567,7 +7643,7 @@ if (
                         </div>
                     </div>
 
-                    <div class="p-5" x-show="getReviewTaxSendCount() > 0">
+                    <div class="pos-tax-review__paper p-5" x-show="getReviewTaxSendCount() > 0">
                         <div class="flex items-center gap-2 mb-4">
                             <div class="h-px flex-1 bg-gray-300"></div>
                             <span

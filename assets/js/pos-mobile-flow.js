@@ -19,6 +19,15 @@
  * Xem PLAN_MOBILE_POS_FLOW.md.
  */
 
+/*
+ * Bộ hẹn giờ dùng riêng trong file này.
+ *
+ * Để NGOÀI object mixin có chủ ý: mọi thuộc tính gán vào `this` đều thành dữ
+ * liệu phản ứng của Alpine, mà một id hẹn giờ đổi liên tục là một lượt dựng
+ * lại DOM không để làm gì.
+ */
+let tgsMobileLeaveTimer = null;
+
 window.posMobileFlowMethods = {
   /* ══════════════════════════════════════════════════════════════════════
      TRẠNG THÁI
@@ -100,6 +109,11 @@ window.posMobileFlowMethods = {
   mobileGoSell() {
     this.mobileStack = [];
     this.mobileScreen = "ban_hang";
+    /*
+     * Đóng tờ hoá đơn xem trước. Không đóng thì đơn sau mở cổng thuế ra là
+     * thấy ngay tấm phủ của đơn trước đè lên.
+     */
+    this.mobileTaxSheetOpen = false;
     this.mobileSaveUi();
   },
 
@@ -324,12 +338,13 @@ window.posMobileFlowMethods = {
     return bits.join(" · ");
   },
 
-  /** Chọn khách rồi về ngay màn giỏ — không bắt bấm thêm nút xác nhận. */
+  /** Chọn khách rồi về ngay màn vừa rời — không bắt bấm thêm nút xác nhận. */
   mobilePickCustomer(customer) {
     if (typeof this.selectCustomer === "function") {
       this.selectCustomer(customer);
     }
     this.mobileBack();
+    this.mobileResyncCashAfterCustomer();
   },
 
   mobilePickGuest() {
@@ -337,6 +352,31 @@ window.posMobileFlowMethods = {
       this.selectGuestCustomer();
     }
     this.mobileBack();
+    this.mobileResyncCashAfterCustomer();
+  },
+
+  /**
+   * Chọn khách xong quay về màn thu tiền → điền lại tiền theo tổng MỚI.
+   *
+   * Gắn khách có thể ĐỔI TỔNG ĐƠN: giá thành viên, khuyến mãi theo hạng khách.
+   * Trong khi đó ô "Khách đưa" và ô "Trả lại khách" đang giữ số tính theo tổng
+   * cũ — và ô trả lại là số ĐÃ CHỐT, không tự tính lại. Để nguyên là thối nhầm
+   * tiền cho khách, mà nhìn màn thì không thấy gì bất thường.
+   *
+   * Chỉ đụng tới khi đang ở màn thu tiền và đang thu tiền mặt. Chờ một nhịp vì
+   * chọn khách kéo theo tính lại khuyến mãi chạy ở nền.
+   */
+  mobileResyncCashAfterCustomer() {
+    if (this.mobileScreen !== "thanh_toan") return;
+    if (!this.mobileIsCash()) return;
+
+    setTimeout(() => {
+      if (this.mobileScreen !== "thanh_toan" || !this.mobileIsCash()) return;
+      if (typeof this.getCashDueAmount !== "function") return;
+
+      this.cashInputValue = this.formatCashInputValue(this.getCashDueAmount());
+      this.setCashChangeAmount(0);
+    }, 400);
   },
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -552,6 +592,24 @@ window.posMobileFlowMethods = {
    * dưới chân người đang xem việc khác.
    */
   mobileLeaveIfOrderDone() {
+    this._mobileLeaveNow();
+
+    /*
+     * KIỂM LẠI MỘT NHỊP SAU.
+     *
+     * Không phải luồng nào cũng dọn giỏ trước rồi mới đặt `lastOrderInfo`.
+     * Luồng in bill (pos-order.js) làm NGƯỢC LẠI: đặt lastOrderInfo xong mới
+     * clearCart(). Kiểm ngay lúc watcher chạy thì giỏ còn hàng, hàm thoát ra,
+     * và không còn tín hiệu nào khác để bắt.
+     *
+     * Kiểm lại lần hai là xong — hàm này không có tác dụng phụ, gọi thừa không
+     * hại gì.
+     */
+    clearTimeout(tgsMobileLeaveTimer);
+    tgsMobileLeaveTimer = setTimeout(() => this._mobileLeaveNow(), 600);
+  },
+
+  _mobileLeaveNow() {
     if (this.mobileHasCart()) return;
     if (!["thanh_toan", "gio_hang"].includes(this.mobileScreen)) return;
 
@@ -661,6 +719,34 @@ window.posMobileFlowMethods = {
     }
 
     window.location.href = url;
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     CỔNG THUẾ — TỜ HOÁ ĐƠN XEM TRƯỚC
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Tờ hoá đơn xem trước có đang mở thành tấm phủ toàn màn không.
+   *
+   * ── VÌ SAO LÀ TẤM PHỦ, KHÔNG PHẢI MỞ TẠI CHỖ ─────────────────────────────
+   *
+   * Tờ hoá đơn dựng theo khổ giấy A4 — rộng hơn màn điện thoại, và dài hơn
+   * phần màn còn lại sau khi trừ đầu hộp với dải nút. Nhét nó vào giữa danh
+   * sách kiểm hàng thì phải cuộn trong một khung cao chừng ba dòng, vừa cuộn
+   * vừa đoán mình đang ở đâu trong tờ hoá đơn.
+   *
+   * Tấm phủ toàn màn thì cuộn được cả dọc lẫn ngang, đọc xong đóng lại. Đây
+   * đúng là thứ nhân viên phải đọc trước khi bấm gửi cục thuế, nên nó xứng
+   * đáng có cả màn hình.
+   *
+   * Bỏ luôn cách cũ "ít dòng thì mở sẵn": tờ hoá đơn một dòng vẫn là khổ A4,
+   * mở sẵn tại chỗ cũng không đọc nổi. Một cách bày cho mọi đơn thì người dùng
+   * chỉ phải học một lần.
+   */
+  mobileTaxSheetOpen: false,
+
+  mobileToggleTaxSheet() {
+    this.mobileTaxSheetOpen = !this.mobileTaxSheetOpen;
   },
 
   /* ══════════════════════════════════════════════════════════════════════
@@ -863,13 +949,22 @@ window.posMobileFlowMethods = {
      * và người bán tưởng đơn chưa ra.
      */
     /*
-     * Hai lối bắt, cùng một câu hỏi: "đơn xong hẳn chưa?".
+     * ─── BẮT LÚC ĐƠN XONG HẲN ────────────────────────────────────────────
      *
-     * $watch của Alpine 2 bắt theo TÊN KHOÁ ở gốc dữ liệu, không theo đường
-     * dẫn sâu — mà giỏ nằm trong orderTabs[].cart. Nên bắt cả hai khoá rồi để
-     * mobileLeaveIfOrderDone() tự kiểm tra lại, thay vì tin vào một tín hiệu.
+     * $watch của Alpine 2 chỉ nổ khi khoá ĐƯỢC GÁN Ở GỐC dữ liệu. Bản trước
+     * bắt `orderTabs` để biết giỏ đã dọn — và nó KHÔNG BAO GIỜ CHẠY:
+     * clearCart() gán `tab.cart = []`, tức là gán khoá `cart` trên object tab,
+     * chứ không gán `orderTabs` ở gốc. Alpine tra `watchers['cart']`, không
+     * thấy, rồi bỏ qua. Không lỗi, không dấu vết — đúng kiểu bẫy của bản 2.
+     *
+     * Nên bắt hai khoá thật sự được gán ở gốc:
+     *   lastOrderInfo    — mọi luồng lưu đơn đều gán, ngay sau khi lưu xong
+     *   showReceiptModal — bật/tắt khi bill hiện ra rồi được đóng đi
+     *
+     * Khoá thứ hai quan trọng: người bán hay bấm "In sau" để cất bill đi, và
+     * đó chính là lúc họ mong được trả về màn bán hàng.
      */
     this.$watch("lastOrderInfo", () => this.mobileLeaveIfOrderDone());
-    this.$watch("orderTabs", () => this.mobileLeaveIfOrderDone());
+    this.$watch("showReceiptModal", () => this.mobileLeaveIfOrderDone());
   },
 };
