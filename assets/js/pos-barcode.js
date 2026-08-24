@@ -403,6 +403,11 @@ window.posBarcodeMethods = {
        * còn giá…) → chỗ gọi tưởng đã thêm xong nên dọn sạch ô tìm kiếm và đóng
        * danh sách, nhân viên mất luôn kết quả vừa tìm.
        */
+      // Tìm ra việc: đánh dấu lần tìm vừa rồi có chọn được hàng
+      if (window.tgsPosActivity) {
+        window.tgsPosActivity.markSearchPicked();
+      }
+
       const added = await this.selectProductFromSearch(product, { source: "search" });
       return added !== false;
     } finally {
@@ -1137,6 +1142,15 @@ window.posBarcodeMethods = {
 
       // Search INSTANT - chỉ render tối đa 50 dòng để không giật (total vẫn đếm đủ)
       const searchResult = window.posProductSimpleSearch.search(currentQuery, 50);
+
+      /*
+       * Ghi nhận từ khoá vừa gõ. Hàm này CHỈ đẩy vào bộ đệm rồi trả về ngay —
+       * không mạng, không await — nên gọi ngay trong mạch tìm cũng không làm
+       * chậm gì. Nó tự gộp tiền tố nên gọi mỗi lần gõ vẫn ra dữ liệu sạch.
+       */
+      if (window.tgsPosActivity) {
+        window.tgsPosActivity.recordSearch(currentQuery, searchResult.total || searchResult.results.length);
+      }
 
       // Bộ nhớ RAM chỉ chứa mã hàng ĐÃ phát sinh nhập/xuất/điều chỉnh ở shop này.
       // Hàng mới tinh (chưa có phiếu nào) sẽ không có ở đây → hỏi thẳng server để

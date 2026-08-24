@@ -12,6 +12,12 @@
  *
  * Toàn bộ định dạng nằm ở getSkinStyles() của module đó (các class r-*), dùng
  * chung cho cả xem trên màn hình lẫn in ra giấy nên không được đặt class lạ.
+ *
+ * Còn một đường in thứ BA nữa: trang tra cứu hóa đơn công khai
+ * (/tra-cuu-hoa-don-dien-tu) — khách mở từ tin Zalo và đối chiếu với tờ giấy
+ * đang cầm. Trang đó dùng lại generate() nên tự đổi theo, nhưng sửa xong vẫn nên
+ * mở ra xem. Chi tiết:
+ * wp-content/plugins/tra-cuu-hoa-don-dien-tu/docs/bill-va-tra-cuu.md
  */
 if (!defined('ABSPATH')) {
     exit;

@@ -54,7 +54,20 @@ class TGS_POS_Activity_Hook
         add_action('wp_ajax_tgs_pos_stock_max_export', [__CLASS__, 'log_stock_max_export'], 1);
 
         // Product search
-        add_action('wp_ajax_tgs_pos_search_products', [__CLASS__, 'log_product_search'], 1);
+        /*
+         * TÌM SẢN PHẨM GHI Ở TRÌNH DUYỆT, KHÔNG GHI Ở ĐÂY NỮA.
+         *
+         * Hook cũ nằm ở đây nhưng gần như không bao giờ chạy: màn bán hàng đã
+         * chuyển sang tìm trong RAM (pos-product-simple-search), chỉ hỏi server
+         * khi trong RAM không có. Mà nó lại đọc $_POST['search'] trong khi JS
+         * gửi lên 'query' — nên dòng log nào ghi được cũng chỉ có từ khoá rỗng.
+         *
+         * Nay trình duyệt tự gom rồi gửi theo lô, xem
+         * assets/js/pos-activity-beacon.js. Để lại hook ở đây sẽ ghi trùng.
+         */
+
+        // Mở lại đơn cũ để xem bill — chạy sẵn qua server nên hook thẳng, không tốn thêm gì
+        add_action('wp_ajax_tgs_pos_get_order_detail', [__CLASS__, 'log_order_reopen'], 1);
     }
 
     /**
@@ -316,17 +329,19 @@ class TGS_POS_Activity_Hook
     }
 
     /**
-     * Log product search
+     * Nhân viên bấm lại vào một đơn cũ để xem bill.
+     *
+     * Hook thẳng vào AJAX lấy chi tiết đơn: đường này vốn đã phải gọi server,
+     * nên ghi thêm một dòng log không làm chậm thêm gì cả.
      */
-    public static function log_product_search()
+    public static function log_order_reopen()
     {
         $logger = TGS_POS_Activity_Logger::instance();
 
-        $search_data = [
-            'search_term' => isset($_POST['search']) ? sanitize_text_field($_POST['search']) : '',
-        ];
-
-        $logger->log('product_search', $search_data);
+        $logger->log('order_reopen', [
+            'order_id' => isset($_POST['order_id']) ? (int) $_POST['order_id'] : 0,
+            'source' => 'server',
+        ]);
     }
 }
 

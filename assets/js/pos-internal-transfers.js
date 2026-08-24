@@ -496,6 +496,19 @@
     }
 
     function openDetail(ledgerId) {
+        /*
+         * Mở CHI TIẾT quan trọng hơn mở danh sách nhiều: xem danh sách chỉ là
+         * lướt qua, còn mở đúng một phiếu ra xem là đang thật sự làm việc với
+         * phiếu đó. Ghi ngay lúc bấm, không đợi tải xong — tải hỏng thì vẫn
+         * phải biết có người vào xem.
+         */
+        if (window.tgsPosActivity) {
+            window.tgsPosActivity.push('internal_transfer_detail_view', {
+                order_id: Number(ledgerId) || 0,
+                source: 'nut_chi_tiet'
+            });
+        }
+
         current = null;
         openModal();
 

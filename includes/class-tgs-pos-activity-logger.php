@@ -46,7 +46,9 @@ class TGS_POS_Activity_Logger
         'settings_update' => 'Cập nhật cài đặt',
         'receipt_settings_update' => 'Cập nhật cài đặt hóa đơn',
         'theme_color_update' => 'Cập nhật màu giao diện',
-        'dashboard_view' => 'Xem dashboard',
+        // Tai so lieu — no chay ca khi doi bo loc, khac han 'dashboard_open'
+        // la LUC MO man. Hai nhan phai khac nhau, khong thi doc bao cao tuong mot.
+        'dashboard_view' => 'Tải số liệu tổng quan',
         'report_view' => 'Xem báo cáo',
         'report_export' => 'Xuất báo cáo',
         'po_request_create' => 'Tạo yêu cầu nhập hàng',
@@ -57,6 +59,30 @@ class TGS_POS_Activity_Logger
         'expiring_products_view' => 'Xem sản phẩm sắp hết hạn',
         'stock_max_view' => 'Xem tồn tối đa',
         'stock_max_export' => 'Xuất tồn tối đa',
+
+        /*
+         * Sự kiện do trình duyệt gửi lên — xem class-tgs-pos-ajax-activity-beacon.php.
+         *
+         * Tách riêng từng trang chứ không gộp một sự kiện "mở trang tiện ích":
+         * cần biết nhân viên hay dùng chức năng nào, gộp lại thì thành một con
+         * số chung vô nghĩa. Còn bấm từ nút nào thì xem trường `source`.
+         */
+        'order_list_view' => 'Xem danh sách đơn',
+        'dashboard_open' => 'Mở tổng quan',
+        'cskh_view' => 'Xem sổ chăm sóc khách hàng',
+        'page_open' => 'Mở trang tiện ích',
+        'order_reopen' => 'Mở lại đơn cũ',
+        'tax_list_view' => 'Xem danh sách gửi thuế',
+        'tax_resend' => 'Gửi lại hoá đơn lên cơ quan thuế',
+        'tax_pdf_view' => 'Xem file hoá đơn thuế',
+        'internal_transfer_list_view' => 'Xem danh sách phiếu nội bộ',
+        'internal_transfer_detail_view' => 'Xem chi tiết phiếu nội bộ',
+        /*
+         * DANH SÁCH phiếu hoàn, không phải tạo phiếu hoàn. 'return_create' ở
+         * trên mới là việc tạo. Đặt tên lẫn lộn thì báo cáo đếm người xem
+         * thành người tạo phiếu hoàn — sai hẳn bản chất.
+         */
+        'return_list_view' => 'Xem danh sách phiếu hoàn',
     ];
 
     /**
@@ -142,61 +168,183 @@ class TGS_POS_Activity_Logger
     public function log($action, $data = [], $user_id = null)
     {
         try {
-            // Lấy thông tin user
-            if ($user_id === null) {
-                $user_id = get_current_user_id();
-            }
-
-            $user = get_userdata($user_id);
-            $user_login = $user ? $user->user_login : 'guest';
-            $user_email = $user ? $user->user_email : '';
-            $display_name = $user ? $user->display_name : 'Khách';
-
-            // Lấy thông tin blog/shop
-            $blog_id = get_current_blog_id();
-            $blog_details = get_blog_details($blog_id);
-
-            global $wpdb;
-            $tgs_site_code = '';
-            if (function_exists('get_current_blog_id')) {
-                $tgs_site_code = $wpdb->get_var($wpdb->prepare(
-                    "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
-                    $blog_id
-                ));
-            }
-
-            // Tạo log entry
-            $log_entry = [
-                'timestamp' => current_time('Y-m-d H:i:s'),
-                'unix_timestamp' => time(),
-                'blog_id' => $blog_id,
-                'tgs_site_code' => $tgs_site_code,
-                'blog_name' => $blog_details ? $blog_details->blogname : '',
-                'user_id' => $user_id,
-                'user_login' => $user_login,
-                'user_email' => $user_email,
-                'display_name' => $display_name,
-                'action' => $action,
-                'action_label' => isset(self::$log_types[$action]) ? self::$log_types[$action] : $action,
-                'ip_address' => $this->get_client_ip(),
-                'user_agent' => isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '',
-                'request_uri' => isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '',
-                'data' => $data,
-            ];
-
-            // Chuyển thành JSON (1 dòng)
+            $log_entry = $this->build_entry($action, $data, $user_id);
             $json_line = json_encode($log_entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
 
-            // Ghi vào file
-            $log_file = $this->get_log_file_path();
-            $result = file_put_contents($log_file, $json_line, FILE_APPEND | LOCK_EX);
+            $result = file_put_contents($this->get_log_file_path(), $json_line, FILE_APPEND | LOCK_EX);
 
             return $result !== false;
-
         } catch (Exception $e) {
             error_log('TGS POS Activity Logger Error: ' . $e->getMessage());
             return false;
         }
+    }
+
+    /**
+     * Dựng một dòng log — dùng chung cho ghi lẻ và ghi theo lô.
+     *
+     * Tách ra để hai đường ghi không bao giờ lệch nhau về cấu trúc: thêm một
+     * trường mới (như `device` hôm trước) chỉ phải sửa đúng chỗ này.
+     */
+    private function build_entry($action, $data = [], $user_id = null)
+    {
+        if ($user_id === null) {
+            $user_id = get_current_user_id();
+        }
+
+        $user = get_userdata($user_id);
+        $blog_id = get_current_blog_id();
+        $blog_details = get_blog_details($blog_id);
+
+        global $wpdb;
+        $tgs_site_code = $wpdb->get_var($wpdb->prepare(
+            "SELECT tgs_site_code FROM {$wpdb->base_prefix}blogs WHERE blog_id = %d",
+            $blog_id
+        ));
+
+        $device = $this->get_device_band();
+
+        return [
+            'timestamp' => current_time('Y-m-d H:i:s'),
+            'unix_timestamp' => time(),
+            'blog_id' => $blog_id,
+            'tgs_site_code' => $tgs_site_code,
+            'blog_name' => $blog_details ? $blog_details->blogname : '',
+            'user_id' => $user_id,
+            'user_login' => $user ? $user->user_login : 'guest',
+            'user_email' => $user ? $user->user_email : '',
+            'display_name' => $user ? $user->display_name : 'Khách',
+            'action' => $action,
+            'action_label' => isset(self::$log_types[$action]) ? self::$log_types[$action] : $action,
+            'ip_address' => $this->get_client_ip(),
+            /*
+             * KHỔ MÀN ĐANG THAO TÁC — thêm vào MỌI sự kiện.
+             *
+             * Nhờ vậy toàn bộ log sẵn có (đăng nhập, tìm sản phẩm, tạo đơn,
+             * xem dashboard…) tự trả lời được câu "nhân viên làm việc này trên
+             * điện thoại hay trên máy quầy" mà không phải thêm một đường ghi
+             * log song song nào.
+             */
+            'device' => $device,
+            'device_label' => self::device_label($device),
+            'user_agent' => isset($_SERVER['HTTP_USER_AGENT']) ? $_SERVER['HTTP_USER_AGENT'] : '',
+            'request_uri' => isset($_SERVER['REQUEST_URI']) ? $_SERVER['REQUEST_URI'] : '',
+            'data' => $data,
+        ];
+    }
+
+    /**
+     * Ghi NHIỀU sự kiện bằng MỘT lần mở file.
+     *
+     * Trình duyệt gom sự kiện rồi gửi theo lô (xem assets/js/pos-activity-beacon.js).
+     * Gọi log() lặp lại cho từng dòng thì mỗi dòng là một lần mở–khoá–ghi–đóng
+     * file; hai chục dòng thành hai chục lần. Dựng sẵn cả khối rồi ghi một
+     * phát, khoá file cũng chỉ giữ một lần.
+     *
+     * @param array $events Mỗi phần tử: ['action' => string, 'data' => array,
+     *                      'at' => unix timestamp (không bắt buộc)]
+     * @return int Số dòng đã ghi
+     */
+    public function log_many(array $events)
+    {
+        if (empty($events)) {
+            return 0;
+        }
+
+        try {
+            $lines = '';
+            $count = 0;
+
+            foreach ($events as $event) {
+                if (!is_array($event) || empty($event['action'])) {
+                    continue;
+                }
+
+                $entry = $this->build_entry(
+                    (string) $event['action'],
+                    isset($event['data']) && is_array($event['data']) ? $event['data'] : []
+                );
+
+                /*
+                 * Giờ do trình duyệt gửi lên: sự kiện có thể nằm trong bộ đệm
+                 * vài giây trước khi được gửi, lấy giờ lúc nhận thì mấy khung
+                 * giờ trong báo cáo bị xô lệch. Chỉ nhận mốc trong vòng một
+                 * ngày đổ lại để một máy sai giờ không làm hỏng cả báo cáo.
+                 */
+                $at = isset($event['at']) ? (int) $event['at'] : 0;
+                if ($at > 0 && abs(time() - $at) <= DAY_IN_SECONDS) {
+                    $entry['unix_timestamp'] = $at;
+
+                    /*
+                     * wp_date() chứ KHÔNG phải date().
+                     *
+                     * WordPress đặt múi giờ mặc định của PHP là UTC, nên
+                     * date() trả về giờ UTC — sớm hơn giờ Việt Nam 7 tiếng.
+                     * Mọi dòng khác đóng dấu bằng current_time() (giờ địa
+                     * phương), nên chỉ riêng mấy dòng đi qua nhánh này bị lùi
+                     * 7 tiếng: thao tác lúc 16h07 chiều hiện thành 09h07 sáng,
+                     * nằm lẫn lên trên cả những dòng ghi trước nó.
+                     *
+                     * wp_date() đổi epoch ra chuỗi theo múi giờ của site, khớp
+                     * với current_time().
+                     */
+                    $entry['timestamp'] = wp_date('Y-m-d H:i:s', $at);
+                }
+
+                $lines .= json_encode($entry, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+                $count++;
+            }
+
+            if ($count === 0) {
+                return 0;
+            }
+
+            $ok = file_put_contents($this->get_log_file_path(), $lines, FILE_APPEND | LOCK_EX);
+
+            return $ok === false ? 0 : $count;
+        } catch (Exception $e) {
+            error_log('TGS POS Activity Logger Error (batch): ' . $e->getMessage());
+            return 0;
+        }
+    }
+
+    /**
+     * Khổ màn của máy đang thao tác: mobile | tablet | pc.
+     *
+     * Lấy từ CÙNG một nguồn với hệ thống giao diện — cookie do JS đo bề ngang
+     * cửa sổ rồi ghi (xem TGS_POS_Shop_Theme). Cố ý KHÔNG đoán bằng
+     * User-Agent: chuỗi đó vừa hay sai vừa không cho biết cửa sổ rộng bao
+     * nhiêu, mà giao diện thì đổi theo bề ngang chứ không theo máy là máy gì.
+     *
+     * Đọc thẳng cookie khi lớp giao diện chưa nạp: hàm này bị gọi cả ở
+     * wp_login, lúc đó chưa chắc plugin đã dựng xong.
+     *
+     * MỘT CHỖ THIẾU CHÍNH XÁC ĐÃ BIẾT: lần đăng nhập ĐẦU TIÊN trên một máy
+     * mới thì cookie chưa có, sự kiện đó bị ghi là 'pc'. Từ lần sau trở đi
+     * đúng. Nên khi đọc báo cáo, đừng lấy riêng số 'đăng nhập' làm thước đo
+     * — mấy sự kiện thao tác (tìm hàng, tạo đơn) mới là số đáng tin.
+     */
+    private function get_device_band()
+    {
+        if (class_exists('TGS_POS_Shop_Theme')) {
+            return TGS_POS_Shop_Theme::device_band();
+        }
+
+        $band = isset($_COOKIE['tgs_pos_ux']) ? sanitize_key((string) $_COOKIE['tgs_pos_ux']) : '';
+
+        return in_array($band, ['mobile', 'tablet', 'pc'], true) ? $band : 'pc';
+    }
+
+    /** Tên tiếng Việt của khổ màn */
+    public static function device_label($band)
+    {
+        $map = [
+            'mobile' => 'Điện thoại',
+            'tablet' => 'Máy tính bảng',
+            'pc' => 'Máy tính',
+        ];
+
+        return $map[$band] ?? 'Máy tính';
     }
 
     /**

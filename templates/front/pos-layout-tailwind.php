@@ -201,6 +201,13 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-gift-lots.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <!--
+        Gom sự kiện rồi gửi theo lô. Nạp TRƯỚC pos-barcode.js vì hàm tìm hàng
+        gọi tới window.tgsPosActivity. Bản thân nó không chặn gì: chỉ khai
+        vài hàm rồi thôi.
+    -->
+    <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-activity-beacon.js'); ?>?ver=<?php echo $pos_js_ver; ?>"></script>
+
     <!-- Simple Search - học từ trang Đơn hàng (load TRƯỚC pos-barcode.js) -->
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-product-simple-search.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
@@ -3815,11 +3822,86 @@ if (
         font-size: 0.75rem !important;
     }
     </style>
+
+    <?php
+    /*
+     * Dọn cách bày cho MÁY BÀN khi cửa sổ bị kéo hẹp (1025–1279px).
+     *
+     * Nạp sau wp_head() để nằm cuối thứ tự áp dụng, đè được mấy luật
+     * @media (max-width: 1279px) khai ở đầu tệp. Lý do và phạm vi viết
+     * đủ trong chính tệp partial.
+     */
+    $tgs_pc_hep = TMDPOS_PLUGIN_PATH . 'templates/front/partials/pc-man-hep.php';
+    if (file_exists($tgs_pc_hep)) {
+        include $tgs_pc_hep;
+    }
+    ?>
 </head>
 
-<body class="bg-blue-gray-50 pos-splash-active" x-data="initPosApp()" x-init="init()"
+<body class="bg-blue-gray-50 pos-splash-active<?php
+    /*
+     * KHỔ MÀN của máy đang mở, in thành class để CSS neo vào được.
+     *
+     * Cần vì có những chỉnh chỉ đúng cho MÁY BÀN: điện thoại và máy tính bảng
+     * đã có bản bày riêng tự áp theo cookie đo khổ, chồng luật của máy bàn lên
+     * là hỏng bản của chúng. Chỉ @media không phân biệt được — một cửa sổ máy
+     * bàn kéo hẹp và một máy tính bảng nằm ngang cùng rơi vào một khoảng px.
+     *
+     * Không có cookie thì device_band() trả 'pc' (mặc định an toàn: máy quầy là
+     * số đông), và partial đo khổ ngay đầu trang sẽ ghi cookie rồi tải lại.
+     */
+    if (class_exists('TGS_POS_Shop_Theme')) {
+        echo ' pos-ux-' . esc_attr(TGS_POS_Shop_Theme::device_band());
+    }
+
+    /*
+     * Class giao diện gắn CẢ Ở BODY, không chỉ ở khung POS.
+     *
+     * Các hộp thoại (chọn khuyến mãi, trang con, hoá đơn…) được in ở gốc trang,
+     * NGOÀI khung .pos-compact-shell — nên CSS của giao diện bọc trong class của
+     * khung không với tới được. Giao diện điện thoại cần chỉnh cả mấy hộp thoại
+     * đó (bảng 10 cột trong hộp chọn khuyến mãi tràn hết màn), nên cần một mốc
+     * neo ở ngoài cùng.
+     *
+     * Đặt tên khác class của khung (pos-theme-mobile ≠ pos-shop-theme--mobile)
+     * để mấy luật viết cho khung không vô tình ăn xuống cả trang.
+     */
+    if (class_exists('TGS_POS_Shop_Theme')) {
+        /*
+         * Lấy từ SHELL_CLASS, không lấy từ khoá giao diện.
+         *
+         * Khoá là 'dien_thoai' còn class của khung là 'pos-shop-theme--mobile'
+         * — hai tên khác nhau. Lấy theo khoá thì body thành pos-theme-dien-thoai
+         * trong khi CSS viết cho pos-theme-mobile: không rule nào ăn, mà cũng
+         * chẳng có lỗi nào báo. Đã dính đúng vậy một lần.
+         */
+        $tgs_body_shell_class = (string) (TGS_POS_Shop_Theme::active()['shell_class'] ?? '');
+        // Khung có thể mang nhiều class (bản máy tính bảng mang cả hai) — in đủ
+        foreach (preg_split('/\s+/', trim($tgs_body_shell_class)) as $tgs_body_one) {
+            $tgs_body_theme_slug = str_replace('pos-shop-theme--', '', (string) $tgs_body_one);
+            if ($tgs_body_theme_slug !== '') {
+                echo ' pos-theme-' . esc_attr($tgs_body_theme_slug);
+            }
+        }
+    }
+?>" x-data="initPosApp()" x-init="init()"
     x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)"
     x-on:tgs-pos-exchange-start.window="startPendingExchangeReturn($event.detail)">
+
+    <?php
+    /*
+     * DO KHỔ MÀN NGAY ĐẦU TRANG.
+     *
+     * Đặt ở đây, trước mọi khối có chữ, để lần đầu một máy mở bằng điện
+     * thoại thì nó tải lại sớm nhất có thể, không kịp bày ra một màn sản phẩm
+     * theo kiểu máy bàn rồi mới giật.
+     *
+     * $reload = true: đây đúng là màn có markup đổi theo khổ.
+     */
+    if (class_exists('TGS_POS_Shop_Theme')) {
+        TGS_POS_Shop_Theme::render_device_probe(true);
+    }
+    ?>
 
     <?php
     /*
@@ -3991,10 +4073,141 @@ if (
          */
         $tgs_shop_theme = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::active() : [];
         $tgs_shop_theme_class = trim((string) ($tgs_shop_theme['shell_class'] ?? ''));
+
+        /*
+         * CHỈ giao diện điện thoại mới in ảnh sản phẩm vào bảng gợi ý.
+         *
+         * Quyết định ở PHP chứ không bằng CSS `display:none`, vì lý do đã ghi ở
+         * khối tìm kiếm bản cũ: danh sách kết quả nằm trong x-show nên Alpine
+         * VẪN dựng DOM khi đang ẩn — mỗi phím gõ là trình duyệt tải ảnh cho toàn
+         * bộ kết quả, mà ảnh nằm trên domain khác nên phần lớn trả về
+         * ERR_BLOCKED. Ẩn bằng CSS thì vẫn tải; không in ra thì mới thật sự
+         * không tải.
+         *
+         * Trên khổ điện thoại thì đổi lại: một hàng chữ trơn giữa mấy con số
+         * rất khó phân biệt hàng, có ảnh mới nhận ra nhanh. Kèm loading="lazy"
+         * nên lúc bảng gợi ý còn đóng cũng không tải ảnh nào.
+         */
+        /*
+         * Bật cho MỌI giao diện màn chạm, không riêng điện thoại.
+         *
+         * Bản máy tính bảng mang cả hai class (xem TGS_POS_Shop_Theme::themes)
+         * vì nó là bản điện thoại nới rộng — nên phần markup riêng của màn chạm
+         * ở dưới cũng phải in ra cho nó. So sánh bằng dấu === như bản trước thì
+         * chuỗi hai class không khớp, tablet mất sạch khối gập, ảnh sản phẩm,
+         * thẻ nhân viên và ô Hình thức TT trong dải tiền.
+         */
+        $tgs_touch_theme = (strpos(' ' . $tgs_shop_theme_class . ' ', ' pos-shop-theme--mobile ') !== false);
+
+        // Riêng máy tính bảng: màn rộng nên vài khối được mở sẵn, không gập
+        $tgs_tablet_theme = (strpos(' ' . $tgs_shop_theme_class . ' ', ' pos-shop-theme--tablet ') !== false);
+
+        /*
+         * BA KHỐI GẬP LẠI TRÊN ĐIỆN THOẠI.
+         *
+         * Màn điện thoại cao chưa tới 700px. Menu 6 nhóm, 5 ô thông tin phiếu và
+         * 6 ô thông tin khách chiếm gần trọn màn, đẩy giỏ hàng — thứ nhân viên
+         * nhìn nhiều nhất — xuống dưới đáy. Mà mấy khối đó mở ra thì chỉ dùng
+         * vài giây rồi thôi.
+         *
+         * Nên bọc bằng <details>: mặc định đóng, chạm vào mới mở. Dùng thẻ HTML
+         * sẵn có chứ không viết JS đóng/mở — không thêm một dòng logic nào, và
+         * bấm được cả khi JS chưa kịp chạy.
+         *
+         * CHỈ in cho giao diện điện thoại. Giao diện PC không sinh thêm thẻ nào.
+         */
+        /*
+         * $hint_html_tablet — dòng tóm tắt SỐNG, chỉ dùng cho máy tính bảng.
+         *
+         * Khối vẫn gập như cũ để tiết kiệm chỗ, nhưng lúc đóng thì đầu khối
+         * hiện luôn mấy giá trị cần liếc (số phiếu · ngày · ca) thay vì mấy chữ
+         * mô tả suông. Không phải mở ra mới biết mình đang ghi vào phiếu nào.
+         *
+         * Chỉ bật trên máy tính bảng: khổ 390px của điện thoại không đủ chỗ, mã
+         * phiếu bị cắt còn "CNTESTAA0…", ngày cụt, ca cụt — đã thử và bỏ.
+         *
+         * Tham số này in NGUYÊN VĂN nên chỉ được truyền markup do chính file
+         * này viết ra, không bao giờ truyền dữ liệu người dùng nhập vào.
+         */
+        $tgs_fold_open = static function ($label, $hint = '', $hint_html_tablet = '') use (
+            $tgs_touch_theme,
+            $tgs_tablet_theme
+        ) {
+            if (!$tgs_touch_theme) {
+                return;
+            }
+
+            if ($tgs_tablet_theme && $hint_html_tablet !== '') {
+                $tom_tat = '<span class="pos-m-fold__hint pos-m-fold__hint--live">' . $hint_html_tablet . '</span>';
+            } elseif ($hint !== '') {
+                $tom_tat = '<span class="pos-m-fold__hint">' . esc_html($hint) . '</span>';
+            } else {
+                $tom_tat = '';
+            }
+
+            echo '<details class="pos-m-fold"><summary class="pos-m-fold__head">'
+                . '<span class="pos-m-fold__label">' . esc_html($label) . '</span>'
+                . $tom_tat
+                . '</summary><div class="pos-m-fold__body">';
+        };
+
+        $tgs_fold_close = static function () use ($tgs_touch_theme) {
+            if ($tgs_touch_theme) {
+                echo '</div></details>';
+            }
+        };
         if (class_exists('TGS_POS_Shop_Theme')) {
             TGS_POS_Shop_Theme::render();
         }
         ?>
+        <?php
+        /*
+         * Dựng sẵn khối thẻ nhân viên vào biến, để bên dưới in ra đúng chỗ theo
+         * từng giao diện (xem chú thích ở chỗ in).
+         */
+        ob_start();
+        ?>
+                            <div class="pos-compact-menu__group pos-compact-menu__group--account"
+                                data-compact-menu-group="account">
+                                <button type="button"
+                                    class="pos-compact-menu__btn pos-compact-menu__group-toggle pos-compact-account"
+                                    aria-expanded="false" aria-haspopup="true"
+                                    title="Tài khoản: đổi mật khẩu, đăng xuất">
+                                    <span class="pos-compact-account__avatar" aria-hidden="true">
+                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
+                                            stroke="currentColor">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
+                                        </svg>
+                                    </span>
+                                    <span class="pos-compact-account__text">
+                                        <span class="pos-compact-account__eyebrow">Nhân viên phụ trách</span>
+                                        <span class="pos-compact-account__name" x-text="cashierName"></span>
+                                    </span>
+                                </button>
+                                <div class="pos-compact-menu__group-items">
+                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child"
+                                        x-on:click="TGSChangePassword.open()">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
+                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M16.5 10.5V7.75a4.5 4.5 0 10-9 0v2.75M6.25 10.5h11.5v8.75H6.25z" />
+                                        </svg>
+                                        <span>Đổi mật khẩu</span>
+                                    </button>
+                                    <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
+                                        class="pos-compact-menu__btn pos-compact-menu__btn--child pos-compact-account__logout">
+                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
+                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
+                                                d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
+                                        </svg>
+                                        <span>Đăng xuất</span>
+                                    </a>
+                                </div>
+                            </div>
+        <?php $tgs_account_html = ob_get_clean(); ?>
+
         <div class="pos-compact-shell flex-1 min-w-0 h-full<?php echo $tgs_shop_theme_class ? ' ' . esc_attr($tgs_shop_theme_class) : ''; ?>"
             :class="getPosShellClass()">
             <div class="pos-compact-shell__grid">
@@ -4005,9 +4218,17 @@ if (
                                 class="pos-compact-brand__logo">
                         </div>
                         <h1 class="pos-compact-brand__title"><?php echo esc_html($store_name); ?></h1>
+
+                        <?php
+                        // Giao diện điện thoại: thẻ nhân viên nằm ngay cạnh tên shop
+                        if ($tgs_touch_theme) {
+                            echo $tgs_account_html;
+                        }
+                        ?>
                     </div>
 
                     <div class="pos-compact-header-main">
+<?php $tgs_fold_open('Menu chức năng', 'chạm để mở'); ?>
                         <div class="pos-compact-menu">
                             <?php
                             $compact_sidebar_groups = function_exists('tgs_pos_get_sidebar_items') ? tgs_pos_get_sidebar_items() : [];
@@ -4021,6 +4242,7 @@ if (
                             ];
                             $compact_menu_group_keys = [
                                 'dashboard' => 'overview',
+                                'activity_log' => 'overview',
                                 'training' => 'overview',
                                 'orders' => 'sales',
                                 'customers' => 'sales',
@@ -4049,7 +4271,7 @@ if (
                              * Giao diện bán hàng là tính năng mới: chôn trong menu con
                              * thì không ai biết là có thứ đó để chọn.
                              */
-                            $compact_promoted_keys = ['shop_theme'];
+                            $compact_promoted_keys = ['shop_theme', 'activity_log'];
 
                             // Nút tô nổi bật cho tới khi site này mở xem một lần
                             $compact_theme_is_new = class_exists('TGS_POS_Shop_Theme')
@@ -4158,46 +4380,25 @@ if (
                                 được sẵn: đóng khi bấm ra ngoài, đóng khi bấm Esc,
                                 mở nhóm này thì nhóm kia tự đóng.
                             -->
-                            <div class="pos-compact-menu__group pos-compact-menu__group--account"
-                                data-compact-menu-group="account">
-                                <button type="button"
-                                    class="pos-compact-menu__btn pos-compact-menu__group-toggle pos-compact-account"
-                                    aria-expanded="false" aria-haspopup="true"
-                                    title="Tài khoản: đổi mật khẩu, đăng xuất">
-                                    <span class="pos-compact-account__avatar" aria-hidden="true">
-                                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                                            stroke="currentColor">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M12 12a4 4 0 100-8 4 4 0 000 8zm-7 8a7 7 0 1114 0H5z" />
-                                        </svg>
-                                    </span>
-                                    <span class="pos-compact-account__text">
-                                        <span class="pos-compact-account__eyebrow">Nhân viên phụ trách</span>
-                                        <span class="pos-compact-account__name" x-text="cashierName"></span>
-                                    </span>
-                                </button>
-                                <div class="pos-compact-menu__group-items">
-                                    <button type="button" class="pos-compact-menu__btn pos-compact-menu__btn--child"
-                                        x-on:click="TGSChangePassword.open()">
-                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
-                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M16.5 10.5V7.75a4.5 4.5 0 10-9 0v2.75M6.25 10.5h11.5v8.75H6.25z" />
-                                        </svg>
-                                        <span>Đổi mật khẩu</span>
-                                    </button>
-                                    <a href="<?php echo esc_url(wp_logout_url(home_url('pos'))); ?>"
-                                        class="pos-compact-menu__btn pos-compact-menu__btn--child pos-compact-account__logout">
-                                        <svg class="pos-compact-menu__icon" xmlns="http://www.w3.org/2000/svg"
-                                            fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
-                                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8"
-                                                d="M10.75 7.25V6.5a1.75 1.75 0 0 1 1.75-1.75h4.75A1.75 1.75 0 0 1 19 6.5v11a1.75 1.75 0 0 1-1.75 1.75H12.5a1.75 1.75 0 0 1-1.75-1.75v-.75M14 12H5.75m0 0 2.75-2.75M5.75 12l2.75 2.75" />
-                                        </svg>
-                                        <span>Đăng xuất</span>
-                                    </a>
-                                </div>
-                            </div>
+<?php
+                            /*
+                             * THẺ NHÂN VIÊN: in ở đâu tuỳ giao diện.
+                             *
+                             * Bản PC in ngay tại đây — cuối thanh menu, ghim góc phải trên.
+                             * Bản điện thoại thì menu nằm trong khối gập, mà thẻ nhân viên là
+                             * thứ phải THẤY NGAY (biết đang đăng nhập bằng ai) và BẤM ĐƯỢC NGAY
+                             * (đổi mật khẩu, đăng xuất) — chôn trong khối gập là mỗi lần dùng
+                             * phải mở menu ra.
+                             *
+                             * Nên với giao diện điện thoại, khối này được in ở hàng đầu trang,
+                             * cạnh logo. Markup y hệt nhau, chỉ khác chỗ in.
+                             */
+                            if (!$tgs_touch_theme) {
+                                echo $tgs_account_html;
+                            }
+                            ?>
                         </div>
+<?php $tgs_fold_close(); ?>
 
                         <div class="pos-compact-toolbar">
                             <div class="pos-compact-field pos-compact-field--search">
@@ -4258,8 +4459,15 @@ if (
                                                     <td data-search-key="stt" x-text="index + 1"></td>
                                                     <td data-search-key="sku"
                                                         x-text="product.sku || product.barcodeMain || '—'"></td>
-                                                    <td data-search-key="name" class="text-left" x-text="product.name"
-                                                        :title="product.name"></td>
+                                                    <td data-search-key="name" class="text-left"
+                                                        :title="product.name">
+                                                        <?php if ($tgs_touch_theme) : ?>
+                                                            <img class="pos-search-thumb" alt="" loading="lazy"
+                                                                :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
+                                                                onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">
+                                                        <?php endif; ?>
+                                                        <span x-text="product.name"></span>
+                                                    </td>
                                                     <td data-search-key="unit"
                                                         x-text="product.large_unit || getPreferredSaleUnitConfig(product.saleUnitConfigs || [], product.unit || 'Đơn vị').unit">
                                                     </td>
@@ -4348,6 +4556,19 @@ if (
                                 </div>
                             </div>
 
+                            <?php
+                            /*
+                             * Máy tính bảng: đầu khối hiện luôn số phiếu · ngày · ca.
+                             * Điện thoại: giữ dòng mô tả cũ, khổ đó không đủ chỗ.
+                             */
+                            $tgs_fold_open(
+                                'Thông tin phiếu',
+                                'số phiếu · ngày · ca · TT',
+                                '<strong x-text="getCurrentInvoiceCodeDisplay()"></strong>'
+                                    . '<span x-text="getCompactInvoiceDateLabel()"></span>'
+                                    . '<span x-text="getCurrentInvoiceMeta().workShift"></span>'
+                            );
+                            ?>
                             <div class="pos-compact-meta-grid">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Số phiếu xuất</label>
@@ -4364,6 +4585,22 @@ if (
                                     <input type="text" class="pos-compact-input"
                                         :value="getCurrentInvoiceMeta().workShift" readonly>
                                 </div>
+                                <?php
+                                /*
+                                 * HÌNH THỨC THANH TOÁN: in ở đâu tuỳ giao diện.
+                                 *
+                                 * Bản PC in ngay tại đây, trong dãy thông tin phiếu.
+                                 * Bản điện thoại thì dãy đó nằm trong khối gập — mà hình
+                                 * thức TT là thứ đổi thường xuyên nhất lúc thu tiền (tiền
+                                 * mặt / chuyển khoản / quẹt mã), chôn trong khối gập là
+                                 * mỗi đơn phải mở ra một lần. Nên với giao diện điện
+                                 * thoại, ô này được in xuống ngay trên dòng Tiền hàng —
+                                 * cạnh chỗ nhìn số tiền.
+                                 *
+                                 * Markup y hệt nhau, chỉ khác chỗ in.
+                                 */
+                                ob_start();
+                                ?>
                                 <div class="pos-compact-field pos-compact-field--payment">
                                     <label class="pos-compact-field__label">Hình thức TT</label>
                                     <select class="pos-compact-input" x-model="paymentMethod"
@@ -4373,6 +4610,12 @@ if (
                                         </template>
                                     </select>
                                 </div>
+                                <?php
+                                $tgs_payment_field_html = ob_get_clean();
+                                if (!$tgs_touch_theme) {
+                                    echo $tgs_payment_field_html;
+                                }
+                                ?>
                                 <!--
                                     NGUỒN BÁN — thay cho ô "Hình thức GH" cũ.
 
@@ -4391,6 +4634,7 @@ if (
                                     </select>
                                 </div>
                             </div>
+<?php $tgs_fold_close(); ?>
                         </div>
                     </div>
                 </section>
@@ -4481,6 +4725,18 @@ if (
                                              "KM -x" (được giảm tiền) — thay cho icon ở cột STT vì
                                              icon chỉ nói có ưu đãi, không nói ưu đãi kiểu gì. -->
                                         <td data-cell-key="name" class="text-left">
+                                            <?php if ($tgs_touch_theme) : ?>
+                                                <?php
+                                                /*
+                                                 * Ảnh hàng trong giỏ — chỉ in cho giao diện điện thoại.
+                                                 * Cùng lý do với ảnh ở bảng gợi ý: ẩn bằng CSS thì trình
+                                                 * duyệt vẫn tải, mà giỏ có bao nhiêu dòng là bấy nhiêu ảnh.
+                                                 */
+                                                ?>
+                                                <img class="pos-cart-thumb" alt="" loading="lazy"
+                                                    :src="item.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
+                                                    onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">
+                                            <?php endif; ?>
                                             <span x-show="isZeroValueGiftCartItem(item)" x-cloak
                                                 class="pos-cart-tag pos-cart-tag--gift"
                                                 title="Hàng tặng, đơn giá 0đ">TẶNG</span>
@@ -4678,6 +4934,17 @@ if (
                     <div class="pos-compact-customer">
                         <div class="pos-compact-customer__grid">
                             <div class="pos-compact-customer__main">
+                                <?php
+                                /*
+                                 * Ô TÌM KHÁCH — dựng sẵn vào biến, in ra đúng chỗ theo giao diện.
+                                 *
+                                 * Trên điện thoại nó xuống nằm trong dải tiền ghim đáy màn: gõ số
+                                 * điện thoại khách là việc làm ở gần cuối, ngay trước lúc thu tiền,
+                                 * mà khối Khách hàng thì nằm dưới cùng — mỗi lần cần lại phải cuộn
+                                 * qua cả giỏ hàng. Giao diện PC in nguyên tại chỗ, không đổi gì.
+                                 */
+                                ob_start();
+                                ?>
                                 <div class="pos-compact-field customer-search-container">
                                     <label class="pos-compact-field__label">Khách hàng</label>
                                     <div class="pos-compact-customer-search">
@@ -4746,6 +5013,12 @@ if (
                                         </div>
                                     </div>
                                 </div>
+                                <?php
+                                $tgs_customer_search_html = ob_get_clean();
+                                if (!$tgs_touch_theme) {
+                                    echo $tgs_customer_search_html;
+                                }
+                                ?>
 
                                 <!--
                                     Hai nút này TRƯỚC ĐÂY mở hai modal riêng, tự dựng bảng, tự
@@ -4781,6 +5054,7 @@ if (
                                 </div>
                             </div>
 
+<?php $tgs_fold_open('Thông tin khách hàng', 'tên · địa chỉ · MST · email'); ?>
                             <div class="pos-compact-customer__details">
                                 <div class="pos-compact-field">
                                     <label class="pos-compact-field__label">Tên KH</label>
@@ -4935,6 +5209,7 @@ if (
                                     </div>
                                 </div>
                             </div>
+<?php $tgs_fold_close(); ?>
 
                         </div>
                     </div>
@@ -4959,6 +5234,18 @@ if (
 
                         <div class="pos-compact-summary__totals" :class="getPaymentCardClass()"
                             x-init="initPaymentCardPrefs()">
+                            <?php
+                            /*
+                             * Giao diện điện thoại: hai ô hay dùng nhất lúc chốt đơn — tìm khách
+                             * và Hình thức TT — ghim luôn vào dải tiền, khỏi cuộn đi tìm.
+                             */
+                            if ($tgs_touch_theme && isset($tgs_customer_search_html)) {
+                                echo $tgs_customer_search_html;
+                            }
+                            if ($tgs_touch_theme && isset($tgs_payment_field_html)) {
+                                echo $tgs_payment_field_html;
+                            }
+                            ?>
                             <div class="pos-pay-tools">
                                 <button type="button" class="pos-pay-tool" x-on:click="togglePaymentCardMini()">
                                     <template x-if="!isPaymentCardMini">
@@ -5092,6 +5379,14 @@ if (
          * gọi open() vẫn chạy, style vẫn đổi, mà không có gì hiện ra cả.
          */
         include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-change-password-modal.php';
+
+        /*
+         * Dải tóm tắt hoạt động + hướng dẫn lần đầu.
+         *
+         * ĐẶT Ở GỐC như modal trên: hướng dẫn phải nằm trên mọi lớp phủ khác,
+         * mà lồng vào trong một nhánh đang ẩn thì nó không bao giờ hiện ra.
+         */
+        include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-onboarding-tour.php';
         ?>
 
         <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal"
@@ -5221,16 +5516,16 @@ if (
                             <table class="pos-compact-table pos-compact-table--promo">
                                 <thead>
                                     <tr>
-                                        <th>Chọn</th>
-                                        <th class="text-left">Loại</th>
-                                        <th class="text-left">Mã hàng</th>
-                                        <th class="text-left">Tên hàng</th>
-                                        <th class="text-left">ĐVT</th>
-                                        <th>SL tặng</th>
-                                        <th>SL tồn</th>
-                                        <th>Giá bán lẻ</th>
-                                        <th>Giá KM</th>
-                                        <th>Đã chọn</th>
+                                        <th data-promo-key="chon">Chọn</th>
+                                        <th data-promo-key="loai" class="text-left">Loại</th>
+                                        <th data-promo-key="sku" class="text-left">Mã hàng</th>
+                                        <th data-promo-key="ten" class="text-left">Tên hàng</th>
+                                        <th data-promo-key="dvt" class="text-left">ĐVT</th>
+                                        <th data-promo-key="sl_tang">SL tặng</th>
+                                        <th data-promo-key="sl_ton">SL tồn</th>
+                                        <th data-promo-key="gia_le">Giá bán lẻ</th>
+                                        <th data-promo-key="gia_km">Giá KM</th>
+                                        <th data-promo-key="da_chon">Đã chọn</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -5245,7 +5540,7 @@ if (
                                             ]"
                                             :title="row.outOfStock ? 'Hết tồn — không xuất quà được' : (row.disabled ? 'Trùng sản phẩm với khuyến mãi đã tick' : 'Bấm vào dòng để chọn / bỏ chọn')"
                                             x-on:click="togglePromotionSelectionRow(row.rowKey)">
-                                            <td class="text-center">
+                                            <td data-promo-key="chon" class="text-center">
                                                 <span class="pos-promo-check" aria-hidden="true"
                                                     :class="[row.selected ? 'is-checked' : '', row.disabled ? 'is-locked' : '']">
                                                     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20"
@@ -5258,13 +5553,13 @@ if (
                                             </td>
                                             <!-- "TẶNG 2" / "GIẢM 30%": đọc nhãn là biết loại ưu đãi và
                                                  mức ưu đãi, khỏi phải dò hai cột giá. -->
-                                            <td class="text-left">
+                                            <td data-promo-key="loai" class="text-left">
                                                 <span class="pos-promo-tag"
                                                     :class="row.outOfStock ? 'pos-promo-tag--off' : (row.rowType === 'gift' ? 'pos-promo-tag--gift' : 'pos-promo-tag--sale')"
                                                     x-text="row.outOfStock ? 'HẾT TỒN' : getPromotionSelectionRowTypeLabel(row)"></span>
                                             </td>
-                                            <td class="text-left" x-text="row.sku"></td>
-                                            <td class="text-left">
+                                            <td data-promo-key="sku" class="text-left" x-text="row.sku"></td>
+                                            <td data-promo-key="ten" class="text-left">
                                                 <div x-text="row.productName"></div>
                                                 <!-- Nhãn phân biệt hai dòng quà trông y hệt nhau:
                                                      cùng mã hàng, cùng chương trình, nhưng do hai
@@ -5273,13 +5568,13 @@ if (
                                                     class="pos-promo-trigger"
                                                     x-text="getGiftGroupLabel(row)"></div>
                                             </td>
-                                            <td class="text-left" x-text="row.unitName"></td>
-                                            <td x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
-                                            <td :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
+                                            <td data-promo-key="dvt" class="text-left" x-text="row.unitName"></td>
+                                            <td data-promo-key="sl_tang" x-text="row.giftQty > 0 ? formatNumber(row.giftQty) : ''"></td>
+                                            <td data-promo-key="sl_ton" :class="row.rowType === 'gift' && getPromotionSelectionRowDisplayStock(row) <= 0 ? 'text-red-600 font-semibold' : ''"
                                                 x-text="row.rowType === 'gift' ? formatNumber(getPromotionSelectionRowDisplayStock(row)) : ''">
                                             </td>
                                             <!-- Hàng tặng: 0đ, KHÔNG hiện giá bán lẻ của mã đó -->
-                                            <td>
+                                            <td data-promo-key="gia_le">
                                                 <template x-if="row.rowType === 'gift'">
                                                     <span class="pos-promo-free">0đ</span>
                                                 </template>
@@ -5289,8 +5584,8 @@ if (
                                                         x-text="row.retailPrice > 0 ? formatPrice(row.retailPrice) : ''"></span>
                                                 </template>
                                             </td>
-                                            <td x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
-                                            <td x-text="formatNumber(row.selectedQty || 0)"></td>
+                                            <td data-promo-key="gia_km" x-text="row.promoPrice !== '' ? formatPrice(row.promoPrice) : ''"></td>
+                                            <td data-promo-key="da_chon" x-text="formatNumber(row.selectedQty || 0)"></td>
                                         </tr>
                                     </template>
                                     <tr x-show="promotionSelectionRows.length === 0">
@@ -6189,10 +6484,27 @@ if (
         </div>
     </div>
 
-    <!-- Cash Input Modal (tiền mặt) -->
+    <!--
+        ═══════════════════════════════════════════════════════════════════════
+        ĐA HÌNH THỨC THANH TOÁN
+        ═══════════════════════════════════════════════════════════════════════
+
+        Bày sẵn MỌI hình thức đang có, mỗi cái một ô, xếp hai cột. Tick vào ô
+        nào là dùng hình thức đó — không còn "+ Thêm hình thức", không còn ô xổ
+        xuống chọn, không còn nút "Xóa".
+
+        Vì sao đổi: ba thao tác cũ (thêm dòng → chọn hình thức → nhập tiền) chỉ
+        để làm một việc, và nhân viên luôn phải nhớ hình thức nào đã dùng ở dòng
+        nào. Bày sẵn thì nhìn một cái là biết còn những cách nào.
+
+        Phần tiền chưa xếp vào đâu tự dồn về DÒNG CÂN BẰNG (quét mã, hoặc Thẻ
+        nếu shop chưa cấu hình QR), nên tổng luôn khớp tổng đơn mà không phải
+        bấm máy tính.
+    -->
     <div x-show="showSplitPaymentModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50" x-on:click="closeSplitPaymentModal()"></div>
-        <div class="relative bg-white rounded-2xl w-full max-w-3xl shadow-xl p-6">
+        <div class="relative bg-white rounded-2xl w-full max-w-4xl shadow-xl p-6"
+            style="max-height: 92vh; overflow-y: auto;">
             <div class="flex items-start justify-between gap-4 mb-4">
                 <div>
                     <h3 class="text-lg font-bold text-gray-800 mb-1">Đa hình thức thanh toán</h3>
@@ -6206,35 +6518,58 @@ if (
                     x-on:click="closeSplitPaymentModal()">Đóng</button>
             </div>
 
-            <div class="space-y-3 mb-4">
-                <template x-for="(row, idx) in splitPayments" :key="'compact_split_' + idx">
-                    <div class="flex gap-2">
-                        <select
-                            class="w-full border border-gray-300 rounded-xl px-3 py-3 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                            :value="row.method" x-on:change="handleCompactSplitMethodChange(idx, $event.target.value)">
-                            <template x-for="option in getSplitMethodOptions(idx)" :key="option.value">
-                                <option :value="option.value" :disabled="option.disabled" x-text="option.label">
-                                </option>
-                            </template>
-                        </select>
+            <!--
+                Hướng dẫn gói trong MỘT dòng.
+                Ba dòng như bản trước đẩy hàng nút xuống dưới mép màn — nhân viên
+                phải cuộn mới bấm được Xác nhận, mà đó là nút bấm mỗi đơn.
+            -->
+            <p class="mb-3 text-xs text-sky-800 bg-sky-50 border border-sky-200 rounded-lg px-3 py-2">
+                Tick hình thức khách trả · phần còn lại tự dồn vào
+                <strong x-text="getSplitMethodLabel(getSplitBalanceMethod())"></strong>
+                · voucher có mệnh giá chỉ nhận bội số (20K/37K), voucher thường nhập tự do
+            </p>
 
-                        <input type="text" inputmode="numeric"
-                            class="w-full border border-gray-300 rounded-xl px-4 py-3 text-lg font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400"
-                            :value="row.amount ? formatNumber(row.amount) : ''" placeholder="0"
-                            x-on:input="updateCompactSplitAmount(idx, $event.target.value)">
+            <!--
+                MỖI HÌNH THỨC MỘT HÀNG NGANG, hai cột.
+                Bản trước mỗi hình thức là một thẻ vuông cao gần 130px: năm hình
+                thức chiếm hơn nửa màn, đẩy hàng nút ra ngoài. Xếp ngang thì một
+                hàng còn ~50px, cả năm vừa gọn trong một khung nhìn.
+            -->
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-2 mb-3">
+                <template x-for="(row, idx) in splitPayments" :key="'compact_split_' + row.method">
+                    <div class="rounded-lg border px-2.5 py-2 transition-colors"
+                        :class="row.active
+                            ? (getSplitRowError(idx) ? 'border-rose-300 bg-rose-50' : 'border-cyan-300 bg-cyan-50')
+                            : 'border-gray-200 bg-white'">
 
-                        <button type="button"
-                            class="rounded-xl border border-red-200 bg-red-50 px-3 py-3 text-sm font-medium text-red-600 hover:bg-red-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                            :disabled="splitPayments.length <= 2" x-on:click="removeCompactSplitRow(idx)">Xóa</button>
+                        <div class="flex items-center gap-2">
+                            <!-- Chỉ bọc <label> quanh ô tick và tên: bọc cả ô số thì
+                                 bấm vào ô số cũng bật/tắt hình thức -->
+                            <label class="flex items-center gap-2 cursor-pointer select-none min-w-0 flex-1">
+                                <input type="checkbox" class="h-4 w-4 shrink-0 rounded border-gray-300 text-cyan-600"
+                                    :checked="row.active" x-on:change="toggleSplitRowActive(idx)">
+                                <span class="text-sm font-medium text-gray-800 truncate" x-text="row.label"></span>
+                            </label>
+
+                            <input type="text" inputmode="numeric"
+                                class="w-32 shrink-0 border rounded-lg px-2 py-1.5 text-base font-bold text-right focus:outline-none focus:ring-2 focus:ring-cyan-400 disabled:bg-gray-50 disabled:text-gray-300"
+                                :class="getSplitRowError(idx) ? 'border-rose-300' : 'border-gray-300'"
+                                :disabled="!row.active" :value="row.amount ? formatNumber(row.amount) : ''"
+                                placeholder="0" x-on:input="updateCompactSplitAmount(idx, $event.target.value)">
+                        </div>
+
+                        <!-- Chỉ chiếm chỗ khi có gì để nói: đếm số tờ, hoặc câu sai -->
+                        <p x-show="row.active && isSplitVoucherMethod(row.method) && !getSplitRowError(idx)" x-cloak
+                            class="mt-1 ml-6 text-[11px] font-semibold text-cyan-700"
+                            x-text="getSplitVoucherCount(idx) + ' tờ'"></p>
+
+                        <p x-show="row.active && getSplitRowError(idx)" x-cloak
+                            class="mt-1 ml-6 text-[11px] font-semibold text-rose-600" x-text="getSplitRowError(idx)"></p>
                     </div>
                 </template>
             </div>
 
-            <div class="flex items-center justify-between gap-3 mb-4">
-                <button type="button"
-                    class="rounded-xl border border-cyan-300 bg-cyan-50 px-4 py-2.5 text-sm font-semibold text-cyan-700 hover:bg-cyan-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                    :disabled="!canAddSplitPaymentRow()" x-on:click="addCompactSplitRow()">+ Thêm hình thức</button>
-
+            <div class="flex items-center justify-end gap-3 mb-4">
                 <div class="text-right text-sm">
                     <div class="text-gray-500">Đã nhập:
                         <span class="font-semibold text-gray-800" x-text="formatNumber(getSplitTotal())"></span>
@@ -6255,12 +6590,16 @@ if (
                 </div>
             </div>
 
-            <div class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 mb-5 text-sm text-amber-800">
-                Nếu có dòng quét mã với số tiền lớn hơn 0, sau khi lưu bill hệ thống sẽ tự mở mã QR đúng số tiền của
-                dòng đó.
-            </div>
+            <p class="mb-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                Có dòng quét mã thì sau khi lưu bill hệ thống tự mở mã QR đúng số tiền dòng đó.
+            </p>
 
-            <div class="flex gap-3">
+            <!--
+                Hàng nút GHIM ĐÁY hộp thoại. Danh sách hình thức có thể dài thêm
+                khi shop cấu hình nhiều cổng quét mã — nút chốt đơn không được
+                trôi theo nó ra khỏi màn.
+            -->
+            <div class="flex gap-3 sticky bottom-0 bg-white pt-2">
                 <button type="button"
                     class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
                     x-on:click="closeSplitPaymentModal()">Hủy (Esc)</button>
@@ -6353,15 +6692,19 @@ if (
     <div x-show="showCashInputModal" class="fixed inset-0 z-50 flex items-center justify-center p-4" x-cloak>
         <div class="fixed inset-0 bg-black bg-opacity-50"></div>
         <!--
-            MÀN THU TIỀN MẶT — CHỈ LÀ MỘT HỘP XÁC NHẬN.
+            MÀN THU TIỀN MẶT — MÁY TÍNH NHẨM CHO NHÂN VIÊN.
 
-            Bản này thu đúng số tiền trên hoá đơn: không nợ, không thối. Tiền lẻ
-            nhân viên và khách tự trao đổi, hệ thống không ghi nhận. Vậy nên
-            không còn ô "Khách đưa" / "Trả lại khách", không còn dòng thu dôi —
-            gõ được hai ô đó tức là mở lại đường bán nợ, mà bill in ra lại ghi
-            một số khác số khách trả.
+            Ô "Khách đưa" điền sẵn đúng tiền hoá đơn: khách đưa vừa đủ thì Enter
+            là xong. Khách đưa dư thì gõ đè, máy tính hộ tiền thối ngay bên dưới
+            — chỗ nhẩm tay hay nhầm nhất trong cả ca.
 
-            Còn đúng một câu hỏi: đã thu đủ chưa. Enter là xong.
+            TIỀN GHI SỔ KHÔNG PHỤ THUỘC Ô ĐÓ. Phiếu thu luôn đúng bằng tổng đơn,
+            vì tiền trả lại được tính bằng khách đưa − tổng đơn, nên thực nhận
+            (đưa − trả lại) rút gọn lại đúng bằng tổng đơn. Đó cũng là lý do ô
+            trả lại chỉ hiện chứ không cho gõ.
+
+            Bản có ô nhập tự do cả hai chiều (bán nợ, thu dôi) là luồng CŨ và đã
+            bỏ — đừng dựng lại từ đây.
 
             Chiều cao đặt bằng inline style: Tailwind ở đây là bản build sẵn,
             class kiểu max-h-[92vh] phải khai tay mới có.
@@ -6378,20 +6721,55 @@ if (
                 </div>
 
                 <h3 class="text-lg font-bold text-gray-900">Thu tiền mặt</h3>
-                <p class="mt-1 text-sm text-gray-500">Thu đủ số tiền dưới đây rồi bấm xác nhận</p>
+                <p class="mt-1 text-sm text-gray-500">Gõ số khách đưa, máy tính hộ tiền trả lại khách</p>
 
-                <div class="mt-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200 px-4 py-4">
-                    <p class="text-3xl font-extrabold text-emerald-700 leading-none">
-                        <span x-text="formatNumber(getCashDueAmount())"></span><span class="text-xl"> đ</span>
-                    </p>
+                <!-- Tiền phải thu: con số của hoá đơn, không bao giờ đổi -->
+                <div class="mt-4 flex items-center justify-between rounded-xl bg-slate-50 border border-slate-200 px-4 py-2.5">
+                    <span class="text-sm text-slate-500">Tiền hàng phải thu</span>
+                    <span class="text-lg font-bold text-slate-800">
+                        <span x-text="formatNumber(getCashDueAmount())"></span> đ
+                    </span>
                 </div>
+
+                <!-- Khách đưa: ô DUY NHẤT gõ được trong màn này -->
+                <div class="mt-3 text-left">
+                    <label class="block text-xs font-semibold uppercase tracking-wide text-slate-500 mb-1">
+                        Khách đưa
+                    </label>
+                    <input type="text" inputmode="numeric" x-ref="cashInputField"
+                        class="w-full rounded-2xl border-2 px-4 py-3 text-2xl font-extrabold text-right focus:outline-none"
+                        :class="getCashValidationError()
+                            ? 'border-rose-300 bg-rose-50 text-rose-700'
+                            : 'border-emerald-200 bg-emerald-50 text-emerald-700'"
+                        x-model="cashInputValue"
+                        x-on:input="onCashGivenInput($event)"
+                        x-on:focus="$event.target.select()"
+                        x-on:keydown.enter.prevent="handleCashInputEnter()">
+                </div>
+
+                <!--
+                    Tiền trả lại: CHỈ HIỆN, không cho gõ.
+
+                    Số này luôn bằng khách đưa − tiền hàng, nhờ vậy tiền thực
+                    nhận luôn đúng bằng hoá đơn. Cho sửa là phá mất chỗ đó.
+                -->
+                <div class="mt-3 flex items-center justify-between rounded-xl bg-amber-50 border border-amber-200 px-4 py-3">
+                    <span class="text-sm font-semibold text-amber-700">Trả lại khách</span>
+                    <span class="text-2xl font-extrabold text-amber-700">
+                        <span x-text="formatNumber(getCashChangeSuggestion())"></span> đ
+                    </span>
+                </div>
+
+                <p x-show="getCashValidationError()" x-cloak
+                    class="mt-2 text-sm font-semibold text-rose-600" x-text="getCashValidationError()"></p>
 
             </div>
 
             <div class="px-6 pb-6 flex gap-3">
                 <button class="flex-1 py-3 rounded-xl border border-gray-300 text-gray-600 font-medium hover:bg-gray-50"
                     x-on:click="showCashInputModal = false">Hủy (Esc)</button>
-                <button class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700"
+                <button class="flex-1 py-3 rounded-xl bg-blue-600 text-white font-bold hover:bg-blue-700 disabled:opacity-50"
+                    :disabled="!!getCashValidationError()"
                     x-on:click="confirmCashInput()">Xác nhận (Enter)</button>
             </div>
         </div>
@@ -6771,7 +7149,7 @@ if (
             <div class="flex-1 flex min-h-0 overflow-hidden">
 
                 <!-- LEFT: item checklist -->
-                <div class="flex-shrink-0 bg-white flex flex-col overflow-y-auto border-r border-gray-200"
+                <div class="pos-tax-review__check flex-shrink-0 bg-white flex flex-col overflow-y-auto border-r border-gray-200"
                     style="width:420px;"
                     x-on:change="if(window.tgsCalcInvoicePreview){ viettelItemReview._preview = window.tgsCalcInvoicePreview([], (viettelItemReview.taxBillItems||[]).filter(function(it){ return !it.excluded; }), viettelItemReview.under24MainSkus||[]); }">
                     <div class="px-4 py-4 space-y-3">
@@ -7070,8 +7448,14 @@ if (
                     </div>
                 </div><!-- /LEFT -->
 
-                <!-- RIGHT: invoice preview -->
-                <div class="flex-1 bg-gray-100 overflow-y-auto">
+                <!--
+                    RIGHT: invoice preview
+
+                    Đặt tên class để giao diện màn chạm gọi tới được: trên máy tính
+                    bảng và điện thoại, tờ hoá đơn này bị bóp còn hơn 300px, chữ
+                    xuống dòng từng từ, đọc không ra — ở đó bỏ hẳn nó đi.
+                -->
+                <div class="pos-tax-review__preview flex-1 bg-gray-100 overflow-y-auto">
 
                     <!-- KHÔNG CÓ DÒNG NÀO KHAI THUẾ: bỏ hẳn tờ hoá đơn.
                          Tờ hoá đơn toàn số 0 chẳng nói lên điều gì, chỉ làm nhân
@@ -10220,7 +10604,28 @@ if (
                 return;
             }
 
-            function openModal(title, url) {
+            /*
+             * Trang tiện ích nào ứng với sự kiện nào.
+             *
+             * Tách riêng từng trang chứ không gộp một sự kiện "mở trang": câu
+             * hỏi cần trả lời là nhân viên hay dùng CHỨC NĂNG nào, mà gộp lại
+             * thì mọi trang thành một con số chung vô nghĩa.
+             */
+            var COMPACT_PAGE_EVENT = {
+                'pos-orders': 'order_list_view',
+                'pos-dashboard': 'dashboard_open',
+                'pos-cskh-log': 'cskh_view',
+                'pos-viettel-tax': 'tax_list_view',
+                'pos-internal-transfers': 'internal_transfer_list_view',
+                /*
+                 * Đây là DANH SÁCH phiếu hoàn, không phải tạo phiếu hoàn.
+                 * 'return_create' đã có sẵn cho việc tạo — đặt trùng tên thì
+                 * báo cáo sẽ đếm người xem danh sách thành người tạo phiếu.
+                 */
+                'pos-return-history': 'return_list_view'
+            };
+
+            function openModal(title, url, source) {
                 var normalizedUrl = String(url || '').trim();
                 if (!normalizedUrl || normalizedUrl === '#') {
                     return;
@@ -10237,6 +10642,38 @@ if (
                 iframe.src = normalizedUrl;
                 modal.style.display = 'flex';
                 document.body.style.overflow = 'hidden';
+
+                /*
+                 * GHI NHẬN Ở ĐÂY — PHỄU DUY NHẤT.
+                 *
+                 * Trang tiện ích mở được từ hai đường: nút trong Alpine ("Khách
+                 * mua hôm nay") và menu (thuộc tính data-compact-page-trigger).
+                 * Cả hai đều đổ về hàm này. Ghi ở từng nút thì thêm nút mới là
+                 * quên, ghi ở đây thì không bỏ sót đường nào.
+                 *
+                 * Chỉ đẩy vào bộ đệm, không gọi mạng — xem pos-activity-beacon.js.
+                 */
+                if (window.tgsPosActivity) {
+                    var slug = '';
+                    try {
+                        slug = new URL(normalizedUrl, window.location.origin).pathname
+                            .replace(/\/+$/, '').split('/').pop();
+                    } catch (e) {}
+
+                    /*
+                     * `source` do CHỖ GỌI truyền vào: nút nào trên màn bán hàng,
+                     * hay từ menu. Không suy ra được từ url — cùng một trang mở
+                     * được từ mấy đường khác nhau, mà đúng cái đó mới là hành vi
+                     * cần đo. Không ai truyền thì mặc định là menu.
+                     */
+                    window.tgsPosActivity.push(
+                        COMPACT_PAGE_EVENT[slug] || 'page_open',
+                        {
+                            page: slug || 'tien-ich',
+                            source: String(source || 'menu')
+                        }
+                    );
+                }
             }
 
             function closeModal() {
@@ -10283,7 +10720,7 @@ if (
                 if (trigger) {
                     event.preventDefault();
                     closeCompactMenuGroups();
-                    openModal(trigger.dataset.modalTitle, trigger.dataset.modalUrl);
+                    openModal(trigger.dataset.modalTitle, trigger.dataset.modalUrl, 'menu');
                     return;
                 }
 
@@ -10326,9 +10763,9 @@ if (
              * cả hai dùng CHUNG một hàm, thay vì viết bản mở modal thứ hai rồi
              * hai bản lệch nhau.
              */
-            window.tgsPosOpenPageModal = function(title, url) {
+            window.tgsPosOpenPageModal = function(title, url, source) {
                 closeCompactMenuGroups();
-                openModal(title, url);
+                openModal(title, url, source);
             };
 
             /*

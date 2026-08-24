@@ -31,6 +31,45 @@ class TGS_POS_Shop_Theme
     const OPTION = 'tgs_pos_shop_theme';
     const DEFAULT_KEY = 'mac_dinh';
 
+    /*
+     * ── HAI BẢN MÀN CHẠM KHÔNG NẰM TRONG MENU CHỌN ────────────────────────
+     *
+     * Giao diện lưu trong option là giao diện của MÁY BÁN HÀNG Ở QUẦY — máy để
+     * bàn. Còn khi chính người đó mở màn bán hàng bằng điện thoại hay máy tính
+     * bảng thì cái đã lưu không còn đúng nữa: màn 390px mà bày theo kiểu máy
+     * bàn thì không bán được.
+     *
+     * Nên hai bản màn chạm bỏ hẳn khỏi menu chọn (đánh dấu 'auto_only') và tự
+     * bật theo BỀ NGANG MÀN đang mở:
+     *
+     *      < 650px            → Điện thoại
+     *      650px … 1024px     → Máy tính bảng
+     *      > 1024px           → đúng giao diện đã lưu trong option
+     *
+     * Nhờ vậy giao diện cấu hình cho máy quầy không bao giờ bị một lần mở bằng
+     * điện thoại ghi đè mất.
+     */
+    const COOKIE = 'tgs_pos_ux';
+
+    /** Ngưỡng chia khổ màn. Sửa ở đây thì cả PHP lẫn JS dò khổ đều theo. */
+    const MAX_MOBILE = 650;
+    const MAX_TABLET = 1024;
+
+    /**
+     * Khổ màn → khoá giao diện tự bật. Khổ máy bàn không ép gì cả.
+     *
+     * Máy tính bảng đi bản riêng, nhưng bản đó DỰNG TRÊN bản điện thoại — xem
+     * theme-may-tinh-bang.php.
+     */
+    private static function band_map()
+    {
+        return [
+            'mobile' => 'dien_thoai',
+            'tablet' => 'may_tinh_bang',
+            'pc'     => '',
+        ];
+    }
+
     /**
      * Site này đã có người mở menu chọn giao diện lần nào chưa.
      *
@@ -79,6 +118,49 @@ class TGS_POS_Shop_Theme
                 'preview'     => 'banner_ban_hang_quoc_khanh.webp',
             ],
 
+            /*
+             * HAI BẢN CHO MÀN CHẠM — KHÔNG AI CHỌN, TỰ BẬT THEO KHỔ MÀN.
+             *
+             * Khác các giao diện còn lại ở chỗ: chúng không chỉ đổi màu mà đổi
+             * cả CÁCH BÀY — nút to lên, cột ít đi, bảng hàng thành thẻ.
+             *
+             * 'auto_only' => hai bản này không hiện trong menu chọn và không
+             * lưu được vào option (xem hằng số COOKIE ở trên). Chúng chỉ bật
+             * khi bề ngang màn đang mở rơi vào đúng khổ của chúng.
+             */
+            'may_tinh_bang' => [
+                'label'       => 'Máy tính bảng',
+                'note'        => 'Bày như bản điện thoại nhưng trải hết bề ngang: thẻ hàng hai cột, chữ lớn hơn.',
+                /*
+                 * HAI CLASS, KHÔNG PHẢI MỘT.
+                 *
+                 * Bản máy tính bảng là bản điện thoại nới rộng ra, không phải
+                 * một bộ CSS khác. Khung mang cả 'pos-shop-theme--mobile' nên
+                 * toàn bộ cách bày đã chỉnh xong của bản điện thoại (bảng hàng
+                 * thành thẻ, dải tiền ghim đáy, ô tìm khách trong dải, nút xoá
+                 * dòng) áp thẳng vào đây; class 'pos-shop-theme--tablet' chỉ
+                 * dùng cho phần chỉnh lại theo màn rộng.
+                 *
+                 * Nhờ vậy sửa cách bày là sửa MỘT nơi. Nuôi hai bộ CSS song
+                 * song thì sớm muộn hai máy cũng hiện hai kiểu.
+                 */
+                'shell_class' => 'pos-shop-theme--mobile pos-shop-theme--tablet',
+                'file'        => 'theme-may-tinh-bang.php',
+                'preview'     => '',
+                'preview_bg'  => 'linear-gradient(150deg, #0F766E 0%, #14B8A6 45%, #E7F1F0 100%)',
+                'auto_only'   => true,
+            ],
+
+            'dien_thoai' => [
+                'label'       => 'Điện thoại',
+                'note'        => 'Bảng hàng thành thẻ, tổng tiền và nút Thanh toán dính đáy màn.',
+                'shell_class' => 'pos-shop-theme--mobile',
+                'file'        => 'theme-dien-thoai.php',
+                'preview'     => '',
+                'preview_bg'  => 'linear-gradient(150deg, #4F46E5 0%, #7C3AED 45%, #EDECFD 100%)',
+                'auto_only'   => true,
+            ],
+
             'xanh_la' => [
                 'label'       => 'Xanh lá',
                 'note'        => 'Tông xanh lá trên nền trắng ngà, nhẹ mắt cho ca dài.',
@@ -103,13 +185,74 @@ class TGS_POS_Shop_Theme
         return apply_filters('tgs_pos_shop_themes', $themes);
     }
 
+    /** Danh mục CHỌN ĐƯỢC: bỏ hai bản tự bật theo khổ màn. */
+    public static function selectable()
+    {
+        return array_filter(self::themes(), static function ($theme) {
+            return empty($theme['auto_only']);
+        });
+    }
+
+    /** Giao diện này có phải bản tự bật theo khổ màn không. */
+    public static function is_auto_only($key)
+    {
+        $theme = self::themes()[sanitize_key((string) $key)] ?? null;
+
+        return is_array($theme) && !empty($theme['auto_only']);
+    }
+
+    /**
+     * Khổ màn của MÁY ĐANG MỞ, do JS đo rồi ghi vào cookie.
+     *
+     * Không có cookie thì coi như máy bàn. Đó là mặc định an toàn: máy quầy là
+     * số đông, và đoán sai theo hướng này chỉ tốn đúng một lần tải lại (JS đo
+     * xong ghi cookie rồi tải lại — xem partial do-kho-man.php).
+     *
+     * KHÔNG đoán bằng User-Agent: chuỗi đó vừa hay sai vừa không cho biết cửa
+     * sổ đang rộng bao nhiêu, mà cách bày phụ thuộc bề ngang chứ không phụ
+     * thuộc máy là máy gì.
+     */
+    public static function device_band()
+    {
+        $band = isset($_COOKIE[self::COOKIE]) ? sanitize_key((string) $_COOKIE[self::COOKIE]) : '';
+
+        return isset(self::band_map()[$band]) ? $band : 'pc';
+    }
+
+    /** Khoá giao diện bị khổ màn ép dùng, rỗng nếu là khổ máy bàn. */
+    public static function device_key()
+    {
+        $key = self::band_map()[self::device_band()] ?? '';
+
+        return isset(self::themes()[$key]) ? $key : '';
+    }
+
+    /**
+     * Khoá đã LƯU trong option — giao diện của máy quầy.
+     *
+     * Bỏ qua hai bản màn chạm kể cả khi option còn sót lại từ hồi chúng vẫn
+     * chọn được: máy bàn mà bày theo kiểu điện thoại thì không bán nổi.
+     */
+    public static function saved_key()
+    {
+        $key = sanitize_key((string) get_option(self::OPTION, self::DEFAULT_KEY));
+
+        if (!isset(self::themes()[$key]) || self::is_auto_only($key)) {
+            return self::DEFAULT_KEY;
+        }
+
+        return $key;
+    }
+
     /**
      * Khoá giao diện đang dùng của site này.
      *
      * Thứ tự ưu tiên:
      *   1. ?shop_theme=... trên URL — xem thử, KHÔNG lưu, không ảnh hưởng ai
-     *   2. Option của site
-     *   3. Mặc định
+     *      (vẫn nhận cả hai bản màn chạm, để còn xem thử trên máy tính)
+     *   2. Khổ màn đang mở — điện thoại / máy tính bảng
+     *   3. Option của site — giao diện của máy quầy
+     *   4. Mặc định
      */
     public static function active_key()
     {
@@ -122,9 +265,12 @@ class TGS_POS_Shop_Theme
             }
         }
 
-        $key = sanitize_key((string) get_option(self::OPTION, self::DEFAULT_KEY));
+        $device = self::device_key();
+        if ($device !== '') {
+            return $device;
+        }
 
-        return isset($themes[$key]) ? $key : self::DEFAULT_KEY;
+        return self::saved_key();
     }
 
     /** Mô tả giao diện đang dùng, luôn hợp lệ. */
@@ -151,7 +297,7 @@ class TGS_POS_Shop_Theme
     public static function save($key)
     {
         $key = sanitize_key((string) $key);
-        if (!isset(self::themes()[$key])) {
+        if (!isset(self::themes()[$key]) || self::is_auto_only($key)) {
             $key = self::DEFAULT_KEY;
         }
 
@@ -201,6 +347,26 @@ class TGS_POS_Shop_Theme
         if (file_exists($path)) {
             include $path;
         }
+    }
+
+    /**
+     * In đoạn JS đo bề ngang màn và ghi vào cookie.
+     *
+     * @param bool $reload Tải lại trang khi khổ đo được khác khổ mà máy chủ vừa
+     *                     dựng. Chỉ bật ở màn bán hàng — nơi cách bày thật sự
+     *                     đổi theo khổ.
+     */
+    public static function render_device_probe($reload = false)
+    {
+        $path = TMDPOS_PLUGIN_PATH . 'templates/front/partials/shop-theme/do-kho-man.php';
+        if (!file_exists($path)) {
+            return;
+        }
+
+        $tgs_ux_band = self::device_band();
+        $tgs_ux_reload = (bool) $reload;
+
+        include $path;
     }
 
     /* -------------------------------------------------------------------------

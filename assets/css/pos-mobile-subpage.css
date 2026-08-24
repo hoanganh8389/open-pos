@@ -1,0 +1,207 @@
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ * LỚP ĐIỆN THOẠI CHO CÁC TRANG CON CỦA POS
+ *
+ * Các trang tiện ích (Tổng quan, Đơn hàng, Sổ CSKH, Báo cáo…) mở trong iframe
+ * và dùng chung templates/front/partials/pos-layout-common.php. Layout đó tự
+ * phát <body class="pos-ui-v2">, KHÔNG đi qua hệ thống chủ đề của màn bán hàng
+ * — nên class pos-theme-mobile không với tới đây được. Phải bắt bằng media
+ * query, và phải đặt ở một file dùng chung như file này, đừng rải CSS vào từng
+ * trang.
+ *
+ * ── BẢNG BẢY CỘT TRÊN MÀN 390px ─────────────────────────────────────────────
+ *
+ * Shop cầm điện thoại đi giữa kệ để đối chiếu tồn. Bảng nhiều cột thì mã hàng
+ * và tồn nằm khuất bên phải, phải vuốt ngang mới thấy — một tay cầm hàng, một
+ * tay vuốt, vừa chậm vừa dễ đọc nhầm dòng.
+ *
+ * File này biến bảng thành DANH SÁCH THẺ: mỗi dòng một khối, mỗi ô một hàng
+ * kèm nhãn của nó. Không còn thanh cuộn ngang nào.
+ *
+ * ── BẬT CHO BẢNG NÀO ────────────────────────────────────────────────────────
+ *
+ * Không bật đại trà: mỗi bảng có số cột và mức quan trọng khác nhau. Khai ở
+ * chỗ gọi tgs_pos_render_filter_table_card():
+ *
+ *     'mobile_cards' => true,
+ *
+ * Nó gắn class .pos-mobile-cards vào <table> và .pos-mobile-cards-wrap vào
+ * khung bọc. Nhãn từng ô lấy từ thuộc tính data-col trên <td> — phần dựng
+ * <td> nằm ở JS của từng trang nên phải tự gắn vào đó.
+ *
+ * Muốn xếp các ô theo kiểu riêng (ví dụ màn kiểm hàng cho tồn cuối ra một ô to
+ * bên phải) thì đè thêm ở CSS của chính trang đó. File này chỉ lo phần cơ chế.
+ * ═══════════════════════════════════════════════════════════════════════════
+ */
+
+@media (max-width: 700px) {
+
+    /*
+     * KHUNG BỌC.
+     *
+     * pos-smart-grid.js gắn class .pos-smart-grid-wrap vào khung bọc, và CSS
+     * hệ thống cho nó `max-height: calc(100vh - 190px)` cùng `overflow: auto
+     * !important` — tức là một ô cuộn riêng cao cố định nằm giữa trang. Trên
+     * điện thoại thứ đó thành cái hộp rỗng cao ngoẵng, cuộn trong cuộn ngoài
+     * đá nhau. Trả lại cho trang tự cuộn dọc.
+     *
+     * Phải có !important vì bên kia cũng !important.
+     */
+    body.pos-ui-v2 .pos-mobile-cards-wrap {
+        max-height: none !important;
+        overflow: visible !important;
+        border: 0;
+        background: transparent;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards {
+        display: block;
+        /*
+         * pos-smart-grid.js ghi THẲNG width bằng px vào thẻ <table> và vào
+         * <colgroup> (inline style) — đó chính là thứ sinh ra thanh cuộn
+         * ngang. Không ép lại thì mọi thứ khác vô nghĩa.
+         */
+        width: 100% !important;
+        min-width: 0 !important;
+        table-layout: auto;
+        border-collapse: collapse;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards colgroup,
+    body.pos-ui-v2 table.pos-mobile-cards thead {
+        /*
+         * Giấu luôn cả hàng lọc theo cột: bảy ô lọc nhét vừa màn 390px thì mỗi
+         * ô rộng chừng 40px, gõ không nổi. Trang nào cần lọc trên điện thoại
+         * thì cho một ô tìm nhanh riêng ở trên bảng.
+         */
+        display: none;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tbody {
+        display: block;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tbody tr {
+        display: block;
+        padding: 9px 10px;
+        border-bottom: 1px solid var(--pos-ui-border);
+        background: var(--pos-ui-surface);
+    }
+
+    /*
+     * GỠ KIỂU CỦA BẢNG RA KHỎI Ô — ĐOẠN QUAN TRỌNG NHẤT FILE NÀY.
+     *
+     * CSS hệ thống đặt cho mọi ô của .pos-smart-grid:
+     *     height: 30px; max-width: 0; overflow: hidden;
+     *     white-space: nowrap; text-overflow: ellipsis;
+     *
+     * `max-width: 0` là mẹo cắt chữ bằng dấu ba chấm, chỉ đúng khi bảng còn là
+     * bảng (table-layout: fixed tự chia lại bề rộng). Vừa đổi ô sang display
+     * block/grid là nó co về đúng 0 — màn hình thành cái hộp rỗng với vài chữ
+     * dựng đứng bên mép. Đây chính là lỗi của bản trước, quên reset bốn dòng
+     * dưới đây.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tbody td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        height: auto;
+        max-width: none;
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+        padding: 1px 0 !important;
+        border: 0;
+    }
+
+    /* Bỏ hàng tiêu đề rồi thì mỗi ô phải tự mang nhãn của nó */
+    body.pos-ui-v2 table.pos-mobile-cards tbody td[data-col]::before {
+        content: attr(data-col);
+        flex: 0 0 auto;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--pos-ui-text-muted, #94a3b8);
+    }
+
+    /* Ô không khai nhãn thì cho chiếm trọn hàng, khỏi lệch */
+    body.pos-ui-v2 table.pos-mobile-cards tbody td:not([data-col]) {
+        display: block;
+    }
+
+    /*
+     * Hàng tiêu đề nhóm và dòng "chưa có dữ liệu" dùng colspan. Chúng phải
+     * trải hết bề ngang, và không được dính mấy nhánh ẩn ô mà từng trang khai
+     * thêm — nên để !important ngay ở đây.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tbody td[colspan] {
+        display: block !important;
+        grid-column: 1 / -1;
+        text-align: left;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tbody td[colspan]::before {
+        content: none;
+    }
+
+    /*
+     * HÀNG TỔNG Ở CUỐI BẢNG.
+     *
+     * pos-smart-grid.js tự sinh một <tfoot> cộng tổng từng cột (ensureFooter).
+     * Để nguyên dạng bảng thì bảy ô tổng bị bóp vào 390px, nhìn ra một dãy số
+     * cụt lủn không hiểu gì. Nó lại đúng là thứ có ích lúc kiểm hàng — đang
+     * xem bao nhiêu mặt hàng, tổng tồn là bao nhiêu — nên cho thành một dải
+     * tóm tắt chứ đừng giấu đi.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tfoot {
+        display: block;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tfoot tr {
+        display: block;
+        padding: 9px 10px;
+        border-top: 2px solid var(--pos-ui-border);
+        background: #f8fafc;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tfoot td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+        height: auto;
+        max-width: none;
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+        padding: 1px 0 !important;
+        border: 0;
+        font-weight: 700;
+    }
+
+    body.pos-ui-v2 table.pos-mobile-cards tfoot td[data-col]::before {
+        content: attr(data-col);
+        flex: 0 0 auto;
+        font-size: 11px;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.03em;
+        color: var(--pos-ui-text-muted, #94a3b8);
+    }
+
+    /*
+     * Cột chữ (tên, mã…) không cộng tổng được nên ô để rỗng. Vẫn in nhãn thì
+     * thành mấy dòng "MÃ HÀNG" trơ trọi chẳng có số nào — bỏ hẳn ô đó đi.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tfoot td:empty {
+        display: none;
+    }
+
+    /* Nút xuất Excel trên điện thoại chiếm chỗ mà gần như không ai bấm */
+    body.pos-ui-v2 .pos-mobile-cards-wrap ~ .pos-table-tools,
+    body.pos-ui-v2 .pos-table-tools:has(+ .pos-mobile-cards-wrap) {
+        display: none;
+    }
+}

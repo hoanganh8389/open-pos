@@ -62,7 +62,7 @@ class TGS_POS_QR_Frontend
             'pos', 'pos-dashboard', 'pos-customers', 'pos-orders', 'pos-selling-policies',
             'pos-settings', 'pos-viettel-tax', 'pos-transfer-request', 'pos-transfer-request-create',
             'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
-            'pos-money-transfer', 'pos-money-transfer-create', 'pos-return-history',
+            'pos-money-transfer', 'pos-money-transfer-create', 'pos-return-history', 'pos-activity-log',
             'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report',
             'pos-sales-summary', 'pos-stock-max-existing', 'pos-stock-max-new',
             'pos-expiring', 'pos-training',
@@ -101,9 +101,17 @@ class TGS_POS_QR_Frontend
             'canEdit'    => TGS_POS_QR_Config::can_submit(),
             'shopName'   => get_bloginfo('name'),
 
-            // Chưa gửi đủ là khoá, và khoá ở MỌI trang POS: chặn mỗi trang bán
-            // hàng thì nhân viên sang Đơn hàng hay Sổ CSKH là làm việc tiếp được.
-            'locked'     => !TGS_POS_QR_Config::is_configured(),
+            /*
+             * CHƯA GỬI ẢNH THÌ VẪN BÁN HÀNG ĐƯỢC.
+             *
+             * Bản trước khoá cứng: chưa gửi đủ ảnh QR và ảnh phiếu là không đóng
+             * modal được, không bán được. Đứng ở quầy mà chưa kịp chụp ảnh thì
+             * cả cửa hàng dừng lại — cái giá đó lớn hơn nhiều so với việc thu
+             * ảnh chậm vài hôm.
+             *
+             * Nay chỉ còn là lời nhắc: tự mở khi chưa gửi đủ, nhưng bấm "Để
+             * sau" là đóng được và bán tiếp.
+             */
             'autoOpen'   => !TGS_POS_QR_Config::is_configured(),
         ));
     }
@@ -124,9 +132,6 @@ class TGS_POS_QR_Frontend
         // Danh sách thứ còn thiếu - modal nói thẳng ra để shop bổ sung đúng cái
         // đang thiếu, không bắt làm lại từ đầu
         $missing = TGS_POS_QR_Config::missing_items();
-
-        // Chưa gửi đủ thì modal khoá lại: không in nút đóng, không bấm nền được.
-        $locked = !empty($missing);
 
         require TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-qr-modal.php';
     }

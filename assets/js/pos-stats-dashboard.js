@@ -25,9 +25,19 @@
       revenue: "",
       ending: "",
     },
+    /*
+     * Ô TÌM NHANH — chỉ hiện trên điện thoại.
+     *
+     * Bảy ô lọc theo cột nhét vừa màn 390px thì mỗi ô rộng chừng 40px, gõ
+     * không nổi (lớp điện thoại giấu hẳn hàng đó đi). Mà lúc cầm điện thoại đi
+     * kiểm hàng, thứ cần chỉ là "tìm đúng mã này". Nên thay bằng một ô duy
+     * nhất dò CẢ tên LẪN mã — hoặc, chứ không phải và, xem applyProductFilters.
+     */
+    quickSearch: "",
   };
 
   const elements = {
+    quickSearch: document.getElementById("dashboard-mobile-search"),
     startDate: document.getElementById("dashboard-start-date"),
     endDate: document.getElementById("dashboard-end-date"),
     applyButton: document.getElementById("dashboard-apply-filter"),
@@ -35,6 +45,10 @@
     loading: document.getElementById("dashboard-loading-overlay"),
     rangeLabel: document.getElementById("dashboard-range-label"),
     cashRevenue: document.getElementById("dashboard-cash-revenue"),
+    voucherRevenue: document.getElementById("dashboard-voucher-revenue"),
+    voucherCard: document.getElementById("dashboard-voucher-card"),
+    transferBreakdown: document.getElementById("dashboard-transfer-breakdown"),
+    voucherBreakdown: document.getElementById("dashboard-voucher-breakdown"),
     ordersAmount: document.getElementById("dashboard-orders-amount"),
     collectedDiff: document.getElementById("dashboard-collected-diff"),
     transferRevenue: document.getElementById("dashboard-transfer-revenue"),
@@ -117,6 +131,13 @@
         renderProductsByActiveTab();
       });
     });
+
+    if (elements.quickSearch) {
+      elements.quickSearch.addEventListener("input", () => {
+        state.quickSearch = normalizeSearchText(elements.quickSearch.value || "");
+        renderProductsByActiveTab();
+      });
+    }
 
     elements.columnFilters.forEach((input) => {
       input.addEventListener("input", () => {
@@ -317,6 +338,36 @@
       elements.rangeLabel.textContent =
         data.range_label || buildFallbackRangeLabel(state.startDate, state.endDate);
     }
+    /*
+     * Vẽ mấy dòng chia nhỏ trong một ô thống kê.
+     *
+     * Vẽ từ MỘT dòng trở lên.
+     *
+     * Bản trước chỉ vẽ khi có từ hai dòng, định bụng tránh lặp lại con số lớn
+     * phía trên. Nhưng đơn cũ chỉ có một loại (toàn quét mã, hoặc toàn voucher
+     * 20K) nên chẳng ô nào chia ra cả — nhìn vào tưởng tính năng không chạy.
+     * Một dòng ghi rõ ĐÓ LÀ LOẠI NÀO vẫn hơn không có gì.
+     */
+    function renderBreakdown(box, rows) {
+      if (!box) return;
+
+      const list = Array.isArray(rows)
+        ? rows.filter((row) => Number(row?.amount || 0) > 0)
+        : [];
+
+      if (list.length === 0) {
+        box.innerHTML = "";
+        return;
+      }
+
+      box.innerHTML = list
+        .map(
+          (row) =>
+            `<div class="dashboard-card__breakdown-row"><span>${escapeHtml(row.label || "")}</span><strong>${formatCurrency(row.amount || 0)}</strong></div>`,
+        )
+        .join("");
+    }
+
     if (elements.cashRevenue) {
       elements.cashRevenue.textContent = formatCurrency(summary.cash_revenue || 0);
     }
@@ -340,6 +391,19 @@
     if (elements.transferRevenue) {
       elements.transferRevenue.textContent = formatCurrency(summary.transfer_revenue || 0);
     }
+    renderBreakdown(elements.transferBreakdown, summary.transfer_breakdown);
+    /*
+     * Ô voucher chỉ hiện khi trong kỳ có nhận voucher. Shop không dùng voucher
+     * mà vẫn thấy một ô 0đ nằm giữa dãy thì chỉ tổ phải hỏi "cái này là gì".
+     */
+    if (elements.voucherRevenue) {
+      const voucher = summary.voucher_revenue || 0;
+      elements.voucherRevenue.textContent = formatCurrency(voucher);
+      renderBreakdown(elements.voucherBreakdown, summary.voucher_breakdown);
+      if (elements.voucherCard) {
+        elements.voucherCard.style.display = voucher > 0 ? "" : "none";
+      }
+    }
     if (elements.refundAmount) {
       elements.refundAmount.textContent = formatCurrency(summary.refund_amount || 0);
     }
@@ -350,7 +414,8 @@
           : Math.max(
               0,
               (summary.cash_revenue || 0) +
-                (summary.transfer_revenue || 0) -
+                (summary.transfer_revenue || 0) +
+                (summary.voucher_revenue || 0) -
                 (summary.refund_amount || 0),
             );
       elements.netRevenue.textContent = formatCurrency(netRevenue);
@@ -658,14 +723,14 @@
           ` : ""}
           <tr class="border-b border-gray-100 last:border-b-0">
             <td class="px-1 py-1 font-semibold text-gray-600">${index + 1}</td>
-            <td class="px-1 py-1">
+            <td class="px-1 py-1" data-col="Sản phẩm">
               <div class="font-medium text-gray-800">${escapeHtml(item.product_name || "Sản phẩm")}</div>
             </td>
-            <td class="px-1 py-1 text-gray-500">${sku}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${beginningInv}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${qtySold}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${escapeHtml(revenue)}</td>
-            <td class="px-1 py-1 text-right font-semibold text-gray-700">${endingInv}</td>
+            <td class="px-1 py-1 text-gray-500" data-col="Mã hàng">${sku}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Tồn đầu">${beginningInv}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Bán">${qtySold}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Doanh thu">${escapeHtml(revenue)}</td>
+            <td class="px-1 py-1 text-right font-semibold text-gray-700" data-col="Tồn cuối">${endingInv}</td>
           </tr>
         `;
       })
@@ -746,6 +811,19 @@
         revenue: normalizeSearchText(formatCurrency(item?.revenue || 0)),
         ending: normalizeSearchText(formatNumber(item?.ending_inventory || 0)),
       };
+
+      /*
+       * Tìm nhanh dò tên HOẶC mã. Cố ý là "hoặc": nhét cùng một từ khoá vào
+       * hai ô lọc cột thì thành "và" — gõ tên sản phẩm là mã không khớp, mất
+       * sạch kết quả.
+       */
+      if (state.quickSearch) {
+        const hit = checks.name.includes(state.quickSearch)
+          || checks.sku.includes(state.quickSearch);
+        if (!hit) {
+          return false;
+        }
+      }
 
       return Object.keys(state.productFilters).every((key) => {
         const keyword = state.productFilters[key];

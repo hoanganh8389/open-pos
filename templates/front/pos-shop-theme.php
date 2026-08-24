@@ -23,8 +23,18 @@ if (class_exists('TGS_POS_Shop_Theme')) {
 }
 
 $nonce = wp_create_nonce('tmd_pos_nonce');
-$themes = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::themes() : [];
-$active_key = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::active_key() : 'mac_dinh';
+/*
+ * DÙNG selectable() VÀ saved_key(), KHÔNG DÙNG themes()/active_key().
+ *
+ *   selectable() — bỏ hai bản màn chạm ra khỏi menu. Chúng tự bật theo bề
+ *                  ngang màn đang mở, không ai chọn và cũng không lưu được.
+ *   saved_key()  — cái ĐÃ LƯU cho máy quầy. Nếu lấy active_key() thì mở
+ *                  chính trang này bằng điện thoại sẽ thấy "Đang dùng" nhảy
+ *                  đi đâu mất — vì lúc đó giao diện đang chạy là bản điện
+ *                  thoại, không có trong danh sách này.
+ */
+$themes = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::selectable() : [];
+$active_key = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::saved_key() : 'mac_dinh';
 $default_key = class_exists('TGS_POS_Shop_Theme') ? TGS_POS_Shop_Theme::DEFAULT_KEY : 'mac_dinh';
 
 tgs_pos_layout_header('Giao diện bán hàng', 'shop_theme');
@@ -39,10 +49,15 @@ tgs_pos_layout_header('Giao diện bán hàng', 'shop_theme');
             Quay lại mặc định
         </button>
     </div>
-    <p class="text-sm text-gray-500 mb-5">
+    <p class="text-sm text-gray-500 mb-2">
         Chỉ đổi nền và màu của màn bán hàng. Cách bán, tính tiền và tồn kho không đổi.
         Lựa chọn này chỉ áp dụng cho <strong><?php echo esc_html(get_bloginfo('name')); ?></strong>,
         các website khác vẫn giữ giao diện riêng của họ.
+    </p>
+    <p class="text-sm text-gray-500 mb-5">
+        Đây là giao diện của <strong>máy bán hàng ở quầy</strong>. Mở màn bán hàng bằng
+        điện thoại hay máy tính bảng thì hệ thống tự chuyển sang bản dành cho màn đó
+        — không cần chọn gì, và cũng không làm đổi lựa chọn đã lưu ở đây.
     </p>
 
     <div class="shop-theme-grid">

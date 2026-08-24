@@ -583,6 +583,10 @@ function getPaymentMethodText(method) {
         card: 'Thẻ',
         split: 'Hỗn hợp',
         bank_transfer: 'Chuyển khoản',
+        // Voucher giấy — xem includes/class-tgs-pos-payment-method.php
+        voucher: 'Voucher',
+        voucher_20k: 'Voucher 20K - TGS Dokma',
+        voucher_37k: 'Voucher 37K - TGS Dokma',
     };
     return methods[String(method || '').toLowerCase()] || 'Tiền mặt';
 }

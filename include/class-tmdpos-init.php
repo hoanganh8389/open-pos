@@ -60,6 +60,19 @@ if (!class_exists('Tmdpos_Init')) {
             // add pos menu
             add_action('admin_init', array($this, 'tmdpos_add_pos_screen'));
 
+            /*
+             * TẠO TRANG CẢ Ở FRONT-END.
+             *
+             * tmdpos_add_pos_screen() chỉ chạy ở admin_init. Shop chỉ vào POS
+             * ở front-end nên hàm đó không bao giờ chạy, và trang mới không
+             * được tạo — bấm menu ra trang trắng. Đã dính đúng lỗi này.
+             *
+             * Không gọi lại cả hàm kia ở front-end vì nó truy vấn hàng chục
+             * lần mỗi request. Chỉ bảo đảm những trang THÊM SAU, và có cờ
+             * option chặn: đã tạo rồi thì chỉ tốn đúng một lần đọc option.
+             */
+            add_action('init', array($this, 'tgs_pos_ensure_new_pages'), 20);
+
             // Redirect POS admin page to frontend POS
             add_action('admin_init', array($this, 'tmdpos_redirect_pos_admin_page'));
 
@@ -111,6 +124,21 @@ if (!class_exists('Tmdpos_Init')) {
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-order.php';
             }
+
+            // Đọc nhật ký + dựng bảng xếp hạng cho màn shop tự xem
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-activity-stats.php';
+            }
+
+            // Ghi vet da xem huong dan lan dau (option cua shop)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-onboarding.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-onboarding.php';
+            }
+
+            // Nhận lô sự kiện trình duyệt gửi lên (tìm hàng, mở lại đơn cũ)
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-activity-beacon.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-activity-beacon.php';
+            }
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-htsoft.php';
                 TGS_POS_Ajax_HTSoft::register();
@@ -144,6 +172,12 @@ if (!class_exists('Tmdpos_Init')) {
             // Fake tồn kho cho người test — có mật khẩu chặn, xem đầu file
             if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-fake-stock.php')) {
                 include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-fake-stock.php';
+            }
+
+            // CÔNG CỤ TẠM (giai đoạn thử nghiệm): sửa hình thức thanh toán của
+            // một phiếu thu, có mật khẩu chặn. Cách gỡ ghi ở đầu file đó.
+            if (file_exists(TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php')) {
+                include_once TMDPOS_PLUGIN_PATH . 'functions/ajax/class-tgs-pos-ajax-receipt-method.php';
             }
 
             // TGS POS Return Order (hoàn hàng)
@@ -398,7 +432,7 @@ if (!class_exists('Tmdpos_Init')) {
                               'pos-adjustment-export', 'pos-adjustment-export-create', 'pos-internal-transfers',
                               'pos-money-transfer', 'pos-money-transfer-create',
                               'pos-return-history', 'pos-stock-report', 'pos-stock-ledger', 'pos-cskh-log', 'pos-sales-report', 'pos-sales-summary', 'pos-cash-fund', 'pos-stock-max-existing', 'pos-stock-max-new',
-                              'pos-expiring', 'pos-training');
+                              'pos-expiring', 'pos-training', 'pos-activity-log');
 
             if (is_page($pos_pages)) {
                 wp_add_inline_style('wp-block-library', '
@@ -700,6 +734,43 @@ if (!class_exists('Tmdpos_Init')) {
         }
 
         /*tmd pos screen*/
+        /**
+         * Bảo đảm những trang được thêm SAU này có tồn tại, kể cả khi không
+         * ai vào wp-admin.
+         *
+         * Cờ option chặn ngay từ dòng đầu: chạy rồi thì hàm này chỉ tốn một
+         * lần đọc option, không truy vấn gì thêm. Thêm trang mới thì tăng số
+         * phiên bản trong khoá option.
+         */
+        public function tgs_pos_ensure_new_pages()
+        {
+            $co = 'tgs_pos_pages_v1';
+            if (get_option($co)) {
+                return;
+            }
+
+            $can_tao = array(
+                'pos-activity-log' => 'Pos Activity Log',
+            );
+
+            foreach ($can_tao as $slug => $tieu_de) {
+                if (self::tmdpos_find_page_by_slug($slug) || self::tmdpos_find_page($tieu_de)) {
+                    continue;
+                }
+
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => $tieu_de,
+                    'post_name' => $slug,
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
+            update_option($co, current_time('mysql'), false);
+        }
+
         public function tmdpos_add_pos_screen()
         {
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
@@ -936,6 +1007,18 @@ if (!class_exists('Tmdpos_Init')) {
                 ));
             }
 
+            $page = self::tmdpos_find_page('Pos Activity Log');
+            if (!$page) {
+                wp_insert_post(array(
+                    'post_type' => 'page',
+                    'post_title' => 'Pos Activity Log',
+                    'post_name' => 'pos-activity-log',
+                    'post_content' => '',
+                    'post_status' => 'publish',
+                    'post_author' => 1,
+                ));
+            }
+
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');
             if (!$page) {
                 $page = self::tmdpos_find_page('Pos Money Transfer');
@@ -1138,6 +1221,11 @@ if (!class_exists('Tmdpos_Init')) {
             $page = self::tmdpos_find_page('Pos Internal Transfers');
             if ($page && $page->ID == get_the_ID()) {
                 $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-internal-transfers.php';
+            }
+
+            $page = self::tmdpos_find_page('Pos Activity Log');
+            if ($page && $page->ID == get_the_ID()) {
+                $page_template = TMDPOS_PLUGIN_PATH . 'templates/front/pos-activity-log.php';
             }
 
             $page = self::tmdpos_find_page_by_slug('pos-money-transfer');

@@ -289,10 +289,37 @@ class TGS_POS_Ajax_Order
                 wp_send_json_success($existing_order);
             }
 
-            $existing_pending = self::find_pending_wc_order_by_checkout_token($checkout_token);
-            if (!empty($existing_pending)) {
-                $existing_pending['idempotent_replay'] = true;
-                wp_send_json_success($existing_pending);
+            /*
+             * ─── MÃ QR CŨ CHỈ ĐƯỢC DÙNG LẠI KHI ĐƠN Y NGUYÊN ────────────────
+             *
+             * Chốt đơn hai lần với cùng một checkout_token thì lần sau phải trả
+             * lại đúng yêu cầu thanh toán của lần đầu — nếu không, bấm hai lần
+             * là khách nhận hai mã QR cho cùng một đơn.
+             *
+             * NHƯNG: nhân viên bấm Huỷ ở màn QR rồi chia lại tiền (22.222 tiền
+             * mặt + 427.778 quét mã → 45.000 + 405.000) cũng đi đúng đường này.
+             * Trả lại mã cũ thì màn hình hiện 427.778 trong khi bill sắp ghi
+             * 405.000 — khách quét và trả sai số tiền, không ai thấy cho tới
+             * lúc đối soát.
+             *
+             * Nên so lại: yêu cầu đang treo có còn khớp đơn hiện tại không.
+             * Khớp thì phát lại như cũ; khác đi thì HUỶ nó rồi tạo mã mới —
+             * yêu cầu cũ để nguyên là khách vẫn quét được vào mã đã bỏ.
+             */
+            $pending_ctx = self::find_pending_payment_by_checkout_token($checkout_token);
+            if (!empty($pending_ctx)) {
+                if (self::pending_payment_matches_order($pending_ctx['payload'], $payment_plan, $total)) {
+                    $existing_pending = self::find_pending_wc_order_by_checkout_token($checkout_token);
+                    if (!empty($existing_pending)) {
+                        $existing_pending['idempotent_replay'] = true;
+                        wp_send_json_success($existing_pending);
+                    }
+                } elseif (class_exists('TTCK_API')) {
+                    TTCK_API::cancel_payment(
+                        intval($pending_ctx['payment']['id'] ?? 0),
+                        'POS đổi số tiền hoặc hình thức thanh toán trước khi khách quét'
+                    );
+                }
             }
         }
 
@@ -1592,13 +1619,21 @@ class TGS_POS_Ajax_Order
             return self::format_payment_gateway_label(self::get_gateway_title($method));
         }
 
+        // 'split' không phải một hình thức, nó là "đơn có nhiều hình thức"
+        if ($method === 'split') {
+            return 'Hỗn hợp';
+        }
+
+        if (class_exists('TGS_POS_Payment_Method')) {
+            return TGS_POS_Payment_Method::label($method);
+        }
+
         $labels = [
             'cash' => 'Tiền mặt',
             'transfer' => 'Chuyển khoản',
             'bank_transfer' => 'Chuyển khoản',
             'card' => 'Thẻ',
             'qr' => 'QR CODE',
-            'split' => 'Hỗn hợp',
         ];
 
         return $labels[$method] ?? strtoupper($method);
@@ -2005,6 +2040,81 @@ class TGS_POS_Ajax_Order
             'checkout_token' => $checkout_token,
             'message' => 'Don da duoc ghi nhan truoc do',
         ];
+    }
+
+    /**
+     * Yêu cầu thanh toán còn treo của checkout_token này (bản ghi + payload).
+     *
+     * Tách riêng khỏi find_pending_wc_order_by_checkout_token() vì chỗ gọi cần
+     * NGÓ VÀO payload để so với đơn hiện tại, chứ không chỉ cần cái response đã
+     * đóng gói sẵn.
+     *
+     * @return array{payment: array, payload: array}|array Rỗng nếu không có.
+     */
+    private static function find_pending_payment_by_checkout_token($checkout_token)
+    {
+        $checkout_token = self::normalize_checkout_token($checkout_token);
+        if ($checkout_token === '' || !class_exists('TTCK_API')) {
+            return [];
+        }
+
+        $payment = TTCK_API::find_payment_by_source('pos', $checkout_token);
+        if (!$payment) {
+            return [];
+        }
+
+        $payload = TTCK_API::get_payload(intval($payment['id']));
+        if (($payment['payload_status'] ?? '') !== 'pending' || !is_array($payload)) {
+            return [];
+        }
+
+        return ['payment' => $payment, 'payload' => $payload];
+    }
+
+    /**
+     * Yêu cầu thanh toán đang treo có còn đúng với đơn đang chốt không.
+     *
+     * So hai thứ, thiếu một là không dùng lại được:
+     *
+     *   • Tổng đơn — giỏ hàng đổi thì mã QR cũ ghi sai số tiền.
+     *   • Cách chia tiền — cùng tổng nhưng chia lại (45.000 tiền mặt + 405.000
+     *     quét mã thay vì 22.222 + 427.778) thì số tiền trên mã QR cũng khác.
+     *
+     * So bằng "vân tay" chứ không so nguyên mảng: mảng payment_plan còn mang cả
+     * nhãn hiển thị, thứ tự khoá cũng có thể khác nhau giữa hai lần dựng.
+     */
+    private static function pending_payment_matches_order($payload, $payment_plan, $total)
+    {
+        $payload = is_array($payload) ? $payload : [];
+
+        $old_total = round(floatval($payload['total'] ?? 0), 2);
+        $new_total = round(floatval($total), 2);
+        if (abs($old_total - $new_total) >= 0.01) {
+            return false;
+        }
+
+        return self::payment_plan_fingerprint($payload['payment_plan'] ?? [])
+            === self::payment_plan_fingerprint($payment_plan);
+    }
+
+    /** Chuỗi rút gọn của cách chia tiền: cổng nào, mỗi dòng bao nhiêu. */
+    private static function payment_plan_fingerprint($plan)
+    {
+        $plan = is_array($plan) ? $plan : [];
+
+        $rows = [];
+        foreach (['initial_receipts', 'pending_payment_receipts'] as $key) {
+            $list = is_array($plan[$key] ?? null) ? $plan[$key] : [];
+            foreach ($list as $row) {
+                $rows[] = strtolower(trim((string) ($row['method'] ?? '')))
+                    . ':' . number_format(floatval($row['amount'] ?? 0), 2, '.', '');
+            }
+        }
+        sort($rows);
+
+        return strtolower(trim((string) ($plan['payment_method'] ?? '')))
+            . '|' . strtolower(trim((string) ($plan['online_gateway_id'] ?? '')))
+            . '|' . implode(',', $rows);
     }
 
     private static function find_pending_wc_order_by_checkout_token($checkout_token)
@@ -2839,6 +2949,14 @@ class TGS_POS_Ajax_Order
             'total_revenue' => 0,
             'cash_revenue' => floatval($receipt_summary['cash'] ?? 0),
             'transfer_revenue' => floatval($receipt_summary['transfer'] ?? 0),
+            'voucher_revenue' => floatval($receipt_summary['voucher'] ?? 0),
+            /*
+             * Chia nhỏ để màn thống kê hiện ngay trong ô: trong 64.555đ voucher
+             * có bao nhiêu là 20K, bao nhiêu là 37K. Gộp lại một con số thì
+             * muốn biết phải đi mở từng đơn.
+             */
+            'transfer_breakdown' => array_values($receipt_summary['breakdown']['transfer'] ?? []),
+            'voucher_breakdown' => array_values($receipt_summary['breakdown']['voucher'] ?? []),
             /*
              * Hai con số phải tách bạch, trước đây bị lẫn làm một:
              *   orders_amount    — tiền hàng của các đơn (số PHẢI thu)
@@ -2899,7 +3017,8 @@ class TGS_POS_Ajax_Order
         // giữ lại sẽ thành trừ hai lần.
         $summary['net_revenue'] = max(
             0,
-            $summary['cash_revenue'] + $summary['transfer_revenue'] - $summary['refund_amount']
+            $summary['cash_revenue'] + $summary['transfer_revenue']
+                + ($summary['voucher_revenue'] ?? 0) - $summary['refund_amount']
         );
 
         // Thực thu vs tiền hàng — chỗ nhân viên đối chiếu quỹ cuối ngày
@@ -3518,6 +3637,9 @@ class TGS_POS_Ajax_Order
         $summary = [
             'cash' => 0,
             'transfer' => 0,
+            'voucher' => 0,
+            // Chia nhỏ trong từng nhóm: nhóm => [khoá hình thức => [label, amount]]
+            'breakdown' => [],
         ];
         $ledger_table = $wpdb->prefix . 'local_ledger';
         $meta_table = $wpdb->prefix . 'local_ledger_meta';
@@ -3561,15 +3683,67 @@ class TGS_POS_Ajax_Order
 
             $meta = json_decode((string) ($row['local_ledger_meta_value'] ?? ''), true);
             $meta = is_array($meta) ? $meta : [];
+
+            /*
+             * Hình thức GỐC (voucher_20k, ttck_up_mb…) để chia nhỏ trong nhóm.
+             * Phiếu cũ chưa có khoá này thì chỉ còn khoá đã gộp — vẫn xếp đúng
+             * nhóm, chỉ là không tách ra được, hiện dưới tên chung của nó.
+             */
+            $source_method = $meta['receipt_method_source']
+                ?? $meta['receipt_method']
+                ?? $meta['payment_method']
+                ?? 'cash';
+
             $method = self::normalize_list_order_payment_method(
                 $meta['receipt_method'] ?? $meta['payment_method'] ?? 'cash'
             );
 
-            if ($method === 'cash') {
-                $summary['cash'] += $amount;
-            } elseif (in_array($method, ['transfer', 'card'], true)) {
-                $summary['transfer'] += $amount;
+            /*
+             * Xếp theo NHÓM của danh mục chung, không liệt kê tay từng khoá.
+             *
+             * Bản trước liệt kê tay nên khoản nào không thuộc hai danh sách đó
+             * (voucher chẳng hạn) rơi ra ngoài luôn: doanh thu cuối ngày thiếu
+             * đúng bằng số đó mà không ô nào hiện ra.
+             */
+            $group = class_exists('TGS_POS_Payment_Method')
+                ? TGS_POS_Payment_Method::group($method)
+                : ($method === 'cash' ? 'cash' : 'transfer');
+
+            if (!isset($summary[$group])) {
+                $group = 'transfer';
             }
+            $summary[$group] += $amount;
+
+            $label = trim((string) ($meta['payment_method_label'] ?? ''));
+
+            /*
+             * Khoá gom nhóm cho phần chia nhỏ.
+             *
+             * Phiếu MỚI có hình thức gốc thì gom theo nó. Phiếu CŨ chỉ còn khoá
+             * đã gộp — cả hai loại voucher đều là 'voucher' — nhưng mỗi phiếu
+             * vẫn giữ NHÃN riêng lúc bán ("Voucher 20K - TGS Dokma"). Gom theo
+             * nhãn thì mấy đơn cũ vẫn tách ra được, thay vì dồn hết vào một
+             * dòng chung chung.
+             */
+            $has_source = isset($meta['receipt_method_source']);
+            if ($has_source) {
+                $key = strtolower(trim((string) $source_method));
+            } elseif ($label !== '') {
+                $key = 'label:' . mb_strtolower($label);
+            } else {
+                $key = strtolower(trim((string) $source_method));
+            }
+
+            if ($label === '') {
+                $label = class_exists('TGS_POS_Payment_Method')
+                    ? TGS_POS_Payment_Method::label($source_method)
+                    : strtoupper((string) $source_method);
+            }
+
+            if (!isset($summary['breakdown'][$group][$key])) {
+                $summary['breakdown'][$group][$key] = ['label' => $label, 'amount' => 0];
+            }
+            $summary['breakdown'][$group][$key]['amount'] += $amount;
         }
 
         return $summary;
@@ -6020,11 +6194,45 @@ class TGS_POS_Ajax_Order
     {
         check_ajax_referer('tmd_pos_nonce', 'nonce');
 
-        global $wpdb;
         $order_id = intval($_POST['order_id'] ?? 0);
 
         if ($order_id <= 0) {
             wp_send_json_error(['message' => 'Thiếu order_id']);
+        }
+
+        $data = self::get_order_receipt_data($order_id);
+
+        if (is_wp_error($data)) {
+            wp_send_json_error(['message' => $data->get_error_message()]);
+        }
+
+        wp_send_json_success($data);
+    }
+
+    /**
+     * DỮ LIỆU DỰNG BILL — MỘT NGUỒN DUY NHẤT.
+     *
+     * Tách khỏi get_order_detail() để chỗ khác gọi lại được, không phải chép
+     * công thức tiền sang nơi thứ hai. Đang có hai nơi dùng:
+     *
+     *   1. Màn Đơn hàng của POS (in lại bill) — qua get_order_detail().
+     *   2. Trang tra cứu hóa đơn điện tử công khai (plugin
+     *      tra-cuu-hoa-don-dien-tu) — gọi thẳng hàm này sau switch_to_blog().
+     *
+     * Vì sao phải dùng chung: bill khách cầm ở quầy và bill khách tự tra trên
+     * mạng phải ra CÙNG một con số. Chép công thức làm tròn sang nơi thứ hai là
+     * sớm muộn hai bên lệch nhau 1đ, mà lúc đó không ai biết bên nào đúng.
+     *
+     * @param int $order_id local_ledger_id của phiếu bán (type SALE_ORDER).
+     * @return array|WP_Error Mảng đúng dạng TGSReceiptTemplate.generate() cần.
+     */
+    public static function get_order_receipt_data($order_id)
+    {
+        global $wpdb;
+
+        $order_id = intval($order_id);
+        if ($order_id <= 0) {
+            return new WP_Error('missing_order_id', 'Thiếu order_id');
         }
 
         $ledger_table = $wpdb->prefix . 'local_ledger';
@@ -6042,7 +6250,7 @@ class TGS_POS_Ajax_Order
         ));
 
         if (!$order) {
-            wp_send_json_error(['message' => 'Không tìm thấy đơn hàng']);
+            return new WP_Error('order_not_found', 'Không tìm thấy đơn hàng');
         }
 
         // Xác định ledger chứa items
@@ -6413,7 +6621,7 @@ class TGS_POS_Ajax_Order
             $customer_cash_given = $payment_snapshot['customer_paid'];
         }
 
-        wp_send_json_success([
+        return [
             'id' => $order_id,
             'code' => $order->local_ledger_code ?? '',
             'customer_name' => $order->local_ledger_person_name ?? 'Khách lẻ',
@@ -6458,7 +6666,7 @@ class TGS_POS_Ajax_Order
              * dựng ngược từ tổng đơn — bản in lại phải giống hệt tờ khách cầm.
              */
             'payment_snapshot' => $payment_snapshot,
-        ]);
+        ];
     }
 
     /**

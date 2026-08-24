@@ -944,6 +944,21 @@ function initViettelTaxPage() {
     },
 
     async _doRetryInvoice(saleLedgerId, saleCode, excludedItemIds = []) {
+      /*
+       * Ghi NGAY LÚC BẤM, trước khi gọi API.
+       *
+       * Gửi lại hoá đơn lên cơ quan thuế là việc không quay lại được — cần
+       * biết ai bấm, lúc nào, kể cả khi API sau đó lỗi hay nhân viên đóng tab
+       * giữa chừng. Ghi sau khi có kết quả thì đúng những lần hỏng nhất lại
+       * không để lại dấu vết nào.
+       */
+      if (window.tgsPosActivity) {
+        window.tgsPosActivity.push('tax_resend', {
+          order_id: Number(saleLedgerId) || 0,
+          source: 'nut_gui_lai',
+        });
+      }
+
       this.statusPanel.isLoading = true;
 
       try {
@@ -1326,6 +1341,14 @@ function initViettelTaxPage() {
     async previewPdf(item) {
       const saleLedgerId = Number(item?.sale_ledger_id || 0);
       if (!saleLedgerId) return;
+
+      // Ai mở xem file hoá đơn thuế — chỉ đẩy vào bộ đệm, không chờ mạng
+      if (window.tgsPosActivity) {
+        window.tgsPosActivity.push('tax_pdf_view', {
+          order_id: saleLedgerId,
+          source: 'nut_xem_bill',
+        });
+      }
 
       this.pdfPreview = { show: true, isLoading: true, saleLedgerId, saleCode: item?.local_ledger_code || '', invoiceNo: item?.invoice_no || '', fileName: '', pdfDataUrl: '', message: 'Đang lấy file PDF từ Viettel...', apiHttpCode: 0 };
 

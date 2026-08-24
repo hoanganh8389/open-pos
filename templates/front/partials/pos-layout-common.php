@@ -33,6 +33,17 @@ if (!function_exists('tgs_pos_layout_header')) {
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-tailwind-utilities.css'); ?>">
             <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-ui-system.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-ui-system.css')); ?>">
+            <?php
+            /*
+             * Lớp điện thoại cho TẤT CẢ trang con.
+             *
+             * Layout này không đi qua hệ thống chủ đề của màn bán hàng (nó tự
+             * phát <body> riêng, lại nằm trong iframe), nên theme-dien-thoai
+             * không với tới đây. Đặt một file dùng chung ở đây thay vì rải CSS
+             * vào từng trang. Nạp SAU pos-ui-system.css để đè được.
+             */
+            ?>
+            <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/pos-mobile-subpage.css?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/css/pos-mobile-subpage.css')); ?>">
             <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/alpine.min.js'); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-ui-system.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-ui-system.js')); ?>" defer></script>
@@ -43,6 +54,21 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-modal.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-modal.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-table-excel-tools.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-table-excel-tools.js')); ?>" defer></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-smart-grid.js')); ?>" defer></script>
+            <?php
+            /*
+             * GOM SỰ KIỆN — nạp cho MỌI trang tiện ích.
+             *
+             * Trang tiện ích chạy trong iframe nên là document riêng, không với
+             * sang được window.tgsPosActivity của màn bán hàng. Nạp ở layout
+             * dùng chung thì Đơn hàng, Sổ CSKH, Gửi thuế… đều ghi nhận được
+             * bằng cùng một cơ chế, không phải mỗi trang tự chế một kiểu.
+             *
+             * KHÔNG dùng defer: mấy màn này gọi tgsPosActivity ngay trong xử lý
+             * bấm nút, mà nhân viên bấm được từ rất sớm. File chỉ khai vài hàm
+             * rồi thôi, không chặn gì đáng kể.
+             */
+            ?>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-activity-beacon.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-activity-beacon.js')); ?>"></script>
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-return-tax-preview.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-return-tax-preview.js')); ?>" defer></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
             <script src="https://cdn.jsdelivr.net/npm/flatpickr/dist/l10n/vn.js"></script>

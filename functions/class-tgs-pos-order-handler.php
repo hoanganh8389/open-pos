@@ -1013,8 +1013,21 @@ class TGS_POS_Order_Handler
                 }
 
                 // Tạo RECEIPT meta (theo chuẩn API cũ)
+                /*
+                 * GIỮ CẢ HAI: khoá đã gộp VÀ hình thức gốc.
+                 *
+                 * receipt_method là khoá đã gộp để mọi báo cáo cũ đọc được
+                 * ('voucher' cho cả ba loại voucher, 'bank_transfer' cho mọi
+                 * cổng quét mã). Gộp xong thì không tách lại được nữa — mà màn
+                 * thống kê lại cần biết trong 64.555đ voucher có bao nhiêu là
+                 * voucher 20K, bao nhiêu là 37K.
+                 *
+                 * Nên ghi thêm hình thức gốc. Phiếu cũ không có khoá này thì
+                 * chỗ đọc rơi về receipt_method như trước.
+                 */
                 $receipt_meta_data = [
                     'receipt_method' => $stored_receipt_method,
+                    'receipt_method_source' => $receipt_method,
                     'sale_code' => $sale_code,
                 ];
                 if ($receipt_label !== '') {
@@ -1630,8 +1643,19 @@ class TGS_POS_Order_Handler
     {
         $pos_method = sanitize_text_field((string) $pos_method);
 
+        /*
+         * Khoá ghi xuống phiếu thu lấy từ danh mục chung — thêm hình thức mới
+         * chỉ phải khai một chỗ. Xem class-tgs-pos-payment-method.php.
+         */
+        if (class_exists('TGS_POS_Payment_Method')) {
+            return TGS_POS_Payment_Method::receipt_code($pos_method);
+        }
+
         if (strpos($pos_method, 'ttck_up_') === 0) {
             return 'bank_transfer';
+        }
+        if (strpos($pos_method, 'voucher') === 0) {
+            return 'voucher';
         }
 
         $mapping = [

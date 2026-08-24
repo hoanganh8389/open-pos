@@ -957,7 +957,14 @@ window.posCustomerMethods = {
 
   /** Mở trang Đơn hàng trong modal — trang đó vốn đã mặc định lọc hôm nay */
   openTodayOrdersScreen() {
-    this.openPosPageModal("Khách mua hôm nay", "pos-orders");
+    /*
+     * Tham số cuối là NƠI BẤM. Cùng trang Đơn hàng nhưng mở từ nút này khác
+     * hẳn mở từ menu về mặt hành vi — nút này là "liếc xem hôm nay bán được
+     * gì" giữa ca, còn vào menu là chủ động đi tra cứu.
+     *
+     * Việc ghi nhận nằm ở openModal(), đây chỉ khai mình là ai.
+     */
+    this.openPosPageModal("Khách mua hôm nay", "pos-orders", {}, "nut_khach_mua_hom_nay");
   },
 
   /*
@@ -967,14 +974,19 @@ window.posCustomerMethods = {
    * Tổng quan → Tổng quan, ba lần bấm cho một câu hỏi hỏi suốt ngày.
    */
   openRevenueScreen() {
-    this.openPosPageModal("Tổng quan", "pos-dashboard");
+    this.openPosPageModal("Tổng quan", "pos-dashboard", {}, "nut_xem_doanh_thu");
   },
 
   /** Mở Sổ chăm sóc khách hàng, điền sẵn SĐT khách đang chọn vào bộ lọc */
   openCustomerCareScreen() {
     // Tên state là selectedCustomer — this.customer không tồn tại
     const phone = String(this.selectedCustomer?.phone || "").trim();
-    this.openPosPageModal("Lịch sử khách mua", "pos-cskh-log", phone ? { phone } : {});
+    this.openPosPageModal(
+      "Lịch sử khách mua",
+      "pos-cskh-log",
+      phone ? { phone } : {},
+      "nut_lich_su_khach_mua"
+    );
   },
 
   /**
@@ -984,7 +996,7 @@ window.posCustomerMethods = {
    * thẻ HTML. Ở đây cần gọi từ Alpine nên đi qua window.tgsPosOpenPageModal —
    * cùng một hàm, chỉ khác đường vào, để không có hai cách mở modal.
    */
-  openPosPageModal(title, slug, params = {}) {
+  openPosPageModal(title, slug, params = {}, source = "") {
     const base = String(window.posTailwindConfig?.homeUrl || "").replace(/\/+$/, "");
     const query = Object.entries(params)
       .filter(([, v]) => String(v ?? "") !== "")
@@ -994,7 +1006,7 @@ window.posCustomerMethods = {
     const url = `${base}/${slug}${query ? "?" + query : ""}`;
 
     if (typeof window.tgsPosOpenPageModal === "function") {
-      window.tgsPosOpenPageModal(title, url);
+      window.tgsPosOpenPageModal(title, url, source);
       return;
     }
 

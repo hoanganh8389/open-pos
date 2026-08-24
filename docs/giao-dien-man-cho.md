@@ -239,6 +239,41 @@ Hai hệ thống khác nhau, cùng có bản Trung Thu và Quốc Khánh nên r�
 Màn chờ và trang đăng nhập **dùng chung một lịch mùa** và phải giữ trùng nhau —
 xem mục 2. Màn bán hàng thì không: shop tự chọn, không theo mùa.
 
+### Giao diện màn bán hàng hiện có
+
+| Khoá | Dùng cho | Đặc điểm |
+|---|---|---|
+| `mac_dinh` | PC / laptop | bản gốc |
+| `trung_thu`, `quoc_khanh` | PC / laptop | ảnh nền theo mùa |
+| `xanh_la`, `co_dien` | PC / laptop | chỉ đổi tông màu |
+| `may_tinh_bang` | **màn chạm cỡ vừa** | nút ≥ 44px, chữ 15px, màn hẹp tự giấu bớt cột |
+| `dien_thoai` | **màn chạm cỡ nhỏ** | bảng hàng thành **thẻ**, tổng tiền + nút Thanh toán dính đáy màn |
+
+Hai bản cuối khác các bản còn lại ở chỗ: chúng đổi **cách bày**, không chỉ đổi
+màu. Shop tự chọn theo máy đang dùng ở quầy — hệ thống không tự đoán theo bề
+ngang màn hình.
+
+**Hai bản này tự bó bề ngang, kể cả khi mở trên máy tính** — `dien_thoai` bó ở
+480px, `may_tinh_bang` ở 1024px, đều căn giữa. Chọn xong mở ngay trên máy tính là
+xem thử và dò lỗi được, không cần cắm máy thật.
+
+Vì vậy luật bày lại **không bọc trong `@media`**:
+
+- Bản điện thoại: mọi luật dựng thẻ áp dụng luôn — khung đã bó về khổ điện thoại
+  rồi, bọc `@media` thì mở trên máy tính chỉ thấy đổi màu.
+- Bản tablet: giấu cột đo bằng **`@container`** (bề ngang của chính khung POS),
+  không phải `@media` (bề ngang cửa sổ). Đo cửa sổ thì máy tính 1920px không
+  giấu cột nào trong khi khung thật chỉ rộng 1024px.
+
+Hai điểm dễ làm sai khi sửa chúng:
+
+- **Ẩn/hiện cột phải theo `data-cell-key` / `data-column-key`**, không theo
+  `nth-child`. Đảo thứ tự cột trong bảng là luật ẩn theo vị trí ẩn nhầm cột.
+- **Ô nhập trên bản điện thoại phải ≥ 16px.** Safari trên iPhone tự phóng cả
+  trang khi bấm vào ô chữ nhỏ hơn, phóng xong không trả về.
+
+Có test soi cả hai: `test-touch-themes.js`.
+
 Ảnh **không dùng chéo được**: ảnh màn chờ là khổ dọc cho một hộp thoại giữa màn
 hình, kéo ra full màn thì trang trí đè thẳng vào giữa bảng hàng.
 
