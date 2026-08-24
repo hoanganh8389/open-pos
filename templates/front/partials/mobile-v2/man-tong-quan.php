@@ -34,7 +34,16 @@ $tgs_mv2_store = get_bloginfo('name');
     </button>
 </header>
 
-<div class="m-body">
+<?php
+/*
+ * Bắt sự kiện cuộn ngay trên thẻ, không gắn tay bằng JS: router dựng lại thân
+ * màn mỗi lần đổi màn, nên listener gắn tay sẽ mất theo — hoặc tệ hơn, chồng
+ * thêm một cái mỗi lần quay lại màn này.
+ *
+ * Ngưỡng 400px ≈ hơn một màn hình: cuộn nhẹ vài dòng thì chưa cần nút.
+ */
+?>
+<div class="m-body" x-on:scroll="mobileScrolledDown = $event.target.scrollTop > 400">
 
     <?php // ─── Doanh thu trong ngày ──────────────────────────────────── ?>
     <div class="m-hero">
@@ -119,50 +128,61 @@ $tgs_mv2_store = get_bloginfo('name');
 
     <?php // ─── Hàng đã bán trong ngày ────────────────────────────────── ?>
     <div class="m-section-head">
-        <h3>Hàng đã bán hôm nay</h3>
+        <h3 x-text="mobileSoldToday().length > 0
+            ? 'Hàng đã bán hôm nay (' + mobileSoldToday().length + ')'
+            : 'Hàng đã bán hôm nay'"></h3>
         <button type="button" x-on:click="mobileLoadStats()"
             :disabled="mobileStatsLoading"
             x-text="mobileStatsLoading ? 'Đang tải…' : 'Tải lại'"></button>
     </div>
 
-    <div class="m-card" style="overflow:hidden;padding:0" x-show="mobileSoldToday().length > 0" x-cloak>
-        <?php
-        /*
-         * KHỐI NÀY LÀ ĐỂ ĐI KIỂM HÀNG, KHÔNG PHẢI ĐỂ NGẮM.
-         *
-         * Nên tên hàng XUỐNG DÒNG cho đủ, không cắt bằng "…". Cắt thì tiết kiệm
-         * được một dòng nhưng "Rong biển em bé cười hạt hướng dương vị…" là thứ
-         * không cầm đi đối chiếu trên kệ được — mà đó đúng là việc người ta mở
-         * khối này ra để làm.
-         *
-         * Số ĐÃ BÁN và số TỒN tách thành hai thẻ màu: đọc lướt là ra ngay, khỏi
-         * dò giữa một dòng chữ xám toàn dấu chấm giữa.
-         */
-        ?>
-        <template x-for="(p, i) in mobileSoldToday()" :key="p._dashboard_key || i">
-            <div class="m-top">
-                <span class="m-top__rank" x-text="i + 1"></span>
-                <div class="m-top__body">
-                    <div class="m-top__name" x-text="p.product_name"></div>
-                    <div class="m-top__meta"
-                        x-text="p.product_sku + ' · ' + formatNumber(p.revenue) + ' đ'"></div>
-                    <div class="m-top__chips">
-                        <span class="m-chip m-chip--sold"
-                            x-text="'Đã bán ' + formatNumber(p.qty_sold)"></span>
-                        <span class="m-chip"
-                            :class="Number(p.ending_inventory || 0) > 0 ? 'm-chip--stock' : 'm-chip--out'"
-                            x-text="Number(p.ending_inventory || 0) > 0
-                                ? 'Tồn ' + formatNumber(p.ending_inventory)
-                                : 'Hết tồn'"></span>
-                    </div>
-                </div>
+    <?php
+    /*
+     * GOM THEO NHÓM HÀNG — giống bảng trên máy tính.
+     *
+     * Đi kiểm hàng là đi theo kệ, mà kệ xếp theo nhóm. Danh sách phẳng bắt
+     * người ta nhảy qua nhảy lại giữa các kệ; gom lại thì kiểm xong một kệ mới
+     * sang kệ khác. Nhãn nhóm và thứ tự nhóm lấy đúng của bảng máy tính để hai
+     * bên đọc ra như nhau.
+     *
+     * Tên hàng XUỐNG DÒNG cho đủ, không cắt bằng "…": "Rong biển em bé cười hạt
+     * hướng dương vị…" là thứ không cầm đi đối chiếu trên kệ được, mà đó đúng là
+     * việc người ta mở khối này ra để làm.
+     *
+     * Số ĐÃ BÁN và số TỒN tách thành hai thẻ màu — đọc lướt là ra ngay.
+     */
+    ?>
+    <template x-for="g in mobileSoldGroups()" :key="'mv2_group_' + g.label">
+        <div style="margin-bottom:14px">
+            <div class="m-group-head">
+                <span x-text="g.label"></span>
+                <span class="m-group-head__qty"
+                    x-text="formatNumber(g.items.length) + ' mã · bán ' + formatNumber(g.qty)"></span>
             </div>
-        </template>
-    </div>
 
-    <div class="m-muted" style="margin-top:8px;text-align:center"
-        x-show="mobileSoldTodayCount() > mobileSoldToday().length" x-cloak
-        x-text="'Còn ' + (mobileSoldTodayCount() - mobileSoldToday().length) + ' mặt hàng nữa — xem đầy đủ ở Đơn hôm nay.'"></div>
+            <div class="m-card" style="overflow:hidden;padding:0">
+                <template x-for="(p, i) in g.items" :key="p.product_sku || i">
+                    <div class="m-top">
+                        <span class="m-top__rank" x-text="i + 1"></span>
+                        <div class="m-top__body">
+                            <div class="m-top__name" x-text="p.product_name"></div>
+                            <div class="m-top__meta"
+                                x-text="p.product_sku + ' · ' + formatNumber(p.revenue) + ' đ'"></div>
+                            <div class="m-top__chips">
+                                <span class="m-chip m-chip--sold"
+                                    x-text="'Đã bán ' + formatNumber(p.qty_sold)"></span>
+                                <span class="m-chip"
+                                    :class="Number(p.ending_inventory || 0) > 0 ? 'm-chip--stock' : 'm-chip--out'"
+                                    x-text="Number(p.ending_inventory || 0) > 0
+                                        ? 'Tồn ' + formatNumber(p.ending_inventory)
+                                        : 'Hết tồn'"></span>
+                            </div>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </template>
 
     <div class="m-empty" x-show="!mobileStatsLoading && mobileSoldToday().length === 0" x-cloak>
         <div class="m-empty__art"><?php echo tgs_mv2_icon('box'); ?></div>
@@ -171,6 +191,23 @@ $tgs_mv2_store = get_bloginfo('name');
     </div>
 
     <div style="height:8px"></div>
+
+    <?php
+    /*
+     * NÚT LÊN ĐẦU.
+     *
+     * `position: sticky` và nằm CUỐI vùng cuộn, thay vì ghim tuyệt đối theo một
+     * con số đo từ đáy màn. Dải nút đáy mỗi màn một chiều cao; ghim bằng số đo
+     * thì hôm nay vừa, mai đổi nhãn nút là nó đè lên nhau.
+     */
+    ?>
+    <div class="m-totop" x-show="mobileScrolledDown" x-cloak>
+        <button type="button" class="m-totop__btn" x-on:click="mobileScrollTop()"
+            aria-label="Lên đầu trang">
+            <?php echo tgs_mv2_icon('back'); ?>
+            <span>Lên đầu</span>
+        </button>
+    </div>
 
 </div>
 

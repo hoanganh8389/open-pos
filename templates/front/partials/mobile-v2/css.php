@@ -1039,6 +1039,55 @@ button.m-search .m-search__input { text-align: left; }
     font-size: 13px; font-weight: 600; color: var(--m-primary); cursor: pointer;
 }
 
+/* ══════════════════════════════════════════════════════════════════════════
+   NÚT LÊN ĐẦU
+   ──────────────────────────────────────────────────────────────────────────
+   `sticky` ở cuối vùng cuộn: nó tự dính đáy khung nhìn trong lúc cuộn, mà
+   không cần biết dải nút đáy cao bao nhiêu. Ghim tuyệt đối theo số đo thì
+   hôm nay vừa, mai đổi nhãn nút đáy là hai thứ đè lên nhau.
+
+   Khung bọc để `pointer-events: none` — chạm vào khoảng trống bên trái nút vẫn
+   xuyên xuống nội dung bên dưới, chỉ mình cái nút ăn chạm.
+   ══════════════════════════════════════════════════════════════════════════ */
+.m-totop {
+    position: sticky;
+    bottom: 6px;
+    display: flex;
+    justify-content: flex-end;
+    pointer-events: none;
+}
+.m-totop__btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--m-line);
+    border-radius: 999px;
+    background: var(--m-card);
+    box-shadow: 0 4px 14px rgba(16, 24, 40, .16);
+    font-size: 13px; font-weight: 700; color: var(--m-primary);
+    cursor: pointer;
+    pointer-events: auto;
+}
+/* Mũi tên "quay lại" xoay đứng lên thành mũi tên "lên trên" — đỡ phải nuôi
+   thêm một hình vẽ chỉ khác mỗi góc quay. */
+.m-totop__btn svg { width: 16px; height: 16px; transform: rotate(90deg); }
+
+
+/* Dòng tiêu đề của một nhóm hàng ở màn tổng quan */
+.m-group-head {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    margin: 0 2px 6px;
+    font-size: 11px; font-weight: 700; letter-spacing: .05em;
+    text-transform: uppercase; color: var(--m-text-weak);
+    word-break: break-word;
+}
+.m-group-head__qty {
+    flex: 0 0 auto;
+    font-size: 11px; font-weight: 600; color: var(--m-text-faint);
+    text-transform: none; letter-spacing: 0;
+}
+
+
 .m-top {
     display: flex; align-items: flex-start; gap: 10px;
     padding: 12px;

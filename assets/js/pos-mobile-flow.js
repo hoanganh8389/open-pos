@@ -39,6 +39,32 @@ window.posMobileFlowMethods = {
   /** Ngăn xếp màn đã đi qua, để nút ← quay lại đúng chỗ vừa rời. */
   mobileStack: [],
 
+  /**
+   * Đã cuộn đủ xa để hiện nút "lên đầu" chưa.
+   *
+   * Chỉ dùng ở màn tổng quan: khối hàng đã bán không cắt bớt nữa nên có ngày
+   * dài vài chục dòng, cuộn ngược lên đầu bằng tay là mỏi tay thật.
+   */
+  mobileScrolledDown: false,
+
+  /**
+   * Kéo thân màn về đầu.
+   *
+   * Tìm khối cuộn ngay lúc bấm chứ không nhớ sẵn: router dựng lại thân màn mỗi
+   * lần đổi màn (x-if), nên một tham chiếu giữ từ trước sẽ trỏ vào thẻ đã bị gỡ.
+   */
+  mobileScrollTop() {
+    const body = document.querySelector(".pos-mobile-v2 .m-body");
+    if (!body) return;
+
+    try {
+      body.scrollTo({ top: 0, behavior: "smooth" });
+    } catch (e) {
+      body.scrollTop = 0; // trình duyệt cũ không nhận tham số
+    }
+    this.mobileScrolledDown = false;
+  },
+
   /** Khối chi tiết phiếu ở màn bán hàng đang mở hay đóng. */
   mobileTicketOpen: false,
 
@@ -663,23 +689,72 @@ window.posMobileFlowMethods = {
     return Number(this.mobileStats?.summary?.[key] || 0);
   },
 
-  /** Hàng đã bán trong ngày — để kiểm nhanh ngay tại quầy, không phải mở báo cáo. */
-  mobileSoldToday(limit = 8) {
+  /**
+   * Hàng đã bán trong ngày — để kiểm nhanh ngay tại quầy, không phải mở báo cáo.
+   *
+   * KHÔNG cắt bớt. Bản trước chỉ lấy 8 dòng rồi ghi "Còn 18 mặt hàng nữa" — mà
+   * khối này sinh ra để cầm đi đối chiếu trên kệ, thiếu 18 mặt thì đối chiếu
+   * kiểu gì. Danh sách dài thì màn dài thêm, đó là cái giá đúng phải trả; nó
+   * cũng là khối cuối màn nên không đẩy thứ gì khác xuống.
+   */
+  mobileSoldToday() {
     const list = Array.isArray(this.mobileStats?.top_products)
       ? this.mobileStats.top_products
       : [];
 
     return list
       .filter((p) => Number(p?.qty_sold || 0) > 0)
-      .sort((a, b) => Number(b.qty_sold || 0) - Number(a.qty_sold || 0))
-      .slice(0, limit);
+      .sort((a, b) => Number(b.qty_sold || 0) - Number(a.qty_sold || 0));
   },
 
-  mobileSoldTodayCount() {
-    const list = Array.isArray(this.mobileStats?.top_products)
-      ? this.mobileStats.top_products
-      : [];
-    return list.filter((p) => Number(p?.qty_sold || 0) > 0).length;
+  /**
+   * Gom hàng đã bán theo NHÓM HÀNG, giống bảng trên máy tính.
+   *
+   * Nhóm lấy từ `strategic_group_label` mà API đã trả sẵn trên từng mặt hàng
+   * (dạng "MÃ - TÊN", ví dụ "BIMBOSAN - BIMBOSAN") — KHÔNG hỏi thêm server,
+   * cũng không tự đoán nhóm từ tên hàng.
+   *
+   * Vì sao gom: đi kiểm hàng là đi theo kệ, mà kệ xếp theo nhóm. Một danh sách
+   * phẳng 26 dòng bắt người ta nhảy qua nhảy lại giữa các kệ; gom lại thì kiểm
+   * xong một kệ mới sang kệ khác.
+   *
+   * Thứ tự nhóm theo `strategic_sort_order` của danh mục — cùng thứ tự với bảng
+   * máy tính, để hai bên đọc ra như nhau. Mặt hàng chưa gắn nhóm dồn xuống cuối
+   * chứ không giấu đi: chưa phân nhóm vẫn là hàng đã bán, vẫn phải kiểm.
+   */
+  mobileSoldGroups() {
+    const groups = [];
+    const seen = {};
+
+    this.mobileSoldToday().forEach((item) => {
+      const label =
+        String(item.strategic_group_label || "").trim() ||
+        [item.strategic_group_code, item.strategic_group_name]
+          .filter(Boolean)
+          .join(" - ") ||
+        "Chưa phân nhóm";
+
+      if (seen[label] === undefined) {
+        seen[label] = groups.length;
+        groups.push({
+          label,
+          // Chưa phân nhóm thì đẩy xuống cuối, không lẫn vào giữa
+          order: label === "Chưa phân nhóm"
+            ? Number.MAX_SAFE_INTEGER
+            : Number(item.strategic_sort_order ?? Number.MAX_SAFE_INTEGER),
+          items: [],
+          qty: 0,
+        });
+      }
+
+      const group = groups[seen[label]];
+      group.items.push(item);
+      group.qty += Number(item.qty_sold || 0);
+    });
+
+    return groups.sort(
+      (a, b) => a.order - b.order || a.label.localeCompare(b.label, "vi"),
+    );
   },
 
   /* ══════════════════════════════════════════════════════════════════════

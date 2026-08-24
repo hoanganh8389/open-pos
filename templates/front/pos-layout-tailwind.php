@@ -5464,8 +5464,23 @@ if (
          *
          * ĐẶT Ở GỐC như modal trên: hướng dẫn phải nằm trên mọi lớp phủ khác,
          * mà lồng vào trong một nhánh đang ẩn thì nó không bao giờ hiện ra.
+         *
+         * ── KHÔNG NẠP CHO LUỒNG MÀN CHẠM BẢN 2 ──────────────────────────
+         *
+         * Cả hai phần trong file này đều dựng cho màn máy bàn:
+         *
+         *   • Dải "Hoạt động hôm nay của shop" ghim đè lên nội dung — trên khổ
+         *     390px nó chiếm gần một phần tư màn, che đúng phần đang đọc.
+         *   • Hướng dẫn lần đầu neo vào [data-compact-page-trigger], tức mấy
+         *     mục trong menu của màn máy bàn. Luồng mới không dựng menu đó, nên
+         *     hướng dẫn sẽ trỏ vào chỗ trống.
+         *
+         * Bỏ HẲN chứ không ẩn bằng CSS: file này còn hỏi thống kê hoạt động,
+         * ẩn đi thì vẫn tốn truy vấn cho một khối không ai thấy.
          */
-        include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-onboarding-tour.php';
+        if (!class_exists('TGS_POS_Mobile_V2') || !TGS_POS_Mobile_V2::is_active()) {
+            include TMDPOS_PLUGIN_PATH . 'templates/front/partials/pos-onboarding-tour.php';
+        }
         ?>
 
         <div id="pos-compact-page-modal" class="fixed inset-0 items-center justify-center pos-compact-page-modal"
