@@ -32,18 +32,33 @@ tgs_mv2_head('Bán hàng', [
 <div class="m-body">
 
     <?php
-    // Nhiều khách cùng lúc: mỗi tab là một hoá đơn đang mở. Chỉ hiện khi thật
-    // sự có hơn một — một dải tab với đúng một tab là nhiễu.
+    /*
+     * NHIỀU GIỎ CÙNG LÚC — mỗi giỏ một khách.
+     *
+     * Máy bàn có sẵn việc này (tab hoá đơn). Trên điện thoại nó CẦN HƠN chứ
+     * không phải ít hơn: khách A đang đi lấy thêm hàng, khách B muốn trả tiền
+     * ngay — không có giỏ thứ hai thì phải bảo một trong hai người đợi.
+     *
+     * Dải này LUÔN hiện, kể cả khi mới có một giỏ. Bản trước chỉ hiện khi đã có
+     * từ hai giỏ trở lên, mà nút mở giỏ mới lại nằm trong chính dải đó — thành
+     * ra không có đường nào mở giỏ thứ hai.
+     *
+     * Chỉ đặt ở màn bán hàng và màn giỏ. Các màn khác (chọn hàng, chọn khách,
+     * khuyến mãi, thu tiền) là đang GIỮA MỘT VIỆC — đổi giỏ ngang chừng ở đó là
+     * cách nhanh nhất để thu tiền của nhầm khách.
+     */
     ?>
-    <div class="m-tabs" x-show="orderTabs.length > 1" x-cloak>
+    <div class="m-tabs">
         <template x-for="(tab, index) in orderTabs" :key="tab.id">
             <button type="button" class="m-tab" :class="activeTabId === tab.id ? 'is-on' : ''"
-                x-on:click="switchTab(tab.id)">
-                <span x-text="getTabDisplayLabel(tab, index)"></span>
-                <span class="m-tab__x" x-on:click.stop="requestCloseTab(tab.id)">&times;</span>
+                x-on:click="mobileSwitchTab(tab.id)">
+                <span x-text="mobileTabLabel(tab, index)"></span>
+                <span x-show="orderTabs.length > 1" class="m-tab__x"
+                    x-on:click.stop="requestCloseTab(tab.id)">&times;</span>
             </button>
         </template>
-        <button type="button" class="m-tab m-tab--add" x-on:click="addNewTab()">+</button>
+        <button type="button" class="m-tab m-tab--add" x-on:click="mobileAddTab()"
+            title="Mở giỏ cho khách khác" aria-label="Mở giỏ cho khách khác">+</button>
     </div>
 
     <?php tgs_mv2_ticket(true); ?>

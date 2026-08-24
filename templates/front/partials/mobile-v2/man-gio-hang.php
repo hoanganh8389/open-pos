@@ -29,6 +29,23 @@ tgs_mv2_head('Giỏ hàng', [
 
 <div class="m-body">
 
+    <?php
+    /*
+     * Dải chọn giỏ, giống màn bán hàng. Đây là hai màn duy nhất có nó — xem lý
+     * do ở man-ban-hang.php.
+     */
+    ?>
+    <div class="m-tabs" x-show="orderTabs.length > 1" x-cloak>
+        <template x-for="(tab, index) in orderTabs" :key="tab.id">
+            <button type="button" class="m-tab" :class="activeTabId === tab.id ? 'is-on' : ''"
+                x-on:click="mobileSwitchTab(tab.id)">
+                <span x-text="mobileTabLabel(tab, index)"></span>
+            </button>
+        </template>
+        <button type="button" class="m-tab m-tab--add" x-on:click="mobileAddTab()"
+            title="Mở giỏ cho khách khác" aria-label="Mở giỏ cho khách khác">+</button>
+    </div>
+
     <template x-if="!mobileHasCart()">
         <div class="m-empty">
             <div class="m-empty__art"><?php echo tgs_mv2_icon('cart'); ?></div>

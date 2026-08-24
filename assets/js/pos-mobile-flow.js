@@ -143,6 +143,43 @@ window.posMobileFlowMethods = {
     this.mobileSaveUi();
   },
 
+  /* ══════════════════════════════════════════════════════════════════════
+     NHIỀU GIỎ CÙNG LÚC
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Nhãn một giỏ trên dải chọn giỏ.
+   *
+   * Ưu tiên TÊN KHÁCH, không phải "Hóa đơn 1 / 2" như máy bàn. Ở máy bàn nhìn
+   * thấy cả hai bảng hàng cùng lúc nên số thứ tự là đủ; trên điện thoại mỗi lúc
+   * chỉ thấy một giỏ, mà nhầm giỏ ở bước thu tiền là thu nhầm tiền của khách.
+   * Tên khách là thứ người bán nhớ được, số thứ tự thì không.
+   */
+  mobileTabLabel(tab, index) {
+    var name = String(tab?.customer?.name || "").trim();
+    if (name !== "") return name;
+
+    var count = Array.isArray(tab?.cart) ? tab.cart.length : 0;
+    return "Giỏ " + (index + 1) + (count > 0 ? " · " + count : "");
+  },
+
+  /**
+   * Mở một giỏ mới cho khách khác, rồi về đúng màn bán hàng.
+   *
+   * Về màn bán hàng chứ không ở lại chỗ cũ: giỏ mới thì trống, đứng ở màn giỏ
+   * hàng nhìn vào một danh sách rỗng là mất phương hướng.
+   */
+  mobileAddTab() {
+    if (typeof this.addNewTab === "function") this.addNewTab();
+    this.mobileGo("ban_hang", false);
+  },
+
+  /** Chuyển sang giỏ khác — luôn về màn bán hàng của giỏ đó. */
+  mobileSwitchTab(id) {
+    if (typeof this.switchTab === "function") this.switchTab(id);
+    this.mobileGo("ban_hang", false);
+  },
+
   /** Màn bán hàng: giỏ trống thì bày trạng thái rỗng, có hàng thì bày giỏ. */
   mobileHasCart() {
     if (typeof this.getCompactCartRows !== "function") return false;

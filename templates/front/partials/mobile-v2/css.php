@@ -1225,6 +1225,12 @@ button.m-search .m-search__input { text-align: left; }
     cursor: pointer;
 }
 .m-tab.is-on { background: var(--m-primary); border-color: var(--m-primary); color: #fff; }
+/* Nhãn là tên khách nên dài ngắn thất thường — kẹp lại kẻo một giỏ đẩy hết
+   dải sang phải. Tên đầy đủ vẫn đọc được ở hàng Khách hàng trong giỏ. */
+.m-tab > span:first-child {
+    max-width: 140px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
 .m-tab__x { opacity: .7; font-size: 15px; line-height: 1; }
 .m-tab--add { width: 32px; padding: 0; justify-content: center; font-size: 17px; }
 
