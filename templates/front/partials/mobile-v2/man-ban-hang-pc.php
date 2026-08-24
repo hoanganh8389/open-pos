@@ -255,6 +255,55 @@ $tgs_touch_theme  = false;
 
             <?php
             /*
+             * ─── BA LỐI TRA NHANH ────────────────────────────────────────
+             *
+             * Cùng ba nút của bản máy bàn cũ, cùng ba hàm — openTodayOrdersScreen
+             * / openCustomerCareScreen / openRevenueScreen — nên vẫn mở đúng ba
+             * trang đã có (Đơn hàng, Sổ chăm sóc khách hàng, Tổng quan) trong hộp
+             * thoại toàn màn. Không dựng màn thứ hai cho cùng một việc.
+             *
+             * ── VÌ SAO ĐẶT Ở ĐÂY ─────────────────────────────────────────
+             *
+             * Ngay dưới hàng "Khách hàng": hai trong ba nút là việc của khách, và
+             * đó đúng chỗ bản máy bàn cũ đặt chúng (ngay dưới ô tìm khách) — người
+             * quen máy cũ không phải học lại.
+             *
+             * KHÔNG nhét vào thanh menu trên đầu, dù nghe gọn hơn: menu đã có sẵn
+             * cả ba trang đó rồi, mà đường menu là hai ba nhịp bấm — đúng cái mà
+             * ba nút này sinh ra để rút ngắn. Thêm vào menu là thêm một bản sao
+             * của thứ đã có, không phải thêm một lối tắt.
+             *
+             * KHÔNG đặt ở lưới hàng bên phải: chỗ đó đang trả lời câu hỏi về
+             * HÀNG (bán chạy, tồn lâu). Trộn ba nút về khách và doanh thu vào là
+             * hai mạch đọc khác nhau chen nhau.
+             *
+             * Chỉ một hàng 30px — đổi lấy việc bớt hai nhịp bấm cho ba câu hỏi
+             * nhân viên hỏi vài lần mỗi ca.
+             */
+            ?>
+            <div class="m-pc__quick">
+                <button type="button" class="m-pc__quick-btn"
+                    x-on:click="openTodayOrdersScreen()"
+                    title="Xem lại các đơn đã bán trong ngày">Khách mua hôm nay</button>
+                <?php
+                /*
+                 * LUÔN bấm được, không phụ thuộc đã chọn khách hay chưa — giữ
+                 * đúng hành vi bản cũ. Có SĐT thì sổ chăm sóc lọc sẵn theo khách
+                 * đó; chưa có thì mở nguyên sổ, vẫn tra tay được ngay trong đó.
+                 */
+                ?>
+                <button type="button" class="m-pc__quick-btn"
+                    x-on:click="openCustomerCareScreen()"
+                    :title="hasIdentifiedCustomer()
+                        ? 'Xem lịch sử mua của khách đang chọn'
+                        : 'Mở sổ chăm sóc khách hàng'">Lịch sử khách mua</button>
+                <button type="button" class="m-pc__quick-btn"
+                    x-on:click="openRevenueScreen()"
+                    title="Xem doanh thu, tiền mặt và phiếu chi trong ngày">Xem doanh thu</button>
+            </div>
+
+            <?php
+            /*
              * ─── GHI CHÚ HOÁ ĐƠN: GHIM, KHÔNG CHO CUỘN MẤT ───────────────
              *
              * Trước đây nó là một hàng nằm dưới danh sách hàng, trong vùng

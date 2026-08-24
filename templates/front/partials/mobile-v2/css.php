@@ -1487,6 +1487,111 @@ button.m-search .m-search__input { text-align: left; }
 .m-pc__cust-value.is-empty { color: var(--m-text-faint); font-weight: 500; }
 
 /*
+ * ─── BA LỐI TRA NHANH ────────────────────────────────────────────────────
+ *
+ * Một hàng ba nút chia đều, mảnh và mờ: đây là lối tra cứu, không phải bước
+ * trong luồng bán. Tô đậm bằng màu hay bằng nền thì chúng tranh mắt với nút
+ * Thanh toán nằm ngay dưới — mà nút đó mới là việc chính của cả cột này.
+ *
+ * Chữ 11.5px và cho phép cắt bớt: "Khách mua hôm nay" là nhãn dài nhất, cột giỏ
+ * hẹp nhất là 420px nên mỗi nút được ~132px. Đủ, nhưng không dư — nên khai
+ * ellipsis để hẹp hơn nữa thì cụt chữ chứ không xô nhau xuống dòng.
+ */
+.m-pc__quick {
+    display: flex;
+    gap: 6px;
+    margin-bottom: 8px;
+}
+.m-pc__quick-btn {
+    flex: 1 1 0;
+    min-width: 0;
+    min-height: 30px;
+    padding: 0 6px;
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-bg);
+    font-size: 11.5px; font-weight: 600;
+    color: var(--m-text-weak);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    cursor: pointer;
+}
+.m-pc__quick-btn:hover {
+    border-color: var(--m-primary);
+    background: var(--m-card);
+    color: var(--m-primary);
+}
+
+/* ══════════════════════════════════════════════════════════════════════════
+   KHỐI ĐÁY CỘT GIỎ: SIẾT LẠI CHO GỌN
+   ──────────────────────────────────────────────────────────────────────────
+   Khối này lớn dần theo từng lần thêm việc: hàng khách, ba lối tra nhanh, ô
+   ghi chú, hai dòng tiền, dải TỔNG, hàng khuyến mãi, nút chốt — bảy tầng, cộng
+   lại hơn 350px. Nó GHIM ở đáy, nên 350px đó trừ thẳng vào vùng cuộn danh sách
+   hàng: giỏ mười món mà chỉ nhìn được ba dòng.
+
+   Mỗi tầng ở đây đều được vẽ cho NGÓN TAY trên khổ 390px — nút 48px, đệm 12px,
+   chữ 14px. Máy bàn dùng chuột: con trỏ chuột nhắm trúng một hàng cao 38px dễ
+   như hàng 48px, mà 10px chênh lệch nhân với bảy tầng là gần một dòng hàng nữa.
+
+   Nên siết đều tay, KHÔNG bỏ bớt thứ gì và KHÔNG giấu gì sau một nút bung: mọi
+   thứ ở đây đều là thứ liếc trong lúc bán. Chỉ hai chỗ giữ nguyên cỡ:
+
+     • nút Thanh toán — việc chính của cả cột
+     • số TỔNG THANH TOÁN — con số đọc cho khách nghe, dù có nhỏ đi vẫn phải là
+       chữ to nhất khối
+
+   Chỉ áp cho MÁY BÀN (.m-pc__pay chỉ có trong màn hai cột). Khổ chạm giữ
+   nguyên cỡ ngón tay.
+   ══════════════════════════════════════════════════════════════════════════ */
+.m-pc__pay { padding: 10px; }
+
+.m-pc__cust {
+    padding: 5px 10px;
+    margin-bottom: 6px;
+}
+
+.m-pc__quick { margin-bottom: 6px; }
+.m-pc__quick-btn { min-height: 26px; }
+
+.m-pc__note {
+    padding: 5px 10px;
+    margin-bottom: 8px;
+}
+
+/* Hai dòng tiền lẻ: chữ nhỏ lại, gần như dính nhau. Chúng là số phụ — số chính
+   nằm ở dải TỔNG ngay dưới, và mắt nhảy thẳng xuống đó. */
+.m-pc__pay .m-sum__line {
+    padding: 1px 2px;
+    font-size: 12px;
+}
+
+/*
+ * Dải TỔNG: bớt đệm và bớt cỡ chữ, nhưng vẫn là chữ to nhất khối.
+ *
+ * 26px trên nền màu đặc, đệm 14px trên dưới — nó đang là một cái băng rôn cao
+ * 67px. Xuống 21px/8px vẫn đọc được từ đầu quầy bên kia, mà tiết kiệm được gần
+ * một phần ba chiều cao của tầng nặng nhất khối.
+ */
+.pos-mobile-v2--pc .m-grand {
+    margin-top: 6px;
+    padding: 8px 14px;
+}
+.pos-mobile-v2--pc .m-grand__label { font-size: 10px; }
+.pos-mobile-v2--pc .m-grand__value { font-size: 21px; }
+
+/* Hàng khuyến mãi: 48px là cỡ ngón tay. Chuột không cần ngần ấy. */
+.m-pc__pay .m-promo-row {
+    margin-top: 6px;
+    min-height: 38px;
+    padding: 0 12px;
+    font-size: 13px;
+}
+
+/* Nút chốt: hạ nhẹ, vẫn là khối cao nhất và rộng nhất khối đáy — phải nhìn ra
+   ngay đâu là việc cuối cùng phải làm. */
+.m-pc__pay > .m-btn { min-height: 42px; }
+
+/*
  * ─── Ô GHI CHÚ GHIM TRÊN DẢI TIỀN ────────────────────────────────────────
  *
  * Cao một dòng khi rỗi, nở ra khi đang gõ hoặc khi đã có chữ. Ghi chú ở đây
@@ -1819,6 +1924,16 @@ button.m-search .m-search__input { text-align: left; }
 }
 /* Khe hở dọc của dáng xếp chồng: ở dải ngang nó thành lệch hàng */
 .m-pc.is-cart-wide .m-pc__pay > * { margin: 0; }
+
+/*
+ * Ba lối tra nhanh: giấu đi khi đang xem toàn giỏ.
+ *
+ * Chế độ đó để ĐỌC LẠI ĐƠN rồi chốt — không ai đang đọc dở một đơn mười món
+ * lại bấm sang xem doanh thu. Mà dải đáy lúc này là một hàng ngang đã có bảy
+ * khối; nhét thêm ba nút nữa là đẩy nút Thanh toán xuống dòng hai trên mọi màn
+ * dưới 1600px. Thu gọn lại là chúng có ngay.
+ */
+.m-pc.is-cart-wide .m-pc__quick { display: none; }
 
 .m-pc.is-cart-wide .m-pc__cust { flex: 0 1 220px; }
 .m-pc.is-cart-wide .m-pc__note { flex: 1 1 160px; }
