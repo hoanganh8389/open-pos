@@ -1474,15 +1474,82 @@ button.m-search .m-search__input { text-align: left; }
     text-align: left;
 }
 .m-pc__cust:hover { border-color: var(--m-primary); background: var(--m-card); }
+
+/*
+ * ─── HÀNG KHÁCH: Ô KHÁCH + NÚT SỬA ───────────────────────────────────────
+ *
+ * Nút sửa đứng riêng cạnh ô khách chứ không nằm trong nó — nút lồng trong nút
+ * là HTML không hợp lệ (xem chú thích ở man-ban-hang-pc.php). Bọc cả hai vào
+ * một hàng flex thì vẫn đọc ra là MỘT khối, mà cây DOM vẫn đúng.
+ *
+ * Lề dưới chuyển lên hàng bọc: để trên ô khách thì nút sửa cao hơn ô 6px.
+ */
+.m-pc__custrow {
+    display: flex;
+    align-items: stretch;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+.m-pc__custrow .m-pc__cust {
+    flex: 1 1 auto;
+    min-width: 0;
+    margin-bottom: 0;
+}
+
+.m-pc__custedit {
+    flex: 0 0 auto;
+    width: 32px;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    background: var(--m-bg);
+    color: var(--m-text-faint);
+    cursor: pointer;
+}
+.m-pc__custedit:hover {
+    border-color: var(--m-primary);
+    background: var(--m-card);
+    color: var(--m-primary);
+}
+.m-pc__custedit svg { width: 15px; height: 15px; display: block; }
+
+/*
+ * Tên và SĐT trên MỘT dòng, canh phải, tên co lại trước.
+ *
+ * Xếp hai dòng thì hàng khách cao thêm 16px — vừa siết cả khối đáy xong, đừng
+ * lấy lại ngay. Mà SĐT là chuỗi số dài cố định (10 ký tự), tên mới là thứ dài
+ * ngắn tuỳ người: cho tên cắt bớt, giữ nguyên số.
+ */
+.m-pc__cust-name {
+    min-width: 0;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+/* Số đọc theo TỪNG CHỮ SỐ nên phải đều nhau và giãn nhẹ — dính sát là đọc nhầm,
+   mà nhân viên hay đọc lại số cuối cho khách xác nhận. */
+.m-pc__cust-phone {
+    flex: 0 0 auto;
+    font-weight: 600;
+    color: var(--m-text-weak);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .2px;
+}
+.m-pc__cust-phone::before {
+    content: "·";
+    margin: 0 5px;
+    color: var(--m-text-faint);
+}
 .m-pc__cust-icon { flex: 0 0 auto; display: flex; color: var(--m-text-faint); }
 .m-pc__cust-icon svg { width: 15px; height: 15px; display: block; }
 .m-pc__cust-label { flex: 0 0 auto; color: var(--m-text-weak); }
 /* Tên khách dài thì cắt bớt tên — đừng đẩy mũi tên ra khỏi mép hàng */
 .m-pc__cust-value {
     flex: 1 1 auto; min-width: 0;
-    text-align: right;
+    /* flex chứ không còn là một chuỗi chữ: bên trong là tên + SĐT, hai cỡ chữ
+       và hai luật cắt khác nhau. `justify-content: flex-end` thay cho
+       `text-align: right` cũ. */
+    display: flex; align-items: baseline; justify-content: flex-end;
     font-weight: 600; color: var(--m-primary);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    overflow: hidden; white-space: nowrap;
 }
 .m-pc__cust-value.is-empty { color: var(--m-text-faint); font-weight: 500; }
 
@@ -1520,6 +1587,52 @@ button.m-search .m-search__input { text-align: left; }
     background: var(--m-card);
     color: var(--m-primary);
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   HỘP SỬA NHANH THÔNG TIN KHÁCH
+   ──────────────────────────────────────────────────────────────────────────
+   Khung hộp mượn khuôn hộp thoại dùng chung (.fixed.inset-0 > .relative), nên
+   ở đây chỉ lo phần ruột: đầu hộp, bốn ô, hàng nút.
+   ══════════════════════════════════════════════════════════════════════════ */
+.m-custedit__head {
+    padding: 14px 16px 10px;
+    border-bottom: 1px solid var(--m-line);
+}
+.m-custedit__title {
+    font-size: 15px; font-weight: 700;
+    color: var(--m-text);
+}
+/*
+ * SĐT in ngay ở đầu hộp, kèm câu "không đổi được ở đây".
+ *
+ * Không có nó thì người dùng đi tìm ô SĐT giữa bốn ô kia, không thấy, rồi đoán
+ * là hộp bị thiếu. Nói ra một câu rẻ hơn nhiều so với một ô bị khoá — ô khoá
+ * vẫn mời người ta bấm vào.
+ */
+.m-custedit__sub {
+    margin-top: 3px;
+    display: flex; align-items: baseline; gap: 5px;
+    font-size: 12px; color: var(--m-text-weak);
+}
+.m-custedit__sub strong {
+    font-weight: 700; color: var(--m-text);
+    font-variant-numeric: tabular-nums; letter-spacing: .2px;
+}
+.m-custedit__lock { color: var(--m-text-faint); }
+
+.m-custedit__body {
+    padding: 12px 16px;
+    display: flex; flex-direction: column; gap: 10px;
+}
+
+.m-custedit__foot {
+    display: flex; gap: 8px;
+    padding: 0 16px 16px;
+}
+/* Nút Đóng hẹp hơn nút Lưu: hai nút bằng nhau thì mắt phải đọc chữ mới biết
+   cái nào là việc chính. */
+.m-custedit__foot .m-btn { flex: 1 1 0; min-width: 0; }
+.m-custedit__foot .m-btn--outline { flex: 0 0 100px; }
 
 /* ══════════════════════════════════════════════════════════════════════════
    KHỐI ĐÁY CỘT GIỎ: SIẾT LẠI CHO GỌN

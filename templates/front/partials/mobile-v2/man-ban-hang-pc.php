@@ -245,13 +245,54 @@ $tgs_touch_theme  = false;
              * mảnh này khớp luôn với ô ghi chú ngay dưới.
              */
             ?>
-            <button type="button" class="m-pc__cust" x-on:click="mobileGo('chon_khach')">
-                <span class="m-pc__cust-icon"><?php echo tgs_mv2_icon('user'); ?></span>
-                <span class="m-pc__cust-label">Khách hàng</span>
-                <span class="m-pc__cust-value" :class="mobileCustomerLabel() ? '' : 'is-empty'"
-                    x-text="mobileCustomerLabel() || 'Chọn'"></span>
-                <span class="m-pc__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
-            </button>
+            <?php
+            /*
+             * Nút sửa phải là THẺ ANH EM, không nằm trong nút khách hàng.
+             *
+             * Nút lồng trong nút là HTML không hợp lệ — trình duyệt tự gỡ thẻ
+             * bên trong ra ngoài lúc dựng cây, và cái x-on:click gắn trên nó đi
+             * theo sang chỗ khác. Bọc cả hai vào một hàng flex thay vì lồng.
+             */
+            ?>
+            <div class="m-pc__custrow">
+                <button type="button" class="m-pc__cust" x-on:click="mobileGo('chon_khach')">
+                    <span class="m-pc__cust-icon"><?php echo tgs_mv2_icon('user'); ?></span>
+
+                    <?php
+                    /*
+                     * Nhãn "Khách hàng" chỉ hiện khi CHƯA chọn ai.
+                     *
+                     * Chọn rồi thì nhãn đó không nói thêm gì — mà tên với SĐT
+                     * đang phải chen nhau trong một cột 420px. Nhường chỗ cho
+                     * hai thứ thật sự cần đọc.
+                     */
+                    ?>
+                    <span class="m-pc__cust-label" x-show="!mobileCustomerLabel()">Khách hàng</span>
+
+                    <span class="m-pc__cust-value" :class="mobileCustomerLabel() ? '' : 'is-empty'">
+                        <span class="m-pc__cust-name" x-text="mobileCustomerLabel() || 'Chọn'"></span>
+                        <?php
+                        /*
+                         * SĐT là thứ nhân viên đọc lại để xác nhận đúng người
+                         * ("chị Thuỷ số cuối 250 đúng không ạ") — mà tên khách
+                         * trùng nhau hàng loạt. In ra ngay tại hàng, khỏi phải
+                         * mở màn chọn khách để soi.
+                         */
+                        ?>
+                        <span class="m-pc__cust-phone" x-show="mobileCustomerPhone()" x-cloak
+                            x-text="mobileCustomerPhone()"></span>
+                    </span>
+
+                    <span class="m-pc__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
+                </button>
+
+                <button type="button" class="m-pc__custedit"
+                    x-show="hasIdentifiedCustomer()" x-cloak
+                    x-on:click="mobileOpenCustomerEdit()"
+                    title="Sửa tên, địa chỉ, MST, email của khách này">
+                    <?php echo tgs_mv2_icon('note'); ?>
+                </button>
+            </div>
 
             <?php
             /*
@@ -582,4 +623,93 @@ $tgs_touch_theme  = false;
         </div>
     </section>
 
+</div>
+
+<?php
+/*
+ * ─── HỘP SỬA NHANH THÔNG TIN KHÁCH ───────────────────────────────────────
+ *
+ * Bốn ô của bản máy bàn cũ (tên · địa chỉ · MST · email), nhưng bày lại cho
+ * đúng cách người ta dùng nó.
+ *
+ * ── VÌ SAO KHÔNG CHÉP NGUYÊN KIỂU SỬA TỪNG Ô CỦA BẢN CŨ ─────────────────
+ *
+ * Bản cũ cho mỗi ô một nút "Sửa" riêng: bấm Sửa → gõ → bấm Lưu, cho từng ô.
+ * Ở đó hợp lý, vì bốn ô nằm hở ngay trên màn bán hàng và phải khoá lại kẻo gõ
+ * nhầm vào giữa lúc bán. Trong một hộp mở ra để sửa thì không còn lý do đó
+ * nữa — mà sửa hai ô phải bấm sáu nhịp.
+ *
+ * Nên ở đây bốn ô gõ thẳng, một nút Lưu. Đường LƯU vẫn là đúng
+ * saveCompactCustomerField() của bản cũ, gọi lần lượt cho những ô đã đổi — xem
+ * mobileSaveCustomerEdits() trong pos-mobile-flow.js.
+ *
+ * ── SĐT CHỈ ĐỌC ────────────────────────────────────────────────────────
+ *
+ * Đường lưu kia lấy SĐT làm khoá để tìm bản ghi khách; cho sửa ở đây thì hoặc
+ * là ghi sang người khác, hoặc là mất dấu bản ghi cũ. Đổi số là việc của trang
+ * quản lý khách hàng, không phải của một hộp sửa nhanh giữa ca bán.
+ *
+ * Khung hộp mượn đúng khuôn hộp thoại dùng chung của màn máy bàn
+ * (.fixed.inset-0 > .relative) để bộ luật bày hộp thoại trong css.php lo được
+ * cả cái này — không phải dựng thêm một khuôn hộp thứ hai.
+ */
+?>
+<div class="fixed inset-0 flex items-center justify-center p-4" style="z-index:1090"
+    x-show="mobileCustEdit" x-cloak
+    x-on:keydown.window.escape="mobileCustEdit = false">
+
+    <div class="absolute inset-0 bg-black bg-opacity-50" x-on:click="mobileCustEdit = false"></div>
+
+    <div class="relative bg-white rounded-2xl w-full max-w-md m-custedit">
+        <div class="m-custedit__head">
+            <div class="m-custedit__title">Sửa thông tin khách</div>
+            <div class="m-custedit__sub">
+                <span>SĐT</span>
+                <strong x-text="mobileCustomerPhone() || '—'"></strong>
+                <span class="m-custedit__lock">· không đổi được ở đây</span>
+            </div>
+        </div>
+
+        <div class="m-custedit__body">
+            <div class="m-field">
+                <label class="m-field__label">Tên khách</label>
+                <input type="text" class="m-field__input"
+                    :value="compactCustomerDrafts.name"
+                    x-on:input="compactCustomerDrafts.name = $event.target.value"
+                    x-on:keydown.enter.prevent="mobileSaveCustomerEdits()">
+            </div>
+            <div class="m-field">
+                <label class="m-field__label">Địa chỉ</label>
+                <input type="text" class="m-field__input"
+                    :value="compactCustomerDrafts.address"
+                    x-on:input="compactCustomerDrafts.address = $event.target.value"
+                    x-on:keydown.enter.prevent="mobileSaveCustomerEdits()">
+            </div>
+            <div class="m-field">
+                <label class="m-field__label">MST</label>
+                <input type="text" class="m-field__input"
+                    :value="compactCustomerDrafts.tax_code"
+                    x-on:input="compactCustomerDrafts.tax_code = $event.target.value"
+                    x-on:keydown.enter.prevent="mobileSaveCustomerEdits()">
+            </div>
+            <div class="m-field">
+                <label class="m-field__label">Email</label>
+                <input type="text" class="m-field__input"
+                    :value="compactCustomerDrafts.email"
+                    x-on:input="compactCustomerDrafts.email = $event.target.value"
+                    x-on:keydown.enter.prevent="mobileSaveCustomerEdits()">
+            </div>
+        </div>
+
+        <div class="m-custedit__foot">
+            <button type="button" class="m-btn m-btn--outline"
+                x-on:click="mobileCustEdit = false">Đóng</button>
+            <button type="button" class="m-btn m-btn--primary"
+                :disabled="mobileCustEditSaving"
+                x-on:click="mobileSaveCustomerEdits()">
+                <span x-show="!mobileCustEditSaving">Lưu</span>
+                <span x-show="mobileCustEditSaving" x-cloak>Đang lưu…</span>
+            </button>
+        </div>
+    </div>
 </div>

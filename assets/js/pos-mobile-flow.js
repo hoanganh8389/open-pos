@@ -1020,6 +1020,106 @@ window.posMobileFlowMethods = {
     return String(c.name || c.phone || "").trim();
   },
 
+  /**
+   * SĐT của khách đang chọn. Rỗng = khách lẻ hoặc khách chưa có số.
+   *
+   * Tách riêng khỏi mobileCustomerLabel() chứ không nhét chung một chuỗi: hàng
+   * khách hàng in tên đậm và số mờ ở hai cỡ chữ khác nhau, mà số điện thoại còn
+   * phải bật `tabular-nums` mới đọc theo từng chữ số được. Gộp thành một chuỗi
+   * là mất cả hai thứ đó.
+   */
+  mobileCustomerPhone() {
+    const c = this.selectedCustomer;
+    if (!c) return "";
+    if (typeof this.isGuestCustomer === "function" && this.isGuestCustomer(c)) {
+      return "";
+    }
+    return String(c.phone || "").trim();
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     SỬA NHANH THÔNG TIN KHÁCH
+     ══════════════════════════════════════════════════════════════════════ */
+
+  mobileCustEdit: false,
+  mobileCustEditSaving: false,
+
+  /**
+   * Mở hộp sửa nhanh.
+   *
+   * resetCompactCustomerInlineEdit() dựng lại compactCustomerDrafts từ khách
+   * đang chọn — phải gọi mỗi lần mở, không thì hộp bày lại bản nháp của KHÁCH
+   * TRƯỚC ĐÓ và người dùng bấm Lưu là ghi đè nhầm người.
+   */
+  mobileOpenCustomerEdit() {
+    if (!this.hasIdentifiedCustomer()) {
+      this.showToast("warning", "Chọn khách trước rồi mới sửa được thông tin");
+      return;
+    }
+
+    this.resetCompactCustomerInlineEdit();
+    this.mobileCustEdit = true;
+  },
+
+  /**
+   * Lưu những ô ĐÃ ĐỔI, đi qua đúng saveCompactCustomerField() của màn máy bàn.
+   *
+   * ── VÌ SAO KHÔNG TỰ GỌI AJAX Ở ĐÂY ────────────────────────────────────
+   *
+   * saveCompactCustomerField() không chỉ gửi lên server: nó kiểm tên rỗng, kiểm
+   * dạng email, chặn khách lẻ, chặn khách chưa có SĐT, nắn ngày sinh của bé, rồi
+   * gọi selectCustomer() để giỏ đang mở nhận khách vừa cập nhật. Viết một đường
+   * lưu thứ hai ở đây là chép lại năm cái chặn đó — và chép thiếu một cái thì
+   * chỉ màn này sai, mà sai vào dữ liệu khách.
+   *
+   * ── VÌ SAO PHẢI CHỤP BẢN NHÁP ─────────────────────────────────────────
+   *
+   * Mỗi lần lưu xong, hàm kia gọi resetCompactCustomerInlineEdit() — dựng lại
+   * TOÀN BỘ compactCustomerDrafts từ khách vừa lưu. Đổi hai ô rồi bấm Lưu: ô
+   * đầu lưu xong là bản nháp của ô thứ hai bị ghi đè về giá trị cũ, và vòng lặp
+   * lưu đúng cái giá trị cũ đó. Nên chụp lại trước, rồi trả từng giá trị vào
+   * ngay trước mỗi lượt lưu.
+   *
+   * Lưu tuần tự chứ không song song: cùng một bản ghi khách, hai lượt ghi đè
+   * nhau thì lượt sau thắng và ô kia mất.
+   */
+  async mobileSaveCustomerEdits() {
+    if (this.mobileCustEditSaving) return;
+
+    const fields = ["name", "address", "tax_code", "email"];
+    const snapshot = Object.assign({}, this.compactCustomerDrafts);
+
+    this.mobileCustEditSaving = true;
+    try {
+      for (const field of fields) {
+        const before = String(this.getCompactCustomerField(field) || "").trim();
+        const after = String(snapshot[field] || "").trim();
+        if (before === after) continue;
+
+        this.compactCustomerDrafts = Object.assign(
+          {},
+          this.compactCustomerDrafts,
+          { [field]: after },
+        );
+        await this.saveCompactCustomerField(field);
+
+        /*
+         * Lưu hỏng (tên rỗng, email sai dạng, mạng lỗi) thì DỪNG cả loạt.
+         * Chạy tiếp là người dùng thấy hộp tự đóng và tưởng mọi thứ đã lưu,
+         * trong khi ô báo lỗi vẫn nguyên giá trị cũ. Hàm kia đã bắn toast nói
+         * rõ hỏng ở đâu; giữ hộp mở để sửa lại ngay tại đó.
+         */
+        if (String(this.getCompactCustomerField(field) || "").trim() !== after) {
+          return;
+        }
+      }
+
+      this.mobileCustEdit = false;
+    } finally {
+      this.mobileCustEditSaving = false;
+    }
+  },
+
   /** Chữ cái đầu làm ảnh đại diện — không tải ảnh cho một danh sách khách. */
   mobileInitials(name) {
     const parts = String(name || "")
