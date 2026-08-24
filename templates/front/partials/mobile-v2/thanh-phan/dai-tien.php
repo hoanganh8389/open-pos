@@ -29,6 +29,90 @@ defined('ABSPATH') || exit;
     <span class="m-grand__value" x-text="formatNumber(getTotalWithTax()) + ' đ'"></span>
 </div>
 
+<?php
+/*
+ * ─── DẢI ĐỐI TRỪ — chỉ hiện khi hoá đơn đang gánh một phiếu hoàn ─────────
+ *
+ * Bản chất vẫn là HAI phiếu: một phiếu hoàn và một phiếu bán mới. Dải này
+ * không tạo ra phiếu thứ ba, nó chỉ trả lời câu duy nhất nhân viên cần biết
+ * lúc đứng quầy: rốt cuộc thu thêm bao nhiêu, hay trả lại khách bao nhiêu.
+ *
+ * ── VÌ SAO PHẢI CÓ Ở ĐÂY ────────────────────────────────────────────────
+ *
+ * Thiếu nó thì màn bán hàng chỉ còn "TỔNG THANH TOÁN 450.000" — đúng cho hàng
+ * bán mới, nhưng SAI với thứ nhân viên sắp làm: khách chỉ đưa thêm 431.000.
+ * Nhân viên đọc con số to nhất trên màn rồi thu nhầm 19.000, mà tới lúc bấm
+ * xác nhận mới thấy số thật thì tiền đã cầm trên tay.
+ *
+ * Luôn hiện, không phải bấm gì — giấu sau một nút bung thì đúng lúc cần nhất
+ * lại không thấy.
+ *
+ * Dùng ĐÚNG bộ hàm của màn máy bàn (pos-exchange-return.js), không tính lại:
+ * getPendingExchangeDifference() đã lo dấu (dương = khách trả thêm).
+ */
+?>
+<div class="m-offset" x-show="hasPendingExchangeReturn()" x-cloak>
+    <div class="m-offset__head">
+        <span class="m-offset__title">Hoàn hàng kết hợp đổi trả</span>
+        <?php
+        /*
+         * "Bỏ phần hoàn" phải nằm ngay đây, không chôn trong menu.
+         *
+         * Quét nhầm một dòng hoàn là chuyện xảy ra thật, và lúc đó đường thoát
+         * duy nhất phải ở ngay cạnh chỗ vừa thấy mình nhầm.
+         */
+        ?>
+        <button type="button" class="m-offset__drop"
+            x-on:click="cancelPendingExchangeReturn()"
+            title="Bỏ phần hoàn, quay lại bán hàng bình thường">Bỏ phần hoàn</button>
+    </div>
+
+    <div class="m-offset__line">
+        <span>Phiếu hoàn <strong x-text="pendingExchangeSaleCode()"></strong></span>
+        <strong class="m-offset__minus"
+            x-text="'−' + formatNumber(getPendingExchangeRefundTotal())"></strong>
+    </div>
+    <div class="m-offset__line">
+        <span>Hàng bán mới</span>
+        <strong x-text="formatNumber(getTotalWithTax())"></strong>
+    </div>
+
+    <div class="m-offset__result"
+        :class="getPendingExchangeDifference() >= 0 ? 'is-collect' : 'is-refund'">
+        <span x-text="getPendingExchangeDifference() >= 0 ? 'Khách trả thêm' : 'Trả lại khách'"></span>
+        <strong x-text="formatNumber(Math.abs(getPendingExchangeDifference())) + ' đ'"></strong>
+    </div>
+
+    <?php
+    /*
+     * Nói thẳng ra là TIỀN MẶT.
+     *
+     * Luồng đối trừ không đi qua bước chọn hình thức trả — số đã chốt sẵn và
+     * luôn tiền mặt. Ô "Hình thức thanh toán" ở khối bung phía trên vẫn đang
+     * hiện giá trị cũ (có khi là Chuyển khoản), nên không nói ra thì nhân viên
+     * tin vào cái ô đó rồi đứng chờ khách chuyển khoản.
+     */
+    ?>
+    <div class="m-offset__note">Phần chênh lệch chỉ thu/trả bằng <strong>tiền mặt</strong>.</div>
+
+    <?php
+    /*
+     * ─── NÓI RA VÌ SAO NÚT ĐANG XÁM ─────────────────────────────────────
+     *
+     * canStartCompactCheckout() đòi giỏ có ít nhất một dòng — luật chung của
+     * cả hai giao diện, không phải chuyện riêng của luồng đối trừ. Nhưng ở đây
+     * nó rơi vào đúng một khoảnh khắc dễ hiểu lầm: bước 1 vừa xong, màn bán
+     * hàng mở ra với giỏ TRỐNG và một nút xám không giải thích gì.
+     *
+     * Nhân viên đứng nhìn, không biết mình thiếu gì, rồi bấm mãi vào một nút
+     * không bấm được. Một câu là xong.
+     */
+    ?>
+    <div class="m-offset__note m-offset__note--warn" x-show="!mobileHasCart()" x-cloak>
+        Chưa chọn hàng đổi — thêm ít nhất một mặt hàng vào giỏ rồi mới xác nhận được.
+    </div>
+</div>
+
 <!--
     HÀNG KHUYẾN MÃI.
 

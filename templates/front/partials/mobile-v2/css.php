@@ -914,6 +914,90 @@ button.m-search .m-search__input { text-align: left; }
 }
 .m-grand__value { font-size: 20px; font-weight: 800; letter-spacing: -.02em; }
 
+/* ═══════════════════════════════════════════════════════════════════════════
+   DẢI ĐỐI TRỪ — hoá đơn đang gánh một phiếu hoàn
+   ───────────────────────────────────────────────────────────────────────────
+   Nền vàng nhạt, viền vàng: KHÔNG dùng màu chủ đạo và cũng không dùng đỏ.
+
+   Màu chủ đạo thì nó chìm vào dải TỔNG THANH TOÁN ngay trên, mà hai khối này
+   nói hai con số khác nhau — chìm vào nhau là nguồn gốc của việc thu nhầm.
+   Đỏ thì đọc ra là lỗi, trong khi đây là một tình huống bán hàng bình thường.
+   Vàng = "để ý, hoá đơn này khác thường", đúng nghĩa cần nói.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.m-offset {
+    margin-top: 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--m-warn-line, #FDE68A);
+    border-radius: var(--m-radius-sm);
+    background: var(--m-warn-weak);
+}
+.m-offset__head {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    margin-bottom: 5px;
+}
+.m-offset__title {
+    font-size: 12px; font-weight: 800; letter-spacing: .01em;
+    color: var(--m-warn);
+}
+/* Đường thoát: dáng chữ có gạch chân, không dáng nút — nó là việc HIẾM làm,
+   để nó trông như nút thì nó tranh mắt với nút chốt ngay bên dưới. */
+.m-offset__drop {
+    flex: 0 0 auto;
+    padding: 0;
+    border: 0; background: none;
+    font-size: 11.5px; font-weight: 600;
+    color: var(--m-text-weak);
+    text-decoration: underline;
+    cursor: pointer;
+}
+.m-offset__drop:hover { color: var(--m-danger); }
+
+.m-offset__line {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    padding: 1px 0;
+    font-size: 12px;
+    color: var(--m-text-weak);
+}
+/* Mã phiếu hoàn đọc theo từng chữ số — xem .m-line__code */
+.m-offset__line strong {
+    font-weight: 700; color: var(--m-text);
+    font-variant-numeric: tabular-nums; letter-spacing: .2px;
+}
+.m-offset__minus { color: var(--m-success) !important; }
+
+/*
+ * Dòng kết quả: con số nhân viên thật sự đọc.
+ *
+ * Kẻ một vạch phân cách phía trên và in đậm hơn hẳn hai dòng trên — hai dòng
+ * kia là số liệu, dòng này là việc phải làm.
+ */
+.m-offset__result {
+    margin-top: 5px;
+    padding-top: 5px;
+    border-top: 1px dashed var(--m-warn-line, #FDE68A);
+    display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+    font-size: 13px; font-weight: 700;
+    color: var(--m-text);
+}
+.m-offset__result strong { font-size: 15px; font-weight: 800; }
+/* Thu thêm và trả lại là hai việc ngược nhau — phải khác màu, không chỉ khác
+   chữ: lúc quầy đông thì mắt bắt màu trước khi kịp đọc. */
+.m-offset__result.is-collect strong { color: var(--m-warn); }
+.m-offset__result.is-refund strong  { color: var(--m-danger); }
+
+.m-offset__note {
+    margin-top: 4px;
+    font-size: 11px;
+    color: var(--m-text-weak);
+    line-height: 1.4;
+}
+/* Câu nói vì sao nút đang xám: đậm hơn câu nhắc tiền mặt, vì nó là thứ đang
+   CHẶN người dùng chứ không phải một lời dặn đọc cho biết. */
+.m-offset__note--warn {
+    font-weight: 700;
+    color: var(--m-warn);
+}
+
 .m-promo-row {
     margin-top: 8px;
     width: 100%;
@@ -2101,6 +2185,10 @@ button.m-search .m-search__input { text-align: left; }
     padding: 0 4px;
     white-space: nowrap;
 }
+
+/* Xem toàn giỏ: dải đáy là một HÀNG NGANG, dải đối trừ phải chịu kẹp bề ngang
+   như mọi khối khác, không thì một mình nó kéo cả hàng xuống dòng hai. */
+.m-pc.is-cart-wide .m-offset { flex: 0 0 auto; max-width: 300px; }
 
 .m-pc.is-cart-wide .m-grand { flex: 0 0 auto; padding: 9px 14px; }
 .m-pc.is-cart-wide .m-grand__value { font-size: 20px; }
