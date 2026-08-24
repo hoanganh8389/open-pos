@@ -110,7 +110,49 @@ tgs_pos_mobile_ui = { "screen": "man_gio_hang", "stack": [...], "savedAt": 0 }
 Khoá này **không được chứa dữ liệu bán hàng**. Nếu một ngày nó chứa giá, số
 lượng, hay khuyến mãi thì tức là đã có logic bị fork — sai nguyên tắc 1.
 
-### 3.4 Công tắc bật/tắt
+### 3.4 Dùng luồng này ngay trên MÁY BÀN
+
+Mặc định luồng màn chạm chỉ tự bật theo khổ màn (< 1024px). Shop nào muốn dùng
+nó ngay trên máy quầy thì bật ở menu: **Thiết lập → Chế độ bán hàng có hình
+ảnh**. Lưu vào option `tgs_pos_touch_on_pc`, **theo từng site** — cả cửa hàng
+bày giống nhau, để người này chỉ việc cho người kia mà không phải hỏi "máy anh
+hiện gì".
+
+Vì sao có người muốn: bảng mười ba cột đọc nhanh nhưng **phải biết đọc**. Thẻ có
+ảnh hàng, chữ to, đi từng bước thì nhân viên mới vào làm được ngay. Đây là lựa
+chọn của từng shop, không phải chuẩn mới — máy bàn vẫn mặc định dùng bảng.
+
+Mấy điểm trong cách dựng:
+
+- Công tắc đi bằng **liên kết có tham số** (`?tgs_pos_touch_pc=1` + nonce), xử ở
+  `template_redirect` rồi quay về màn bán hàng. Không dựng thêm lời gọi AJAX cho
+  một công tắc bấm vài lần trong đời một shop.
+- Mục menu khai `'navigate' => true` để **không** mở trong hộp thoại như các mục
+  khác — mở trong hộp thoại thì thành màn bán hàng lồng trong màn bán hàng.
+- **Thêm mục vào `pos-sidebar.php` là CHƯA ĐỦ.** Menu gọn của màn bán hàng lọc
+  qua một danh sách trắng `$compact_menu_group_keys` trong
+  `pos-layout-tailwind.php`; khoá nào không có ở đó thì mục **bị bỏ im lặng**,
+  không lỗi, không dấu vết. Thêm mục mới thì phải khai ở cả hai chỗ.
+- Nhãn đổi theo trạng thái ("Chế độ bán hàng có hình ảnh" / "Tắt chế độ…"), để
+  bấm vào biết trước sẽ ra gì.
+- **Bố cục hai cột** (`man-ban-hang-pc.php`): giỏ trái, lưới hàng có ảnh phải,
+  bấm một ô là thêm thẳng vào giỏ. Ba màn `bán hàng` / `chọn hàng` / `giỏ hàng`
+  trỏ chung file này ở khổ máy bàn — nhờ vậy vẫn chỉ có MỘT ô mang
+  `id="barcode-search-input"`. Mọi khối đều là partial dùng chung, không có
+  luồng bán thứ hai.
+- **Phím Enter**: `handleCompactCheckout()` bị đè trong `pos-mobile-flow.js` để
+  đi tới **màn thu tiền** thay vì gọi thẳng `submitOrder()`. Bản của máy bàn gọi
+  thẳng được vì hình thức thanh toán đã chọn sẵn trong dãy thông tin phiếu; luồng
+  này thì hình thức và số tiền khách đưa nằm ở bước 2/2. Đi thẳng còn hỏng nặng
+  hơn với đơn tiền mặt: `submitOrder()` bật hộp thu tiền của máy bàn, mà hộp đó
+  đã bị CSS luồng này ẩn — bấm Enter xong thấy không có gì xảy ra.
+  Đè ở một chỗ thì mọi lối vào đều đúng (phím Enter, nút trong hộp khuyến mãi,
+  và lối nào thêm sau này). Đang đứng sẵn ở màn thu tiền thì Enter = chốt đơn.
+- Bày riêng ở `.pos-mobile-v2--pc`: cột giữa 1040px, thẻ hàng ba cột, ảnh hàng
+  to hơn, nút thấp lại (chuột bấm chính xác hơn ngón tay), có trạng thái di
+  chuột. **Không kéo dài cả màn** — một cột quá rộng thì mắt mỏi và hay lạc dòng.
+
+### 3.5 Công tắc bật/tắt
 
 - Khai giao diện mới vào `TGS_POS_Shop_Theme::themes()` với khoá
   `dien_thoai_v2` / `may_tinh_bang_v2`, đánh dấu `auto_only`.

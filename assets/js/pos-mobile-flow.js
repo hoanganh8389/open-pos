@@ -350,6 +350,137 @@ window.posMobileFlowMethods = {
     }
   },
 
+  /* ══════════════════════════════════════════════════════════════════════
+     MÀN HAI CỘT CHO MÁY BÀN
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Danh sách hàng cho lưới bên phải.
+   *
+   * Chưa gõ gì thì bày sẵn hàng của danh mục đang mở (`categoryProducts`, do
+   * init() nạp từ đầu phiên) — lưới trống trơn tới khi gõ thì cột phải chỉ là
+   * một khoảng trắng, mà chỗ đó đang chiếm nửa màn.
+   *
+   * Gõ rồi thì đúng `searchResults` như màn chọn hàng, cùng một bộ tìm.
+   */
+  mobilePcProducts() {
+    var keyword = String(this.keyword || "").trim();
+    var list = keyword.length >= 2 ? this.searchResults : this.categoryProducts;
+    return Array.isArray(list) ? list : [];
+  },
+
+  /**
+   * Ô hàng đang được bàn phím trỏ tới. -1 = chưa trỏ ô nào.
+   *
+   * Máy bàn có bàn phím thật, và thói quen của người bán quầy là gõ vài chữ rồi
+   * dùng mũi tên chọn — không rời tay sang chuột. Lưới là hai chiều nên phải
+   * nhận cả bốn phím, không chỉ lên/xuống.
+   */
+  mobilePcCursor: -1,
+
+  /**
+   * Lưới có mấy cột.
+   *
+   * ĐẾM TỪ DOM, không tính bằng công thức: lưới dùng `auto-fill` nên số cột đổi
+   * theo bề ngang cửa sổ, và người dùng kéo giãn lúc nào cũng được. Đếm bằng
+   * cách xem những ô nào nằm cùng một hàng (cùng offsetTop).
+   */
+  mobilePcCols() {
+    var cells = document.querySelectorAll(".pos-mobile-v2 .m-grid .m-cell");
+    if (!cells.length) return 1;
+
+    var top = cells[0].offsetTop;
+    var cols = 0;
+    for (var i = 0; i < cells.length; i++) {
+      if (cells[i].offsetTop !== top) break;
+      cols += 1;
+    }
+    return Math.max(1, cols);
+  },
+
+  /** Kéo ô đang trỏ vào tầm nhìn, không thì mũi tên chạy khỏi màn. */
+  mobilePcRevealCursor() {
+    this.$nextTick(() => {
+      var cell = document.querySelector(".pos-mobile-v2 .m-grid .m-cell.is-cursor");
+      if (!cell) return;
+      try {
+        cell.scrollIntoView({ block: "nearest" });
+      } catch (e) {
+        /* trình duyệt cũ — bỏ qua, ô vẫn được tô sáng */
+      }
+    });
+  },
+
+  /**
+   * Phím trong ô tìm của màn hai cột.
+   *
+   * Nhận bốn phím mũi tên và Enter; mọi phím khác trả lại cho
+   * `handleBarcodeKeydown()` — đó là chỗ xử lý máy quét và Enter-thêm-nhanh, và
+   * nó phải giữ nguyên hành vi.
+   *
+   * Chưa trỏ ô nào mà bấm Enter thì cũng trả về cho hàm kia: gõ đúng mã vạch
+   * rồi Enter là thêm luôn, không bắt phải bấm mũi tên trước.
+   */
+  mobilePcKeydown(event) {
+    var list = this.mobilePcProducts();
+    var total = list.length;
+
+    if (total > 0) {
+      var cols = this.mobilePcCols();
+      var cur = this.mobilePcCursor;
+      var next = null;
+
+      if (event.key === "ArrowRight") next = cur < 0 ? 0 : Math.min(total - 1, cur + 1);
+      else if (event.key === "ArrowLeft") next = cur <= 0 ? 0 : cur - 1;
+      else if (event.key === "ArrowDown") next = cur < 0 ? 0 : Math.min(total - 1, cur + cols);
+      else if (event.key === "ArrowUp") next = cur < 0 ? 0 : Math.max(0, cur - cols);
+
+      if (next !== null) {
+        event.preventDefault();
+        this.mobilePcCursor = next;
+        this.mobilePcRevealCursor();
+        return;
+      }
+
+      if (event.key === "Enter" && cur >= 0 && cur < total) {
+        event.preventDefault();
+        this.mobilePcPick(list[cur]);
+        return;
+      }
+    }
+
+    if (typeof this.handleBarcodeKeydown === "function") {
+      this.handleBarcodeKeydown(event);
+    }
+  },
+
+  /**
+   * Bấm một ô hàng trong lưới là thêm luôn vào giỏ.
+   *
+   * Đi qua `selectProductFromSearch()` — đúng hàm mà màn chọn hàng dùng khi
+   * chạm đúp — nên vẫn qua đủ chọn lô, chọn HSD, kẹp tồn theo đơn vị bán.
+   *
+   * Một cú bấm là thêm, không cần tích rồi bấm "Chọn": ở đây lưới nằm ngay
+   * cạnh giỏ, thêm nhầm thì thấy ngay và xoá ngay.
+   */
+  async mobilePcPick(product) {
+    if (typeof this.selectProductFromSearch !== "function") return;
+    await this.selectProductFromSearch(product, { source: "search" });
+  },
+
+  /**
+   * Gõ lại từ khoá thì bỏ ô đang trỏ.
+   *
+   * Danh sách đổi thì ô thứ n cũ không còn là mặt hàng cũ nữa — giữ lại con trỏ
+   * là Enter thêm nhầm hàng, mà nhìn màn thì thấy vẫn đang trỏ "đúng chỗ".
+   */
+  mobilePcSearchInput(event) {
+    this.mobilePcCursor = -1;
+    if (typeof this.handleSearchInput === "function") {
+      this.handleSearchInput(event);
+    }
+  },
+
   /** Số hàng đang tích ở màn chọn — để hiện lên nút "Chọn". */
   mobilePickedCount() {
     return Array.isArray(this.selectedSearchResultKeys)
@@ -542,6 +673,53 @@ window.posMobileFlowMethods = {
     }
 
     this.mobileGo("thanh_toan");
+  },
+
+  /**
+   * ─── CỐ Ý ĐÈ handleCompactCheckout() CỦA pos-ui.js ───────────────────────
+   *
+   * Bản của máy bàn gọi thẳng `submitOrder()`: ở đó hình thức thanh toán đã
+   * chọn sẵn trong dãy thông tin phiếu, nên bấm Thanh toán là ra đơn luôn.
+   *
+   * Luồng này thì KHÔNG: hình thức thanh toán và số tiền khách đưa nằm ở màn
+   * "Thanh toán" (bước 2/2). Đi thẳng vào submitOrder() là bỏ qua cả bước đó —
+   * và với đơn tiền mặt còn tệ hơn: submitOrder() bật hộp thu tiền của máy bàn,
+   * mà hộp đó đã bị CSS của luồng này ẩn đi. Người bán bấm Enter rồi thấy…
+   * không có gì xảy ra.
+   *
+   * Đè ở đây thì MỌI lối vào đều đúng, không phải đi vá từng chỗ:
+   *   • phím Enter (pos-keyboard.js → startCheckoutFromEnter)
+   *   • nút "Tiến hành thanh toán" trong hộp khuyến mãi
+   *   • bất cứ lối nào thêm sau này
+   *
+   * File này chỉ nạp khi luồng màn chạm bản 2 đang bật, nên màn máy bàn không
+   * bị ảnh hưởng.
+   *
+   * Giữ nguyên hai chốt của bản gốc: chốt lần tick khuyến mãi còn treo, và
+   * không làm gì khi đang bận.
+   */
+  handleCompactCheckout() {
+    if (typeof this.flushPromotionSelectionSync === "function") {
+      this.flushPromotionSelectionSync();
+    }
+
+    if (this.isCompactCheckoutBusy()) return;
+
+    /*
+     * Đang đứng ở màn thu tiền rồi thì Enter nghĩa là "chốt đơn", không phải
+     * "mở lại màn thu tiền" — mở lại còn xoá mất số tiền khách đưa vừa gõ.
+     */
+    if (this.mobileScreen === "thanh_toan") {
+      this.mobileConfirmPayment();
+      return;
+    }
+
+    if (typeof this.canSubmit === "function" && !this.canSubmit()) {
+      this.showToast?.("warning", "Kiểm tra lại hoá đơn trước khi thanh toán");
+      return;
+    }
+
+    this.mobileOpenPayment();
   },
 
   /** Ba nút hình thức TT ở màn thu tiền. Danh mục lấy từ đúng nguồn của PC. */
@@ -1075,6 +1253,17 @@ window.posMobileFlowMethods = {
    */
   mobileFlowInit() {
     this.mobileRestoreUi();
+
+    /*
+     * MÁY BÀN: MÀN BÁN HÀNG LÀ MÀN CHÍNH.
+     *
+     * Trên điện thoại, mở máy lên xem doanh thu rồi mới bán là hợp lý — máy đó
+     * hay dùng để đi kiểm hàng giữa kệ. Máy quầy thì ngược lại: bật lên là để
+     * bán, ai muốn xem số thì vào Tổng quan ở menu.
+     */
+    if (document.querySelector(".pos-mobile-v2--pc") && this.mobileScreen === "tong_quan") {
+      this.mobileScreen = "ban_hang";
+    }
     this.mobileBindKeyboard();
 
     // Giỏ còn hàng từ ca trước (pos-persistence khôi phục) mà lại rơi vào màn

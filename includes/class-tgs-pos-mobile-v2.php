@@ -44,6 +44,22 @@ class TGS_POS_Mobile_V2
 {
     const OPTION = 'tgs_pos_mobile_v2';
 
+    /**
+     * BẬT LUỒNG NÀY CHO CẢ MÁY BÀN.
+     *
+     * Mặc định luồng màn chạm chỉ tự bật theo khổ màn (< 1024px). Option này
+     * cho shop chọn dùng nó ngay trên máy quầy: bày theo thẻ, ảnh hàng to, đi
+     * từng bước — nhiều người thấy dễ hơn bảng mười ba cột, nhất là nhân viên
+     * mới.
+     *
+     * Lưu theo TỪNG SITE, không phải theo máy: cả cửa hàng nên bày giống nhau,
+     * để người này chỉ việc cho người kia mà không phải hỏi "máy anh hiện gì".
+     */
+    const OPTION_PC = 'tgs_pos_touch_on_pc';
+
+    /** Tham số trên URL để bật/tắt từ menu */
+    const TOGGLE_ARG = 'tgs_pos_touch_pc';
+
     /** Khoá giao diện dùng cho việc xem thử qua ?shop_theme= */
     const KEY_PHONE  = 'dien_thoai_v2';
     const KEY_TABLET = 'may_tinh_bang_v2';
@@ -54,6 +70,68 @@ class TGS_POS_Mobile_V2
     public static function init()
     {
         add_filter('tgs_pos_shop_themes', [__CLASS__, 'register_themes']);
+        add_action('template_redirect', [__CLASS__, 'handle_toggle']);
+    }
+
+    /* ─────────────────────────────────────────────────────────────────────
+     * BẬT / TẮT CHO MÁY BÀN
+     * ────────────────────────────────────────────────────────────────── */
+
+    /** Site này có bật chế độ bán hàng có hình ảnh cho máy bàn không. */
+    public static function pc_enabled()
+    {
+        return (int) get_option(self::OPTION_PC, 0) === 1;
+    }
+
+    /**
+     * Địa chỉ để bật/tắt từ menu.
+     *
+     * Đi bằng LIÊN KẾT CÓ THAM SỐ chứ không dựng thêm một lời gọi AJAX: đây là
+     * cái công tắc bấm vài lần trong đời một shop, không đáng để nuôi thêm một
+     * đường mạng, một nonce riêng và một nhánh JS.
+     */
+    public static function toggle_url()
+    {
+        return wp_nonce_url(
+            add_query_arg(self::TOGGLE_ARG, self::pc_enabled() ? 0 : 1, home_url('pos')),
+            self::TOGGLE_ARG
+        );
+    }
+
+    /** Nhãn menu — nói rõ bấm vào thì thành gì, không bắt đoán. */
+    public static function toggle_label()
+    {
+        return self::pc_enabled()
+            ? 'Tắt chế độ bán hàng có hình ảnh'
+            : 'Chế độ bán hàng có hình ảnh';
+    }
+
+    /**
+     * Nhận cú bấm từ menu: đổi option rồi quay lại màn bán hàng.
+     *
+     * Kiểm quyền bằng đúng quyền dùng POS, không nhận mọi người đã đăng nhập —
+     * đây là cài đặt của CẢ SITE, một người đổi là cả cửa hàng đổi theo.
+     */
+    public static function handle_toggle()
+    {
+        if (!isset($_GET[self::TOGGLE_ARG])) {
+            return;
+        }
+
+        $can = class_exists('TGS_POS_Permission')
+            ? TGS_POS_Permission::current_user_can_use_pos()
+            : (is_user_logged_in() && current_user_can('read'));
+
+        if ($can && check_admin_referer(self::TOGGLE_ARG)) {
+            update_option(self::OPTION_PC, (int) $_GET[self::TOGGLE_ARG] === 1 ? 1 : 0, false);
+        }
+
+        /*
+         * Luôn quay về địa chỉ sạch, kể cả khi không có quyền: để nguyên tham
+         * số trên URL thì tải lại trang là bấm lại một lần nữa.
+         */
+        wp_safe_redirect(home_url('pos'));
+        exit;
     }
 
     /**
@@ -141,7 +219,14 @@ class TGS_POS_Mobile_V2
             return false;
         }
 
-        return in_array(TGS_POS_Shop_Theme::device_band(), ['mobile', 'tablet'], true);
+        $band = TGS_POS_Shop_Theme::device_band();
+
+        if (in_array($band, ['mobile', 'tablet'], true)) {
+            return true;
+        }
+
+        /* Máy bàn chỉ vào luồng này khi shop tự bật ở menu */
+        return $band === 'pc' && self::pc_enabled();
     }
 
     /** Khổ đang dựng có phải máy tính bảng không — chỉ để nới bề ngang. */
@@ -167,7 +252,21 @@ class TGS_POS_Mobile_V2
      */
     public static function shell_class()
     {
-        return 'pos-mobile-v2' . (self::is_tablet() ? ' pos-mobile-v2--tablet' : '');
+        return 'pos-mobile-v2'
+            . (self::is_tablet() ? ' pos-mobile-v2--tablet' : '')
+            . (self::is_pc() ? ' pos-mobile-v2--pc' : '');
+    }
+
+    /**
+     * Đang chạy luồng này trên khổ MÁY BÀN.
+     *
+     * Khác `is_tablet()`: máy tính bảng vào đây theo khổ màn, còn máy bàn chỉ
+     * vào khi shop tự bật. Bày cũng khác — xem .pos-mobile-v2--pc trong css.php.
+     */
+    public static function is_pc()
+    {
+        return class_exists('TGS_POS_Shop_Theme')
+            && TGS_POS_Shop_Theme::device_band() === 'pc';
     }
 
     /**
@@ -179,7 +278,9 @@ class TGS_POS_Mobile_V2
      */
     public static function body_class()
     {
-        return 'pos-theme-mobile-v2' . (self::is_tablet() ? ' pos-theme-mobile-v2-tablet' : '');
+        return 'pos-theme-mobile-v2'
+            . (self::is_tablet() ? ' pos-theme-mobile-v2-tablet' : '')
+            . (self::is_pc() ? ' pos-theme-mobile-v2-pc' : '');
     }
 
     /** Nạp một màn. Tên file không có đuôi. */

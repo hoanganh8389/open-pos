@@ -75,7 +75,10 @@ if (!function_exists('tgs_mv2_head')) {
         $act_style = $opts['act_style'] ?? '';
         $sub     = $opts['sub']     ?? '';   // dòng phụ dưới tiêu đề (x-text)
 
-        echo '<header class="m-head' . ($center ? ' m-head--center' : '') . '">';
+        // 'wide' => đầu màn trải hết bề ngang, không kẹp vào cột giữa
+        $wide = !empty($opts['wide']) ? ' m-head--wide' : '';
+
+        echo '<header class="m-head' . ($center ? ' m-head--center' : '') . $wide . '">';
 
         if ($back !== '') {
             echo '<button type="button" class="m-head__back" x-on:click="' . esc_attr($back) . '"'
@@ -169,9 +172,51 @@ if (!function_exists('tgs_mv2_ticket')) {
         'thanh_toan'    => 'man-thanh-toan',
     ];
 
-    foreach ($tgs_mv2_screens as $tgs_mv2_key => $tgs_mv2_file) :
+    /*
+     * ─── MÁY BÀN: BA MÀN ĐẦU GỘP THÀNH MỘT MÀN HAI CỘT ────────────────────
+     *
+     * Bán hàng, chọn hàng và giỏ hàng vốn là ba bước nối nhau — đúng cho màn
+     * 390px, nơi mỗi lúc chỉ nhìn được một việc. Máy bàn có cả nghìn pixel nằm
+     * không, bắt bấm qua lại giữa ba màn là phí đúng cái lợi thế của khổ rộng.
+     *
+     * Nên ở khổ máy bàn, cả ba trỏ về CÙNG một màn hai cột: giỏ bên trái, lưới
+     * hàng có ảnh bên phải. Điều hướng phía sau không đổi gì — gọi
+     * mobileOpenPicker() hay mobileGo('gio_hang') vẫn chạy, chỉ là cả ba dừng
+     * ở cùng một chỗ.
+     *
+     * Nhờ trỏ chung một màn nên vẫn chỉ có MỘT ô mang id="barcode-search-input"
+     * trong trang tại một thời điểm.
+     *
+     * Các màn còn lại (khách, khuyến mãi, thu tiền, tổng quan, menu) giữ
+     * nguyên: chúng là một việc trọn vẹn, bày một cột đọc vẫn tốt.
+     */
+    if (TGS_POS_Mobile_V2::is_pc()) {
+        $tgs_mv2_screens['ban_hang']      = 'man-ban-hang-pc';
+        $tgs_mv2_screens['chon_san_pham'] = 'man-ban-hang-pc';
+        $tgs_mv2_screens['gio_hang']      = 'man-ban-hang-pc';
+    }
+
+    /*
+     * Gộp theo FILE, không theo khoá màn.
+     *
+     * Ở khổ máy bàn có ba khoá cùng trỏ một file. Nếu cứ mỗi khoá in một
+     * <template> thì markup của màn đó nằm trong trang ba lần — thừa, và ba bản
+     * cùng chứa một ô mang id="barcode-search-input".
+     *
+     * Gộp lại thì mỗi file đúng một <template>, điều kiện là "màn hiện tại nằm
+     * trong nhóm khoá này".
+     */
+    $tgs_mv2_by_file = [];
+    foreach ($tgs_mv2_screens as $tgs_mv2_key => $tgs_mv2_file) {
+        $tgs_mv2_by_file[$tgs_mv2_file][] = $tgs_mv2_key;
+    }
+
+    foreach ($tgs_mv2_by_file as $tgs_mv2_file => $tgs_mv2_keys) :
+        $tgs_mv2_cond = count($tgs_mv2_keys) === 1
+            ? "mobileScreen === '" . $tgs_mv2_keys[0] . "'"
+            : json_encode(array_values($tgs_mv2_keys), JSON_UNESCAPED_UNICODE) . '.indexOf(mobileScreen) !== -1';
         ?>
-        <template x-if="mobileScreen === '<?php echo esc_attr($tgs_mv2_key); ?>'">
+        <template x-if="<?php echo esc_attr($tgs_mv2_cond); ?>">
             <section class="m-screen"><?php TGS_POS_Mobile_V2::screen($tgs_mv2_file); ?></section>
         </template>
     <?php endforeach; ?>

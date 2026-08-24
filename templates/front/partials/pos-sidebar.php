@@ -96,6 +96,25 @@ if (!function_exists('tgs_pos_get_sidebar_items')) {
                     // tại chỗ. Xem TGS_POS_QR_Frontend::MENU_SENTINEL.
                     ['key' => 'qr_config', 'label' => 'Cấu hình QR và bill bán hàng', 'url' => '#tgs-qr-config', 'icon' => 'qr'],
                     ['key' => 'shop_theme', 'label' => 'Giao diện bán hàng', 'url' => home_url('pos-shop-theme'), 'icon' => 'spark-box'],
+                    /*
+                     * Bật/tắt luồng bán hàng có hình ảnh cho MÁY BÀN.
+                     *
+                     * 'navigate' => true: mục này KHÔNG mở trong hộp thoại như
+                     * các mục khác. Nó đổi cấu hình rồi quay lại màn bán hàng —
+                     * mở trong hộp thoại thì thành màn bán hàng lồng trong màn
+                     * bán hàng.
+                     *
+                     * Nhãn đổi theo trạng thái, xem TGS_POS_Mobile_V2::toggle_label().
+                     */
+                    ...(class_exists('TGS_POS_Mobile_V2')
+                        ? [[
+                            'key'      => 'touch_mode',
+                            'label'    => TGS_POS_Mobile_V2::toggle_label(),
+                            'url'      => TGS_POS_Mobile_V2::toggle_url(),
+                            'icon'     => 'spark-box',
+                            'navigate' => true,
+                        ]]
+                        : []),
                     ['key' => 'settings', 'label' => 'Cài đặt', 'url' => home_url('pos-settings'), 'icon' => 'settings'],
                 ],
             ],

@@ -99,7 +99,15 @@ tgs_mv2_head('Thanh toán', [
                     x-ref="cashInputField" :value="cashInputValue"
                     x-on:input="handleCashInputChange($event)"
                     x-on:focus="$event.target.select()"
-                    x-on:keydown.enter.prevent="$event.target.blur()">
+                    <?php
+                    /*
+                     * Enter trong ô tiền = chốt đơn, giống máy bàn.
+                     *
+                     * blur() trước để bàn phím ảo thu lại — không thì hộp hoá
+                     * đơn hiện ra sau đó bị bàn phím che mất một nửa.
+                     */
+                    ?>
+                    x-on:keydown.enter.prevent="$event.target.blur(); await mobileConfirmPayment()">
 
                 <div class="m-quick">
                     <template x-for="amount in mobileCashQuickPicks()" :key="'mv2_cash_' + amount">

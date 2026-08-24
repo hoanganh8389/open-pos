@@ -1268,6 +1268,210 @@ button.m-search .m-search__input { text-align: left; }
 .pos-mobile-v2--tablet .m-grand__value { font-size: 24px; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
+   MÁY BÀN — "CHẾ ĐỘ BÁN HÀNG CÓ HÌNH ẢNH"
+   ───────────────────────────────────────────────────────────────────────────
+   Chỉ bật khi shop tự chọn ở menu (option tgs_pos_touch_on_pc). Cùng bộ màn,
+   cùng bộ luật — chỉ nới ra cho vừa màn rộng.
+
+   Vì sao có người muốn dùng nó trên máy quầy: bảng mười ba cột đọc nhanh nhưng
+   phải BIẾT ĐỌC. Thẻ có ảnh hàng, chữ to, đi từng bước thì nhân viên mới vào
+   làm được ngay. Đây là lựa chọn của từng shop, không phải chuẩn mới.
+
+   Nguyên tắc nới: KHÔNG kéo dài cả màn ra. Mắt đọc một cột quá rộng thì mỏi và
+   hay lạc dòng; phần thừa để làm nền, đúng như mấy phần mềm bán hàng có ảnh vẫn
+   làm. Cột rộng 1040px, rộng hơn máy tính bảng vừa đủ để thẻ hàng xếp ba cột.
+   ═══════════════════════════════════════════════════════════════════════════ */
+.pos-mobile-v2--pc { --m-head-h: 62px; --m-tap: 46px; }
+
+/* Nền hai bên tối hơn một chút để cột giữa nổi lên như một khung làm việc */
+.pos-mobile-v2--pc .m-screen { background: #E8EBF0; }
+
+.pos-mobile-v2--pc .m-head,
+.pos-mobile-v2--pc .m-body,
+.pos-mobile-v2--pc .m-foot {
+    padding-left: max(16px, calc((100% - 1040px) / 2));
+    padding-right: max(16px, calc((100% - 1040px) / 2));
+}
+
+/* Chuột thì bấm chính xác hơn ngón tay — chữ giữ cỡ đọc, nút bớt cao lại */
+.pos-mobile-v2--pc .m-head__title { font-size: 20px; }
+.pos-mobile-v2--pc .m-btn { min-height: 46px; font-size: 15px; }
+.pos-mobile-v2--pc .m-btn-row .m-btn { min-height: 44px; font-size: 14px; }
+.pos-mobile-v2--pc .m-row { min-height: 46px; }
+
+/* Ba cột thẻ hàng: 1040px chia ba vẫn còn ~330px một thẻ, đủ cho tên hai dòng */
+.pos-mobile-v2--pc .m-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.pos-mobile-v2--pc .m-stats { grid-template-columns: repeat(4, 1fr); }
+.pos-mobile-v2--pc .m-actions { grid-template-columns: repeat(4, 1fr); }
+.pos-mobile-v2--pc .m-action--wide { grid-column: span 4; }
+
+/* Ảnh hàng to hơn — đây chính là thứ người ta chọn chế độ này để nhìn */
+.pos-mobile-v2--pc .m-line__thumb { width: 60px; height: 60px; }
+
+.pos-mobile-v2--pc .m-grand { padding: 14px 16px; }
+.pos-mobile-v2--pc .m-grand__value { font-size: 26px; }
+
+/*
+ * Con trỏ chuột: máy bàn có di chuột, cho thấy dòng nào đang trỏ tới. Trên màn
+ * chạm không có trạng thái này nên không khai ở chỗ khác.
+ */
+.pos-mobile-v2--pc .m-prod:hover,
+.pos-mobile-v2--pc .m-cust:hover,
+.pos-mobile-v2--pc .m-row:hover,
+.pos-mobile-v2--pc .m-promo:hover { background: #F7FAFF; }
+
+/* ───────────────────────────────────────────────────────────────────────────
+   MÀN HAI CỘT: GIỎ TRÁI — LƯỚI HÀNG PHẢI
+   ───────────────────────────────────────────────────────────────────────────
+   Chỉ có ở khổ máy bàn. Trải HẾT bề ngang, không kẹp vào cột 1040px như các
+   màn một cột: ở đây bề rộng thừa dùng để bày thêm hàng, không phải để làm nền.
+   ─────────────────────────────────────────────────────────────────────────── */
+/*
+ * Đầu màn của bố cục hai cột trải hết bề ngang.
+ *
+ * Luật canh giữa 1040px ở trên viết cho các màn MỘT cột; ở đây nội dung đã dùng
+ * hết màn nên kẹp đầu màn lại thì tiêu đề với nút Menu thụt vào giữa trong khi
+ * hai cột chạy sát mép — nhìn như lệch.
+ */
+.pos-mobile-v2--pc .m-head--wide {
+    padding-left: 14px;
+    padding-right: 14px;
+}
+
+/*
+ * Đầu màn mang nguyên thanh menu của máy bàn: cao theo nội dung, không khoá ở
+ * 62px như đầu màn một dòng. Menu tự xuống dòng khi cửa sổ hẹp lại.
+ */
+.pos-mobile-v2--pc .m-head--menu {
+    height: auto;
+    min-height: var(--m-head-h);
+    align-items: center;
+    gap: 14px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+}
+.pos-mobile-v2--pc .m-head--menu .m-head__brand {
+    flex: 0 0 auto;
+    min-width: 0;
+    max-width: 220px;
+}
+.pos-mobile-v2--pc .m-head--menu .m-head__title { font-size: 16px; }
+/* Thanh menu chiếm phần còn lại, tự xuống dòng — CSS của nó nằm ở
+   pos-layout-tailwind.php, chỗ này chỉ lo chỗ đứng. */
+.pos-mobile-v2--pc .m-head--menu .pos-compact-menu {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.m-pc {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    /* Giỏ đủ rộng để tên hàng không gãy vụn; phần còn lại cho lưới hàng */
+    grid-template-columns: minmax(420px, 460px) 1fr;
+    gap: 12px;
+    padding: 12px;
+    background: #E8EBF0;
+}
+
+.m-pc__cart,
+.m-pc__pick {
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--m-bg);
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    overflow: hidden;
+}
+
+/* Mỗi cột tự cuộn phần thân của nó — không để cả trang cuộn theo */
+.m-pc__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 12px;
+}
+
+/* Dải tiền ghim đáy CỘT TRÁI, luôn thấy dù giỏ dài bao nhiêu */
+.m-pc__pay {
+    flex: 0 0 auto;
+    padding: 12px;
+    background: var(--m-card);
+    border-top: 1px solid var(--m-line);
+}
+
+/* Ô tìm ghim đỉnh cột phải, cuộn lưới hàng vẫn gõ tìm được */
+.m-pc__pick-head {
+    flex: 0 0 auto;
+    padding: 12px 12px 0;
+    background: var(--m-card);
+    border-bottom: 1px solid var(--m-line);
+}
+.m-pc__pick-head .m-fresh { margin-bottom: 12px; }
+.m-pc__pick .m-pc__scroll { background: var(--m-bg); }
+
+/* Giỏ ở cột hẹp thì xếp một hàng một dòng, đừng chia hai cột nữa */
+.pos-mobile-v2--pc .m-pc__cart .m-list { grid-template-columns: 1fr; }
+
+/* ── Ô hàng trong lưới ─────────────────────────────────────────────────── */
+.m-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
+    gap: 10px;
+}
+
+.m-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 10px;
+    background: var(--m-card);
+    border: 1px solid var(--m-line);
+    border-radius: var(--m-radius);
+    box-shadow: var(--m-shadow);
+    text-align: left;
+    cursor: pointer;
+    color: var(--m-text);
+}
+.m-cell:hover { border-color: var(--m-primary); box-shadow: 0 0 0 1px var(--m-primary); }
+/* Ô đang được bàn phím trỏ tới — đậm hơn hover để phân biệt với chuột đi ngang */
+.m-cell.is-cursor {
+    border-color: var(--m-primary);
+    box-shadow: 0 0 0 2px var(--m-primary);
+    background: #F7FAFF;
+}
+.m-cell:active { transform: translateY(.5px); }
+/* Hết tồn vẫn bấm được — có shop bán âm rồi nhập bù. Chỉ làm nhạt để cảnh báo. */
+.m-cell.is-out { opacity: .6; }
+
+.m-cell__img {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: var(--m-radius-sm);
+    background: #E8ECF3;
+}
+.m-cell__name {
+    font-size: 13px; font-weight: 600; line-height: 1.35;
+    /* Kẹp hai dòng để mọi ô cao bằng nhau — lưới so le nhìn rất rối. Tên đầy
+       đủ vẫn đọc được ở dòng hàng trong giỏ sau khi thêm. */
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+.m-cell__sub {
+    font-size: 11px; color: var(--m-text-weak);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.m-cell__foot {
+    margin-top: auto;
+    display: flex; align-items: baseline; justify-content: space-between; gap: 6px;
+    padding-top: 4px;
+}
+.m-cell__price { font-size: 14px; font-weight: 700; color: var(--m-primary); }
+
+/* ═══════════════════════════════════════════════════════════════════════════
    CÁC HỘP THOẠI DÙNG CHUNG VỚI MÀN PC
    ───────────────────────────────────────────────────────────────────────────
    Chọn lô, chọn HSD, kiểm giỏ, xác nhận, hoá đơn và CỔNG THUẾ vẫn là đúng
