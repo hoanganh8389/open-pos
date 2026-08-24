@@ -46,56 +46,68 @@ tgs_mv2_head('Giỏ hàng', [
 
     <div style="height:10px"></div>
 
-    <?php // Khách hàng — bấm sang màn chọn khách ?>
-    <button type="button" class="m-rowlink" x-on:click="mobileGo('chon_khach')">
-        <span class="m-rowlink__label">Khách hàng</span>
-        <span class="m-rowlink__value" :class="mobileCustomerLabel() ? '' : 'is-empty'"
-            x-text="mobileCustomerLabel() || 'Chọn'"></span>
-        <span class="m-rowlink__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
-    </button>
-
-    <div style="height:10px"></div>
-
     <?php
     /*
-     * GHI CHÚ HOÁ ĐƠN — thu về một dòng chữ, chỉ mở ra khi cần.
+     * KHÁCH HÀNG + GHI CHÚ GOM VÀO MỘT KHỐI.
      *
-     * Phần lớn đơn không có ghi chú. Để sẵn một ô nhập cao 74px là mỗi đơn đều
-     * phải cuộn qua một khoảng trống — trong khi thứ cần thấy (khách hàng, tổng
-     * tiền) bị đẩy xuống. Đơn nào đã có ghi chú thì ô tự mở, không giấu mất chữ
-     * người ta vừa gõ.
+     * Ba thứ này trước đây nằm rời: một thẻ Khách hàng, một dòng chữ "+ Thêm ghi
+     * chú", một dòng chữ "Xóa toàn bộ giỏ" — thả trôi giữa vùng nền xám. Mỗi cái
+     * một dáng, không cái nào ra dáng gì, và mắt không biết chúng có liên quan
+     * tới nhau không.
      *
-     * Ghi chú TỪNG DÒNG hàng thì nằm ngay ở dòng đó, không liên quan khối này.
+     * Gom thành khối hàng có đường kẻ ngăn: đọc một lượt là hết những gì còn
+     * chỉnh được cho hoá đơn này.
      */
     ?>
-    <button type="button" class="m-textlink"
-        x-show="!mobileNoteOpen && !orderNote"
-        x-on:click="mobileNoteOpen = true">
-        + Thêm ghi chú hóa đơn
-    </button>
+    <div class="m-rows">
+        <button type="button" class="m-row" x-on:click="mobileGo('chon_khach')">
+            <span class="m-row__label">Khách hàng</span>
+            <span class="m-row__value" :class="mobileCustomerLabel() ? '' : 'is-empty'"
+                x-text="mobileCustomerLabel() || 'Chọn'"></span>
+            <span class="m-row__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
+        </button>
 
-    <div class="m-card m-card__pad" x-show="mobileNoteOpen || orderNote" x-cloak>
-        <label class="m-field__label">Ghi chú hóa đơn</label>
-        <textarea class="m-field__input" x-model="orderNote"
-            x-on:input="handleCartNoteInput($event)"
-            placeholder="Ví dụ: giao chiều, khách hẹn quay lại..."></textarea>
+        <?php
+        /*
+         * Ghi chú mở ra ngay trong khối, không nhảy sang màn khác: nó thường
+         * được gõ trong lúc còn đang nhìn giỏ hàng.
+         *
+         * Đơn đã có ghi chú thì ô TỰ MỞ — gấp lại thì chữ vừa gõ biến mất khỏi
+         * màn, và người bán không có cách nào biết đơn này đang mang ghi chú gì.
+         */
+        ?>
+        <button type="button" class="m-row"
+            x-on:click="mobileNoteOpen = !mobileNoteOpen">
+            <span class="m-row__label">Ghi chú hóa đơn</span>
+            <span class="m-row__value" :class="orderNote ? '' : 'is-empty'"
+                x-text="orderNote ? 'Đang có' : 'Thêm'"></span>
+            <span class="m-row__chev"
+                :style="(mobileNoteOpen || orderNote) ? 'transform:rotate(90deg)' : ''">
+                <?php echo tgs_mv2_icon('chevron'); ?>
+            </span>
+        </button>
+
+        <div class="m-row__panel" x-show="mobileNoteOpen || orderNote" x-cloak>
+            <textarea class="m-field__input" x-model="orderNote"
+                x-on:input="handleCartNoteInput($event)"
+                placeholder="Ví dụ: giao chiều, khách hẹn quay lại..."></textarea>
+        </div>
     </div>
 
     <?php
     /*
-     * "Xóa toàn bộ giỏ" cố ý bày NHẸ đi: chữ, không phải nút.
+     * "Xóa toàn bộ giỏ" đứng RIÊNG một khối.
      *
-     * Đây là thao tác không lấy lại được, và nó chỉ dùng khi khách bỏ cả đơn —
-     * hiếm. Cho nó một nút trắng to bằng cả bề ngang thì nó nặng ngang nút
-     * Thanh toán, mà hai việc đó không hề ngang nhau.
+     * Không gộp chung với hai hàng trên: đó là hai hàng để chỉnh sửa, còn đây là
+     * thao tác không lấy lại được. Đứng riêng thì không ai trượt tay từ "Ghi chú"
+     * xuống mất cả giỏ.
      */
     ?>
-    <div style="height:6px"></div>
-
-    <button type="button" class="m-textlink m-textlink--danger"
-        x-show="mobileHasCart()" x-on:click="clearCart()">
-        Xóa toàn bộ giỏ
-    </button>
+    <div class="m-rows" style="margin-top:10px" x-show="mobileHasCart()">
+        <button type="button" class="m-row m-row--danger" x-on:click="clearCart()">
+            <span class="m-row__label">Xóa toàn bộ giỏ</span>
+        </button>
+    </div>
 
     <?php // Chừa chỗ cho dải tiền ghim đáy, không để nó đè lên nút cuối cùng ?>
     <div style="height:8px"></div>

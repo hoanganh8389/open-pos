@@ -320,6 +320,13 @@ Chạy trên **server test**, không kết luận bằng log máy local.
 | 24/08/2026 | P5 | Màn `0a` + `0b` dựng tạm bằng số liệu thật | Chờ ảnh thiết kế để chỉnh lại cách bày |
 | 24/08/2026 | Sửa | Bật mặc định; gọi `mobileFlowInit()` từ `x-init` của thẻ gốc | Xem mục 13 |
 | 24/08/2026 | Sửa | Bỏ kéo con trỏ về ô tìm sau mỗi lần chạm dòng; nút đáy màn chọn hàng bày lại | |
+| 24/08/2026 | Sửa | Nút bị luật CSS cũ ép xuống 20px | Xem mục 14 |
+| 24/08/2026 | Sửa | `color: inherit` ở tầng thẻ ăn mất chữ trắng của nút xanh | Cùng loại bẫy với mục 14, lần này do chính file của luồng |
+| 24/08/2026 | Sửa | `.m-foot .m-btn--primary { margin-top }` đá vào hàng ba nút → lệch chiều cao | Đổi sang chọn con trực tiếp |
+| 24/08/2026 | Sửa | `:first-child` không trúng vì `<template x-for>` là con đầu | Đổi sang `:first-of-type` |
+| 24/08/2026 | Bám bản vẽ | Ô tìm nền trắng; thẻ phiếu bỏ icon xanh; nút "+ Thêm" dạng viên; hàng khuyến mãi thêm mũi tên | |
+| 24/08/2026 | Dễ đọc | Tên hàng xuống dòng đủ, bỏ cắt chữ ở mọi chỗ có dữ liệu; tồn thành thẻ màu | Còn cắt ở đúng 2 chỗ, có ghi lý do trong css.php |
+| 24/08/2026 | Bổ sung | Đổi ĐVT ngay trên dòng hàng trong giỏ | Dùng lại `changeSaleUnit()` của máy bàn |
 
 ---
 

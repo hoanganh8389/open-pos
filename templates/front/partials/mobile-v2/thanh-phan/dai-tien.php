@@ -47,7 +47,7 @@ defined('ABSPATH') || exit;
         <span class="m-promo-row__state"
             :class="mobilePromotionLabel() === 'Không có' ? 'is-empty' : ''"
             x-text="mobilePromotionLabel()"></span>
-        <span class="m-rowlink__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
+        <span class="m-row__chev"><?php echo tgs_mv2_icon('chevron'); ?></span>
     </span>
 </button>
 

@@ -104,7 +104,7 @@ defined('ABSPATH') || exit;
  * đủ để nhìn ra là lệch mà không đủ để đoán vì sao.
  */
 .pos-mobile-v2 .m-ticket,
-.pos-mobile-v2 .m-rowlink,
+.pos-mobile-v2 .m-row,
 .pos-mobile-v2 .m-menu-item,
 .pos-mobile-v2 .m-action,
 .pos-mobile-v2 .m-promo-row,
@@ -310,20 +310,6 @@ defined('ABSPATH') || exit;
  * được chia rộng hơn hai nút kia. Không cho bẻ dòng: nhãn hai dòng làm ba nút
  * cao thấp so le, nhìn như hỏng.
  */
-/* Nút dạng chữ: cho thao tác phụ, hoặc thao tác nguy hiểm mà ít khi dùng. */
-.m-textlink {
-    display: block;
-    width: 100%;
-    min-height: 40px;
-    border: 0;
-    background: transparent;
-    font-size: 14px; font-weight: 600;
-    color: var(--m-text-weak);
-    cursor: pointer;
-}
-.m-textlink--danger { color: var(--m-danger); }
-.m-textlink:active { opacity: .6; }
-
 .m-btn-row { display: flex; gap: 8px; }
 .m-btn-row .m-btn {
     flex: 1 1 0;
@@ -343,13 +329,13 @@ defined('ABSPATH') || exit;
 .m-btn svg,
 .m-head__back svg,
 .m-ticket__chev svg,
-.m-rowlink__chev svg,
+.m-row__chev svg,
 .m-menu-item__chev svg,
 .m-cust__pick svg,
 .m-prod__check svg { flex: 0 0 auto; }
 .m-btn svg { width: 17px; height: 17px; }
 .m-ticket__chev svg,
-.m-rowlink__chev svg,
+.m-row__chev svg,
 .m-menu-item__chev svg { width: 18px; height: 18px; display: block; }
 .m-ticket__chev { display: flex; transition: transform .15s ease; }
 
@@ -726,27 +712,59 @@ button.m-search .m-search__input { text-align: left; }
     padding: 0 2px;
 }
 
-/* ── Hàng "Khách hàng" bấm sang màn chọn ───────────────────────────────── */
-.m-rowlink {
-    width: 100%;
-    display: flex; align-items: center; gap: 10px;
-    min-height: var(--m-tap);
-    padding: 10px 12px;
+/* ══════════════════════════════════════════════════════════════════════════
+   KHỐI HÀNG — nhiều hàng bấm được nằm chung một thẻ, ngăn nhau bằng đường kẻ
+   ──────────────────────────────────────────────────────────────────────────
+   Dùng cho những thứ "còn chỉnh được" của hoá đơn: khách hàng, ghi chú…
+   Thả rời từng cái ra nền xám thì mỗi cái một dáng, không cái nào ra dáng gì,
+   và mắt không biết chúng có liên quan tới nhau không.
+   ══════════════════════════════════════════════════════════════════════════ */
+.m-rows {
     background: var(--m-card);
     border: 1px solid var(--m-line);
     border-radius: var(--m-radius);
     box-shadow: var(--m-shadow);
-    text-align: left; cursor: pointer;
+    overflow: hidden;
 }
-.m-rowlink__label { flex: 0 0 auto; font-size: 14px; font-weight: 600; }
-.m-rowlink__value {
+
+.m-row {
+    width: 100%;
+    display: flex; align-items: center; gap: 10px;
+    min-height: var(--m-tap);
+    padding: 10px 12px;
+    background: transparent;
+    border: 0;
+    border-top: 1px solid var(--m-line-soft);
+    text-align: left; cursor: pointer;
+    color: var(--m-text);
+}
+/* Hàng đầu không kẻ trên. :first-of-type vì Alpine chèn <template> vào giữa —
+   cùng lý do đã ghi ở .m-top. */
+.m-rows > .m-row:first-of-type { border-top: 0; }
+.m-row:active { background: var(--m-line-soft); }
+
+.m-row__label { flex: 0 0 auto; font-size: 14px; font-weight: 600; }
+.m-row__value {
     flex: 1 1 auto; min-width: 0; text-align: right;
     font-size: 14px; color: var(--m-primary); font-weight: 600;
     line-height: 1.35;
     word-break: break-word;
 }
-.m-rowlink__value.is-empty { color: var(--m-text-faint); font-weight: 500; }
-.m-rowlink__chev { flex: 0 0 auto; color: var(--m-text-faint); }
+.m-row__value.is-empty { color: var(--m-text-faint); font-weight: 500; }
+.m-row__chev {
+    flex: 0 0 auto; display: flex;
+    color: var(--m-text-faint);
+    transition: transform .15s ease;
+}
+
+/* Thao tác không lấy lại được: chữ đỏ, không mũi tên, không giá trị bên phải */
+.m-row--danger .m-row__label { color: var(--m-danger); }
+
+/* Khối mở ra ngay dưới một hàng (ô ghi chú) */
+.m-row__panel {
+    padding: 12px;
+    border-top: 1px solid var(--m-line-soft);
+}
 
 /* ═══════════════════════════════════════════════════════════════════════════
    DẢI TIỀN Ở ĐÁY
