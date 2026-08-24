@@ -61,6 +61,76 @@ window.posMobileFlowMethods = {
    */
   mobileToggleCartWide() {
     this.mobileCartWide = !this.mobileCartWide && this.mobileHasCart();
+
+    this.mobileCartWideSeen = true;
+    try {
+      localStorage.setItem("tgs_pos_da_xem_toan_gio", "1");
+    } catch (e) {
+      /* Trình duyệt khoá localStorage: nhắc lại ở phiên sau, không sao. */
+    }
+  },
+
+  /**
+   * Có nháy nút "Kiểm tra giỏ" lúc này không.
+   *
+   * Ba điều kiện, thiếu một là thôi:
+   *
+   *   • Đang KHÔNG ở chế độ xem — đang xem rồi thì nhắc cái gì nữa.
+   *   • Giỏ đã dài (từ 5 dòng). Ít món thì nhìn hết trong một tầm mắt, không
+   *     cần mở rộng, mà nháy lúc đó chỉ tổ làm người ta ngó xuống vô ích.
+   *   • Chưa ai bấm bao giờ trên máy này.
+   */
+  mobileCartWideHint() {
+    if (this.mobileCartWide || this.mobileCartWideSeen) return false;
+
+    var rows = this.getCompactCartRows ? this.getCompactCartRows() : [];
+
+    return (rows && rows.length ? rows.length : 0) >= 5;
+  },
+
+  /**
+   * Thêm hàng vào giỏ xong thì KÉO GIỎ XUỐNG DÒNG VỪA THÊM.
+   *
+   * Giỏ dài thì dòng mới rơi khuất dưới đáy vùng cuộn: thu ngân bấm một món,
+   * nhìn giỏ không thấy gì đổi, tưởng chưa vào nên bấm thêm lần nữa — ra đơn
+   * thừa món. Kéo xuống là câu trả lời "đã vào rồi", nhìn thấy được.
+   *
+   * Đè addToCartWithLot() vì MỌI đường thêm hàng đều đi qua đúng hàm đó: bấm ô
+   * hàng, chọn từ kết quả tìm, máy quét, chọn lô, quà khuyến mãi. Móc vào từng
+   * đường một thì sớm muộn quên một đường.
+   */
+  addToCartWithLot(product, lotBarcode, lotDetail = null) {
+    var goc = window.posCartMethods && window.posCartMethods.addToCartWithLot;
+    if (typeof goc === "function") {
+      goc.call(this, product, lotBarcode, lotDetail);
+    }
+
+    this.mobileScrollCartToEnd();
+  },
+
+  /** Kéo vùng cuộn của giỏ tới dòng cuối và nháy nhẹ dòng đó một cái. */
+  mobileScrollCartToEnd() {
+    this.$nextTick(() => {
+      var rows = document.querySelectorAll(".pos-mobile-v2 .m-list .m-line");
+      var last = rows[rows.length - 1];
+      if (!last) return;
+
+      /*
+       * block:"nearest" — chỉ cuộn vừa đủ để dòng lọt vào tầm nhìn. Dùng
+       * "end"/"center" thì mỗi lần thêm hàng cả danh sách lại giật một nhịp,
+       * kể cả khi dòng mới vốn đã nhìn thấy.
+       */
+      last.scrollIntoView({ block: "nearest", behavior: "smooth" });
+
+      last.classList.remove("m-line--moi");
+      void last.offsetWidth;          // ép trình duyệt chạy lại hiệu ứng
+      last.classList.add("m-line--moi");
+
+      clearTimeout(this._mobileMoiTimer);
+      this._mobileMoiTimer = setTimeout(function () {
+        last.classList.remove("m-line--moi");
+      }, 1200);
+    });
   },
 
   mobileScrollTop() {
@@ -403,6 +473,15 @@ window.posMobileFlowMethods = {
    * rộng ra.
    */
   mobileCartWide: false,
+
+  /**
+   * Đã từng bấm "Kiểm tra giỏ" trên máy này chưa.
+   *
+   * Dùng để TẮT nhắc. Nhắc là để báo "có cái nút này", bấm một lần là xong
+   * việc của nó — cứ nháy mãi thì thành nhiễu, và người bán bắt đầu bỏ qua mọi
+   * thứ nhấp nháy, kể cả cảnh báo thật sau này.
+   */
+  mobileCartWideSeen: false,
 
   mobilePcCursor: -1,
 
@@ -1435,6 +1514,13 @@ window.posMobileFlowMethods = {
      * trong mobilePcSearchInput(): việc tìm có hoãn vài chục mili giây, lúc hàm
      * kia chạy xong thì danh sách vẫn là danh sách cũ.
      */
+    try {
+      this.mobileCartWideSeen =
+        localStorage.getItem("tgs_pos_da_xem_toan_gio") === "1";
+    } catch (e) {
+      this.mobileCartWideSeen = false;
+    }
+
     this.$watch("searchResults", () => this.mobilePcSyncCursor());
 
     this.$watch("lastOrderInfo", () => this.mobileLeaveIfOrderDone());

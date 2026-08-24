@@ -651,6 +651,35 @@ button.m-search .m-search__input { text-align: left; }
     border-radius: var(--m-radius);
     box-shadow: var(--m-shadow);
 }
+/* Số thứ tự: hẹp, mờ, canh phải — đọc được khi cần mà không tranh chỗ với tên */
+.m-line__no {
+    flex: 0 0 auto;
+    width: 18px;
+    padding-top: 2px;
+    text-align: right;
+    font-size: 12px; font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--m-text-faint);
+}
+
+/*
+ * Dòng vừa thêm nháy lên một cái rồi tắt.
+ *
+ * Chỉ MỘT lượt, không lặp: đây là câu trả lời "món này vừa vào giỏ", nói xong
+ * là thôi. Nhấp nháy kéo dài ngay trên bảng số tiền thì thành thứ phải chịu
+ * đựng chứ không còn là thông tin.
+ */
+.m-line--moi { animation: tgs-mv2-dong-moi 1.1s ease-out 1; }
+
+@keyframes tgs-mv2-dong-moi {
+    0%   { background: var(--m-primary-weak); border-color: var(--m-primary); }
+    100% { background: var(--m-card); border-color: var(--m-line); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .m-line--moi { animation: none; }
+}
+
 .m-line__thumb {
     flex: 0 0 auto;
     width: 46px; height: 46px;
@@ -1641,6 +1670,15 @@ button.m-search .m-search__input { text-align: left; }
     margin-left: auto;
 }
 
+/*
+ * Nút phải đổi sang display:flex mới dồn phải được.
+ *
+ * .m-btn khai `inline-flex`, mà phần tử mức INLINE thì `margin-left: auto`
+ * không có tác dụng canh — auto chỉ ăn với hộp mức khối. Nên lúc đầu mọi hàng
+ * trong khối đáy đều dồn phải, riêng nút Thanh toán nằm lại bên trái.
+ */
+.m-pc.is-cart-wide .m-pc__pay > button { display: flex; }
+
 /* "Xóa toàn bộ giỏ" cũng vậy — một vệt đỏ dài cả màn vừa xấu vừa dễ bấm nhầm */
 .m-pc.is-cart-wide .m-pc__scroll > .m-rows {
     max-width: 460px;
@@ -1650,13 +1688,58 @@ button.m-search .m-search__input { text-align: left; }
 /* Dòng mã phiếu trải hết bề ngang thì chữ và mũi tên xa nhau cả màn */
 .m-pc.is-cart-wide .m-pc__ticketline { max-width: 560px; }
 
-/* Nút bật/tắt: cùng dáng với nút "+", đứng cạnh nó */
+/*
+ * Nút bật/tắt: CÓ CHỮ, không chỉ mỗi biểu tượng.
+ *
+ * Bản đầu để mỗi cái icon lưới cho gọn. Nhưng đây là chức năng mới và không ai
+ * đoán ra bốn ô vuông nghĩa là "xem cả giỏ" — người bán ở quầy không có thời
+ * gian rê chuột chờ tooltip. Chữ tốn chỗ hơn nhưng đọc là biết.
+ */
 .m-pc__ticketbar .m-tab--wide {
+    /* Gỡ luật co/kẹp của .m-tab ở trên: nút này không phải một tab hoá đơn,
+       cắt cụt chữ của nó là mất đúng thứ vừa thêm vào. */
     flex: 0 0 auto;
-    min-width: 32px; max-width: 32px;
-    padding: 0; justify-content: center;
+    max-width: none;
+    gap: 5px;
+    padding: 0 10px;
+    white-space: nowrap;
 }
-.m-pc__ticketbar .m-tab--wide svg { width: 16px; height: 16px; }
+.m-pc__ticketbar .m-tab--wide svg { width: 15px; height: 15px; flex: 0 0 auto; }
+
+/*
+ * ─── NHÁY BIỂU TƯỢNG KHI GIỎ ĐÃ DÀI ──────────────────────────────────────
+ *
+ * Nháy ĐÚNG biểu tượng, không nháy cả nút: nút nằm ngay trên danh sách hàng,
+ * cho cả khối nhấp nháy là kéo mắt khỏi mấy con số ngay bên dưới. Một hình
+ * 15px thì đủ để nhận ra ở tầm nhìn ngoài mà không chen vào lúc đang đọc.
+ *
+ * Mờ dần rồi rõ lại chứ KHÔNG tắt hẳn — tắt hẳn thì thành cái đèn báo lỗi.
+ * Nhịp 1.8 giây, chậm hơn hẳn nhịp bấm tay, nên đọc ra là "có gì đó ở đây"
+ * chứ không phải "có chuyện gấp".
+ *
+ * Chỉ chạy opacity và transform, hai thứ trình duyệt lo được trên card đồ hoạ.
+ * Điều kiện bật nằm ở mobileCartWideHint() — giỏ từ 5 dòng và chưa ai bấm bao
+ * giờ; bấm một lần là tắt vĩnh viễn trên máy đó.
+ */
+.m-pc__ticketbar .m-tab--wide.is-hint svg {
+    animation: tgs-mv2-nhay 1.8s ease-in-out infinite;
+    transform-origin: center;
+}
+
+@keyframes tgs-mv2-nhay {
+    0%, 100% { opacity: 1;   transform: scale(1); }
+    50%      { opacity: .45; transform: scale(1.18); }
+}
+
+/* Viền nhạt cho cái nút cũng hơi nổi lên, đủ để mắt bắt được cả cụm */
+.m-pc__ticketbar .m-tab--wide.is-hint {
+    border-color: var(--m-primary);
+    color: var(--m-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .m-pc__ticketbar .m-tab--wide.is-hint svg { animation: none; }
+}
 /* Đang bật thì nút tô đậm — để biết vì sao lưới hàng biến mất */
 .pos-mobile-v2 .m-pc.is-cart-wide .m-tab--wide {
     background: var(--m-primary); border-color: var(--m-primary); color: #fff;

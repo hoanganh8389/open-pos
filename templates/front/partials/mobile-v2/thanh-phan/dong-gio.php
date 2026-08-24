@@ -20,6 +20,17 @@ defined('ABSPATH') || exit;
 <template x-for="(item, index) in getCompactCartRows()"
     :key="item.displayKey || item.cartKey || item.productId || index">
     <div class="m-line">
+        <?php
+        /*
+         * SỐ THỨ TỰ — cùng vai với cột STT của bảng giỏ máy bàn.
+         *
+         * Giỏ chục món thì "món thứ mấy" là cách duy nhất để đọc đối chiếu với
+         * khách và với hàng trên quầy: tên hàng ở shop này gần trùng nhau hàng
+         * loạt, chỉ tay vào dòng thì cũng phải gọi được tên vị trí của nó.
+         */
+        ?>
+        <span class="m-line__no" x-text="index + 1"></span>
+
         <img class="m-line__thumb" alt="" loading="lazy"
             :src="item.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
             onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">
@@ -63,7 +74,18 @@ defined('ABSPATH') || exit;
                 x-text="item.sku || item.barcodeMain || item.productId || '—'"></div>
 
             <div class="m-line__sub">
-                <span x-text="formatNumber(getDisplayPriceByUnit(item)) + ' /'"></span>
+                <?php
+                /*
+                 * Dòng quà in chữ "Tặng" thay cho số 0.
+                 *
+                 * Bày y như dòng bán thì nó ra "0 / Lọ", và người đọc phải tự
+                 * suy số 0 đó là giá. Chữ nói thẳng ra thì khỏi phải suy.
+                 */
+                ?>
+                <span x-show="isZeroValueGiftCartItem(item)" x-cloak
+                    style="color:var(--m-success);font-weight:600">Tặng ·</span>
+                <span x-show="!isZeroValueGiftCartItem(item)"
+                    x-text="formatNumber(getDisplayPriceByUnit(item)) + ' /'"></span>
 
                 <?php
                 /*

@@ -143,10 +143,11 @@ $tgs_touch_theme  = false;
                  */
                 ?>
                 <button type="button" class="m-tab m-tab--wide"
+                    :class="mobileCartWideHint() ? 'is-hint' : ''"
                     x-show="mobileHasCart()" x-cloak
-                    x-on:click="mobileToggleCartWide()"
-                    :title="mobileCartWide ? 'Thu gọn giỏ' : 'Xem toàn giỏ'">
+                    x-on:click="mobileToggleCartWide()">
                     <?php echo tgs_mv2_icon('grid'); ?>
+                    <span x-text="mobileCartWide ? 'Thu gọn' : 'Kiểm tra giỏ'"></span>
                 </button>
 
             </div>
