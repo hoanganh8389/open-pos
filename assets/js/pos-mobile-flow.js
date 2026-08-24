@@ -379,6 +379,22 @@ window.posMobileFlowMethods = {
   mobilePcCursor: -1,
 
   /**
+   * Người dùng đã TỰ bấm mũi tên để dời ô chưa.
+   *
+   * Phân biệt hai thứ trông giống nhau trên màn:
+   *
+   *   • Ô số 0 được tô sẵn ngay khi ra kết quả — chỉ để NHÌN, cho biết Enter
+   *     sẽ lấy mặt hàng nào.
+   *   • Ô do người dùng bấm mũi tên chọn — lúc đó Enter phải lấy ĐÚNG ô đó.
+   *
+   * Vì sao phải tách: khi chưa ai bấm mũi tên, Enter được trả về
+   * `handleBarcodeKeydown()` — đường đã có sẵn, biết xử mã lô, mã vạch lạ, và
+   * cả nhịp của máy quét. Cướp Enter khỏi đường đó chỉ vì có một ô đang sáng là
+   * bỏ hết mấy thứ trên, mà máy quét thì bắn Enter y hệt người gõ.
+   */
+  mobilePcCursorMoved: false,
+
+  /**
    * Lưới có mấy cột.
    *
    * ĐẾM TỪ DOM, không tính bằng công thức: lưới dùng `auto-fill` nên số cột đổi
@@ -438,11 +454,16 @@ window.posMobileFlowMethods = {
       if (next !== null) {
         event.preventDefault();
         this.mobilePcCursor = next;
+        this.mobilePcCursorMoved = true;
         this.mobilePcRevealCursor();
         return;
       }
 
-      if (event.key === "Enter" && cur >= 0 && cur < total) {
+      /*
+       * Chỉ giành Enter khi người dùng ĐÃ tự bấm mũi tên. Chưa bấm thì để
+       * handleBarcodeKeydown() lo — xem chú thích ở mobilePcCursorMoved.
+       */
+      if (event.key === "Enter" && this.mobilePcCursorMoved && cur >= 0 && cur < total) {
         event.preventDefault();
         this.mobilePcPick(list[cur]);
         return;
@@ -465,7 +486,62 @@ window.posMobileFlowMethods = {
    */
   async mobilePcPick(product) {
     if (typeof this.selectProductFromSearch !== "function") return;
-    await this.selectProductFromSearch(product, { source: "search" });
+
+    /*
+     * keepSearchOpen: GIỮ NGUYÊN DANH SÁCH ĐANG TÌM sau khi thêm.
+     *
+     * Không giữ thì thêm xong lưới trống trơn và ô tìm bị xoá — muốn lấy tiếp
+     * mặt hàng bên cạnh phải gõ lại từ đầu. Mà người bán quầy hay gõ một từ
+     * ("bim") rồi lấy liền mấy loại: Bimbosan 1, Bimbosan 2, Bimbosan 3.
+     *
+     * Trên điện thoại thì khác — ở đó có nút "Chọn & thoát" để nói rõ ý định,
+     * và màn hẹp nên thêm xong về giỏ là đúng. Ở đây lưới nằm ngay cạnh giỏ,
+     * thêm xong vẫn nhìn thấy cả hai.
+     */
+    await this.selectProductFromSearch(product, {
+      source: "search",
+      keepSearchOpen: true,
+    });
+  },
+
+  /**
+   * ─── CỐ Ý ĐÈ keepCompactSearchOpenAfterAdd() CỦA pos-barcode.js ──────────
+   *
+   * Bản gốc, sau khi thêm hàng, XOÁ TRẮNG ô tìm và bỏ luôn danh sách kết quả —
+   * dù tên hàm là "keep open". Nó xoá vì một lý do thật: không xoá thì lần
+   * quét/dán sau bị NỐI vào đuôi mã cũ ("100861007100861007"), tìm không ra, và
+   * người dùng thấy "lúc được lúc không".
+   *
+   * Nhịp đó đúng cho quầy quét mã: quét → vào giỏ → ô trống → quét tiếp.
+   *
+   * Nhưng ở màn hai cột của máy bàn, nhịp là KHÁC: gõ một từ ("bim") rồi lấy
+   * liền mấy loại bằng mũi tên và Enter. Xoá danh sách sau mỗi lần thêm là bắt
+   * gõ lại từ đầu cho từng món.
+   *
+   * Nên ở màn đó: GIỮ danh sách, và chống nối chuỗi bằng cách BÔI ĐEN sẵn chữ
+   * trong ô — lần quét sau ghi đè thay vì nối thêm. Được cả hai việc.
+   *
+   * Màn khác vẫn chạy đúng bản gốc: gọi thẳng hàm cũ qua window.posBarcodeMethods
+   * thay vì chép lại thân hàm, để sau này bản gốc đổi thì chỗ này đổi theo.
+   */
+  keepCompactSearchOpenAfterAdd() {
+    var goc = window.posBarcodeMethods
+      && window.posBarcodeMethods.keepCompactSearchOpenAfterAdd;
+
+    if (!document.querySelector(".pos-mobile-v2--pc")) {
+      if (typeof goc === "function") goc.call(this);
+      return;
+    }
+
+    this.showCompactSearchModal = false;
+
+    clearTimeout(this._refocusProductSearchTimer);
+    this._refocusProductSearchTimer = setTimeout(() => {
+      var input = document.getElementById("barcode-search-input");
+      if (!input) return;
+      input.focus();
+      input.select(); // bôi đen: quét tiếp là ghi đè, không nối vào đuôi
+    }, 80);
   },
 
   /**
@@ -475,10 +551,33 @@ window.posMobileFlowMethods = {
    * là Enter thêm nhầm hàng, mà nhìn màn thì thấy vẫn đang trỏ "đúng chỗ".
    */
   mobilePcSearchInput(event) {
+    /*
+     * Gõ lại thì coi như chưa ai chọn gì: danh sách sắp đổi, ô thứ n cũ không
+     * còn là mặt hàng cũ nữa.
+     */
+    this.mobilePcCursorMoved = false;
     this.mobilePcCursor = -1;
+
     if (typeof this.handleSearchInput === "function") {
       this.handleSearchInput(event);
     }
+  },
+
+  /**
+   * Ra kết quả thì tô sẵn ô đầu tiên.
+   *
+   * Để người bán thấy ngay Enter sắp lấy mặt hàng nào, và bấm mũi tên là đi
+   * tiếp từ đó chứ không phải bấm một nhịp mồi.
+   *
+   * Chỉ tô khi ĐANG TÌM (có từ khoá). Ô tìm trống thì lưới đang bày hàng của
+   * danh mục, mà Enter lúc ô trống lại có nghĩa "thanh toán" — tô sáng một ô
+   * lúc đó là hứa hẹn sai.
+   */
+  mobilePcSyncCursor() {
+    if (this.mobilePcCursorMoved) return; // người dùng đang tự chọn, đừng kéo về đầu
+
+    var searching = String(this.keyword || "").trim().length >= 2;
+    this.mobilePcCursor = searching && this.mobilePcProducts().length > 0 ? 0 : -1;
   },
 
   /** Số hàng đang tích ở màn chọn — để hiện lên nút "Chọn". */
@@ -1303,6 +1402,13 @@ window.posMobileFlowMethods = {
      * Khoá thứ hai quan trọng: người bán hay bấm "In sau" để cất bill đi, và
      * đó chính là lúc họ mong được trả về màn bán hàng.
      */
+    /*
+     * Kết quả tìm về thì tô lại ô đầu. Phải bắt bằng $watch chứ không đặt ngay
+     * trong mobilePcSearchInput(): việc tìm có hoãn vài chục mili giây, lúc hàm
+     * kia chạy xong thì danh sách vẫn là danh sách cũ.
+     */
+    this.$watch("searchResults", () => this.mobilePcSyncCursor());
+
     this.$watch("lastOrderInfo", () => this.mobileLeaveIfOrderDone());
     this.$watch("showReceiptModal", () => this.mobileLeaveIfOrderDone());
   },

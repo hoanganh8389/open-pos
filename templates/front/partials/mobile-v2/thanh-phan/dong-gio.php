@@ -45,6 +45,23 @@ defined('ABSPATH') || exit;
                     x-on:click="removeCompactCartRow(item)">&times;</button>
             </div>
 
+            <?php
+            /*
+             * MÃ HÀNG — đứng riêng một dòng, ngay dưới tên.
+             *
+             * Tên hàng ở đây gần giống nhau hàng loạt ("SUDD Bio Grow Plus+
+             * 110ml" cạnh "SUDD Bio Grow Plus+ 180ml"), nên khi đối chiếu giỏ
+             * với hàng thật hay với phiếu, thứ nhân viên tra là mã chứ không
+             * phải tên. Lưới hàng bên phải đã in mã; giỏ mà không in thì vừa
+             * thêm xong đã không kiểm lại được vào cái gì.
+             *
+             * Cùng thứ tự ưu tiên với bảng giỏ của máy bàn
+             * (pos-layout-tailwind.php) để hai máy đọc ra cùng một mã.
+             */
+            ?>
+            <div class="m-line__code"
+                x-text="item.sku || item.barcodeMain || item.productId || '—'"></div>
+
             <div class="m-line__sub">
                 <span x-text="formatNumber(getDisplayPriceByUnit(item)) + ' /'"></span>
 

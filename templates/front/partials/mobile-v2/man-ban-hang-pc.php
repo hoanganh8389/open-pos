@@ -227,7 +227,7 @@ $tgs_touch_theme  = false;
                             Number(product.stock_qty || 0) <= 0 ? 'is-out' : '',
                             mobilePcCursor === index ? 'is-cursor' : ''
                         ]"
-                        x-on:click="mobilePcCursor = index; await mobilePcPick(product)">
+                        x-on:click="mobilePcCursor = index; mobilePcCursorMoved = true; await mobilePcPick(product)">
                         <img class="m-cell__img" alt="" loading="lazy"
                             :src="product.image || '<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'"
                             onerror="this.onerror=null;this.src='<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/images/default.png'); ?>'">

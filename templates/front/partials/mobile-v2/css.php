@@ -671,6 +671,18 @@ button.m-search .m-search__input { text-align: left; }
     color: var(--m-text-faint); font-size: 18px; line-height: 1;
     cursor: pointer;
 }
+/*
+ * Mã hàng: chữ số đều nhau (tabular-nums) và giãn nhẹ, vì mã được đọc theo
+ * từng chữ số chứ không đọc thành từ — dính sát nhau là dò nhầm.
+ */
+.m-line__code {
+    margin-top: 2px;
+    font-size: 12px; color: var(--m-text-weak);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: .2px;
+    word-break: break-all;
+}
+
 .m-line__sub {
     margin-top: 3px;
     display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
