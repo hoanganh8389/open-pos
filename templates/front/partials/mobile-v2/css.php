@@ -1553,10 +1553,9 @@ button.m-search .m-search__input { text-align: left; }
 .m-pc__quick { margin-bottom: 6px; }
 .m-pc__quick-btn { min-height: 26px; }
 
-.m-pc__note {
-    padding: 5px 10px;
-    margin-bottom: 8px;
-}
+/* Ô ghi chú siết ngay tại luật gốc của nó, không viết đè ở đây: luật gốc nằm
+   BÊN DƯỚI khối này nên đè ngược lên là thua — cùng độ ưu tiên thì luật đứng
+   sau thắng. */
 
 /* Hai dòng tiền lẻ: chữ nhỏ lại, gần như dính nhau. Chúng là số phụ — số chính
    nằm ở dải TỔNG ngay dưới, và mắt nhảy thẳng xuống đó. */
@@ -1600,8 +1599,10 @@ button.m-search .m-search__input { text-align: left; }
  */
 .m-pc__note {
     display: flex; align-items: flex-start; gap: 8px;
-    margin-bottom: 10px;
-    padding: 7px 10px;
+    /* Siết cùng nhịp với cả khối đáy — xem "KHỐI ĐÁY CỘT GIỎ: SIẾT LẠI CHO
+       GỌN" ở trên. */
+    margin-bottom: 8px;
+    padding: 5px 10px;
     border: 1px solid var(--m-line);
     border-radius: var(--m-radius);
     background: var(--m-bg);
