@@ -874,26 +874,64 @@ window.posMobileFlowMethods = {
     const vv = window.visualViewport;
 
     if (vv) {
-      const fit = () => {
-        const h = Math.round(vv.height);
-        shell.style.height = h + "px";
-        shell.style.top = Math.round(vv.offsetTop || 0) + "px";
+      /*
+       * ─── CHỈ ĐỘNG VÀO BỐ CỤC KHI BÀN PHÍM ĐỔI TRẠNG THÁI ─────────────────
+       *
+       * Bản trước ghi `style.height` và `style.top` mỗi lần visualViewport bắn
+       * sự kiện — mà trên điện thoại nó bắn LIÊN TỤC trong lúc cuộn, vì thanh
+       * địa chỉ của trình duyệt trượt ra trượt vào theo. Mỗi lần ghi là một
+       * lần bắt trình duyệt tính lại bố cục của một thẻ phủ kín màn, ngay giữa
+       * lúc đang cuộn.
+       *
+       * Nó giải thích đúng cái triệu chứng khó hiểu: cuộn XUỐNG thì thanh địa
+       * chỉ ẩn đi một lần rồi thôi — mượt; cuộn LÊN thì thanh đó hiện lại dần,
+       * bắn ra một tràng sự kiện — khựng từng nhịp. Máy mạnh cũng khựng, vì
+       * đây không phải chuyện thiếu sức mà là chuyện tự chặn đường chính mình.
+       *
+       * Giờ: bàn phím đóng thì hàm này THOÁT NGAY, không ghi một thuộc tính
+       * nào, và trả thẻ về đúng `inset: 0` của CSS. Cuộn bình thường không còn
+       * dính một dòng JS nào.
+       *
+       * Ngưỡng 150px: thanh địa chỉ ẩn/hiện chỉ chừng 50–120px, bàn phím thấp
+       * nhất cũng hơn 250px. Lấy 150 là khoảng giữa an toàn.
+       */
+      let keyboardOpen = false;
+      let pending = false;
 
-        /*
-         * Ngưỡng 120px: xoay máy hay hiện/ẩn thanh địa chỉ cũng làm đổi chiều
-         * cao vài chục px. Chỉ chênh hơn 120px mới chắc là bàn phím.
-         */
-        const opened = window.innerHeight - h > 120;
-        if (opened) {
-          shell.classList.add("is-keyboard");
-        } else {
+      const fit = () => {
+        pending = false;
+
+        const h = Math.round(vv.height);
+        const opened = window.innerHeight - h > 150;
+
+        if (!opened) {
+          if (!keyboardOpen) return; // không có gì đổi — KHÔNG đụng bố cục
+          keyboardOpen = false;
+          shell.style.height = "";
+          shell.style.top = "";
           shell.classList.remove("is-keyboard");
+          return;
         }
+
+        keyboardOpen = true;
+        shell.classList.add("is-keyboard");
+
+        const height = h + "px";
+        const top = Math.round(vv.offsetTop || 0) + "px";
+        // So trước khi gán: gán lại đúng giá trị cũ vẫn là một lần tính bố cục
+        if (shell.style.height !== height) shell.style.height = height;
+        if (shell.style.top !== top) shell.style.top = top;
       };
 
-      vv.addEventListener("resize", fit);
-      vv.addEventListener("scroll", fit);
-      fit();
+      /* Gom về một lần mỗi khung hình — sự kiện có thể bắn dày hơn nhịp vẽ */
+      const queueFit = () => {
+        if (pending) return;
+        pending = true;
+        window.requestAnimationFrame(fit);
+      };
+
+      vv.addEventListener("resize", queueFit, { passive: true });
+      vv.addEventListener("scroll", queueFit, { passive: true });
     }
 
     /*

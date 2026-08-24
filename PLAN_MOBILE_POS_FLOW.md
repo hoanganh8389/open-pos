@@ -670,3 +670,28 @@ trong file mình đang sửa; chúng nằm ở stylesheet khác.
 Ảnh chụp bảng **Kiểu** của DevTools (thấy dòng bị gạch ngang và tên file thắng
 cuộc) chỉ ra thủ phạm trong mười giây. Lần sau: sửa hai lần không ăn thì dừng
 đoán, mở DevTools.
+
+---
+
+## 21. Cuộn khựng khi vuốt LÊN — do chính mình ghi bố cục giữa lúc cuộn
+
+Triệu chứng: trên máy thật, cuộn **xuống** mượt, cuộn **lên** khựng từng nhịp;
+máy mạnh cũng bị; trên trình giả lập ở máy tính thì không thấy.
+
+Nguyên nhân: đoạn co khung theo bàn phím (`mobileBindKeyboard`) ghi
+`style.height` và `style.top` **mỗi lần `visualViewport` bắn sự kiện** — mà trên
+điện thoại nó bắn liên tục trong lúc cuộn, vì thanh địa chỉ của trình duyệt
+trượt ra trượt vào theo. Mỗi lần ghi là một lần bắt trình duyệt tính lại bố cục
+của một thẻ phủ kín màn, ngay giữa lúc đang cuộn.
+
+Bất đối xứng là vì: cuộn **xuống** thì thanh địa chỉ ẩn một lần rồi thôi; cuộn
+**lên** thì nó hiện lại dần, bắn ra một tràng sự kiện.
+
+**Chữa:** bàn phím đóng thì thoát ngay, không ghi thuộc tính nào, và trả thẻ về
+đúng `inset: 0` của CSS. Cuộn bình thường không còn dính một dòng JS nào. Thêm:
+gom về một lần mỗi khung hình bằng `requestAnimationFrame`, so giá trị trước khi
+gán, và nâng ngưỡng nhận diện bàn phím lên 150px (thanh địa chỉ chỉ 50–120px).
+
+**Bài học:** máy giả lập ở máy tính KHÔNG có thanh địa chỉ trượt, nên loại lỗi
+này chỉ lộ trên máy thật. Nghe "khựng khựng" thì đi tìm chỗ nào đang ghi vào bố
+cục trong lúc cuộn, đừng nghĩ tới cấu hình máy.
