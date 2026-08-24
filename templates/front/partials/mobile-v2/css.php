@@ -2180,8 +2180,16 @@ button.m-search .m-search__input { text-align: left; }
  * Không dùng !important: `body.pos-theme-mobile-v2 .fixed.inset-0 > .relative`
  * đã đủ nặng để thắng `max-w-4xl` của Tailwind.
  */
-body.pos-theme-mobile-v2 .fixed.inset-0 > .relative,
-body.pos-theme-mobile-v2 [class*="__dialog"] {
+/*
+ * `:not(.pos-theme-mobile-v2-pc)` — CHỈ KHỔ HẸP.
+ *
+ * Ép `max-width: 100%` là để hộp thoại vẽ cho chuột (max-w-lg = 512px) không
+ * nằm lọt thỏm giữa màn 390px. Trên MÁY BÀN thì đúng ngược lại: nó thổi hộp
+ * hoá đơn 512px ra thành một tấm dài gần 1900px, chữ bill nằm giữa một biển
+ * trắng. Máy bàn giữ nguyên khổ gốc của từng hộp.
+ */
+body.pos-theme-mobile-v2:not(.pos-theme-mobile-v2-pc) .fixed.inset-0 > .relative,
+body.pos-theme-mobile-v2:not(.pos-theme-mobile-v2-pc) [class*="__dialog"] {
     width: 100%;
     max-width: 100%;
     border-radius: 16px;
@@ -2208,16 +2216,20 @@ body.pos-theme-mobile-v2 .fixed.inset-0 > .relative button[class*="text-gray-4"]
     min-height: 40px;
 }
 
-/* Hàng nút ba cái trên khổ 390px: cho xuống dòng thay vì bóp chữ */
-body.pos-theme-mobile-v2 .fixed.inset-0 > .relative .flex.gap-2,
-body.pos-theme-mobile-v2 .fixed.inset-0 > .relative .flex.gap-3 {
+/* Hàng nút ba cái trên khổ 390px: cho xuống dòng thay vì bóp chữ.
+   Máy bàn không bao giờ chật tới mức đó — bẻ dòng ở đó chỉ làm hàng nút xộc
+   xệch. */
+body.pos-theme-mobile-v2:not(.pos-theme-mobile-v2-pc) .fixed.inset-0 > .relative .flex.gap-2,
+body.pos-theme-mobile-v2:not(.pos-theme-mobile-v2-pc) .fixed.inset-0 > .relative .flex.gap-3 {
     flex-wrap: wrap;
 }
 
-/* iOS phóng to trang khi ô nhập nhỏ hơn 16px — kể cả ô trong hộp thoại cũ */
-body.pos-theme-mobile-v2 .fixed.inset-0 > .relative input,
-body.pos-theme-mobile-v2 .fixed.inset-0 > .relative select,
-body.pos-theme-mobile-v2 .fixed.inset-0 > .relative textarea {
+/* iOS phóng to trang khi ô nhập nhỏ hơn 16px — kể cả ô trong hộp thoại cũ.
+   Đây là chuyện của trình duyệt cảm ứng; máy bàn không có, mà 16px/44px ở đó
+   làm mọi ô nhập trong hộp thoại phình lên trông rất thô. */
+body.pos-theme-mobile-v2:not(.pos-theme-mobile-v2-pc) .fixed.inset-0 > .relative input,
+body.pos-theme-mobile-v2:not(.pos-theme-mobile-v2-pc) .fixed.inset-0 > .relative select,
+body.pos-theme-mobile-v2:not(.pos-theme-mobile-v2-pc) .fixed.inset-0 > .relative textarea {
     font-size: 16px;
     min-height: 44px;
 }
@@ -2527,6 +2539,84 @@ body.pos-theme-mobile-v2 .pos-tax-review__panes ~ .flex-shrink-0 button,
 body.pos-theme-mobile-v2 .pos-tax-review__panes + div button {
     min-height: 46px;
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   MÁY BÀN: TRẢ LẠI BỐ CỤC HAI KHUNG CHO CỔNG THUẾ
+   ──────────────────────────────────────────────────────────────────────────
+   Cả mục "CỔNG THUẾ" ở trên viết cho khổ 390px: gộp hai khung thành một cột,
+   thay đầu hộp, gấp tờ hoá đơn lại sau một dải "Xem chi tiết". Đúng cho điện
+   thoại — nhưng nó nhận cả MÁY BÀN, nơi màn rộng 1900px và tờ hoá đơn thừa sức
+   nằm cạnh danh sách kiểm.
+
+   Hậu quả nhìn thấy: màn kiểm thuế trên máy bàn chỉ còn một cột danh sách với
+   một dải "Preview hóa đơn ›" — nhân viên phải bấm thêm một nhịp rồi đọc hoá
+   đơn trong một tấm phủ, trong khi bản máy bàn cũ bày sẵn cả tờ ngay bên phải.
+
+   Ở đây trả lại đúng bố cục cũ. KHÔNG sửa mục trên thành `:not(...)` cho từng
+   luật: mục đó là một khối liền mạch của khổ hẹp, xé lẻ ra thì đọc mất mạch;
+   gom phần trả lại vào MỘT chỗ thì mở ra là thấy hết những gì máy bàn khác đi.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* Đầu hộp: dùng lại dải xanh của máy bàn, bỏ dải trắng dựng cho khổ hẹp */
+body.pos-theme-mobile-v2-pc .pos-tax-review__head { display: flex; }
+body.pos-theme-mobile-v2-pc .pos-tax-review__head-m { display: none; }
+
+/* Hai khung về lại trái/phải; mỗi khung tự cuộn, khối cha không cuộn.
+   !important đối lại !important của luật khổ hẹp — xem chú thích ở đó. */
+body.pos-theme-mobile-v2-pc .pos-tax-review__panes {
+    flex-direction: row;
+    overflow: hidden !important;
+    padding-bottom: 0;
+}
+
+/* Khung kiểm hàng: đúng 420px như bản vẽ máy bàn, kẻ dọc ngăn với tờ hoá đơn */
+body.pos-theme-mobile-v2-pc .pos-tax-review__check {
+    width: 420px !important;
+    flex: 0 0 420px;
+    overflow-y: auto;
+    border-right: 1px solid #E5E7EB;
+    border-bottom: 0;
+}
+
+/*
+ * Tờ hoá đơn: bỏ hẳn trò gấp/mở của khổ hẹp, bày thẳng ở khung phải.
+ *
+ * Phải viết cả `.is-collapsed` lẫn `.is-sheet`: hai class đó do Alpine gắn theo
+ * `mobileTaxSheetOpen`, và cờ đó vẫn tồn tại trên máy bàn. Ẩn dải bấm đi thì
+ * người dùng không mở được nữa, nhưng đừng để bố cục phụ thuộc vào việc "chắc
+ * không ai bấm".
+ */
+body.pos-theme-mobile-v2-pc .pos-tax-review__preview,
+body.pos-theme-mobile-v2-pc .pos-tax-review__preview.is-collapsed,
+body.pos-theme-mobile-v2-pc .pos-tax-review__preview.is-sheet {
+    position: static;
+    flex: 1 1 auto;
+    width: auto;
+    height: auto;
+    z-index: auto;
+    background: #F3F4F6;
+    overflow-y: auto !important;
+    overflow-x: auto;
+    padding-bottom: 0;
+}
+body.pos-theme-mobile-v2-pc .pos-tax-review__preview.is-collapsed .pos-tax-review__paper { display: block; }
+body.pos-theme-mobile-v2-pc .pos-tax-review__preview.is-sheet .pos-tax-review__paper {
+    min-width: 0;
+    padding: 20px;
+}
+/* Dải "Preview hóa đơn › Xem chi tiết" chỉ có nghĩa khi tờ hoá đơn đang bị gấp */
+body.pos-theme-mobile-v2-pc .pos-tax-review__peek { display: none; }
+
+/* Dải nút đáy: một hàng ngang như cũ — nhắc phím tắt bên trái, hai nút bên
+   phải. Xếp dọc là kiểu của khổ hẹp, ở đây chỉ tổ ăn ba dòng chiều cao. */
+body.pos-theme-mobile-v2-pc .pos-tax-review__panes ~ div {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 12px 20px;
+}
+body.pos-theme-mobile-v2-pc .pos-tax-review__panes ~ div button { width: auto; }
 
 body.pos-theme-mobile-v2 {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
