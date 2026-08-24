@@ -61,9 +61,18 @@ tgs_mv2_head('Giỏ hàng', [
             placeholder="Ví dụ: giao chiều, khách hẹn quay lại..."></textarea>
     </div>
 
-    <div style="height:10px"></div>
+    <?php
+    /*
+     * "Xóa toàn bộ giỏ" cố ý bày NHẸ đi: chữ, không phải nút.
+     *
+     * Đây là thao tác không lấy lại được, và nó chỉ dùng khi khách bỏ cả đơn —
+     * hiếm. Cho nó một nút trắng to bằng cả bề ngang thì nó nặng ngang nút
+     * Thanh toán, mà hai việc đó không hề ngang nhau.
+     */
+    ?>
+    <div style="height:6px"></div>
 
-    <button type="button" class="m-btn m-btn--outline" style="color:var(--m-danger)"
+    <button type="button" class="m-textlink m-textlink--danger"
         x-show="mobileHasCart()" x-on:click="clearCart()">
         Xóa toàn bộ giỏ
     </button>

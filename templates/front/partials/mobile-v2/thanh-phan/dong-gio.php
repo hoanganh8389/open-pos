@@ -6,10 +6,11 @@
  * nhân viên tưởng là hai thứ khác nhau. Sửa cách bày dòng hàng là sửa ở đây,
  * đúng một chỗ.
  *
- * Mọi số liệu lấy qua đúng các hàm màn PC dùng cho bảng giỏ — không có phép
- * tính nào ở đây:
+ * Mọi số liệu VÀ mọi thao tác sửa dòng đều đi qua đúng hàm mà bảng giỏ của máy
+ * bàn dùng — không có phép tính nào ở đây:
  *   getDisplayQtyByUnit / getDisplayPriceByUnit / getCompactCartLineTotal
  *   getCompactCartDiscountValue / isZeroValueGiftCartItem / isCartItemTaxMissing
+ *   isCompactSaleUnitEditable / getCompactSaleUnitOptions / changeSaleUnit
  *
  * @package tgs_pos
  */
@@ -45,10 +46,33 @@ defined('ABSPATH') || exit;
             </div>
 
             <div class="m-line__sub">
-                <span x-text="formatNumber(getDisplayPriceByUnit(item))"></span>
-                <span x-text="' / ' + (getSelectedSaleUnit(item) || item.unit || '')"></span>
+                <span x-text="formatNumber(getDisplayPriceByUnit(item)) + ' /'"></span>
+
+                <?php
+                /*
+                 * Ô CHỌN ĐƠN VỊ TÍNH — cùng bộ hàm với bảng giỏ của máy bàn.
+                 *
+                 * Luôn in ra ô chọn rồi KHOÁ khi mã hàng chỉ có một ĐVT, thay vì
+                 * dựng hai nhánh hiện/ẩn. Hai nhánh thì sớm muộn một nhánh được
+                 * sửa còn nhánh kia bị quên, và người bán ở hai máy thấy hai
+                 * kiểu. Trạng thái khoá đã được CSS trả về đúng dáng chữ thường.
+                 */
+                ?>
+                <span class="m-unit">
+                    <select class="m-unit__select"
+                        :disabled="!isCompactSaleUnitEditable(item)"
+                        :value="getSelectedSaleUnit(item)"
+                        x-on:change="changeSaleUnit(item, $event.target.value)"
+                        :title="isCompactSaleUnitEditable(item) ? 'Đổi đơn vị tính' : ''">
+                        <template x-for="option in getCompactSaleUnitOptions(item)"
+                            :key="String(option.unit) + '_' + String(option.ratio)">
+                            <option :value="option.unit" x-text="option.unit"></option>
+                        </template>
+                    </select>
+                </span>
+
                 <span x-show="Number(getDisplayStockByUnit(item)) >= 0"
-                    x-text="' · Tồn ' + formatNumber(getDisplayStockByUnit(item))"></span>
+                    x-text="'· Tồn ' + formatNumber(getDisplayStockByUnit(item))"></span>
             </div>
 
             <div class="m-line__note" x-show="item.note" x-cloak

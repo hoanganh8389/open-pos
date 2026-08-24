@@ -295,6 +295,20 @@ defined('ABSPATH') || exit;
  * được chia rộng hơn hai nút kia. Không cho bẻ dòng: nhãn hai dòng làm ba nút
  * cao thấp so le, nhìn như hỏng.
  */
+/* Nút dạng chữ: cho thao tác phụ, hoặc thao tác nguy hiểm mà ít khi dùng. */
+.m-textlink {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    border: 0;
+    background: transparent;
+    font-size: 14px; font-weight: 600;
+    color: var(--m-text-weak);
+    cursor: pointer;
+}
+.m-textlink--danger { color: var(--m-danger); }
+.m-textlink:active { opacity: .6; }
+
 .m-btn-row { display: flex; gap: 8px; }
 .m-btn-row .m-btn {
     flex: 1 1 0;
@@ -609,7 +623,48 @@ button.m-search .m-search__input { text-align: left; }
     color: var(--m-text-faint); font-size: 18px; line-height: 1;
     cursor: pointer;
 }
-.m-line__sub { margin-top: 2px; font-size: 12px; color: var(--m-text-weak); }
+.m-line__sub {
+    margin-top: 3px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px;
+    font-size: 12px; color: var(--m-text-weak);
+}
+
+/*
+ * ─── ĐỔI ĐƠN VỊ TÍNH NGAY TRÊN DÒNG HÀNG ─────────────────────────────────
+ *
+ * Máy bàn cho đổi ĐVT bằng một ô chọn ngay trong bảng giỏ (cột ĐVT). Bản màn
+ * chạm phải có, nếu không thì bán Lốc / Thùng đều phải chạy về máy quầy.
+ *
+ * Dùng ĐÚNG bộ hàm của máy bàn — getCompactSaleUnitOptions / changeSaleUnit /
+ * isCompactSaleUnitEditable — nên quy đổi số lượng, kẹp tồn và tính lại giá
+ * vẫn là một bộ luật duy nhất.
+ *
+ * Mã hàng chỉ có một ĐVT thì ô chọn tự khoá và bày như chữ thường: một ô chọn
+ * mở ra chỉ để thấy đúng một dòng là một lần bấm phí.
+ */
+.m-unit { display: inline-flex; align-items: center; }
+.pos-mobile-v2 .m-unit__select {
+    -webkit-appearance: none; appearance: none;
+    height: 24px; min-height: 0;
+    padding: 0 20px 0 8px;
+    border: 1px solid var(--m-primary-line);
+    border-radius: 6px;
+    background: var(--m-primary-weak)
+        url("data:image/svg+xml;charset=UTF-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B63CE' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E")
+        no-repeat right 6px center;
+    background-size: 9px;
+    font-size: 12px; font-weight: 700; line-height: 1;
+    color: var(--m-primary);
+    cursor: pointer;
+}
+/* Chỉ một ĐVT: bỏ hết dáng ô chọn, trả về đúng một dòng chữ như cũ. */
+.pos-mobile-v2 .m-unit__select:disabled {
+    height: auto; padding: 0;
+    border-color: transparent; background: none;
+    font-weight: 400; color: var(--m-text-weak);
+    -webkit-text-fill-color: var(--m-text-weak);
+    opacity: 1; cursor: default;
+}
 .m-line__note {
     margin-top: 3px; font-size: 12px; font-weight: 500;
     color: var(--m-primary);
@@ -721,7 +776,20 @@ button.m-search .m-search__input { text-align: left; }
 .m-promo-row__state { font-size: 13px; color: var(--m-primary); font-weight: 600; }
 .m-promo-row__state.is-empty { color: var(--m-text-faint); font-weight: 500; }
 
-.m-foot .m-btn--primary { margin-top: 8px; }
+/*
+ * ─── KHE HỞ TRÊN NÚT CHỐT — CHỈ CHO NÚT ĐỨNG MỘT MÌNH ────────────────────
+ *
+ * Bản trước viết `.m-foot .m-btn--primary { margin-top: 8px }`. Nó vơ luôn cả
+ * nút xanh nằm TRONG hàng ba nút của màn chọn hàng: hàng đó là flex, các nút
+ * kéo dãn bằng nhau, nên nút bị đẩy xuống 8px thành ra thấp hơn hai nút bên
+ * cạnh đúng 8px. Nhìn ra ngoài là "ba nút lệch chiều cao" mà sờ vào CSS của
+ * nút thì chẳng thấy gì sai.
+ *
+ * Nay chỉ nhắm đúng hai chỗ cần: nút ngay sau hàng khuyến mãi, và nút thứ hai
+ * đứng ngay sau một nút khác. Dấu `>` giữ nó không với vào trong hàng nút.
+ */
+.m-foot > .m-promo-row + .m-btn,
+.m-foot > .m-btn + .m-btn { margin-top: 8px; }
 
 /* ═══════════════════════════════════════════════════════════════════════════
    MÀN CHỌN KHÁCH
