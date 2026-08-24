@@ -32,7 +32,18 @@ tgs_pos_layout_header('POS Orders', 'orders');
 
     <div class="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
         <div class="overflow-x-auto pos-table-scroll-frame">
-            <table class="min-w-full text-sm" id="orders-table" data-excel-server="true">
+            <?php
+            /*
+             * data-mobile-cards="on": dưới 700px bảng này bày thành thẻ, mỗi
+             * dòng một khối, mỗi ô một hàng có nhãn. Xem
+             * assets/js/pos-mobile-subpage.js và pos-mobile-subpage.css.
+             *
+             * Bảng này bày được vì nó là bảng dữ liệu phẳng: không ô ghim
+             * (sticky), không bề rộng cố định khai bằng bộ chọn có ID.
+             */
+            ?>
+            <table class="min-w-full text-sm" id="orders-table" data-excel-server="true"
+                data-mobile-cards="on">
                 <thead>
                     <tr class="text-left text-gray-600 border-b">
                         <!--

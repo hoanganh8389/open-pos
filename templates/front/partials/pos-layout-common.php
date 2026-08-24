@@ -67,6 +67,18 @@ if (!function_exists('tgs_pos_layout_header')) {
             <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-smart-grid.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-smart-grid.js')); ?>" defer></script>
             <?php
             /*
+             * Gắn nhãn cho từng ô bảng để bảng thành thẻ trên điện thoại.
+             *
+             * Nạp SAU pos-smart-grid.js: bảng nào do smart-grid dựng lại thì
+             * phải có ô rồi mới gắn nhãn được. Cả hai đều `defer` nên chạy đúng
+             * thứ tự khai ở đây.
+             *
+             * Phần bày nằm ở assets/css/pos-mobile-subpage.css (nạp phía trên).
+             */
+            ?>
+            <script src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-mobile-subpage.js?v=' . filemtime(TMDPOS_PLUGIN_PATH . 'assets/js/pos-mobile-subpage.js')); ?>" defer></script>
+            <?php
+            /*
              * GOM SỰ KIỆN — nạp cho MỌI trang tiện ích.
              *
              * Trang tiện ích chạy trong iframe nên là document riêng, không với

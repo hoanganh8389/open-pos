@@ -287,6 +287,9 @@ HTML;
         'smart_grid_schema' => '2',
         'excel_tools' => false,
         'excel_filename' => 'danh-sach-gui-thue',
+        // Dưới 700px bày thành thẻ. Bảng này cần thêm mấy luật gỡ ở cuối file
+        // (ô Thao tác ghim phải + bề rộng 1374px) mới bày được — xem @media.
+        'mobile_cards' => true,
         'header_row_class' => 'pos-viettel-head-row',
         'render_filter_row' => false,
         'colgroup_html' => $viettel_tax_colgroup_html,
@@ -1107,6 +1110,7 @@ HTML;
     background: #fff;
     box-shadow: -8px 0 10px -8px rgba(15, 23, 42, .25);
 }
+
 #tgs-pos-viettel-tax-page .pos-viettel-table thead th:last-child {
     z-index: 3;
 }
@@ -1171,6 +1175,64 @@ HTML;
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/*
+ * ═══════════════════════════════════════════════════════════════════════════
+ * LỚP ĐIỆN THOẠI — PHẢI ĐẶT CUỐI FILE
+ * ═══════════════════════════════════════════════════════════════════════════
+ *
+ * @media KHÔNG cộng thêm độ ưu tiên. Khối này gỡ mấy luật khai bằng bộ chọn
+ * có ID ở trên, mà chúng cùng độ ưu tiên với nó — nên thắng thua quyết bởi
+ * THỨ TỰ VIẾT. Đặt khối này lên trên là nó bị đè, và mọi thứ trông y như chưa
+ * sửa gì: hàng vẫn khoá 39px, chữ vẫn chồng chữ.
+ *
+ * Thêm luật gỡ mới thì thêm vào đây, đừng chèn ngược lên trên.
+ */
+@media (max-width: 700px) {
+    #tgs-pos-viettel-tax-page .pos-viettel-table {
+        width: 100%;
+        min-width: 0;
+    }
+
+    /* Ô Thao tác thôi ghim mép phải — hết dạng bảng thì nó đè lên hàng khác */
+    #tgs-pos-viettel-tax-page .pos-viettel-table td:last-child {
+        position: static;
+        box-shadow: none;
+        z-index: auto;
+    }
+
+    /*
+     * HAI LUẬT DƯỚI ĐÂY LÀ THỨ THẬT SỰ LÀM CHỮ CHỒNG CHỮ.
+     *
+     *   tbody tr { height: 39px }  — khoá cứng chiều cao một hàng
+     *   td { white-space: nowrap } — cấm xuống dòng
+     *
+     * Bày thành thẻ thì một hàng phải cao bằng bảy dòng thông tin xếp dọc. Bị
+     * khoá ở 39px thì nội dung tràn ra ngoài hàng và đè lên hàng kế tiếp —
+     * đúng cảnh các nhãn LOẠI CHỨNG TỪ / MÃ CHỨNG TỪ / THAO TÁC chồng lên nhau.
+     *
+     * Phải gỡ ở ĐÂY chứ không gỡ được ở CSS chung: cả hai khai bằng bộ chọn có
+     * ID (1,1,1), còn lớp điện thoại dùng chung chỉ (0,2,1).
+     */
+    #tgs-pos-viettel-tax-page .pos-viettel-table tbody tr {
+        height: auto;
+    }
+
+    #tgs-pos-viettel-tax-page .pos-viettel-table th,
+    #tgs-pos-viettel-tax-page .pos-viettel-table td {
+        overflow: visible;
+        white-space: normal;
+        text-overflow: clip;
+        max-width: none;
+        vertical-align: baseline;
+    }
+
+    /* Ô lỗi bỏ trần 260px, cho chữ chạy hết bề ngang thẻ */
+    #tgs-pos-viettel-tax-page .pos-viettel-table .pos-viettel-error-cell {
+        max-width: none;
+    }
+}
+
 </style>
 
 <script>

@@ -695,3 +695,67 @@ gán, và nâng ngưỡng nhận diện bàn phím lên 150px (thanh địa ch�
 **Bài học:** máy giả lập ở máy tính KHÔNG có thanh địa chỉ trượt, nên loại lỗi
 này chỉ lộ trên máy thật. Nghe "khựng khựng" thì đi tìm chỗ nào đang ghi vào bố
 cục trong lúc cuộn, đừng nghĩ tới cấu hình máy.
+
+---
+
+## 22. Các trang con (Đơn hàng, Kiểm tra gửi thuế, Sổ kho, Báo cáo…)
+
+Những trang này **không** thuộc luồng màn chạm bản 2. Chúng là trang WordPress
+riêng, mở trong iframe, dùng chung `templates/front/partials/pos-layout-common.php`
+và tự phát `<body class="pos-ui-v2">` — nên `body.pos-theme-mobile-v2` không với
+tới. Phải bắt bằng `@media`.
+
+### Cơ chế: bảng → thẻ
+
+Đã có sẵn `assets/css/pos-mobile-subpage.css`: dưới 700px, bảng mang class
+`.pos-mobile-cards` thì mỗi dòng thành một thẻ, mỗi ô thành một hàng
+"NHÃN — giá trị". Nhãn lấy từ `data-col` trên `<td>`.
+
+Vấn đề: `data-col` phải do JS của **từng trang** tự gắn, nên chỉ đúng một trang
+(Tổng quan) dùng được. Các trang còn lại vẫn là bảng mười mấy cột bóp vào 390px.
+
+**Cách làm:** `assets/js/pos-mobile-subpage.js` gắn `data-col` **tự động**, lấy
+nhãn từ chính hàng tiêu đề của bảng. Một file cho mọi trang, và trang thêm sau
+cũng tự có — thay vì sửa JS từng trang rồi trang nào quên thì trang đó hỏng.
+
+Mấy điểm phải cẩn thận, đã xử lý trong file:
+
+- `<thead>` thường có HAI hàng (hàng chữ + hàng ô lọc). Phải lấy đúng hàng chữ;
+  vớ phải hàng lọc thì mọi nhãn đều rỗng.
+- Nhãn tính theo **chỉ số cột thật**, đã nhân ra theo `colspan`.
+- Ô `colspan` (tiêu đề nhóm, dòng "chưa có dữ liệu") **không** gắn nhãn.
+- Ô nào trang tự khai `data-col` rồi thì giữ nguyên — nhãn tự đặt sát nghĩa hơn.
+- Bảng dựng lại mỗi lần lọc/đổi trang, nên có `MutationObserver` gắn lại, gom về
+  một lần mỗi khung hình.
+- Tắt cho một bảng: `<table data-mobile-cards="off">`.
+
+### Trang nào tô bảng bằng bộ chọn có ID thì phải tự gỡ
+
+Lớp điện thoại dùng chung có độ ưu tiên `(0,2,1)`. Trang nào tô bảng của mình
+bằng bộ chọn có ID — ví dụ `#tgs-pos-viettel-tax-page .pos-viettel-table td` —
+là `(1,1,1)`, **CSS chung không đè nổi**. Phải gỡ ngay trong `@media` của chính
+trang đó.
+
+Bốn thứ hay phải gỡ, và triệu chứng của từng thứ:
+
+| Luật của trang | Nhìn ra ngoài thành |
+|---|---|
+| `tbody tr { height: 39px }` | Chữ chồng chữ — hàng không cao lên được để chứa 7 dòng xếp dọc |
+| `td { white-space: nowrap }` | Chữ tràn ra khỏi thẻ, không xuống dòng |
+| `td:last-child { position: sticky; right: 0 }` | Cột Thao tác ghim mép phải, đè lên mọi hàng |
+| `table { width: 1374px }` | Thẻ nào cũng rộng hơn màn, vẫn phải vuốt ngang |
+
+Xem `templates/front/pos-viettel-tax.php` làm mẫu.
+
+### Ô tìm nhanh
+
+Bày thành thẻ thì hàng lọc theo cột bị giấu (bảy ô lọc trên 390px thì mỗi ô rộng
+chừng 40px). Mà đây đúng là chỗ người ta mở ra để **tra cứu** — nên
+`attachSearch()` chèn một ô tìm chung phía trên bảng, lọc theo **toàn bộ chữ của
+dòng**: gõ mã đơn, tên khách hay số tiền đều ra, không cần biết cột nào.
+
+### Cột "Bán tiếp" — bỏ trên điện thoại
+
+Nó mở lại màn bán hàng với khách của đơn cũ. Ở máy quầy thì tiện; trên điện
+thoại các trang này mở trong lớp phủ **chồng lên** màn bán hàng — bấm là vừa
+đóng lớp phủ vừa đổi giỏ, hai việc cùng lúc mà người bấm không thấy trước được.

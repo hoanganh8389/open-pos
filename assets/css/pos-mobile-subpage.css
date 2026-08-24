@@ -47,6 +47,42 @@
      *
      * Phải có !important vì bên kia cũng !important.
      */
+    /*
+     * ── Ô TÌM NHANH ───────────────────────────────────────────────────────
+     *
+     * Bày thành thẻ thì hàng lọc theo cột bị giấu (bảy ô lọc trên 390px thì mỗi
+     * ô rộng chừng 40px). Nhưng mấy trang này chính là chỗ đi TRA CỨU, nên phải
+     * có đường tìm thay thế: một ô, lọc theo toàn bộ chữ của dòng.
+     *
+     * Ô do JS chèn vào ngay trên bảng — xem attachSearch() trong
+     * assets/js/pos-mobile-subpage.js.
+     */
+    body.pos-ui-v2 .pos-mobile-search {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin: 0 0 8px;
+    }
+
+    body.pos-ui-v2 .pos-mobile-search__input {
+        flex: 1 1 auto;
+        min-width: 0;
+        min-height: 42px;
+        padding: 0 12px;
+        border: 1px solid var(--pos-ui-border, #e2e8f0);
+        border-radius: 10px;
+        background: #fff;
+        /* 16px để iOS không tự phóng to trang khi chạm vào ô */
+        font-size: 16px;
+    }
+
+    body.pos-ui-v2 .pos-mobile-search__note {
+        flex: 0 0 auto;
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--pos-ui-text-muted, #94a3b8);
+    }
+
     body.pos-ui-v2 .pos-mobile-cards-wrap {
         max-height: none !important;
         overflow: visible !important;
@@ -203,5 +239,96 @@
     body.pos-ui-v2 .pos-mobile-cards-wrap ~ .pos-table-tools,
     body.pos-ui-v2 .pos-table-tools:has(+ .pos-mobile-cards-wrap) {
         display: none;
+    }
+
+    /*
+     * ── CỘT "BÁN TIẾP" — BỎ HẲN TRÊN ĐIỆN THOẠI ────────────────────────────
+     *
+     * Nó mở lại màn bán hàng với khách của đơn cũ. Ở máy quầy thì tiện; trên
+     * điện thoại, các trang này mở trong một lớp phủ CHỒNG LÊN màn bán hàng —
+     * bấm "Bán tiếp" là vừa đóng lớp phủ vừa đổi giỏ, hai việc cùng lúc mà
+     * người bấm không thấy trước được cái nào.
+     *
+     * Ai cần bán tiếp cho khách đó thì đóng lớp phủ rồi chọn khách như thường:
+     * chậm hơn một nhịp, nhưng nhìn thấy mình đang làm gì.
+     */
+    body.pos-ui-v2 .js-sell-next-col {
+        display: none !important;
+    }
+
+    /*
+     * ── ĐẦU TRANG CON ──────────────────────────────────────────────────────
+     *
+     * Dải đầu xếp ngang: nhãn "Tiện ích", tên trang, nhắc phím Esc, nút quay
+     * lại. Trên 390px bốn thứ đó chen nhau, tên trang bị bẻ làm ba dòng còn nút
+     * quay lại thì trôi xuống. Cho xuống dòng và bỏ nhắc phím Esc — điện thoại
+     * không có phím Esc.
+     */
+    body.pos-ui-v2 .pos-page-head,
+    body.pos-ui-v2 .pos-page-header {
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    body.pos-ui-v2 kbd,
+    body.pos-ui-v2 .pos-esc-hint {
+        display: none;
+    }
+
+    /*
+     * ── DẢI BỘ LỌC ─────────────────────────────────────────────────────────
+     *
+     * Ô ngày, ô chọn, nút lọc vốn xếp ngang thành một hàng dài. Cho mỗi thứ một
+     * hàng: ngón tay chạm trúng, và ô ngày đủ rộng để đọc.
+     */
+    body.pos-ui-v2 .pos-filter-row,
+    body.pos-ui-v2 .pos-filter-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    body.pos-ui-v2 .pos-filter-row > *,
+    body.pos-ui-v2 .pos-filter-grid > * {
+        width: 100%;
+        min-width: 0;
+    }
+
+    /*
+     * Ô nhập và nút chính đủ cao để chạm. 30–34px vẽ cho chuột thì ngón tay bấm
+     * trượt liên tục, mà mấy trang này toàn thao tác thật (lọc ngày, gửi lại
+     * thuế, xem bill).
+     */
+    body.pos-ui-v2 .pos-btn,
+    body.pos-ui-v2 input[type="date"],
+    body.pos-ui-v2 input[type="text"],
+    body.pos-ui-v2 select {
+        min-height: 42px;
+    }
+
+    /*
+     * ── NÚT BÊN TRONG THẺ: NỚI CẢ HAI CHIỀU, KHÔNG CHỈ CHIỀU CAO ───────────
+     *
+     * Bản trước kéo `min-height: 42px` cho mọi nút trong bảng. Nút chữ thì
+     * không sao, nhưng nút icon tròn 24×24 (sửa ghi chú) chỉ cao lên mà không
+     * rộng ra — thành một hình bầu dục dựng đứng, nhìn như vỡ giao diện.
+     *
+     * Nới cả hai chiều thì nút tròn vẫn tròn, nút chữ vẫn dài theo nhãn của nó.
+     * 34px là mức vừa: đủ cho ngón tay mà không phình ra trong một hàng thẻ.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tbody td button,
+    body.pos-ui-v2 table.pos-mobile-cards tbody td a[role="button"] {
+        min-height: 34px;
+        min-width: 34px;
+    }
+
+    /*
+     * Cụm nút trong một ô của thẻ (Xem bill / Gửi lại / Kiểm) — cho xuống dòng
+     * thay vì tràn ra khỏi mép.
+     */
+    body.pos-ui-v2 table.pos-mobile-cards tbody td > .flex,
+    body.pos-ui-v2 table.pos-mobile-cards tbody td > div {
+        flex-wrap: wrap;
+        justify-content: flex-end;
     }
 }
