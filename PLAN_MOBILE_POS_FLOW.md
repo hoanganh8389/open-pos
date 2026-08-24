@@ -696,6 +696,42 @@ gán, và nâng ngưỡng nhận diện bàn phím lên 150px (thanh địa ch�
 này chỉ lộ trên máy thật. Nghe "khựng khựng" thì đi tìm chỗ nào đang ghi vào bố
 cục trong lúc cuộn, đừng nghĩ tới cấu hình máy.
 
+### Nguyên nhân thứ hai, nặng hơn: listener `touchmove` KHÔNG passive
+
+Sửa chỗ trên mới đỡ được một phần. Phần còn lại nằm ở `pos-ui.js`, và nó có từ
+trước luồng màn chạm — nên **mọi trang đều dính**:
+
+```js
+document.addEventListener("touchmove", preventPullToRefresh, { passive: false });
+document.addEventListener("touchmove", chanVuotMepTrai,      { passive: false });
+```
+
+`{ passive: false }` nghĩa là **mỗi lần ngón tay nhúc nhích**, trình duyệt phải
+chạy hàm JS rồi ĐỢI xem nó có gọi `preventDefault()` không mới được cuộn. Cả
+trang mất đường cuộn nhanh trên luồng đồ hoạ. Hai hàm đó lại còn nặng: mỗi sự
+kiện gọi `closest()` với sáu bộ chọn cộng `window.getSelection()`.
+
+Chrome đã kêu thẳng trong console — dòng này nằm ngay trong ảnh chụp lúc truy
+lỗi mà suýt bị bỏ qua vì tưởng là cảnh báo vặt:
+
+```
+[Violation] Handling of 'touchstart' input event was delayed for 214 ms
+due to main thread being busy. Consider marking event handler as 'passive'
+```
+
+Và nó **lệch một bên**: `preventDefault()` chỉ chạy khi đang ở đỉnh trang và
+ngón tay kéo XUỐNG — đúng lúc người dùng cuộn ngược lên.
+
+**Thay bằng một dòng CSS**, trình duyệt tự lo, không tốn sự kiện nào:
+
+```css
+body { overscroll-behavior: contain; }   /* -y chặn tải lại, -x chặn vuốt quay lại */
+```
+
+**Luật cho về sau:** đừng gắn `touchstart`/`touchmove`/`wheel` lên `document`
+với `passive: false`. Muốn chặn một cử chỉ của trình duyệt thì tìm thuộc tính
+CSS tương ứng trước (`overscroll-behavior`, `touch-action`).
+
 ---
 
 ## 22. Các trang con (Đơn hàng, Kiểm tra gửi thuế, Sổ kho, Báo cáo…)

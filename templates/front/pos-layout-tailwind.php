@@ -316,10 +316,20 @@ if (
         /* box-shadow: 0 0 0 2px var(--pos-accent) !important; */
     }
 
-    /* Prevent pull-to-refresh and overscroll on mobile */
+    /*
+     * Chặn "kéo xuống để tải lại" và "vuốt mép để quay lại" — BẰNG CSS.
+     *
+     * Trước đây hai việc này do JS làm, bằng hai listener `touchmove` không
+     * passive gắn lên cả document (pos-ui.js). Cái giá là toàn trang mất đường
+     * cuộn nhanh: mỗi lần ngón tay nhúc nhích, trình duyệt phải chờ JS chạy
+     * xong mới được cuộn — cuộn lên khựng từng nhịp, mà máy mạnh cũng khựng.
+     *
+     * `overscroll-behavior: contain` lo cả hai, trình duyệt tự xử, không tốn
+     * một sự kiện nào. Khai cả hai trục: `-y` chặn kéo-để-tải-lại, `-x` chặn
+     * vuốt-mép-quay-lại.
+     */
     body {
-        overscroll-behavior-y: contain;
-        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
         font-family: 'Manrope', sans-serif;
     }
 

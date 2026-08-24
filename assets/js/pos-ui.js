@@ -165,86 +165,38 @@ window.posUiMethods = {
     this.mobileCartExpanded = false;
   },
 
+  /**
+   * ─── HAI LISTENER CHẶN CỬ CHỈ TRÌNH DUYỆT ĐÃ ĐƯỢC GỠ ─────────────────────
+   *
+   * Trước đây hàm này gắn hai `touchmove` KHÔNG passive lên cả `document`, để
+   * chặn "kéo xuống tải lại trang" và "vuốt mép trái quay lại".
+   *
+   * `{ passive: false }` nghĩa là mỗi lần ngón tay nhúc nhích, trình duyệt phải
+   * chạy hàm JS rồi ĐỢI xem nó có gọi preventDefault() không mới được cuộn. Cả
+   * trang mất đường cuộn nhanh trên luồng đồ hoạ. Hàm lại còn nặng: mỗi sự kiện
+   * gọi `closest()` với sáu bộ chọn cộng `window.getSelection()`. Chrome đã kêu
+   * thẳng trong console:
+   *
+   *     [Violation] Handling of 'touchstart' input event was delayed for 214 ms
+   *     due to main thread being busy. Consider marking event handler as
+   *     'passive' to make the page more responsive.
+   *
+   * Và nó lệch một bên: preventDefault() chỉ chạy khi đang ở đỉnh trang và ngón
+   * tay kéo XUỐNG — đúng lúc người dùng cuộn ngược lên. Nên cảm giác là "kéo
+   * xuống mượt, kéo lên khựng", máy mạnh cũng khựng.
+   *
+   * Thay bằng một dòng CSS ở body, trình duyệt tự lo, không tốn sự kiện nào:
+   *
+   *     overscroll-behavior: contain;      (-y chặn tải lại, -x chặn quay lại)
+   *
+   * Xem pos-layout-tailwind.php. ĐỪNG thêm lại listener — muốn chặn thêm cử chỉ
+   * nào thì tìm thuộc tính CSS tương ứng trước.
+   */
   preventMobileRefresh() {
-    let lastTouchY = 0;
-    const isSelectableTarget = (target) => {
-      if (!(target instanceof Element)) {
-        return false;
-      }
-
-      return Boolean(
-        target.closest(
-          "input, textarea, select, option, [contenteditable='true'], [contenteditable=''], .selectable-text, .receipt-content, .product-card, .overflow-y-auto",
-        ),
-      );
-    };
-
-    const hasActiveSelection = () => {
-      const selection = window.getSelection ? window.getSelection() : null;
-      return Boolean(selection && String(selection).length > 0);
-    };
-
-    const preventPullToRefresh = (e) => {
-      if (isSelectableTarget(e.target) || hasActiveSelection()) {
-        lastTouchY = e.touches[0].clientY;
-        return;
-      }
-
-      const scrollTop =
-        document.documentElement.scrollTop || document.body.scrollTop;
-      if (scrollTop === 0 && lastTouchY < e.touches[0].clientY) {
-        e.preventDefault();
-      }
-      lastTouchY = e.touches[0].clientY;
-    };
-
-    document.addEventListener(
-      "touchstart",
-      (e) => {
-        lastTouchY = e.touches[0].clientY;
-      },
-      { passive: false },
-    );
-
-    document.addEventListener("touchmove", preventPullToRefresh, {
-      passive: false,
-    });
-
-    let touchStartX = 0;
-    let touchStartY = 0;
-
-    document.addEventListener(
-      "touchstart",
-      (e) => {
-        touchStartX = e.touches[0].clientX;
-        touchStartY = e.touches[0].clientY;
-      },
-      { passive: true },
-    );
-
-    document.addEventListener(
-      "touchmove",
-      (e) => {
-        if (isSelectableTarget(e.target) || hasActiveSelection()) {
-          return;
-        }
-
-        const touchMoveX = e.touches[0].clientX;
-        const touchMoveY = e.touches[0].clientY;
-        const diffX = touchMoveX - touchStartX;
-        const diffY = touchMoveY - touchStartY;
-
-        if (
-          Math.abs(diffX) > Math.abs(diffY) &&
-          touchStartX < 50 &&
-          diffX > 0
-        ) {
-          e.preventDefault();
-        }
-      },
-      { passive: false },
-    );
-
+    /*
+     * Chỉ còn việc này: xoá trạng thái lịch sử để nút Back của máy không đưa
+     * người bán ra khỏi màn giữa ca.
+     */
     if (window.history.replaceState) {
       window.history.replaceState(null, null, window.location.href);
     }
