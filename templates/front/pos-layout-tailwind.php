@@ -110,6 +110,15 @@ if (
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
+    <?php
+    /*
+     * Trả tỉ lệ phóng về mốc mặc định. Đặt NGAY ĐÂY, trước mọi thẻ <link>: nó
+     * phải chạy xong trước lần vẽ đầu tiên, không thì người dùng thấy trang nảy
+     * một cái từ 150% về 100%.
+     */
+    require TMDPOS_PLUGIN_PATH . 'templates/front/partials/dat-ti-le-man.php';
+    ?>
+
     <!-- Tailwind CSS (local) -->
     <link rel="stylesheet" href="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/css/tailwind.min.css'); ?>">
     <!-- Bootstrap CSS -->

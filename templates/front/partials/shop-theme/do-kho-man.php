@@ -55,6 +55,21 @@ $tgs_ux_reload = !empty($tgs_ux_reload);
 
         function khoMan() {
             var w = window.innerWidth || document.documentElement.clientWidth || 0;
+
+            /*
+             * Quy về bề ngang THẬT của khung bày.
+             *
+             * dat-ti-le-man.php có thể đã đặt `zoom` lên <html> để bù tỉ lệ
+             * phóng. Khi đó innerWidth vẫn báo con số của trình duyệt, còn chỗ
+             * bày nội dung thì rộng hơn đúng bấy nhiêu lần — không chia ra thì
+             * một máy phóng 250% bị xếp nhầm sang khổ máy tính bảng dù nhìn
+             * trên màn nó đang rộng đúng bằng máy bàn.
+             *
+             * Chia cho phần đã bù luôn đúng kể cả sau khi người dùng tự
+             * Ctrl+lăn tiếp: lúc đó innerWidth đã đổi theo, còn phần bù thì
+             * đứng yên.
+             */
+            w = w / (window.tgsPosBuPhong || 1);
             if (w < MAX_MOBILE) { return 'mobile'; }
             if (w <= MAX_TABLET) { return 'tablet'; }
             return 'pc';

@@ -38,6 +38,16 @@ if (!function_exists('tgs_pos_layout_header')) {
             <meta charset="<?php bloginfo('charset'); ?>">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
             <title><?php echo esc_html($page_title); ?></title>
+
+            <?php
+            /*
+             * Trả tỉ lệ phóng về mốc mặc định. Đặt NGAY ĐÂY, trước mọi thẻ
+             * <link>: nó phải chạy xong trước lần vẽ đầu tiên, không thì người
+             * dùng thấy trang nảy một cái từ 150% về 100%.
+             */
+            require TMDPOS_PLUGIN_PATH . 'templates/front/partials/dat-ti-le-man.php';
+            ?>
+
             <link rel="preconnect" href="https://fonts.googleapis.com">
             <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
             <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&amp;display=swap">
