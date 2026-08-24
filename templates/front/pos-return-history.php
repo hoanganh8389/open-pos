@@ -71,7 +71,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
                 </tfoot>
             </table>
         </div>
-        <div id="return-pagination"></div>
     </div>
 </div>
 
@@ -353,10 +352,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
     let returnPagination = { page: 1, total: 0, total_pages: 1 };
 
-    function renderReturnPagination() {
-        window.TGSPosPagination?.render('return-pagination', returnPagination, loadReturnList);
-    }
-
     function renderReturnTable() {
         const tbody = document.getElementById('return-list-body');
         if (!tbody) return;
@@ -384,7 +379,7 @@ tgs_pos_layout_header('POS Return History', 'return_history');
 
         tbody.innerHTML = filteredReturnRows.map((row, idx) => `
             <tr class="border-b hover:bg-gray-50 cursor-pointer" data-return-id="${Number(row.id || 0)}">
-                <td class="py-1 px-1 text-center">${((Number(returnPagination.page || 1) - 1) * 50) + idx + 1}</td>
+                <td class="py-1 px-1 text-center">${idx + 1}</td>
                 <td class="py-1 px-1">${returnEsc(row.code || '')}</td>
                 <td class="py-1 px-1">${returnEsc(row.sale_code || '-')}</td>
                 <td class="py-1 px-1">${returnEsc(row.customer_name || 'Khách lẻ')}</td>
@@ -406,28 +401,29 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         renderReturnTable();
 
         try {
-            const fd = new FormData();
-            fd.append('action', 'tgs_pos_list_return_orders');
-            fd.append('nonce', returnHistoryNonce);
-            fd.append('page', String(page));
-            fd.append('per_page', '50');
-            fd.append('column_filters', JSON.stringify(returnColumnFilters));
             const range = returnGetRange();
-            if (range) {
-                fd.append('start_date', range.start);
-                fd.append('end_date', range.end);
-            }
+            returnRows = await window.TGSPosPagination.collectAll(async (currentPage) => {
+                const fd = new FormData();
+                fd.append('action', 'tgs_pos_list_return_orders');
+                fd.append('nonce', returnHistoryNonce);
+                fd.append('page', String(currentPage));
+                fd.append('per_page', '50');
+                fd.append('column_filters', JSON.stringify(returnColumnFilters));
+                if (range) {
+                    fd.append('start_date', range.start);
+                    fd.append('end_date', range.end);
+                }
 
-            const response = await fetch(returnHistoryAjaxUrl, {
-                method: 'POST',
-                body: fd,
-                credentials: 'same-origin',
+                const response = await fetch(returnHistoryAjaxUrl, {
+                    method: 'POST',
+                    body: fd,
+                    credentials: 'same-origin',
+                });
+                const json = await response.json();
+                if (!json || !json.success) throw new Error('KhÃ´ng táº£i Ä‘Æ°á»£c danh sÃ¡ch hoÃ n hÃ ng');
+                return { rows: json.data?.items || [], pagination: json.data?.pagination || {} };
             });
-            const json = await response.json();
-            returnRows = json && json.success && Array.isArray(json.data?.items) ? json.data.items : [];
-            returnPagination = json && json.success
-                ? { ...returnPagination, ...(json.data?.pagination || {}), page: Number(page) }
-                : { page: 1, total: 0, total_pages: 1 };
+            returnPagination = { page: 1, total: returnRows.length, total_pages: 1, per_page: returnRows.length || 50 };
             applyReturnColumnFilters();
         } catch (error) {
             returnRows = [];
@@ -436,7 +432,6 @@ tgs_pos_layout_header('POS Return History', 'return_history');
         } finally {
             isReturnListLoading = false;
             renderReturnTable();
-            renderReturnPagination();
         }
     }
 

@@ -18,8 +18,6 @@
     var detailCache = {};
     var currentOrderDetail = null;
     var reportRows = [];
-    var currentPage = 1;
-    var pageSize = 50;
 
     /**
      * Dải nhắc phiếu cha ↔ phiếu tách mã Z, giống hệt màn Đơn hàng.
@@ -114,47 +112,27 @@
         return config.columns.length + 1;
     }
 
-    function renderPagination() {
-        if (!window.TGSPosPagination) {
-            document.addEventListener('DOMContentLoaded', renderPagination, { once: true });
-            return;
-        }
-        window.TGSPosPagination.render('pos-bctk-pagination', {
-            page: currentPage,
-            total: reportRows.length,
-            pages: Math.max(1, Math.ceil(reportRows.length / pageSize)),
-            per_page: pageSize,
-        }, function (page) {
-            currentPage = page;
-            render(reportRows);
-        });
-    }
-
     function cell(key, value, classes) {
         return '<td data-bctk-key="' + esc(key) + '" class="px-2 py-1 ' + (classes || '') + '" title="' + esc(value) + '">' + esc(value) + '</td>';
     }
 
     function render(rows) {
-        reportRows = Array.isArray(rows) ? rows : [];
-        var totalPages = Math.max(1, Math.ceil(reportRows.length / pageSize));
-        currentPage = Math.min(currentPage, totalPages);
-        var pageStart = (currentPage - 1) * pageSize;
-        var visibleRows = reportRows.slice(pageStart, pageStart + pageSize);
+        rows = Array.isArray(rows) ? rows : [];
+        reportRows = rows;
         if (count) count.textContent = rows.length.toLocaleString('vi-VN') + ' ' + (config.count || 'd\u00f2ng');
 
-        if (!reportRows.length) {
+        if (!rows.length) {
             body.innerHTML = '<tr><td colspan="' + colspan() + '" class="px-3 py-8 text-center text-slate-500">Kh\u00f4ng c\u00f3 d\u1eef li\u1ec7u.</td></tr>';
             foot.classList.add('hidden');
-            renderPagination();
             return;
         }
 
-        body.innerHTML = visibleRows.map(function (row, rowIndex) {
+        body.innerHTML = reportRows.map(function (row, rowIndex) {
             var orderId = Number(row.sale_ledger_id || 0);
             var rowAttrs = config.orderDetails && orderId > 0
                 ? ' data-order-id="' + orderId + '" class="cursor-pointer hover:bg-blue-50" tabindex="0" role="button" title="Bấm để xem chi tiết phiếu"'
                 : '';
-            return '<tr' + rowAttrs + '>' + cell('stt', (pageStart + rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
+            return '<tr' + rowAttrs + '>' + cell('stt', (rowIndex + 1).toLocaleString('vi-VN'), 'pos-bctk-stt text-right') + config.columns.map(function (column) {
                 var align = column.money || column.number ? ' text-right' : '';
                 return cell(column.key, display(row[column.key], column), align);
             }).join('') + '</tr>';
@@ -171,7 +149,6 @@
             return cell(column.key, totals[column.key] !== undefined ? (column.money ? money(totals[column.key]) : num(totals[column.key])) : '', 'text-right');
         }).join('') + '</tr>';
         foot.classList.remove('hidden');
-        renderPagination();
     }
 
     function closeOrderDetail() {
@@ -367,7 +344,6 @@
             .then(function (response) { return response.json(); })
             .then(function (response) {
                 if (!response.success) throw new Error(response.data && response.data.message ? response.data.message : 'Kh\u00f4ng th\u1ec3 t\u1ea3i b\u00e1o c\u00e1o.');
-                currentPage = 1;
                 render(Array.isArray(response.data.rows) ? response.data.rows : []);
             })
             .catch(function (error) {

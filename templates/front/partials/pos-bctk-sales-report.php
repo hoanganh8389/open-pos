@@ -133,7 +133,6 @@ tgs_pos_layout_header($config['title'], $report_type);
             </table>
         </div>
     </section>
-    <div id="pos-bctk-pagination" class="mt-2"></div>
 </main>
 <?php if (!empty($config['order_details'])) : ?>
     <?php

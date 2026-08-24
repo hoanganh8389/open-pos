@@ -137,7 +137,6 @@ tgs_pos_layout_header('POS Orders', 'orders');
                 </tfoot>
             </table>
         </div>
-        <div id="orders-pagination"></div>
     </div>
 </div>
 
@@ -980,7 +979,7 @@ function renderOrdersTable() {
             '';
         return `
                 <tr class="border-b hover:bg-gray-50 cursor-pointer" data-order-id="${Number(order.id || 0)}">
-                    <td class="py-1 px-1 text-center">${((Number(ordersPagination.page || 1) - 1) * 50) + idx + 1}</td>
+                    <td class="py-1 px-1 text-center">${idx + 1}</td>
                     <td class="py-1 px-1"><span class="inline-flex items-center">${escapeHtml(order.code || '')}${promoGiftIcon}</span></td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_name || 'Khách lẻ')}</td>
                     <td class="py-1 px-1">${escapeHtml(order.customer_phone || order.user_login || '-')}</td>
@@ -1015,10 +1014,6 @@ function renderOrdersTable() {
     updateOrdersFooter();
 }
 
-function renderOrdersPagination() {
-    window.TGSPosPagination?.render('orders-pagination', ordersPagination, loadOrders);
-}
-
 async function loadOrders(page = 1) {
     const startDate = document.getElementById('order-start-date').value;
     const endDate = document.getElementById('order-end-date').value;
@@ -1031,27 +1026,28 @@ async function loadOrders(page = 1) {
     const safeStart = startDate <= endDate ? startDate : endDate;
     const safeEnd = startDate <= endDate ? endDate : startDate;
 
-    const fd = new FormData();
-    fd.append('action', 'tgs_pos_list_orders');
-    fd.append('nonce', nonce);
-    fd.append('page', String(page));
-    fd.append('per_page', '50');
-    fd.append('date_filter', 'custom');
-    fd.append('start_date', safeStart);
-    fd.append('end_date', safeEnd);
-    fd.append('column_filters', JSON.stringify(columnFilters));
-
     setLoading(true);
     try {
-        const response = await fetch(ajaxUrl, {
-            method: 'POST',
-            body: fd
+        let firstPayload = null;
+        orders = await window.TGSPosPagination.collectAll(async (currentPage) => {
+            const fd = new FormData();
+            fd.append('action', 'tgs_pos_list_orders');
+            fd.append('nonce', nonce);
+            fd.append('page', String(currentPage));
+            fd.append('per_page', '50');
+            fd.append('date_filter', 'custom');
+            fd.append('start_date', safeStart);
+            fd.append('end_date', safeEnd);
+            fd.append('column_filters', JSON.stringify(columnFilters));
+
+            const response = await fetch(ajaxUrl, { method: 'POST', body: fd });
+            const data = await response.json();
+            if (!data || !data.success) throw new Error('KhÃ´ng táº£i Ä‘Æ°á»£c danh sÃ¡ch Ä‘Æ¡n hÃ ng');
+            firstPayload = firstPayload || data.data || {};
+            return { rows: data.data?.items || [], pagination: data.data?.pagination || {} };
         });
-        const data = await response.json();
-        const payload = data && data.success ? data.data : {};
-        orders = Array.isArray(payload.items) ? payload.items : [];
-        ordersPagination = { ...ordersPagination, ...(payload.pagination || {}), page: Number(page) };
-        refreshPaymentFilterOptions(payload.filter_options?.payments || null);
+        ordersPagination = { page: 1, total: orders.length, total_pages: 1, per_page: orders.length || 50 };
+        refreshPaymentFilterOptions(firstPayload?.filter_options?.payments || null);
         applyColumnFilters();
     } catch (error) {
         orders = [];
@@ -1061,7 +1057,6 @@ async function loadOrders(page = 1) {
     } finally {
         isOrdersLoading = false;
         renderOrdersTable();
-        renderOrdersPagination();
     }
 }
 
