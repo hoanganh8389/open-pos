@@ -1,0 +1,145 @@
+<?php
+/**
+ * MÀN 1f — THANH TOÁN & XÁC NHẬN.
+ *
+ * Đây chính là hộp thu tiền của màn PC, trải ra thành một màn. Nó dùng CÙNG
+ * state: cashInputValue, cashChangeValue, paymentMethod — nên số nhân viên gõ
+ * ở đây đi thẳng vào phiếu thu, không qua một bản sao nào.
+ *
+ * Nút "Hoàn tất đơn" gọi mobileConfirmPayment() → submitOrder(). Đi qua
+ * submitOrder() chứ không gọi tắt: đó là chỗ đặt cổng đối trừ đổi trả, cổng mã
+ * hàng chưa khai thuế suất, cổng đối chiếu lại tồn & giá, và nhánh chia tiền
+ * nhiều hình thức. Gọi tắt là bỏ hết.
+ *
+ * Cổng thuế (màn 1g) tự bật SAU khi đơn đã lưu — đó là hộp thoại
+ * viettelItemReview có sẵn, in ở gốc trang và đã được bày lại cho khổ hẹp
+ * trong css.php. Không dựng bản thứ hai: hai bản chặn là có ngày hai bản chặn
+ * khác nhau.
+ *
+ * @package tgs_pos
+ */
+
+defined('ABSPATH') || exit;
+?>
+<?php
+tgs_mv2_head('Thanh toán', [
+    'sub' => "'Bước 2/2 · ' + getCurrentInvoiceCodeDisplay()",
+]);
+?>
+
+<div class="m-body">
+
+    <?php // ─── Tóm tắt tiền ──────────────────────────────────────────── ?>
+    <div class="m-card m-pay-recap">
+        <div class="m-sum__line">
+            <span x-text="'Tiền hàng (' + formatNumber(getCompactCartQtyTotal() || 0) + ' sản phẩm)'"></span>
+            <strong x-text="formatNumber(getTotalPrice())"></strong>
+        </div>
+        <div class="m-sum__line m-sum__line--minus" x-show="getCombinedDiscountTotal() > 0" x-cloak>
+            <span>Khuyến mãi &amp; chiết khấu</span>
+            <strong x-text="'−' + formatNumber(getCombinedDiscountTotal())"></strong>
+        </div>
+        <div class="m-sum__line" x-show="mobileCustomerLabel()" x-cloak>
+            <span>Khách hàng</span>
+            <strong x-text="mobileCustomerLabel()"></strong>
+        </div>
+
+        <div class="m-pay-due">
+            <span>Khách phải trả</span>
+            <strong x-text="formatNumber(getTotalWithTax())"></strong>
+        </div>
+    </div>
+
+    <div style="height:10px"></div>
+
+    <?php // ─── Hình thức thanh toán ──────────────────────────────────── ?>
+    <div class="m-card m-card__pad">
+        <div class="m-label" style="margin-bottom:8px">Hình thức</div>
+        <div class="m-seg">
+            <template x-for="option in mobilePaymentOptions()" :key="option.value">
+                <button type="button" class="m-seg__btn"
+                    :class="paymentMethod === option.value ? 'is-on' : ''"
+                    x-on:click="mobileSetPaymentMethod(option.value)"
+                    x-text="option.label"></button>
+            </template>
+        </div>
+
+        <?php
+        /*
+         * Ô "Khách đưa" chỉ có nghĩa với tiền mặt.
+         *
+         * Với chuyển khoản / quẹt mã, số khách đưa là đúng bằng tiền hoá đơn —
+         * để ô đó đứng đây thì có ngày nó giữ lại con số của một đơn tiền mặt
+         * trước đó rồi in ra bill "tiền trả lại 468.000" cho một đơn chuyển
+         * khoản. Lỗi này đã xảy ra một lần.
+         */
+        ?>
+        <template x-if="mobileIsCash()">
+            <div style="margin-top:14px">
+                <div class="m-label" style="margin-bottom:6px">Khách đưa</div>
+                <input type="text" inputmode="numeric" class="m-cash-input"
+                    x-ref="cashInputField" :value="cashInputValue"
+                    x-on:input="handleCashInputChange($event)"
+                    x-on:focus="$event.target.select()"
+                    x-on:keydown.enter.prevent="$event.target.blur()">
+
+                <div class="m-quick">
+                    <template x-for="amount in mobileCashQuickPicks()" :key="'mv2_cash_' + amount">
+                        <button type="button" class="m-quick__btn"
+                            x-on:click="mobileApplyCashPick(amount)"
+                            x-text="formatNumber(amount)"></button>
+                    </template>
+                </div>
+
+                <div class="m-change">
+                    <span>Tiền trả lại khách</span>
+                    <strong x-text="formatNumber(getCashChangeAmount())"></strong>
+                </div>
+
+                <div class="m-muted" style="margin-top:8px;color:var(--m-danger)"
+                    x-show="getCashValidationError()" x-cloak
+                    x-text="getCashValidationError()"></div>
+            </div>
+        </template>
+
+        <?php
+        /*
+         * Chia tiền nhiều hình thức đi ĐƯỜNG RIÊNG: hộp chia tiền của màn PC.
+         * Nó có phần đối chiếu từng dòng tiền và phần QR, dựng lại ở đây thì
+         * thành hai bản luật chia tiền.
+         */
+        ?>
+        <template x-if="paymentMethod === 'split'">
+            <div style="margin-top:14px">
+                <div class="m-muted">
+                    Chia tiền cho nhiều hình thức — mở bảng chia để nhập từng dòng.
+                </div>
+                <button type="button" class="m-btn m-btn--outline" style="margin-top:10px"
+                    x-on:click="openSplitPaymentModal()">
+                    Mở bảng chia tiền
+                </button>
+            </div>
+        </template>
+    </div>
+
+    <div style="height:10px"></div>
+
+    <?php // Ghi chú — sửa được ngay tại bước chốt, không phải quay lại giỏ ?>
+    <div class="m-card m-card__pad">
+        <label class="m-field__label">Ghi chú hóa đơn</label>
+        <textarea class="m-field__input" x-model="orderNote"
+            x-on:input="handleCartNoteInput($event)"
+            placeholder="Ghi chú hóa đơn..."></textarea>
+    </div>
+
+</div>
+
+<div class="m-foot">
+    <button type="button" class="m-btn m-btn--primary"
+        :disabled="!canStartCompactCheckout()"
+        x-on:click="await mobileConfirmPayment()">
+        <span x-show="!isCompactCheckoutBusy()">Hoàn tất đơn</span>
+        <span x-show="isCompactCheckoutBusy()" x-cloak
+            x-text="isVerifyingCart ? 'Đang kiểm tra tồn…' : 'Đang tạo đơn…'"></span>
+    </button>
+</div>

@@ -381,6 +381,12 @@ function initPosApp() {
   const exchangeReturnMethods = window.posExchangeReturnMethods || {};
   const manualPromotionMethods = window.posManualPromotionMethods || {};
   const fakeStockMethods = window.posFakeStockMethods || {};
+  /*
+   * Bộ điều hướng màn của luồng màn chạm bản 2. Chỉ có mặt khi trang đã nạp
+   * pos-mobile-flow.js (giao diện đó đang bật); tắt thì đây là object rỗng và
+   * không thêm một byte hành vi nào vào màn PC.
+   */
+  const mobileFlowMethods = window.posMobileFlowMethods || {};
 
   return {
     // Include all mixin modules
@@ -403,6 +409,7 @@ function initPosApp() {
     ...exchangeReturnMethods,
     ...manualPromotionMethods,
     ...fakeStockMethods,
+    ...mobileFlowMethods,
 
     // ===== STATE =====
 

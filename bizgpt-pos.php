@@ -129,6 +129,18 @@ if (file_exists($shop_theme_file)) {
     }
 }
 
+/*
+ * Luồng bán hàng màn chạm bản 2 — mặc định TẮT, bật theo từng site bằng option
+ * tgs_pos_mobile_v2. Nạp SAU class giao diện vì nó khai thêm hai khoá vào bảng
+ * giao diện (để `?shop_theme=dien_thoai_v2` xem thử được).
+ *
+ * Xem PLAN_MOBILE_POS_FLOW.md và includes/class-tgs-pos-mobile-v2.php.
+ */
+$mobile_v2_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-mobile-v2.php';
+if (file_exists($mobile_v2_file)) {
+    require_once $mobile_v2_file;
+}
+
 // Mã phiếu bán theo cách đặt của phần mềm cũ: {mã shop}{AA}{5 số}
 $sale_code_file = TMDPOS_PLUGIN_PATH . 'includes/class-tgs-pos-sale-code.php';
 if (file_exists($sale_code_file)) {

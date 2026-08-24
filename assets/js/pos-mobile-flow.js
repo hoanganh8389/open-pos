@@ -1,0 +1,602 @@
+/**
+ * LUỒNG MÀN CHẠM BẢN 2 — bộ điều hướng màn.
+ * =============================================================================
+ *
+ * File này CHỈ làm ba việc:
+ *
+ *   1. Nhớ đang ở màn nào và về lại được màn trước (mobileScreen / mobileStack)
+ *   2. Dựng vài con số cho màn hiển thị (nhãn khách, nhãn khuyến mãi, thống kê)
+ *   3. Nối nút của màn mới vào ĐÚNG hàm mà màn PC đang dùng
+ *
+ * Nó KHÔNG có: công thức tính tiền, công thức giảm giá, cách lắp `products[]`,
+ * lời gọi `tgs_pos_save_order`. Toàn bộ những thứ đó ở lại pos-order.js /
+ * pos-cart.js / pos-promotion.js và được gọi lại nguyên vẹn từ đây.
+ *
+ * Vì sao chặt như vậy: đơn tạo từ điện thoại phải trùng TỪNG CỘT với đơn tạo
+ * từ máy bàn. Chỉ cần một phép tính được chép sang đây là hai luồng bắt đầu
+ * trôi khỏi nhau, và không ai phát hiện cho tới lúc đối chiếu sổ.
+ *
+ * Xem PLAN_MOBILE_POS_FLOW.md.
+ */
+
+window.posMobileFlowMethods = {
+  /* ══════════════════════════════════════════════════════════════════════
+     TRẠNG THÁI
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /** Màn đang mở. Danh sách màn xem trong vo-man.php. */
+  mobileScreen: "tong_quan",
+
+  /** Ngăn xếp màn đã đi qua, để nút ← quay lại đúng chỗ vừa rời. */
+  mobileStack: [],
+
+  /** Khối chi tiết phiếu ở màn bán hàng đang mở hay đóng. */
+  mobileTicketOpen: false,
+
+  /** Số liệu màn tổng quan. */
+  mobileStats: null,
+  mobileStatsLoading: false,
+  mobileStatsError: "",
+
+  /** Chỉ lưu trạng thái HIỂN THỊ. Dữ liệu bán hàng đã có tgs_pos_cart_state. */
+  _MOBILE_UI_KEY: "tgs_pos_mobile_ui",
+
+  /* ══════════════════════════════════════════════════════════════════════
+     ĐIỀU HƯỚNG
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Mở một màn.
+   *
+   * @param {string}  screen
+   * @param {boolean} push  Có ghi màn hiện tại vào ngăn xếp không. Đặt false
+   *                        khi THAY màn (vd: giỏ trống → giỏ có hàng), để nút
+   *                        ← không dẫn ngược về một màn đã hết nghĩa.
+   */
+  mobileGo(screen, push = true) {
+    const next = String(screen || "").trim();
+    if (!next || next === this.mobileScreen) return;
+
+    if (push && this.mobileScreen) {
+      this.mobileStack.push(this.mobileScreen);
+      // Giữ ngăn xếp ngắn: đi vòng vo cả buổi mà vẫn nhớ hết thì nút ← thành
+      // một đường hầm không lối ra.
+      if (this.mobileStack.length > 12) this.mobileStack.shift();
+    }
+
+    this.mobileScreen = next;
+    this.mobileSaveUi();
+
+    // Mỗi màn cuộn từ đầu. Giữ chỗ cuộn cũ thì mở màn mới ra thấy khúc giữa.
+    this.$nextTick(() => {
+      const body = document.querySelector(".pos-mobile-v2 .m-body");
+      if (body) body.scrollTop = 0;
+    });
+  },
+
+  /** Nút ← . Hết ngăn xếp thì về màn bán hàng, không bao giờ về màn trắng. */
+  mobileBack() {
+    const prev = this.mobileStack.pop();
+    this.mobileScreen = prev || "ban_hang";
+    this.mobileSaveUi();
+  },
+
+  /**
+   * Về màn bán hàng và xoá sạch ngăn xếp.
+   *
+   * Dùng sau khi ra đơn xong: lúc đó mọi màn trong ngăn xếp (giỏ của đơn cũ,
+   * khuyến mãi của đơn cũ) đều đã hết nghĩa, bấm ← vào là thấy số của đơn vừa
+   * bán — đúng kiểu lỗi khiến nhân viên tưởng đơn bị nhân đôi.
+   */
+  mobileGoSell() {
+    this.mobileStack = [];
+    this.mobileScreen = "ban_hang";
+    this.mobileSaveUi();
+  },
+
+  /** Màn bán hàng: giỏ trống thì bày trạng thái rỗng, có hàng thì bày giỏ. */
+  mobileHasCart() {
+    if (typeof this.getCompactCartRows !== "function") return false;
+    return this.getCompactCartRows().length > 0;
+  },
+
+  /* ── Nhớ màn qua lần tải lại ─────────────────────────────────────────── */
+
+  mobileSaveUi() {
+    try {
+      localStorage.setItem(
+        this._MOBILE_UI_KEY,
+        JSON.stringify({
+          screen: this.mobileScreen,
+          stack: this.mobileStack,
+          savedAt: Date.now(),
+        }),
+      );
+    } catch (e) {
+      /* localStorage đầy hoặc bị chặn — mất chỗ đang đứng thôi, không sao */
+    }
+  },
+
+  /**
+   * Khôi phục màn đang đứng sau khi tải lại trang.
+   *
+   * Chỉ khôi phục trong vòng 8 giờ — bằng đúng hạn của giỏ hàng
+   * (pos-persistence.js). Hai con số này phải bằng nhau: khôi phục màn "Thanh
+   * toán" trong khi giỏ đã hết hạn và bị xoá là bày ra một màn thu tiền 0đ.
+   *
+   * KHÔNG khôi phục màn thanh toán / cổng thuế: đó là các màn đang giữa chừng
+   * một việc đã hỏng dở, mở lại chỉ gây hiểu nhầm là đơn đã xong.
+   */
+  mobileRestoreUi() {
+    try {
+      const raw = localStorage.getItem(this._MOBILE_UI_KEY);
+      if (!raw) return;
+
+      const state = JSON.parse(raw);
+      if (!state || !state.screen) return;
+      if (Date.now() - Number(state.savedAt || 0) > 8 * 60 * 60 * 1000) return;
+
+      const skip = ["thanh_toan", "kiem_thue"];
+      if (skip.includes(state.screen)) return;
+
+      this.mobileScreen = state.screen;
+      this.mobileStack = Array.isArray(state.stack) ? state.stack : [];
+    } catch (e) {
+      /* dữ liệu hỏng — bắt đầu lại từ màn tổng quan */
+    }
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     MÀN CHỌN SẢN PHẨM
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Mở màn chọn hàng.
+   *
+   * Ô tìm của màn này mang id="barcode-search-input" — CÙNG id mà màn PC dùng.
+   * Không sao và có chủ ý: router dựng màn bằng x-if nên mỗi lúc trong trang
+   * chỉ tồn tại ĐÚNG MỘT ô mang id đó. Nếu đổi sang x-show thì hai ô cùng sống,
+   * máy quét bắn vào ô đang ẩn và không ai hiểu vì sao quét không ăn.
+   */
+  mobileOpenPicker() {
+    this.mobileGo("chon_san_pham");
+    this.$nextTick(() => {
+      const input = document.getElementById("barcode-search-input");
+      if (input) {
+        input.focus();
+        input.select();
+      }
+    });
+  },
+
+  /** Thoát màn chọn hàng, dọn sạch kết quả và ô tìm như nút "Thoát" của PC. */
+  mobileClosePicker() {
+    this.keyword = "";
+    this.searchResults = [];
+    this.showCompactSearchModal = false;
+    if (typeof this.clearCompactSearchSelection === "function") {
+      this.clearCompactSearchSelection();
+    }
+    this.mobileBack();
+  },
+
+  /**
+   * Nút "Chọn" — thêm hàng đang tích vào giỏ, ở lại màn chọn để chọn tiếp.
+   * Nút "Chọn & thoát" — thêm rồi về giỏ.
+   *
+   * Cả hai đi qua đúng addSelectedCompactSearchProducts() của màn PC, nên vẫn
+   * qua đủ chọn lô / chọn HSD / kẹp tồn như thường.
+   */
+  async mobilePickConfirm(exit = false) {
+    if (typeof this.addSelectedCompactSearchProducts !== "function") return;
+
+    await this.addSelectedCompactSearchProducts({ keepSearchOpen: !exit });
+
+    if (exit) {
+      this.keyword = "";
+      this.searchResults = [];
+      this.mobileGo("gio_hang", false);
+    }
+  },
+
+  /** Số hàng đang tích ở màn chọn — để hiện lên nút "Chọn". */
+  mobilePickedCount() {
+    return Array.isArray(this.selectedSearchResultKeys)
+      ? this.selectedSearchResultKeys.length
+      : 0;
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     MÀN KHÁCH HÀNG
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /** Nhãn khách trên hàng "Khách hàng" ở giỏ. Rỗng = chưa chọn ai. */
+  mobileCustomerLabel() {
+    const c = this.selectedCustomer;
+    if (!c) return "";
+    if (typeof this.isGuestCustomer === "function" && this.isGuestCustomer(c)) {
+      return "Khách lẻ";
+    }
+    return String(c.name || c.phone || "").trim();
+  },
+
+  /** Chữ cái đầu làm ảnh đại diện — không tải ảnh cho một danh sách khách. */
+  mobileInitials(name) {
+    const parts = String(name || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    if (!parts.length) return "K";
+    if (parts.length === 1) return parts[0].slice(0, 1).toUpperCase();
+    return (
+      parts[parts.length - 2].slice(0, 1) + parts[parts.length - 1].slice(0, 1)
+    ).toUpperCase();
+  },
+
+  /** Dòng phụ dưới tên khách: SĐT · hạng · điểm / công nợ. */
+  mobileCustomerMeta(c) {
+    const bits = [];
+    if (c?.phone) bits.push(String(c.phone));
+    if (c?.rank_label) bits.push(String(c.rank_label));
+    if (Number(c?.points || 0) > 0) {
+      bits.push(this.formatNumber(c.points) + " điểm");
+    }
+    if (Number(c?.debt || 0) > 0) {
+      bits.push("Công nợ " + this.formatNumber(c.debt));
+    }
+    if (Number(c?.order_count || 0) > 0) {
+      bits.push(c.order_count + " đơn");
+    }
+    return bits.join(" · ");
+  },
+
+  /** Chọn khách rồi về ngay màn giỏ — không bắt bấm thêm nút xác nhận. */
+  mobilePickCustomer(customer) {
+    if (typeof this.selectCustomer === "function") {
+      this.selectCustomer(customer);
+    }
+    this.mobileBack();
+  },
+
+  mobilePickGuest() {
+    if (typeof this.selectGuestCustomer === "function") {
+      this.selectGuestCustomer();
+    }
+    this.mobileBack();
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     MÀN KHUYẾN MÃI
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Mở màn khuyến mãi.
+   *
+   * Làm ĐÚNG những việc openCompactPromotionModal() của màn PC làm — đối chiếu
+   * lại tồn/giá, đánh dấu đã xem, hỏi lại chương trình — chỉ khác chỗ cuối:
+   * mở màn thay vì bật hộp thoại. Bỏ bớt một bước nào trong đây là chọn quà
+   * theo số liệu cũ.
+   */
+  async mobileOpenPromotions() {
+    if (typeof this.ensureCartReady === "function") {
+      const ready = await this.ensureCartReady({
+        silent: true,
+        actionLabel: "chọn khuyến mãi",
+      });
+      if (!ready) return; // hộp cảnh báo đã tự mở
+    }
+
+    this.compactPromoAcknowledged = true;
+    if (typeof this.syncPromotionStateToTab === "function") {
+      this.syncPromotionStateToTab();
+    }
+
+    this.promotionSearchKeyword = "";
+    this.promotionSelectionNotice = null;
+
+    if (typeof this.refreshPromotionsNow === "function") {
+      this.refreshPromotionsNow({ keepAcknowledged: true });
+    }
+
+    this.mobileGo("khuyen_mai");
+  },
+
+  /** Nhãn ở hàng "Khuyến mãi" trong dải tiền. */
+  mobilePromotionLabel() {
+    const picked = Object.keys(this.selectedPromotionRowKeys || {}).length;
+    if (picked > 0) return picked + " đang áp";
+
+    if (typeof this.hasCompactPromotionRows === "function" && this.hasCompactPromotionRows()) {
+      return "Có ưu đãi — chưa chọn";
+    }
+    return "Không có";
+  },
+
+  mobileHasUnseenPromotion() {
+    return (
+      typeof this.shouldFlashCompactPromotionButton === "function" &&
+      this.shouldFlashCompactPromotionButton()
+    );
+  },
+
+  /** Một dòng khuyến mãi giảm được bao nhiêu — hiện ở mép phải thẻ. */
+  mobilePromoRowAmount(row) {
+    if (!row) return "";
+    if (row.rowType === "gift") {
+      return row.giftQty > 0 ? "Tặng " + this.formatNumber(row.giftQty) : "Tặng";
+    }
+
+    const retail = Number(row.retailPrice || 0);
+    const promo = row.promoPrice === "" ? retail : Number(row.promoPrice || 0);
+    const gap = Math.max(0, retail - promo);
+    return gap > 0 ? "−" + this.formatNumber(gap) : "";
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     MÀN THU TIỀN
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Mở màn thu tiền.
+   *
+   * Có khuyến mãi mà chưa ai mở ra xem thì ĐI QUA MÀN KHUYẾN MÃI TRƯỚC. Đây
+   * chính là cổng shouldShowPromoReminderOnCheckout() của màn PC, chỉ đổi chỗ
+   * hỏi: hỏi ở đây thì nhân viên thấy màn khuyến mãi đã bày cho khổ hẹp, thay
+   * vì bảng 10 cột của máy bàn bung ra giữa điện thoại.
+   */
+  async mobileOpenPayment() {
+    if (typeof this.canStartCompactCheckout === "function" && !this.canStartCompactCheckout()) {
+      return;
+    }
+
+    if (
+      typeof this.shouldShowPromoReminderOnCheckout === "function" &&
+      this.shouldShowPromoReminderOnCheckout()
+    ) {
+      await this.mobileOpenPromotions();
+      return;
+    }
+
+    // Điền sẵn ĐÚNG tiền hoá đơn, y như openCashInputModal() của màn PC: khách
+    // đưa vừa đủ là trường hợp hay gặp nhất.
+    if (typeof this.getCashDueAmount === "function") {
+      this.cashInputValue = this.formatCashInputValue(this.getCashDueAmount());
+      this.setCashChangeAmount(0);
+    }
+
+    this.mobileGo("thanh_toan");
+  },
+
+  /** Ba nút hình thức TT ở màn thu tiền. Danh mục lấy từ đúng nguồn của PC. */
+  mobilePaymentOptions() {
+    if (typeof this.getCompactPaymentOptions !== "function") return [];
+    return this.getCompactPaymentOptions();
+  },
+
+  mobileSetPaymentMethod(value) {
+    this.paymentMethod = value;
+    if (typeof this.handleCompactPaymentMethodChange === "function") {
+      this.handleCompactPaymentMethodChange();
+    }
+
+    // Đổi sang tiền mặt thì điền lại số gợi ý; đổi khỏi tiền mặt thì ô đó
+    // không còn nghĩa gì nữa.
+    if (value === "cash" && typeof this.getCashDueAmount === "function") {
+      this.cashInputValue = this.formatCashInputValue(this.getCashDueAmount());
+      this.setCashChangeAmount(0);
+    }
+  },
+
+  mobileIsCash() {
+    return this.paymentMethod === "cash" && !this.isSplitPayment;
+  },
+
+  /** Mấy nút mệnh giá tròn — gõ số trên bàn phím ảo là việc tốn thời gian. */
+  mobileCashQuickPicks() {
+    const due = typeof this.getCashDueAmount === "function" ? this.getCashDueAmount() : 0;
+    if (due <= 0) return [];
+
+    const picks = new Set([due]);
+    [10000, 20000, 50000, 100000, 200000, 500000].forEach((step) => {
+      const rounded = Math.ceil(due / step) * step;
+      if (rounded >= due) picks.add(rounded);
+    });
+
+    return Array.from(picks)
+      .sort((a, b) => a - b)
+      .slice(0, 4);
+  },
+
+  mobileApplyCashPick(amount) {
+    this.cashInputValue = this.formatCashInputValue(amount);
+    if (typeof this.setCashChangeAmount === "function") {
+      this.setCashChangeAmount(this.getSuggestedChangeAmount());
+    }
+  },
+
+  /**
+   * Nút "Hoàn tất đơn".
+   *
+   * ĐI QUA submitOrder(), không gọi thẳng processSubmitOrder(). submitOrder()
+   * là chỗ MỌI hình thức thanh toán đều qua, và là nơi đặt các cổng chặn:
+   * đối trừ đổi trả, mã hàng chưa khai thuế suất, đối chiếu lại tồn & giá,
+   * chia tiền nhiều hình thức. Gọi tắt qua nó là bỏ hết những thứ đó.
+   *
+   * Với tiền mặt, submitOrder() sẽ bật hộp thu tiền của màn PC. Trên luồng này
+   * hộp đó thừa — màn "Thanh toán" vừa hỏi tiền khách đưa xong. Nên ta chốt nó
+   * ngay trong cùng một nhịp bằng chính con số nhân viên vừa gõ. Hộp không kịp
+   * vẽ ra (và CSS cũng ẩn nó), còn đường đi của đơn thì vẫn nguyên vẹn.
+   */
+  async mobileConfirmPayment() {
+    if (typeof this.canStartCompactCheckout === "function" && !this.canStartCompactCheckout()) {
+      return;
+    }
+
+    // Ô "Khách đưa" bỏ trống hoặc nhỏ hơn tiền hàng: chặn tại chỗ, nói rõ lý
+    // do. Để submitOrder() tự xử thì lỗi hiện trong một hộp đang bị ẩn.
+    if (this.mobileIsCash() && typeof this.getCashValidationError === "function") {
+      const err = this.getCashValidationError();
+      if (err) {
+        this.showToast?.("warning", err);
+        return;
+      }
+    }
+
+    const givenBeforeSubmit =
+      this.mobileIsCash() && typeof this.getCashGivenAmount === "function"
+        ? this.getCashGivenAmount()
+        : 0;
+
+    await this.submitOrder();
+
+    if (this.showCashInputModal) {
+      this.cashInputValue = this.formatCashInputValue(givenBeforeSubmit);
+      this.setCashChangeAmount(this.getSuggestedChangeAmount());
+      this.confirmCashInput();
+    }
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     MÀN TỔNG QUAN
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Lấy số liệu trong ngày.
+   *
+   * Dùng lại đúng endpoint của trang Tổng quan (tgs_pos_get_dashboard_stats),
+   * KHÔNG dựng nguồn số liệu thứ hai: hai nguồn là hai con số, và đến lúc lệch
+   * thì không ai biết tin cái nào.
+   */
+  async mobileLoadStats({ silent = false } = {}) {
+    if (this.mobileStatsLoading) return;
+
+    this.mobileStatsLoading = true;
+    if (!silent) this.mobileStatsError = "";
+
+    try {
+      const formData = new FormData();
+      formData.append("action", "tgs_pos_get_dashboard_stats");
+      formData.append("nonce", window.posTailwindConfig?.nonce || "");
+      formData.append("preset", "today");
+
+      const response = await fetch(
+        window.posTailwindConfig?.ajaxUrl || "/wp-admin/admin-ajax.php",
+        { method: "POST", body: formData },
+      );
+      const json = await response.json();
+
+      if (!json?.success) {
+        throw new Error(json?.data?.message || "Không tải được thống kê.");
+      }
+
+      this.mobileStats = json.data || {};
+    } catch (error) {
+      if (!silent) {
+        this.mobileStatsError = error?.message || "Không tải được thống kê.";
+      }
+    } finally {
+      this.mobileStatsLoading = false;
+    }
+  },
+
+  mobileStat(key) {
+    return Number(this.mobileStats?.summary?.[key] || 0);
+  },
+
+  /** Hàng đã bán trong ngày — để kiểm nhanh ngay tại quầy, không phải mở báo cáo. */
+  mobileSoldToday(limit = 8) {
+    const list = Array.isArray(this.mobileStats?.top_products)
+      ? this.mobileStats.top_products
+      : [];
+
+    return list
+      .filter((p) => Number(p?.qty_sold || 0) > 0)
+      .sort((a, b) => Number(b.qty_sold || 0) - Number(a.qty_sold || 0))
+      .slice(0, limit);
+  },
+
+  mobileSoldTodayCount() {
+    const list = Array.isArray(this.mobileStats?.top_products)
+      ? this.mobileStats.top_products
+      : [];
+    return list.filter((p) => Number(p?.qty_sold || 0) > 0).length;
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     MÀN MENU TÁC VỤ
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Mở một trang POS.
+   *
+   * Đi qua openPosPageModal() — đúng đường mà menu của màn PC đang dùng, nên
+   * việc ghi nhận thao tác và cách đóng mở vẫn y như cũ. Riêng mục cấu hình QR
+   * không phải trang: nó là một chuỗi mốc mà JS của tgs-pos-qr-modal bắt lấy.
+   */
+  mobileOpenMenuItem(item) {
+    const url = String(item?.url || "").trim();
+    if (!url) return;
+
+    if (url.indexOf("#tgs-qr-config") !== -1) {
+      window.location.hash = "tgs-qr-config";
+      if (typeof window.tgsPosOpenQrConfig === "function") {
+        window.tgsPosOpenQrConfig();
+      }
+      return;
+    }
+
+    /*
+     * Truyền THẲNG url, không cắt ra slug rồi ghép lại với home_url.
+     *
+     * Đây là mạng nhiều site: site con nằm ở đường dẫn con (…/shop-a/pos-orders).
+     * Cắt bỏ tên miền rồi ghép lại với homeUrl là nhân đôi đoạn đường dẫn đó —
+     * ra …/shop-a/shop-a/pos-orders, một trang 404. Url do home_url() bên PHP
+     * dựng đã đúng sẵn cho từng site, đừng đụng vào nó.
+     */
+    if (typeof window.tgsPosOpenPageModal === "function") {
+      window.tgsPosOpenPageModal(item.label || "Tiện ích", url, "menu_dien_thoai_v2");
+      return;
+    }
+
+    window.location.href = url;
+  },
+
+  /* ══════════════════════════════════════════════════════════════════════
+     KHỞI ĐỘNG
+     ══════════════════════════════════════════════════════════════════════ */
+
+  /**
+   * Gọi từ x-init của vỏ màn, SAU init() của app.
+   *
+   * Không móc vào init() chung: bản này bật/tắt được, mà một hàm khởi động
+   * chạy cả khi giao diện đang tắt là thứ rất khó truy khi có lỗi.
+   */
+  mobileFlowInit() {
+    this.mobileRestoreUi();
+
+    // Giỏ còn hàng từ ca trước (pos-persistence khôi phục) mà lại rơi vào màn
+    // tổng quan thì nhân viên không thấy nó — đưa thẳng về màn bán hàng.
+    if (this.mobileScreen === "tong_quan" && this.mobileHasCart()) {
+      this.mobileScreen = "ban_hang";
+    }
+
+    if (this.mobileScreen === "tong_quan") {
+      this.mobileLoadStats();
+    }
+
+    /*
+     * RA ĐƠN XONG THÌ VỀ MÀN BÁN HÀNG.
+     *
+     * Theo dõi lastOrderInfo chứ không gọi thẳng trong mobileConfirmPayment():
+     * đơn còn ra được từ phím tắt, từ hộp chia tiền, từ luồng đối trừ đổi trả
+     * và từ lúc xác nhận QR — năm lối vào, mà lastOrderInfo là chỗ cả năm lối
+     * đều đi qua ngay sau khi lưu thành công.
+     *
+     * Không về thì màn "Thanh toán" ở lại với cái giỏ vừa bị dọn: nó hiện 0đ,
+     * và người bán tưởng đơn chưa ra.
+     */
+    this.$watch("lastOrderInfo", () => {
+      this.mobileGoSell();
+    });
+  },
+};

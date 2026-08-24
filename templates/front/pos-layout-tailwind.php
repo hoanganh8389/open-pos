@@ -273,6 +273,20 @@ if (
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-fake-stock.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
     </script>
+    <?php
+    /*
+     * Bộ điều hướng màn của luồng màn chạm bản 2 — CHỈ nạp khi giao diện đó
+     * đang bật cho lần dựng trang này. Site để bản cũ thì không tốn thêm một
+     * byte nào, và cũng không có thêm một hàm nào lẫn vào component.
+     *
+     * Phải nạp TRƯỚC pos-tailwind.js: initPosApp() đọc window.posMobileFlowMethods
+     * ngay lúc gộp mixin.
+     */
+    if (class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active()) : ?>
+    <script
+        src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-mobile-flow.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
+    </script>
+    <?php endif; ?>
     <!-- POS App Script (main - must load after modules) -->
     <script
         src="<?php echo esc_url(TMDPOS_PLUGIN_URL . 'assets/js/pos-tailwind.js'); ?>?ver=<?php echo $pos_js_ver; ?>">
@@ -3896,6 +3910,15 @@ if (
             }
         }
     }
+
+    /*
+     * Luồng màn chạm bản 2 gắn class riêng ở body — các hộp thoại dùng chung
+     * (chọn lô, kiểm giỏ, cổng thuế) in ở gốc trang, ngoài khung POS, nên CSS
+     * bọc trong class của khung không với tới chúng.
+     */
+    if (class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active()) {
+        echo ' ' . esc_attr(TGS_POS_Mobile_V2::body_class());
+    }
 ?>" x-data="initPosApp()" x-init="init()"
     x-on:tgs-pos-sell-next.window="applySellNextCustomer($event.detail)"
     x-on:tgs-pos-exchange-start.window="startPendingExchangeReturn($event.detail)">
@@ -4073,10 +4096,33 @@ if (
     <!-- Main Container -->
     <div id="pos-tailwind-app" class="hide-print flex h-screen antialiased text-blue-gray-800">
 
+        <?php
+        /*
+         * ═══════════════════════════════════════════════════════════════════
+         * NGÃ RẼ DUY NHẤT GIỮA MÀN MÁY BÀN VÀ LUỒNG MÀN CHẠM BẢN 2
+         * ═══════════════════════════════════════════════════════════════════
+         *
+         * THAY thân màn, không CỘNG THÊM. Để cả hai cùng nằm trong DOM thì:
+         *   - hai ô mang id="barcode-search-input" cùng sống, máy quét bắn vào
+         *     ô đang ẩn và không ai hiểu vì sao quét không ăn;
+         *   - trình duyệt vẫn tải ảnh sản phẩm của phần đang ẩn;
+         *   - trang nặng gấp đôi trên đúng thiết bị yếu nhất.
+         *
+         * Mọi hộp thoại dùng chung phía dưới (chọn lô, chọn HSD, kiểm giỏ,
+         * hoá đơn, cổng thuế) NẰM NGOÀI ngã rẽ này — cả hai luồng dùng chung,
+         * đúng một bản.
+         *
+         * Bật/tắt: option tgs_pos_mobile_v2. Xem includes/class-tgs-pos-mobile-v2.php.
+         */
+        $tgs_mobile_v2 = class_exists('TGS_POS_Mobile_V2') && TGS_POS_Mobile_V2::is_active();
 
+        if ($tgs_mobile_v2) {
+            TGS_POS_Mobile_V2::screen('css');
+            TGS_POS_Mobile_V2::render();
+        }
+        ?>
 
-
-        <?php if ($is_compact_layout) : ?>
+        <?php if ($is_compact_layout && !$tgs_mobile_v2) : ?>
         <?php
         /*
          * Giao diện bán hàng của site này. Class gắn ở khung ngoài cùng, mọi CSS
@@ -7166,7 +7212,13 @@ if (
             </div>
 
             <!-- ── BODY: left checklist + right preview ── -->
-            <div class="flex-1 flex min-h-0 overflow-hidden">
+            <!--
+                pos-tax-review__panes: mốc neo cho CSS bày lại theo khổ màn.
+                Hai khung này chia trái/phải ở máy bàn (trái cố định 420px), mà
+                420px thì rộng hơn cả màn điện thoại — luồng màn chạm bản 2 xếp
+                chúng thành một cột. Chỉ là một tên class, không đổi gì ở đây.
+            -->
+            <div class="pos-tax-review__panes flex-1 flex min-h-0 overflow-hidden">
 
                 <!-- LEFT: item checklist -->
                 <div class="pos-tax-review__check flex-shrink-0 bg-white flex flex-col overflow-y-auto border-r border-gray-200"

@@ -1,0 +1,165 @@
+<?php
+/**
+ * VỎ MÀN + BỘ ĐIỀU HƯỚNG của luồng màn chạm bản 2.
+ *
+ * Đây là thứ duy nhất được nạp từ pos-layout-tailwind.php. Nó nằm TRONG cùng
+ * một `x-data="initPosApp()"` với màn PC, nên mọi state và mọi hàm của màn PC
+ * dùng được thẳng ở đây — không có cầu nối, không có bản sao trạng thái.
+ *
+ * ── VÌ SAO DÙNG x-if CHỨ KHÔNG x-show ─────────────────────────────────────
+ *
+ * Màn không mở thì KHÔNG được nằm trong DOM. Hai lý do, cả hai đều đã cắn một
+ * lần ở bản cũ:
+ *
+ *   1. Ô tìm hàng mang id="barcode-search-input". Máy quét bắn ký tự vào ô
+ *      ĐANG FOCUS; để hai ô cùng id cùng sống thì quét vào ô đang ẩn, không
+ *      thấy gì hiện ra và không có lỗi nào báo.
+ *   2. Danh sách kết quả có ảnh sản phẩm. x-show vẫn dựng DOM nên trình duyệt
+ *      vẫn tải ảnh — mỗi phím gõ là một loạt request cho hàng đang ẩn.
+ *
+ * @package tgs_pos
+ */
+
+defined('ABSPATH') || exit;
+
+/**
+ * Bộ icon dùng chung. Vẽ thẳng bằng SVG, không nạp bộ font icon: một luồng bán
+ * hàng chạy trên 3G ở quầy không nên chờ thêm một file font 70KB chỉ để có mấy
+ * cái mũi tên.
+ */
+if (!function_exists('tgs_mv2_icon')) {
+    function tgs_mv2_icon($name, $class = '')
+    {
+        $paths = [
+            'back'     => '<path d="M19 12H5M12 19l-7-7 7-7"/>',
+            'chevron'  => '<path d="M9 18l6-6-6-6"/>',
+            'chevdown' => '<path d="M6 9l6 6 6-6"/>',
+            'search'   => '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
+            'scan'     => '<path d="M4 7V5a1 1 0 011-1h2m10 0h2a1 1 0 011 1v2m0 10v2a1 1 0 01-1 1h-2M7 20H5a1 1 0 01-1-1v-2M7 12h10M7 16h10"/>',
+            'check'    => '<path d="M20 6L9 17l-5-5"/>',
+            'plus'     => '<path d="M12 5v14M5 12h14"/>',
+            'close'    => '<path d="M18 6L6 18M6 6l12 12"/>',
+            'receipt'  => '<path d="M6 3h12a1 1 0 011 1v16l-3-2-3 2-3-2-3 2V4a1 1 0 011-1z"/><path d="M9 8h6M9 12h6"/>',
+            'user'     => '<circle cx="12" cy="8" r="4"/><path d="M5 21a7 7 0 0114 0"/>',
+            'box'      => '<path d="M21 16V8a2 2 0 00-1-1.73l-7-4a2 2 0 00-2 0l-7 4A2 2 0 003 8v8a2 2 0 001 1.73l7 4a2 2 0 002 0l7-4A2 2 0 0021 16z"/><path d="M3.3 7L12 12l8.7-5M12 22V12"/>',
+            'chart'    => '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+            'menu'     => '<path d="M4 6h16M4 12h16M4 18h16"/>',
+            'grid'     => '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+            'cart'     => '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.5 12h11L21 7H6"/>',
+            'gift'     => '<rect x="3" y="9" width="18" height="12" rx="1.5"/><path d="M3 13h18M12 9v12M12 9S9.5 4 7.5 5.5 9 9 12 9zm0 0s2.5-5 4.5-3.5S15 9 12 9z"/>',
+            'cash'     => '<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/>',
+            'swap'     => '<path d="M7 4L3 8l4 4M3 8h13M17 20l4-4-4-4M21 16H8"/>',
+            'refresh'  => '<path d="M21 12a9 9 0 11-2.6-6.4M21 3v6h-6"/>',
+            'warn'     => '<path d="M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 001.7 3h17a2 2 0 001.7-3L13.7 3.9a2 2 0 00-3.4 0z"/>',
+        ];
+
+        $d = $paths[$name] ?? $paths['chevron'];
+
+        return '<svg class="' . esc_attr($class) . '" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+            . ' stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            . $d . '</svg>';
+    }
+}
+
+/** Đầu màn dùng chung: nút ←, tiêu đề, tối đa một hành động bên phải. */
+if (!function_exists('tgs_mv2_head')) {
+    function tgs_mv2_head($title, $opts = [])
+    {
+        $back    = $opts['back']    ?? 'mobileBack()';
+        $center  = $opts['center']  ?? true;
+        $act     = $opts['act']     ?? '';   // nhãn nút phải
+        $act_do  = $opts['act_do']  ?? '';   // biểu thức Alpine
+        $act_if  = $opts['act_if']  ?? '';   // điều kiện hiện nút phải
+        $sub     = $opts['sub']     ?? '';   // dòng phụ dưới tiêu đề (x-text)
+
+        echo '<header class="m-head' . ($center ? ' m-head--center' : '') . '">';
+
+        if ($back !== '') {
+            echo '<button type="button" class="m-head__back" x-on:click="' . esc_attr($back) . '"'
+                . ' aria-label="Quay lại">' . tgs_mv2_icon('back') . '</button>';
+        } else {
+            echo '<span class="m-head__back" aria-hidden="true"></span>';
+        }
+
+        echo '<div class="m-head__title">' . esc_html($title);
+        if ($sub !== '') {
+            echo '<span class="m-head__sub" x-text="' . esc_attr($sub) . '"></span>';
+        }
+        echo '</div>';
+
+        if ($act !== '') {
+            echo '<button type="button" class="m-head__act"'
+                . ($act_if !== '' ? ' x-show="' . esc_attr($act_if) . '"' : '')
+                . ' x-on:click="' . esc_attr($act_do) . '">' . esc_html($act) . '</button>';
+        } else {
+            echo '<span class="m-head__act" aria-hidden="true"></span>';
+        }
+
+        echo '</header>';
+    }
+}
+
+/*
+ * Dải đầu phiếu (số phiếu · ngày · ca · hình thức TT).
+ *
+ * Dùng ở màn bán hàng và màn chọn hàng — hai chỗ nhân viên cần biết mình đang
+ * ghi vào phiếu nào. Dựng thành hàm để hai chỗ không bao giờ hiện khác nhau.
+ */
+if (!function_exists('tgs_mv2_ticket')) {
+    function tgs_mv2_ticket($expandable = true)
+    {
+        $tag = $expandable ? 'button' : 'div';
+        echo '<' . $tag . ' type="button" class="m-ticket"'
+            . ($expandable ? ' x-on:click="mobileTicketOpen = !mobileTicketOpen"' : '') . '>';
+        echo '<span class="m-ticket__ico">' . tgs_mv2_icon('receipt') . '</span>';
+        echo '<span class="m-ticket__body">';
+        echo '<span class="m-ticket__eyebrow">Số phiếu</span>';
+        /*
+         * <span> chứ không <div>: cả khối này nằm trong <button>, mà button chỉ
+         * được chứa nội dung dạng chữ. Lồng <div> vào thì phần lớn trình duyệt
+         * vẫn vẽ ra, nhưng có máy tự cắt thẻ button ngay tại đó — nút mất tác
+         * dụng mà không có lỗi nào báo. CSS cho hai span này display:block.
+         */
+        echo '<span class="m-ticket__code" x-text="getCurrentInvoiceCodeDisplay()"></span>';
+        echo '<span class="m-ticket__meta"'
+            . ' x-text="getCompactInvoiceDateLabel() + \' · \' + getCurrentInvoiceMeta().workShift'
+            . ' + \' · \' + getCurrentPaymentGatewayLabel()"></span>';
+        echo '</span>';
+        if ($expandable) {
+            echo '<span class="m-ticket__chev" :style="mobileTicketOpen ? \'transform:rotate(180deg)\' : \'\'">'
+                . tgs_mv2_icon('chevdown') . '</span>';
+        }
+        echo '</' . $tag . '>';
+    }
+}
+?>
+
+<div class="<?php echo esc_attr(TGS_POS_Mobile_V2::shell_class()); ?>"
+    x-init="mobileFlowInit()">
+
+    <?php
+    /*
+     * TỪNG MÀN MỘT.
+     *
+     * Thứ tự khai không quan trọng (chỉ một nhánh x-if đúng tại một thời điểm),
+     * nhưng giữ đúng thứ tự người dùng đi qua để đọc file này là đọc được luồng.
+     */
+    $tgs_mv2_screens = [
+        'tong_quan'     => 'man-tong-quan',
+        'menu'          => 'man-menu-tac-vu',
+        'ban_hang'      => 'man-ban-hang',
+        'chon_san_pham' => 'man-chon-san-pham',
+        'gio_hang'      => 'man-gio-hang',
+        'chon_khach'    => 'man-chon-khach',
+        'khuyen_mai'    => 'man-khuyen-mai',
+        'thanh_toan'    => 'man-thanh-toan',
+    ];
+
+    foreach ($tgs_mv2_screens as $tgs_mv2_key => $tgs_mv2_file) :
+        ?>
+        <template x-if="mobileScreen === '<?php echo esc_attr($tgs_mv2_key); ?>'">
+            <section class="m-screen"><?php TGS_POS_Mobile_V2::screen($tgs_mv2_file); ?></section>
+        </template>
+    <?php endforeach; ?>
+
+</div>

@@ -1,0 +1,342 @@
+# Kế hoạch: Luồng bán hàng mới cho ĐIỆN THOẠI / MÁY TÍNH BẢNG
+
+> Trạng thái: **P0–P4 đã dựng xong, chờ chạy thử trên server test**
+> Ngày lập: 24/08/2026
+> Phạm vi: plugin `tgs_pos`
+
+---
+
+## 1. Vì sao làm
+
+Bản màn chạm hiện tại (`templates/front/partials/shop-theme/theme-dien-thoai.php`,
+77KB CSS) **không phải một luồng riêng** — nó là bộ CSS phủ lên đúng cái DOM của
+máy bàn. Hệ quả:
+
+- Mọi thứ của màn PC bị nhét vào một màn 390px: menu chức năng, thông tin phiếu,
+  ô tìm hàng, tab hoá đơn, giỏ, ghi chú, khuyến mãi, ô khách, dải tiền, nút thanh
+  toán — **cùng lúc**. Nhân viên phải đọc quá nhiều để làm một việc.
+- Sửa cách bày cho điện thoại luôn có nguy cơ chạm vào màn PC, và ngược lại.
+- Không có màn tổng quan: mở máy lên là rơi thẳng vào màn bán, không biết hôm nay
+  bán được bao nhiêu, không kiểm được hàng đã bán trong ngày.
+
+Cái cần: **một luồng đi từng bước, mỗi màn một việc**, gọn và dễ nhìn — nhưng đơn
+tạo ra phải **giống hệt** đơn tạo từ máy bàn.
+
+---
+
+## 2. Nguyên tắc bất di bất dịch
+
+Đây là phần quan trọng nhất của kế hoạch. Vi phạm một dòng là hỏng cả hướng đi.
+
+1. **KHÔNG fork logic bán hàng.** Không viết lại `submitOrder()`, không viết lại
+   engine khuyến mãi, không viết lại tính thuế, không viết lại chọn lô.
+   Màn mới chỉ là **lớp hiển thị khác** trên cùng một khối trạng thái.
+2. **Một component Alpine duy nhất.** Toàn bộ màn mới vẫn nằm trong
+   `x-data="initPosApp()"` như hiện tại. Không dựng component thứ hai, không
+   dựng store song song.
+3. **Một điểm gửi đơn duy nhất.** Vẫn là `tgs_pos_save_order` với đúng payload
+   dựng ở `assets/js/pos-order.js` (~dòng 700–900). Màn mới không được tự lắp
+   mảng `products[]`.
+4. **Cổng chặn nghiệp vụ giữ nguyên.** Kiểm giỏ trước khi thu tiền
+   (`showCartVerifyModal`), chặn dòng thiếu thuế suất (`ensureCartTaxDeclared`),
+   cổng hàng dưới 24 tháng trước khi gửi thuế — **không màn nào được đi vòng**.
+5. **Bật/tắt được bằng một công tắc.** Luồng mới chạy song song bản cũ; rollback
+   là đổi một option, không phải revert code.
+
+Kiểm chứng nguyên tắc 1–3 bằng một phép thử bắt buộc trước khi phát hành:
+**cùng một giỏ hàng, tạo đơn ở PC và ở điện thoại, so từng cột trong DB phải
+trùng** (xem mục 8).
+
+---
+
+## 3. Kiến trúc
+
+### 3.1 Vẫn là một trang, không phải nhiều trang
+
+Màn mới đi theo kiểu **SPA trong một trang** — vẫn là trang `Pos`
+(`templates/front/pos-layout-tailwind.php`), không tách thành nhiều trang WP.
+
+Lý do: trạng thái bán hàng (giỏ, khách, khuyến mãi, lô đã chọn, tab hoá đơn,
+token checkout) là một khối lớn và ràng buộc chặt. Mỗi lần chuyển trang là một
+lần phải cắt khối đó ra rồi ráp lại — đó chính là chỗ đơn sẽ lệch so với PC.
+Ở trong một trang thì **không có gì để ráp lại cả**: cùng một object.
+
+```
+Trang Pos  ─┬─ khổ > 1024px ────────→ màn PC hiện tại (không đụng tới)
+            └─ khổ ≤ 1024px ────────→ vỏ màn chạm mới
+                                        └─ router theo state `mobileScreen`
+                                             man-tong-quan
+                                             man-ban-hang
+                                             man-chon-san-pham
+                                             man-gio-hang
+                                             man-chon-khach
+                                             man-khuyen-mai
+                                             man-thanh-toan
+                             (cổng thuế dùng lại hộp thoại có sẵn, xem mục 5)
+```
+
+Khổ màn vẫn đo bằng cơ chế sẵn có: JS ghi cookie `tgs_pos_ux`, PHP đọc
+(`TGS_POS_Shop_Theme::device_band()`, ngưỡng `MAX_MOBILE=650`,
+`MAX_TABLET=1024`). **Không thêm cách đo thứ hai.**
+
+### 3.2 Router màn
+
+Thêm đúng một nhóm state vào component (khai trong file mixin riêng, không sửa
+`pos-tailwind.js` quá vài dòng):
+
+```js
+mobileScreen: 'tong_quan',      // màn đang mở
+mobileStack: [],                // ngăn xếp để nút ← quay lại đúng chỗ
+mobilePickerDraft: [],          // sản phẩm đang tích ở màn chọn, chưa bấm Chọn
+```
+
+Mỗi màn là một `<template x-if="mobileScreen === '...'">`. Dùng `x-if` chứ không
+`x-show`: màn không mở thì **không nằm trong DOM**, không có ô input ẩn ăn phím,
+không có hai ô tìm hàng cùng nghe máy quét.
+
+### 3.3 localStorage — dùng cái đã có, không đẻ khoá mới cho giỏ
+
+Giỏ hàng **đã** được lưu sẵn: `assets/js/pos-persistence.js`, khoá
+`tgs_pos_cart_state`, hạn 8 giờ, lưu cả `orderTabs`, `customer`,
+`promotionState`, `meta`. Màn mới **dùng lại nguyên cái này** — mất mạng, khoá
+máy, tải lại trang đều khôi phục đúng như PC.
+
+Chỉ thêm **một** khoá mới, và chỉ cho trạng thái hiển thị:
+
+```
+tgs_pos_mobile_ui = { "screen": "man_gio_hang", "stack": [...], "savedAt": 0 }
+```
+
+Khoá này **không được chứa dữ liệu bán hàng**. Nếu một ngày nó chứa giá, số
+lượng, hay khuyến mãi thì tức là đã có logic bị fork — sai nguyên tắc 1.
+
+### 3.4 Công tắc bật/tắt
+
+- Khai giao diện mới vào `TGS_POS_Shop_Theme::themes()` với khoá
+  `dien_thoai_v2` / `may_tinh_bang_v2`, đánh dấu `auto_only`.
+- Option `tgs_pos_mobile_v2` — **mặc định BẬT**; lưu `0` để tắt riêng một shop.
+- Xem thử không cần bật: thêm `?shop_theme=dien_thoai_v2` vào URL màn POS.
+- Rollback: tắt option → quay về `theme-dien-thoai.php` cũ ngay, không cần deploy.
+
+---
+
+## 4. Danh sách màn
+
+Mã màn khớp tên ảnh thiết kế đã gửi.
+
+| Mã | Tên màn | Ảnh | Nội dung chính | Thiết kế |
+|---|---|---|---|---|
+| `0a` | Tổng quan | ❌ | Doanh thu/đơn/hoàn/chênh thực thu, hàng đã bán hôm nay, tác vụ | **Đã dựng tạm** — chờ ảnh để chỉnh |
+| `0b` | Menu tác vụ | ❌ | Danh sách chức năng, lấy từ `tgs_pos_get_sidebar_items()` | **Đã dựng tạm** — chờ ảnh để chỉnh |
+| `1a` | Bán hàng — giỏ trống | ✅ | Đầu phiếu, ô tìm/quét, trạng thái rỗng, nút + Thêm sản phẩm | **Đã dựng** |
+| `1b` | Chọn sản phẩm | ✅ | Tìm, danh sách kèm tồn/giá/ĐVT, tích chọn nhiều, Chọn / Chọn & thoát / Thoát | **Đã dựng** |
+| `1c` | Giỏ hàng | ✅ | Dòng hàng, ghi chú dòng, +/− SL, xoá, ô khách, dải tổng ghim đáy | **Đã dựng** |
+| `1d` | Chọn khách hàng | ✅ | Tìm theo tên/SĐT, gần đây, hạng/điểm/công nợ, Tạo mới, Khách lẻ | **Đã dựng** |
+| `1e` | Khuyến mãi & chiết khấu | ✅ | KM áp dụng được, tích chọn, tổng giảm, Áp dụng | **Đã dựng** |
+| `1f` | Thanh toán & xác nhận | ✅ | Tiền hàng / KM / phải trả, Tiền mặt \| Chuyển khoản \| Đa HTTT, khách đưa, tiền thối | **Đã dựng** |
+| `1g` | Kiểm hàng trước khi gửi thuế | ✅ | Cảnh báo dưới 24 tháng, bill tách, dòng bị khoá, preview hoá đơn | **Đã bày lại cho khổ hẹp** — chưa bám sát ảnh |
+| `1h` | Chuyển khoản / QR | ❌ | QR ngân hàng, chờ đối soát, xác nhận đã nhận | **Cần ảnh** |
+| `1i` | Đa hình thức thanh toán | ❌ | Chia tiền nhiều HTTT | **Cần ảnh** |
+| `1j` | Hoàn tất đơn | ❌ | Kết quả, số phiếu, in bill, bán tiếp | **Cần ảnh** |
+| `1k` | Lỗi / hết tồn / mất mạng | ❌ | Các trạng thái hỏng — cần bày thống nhất | **Cần ảnh** |
+
+**Ảnh cần bạn gửi thêm: `0a`, `0b`, `1h`, `1i`, `1j`, `1k`.** Cứ gửi tới đâu làm
+tới đó, không cần đủ mới bắt đầu — thứ tự ở mục 7 đã xếp sao cho `1a`–`1g` chạy
+được trước.
+
+---
+
+## 5. Cấu trúc file mới
+
+Toàn bộ nằm trong thư mục riêng; file của màn PC chỉ bị chạm ở mấy điểm nối liệt kê bên dưới.
+
+```
+includes/class-tgs-pos-mobile-v2.php   ← công tắc bật/tắt, khổ màn, nạp màn
+
+templates/front/partials/mobile-v2/
+    vo-man.php                  ← khung ngoài + bộ icon + router x-if
+    css.php                     ← toàn bộ CSS + font Inter, gói dưới .pos-mobile-v2
+    man-tong-quan.php           ← 0a
+    man-menu-tac-vu.php         ← 0b
+    man-ban-hang.php            ← 1a
+    man-chon-san-pham.php       ← 1b
+    man-gio-hang.php            ← 1c
+    man-chon-khach.php          ← 1d
+    man-khuyen-mai.php          ← 1e
+    man-thanh-toan.php          ← 1f
+    thanh-phan/
+        dong-gio.php            ← một dòng hàng trong giỏ (1a và 1c dùng chung)
+        dai-tien.php            ← dải tiền ghim đáy + nút chốt
+
+assets/js/pos-mobile-flow.js    ← mixin: router màn, nhãn hiển thị, số liệu 0a
+```
+
+**Màn `1g` KHÔNG có file riêng — có chủ ý.** Cổng thuế là hộp thoại
+`viettelItemReview` đã có sẵn ở gốc trang, chiếm trọn màn. Luồng này chỉ **bày
+lại nó cho khổ hẹp** bằng CSS (hai khung trái/phải xếp thành một cột). Dựng bản
+thứ hai là có ngày hai bản chặn khác nhau — mà đây là cổng chặn thuế.
+
+**Điểm nối vào code cũ — đúng bốn chỗ, tất cả đều nhỏ:**
+
+1. `bizgpt-pos.php` — nạp class, sau class giao diện.
+2. `templates/front/pos-layout-tailwind.php` — ba chỗ: nạp `pos-mobile-flow.js`
+   (chỉ khi giao diện đang bật), thêm class ở `<body>`, và **ngã rẽ** dựng vỏ
+   màn mới **thay cho** thân màn PC. Thay chứ không cộng thêm — để cả hai cùng
+   nằm trong DOM thì hai ô `id="barcode-search-input"` cùng sống, và máy quét
+   bắn vào ô đang ẩn.
+3. Thêm một tên class `pos-tax-review__panes` làm mốc neo CSS cho màn `1g`.
+4. `assets/js/pos-tailwind.js` — thêm `...mobileFlowMethods` vào danh sách mixin
+   trong `initPosApp()`. Đúng một dòng.
+
+Mọi hộp thoại dùng chung (chọn lô, chọn HSD, kiểm giỏ, chia tiền, hoá đơn, cổng
+thuế) **nằm ngoài ngã rẽ** — cả hai luồng dùng chung đúng một bản.
+
+---
+
+## 6. Bộ màu, chữ, khoảng cách
+
+Đã chốt. Khai đúng một chỗ: đầu file
+`templates/front/partials/mobile-v2/css.php`. Đổi màu chủ đạo cho cả luồng là
+sửa một dòng `--m-primary`.
+
+| Token | Giá trị | Dùng cho |
+|---|---|---|
+| `--m-primary` | **`#0B63CE`** | Nút chính, số tiền tổng, đầu dải |
+| `--m-primary-weak` | `#EAF1FE` | Nền ô đang chọn, viền chọn |
+| `--m-success` | `#12A150` | Chọn & thoát, "Tồn & giá đã cập nhật" |
+| `--m-danger` | `#E5484D` | Thoát, cảnh báo dưới 24 tháng |
+| `--m-text` | `#111827` | Chữ chính |
+| `--m-text-weak` | `#6B7280` | SKU, ĐVT, chú thích |
+| `--m-bg` | `#F2F4F7` | Nền màn |
+| `--m-card` | `#FFFFFF` | Nền thẻ |
+| `--m-line` | `#E5E7EB` | Đường kẻ |
+| `--m-radius` | `12px` thẻ / `10px` nút | Bo góc |
+| `--m-tap` | `48px` | Chiều cao chạm tối thiểu |
+| Font | **Inter** (400/500/600/700/800) | Toàn bộ luồng, kể cả các hộp thoại dùng chung |
+
+Quy ước bày cố định cho mọi màn:
+
+- **Đầu màn**: nút ← quay lại, tên màn, tối đa 1 hành động bên phải.
+- **Thân**: cuộn được, một việc duy nhất.
+- **Đáy ghim**: hành động chính, luôn thấy, không phải cuộn đi tìm.
+- Chỉ **một** nút màu đặc trên mỗi màn.
+
+---
+
+## 7. Các giai đoạn
+
+Mỗi giai đoạn phải chạy được và bán được thật trước khi sang giai đoạn sau.
+
+### P0 — Bộ khung ✅
+
+- Khai theme `dien_thoai_v2`, option `tgs_pos_mobile_v2`, `?shop_theme=` xem thử.
+- Dựng `vo-man.php` + router + mixin `pos-mobile-flow.js` + token CSS.
+- Nối vào `pos-layout-tailwind.php` và `pos-tailwind.js`.
+- **Xong khi**: bật option trên điện thoại thấy vỏ mới, tắt thì về bản cũ, màn PC
+  không đổi một pixel nào.
+
+### P1 — Xương sống bán hàng: `1a` → `1b` → `1c` ✅
+- Ba màn, dùng lại `addToCart`, `productQuickSearch`, chọn lô, HSD sẵn có.
+- Máy quét: chỉ màn `1a` và `1b` nghe, các màn khác nhả.
+- **Xong khi**: quét/tìm → thêm được vào giỏ → sửa SL → giỏ khớp y hệt PC.
+
+### P2 — Khách & khuyến mãi: `1d` → `1e` ✅
+- Dùng lại `pos-customer.js`, `pos-promotion.js` — không tính lại giảm giá.
+- **Xong khi**: chọn khách + áp KM ra đúng con số PC ra.
+
+### P3 — Thu tiền & gửi đơn: `1f` ✅
+- Dùng lại cổng kiểm giỏ, `submitOrder()`, `tgs_pos_save_order`.
+- **Xong khi**: đơn tạo từ điện thoại và từ PC **trùng từng cột** (mục 8).
+
+### P4 — Cổng thuế: `1g` ✅
+- Dùng lại `tgs_viettel_pos_get_items_for_review`, cờ dưới 24 tháng, tách bill.
+- **Xong khi**: đơn có hàng dưới 24 tháng bị chặn đúng như PC, và không có đường
+  vòng nào bỏ qua được màn này.
+
+### P5 — Màn tổng quan & tác vụ: `0a`, `0b` — *đã dựng tạm, chờ ảnh*
+- Dùng lại `tgs_pos_get_dashboard_stats`; kiểm hàng bán trong ngày đọc lại đơn đã
+  lưu, **không** dựng nguồn số liệu thứ hai.
+
+### P6 — Máy tính bảng
+- Cùng bộ màn, nới bề ngang: thẻ hàng 2 cột, giỏ và danh sách hàng cạnh nhau ở
+  màn `1b`. **Một bộ CSS, không nuôi hai bản** — đúng cách bản tablet hiện tại
+  đang dựng trên bản điện thoại.
+
+### P7 — Trạng thái hỏng & hoàn tất: `1h`, `1i`, `1j`, `1k` *(cần ảnh)*
+
+---
+
+## 8. Phép thử bắt buộc trước khi phát hành
+
+Chạy trên **server test**, không kết luận bằng log máy local.
+
+1. Dựng cùng một giỏ (≥3 dòng, có hàng theo lô, có hàng dưới 24 tháng, có KM, có
+   khách thành viên) trên PC và trên điện thoại.
+2. Tạo đơn cả hai bên.
+3. So trong DB: `price`, `tax_percent`, `tax_amount`, `subtotal_no_vat`,
+   `discount_type`, `discount_value`, `discount_amount`, `lot_barcodes`,
+   `is_gift`, `is_under24_promo_danger`, `unit_ratio`, tổng đơn, phiếu thu,
+   nguồn bán.
+4. **Lệch một cột là dừng, không phát hành.**
+5. Thử thêm: tải lại giữa chừng (giỏ phải còn), mất mạng lúc bấm Thanh toán, quét
+   trùng mã, hai tab hoá đơn.
+
+---
+
+## 9. Rủi ro và cách chặn
+
+| Rủi ro | Chặn bằng |
+|---|---|
+| Đơn từ điện thoại lệch đơn từ PC | Nguyên tắc 1–3 + phép thử mục 8 |
+| Máy quét bị hai ô cùng nghe | Router dùng `x-if`, mỗi lúc chỉ một ô tồn tại |
+| Sửa màn mới làm hỏng màn PC | Toàn bộ CSS gói dưới `.pos-mobile-v2`; chỉ 2 điểm nối |
+| Cổng thuế bị đi vòng | P4 có test riêng: cố tình tìm đường tắt, phải không có |
+| Nhân viên không quen | Bản cũ vẫn còn, bật/tắt theo từng site |
+| Trang nặng thêm vì gánh cả hai bộ DOM | Vỏ mới **thay** thân màn PC, không cộng thêm |
+
+---
+
+## 10. Việc cần bạn quyết / gửi
+
+- [ ] Ảnh thiết kế: `0a` tổng quan, `0b` menu tác vụ, `1h` QR chuyển khoản,
+      `1i` đa HTTT, `1j` hoàn tất đơn, `1k` trạng thái lỗi.
+- [ ] File Figma (hoặc mã màu + tên font chính xác) để chốt bảng token mục 6.
+- [ ] Màn tổng quan cần những số nào? (doanh thu ca, số đơn, tiền mặt trong két,
+      hàng bán chạy…) — liệt kê giúp để xếp đúng thứ tự ưu tiên.
+- [ ] "Kiểm hàng bán trong ngày" ở màn tổng quan là **xem lại danh sách đơn**, hay
+      là **đối chiếu tồn thực tế**? Hai việc khác nhau hẳn.
+- [ ] Bật cho site nào trước để chạy thật?
+
+---
+
+## 11. Nhật ký
+
+| Ngày | Giai đoạn | Việc đã làm | Ghi chú |
+|---|---|---|---|
+| 24/08/2026 | — | Lập kế hoạch, khảo sát code hiện có | |
+| 24/08/2026 | P0 | Class `TGS_POS_Mobile_V2`, option `tgs_pos_mobile_v2`, hai khoá xem thử, vỏ màn + router `x-if`, mixin `pos-mobile-flow.js`, bộ token CSS | Ngã rẽ đặt ở `pos-layout-tailwind.php`: THAY thân màn PC, không cộng thêm |
+| 24/08/2026 | P1–P3 | Sáu màn `1a`–`1f` | Dùng lại `addSelectedCompactSearchProducts`, `selectCustomer`, `togglePromotionSelectionRow`, `submitOrder` |
+| 24/08/2026 | P4 | Bày lại hộp cổng thuế cho khổ hẹp (hai khung trái/phải → một cột) | Vẫn là hộp thoại cũ, một bộ luật chặn |
+| 24/08/2026 | P5 | Màn `0a` + `0b` dựng tạm bằng số liệu thật | Chờ ảnh thiết kế để chỉnh lại cách bày |
+
+---
+
+## 12. Bật lên xem
+
+**Mặc định đã BẬT.** Mở màn POS bằng điện thoại hoặc máy tính bảng
+(bề ngang < 1024px) là vào thẳng luồng mới; máy bàn không đổi gì.
+
+```
+Xem thử trên máy tính:
+    <URL màn POS>?shop_theme=dien_thoai_v2
+
+Tắt cho một shop, quay về bản cũ ngay (không cần deploy):
+    update_option('tgs_pos_mobile_v2', 0);
+
+Tắt cho tất cả:
+    add_filter('tgs_pos_mobile_v2_enabled', '__return_false');
+```
+
+Lần đầu một máy mở màn POS, cookie `tgs_pos_ux` chưa có nên PHP coi như máy bàn
+và dựng màn PC, rồi JS đo bề ngang, ghi cookie và **tải lại**. Nên lần mở đầu
+tiên thấy màn cũ loé một nhịp là đúng — từ lần sau vào thẳng.
