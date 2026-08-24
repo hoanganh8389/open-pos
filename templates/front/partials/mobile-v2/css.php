@@ -1238,9 +1238,28 @@ button.m-search .m-search__input { text-align: left; }
    MÁY TÍNH BẢNG — cùng bộ màn, chỉ nới bề ngang
    ═══════════════════════════════════════════════════════════════════════════ */
 .pos-mobile-v2--tablet { --m-head-h: 60px; --m-tap: 52px; }
+
+/*
+ * ─── CANH GIỮA: ĐỆM HAI BÊN, KHÔNG PHẢI max-width ────────────────────────
+ *
+ * Bản trước kẹp `max-width: 720px` cho .m-body và cho TỪNG THẺ CON của .m-foot.
+ * Hai chỗ đó không cùng một mốc: .m-body có đệm 12px nên phần nội dung thật chỉ
+ * còn 696px, trong khi thẻ con của .m-foot được trọn 720px. Lệch 24px — vừa đủ
+ * để nhìn ra là hai khối không thẳng hàng.
+ *
+ * Cách này canh theo MỘT mốc duy nhất: cả ba dải (đầu màn, thân, đáy) vẫn trải
+ * hết bề ngang — nền trắng liền mạch như một thanh — nhưng nội dung bên trong
+ * đều nằm trong đúng một cột 720px giữa màn.
+ *
+ * `max()` để trên khổ hẹp nó rơi về đệm 12px như thường, khỏi phải thêm một
+ * ngưỡng @media nữa.
+ */
+.pos-mobile-v2--tablet .m-head,
 .pos-mobile-v2--tablet .m-body,
-.pos-mobile-v2--tablet .m-foot > * { max-width: 720px; margin-left: auto; margin-right: auto; }
-.pos-mobile-v2--tablet .m-head { padding-left: 16px; padding-right: 16px; }
+.pos-mobile-v2--tablet .m-foot {
+    padding-left: max(12px, calc((100% - 720px) / 2));
+    padding-right: max(12px, calc((100% - 720px) / 2));
+}
 .pos-mobile-v2--tablet .m-head__title { font-size: 19px; }
 .pos-mobile-v2--tablet .m-list { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 .pos-mobile-v2--tablet .m-stats { grid-template-columns: repeat(4, 1fr); }
